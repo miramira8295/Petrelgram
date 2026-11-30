@@ -898,6 +898,11 @@ export function getAccentColorStore(): AccentColorStore {
   return accentColors!;
 }
 
+// A foreground lifecycle event can arrive between two account runtimes.
+export function currentCallSession(): CallSession | undefined {
+  return callSession;
+}
+
 export function getCallSession(): CallSession {
   return callSession!;
 }

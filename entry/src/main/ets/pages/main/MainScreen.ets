@@ -21,8 +21,8 @@ import { appWallpaperActive, KEY_SPLIT_UNIFIED_BG } from '../../util/localWallpa
 import { DOCK_MODE_LEFT_FLOATING, FOLDER_RAIL_INSET_KEY } from '../../util/splitMetrics';
 
 import { router } from '@kit.ArkUI';
-import { getTdClient, getUnreadCountStore, getCallSession, getChatStore, getChatThemeStore } from '../../tdkit/Globals';
-import { CallSnapshot } from '../../services/CallSession';
+import { getTdClient, getUnreadCountStore, currentCallSession, getChatStore, getChatThemeStore } from '../../tdkit/Globals';
+import { CallSession, CallSnapshot } from '../../services/CallSession';
 import { callKeepAliveTask } from '../../services/CallKeepAliveTask';
 import { ProfileStore } from '../../store/ProfileStore';
 import { AvatarView } from '../chatlist/AvatarView';
@@ -220,6 +220,7 @@ export struct MainScreen {
   private store: ProfileStore | null = null;
   private unsubStore: (() => void) | null = null;
   private unsubUnread: (() => void) | null = null;
+  private callSession?: CallSession;
   private unsubCall: (() => void) | null = null;
   // ── 底栏迷你播放条（官方「自适应悬浮导航」的自绘等价物）──────────────
   //
@@ -272,6 +273,10 @@ export struct MainScreen {
   }
 
   aboutToAppear(): void {
+    const session = currentCallSession();
+    if (session === undefined) { return; }
+    this.callSession = session;
+    const client = getTdClient();
     navigationHaptics.prepare();
     this.dockActive = true;
     this.syncWallpaperFlag();
@@ -314,7 +319,7 @@ export struct MainScreen {
     // 的卡顿。这里趁进主界面先跑一遍，结果进 TDLib 文件缓存和进程内的
     // inflatedPatterns，之后每个会话都是命中。
     preloadDefaultChatBackground(
-      getTdClient(), getChatStore(), getChatThemeStore(),
+      client, getChatStore(), getChatThemeStore(),
       (): boolean => darkResourceMode(this.getUIContext().getHostContext() as common.UIAbilityContext),
       // 顺带把合成也做掉：第一次进会话时这张 jpg 已经在缓存里，不用再等
       // 离屏渲染 + 编码。
@@ -331,36 +336,32 @@ export struct MainScreen {
         }, (this.getUIContext().getHostContext() as common.UIAbilityContext).cacheDir);
       });
     // 来电（应用存活时）：常驻订阅通话状态，响铃即弹入通话页。
-    this.unsubCall = getCallSession().subscribe((s: CallSnapshot): void => {
+    this.unsubCall = session.subscribe((s: CallSnapshot): void => {
       // 通话期保活：接通流程开始挂 voip 长时任务，结束即释放。
       if (s.phase === 'connecting' || s.phase === 'active') {
         callKeepAliveTask.start(this.getUIContext().getHostContext() as common.UIAbilityContext);
       } else if (s.phase === 'ended' || s.phase === 'idle') {
         callKeepAliveTask.stop();
       }
-      if (s.phase === 'ringing' && !s.isOutgoing) {
-        if (this.callPagePushed) {
-          return;
-        }
-        this.callPagePushed = true;
-        this.getUIContext().getRouter().pushUrl({ url: 'pages/call/CallPage' }).catch((error: Error): void => {
-          logE(`MainScreen incoming call navigation failed: ${error.message}`);
-        });
+      if (s.phase === 'ringing') {
+        this.showIncomingCall(session, s);
       } else if (s.phase === 'idle' || s.phase === 'ended') {
         this.callPagePushed = false;
       }
     });
-    this.unread = getUnreadCountStore().getUnread('main');
-    this.unsubUnread = getUnreadCountStore().subscribe(() => {
-      this.unread = getUnreadCountStore().getUnread('main');
+    const unread = getUnreadCountStore();
+    this.unread = unread.getUnread('main');
+    this.unsubUnread = unread.subscribe(() => {
+      this.unread = unread.getUnread('main');
     });
     const req: TdRequest = { '@type': 'getMe' };
-    getTdClient().send(req).then((me: TdObject) => {
+    client.send(req).then((me: TdObject) => {
+      if (this.callSession !== session || currentCallSession() !== session) { return; }
       this.myId = (me['id'] as number | undefined) ?? 0;
       if (this.myId === 0) {
         return;
       }
-      const store = new ProfileStore(getTdClient(), this.myId);
+      const store = new ProfileStore(client, this.myId);
       this.store = store;
       this.unsubStore = store.subscribe(() => {
         this.meAvatar = store.avatarPath;
@@ -373,6 +374,8 @@ export struct MainScreen {
   }
 
   aboutToDisappear(): void {
+    this.callSession = undefined;
+    this.callPagePushed = false;
     closeLeftPane();
     this.drawnWarmup.cancel();
     this.dockActive = false;
@@ -388,17 +391,21 @@ export struct MainScreen {
 
   onAppForegroundChanged(): void {
     this.syncDock();
-    if (!this.appIsForeground) {
+    const session = this.callSession;
+    if (this.appIsForeground && session !== undefined) {
+      this.showIncomingCall(session, session.current());
+    }
+  }
+
+  private showIncomingCall(session: CallSession, snapshot: CallSnapshot): void {
+    if (this.callSession !== session || snapshot.phase !== 'ringing' || snapshot.isOutgoing || this.callPagePushed) {
       return;
     }
-    const s = getCallSession().current();
-    if (s.phase === 'ringing' && !s.isOutgoing && !this.callPagePushed) {
-      this.callPagePushed = true;
-      this.getUIContext().getRouter().pushUrl({ url: 'pages/call/CallPage' }).catch((error: Error): void => {
-        this.callPagePushed = false;
-        logE(`MainScreen foreground call check failed: ${error.message}`);
-      });
-    }
+    this.callPagePushed = true;
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/call/CallPage' }).catch((error: Error): void => {
+      if (this.callSession === session) { this.callPagePushed = false; }
+      logE(`MainScreen incoming call navigation failed: ${error.message}`);
+    });
   }
 
   // 第 4 格的选中态：统一走 dockSelected，分栏资料铺在左栏时也点亮它。

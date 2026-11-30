@@ -164,6 +164,7 @@
   "test-pr51-search-media.mjs",
   "test-split-bubble-width.mjs",
   "test-continuous-task-ownership.mjs",
+  "test-main-account-call-resume.mjs",
   "test-background-keepalive.mjs",
   "test-chat-notice-delivery.mjs"
 ]
