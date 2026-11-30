@@ -47,7 +47,7 @@ import { str } from '../../util/strings';
 import { logE } from '../../util/log';
 import { MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { readableContentWidth } from '../../util/contentWidth';
-import { registerStack, NavStackLike } from '../../util/navStacks';
+import { registerStack, unregisterStack, NavStackLike } from '../../util/navStacks';
 import { navigateToSetting, navigateToSettingInChat } from '../../util/settingsNav';
 import { splitContentMinWidth, splitNavMaxWidth, splitNavMinWidth } from '../../util/splitMetrics';
 import { SHEET_LIFECYCLE_MODIFIER } from '../../util/navSheetLifecycle';
@@ -329,7 +329,7 @@ export struct SettingsPage {
     // 栈没注册时被挂起的跳转（冷启动点通知、登录前的深链）在这里放出去。
     // **延一拍**：官方明确"不建议在 aboutToAppear 中操作栈，此时页面还未构建
     // 完成"，而这里正是 aboutToAppear。见 util/pendingNav 的事故说明。
-    setTimeout((): void => { flushPendingNavs('settings'); }, 0);
+    setTimeout((): void => { flushPendingNavs('settings', this.settingsStack as NavStackLike); }, 0);
 
     AppStorage.setOrCreate<boolean>(SETTINGS_NAV_BAR_VISIBLE_KEY, false);
     this.reloadAccounts();
@@ -342,6 +342,7 @@ export struct SettingsPage {
   }
 
   aboutToDisappear(): void {
+    unregisterStack('settings', this.settingsStack as NavStackLike);
     if (!this.paneMode) { AppStorage.setOrCreate<boolean>(SETTINGS_NAV_BAR_VISIBLE_KEY, false); }
     // ComponentContent 是脱离组件树管理的节点实体，得自己释放。
     this.splitPlaceholder.dispose();

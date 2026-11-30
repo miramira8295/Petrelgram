@@ -50,6 +50,15 @@ export function registerStack(tab: TabKind, stack: NavStackLike): void {
   stacks.set(tab, stack);
 }
 
+export function unregisterStack(tab: TabKind, owner: NavStackLike): void {
+  if (stacks.get(tab) === owner) { stacks.delete(tab); }
+}
+
+// The old account's pages may still exist when the new runtime reports Ready.
+export function forgetAccountStacks(): void {
+  stacks.clear();
+}
+
 export function stackOf(tab: TabKind): NavStackLike | undefined {
   return stacks.get(tab);
 }
@@ -100,5 +109,5 @@ export function snapshotOf(
 
 // 仅供单测：模块级 Map 在用例之间共享，不重置会互相污染。
 export function resetStacksForTest(): void {
-  stacks.clear();
+  forgetAccountStacks();
 }

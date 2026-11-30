@@ -53,7 +53,7 @@ import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overl
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
 import { logE, logW } from '../../util/log';
-import { registerStack, NavStackLike } from '../../util/navStacks';
+import { registerStack, unregisterStack, NavStackLike } from '../../util/navStacks';
 import { navigateToProfile, navigateToProfileInRightPane } from '../../util/profileNav';
 import { splitContentMinWidth, splitNavMaxWidth, splitNavMinWidth } from '../../util/splitMetrics';
 import { SHEET_LIFECYCLE_MODIFIER } from '../../util/navSheetLifecycle';
@@ -279,7 +279,7 @@ export struct ContactsPage {
     // 栈没注册时被挂起的跳转（冷启动点通知、登录前的深链）在这里放出去。
     // **延一拍**：官方明确"不建议在 aboutToAppear 中操作栈，此时页面还未构建
     // 完成"，而这里正是 aboutToAppear。见 util/pendingNav 的事故说明。
-    setTimeout((): void => { flushPendingNavs('contacts'); }, 0);
+    setTimeout((): void => { flushPendingNavs('contacts', this.contactsStack as NavStackLike); }, 0);
 
     AppStorage.setOrCreate<boolean>(CONTACTS_NAV_BAR_VISIBLE_KEY, false);
     this.releaseActionLock();
@@ -302,6 +302,7 @@ export struct ContactsPage {
   }
 
   aboutToDisappear(): void {
+    unregisterStack('contacts', this.contactsStack as NavStackLike);
     // 壳里不动页签级显隐键：本壳与页签实例可能同时存在，写 false 会把页签那
     // 一页的 NAV_BAR 状态（dock 宽度跟着它）弄坏。
     if (!this.paneMode) {

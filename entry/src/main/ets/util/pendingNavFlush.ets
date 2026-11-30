@@ -8,12 +8,13 @@ import { replayProfileNav } from './profileNav';
 import { navigateToSetting, navigateToSettingInChat } from './settingsNav';
 import { PendingNav, takePendingNavs } from './pendingNav';
 import { PushOrigin } from './splitRouting';
-import { TabKind } from './navStacks';
+import { NavStackLike, stackOf, TabKind } from './navStacks';
 import { logW } from './log';
 
 // 某个页签的栈刚注册好，把等它的那些跳转放出去。
 // **取走即移除**：重放失败不再重试——无限重放比丢一次更糟。
-export function flushPendingNavs(tab: TabKind): void {
+export function flushPendingNavs(tab: TabKind, owner: NavStackLike): void {
+  if (stackOf(tab) !== owner) { return; }
   const items: PendingNav[] = takePendingNavs(tab);
   for (const item of items) {
     logW(`[PendingNav] replay ${item.kind} on ${tab}`);

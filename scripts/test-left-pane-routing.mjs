@@ -59,7 +59,7 @@ reset();ctx.navigateToSetting('ProxyPage',proxy);assert.equal(queued[0].tab,'cha
 // Replay owns the queued stack even if the layout changed before registration.
 ctx.takePendingNavs=()=>queued.splice(0);ctx.navigateToChat=()=>Promise.resolve();ctx.navigateToSearch=()=>{};ctx.replayProfileNav=()=>{};ctx.SEARCH_DEST_NAME='Search';
 vm.runInContext(compile(clean(read('util/pendingNavFlush'))+'\nglobalThis.flushPendingNavs=flushPendingNavs;'),ctx);
-const cold=stack();ctx.registerStack('chat',cold);storage.set('forceSingle',true);ctx.flushPendingNavs('chat');assert.equal(cold.paths[0].name,'ProxyPage');assert.equal(queued.length,0);
+const cold=stack();ctx.registerStack('chat',cold);storage.set('forceSingle',true);ctx.flushPendingNavs('chat',cold);assert.equal(cold.paths[0].name,'ProxyPage');assert.equal(queued.length,0);
 reset();ctx.showLeftPane('contacts');const noContacts=main();noContacts.showContactsTab=false;noContacts.onShowContactsTabChanged();assert.equal(noContacts.leftPaneView,'chats');
 ctx.showLeftPane('settings');Object.assign(chat,{controller:{changeIndex:i=>storage.set('folder',i)},selectedIndex:0,isSplitLayout:()=>true});chat.selectFolder(1);
 assert.equal(storage.get('leftPaneView'),'chats');assert.equal(storage.get('folder'),1);

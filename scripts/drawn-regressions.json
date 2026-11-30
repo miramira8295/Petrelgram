@@ -165,6 +165,7 @@
   "test-split-bubble-width.mjs",
   "test-continuous-task-ownership.mjs",
   "test-main-account-call-resume.mjs",
+  "test-notification-account-navigation.mjs",
   "test-background-keepalive.mjs",
   "test-chat-notice-delivery.mjs"
 ]

@@ -51,7 +51,7 @@ import {
 import { materialModifier } from '../../util/materialModifier';
 import { SystemGlassSurface } from '../chat/SystemGlassSurface';
 import { logE } from '../../util/log';
-import { registerStack, NavStackLike, snapshotOf, stackOf } from '../../util/navStacks';
+import { registerStack, unregisterStack, NavStackLike, snapshotOf, stackOf } from '../../util/navStacks';
 import { decidePush, StackAction, StackFrame } from '../../util/splitRouting';
 import { contentSideGutter, readableContentWidth } from '../../util/contentWidth';
 import { SHEET_LIFECYCLE_MODIFIER } from '../../util/navSheetLifecycle';
@@ -255,7 +255,7 @@ export struct MyProfilePage {
     // 栈没注册时被挂起的跳转（冷启动点通知、登录前的深链）在这里放出去。
     // **延一拍**：官方明确"不建议在 aboutToAppear 中操作栈，此时页面还未构建
     // 完成"，而这里正是 aboutToAppear。见 util/pendingNav 的事故说明。
-    setTimeout((): void => { flushPendingNavs('profile'); }, 0);
+    setTimeout((): void => { flushPendingNavs('profile', this.profileStack as NavStackLike); }, 0);
 
     AppStorage.setOrCreate<boolean>(PROFILE_NAV_BAR_VISIBLE_KEY, false);
     this.loadProfile();
@@ -318,6 +318,7 @@ export struct MyProfilePage {
   private qrScanner: TelegramQrScanner = new TelegramQrScanner();
 
   aboutToDisappear(): void {
+    unregisterStack('profile', this.profileStack as NavStackLike);
     if (!this.paneMode) {
       AppStorage.setOrCreate<boolean>(PROFILE_NAV_BAR_VISIBLE_KEY, false);
     }

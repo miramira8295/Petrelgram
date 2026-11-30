@@ -40,7 +40,7 @@ import { clearRecentOutgoing } from '../util/recentOutgoing';
 import { WebProxyCarrierView } from './common/WebProxyCarrierView';
 import { parseWebProxyLink } from '../util/webProxyConfig';
 import { closeForumDrawer } from '../util/forumDrawerState';
-import { stackOf, TabKind } from '../util/navStacks';
+import { forgetAccountStacks, stackOf, TabKind } from '../util/navStacks';
 import { SharedPayload, previewOf } from '../util/sharedContent';
 
 // 冷启动时等连接就绪的上限。超过就照常放行——离线时压着链接不处理更糟。
@@ -54,7 +54,7 @@ struct Index {
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageLink('tdSessionEpoch') @Watch('onTdSessionEpoch') tdSessionEpoch: number = 0;
   @StorageLink('tdAccountRegistryEpoch') tdAccountRegistryEpoch: number = 0;
-  @StorageLink('tdAccountSwitching') tdAccountSwitching: boolean = false;
+  @StorageLink('tdAccountSwitching') @Watch('onNotifyChat') tdAccountSwitching: boolean = false;
   // Set by EntryAbility when the app is opened via a tg:// deep link. Held here
   // until auth is Ready (routing needs a logged-in session + a live router).
   @StorageLink('pendingDeepLink') @Watch('onDeepLink') pendingDeepLink: string = '';
@@ -77,6 +77,7 @@ struct Index {
   private shareSheetOff: (() => void) | null = null;
   // 本进程里到达过 Ready。分享名单的清理要靠它区分"换账号"和"刚开机"。
   private hadReadySession: boolean = false;
+  private switchingForNotice: boolean = false;
   private offAuth: (() => void) | null = null;
   // 深链要等的是**连接**就绪，不是登录就绪。见 consumeDeepLink 的说明。
   private offConn: (() => void) | null = null;
@@ -112,6 +113,7 @@ struct Index {
   }
 
   private onTdSessionEpoch(): void {
+    forgetAccountStacks();
     this.bindAuthService();
     // Account switching replaces the TDLib client while the Ability can stay in
     // foreground. Republish the current bearer to the new client immediately.
@@ -254,42 +256,49 @@ struct Index {
   }
 
   private consumeNotifyChat(): void {
-    if (this.stage !== AuthStage.Ready || this.pendingNotifyChatId === 0) {
+    if (this.stage !== AuthStage.Ready || this.tdAccountSwitching || this.switchingForNotice || this.pendingNotifyChatId === 0) {
       return;
     }
     const chatId: number = this.pendingNotifyChatId;
     const messageId: number = this.pendingNotifyMessageId;
     const slotId: string = this.pendingNotifySlotId;
-    this.pendingNotifyChatId = 0;
-    this.pendingNotifyMessageId = 0;
-    this.pendingNotifySlotId = '';
     // 这条通知属于哪个账号（util/notifySlot）。切过账号之后再点旧通知，不能把
     // 那个 chatId 丢给当前账号——它在别的库里是另一个会话，或者根本不存在。
     const known: string[] = accountRegistry.all()
       .map((a: TdAccountSummary): string => a.slotId);
     const action: string = notifySlotAction(slotId, accountRegistry.activeSlotId(), known);
     if (action === NOTIFY_DROP) {
+      this.clearNotifyTarget();
       logW(`[Notify] dropped: slot ${slotId} is gone (chat ${chatId})`);
       return;
     }
     if (action === NOTIFY_SWITCH) {
-      // 先切回发通知的那个账号，切成了再把这条通知重新投一次（登录就绪后消费）。
+      // Keep the intent in storage while the new account and its UI come up.
+      // A second tap replaces it and is consumed on the next pass.
+      this.switchingForNotice = true;
       logW(`[Notify] switching to slot ${slotId} before opening chat ${chatId}`);
-      switchAccountWithLiveWindow(slotId).then((): void => {
-        AppStorage.setOrCreate('pendingNotifyMessageId', messageId);
-        AppStorage.setOrCreate('pendingNotifySlotId', slotId);
-        AppStorage.setOrCreate('pendingNotifyChatId', 0);
-        AppStorage.setOrCreate('pendingNotifyChatId', chatId);
-      }).catch((e: Error): void => {
+      switchAccountWithLiveWindow(slotId).catch((e: Error): void => {
+        if (this.pendingNotifySlotId === slotId && this.pendingNotifyChatId === chatId &&
+          this.pendingNotifyMessageId === messageId) { this.clearNotifyTarget(); }
         logE(`[Notify] account switch failed: ${e.message}`);
+      }).finally((): void => {
+        this.switchingForNotice = false;
+        this.consumeNotifyChat();
       });
       return;
     }
+    this.clearNotifyTarget();
     const params: Record<string, Object> = { 'chatId': chatId };
     if (messageId > 0) {
       params['jumpTo'] = messageId;
     }
     navigateToChat(params).catch(logChatNavFailure);
+  }
+
+  private clearNotifyTarget(): void {
+    this.pendingNotifyChatId = 0;
+    this.pendingNotifyMessageId = 0;
+    this.pendingNotifySlotId = '';
   }
 
   // 路由待处理的深链。条件是**登录就绪 + 连接就绪**，两个都要。

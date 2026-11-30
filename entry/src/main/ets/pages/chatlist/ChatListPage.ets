@@ -52,7 +52,7 @@ import { SettingsPage } from '../main/SettingsPage';
 import { logE } from '../../util/log';
 import { nextTabPreloadIndex, pruneBuiltKeys } from '../../util/tabPreload';
 import { FolderBadge, badgeLabel, folderBadge, setFolderBadge } from '../../util/folderBadges';
-import { registerStack, NavStackLike } from '../../util/navStacks';
+import { registerStack, unregisterStack, NavStackLike } from '../../util/navStacks';
 import { splitNavMinWidth, splitNavMaxWidth, splitContentMinWidth, showSplitFolderRail,
   FOLDER_RAIL_WIDTH, FOLDER_RAIL_GAP, FOLDER_RAIL_NAV_MIN, FOLDER_RAIL_INSET_KEY } from '../../util/splitMetrics';
 import { mainPageFill } from '../../util/theme';
@@ -564,7 +564,7 @@ export struct ChatListPage {
     // 栈没注册时被挂起的跳转（冷启动点通知、登录前的深链）在这里放出去。
     // **延一拍**：官方明确"不建议在 aboutToAppear 中操作栈，此时页面还未构建
     // 完成"，而这里正是 aboutToAppear。见 util/pendingNav 的事故说明。
-    setTimeout((): void => { flushPendingNavs('chat'); }, 0);
+    setTimeout((): void => { flushPendingNavs('chat', this.chatStack as NavStackLike); }, 0);
 
     clearChatDestShownIfStackEmpty(this.chatStack.size());
     this.lastReportedNavBarVisible = false;
@@ -893,6 +893,7 @@ export struct ChatListPage {
   private qrScanner: TelegramQrScanner = new TelegramQrScanner();
 
   aboutToDisappear(): void {
+    unregisterStack('chat', this.chatStack as NavStackLike);
     this.archivePaneOpen = false;
     this.chatStack.setInterception({});
     this.hapticGestureStart = -1;
