@@ -1,19 +1,26 @@
-import { accountRegistry } from '../tdkit/AccountRegistry';
+import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { notificationManager } from '@kit.NotificationKit';
 import { wantAgent } from '@kit.AbilityKit';
 import { NotificationPublisher, LocalNotice } from './NotificationService';
 import { avatarPixelMap } from '../util/avatarPixelMap';
 import { logE } from '../util/log';
-import { NOTIFY_QUEUE_MAX, overflowCount, publishDelayMs } from '../util/notifyRate';
+import { NOTIFY_QUEUE_MAX, publishDelayMs } from '../util/notifyRate';
 
-// NotificationPublisher 的系统实现：Notification Kit 文本通知。
-// 点击经 wantAgent 拉起 EntryAbility 并携带 notifyChatId + notifyMessageId（Index 消费路由，
-// 后者走 ChatPage 的 jumpTo 定位到那条消息）。
+interface QueuedNotice {
+  notice: LocalNotice;
+  updateOnly: boolean;
+  cancelled: boolean;
+}
+
+// One publisher for the application. A slot stays attached to its notice even
+// when TDLib changes runtime while the notification is waiting for its turn.
 export class SystemNotificationPublisher implements NotificationPublisher {
   private bundleName: string;
   private abilityName: string;
-  // 限频队列，见 util/notifyRate。
-  private queue: LocalNotice[] = [];
+  private queue: QueuedNotice[] = [];
+  private pendingCancels: Array<() => Promise<void>> = [];
+  private sending: QueuedNotice | null = null;
+  private busy: boolean = false;
   private lastPublishAt: number = 0;
   private drainTimer: number = -1;
 
@@ -22,115 +29,188 @@ export class SystemNotificationPublisher implements NotificationPublisher {
     this.abilityName = abilityName;
   }
 
-  // 系统对单应用发布**新**通知的上限是每秒 10 条，超了直接抛 1600009。真机日志
-  // 里网络恢复后 TDLib 一次补推一批消息，这里原来逐条直发，一瞬间 9~10 条连号
-  // 全被拒——那些通知用户根本没看见。改成入队按最小间隔放行，一条都不丢。
-  // 间隔的取值理由见 util/notifyRate。
-  publish(notice: LocalNotice): void {
-    this.queue.push(notice);
-    const over: number = overflowCount(this.queue.length, NOTIFY_QUEUE_MAX);
-    if (over > 0) {
-      // 丢最旧的：积压到这个量级时用户最关心的是最新那几条。
-      this.queue = this.queue.slice(over);
+  async restoreMessages(slotId: string): Promise<LocalNotice[]> {
+    const notices: LocalNotice[] = [];
+    const groupName = `messages_${slotId}`;
+    const prefix = `message/${slotId}/`;
+    const active = await notificationManager.getActiveNotifications();
+    const legacy: Array<Promise<LocalNotice | null>> = [];
+    for (const request of active) {
+      const label = request.label ?? '';
+      if (label === '' && deviceInfo.sdkApiVersion >= 24) {
+        if (this.isLegacyCandidate(request, groupName)) { legacy.push(this.legacyMessage(slotId, request)); }
+        continue;
+      }
+      if (request.groupName !== groupName || !label.startsWith(prefix)) { continue; }
+      const chatId = Number(label.substring(prefix.length));
+      if (!Number.isSafeInteger(chatId) || chatId === 0 || request.id === undefined) { continue; }
+      const extra = request.extraInfo as Record<string, Object> | undefined;
+      const uri = extra?.['ohos.notificationManager.wantUri'];
+      const uriPrefix = `petrel-notice://${label}/`;
+      const messageId = typeof uri === 'string' && uri.startsWith(uriPrefix)
+        ? Number(uri.substring(uriPrefix.length)) : 0;
+      notices.push({
+        slotId: slotId, label: label, id: request.id, chatId: chatId, groupName: groupName,
+        messageId: Number.isSafeInteger(messageId) ? messageId : 0, isCall: false, avatarPath: '',
+        title: request.content?.normal?.title ?? '', text: request.content?.normal?.text ?? ''
+      });
     }
-    this.scheduleDrain();
+    for (const old of await Promise.all(legacy)) { if (old !== null) { notices.push(old); } }
+    return notices;
   }
 
-  private scheduleDrain(): void {
-    if (this.drainTimer !== -1 || this.queue.length === 0) {
+  private isLegacyCandidate(request: notificationManager.NotificationRequest, groupName: string): boolean {
+    const id = request.id ?? 0;
+    const group = request.groupName ?? '';
+    const slot = request.notificationSlotType ?? request.slotType;
+    return slot === notificationManager.SlotType.SOCIAL_COMMUNICATION && id >= 1000 && id < 901000 &&
+      (group === '' || group === groupName);
+  }
+
+  private legacyChatId(chatId: number): number {
+    let hash = 5381;
+    const text = String(chatId);
+    for (let i = 0; i < text.length; i++) { hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0; }
+    return 1000 + (hash % 898000);
+  }
+
+  // Older builds set notify* Want parameters but no URI or label. Only API 24+
+  // exposes those parameters. Leave unrelated or ambiguous rows in the tray.
+  private async legacyMessage(slotId: string, request: notificationManager.NotificationRequest): Promise<LocalNotice | null> {
+    const id = request.id ?? 0;
+    const group = request.groupName ?? '';
+    try {
+      const info = await notificationManager.getNotificationParameters(id);
+      const params = info.wantParameters;
+      const chat = params?.['notifyChatId'];
+      const message = params?.['notifyMessageId'];
+      if (params?.['notifySlotId'] !== slotId || typeof chat !== 'number' || !Number.isSafeInteger(chat) || chat === 0 ||
+        typeof message !== 'number' || !Number.isSafeInteger(message) || message <= 0) { return null; }
+      const expectedId = group === '' ? 1000 + Math.abs(Math.floor(message / 1048576)) % 900000 : this.legacyChatId(chat);
+      if (id !== expectedId) { return null; }
+      return {
+        slotId: slotId, label: '', id: id, chatId: chat, groupName: group, messageId: message,
+        isCall: false, avatarPath: '', title: request.content?.normal?.title ?? '', text: request.content?.normal?.text ?? ''
+      };
+    } catch (_) { return null; }
+  }
+
+  publish(notice: LocalNotice, updateOnly: boolean = false): void {
+    const pending = this.queue.find((item: QueuedNotice): boolean => item.notice.label === notice.label && item.notice.id === notice.id);
+    if (pending !== undefined) {
+      pending.notice = notice;
+      // An edit before the first publication supplies its latest text, but
+      // still needs the opening publication to create and alert the user.
+      pending.updateOnly = pending.updateOnly && updateOnly;
       return;
     }
-    this.drainTimer = setTimeout((): void => {
+    if (this.queue.length >= NOTIFY_QUEUE_MAX) { this.queue.shift(); }
+    this.queue.push({ notice: notice, updateOnly: updateOnly, cancelled: false });
+    this.drain();
+  }
+
+  cancel(id: number, label: string, legacy?: LocalNotice): void {
+    this.remove((notice: LocalNotice): boolean => notice.id === id && notice.label === label,
+      async (): Promise<void> => {
+        if (legacy !== undefined && !await this.stillOwnsLegacy(legacy)) { return; }
+        await notificationManager.cancel(id, label);
+      });
+  }
+
+  private async stillOwnsLegacy(notice: LocalNotice): Promise<boolean> {
+    if (deviceInfo.sdkApiVersion < 24) { return false; }
+    try {
+      const info = await notificationManager.getNotificationParameters(notice.id);
+      return info.wantParameters?.['notifySlotId'] === notice.slotId &&
+        info.wantParameters?.['notifyChatId'] === notice.chatId &&
+        info.wantParameters?.['notifyMessageId'] === notice.messageId;
+    } catch (_) { return false; }
+  }
+
+  cancelGroup(groupName: string): void {
+    this.remove((notice: LocalNotice): boolean => notice.groupName === groupName,
+      (): Promise<void> => notificationManager.cancelGroup(groupName));
+  }
+
+  private remove(matches: (notice: LocalNotice) => boolean, operation: () => Promise<void>): void {
+    this.queue = this.queue.filter((item: QueuedNotice): boolean => !matches(item.notice));
+    if (this.sending !== null && matches(this.sending.notice)) { this.sending.cancelled = true; }
+    // The delete must run *after* an OS publish that is already in flight,
+    // and before a subsequent new message is allowed to recreate this row.
+    this.pendingCancels.push(operation);
+    if (this.drainTimer !== -1) {
+      clearTimeout(this.drainTimer);
       this.drainTimer = -1;
-      const next: LocalNotice | undefined = this.queue.shift();
-      if (next !== undefined) {
-        this.lastPublishAt = Date.now();
-        this.sendNow(next);
-      }
-      // 队列里还有就接着排；空了这里直接返回，不留空转的定时器。
-      this.scheduleDrain();
-    }, publishDelayMs(this.lastPublishAt, Date.now()));
-  }
-
-  private sendNow(notice: LocalNotice): void {
-    this.buildAgent(notice.chatId, notice.messageId ?? 0).then((agent: object): Promise<void> => {
-      const request: notificationManager.NotificationRequest = {
-        id: notice.id,
-        notificationSlotType: notificationManager.SlotType.SOCIAL_COMMUNICATION,
-        content: {
-          notificationContentType:
-            notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
-          normal: {
-            title: notice.title,
-            text: notice.text
-          }
-        },
-        wantAgent: agent
-      };
-      // 会话头像：largeIcon 是展开态右侧大图标，overlayIcon 是横幅上叠加在
-      // 应用图标处的会话头像（IM 类通知的常见样式）。两者都设，覆盖顶部弹出
-      // 横幅与通知中心两种形态；无头像时留空，系统回退应用图标。
-      const avatar = avatarPixelMap(notice.avatarPath);
-      if (avatar !== undefined) {
-        request.largeIcon = avatar;
-        request.overlayIcon = avatar;
-      }
-      return notificationManager.publish(request);
-    }).then((): void => {
-    }).catch((e: Error): void => {
-      logE(`SystemNotificationPublisher.publish(${notice.id}) failed: ${e.message}`);
-    });
-  }
-
-  cancel(id: number): void {
-    notificationManager.cancel(id).catch((e: Error): void => {
-      logE(`SystemNotificationPublisher.cancel(${id}) failed: ${e.message}`);
-    });
-  }
-
-  cancelAll(): void {
-    notificationManager.cancelAll().catch((e: Error): void => {
-      logE(`SystemNotificationPublisher.cancelAll failed: ${e.message}`);
-    });
-  }
-
-  // requestCode is what distinguishes one WantAgent from another. Every chat
-  // used the same constant, and UPDATE_PRESENT_FLAG means "reuse the existing
-  // agent, replace its extras" — so all notifications shared a single agent
-  // carrying whichever chat published last, and tapping any notification
-  // opened that chat instead of its own. Derived per chat, it is stable across
-  // republishes of the same chat and distinct between chats.
-  private requestCodeFor(chatId: number): number {
-    // chat ids are 64-bit and negative for groups/channels; fold to a positive
-    // 31-bit value so it survives the int the API expects.
-    let hash = 8297;
-    const text = `${chatId}`;
-    for (let i = 0; i < text.length; i++) {
-      hash = ((hash * 31) + text.charCodeAt(i)) % 0x7FFFFFFF;
     }
-    return hash;
+    this.drain();
   }
 
-  private buildAgent(chatId: number, messageId: number): Promise<object> {
-    // requestCode 按会话取，UPDATE_PRESENT_FLAG 让同一会话后来的通知覆盖参数——
-    // 点任何一条都定位到该会话最新被通知的那条，和官方一致。
-    // 带上发布这条通知时的账号槽位（util/notifySlot）：用户切到另一个账号之后
-    // 再点这条通知，不能拿这个 chatId 去当前账号里开——那个 id 在别的库里要么
-    // 不存在、要么是另一个会话。
+  private drain(): void {
+    if (this.busy || this.drainTimer !== -1) { return; }
+    const cancel = this.pendingCancels.shift();
+    if (cancel !== undefined) {
+      this.run(cancel());
+      return;
+    }
+    if (this.queue.length === 0) { return; }
+    const delay = publishDelayMs(this.lastPublishAt, Date.now());
+    if (delay > 0) {
+      this.drainTimer = setTimeout((): void => { this.drainTimer = -1; this.drain(); }, delay);
+      return;
+    }
+    const next = this.queue.shift();
+    if (next !== undefined) {
+      this.lastPublishAt = Date.now();
+      this.sending = next;
+      this.run(this.sendNow(next));
+    }
+  }
+
+  private run(operation: Promise<void>): void {
+    this.busy = true;
+    operation.catch((error: BusinessError): void => {
+      // Cancellation/only-update after the user dismissed the card.
+      if (error.code !== 1600007) { logE(`Local notification failed: ${error.message}`); }
+    }).finally((): void => {
+      this.busy = false;
+      this.sending = null;
+      this.drain();
+    });
+  }
+
+  private async sendNow(item: QueuedNotice): Promise<void> {
+    const notice = item.notice;
+    const messageId: number = notice.messageId ?? 0;
+    if (notice.label === '' && !await this.stillOwnsLegacy(notice)) { return; }
     const params: Record<string, Object> = {
-      'notifyChatId': chatId, 'notifyMessageId': messageId,
-      'notifySlotId': accountRegistry.activeSlotId()
+      'notifyChatId': notice.chatId, 'notifyMessageId': messageId, 'notifySlotId': notice.slotId
     };
+    const routeLabel = notice.label || `message/${notice.slotId}/${notice.chatId}`;
     const info: wantAgent.WantAgentInfo = {
       wants: [{
-        bundleName: this.bundleName,
-        abilityName: this.abilityName,
-        parameters: params
+        bundleName: this.bundleName, abilityName: this.abilityName, parameters: params,
+        uri: `petrel-notice://${routeLabel}/${messageId}`
       }],
-      actionType: wantAgent.OperationType.START_ABILITY,
-      requestCode: this.requestCodeFor(chatId),
+      actionType: wantAgent.OperationType.START_ABILITY, requestCode: notice.id,
       actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
     };
-    return wantAgent.getWantAgent(info);
+    const agent = await wantAgent.getWantAgent(info);
+    if (item.cancelled) { return; }
+    const request: notificationManager.NotificationRequest = {
+      id: notice.id, label: notice.label, groupName: notice.groupName,
+      notificationSlotType: notificationManager.SlotType.SOCIAL_COMMUNICATION,
+      updateOnly: item.updateOnly, isAlertOnce: item.updateOnly,
+      content: {
+        notificationContentType: notificationManager.ContentType.NOTIFICATION_CONTENT_BASIC_TEXT,
+        normal: { title: notice.title, text: notice.text }
+      },
+      wantAgent: agent
+    };
+    const avatar = avatarPixelMap(notice.avatarPath);
+    if (avatar !== undefined) {
+      request.largeIcon = avatar;
+      request.overlayIcon = avatar;
+    }
+    await notificationManager.publish(request);
   }
 }

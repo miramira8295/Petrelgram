@@ -1,4 +1,6 @@
 import { TdClient } from '../tdkit/TdClient';
+import { power } from '@kit.BasicServicesKit';
+import { isVisibleNoticeChat } from '../util/notificationPresence';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { ChatStore } from '../store/ChatStore';
 import { UserStore } from '../store/UserStore';
@@ -19,13 +21,18 @@ import { NotificationBody, notificationBody } from '../util/notificationText';
 export const CALL_NOTIFICATION_ID: number = 999001;
 
 export interface LocalNotice {
-  id: number;      // TDLib notification id（来电为 CALL_NOTIFICATION_ID）
-  groupId: number; // TDLib notification group id（来电为 0）
+  id: number;
+  label: string;
+  slotId: string;
   chatId: number;
   title: string;
   text: string;
   isCall: boolean;
   avatarPath: string; // 会话头像本地路径（''=无，发布方回退默认图标）
+  // 系统通知分组名。同一账号的消息放一组（官方是 messages + account），
+  // 来电不带分组。
+  groupName?: string;
+  senderPrefix?: string;
   // 点击通知要定位到的那条消息（0 / 缺省 = 只打开会话）。以前通知只带会话 id，
   // 落点是会话的默认落点——默认落点改成未读锚点 + 小窗口之后，通知那条（最新的）
   // 常常不在窗口里，用户点了通知看不到那条消息。带上 id 走 jumpTo 才是真定位。
@@ -33,14 +40,80 @@ export interface LocalNotice {
 }
 
 export interface NotificationPublisher {
-  publish(notice: LocalNotice): void;
-  cancel(id: number): void;
-  cancelAll(): void;
+  publish(notice: LocalNotice, updateOnly?: boolean): void;
+  cancel(id: number, label: string, legacy?: LocalNotice): void;
+  cancelGroup(groupName: string): void;
+}
+
+// A TDLib runtime is replaced on account switches. Its notification rows remain
+// in the tray and still belong to the same account on return or process restart.
+export class AccountMessageNotices {
+  readonly rows: Map<number, LocalNotice> = new Map();
+  private pending: Array<() => void> | null = null;
+  private legacy: Map<number, LocalNotice[]> = new Map();
+
+  constructor(restore?: Promise<LocalNotice[]>) {
+    if (restore === undefined) { return; }
+    this.pending = [];
+    restore.then((notices: LocalNotice[]): void => {
+      for (const notice of notices) {
+        if (notice.label === '') {
+          const previous = this.legacy.get(notice.chatId) ?? [];
+          previous.push(notice);
+          this.legacy.set(notice.chatId, previous);
+        }
+        const latest = this.rows.get(notice.chatId);
+        if (latest === undefined || notice.label !== '' ||
+          (latest.label === '' && (latest.messageId ?? 0) < (notice.messageId ?? 0))) {
+          this.rows.set(notice.chatId, notice);
+        }
+      }
+    }).catch((error: Error): void => {
+      logE(`Restore message notifications: ${error.message}`);
+    }).finally((): void => {
+      const pending = this.pending ?? [];
+      this.pending = null;
+      for (const apply of pending) { apply(); }
+    });
+  }
+
+  // Before per-chat labels, several message notifications could coexist in a chat.
+  removeLegacy(chatId: number, publisher: NotificationPublisher, matches: (id: number) => boolean): void {
+    const old = this.legacy.get(chatId);
+    if (old === undefined) { return; }
+    const kept: LocalNotice[] = [];
+    for (const notice of old) {
+      if (matches(notice.messageId ?? 0)) { publisher.cancel(notice.id, '', notice); } else { kept.push(notice); }
+    }
+    if (kept.length > 0) { this.legacy.set(chatId, kept); } else { this.legacy.delete(chatId); }
+    const latest = this.rows.get(chatId);
+    if (latest?.label === '' && matches(latest.messageId ?? 0)) {
+      this.rows.delete(chatId);
+      for (const notice of kept) {
+        if ((this.rows.get(chatId)?.messageId ?? 0) < (notice.messageId ?? 0)) { this.rows.set(chatId, notice); }
+      }
+    }
+  }
+
+  clear(publisher: NotificationPublisher): void {
+    for (const old of this.legacy.values()) {
+      for (const notice of old) { publisher.cancel(notice.id, '', notice); }
+    }
+    this.legacy.clear();
+    this.rows.clear();
+  }
+
+  whenReady(apply: () => void): void {
+    if (this.pending === null) { apply(); } else { this.pending.push(apply); }
+  }
 }
 
 // 本地通知渲染层：消费 TDLib 内置通知管理器的事件（静音/例外/预览隐藏等
 // 规则均由 TDLib 处理），把结果翻译成系统通知。前台时不打扰。
 export class NotificationService {
+  private slotId: string;
+  private inbox: AccountMessageNotices;
+  private isScreenActive: () => boolean;
   private client: TdClient;
   private chats: ChatStore;
   private publisher: NotificationPublisher;
@@ -52,37 +125,51 @@ export class NotificationService {
   private unsubs: Array<() => void> = [];
   private unsubCall: (() => void) | null = null;
   private callNoticeShown: boolean = false;
+  private loggedOut: boolean = false;
+  private closed: boolean = false;
 
   constructor(client: TdClient, chats: ChatStore, publisher: NotificationPublisher,
-    isForeground: () => boolean) {
+    isForeground: () => boolean, slotId: string, inbox: AccountMessageNotices,
+    isScreenActive: () => boolean = (): boolean => power.isActive()) {
+    this.slotId = slotId;
+    this.inbox = inbox;
+    this.isScreenActive = isScreenActive;
     this.client = client;
     this.chats = chats;
     this.publisher = publisher;
     this.isForeground = isForeground;
-    // **不订阅 updateNotificationGroup。** 它的 removed_notification_ids 用的是
-    // TDLib 自己的通知 id，与我们发布的 id 没有映射关系（推导见下面
-    // updateChatReadInbox 那段注释）。这里原来照着它逐个 publisher.cancel(id)，
-    // 判断早就写在注释里了，调用却忘了删，后果有两层：
-    //   · 现在：每次都撤了个空。真机一次会话刷出 62 条
-    //     "SystemNotificationPublisher.cancel(N) failed: The notification does
-    //     not exist"，占掉该段日志几乎全部的非 probe 错误，真正的错误被淹掉。
-    //   · 以后：我们发的 id 是 `messageId / 1048576 % 900000 + 1000`，恒 ≥ 1000；
-    //     日志里 TDLib 那批 id 还都 < 1000（150..693），两边暂时错开。但 TDLib 的
-    //     通知 id 是递增计数器，越过 1000 就会撞进我们的区间——那一撤会误关掉一
-    //     条真正属于我们的通知，而且悄无声息。
-    // 撤销的唯一机制是下面的已读水位（updateChatReadInbox）。
-    // notification_group_* 那两个 option 保留不动：改它们会动 TDLib 自己的通知
-    // 计算，不在这次的范围内。
-    // 通知发布统一由 updateNewMessage 驱动：TDLib 的通知组只在启动同步等
-    // 特定时机产出，不能作为唯一来源。
-    this.unsubs.push(client.onUpdate('updateNewMessage', (u: TdObject): void => {
+    // TDLib 的通知组 ID 与本地发布的 ID 无法对应，使用消息、已读和删除更新。
+    this.unsubs.push(client.onUpdate('updateNewMessage', (u: TdObject): void => inbox.whenReady((): void => {
       const message = u['message'] as TdObject | undefined;
       const chatId: number = message !== undefined
         ? ((message['chat_id'] as number | undefined) ?? 0) : 0;
       const outgoing: boolean = message !== undefined
         ? ((message['is_outgoing'] as boolean | undefined) ?? false) : false;
       this.considerFallbackNotice(message, chatId, outgoing);
-    }));
+    })));
+    // 消息被编辑（含媒体 caption 改写）→ 如果改的正是通知上那条，就地更新正文。
+    // 官方 NotificationsController 同样把编辑视为通知生命周期的更新，不另起一条。
+    this.unsubs.push(client.onUpdate('updateMessageContent', (u: TdObject): void => inbox.whenReady((): void => {
+      this.considerEditedMessage((u['chat_id'] as number | undefined) ?? 0,
+        (u['message_id'] as number | undefined) ?? 0,
+        u['new_content'] as TdObject | undefined);
+    })));
+    // 删除/撤回 → 通知上那条没了就撤销；否则保留（同会话还有别的未读）。
+    this.unsubs.push(client.onUpdate('updateDeleteMessages', (u: TdObject): void => inbox.whenReady((): void => {
+      if (u['from_cache'] === true && u['is_permanent'] !== true) { return; }
+      this.considerDeletedMessages((u['chat_id'] as number | undefined) ?? 0,
+        u['message_ids'] as number[] | undefined);
+    })));
+    this.unsubs.push(client.onUpdate('updateAuthorizationState', (u: TdObject): void => inbox.whenReady((): void => {
+      const state = u['authorization_state'] as TdObject | undefined;
+      if (state?.['@type'] === 'authorizationStateLoggingOut') {
+        this.loggedOut = true;
+        this.inbox.clear(this.publisher);
+        this.publisher.cancelGroup(this.groupName());
+      } else if (state?.['@type'] === 'authorizationStateReady') {
+        this.loggedOut = false;
+      }
+    })));
     // 分类通知设置变更（通知设置页或其他设备修改）→ 刷新缓存。
     this.unsubs.push(client.onUpdate('updateScopeNotificationSettings',
       (u: TdObject): void => {
@@ -122,21 +209,17 @@ export class NotificationService {
     // 会话读完（在本机或其他设备）→ 撤掉它已弹出的通知。TDLib 通知组的
     // removed_notification_ids 用的是它自己的 id，与我们发布的 id 无法映射，
     // 因此改用已读水位驱动撤销。
-    this.unsubs.push(client.onUpdate('updateChatReadInbox', (u: TdObject): void => {
+    this.unsubs.push(client.onUpdate('updateChatReadInbox', (u: TdObject): void => inbox.whenReady((): void => {
       const unread: number = (u['unread_count'] as number | undefined) ?? 0;
-      if (unread > 0) {
-        return;
-      }
       const chatId: number = (u['chat_id'] as number | undefined) ?? 0;
-      const shown = this.noticeIdsByChat.get(chatId);
-      if (shown === undefined) {
+      const readId = (u['last_read_inbox_message_id'] as number | undefined) ?? 0;
+      this.inbox.removeLegacy(chatId, this.publisher, (id: number): boolean => unread === 0 || id <= readId);
+      const shownId = this.inbox.rows.get(chatId)?.messageId ?? 0;
+      if (unread > 0 && (shownId === 0 || shownId > readId)) {
         return;
       }
-      this.noticeIdsByChat.delete(chatId);
-      for (const id of shown) {
-        this.publisher.cancel(id);
-      }
-    }));
+      this.cancelNoticeForChat(chatId);
+    })));
   }
 
   // 启用 TDLib 通知管理器。必须在 td_init 完成（Auth Ready）后调用 ——
@@ -159,10 +242,15 @@ export class NotificationService {
   }
 
   close(): void {
+    this.closed = true;
     for (const un of this.unsubs) {
       un();
     }
     this.unsubs = [];
+    if (this.callNoticeShown) {
+      this.callNoticeShown = false;
+      this.publisher.cancel(CALL_NOTIFICATION_ID, this.callLabel());
+    }
     if (this.unsubCall !== null) {
       this.unsubCall();
       this.unsubCall = null;
@@ -186,55 +274,6 @@ export class NotificationService {
     });
   }
 
-  private buildNotice(notification: TdObject, groupId: number,
-    chatId: number): LocalNotice | null {
-    const id: number = (notification['id'] as number | undefined) ?? 0;
-    if (id <= 0) {
-      return null;
-    }
-    const type = notification['type'] as TdObject | undefined;
-    const typeName: string = type !== undefined
-      ? ((type['@type'] as string | undefined) ?? '') : '';
-    const entry = this.chats.entryOf(chatId);
-    const title: string = entry !== undefined && entry.title !== '' ? entry.title : str('ns_new_message');
-    if (typeName === 'notificationTypeNewMessage') {
-      const message = type!['message'] as TdObject | undefined;
-      const preview: string = formatPreview(message ?? null);
-      const who: string = message !== undefined ? this.senderPrefix(message, chatId) : '';
-      const body: NotificationBody = notificationBody(title, who, preview,
-        this.previewAllowed(chatId), str('ns_new_message'), str('ns_new_message_body'));
-      return {
-        id: id, groupId: groupId, chatId: chatId,
-        title: body.title, text: body.text, isCall: false,
-        messageId: message !== undefined ? ((message['id'] as number | undefined) ?? 0) : 0,
-        avatarPath: message !== undefined
-          ? this.senderAvatarPath(message, chatId)
-          : (entry !== undefined ? entry.avatarPath : '')
-      };
-    }
-    if (typeName === 'notificationTypeNewCall') {
-      return {
-        id: id, groupId: groupId, chatId: chatId,
-        title: title, text: str('ns_incoming_call'), isCall: true,
-        avatarPath: entry !== undefined ? entry.avatarPath : ''
-      };
-    }
-    if (typeName === 'notificationTypeNewSecretChat') {
-      return {
-        id: id, groupId: groupId, chatId: chatId,
-        title: title, text: str('ns_new_secret_chat'), isCall: false,
-        avatarPath: entry !== undefined ? entry.avatarPath : ''
-      };
-    }
-    // notificationTypeNewPushMessage 仅在推送场景出现，本方案不会收到。
-    return null;
-  }
-
-  // 通知发布的唯一来源。本机 td 的 updateNotificationGroup 只在启动同步等
-  // 特定时机产出，后台实时消息期间并不推送，因此不能依赖它发布；改为直接
-  // 从 updateNewMessage 生成，静音判定用 ChatStore 已同步的 isMuted。
-  // 已发通知按会话记录，会话被读完时统一撤销。
-  private noticeIdsByChat: Map<number, number[]> = new Map();
   // 分类默认静音已搬到 store/ScopeMuteStore——界面也要读它（会话列表画不画
   // 铃铛）。留在服务实例里的那份别人拿不到，结果就是"通知不弹、列表却显示
   // 未静音"这种自相矛盾。
@@ -313,6 +352,7 @@ export class NotificationService {
       req['scope'] = { '@type': typeNames[i] } as TdObject;
       const key: string = scopes[i];
       this.client.send(req).then((res: TdObject): void => {
+        if (this.closed || this.loggedOut) { return; }
         const muted: boolean = ((res['mute_for'] as number | undefined) ?? 0) > 0;
         setScopeMuted(key, muted);
         setScopePreview(key, (res['show_preview'] as boolean | undefined) ?? true);
@@ -330,9 +370,96 @@ export class NotificationService {
     return entry === undefined ? true : scopePreviewForKind(entry.kind);
   }
 
+  // HarmonyOS 按 (id,label) 标识一行。label 带完整槽位/会话；即使数值哈希碰撞也互不覆盖。
+  private noticeIdFor(chatId: number): number {
+    let hash: number = 5381;
+    const text: string = this.chatLabel(chatId);
+    for (let i = 0; i < text.length; i++) {
+      hash = ((hash * 33) ^ text.charCodeAt(i)) >>> 0;
+    }
+    return 1000 + (hash % 898000);
+  }
+
+  // 官方语义：只有「屏幕亮着 + 应用在前台 + 当前打开的正是这个会话」才不打扰。
+  // 应用在前台但停在设置页/别的会话时照常通知。power.isActive() 失败时按亮屏处理
+  // （前台且正停在该会话，漏一条通知的代价小于打扰）。
+  private shouldSuppress(chatId: number): boolean {
+    if (!this.isForeground() || !isVisibleNoticeChat(this.slotId, chatId)) {
+      return false;
+    }
+    try {
+      return this.isScreenActive();
+    } catch (e) {
+      return true;
+    }
+  }
+
+  private groupName(): string {
+    return `messages_${this.slotId}`;
+  }
+
+  private chatLabel(chatId: number): string {
+    return `message/${this.slotId}/${chatId}`;
+  }
+
+  private callLabel(): string {
+    return `call/${this.slotId}`;
+  }
+
+  private cancelNoticeForChat(chatId: number): void {
+    const shown = this.inbox.rows.get(chatId);
+    if (shown === undefined) {
+      return;
+    }
+    this.inbox.rows.delete(chatId);
+    this.publisher.cancel(shown.id, shown.label);
+  }
+
+  private considerEditedMessage(chatId: number, messageId: number,
+    newContent: TdObject | undefined): void {
+    if (chatId === 0 || messageId === 0 || newContent === undefined) {
+      return;
+    }
+    const shown = this.inbox.rows.get(chatId);
+    if (shown === undefined || (shown.messageId ?? 0) !== messageId) {
+      return;
+    }
+    const draft: TdObject = { '@type': 'message', 'content': newContent };
+    const title = this.chats.entryOf(chatId)?.title || str('ns_new_message');
+    const body = notificationBody(title, shown.senderPrefix ?? '', formatPreview(draft),
+      this.previewAllowed(chatId), str('ns_new_message'), str('ns_new_message_body'));
+    if (shown.title === body.title && shown.text === body.text) { return; }
+    const edited: LocalNotice = {
+      id: shown.id, label: shown.label, slotId: shown.slotId, chatId: chatId, messageId: messageId,
+      title: body.title, text: body.text, isCall: false, avatarPath: shown.avatarPath,
+      groupName: shown.groupName, senderPrefix: shown.senderPrefix
+    };
+    this.inbox.rows.set(chatId, edited);
+    this.publisher.publish(edited, true);
+  }
+
+  private considerDeletedMessages(chatId: number, messageIds: number[] | undefined): void {
+    if (chatId === 0 || messageIds === undefined) {
+      return;
+    }
+    this.inbox.removeLegacy(chatId, this.publisher, (id: number): boolean => messageIds.indexOf(id) >= 0);
+    const shown = this.inbox.rows.get(chatId);
+    if (shown === undefined) {
+      return;
+    }
+    const last: number = shown.messageId ?? 0;
+    if (last !== 0 && messageIds.indexOf(last) >= 0) {
+      // 通知展示的那条被删了。保留一条指向已删除消息的通知只会点空。
+      this.cancelNoticeForChat(chatId);
+    }
+  }
+
   private considerFallbackNotice(message: TdObject | undefined, chatId: number,
     outgoing: boolean): void {
-    if (message === undefined || outgoing || chatId === 0 || this.isForeground()) {
+    if (this.loggedOut || message === undefined || outgoing || chatId === 0) {
+      return;
+    }
+    if (this.shouldSuppress(chatId)) {
       return;
     }
     // 判定顺序：会话在不在我的列表里 → 本机类型开关 → 服务端（会话/分类）静音。
@@ -341,14 +468,8 @@ export class NotificationService {
     }
     const entry = this.chats.entryOf(chatId);
     const messageId: number = (message['id'] as number | undefined) ?? 0;
-    if (messageId === 0) {
+    if (messageId <= (this.inbox.rows.get(chatId)?.messageId ?? 0)) {
       return;
-    }
-    // TDLib 通知 id 是小整数；用会话内消息序号压缩到安全范围避免冲突。
-    const noticeId: number = Math.abs(Math.floor(messageId / 1048576)) % 900000 + 1000;
-    const shown: number[] = this.noticeIdsByChat.get(chatId) ?? [];
-    if (shown.indexOf(noticeId) < 0) {
-      this.noticeIdsByChat.set(chatId, [...shown, noticeId]);
     }
     const preview: string = formatPreview(message);
     const who: string = this.senderPrefix(message, chatId);
@@ -356,16 +477,22 @@ export class NotificationService {
       entry !== undefined && entry.title !== '' ? entry.title : str('ns_new_message'),
       who, preview, this.previewAllowed(chatId),
       str('ns_new_message'), str('ns_new_message_body'));
-    this.publisher.publish({
-      id: noticeId,
-      groupId: 0,
+    const notice: LocalNotice = {
+      id: this.noticeIdFor(chatId),
+      label: this.chatLabel(chatId),
+      slotId: this.slotId,
       chatId: chatId,
       title: body.title,
       text: body.text,
       isCall: false,
       messageId: messageId,
-      avatarPath: this.senderAvatarPath(message, chatId)
-    });
+      avatarPath: this.senderAvatarPath(message, chatId),
+      groupName: this.groupName(),
+      senderPrefix: who
+    };
+    this.inbox.removeLegacy(chatId, this.publisher, (): boolean => true);
+    this.inbox.rows.set(chatId, notice);
+    this.publisher.publish(notice);
   }
 
   // 群/频道消息的头像应该是发信人的，不是会话的 —— 官方客户端就是这样，
@@ -467,7 +594,7 @@ export class NotificationService {
       this.callNoticeShown = true;
       const caller = this.chats.entryOf(s.peerUserId);
       this.publisher.publish({
-        id: CALL_NOTIFICATION_ID, groupId: 0, chatId: s.peerUserId,
+        id: CALL_NOTIFICATION_ID, label: this.callLabel(), slotId: this.slotId, chatId: s.peerUserId,
         title: s.peerName !== '' ? s.peerName : str('ns_incoming_call'),
         text: s.isVideo ? str('ns_incoming_video_call') : str('ns_incoming_voice_call'), isCall: true,
         avatarPath: caller !== undefined ? caller.avatarPath : ''
@@ -476,7 +603,7 @@ export class NotificationService {
     }
     if (!ringing && this.callNoticeShown) {
       this.callNoticeShown = false;
-      this.publisher.cancel(CALL_NOTIFICATION_ID);
+      this.publisher.cancel(CALL_NOTIFICATION_ID, this.callLabel());
     }
   }
 }

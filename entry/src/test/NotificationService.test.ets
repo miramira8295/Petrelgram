@@ -1,3 +1,4 @@
+import { showNoticeChat, hideNoticeChat } from '../main/ets/util/notificationPresence';
 import { describe, it, expect } from '@ohos/hypium';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge } from '../main/ets/tdkit/TdTypes';
@@ -8,7 +9,7 @@ import { CallSession } from '../main/ets/services/CallSession';
 import { FileService } from '../main/ets/services/FileService';
 import { NullCallMedia } from '../main/ets/services/CallMediaBridge';
 import {
-  NotificationService, NotificationPublisher, LocalNotice, CALL_NOTIFICATION_ID
+  AccountMessageNotices, NotificationService, NotificationPublisher, LocalNotice, CALL_NOTIFICATION_ID
 } from '../main/ets/services/NotificationService';
 
 class FakeBridge implements TdBridge {
@@ -23,7 +24,7 @@ class FakePublisher implements NotificationPublisher {
   cancelled: number[] = [];
   publish(notice: LocalNotice): void { this.published.push(notice); }
   cancel(id: number): void { this.cancelled.push(id); }
-  cancelAll(): void {}
+  cancelGroup(_groupName: string): void {}
 }
 
 // 已加入的会话在 TDLib 里必然带 position。**用例里不能给空数组**——那模拟的是
@@ -47,14 +48,14 @@ interface Env {
   chats: ChatStore;
 }
 
-function setup(): Env {
+function setup(slotId: string = 'primary', screenActive: boolean = true): Env {
   const b = new FakeBridge();
   const c = new TdClient(b);
   const users = new UserStore(c);
   const chats = new ChatStore(c, users);
   const publisher = new FakePublisher();
   const env: Env = { bridge: b, publisher: publisher, service: null!, foreground: false, chats };
-  env.service = new NotificationService(c, chats, publisher, (): boolean => env.foreground);
+  env.service = new NotificationService(c, chats, publisher, (): boolean => env.foreground, slotId, new AccountMessageNotices(), (): boolean => screenActive);
   c.start();
   // 提供会话标题
   const chat: TdObject = { '@type': 'chat' };
@@ -135,7 +136,7 @@ function setupGroup(): GroupEnv {
   const files = new FileService(c, chats);
   const publisher = new FakePublisher();
   const env: GroupEnv = { bridge: b, publisher: publisher, service: null!, foreground: false, chats };
-  env.service = new NotificationService(c, chats, publisher, (): boolean => env.foreground);
+  env.service = new NotificationService(c, chats, publisher, (): boolean => env.foreground, 'primary', new AccountMessageNotices());
   env.service.attachSenderSources(users, files);
   c.start();
   const type: TdObject = { '@type': 'chatTypeSupergroup' };
@@ -291,11 +292,45 @@ export default function notificationServiceTest() {
       feedNewMessage(env.bridge, 5, 4194304, '我发的', true);
       expect(env.publisher.published.length).assertEqual(0);
     });
-    it('foreground_suppresses_publish', 0, () => {
-      const env = setup();
+    it('foreground_suppresses_only_visible_chat_on_lit_screen', 0, () => {
+      const env = setup('primary');
       env.foreground = true;
-      feedNewMessage(env.bridge, 5, 8388608, 'hi', false);
+      showNoticeChat(1, 'primary', 5);
+      feedNewMessage(env.bridge, 5, 4194304, 'visible', false);
       expect(env.publisher.published.length).assertEqual(0);
+      showNoticeChat(2, 'primary', 6);
+      hideNoticeChat(1);
+      feedNewMessage(env.bridge, 5, 8388608, 'other chat', false);
+      expect(env.publisher.published.length).assertEqual(1);
+      hideNoticeChat(2);
+      feedNewMessage(env.bridge, 5, 12582912, 'settings', false);
+      expect(env.publisher.published.length).assertEqual(2);
+    });
+    it('screen_off_or_other_account_allows_same_chat_notification', 0, () => {
+      showNoticeChat(1, 'primary', 5);
+      const locked = setup('primary', false);
+      locked.foreground = true;
+      feedNewMessage(locked.bridge, 5, 4194304, 'locked', false);
+      const other = setup('other');
+      other.foreground = true;
+      feedNewMessage(other.bridge, 5, 4194304, 'other', false);
+      expect(locked.publisher.published.length).assertEqual(1);
+      expect(other.publisher.published.length).assertEqual(1);
+      expect(locked.publisher.published[0].label === other.publisher.published[0].label).assertFalse();
+      hideNoticeChat(1);
+    });
+    it('cache_eviction_keeps_unread_notice_until_permanent_delete', 0, () => {
+      const env = setup();
+      feedNewMessage(env.bridge, 5, 4194304, 'old', false);
+      feedNewMessage(env.bridge, 5, 8388608, 'latest', false);
+      expect(env.publisher.published[0].id).assertEqual(env.publisher.published[1].id);
+      const remove: TdObject = { '@type': 'updateDeleteMessages', 'chat_id': 5,
+        'message_ids': [8388608], 'from_cache': true, 'is_permanent': false };
+      env.bridge.onReceive(JSON.stringify(remove));
+      expect(env.publisher.cancelled.length).assertEqual(0);
+      remove['is_permanent'] = true;
+      env.bridge.onReceive(JSON.stringify(remove));
+      expect(env.publisher.cancelled.length).assertEqual(1);
     });
     it('read_inbox_cancels_chat_notices', 0, () => {
       const env = setup();

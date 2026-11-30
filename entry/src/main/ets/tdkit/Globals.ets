@@ -21,7 +21,7 @@ import { ChatThemeStore } from '../store/ChatThemeStore';
 import { AccentColorStore } from '../store/AccentColorStore';
 import { CallSession, setCallLibraryVersions } from '../services/CallSession';
 import { NativeCallMedia, nativeCallVersionsJson } from '../services/NativeCallMedia';
-import { NotificationService } from '../services/NotificationService';
+import { AccountMessageNotices, NotificationService } from '../services/NotificationService';
 import { SystemNotificationPublisher } from '../services/SystemNotificationPublisher';
 import { registerMessageSyncWork } from '../services/MessageSyncWork';
 import { WebPushConfig, registerWebPush, resolvePushChannel, startupPushConfig } from '../services/WebPushRegistration';
@@ -64,6 +64,8 @@ let accentColors: AccentColorStore | undefined = undefined;
 let callSession: CallSession | undefined = undefined;
 let storyStore: StoryStore | undefined = undefined;
 let notifications: NotificationService | undefined = undefined;
+let localPublisher: SystemNotificationPublisher | undefined;
+const messageNoticesBySlot: Map<string, AccountMessageNotices> = new Map();
 let appBundleName: string = '';
 let baseFilesDir: string = '';
 let activeTdFilesDirectory: string = '';
@@ -231,9 +233,16 @@ function createRuntime(slotId: string): void {
   if (notifications !== undefined) {
     notifications.close();
   }
-  notifications = new NotificationService(
-    client, chats, new SystemNotificationPublisher(appBundleName, 'EntryAbility'),
-    (): boolean => AppStorage.get<boolean>('appIsForeground') ?? true);
+  if (localPublisher === undefined) {
+    localPublisher = new SystemNotificationPublisher(appBundleName, 'EntryAbility');
+  }
+  let inbox = messageNoticesBySlot.get(slotId);
+  if (inbox === undefined) {
+    inbox = new AccountMessageNotices(localPublisher.restoreMessages(slotId));
+    messageNoticesBySlot.set(slotId, inbox);
+  }
+  notifications = new NotificationService(client, chats, localPublisher,
+    (): boolean => AppStorage.get<boolean>('appIsForeground') ?? true, slotId, inbox);
   notifications.attachSenderSources(users, files);
   notifications.attachCallSession(callSession);
   const runtimeClient = client;
