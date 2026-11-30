@@ -526,4 +526,8 @@ export class MediaSaveState {
     this.pendingFileOpenId = 0;
     this.fileOpenInFlightId = 0;
   }
+
+  leavePendingFileInDownloads(): void {
+    this.pendingFileOpenId = 0;
+  }
 }

@@ -3566,6 +3566,7 @@ export struct ChatPage {
   }
 
   private handleWillHide(): void {
+    this.mediaSave.leavePendingFileInDownloads();
     hideNoticeChat(this.chatDestToken);
     this.remoteDelete.flush();
     cancelClearChatDetailHiding(true);
@@ -4938,6 +4939,7 @@ export struct ChatPage {
       this.store?.resumeOpenChat();
     } else {
       this.inputSwitch.cancel();
+      this.mediaSave.leavePendingFileInDownloads();
       this.appWentBackground = true;
       this.store?.suspendOpenChat();
     }

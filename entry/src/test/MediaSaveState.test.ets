@@ -587,6 +587,33 @@ export default function mediaSaveStateTest() {
       expect(host.callOrder.includes('context')).assertTrue();
     });
 
+    it('leaving a chat keeps the download and ignores its later completion until tapped again', 0, (): void => {
+      const wired: WiredStore = newWiredStore(4);
+      pushNewMessage(wired.bridge, documentMessage(40, 4, 300));
+      const host: FakeHost = new FakeHost();
+      host.findMsgResult = wired.store.getMessages()[0];
+      host.storeValue = wired.store;
+      const controller: MediaSaveState = controllerOn(host);
+      controller.onFileTap(40);
+      expect(wired.bridge.sent.some((raw: string): boolean => {
+        const request = JSON.parse(raw) as TdObject;
+        return request['@type'] === 'addFileToDownloads' && request['file_id'] === 300;
+      })).assertTrue();
+
+      const sentBefore: number = wired.bridge.sent.length;
+      controller.leavePendingFileInDownloads();
+      expect(wired.bridge.sent.length).assertEqual(sentBefore);
+      const done: MessageEntry = cloneMessage(wired.store.getMessages()[0]);
+      done.videoPath = '/local/done.pdf';
+      host.callOrder = [];
+      controller.onSnapshot([done], wired.store, 'private');
+      expect(host.callOrder.includes('context')).assertFalse();
+
+      host.findMsgResult = done;
+      controller.onFileTap(40);
+      expect(host.callOrder.includes('context')).assertTrue();
+    });
+
     // 【验收时降级了这条用例的声称范围——它钉不住自己说的那件事】
     // 原意是防 landPendingFileOpen 成功分支忘了把 pendingFileOpenId 复位为 0。
     // 但把那一行 `this.pendingFileOpenId = 0;` 删掉，这条用例照样全绿（验收时
