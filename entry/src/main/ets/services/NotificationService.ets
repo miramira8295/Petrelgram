@@ -42,7 +42,7 @@ export interface LocalNotice {
 export interface NotificationPublisher {
   publish(notice: LocalNotice, updateOnly?: boolean): void;
   cancel(id: number, label: string, legacy?: LocalNotice): void;
-  cancelGroup(groupName: string): void;
+  cancelMessages(slotId: string): void;
 }
 
 // A TDLib runtime is replaced on account switches. Its notification rows remain
@@ -51,6 +51,7 @@ export class AccountMessageNotices {
   readonly rows: Map<number, LocalNotice> = new Map();
   private pending: Array<() => void> | null = null;
   private legacy: Map<number, LocalNotice[]> = new Map();
+  private discarded: boolean = false;
 
   constructor(restore?: Promise<LocalNotice[]>) {
     if (restore === undefined) { return; }
@@ -103,7 +104,18 @@ export class AccountMessageNotices {
     this.rows.clear();
   }
 
+  discard(publisher: NotificationPublisher, slotId: string): void {
+    this.discarded = true;
+    publisher.cancelMessages(slotId);
+    if (this.pending === null) { this.clear(publisher); } else {
+      // Active-notification discovery can already be in flight. Drop queued TD
+      // updates and retire any legacy rows that lookup may still return.
+      this.pending = [(): void => this.clear(publisher)];
+    }
+  }
+
   whenReady(apply: () => void): void {
+    if (this.discarded) { return; }
     if (this.pending === null) { apply(); } else { this.pending.push(apply); }
   }
 }
@@ -165,7 +177,7 @@ export class NotificationService {
       if (state?.['@type'] === 'authorizationStateLoggingOut') {
         this.loggedOut = true;
         this.inbox.clear(this.publisher);
-        this.publisher.cancelGroup(this.groupName());
+        this.publisher.cancelMessages(this.slotId);
       } else if (state?.['@type'] === 'authorizationStateReady') {
         this.loggedOut = false;
       }

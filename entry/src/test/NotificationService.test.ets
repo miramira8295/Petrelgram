@@ -24,7 +24,7 @@ class FakePublisher implements NotificationPublisher {
   cancelled: number[] = [];
   publish(notice: LocalNotice): void { this.published.push(notice); }
   cancel(id: number): void { this.cancelled.push(id); }
-  cancelGroup(_groupName: string): void {}
+  cancelMessages(_slotId: string): void {}
 }
 
 // 已加入的会话在 TDLib 里必然带 position。**用例里不能给空数组**——那模拟的是

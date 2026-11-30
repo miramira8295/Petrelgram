@@ -80,6 +80,13 @@ export function appFilesDir(): string {
   return baseFilesDir;
 }
 
+function messageNoticePublisher(): SystemNotificationPublisher {
+  if (localPublisher === undefined) {
+    localPublisher = new SystemNotificationPublisher(appBundleName, 'EntryAbility');
+  }
+  return localPublisher;
+}
+
 export function initTdKit(context: common.Context): void {
   if (client !== undefined) {
     return;
@@ -87,6 +94,12 @@ export function initTdKit(context: common.Context): void {
   initTdLanguageContext(context.getApplicationContext());
   baseFilesDir = context.filesDir;
   appBundleName = context.applicationInfo.name;
+  accountRegistry.onSlotRemoved((slotId: string): void => {
+    const publisher = messageNoticePublisher();
+    const inbox = messageNoticesBySlot.get(slotId) ?? new AccountMessageNotices(publisher.restoreMessages(slotId));
+    messageNoticesBySlot.delete(slotId);
+    inbox.discard(publisher, slotId);
+  });
   accountRegistry.init(context);
   // 上次在登录页被杀掉的「加账号」流程会留下一个空的 active 槽位，重开 app
   // 就只剩登录页、原账号再也进不去。建运行时之前先把它交还给来源账号。
@@ -233,15 +246,13 @@ function createRuntime(slotId: string): void {
   if (notifications !== undefined) {
     notifications.close();
   }
-  if (localPublisher === undefined) {
-    localPublisher = new SystemNotificationPublisher(appBundleName, 'EntryAbility');
-  }
+  const publisher = messageNoticePublisher();
   let inbox = messageNoticesBySlot.get(slotId);
   if (inbox === undefined) {
-    inbox = new AccountMessageNotices(localPublisher.restoreMessages(slotId));
+    inbox = new AccountMessageNotices(publisher.restoreMessages(slotId));
     messageNoticesBySlot.set(slotId, inbox);
   }
-  notifications = new NotificationService(client, chats, localPublisher,
+  notifications = new NotificationService(client, chats, publisher,
     (): boolean => AppStorage.get<boolean>('appIsForeground') ?? true, slotId, inbox);
   notifications.attachSenderSources(users, files);
   notifications.attachCallSession(callSession);

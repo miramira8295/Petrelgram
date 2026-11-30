@@ -66,6 +66,9 @@ class AccountRegistry {
   private accounts: TdAccountSummary[] = [];
   private activeSlot: string = PRIMARY_SLOT;
   private baseFilesDir: string = '';
+  private removedListener?: (slotId: string) => void;
+
+  onSlotRemoved(listener: (slotId: string) => void): void { this.removedListener = listener; }
 
   // 磁盘上这个库是不是真的登录过。
   private static hasLiveSession(databaseDirectory: string): boolean {
@@ -417,10 +420,16 @@ class AccountRegistry {
     if (removed <= 0 || next.length === 0) {
       return 0;
     }
+    const removedSlots = this.accounts.filter((item: TdAccountSummary): boolean => slotIds.indexOf(item.slotId) >= 0);
     this.accounts = next;
     logE(`AccountRegistry.dropSlots(${reason}): ${slotIds.join(',')}`);
     this.persist();
     this.bumpRegistryEpoch();
+    for (const account of removedSlots) {
+      try { this.removedListener?.(account.slotId); } catch (error) {
+        logE(`AccountRegistry slot removal listener: ${error}`);
+      }
+    }
     return removed;
   }
 

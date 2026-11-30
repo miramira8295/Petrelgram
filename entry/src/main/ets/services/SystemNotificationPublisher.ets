@@ -110,7 +110,9 @@ export class SystemNotificationPublisher implements NotificationPublisher {
   }
 
   cancel(id: number, label: string, legacy?: LocalNotice): void {
-    this.remove((notice: LocalNotice): boolean => notice.id === id && notice.label === label,
+    this.remove((notice: LocalNotice): boolean => notice.id === id && notice.label === label &&
+      (legacy === undefined || (notice.slotId === legacy.slotId && notice.chatId === legacy.chatId &&
+        notice.messageId === legacy.messageId)),
       async (): Promise<void> => {
         if (legacy !== undefined && !await this.stillOwnsLegacy(legacy)) { return; }
         await notificationManager.cancel(id, label);
@@ -127,9 +129,25 @@ export class SystemNotificationPublisher implements NotificationPublisher {
     } catch (_) { return false; }
   }
 
-  cancelGroup(groupName: string): void {
-    this.remove((notice: LocalNotice): boolean => notice.groupName === groupName,
-      (): Promise<void> => notificationManager.cancelGroup(groupName));
+  cancelMessages(slotId: string): void {
+    const groupName = `messages_${slotId}`;
+    const labelPrefix = `message/${slotId}/`;
+    this.remove((notice: LocalNotice): boolean => notice.groupName === groupName && notice.label.startsWith(labelPrefix),
+      async (): Promise<void> => {
+        // Early versions could also put unlabeled cards in this group. They
+        // require Want parameter verification before an individual cancellation.
+        const active = await notificationManager.getActiveNotifications();
+        const cancels: Promise<void>[] = [];
+        for (const request of active) {
+          const label = request.label ?? '';
+          if (request.groupName === groupName && label.startsWith(labelPrefix) && request.id !== undefined) {
+            cancels.push(notificationManager.cancel(request.id, label).catch((error: BusinessError): void => {
+              if (error.code !== 1600007) { logE(`Cancel message notification: ${error.message}`); }
+            }));
+          }
+        }
+        await Promise.all(cancels);
+      });
   }
 
   private remove(matches: (notice: LocalNotice) => boolean, operation: () => Promise<void>): void {
