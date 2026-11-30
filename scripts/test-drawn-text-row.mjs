@@ -68,8 +68,10 @@ const ctx=vm.createContext({StaticMiniThumbnail:class{constructor(_owner,params)
   SourceType:{TouchScreen:1,Mouse:2},TouchType:{Down:0,Up:1,Move:2,Cancel:3},
   firstFinger:list=>list[0],messageGesturePolicy:()=>({tapOpensMenu:true,longPressSelects:false,longPressOpensMenu:true}),
   tableScrollTouched:()=>false,isEdgeSwipeStart:x=>x<36,SWIPE_REPLY_MAX:-70,SWIPE_REPLY_TRIGGER:-40,SWIPE_SELECT_MAX:70,SWIPE_SELECT_TRIGGER:40,
-  Curve:{EaseOut:1},Date:{now:()=>1000},messageDragType:()=> 'general.plain-text',startMessageTouchDrag:()=>false});
+  Curve:{EaseOut:1},Date:{now:()=>1000},
+  preflightMessageDrag:()=>()=>{},startMessageTouchDrag:()=>false});
 function load(path,names=[]){const s=fs.readFileSync(path,'utf8').replace(/^import\s[\s\S]*?;\r?\n/gm,'').replace(/@(?:Require|Param|Local|Computed|Event|ObservedV2|Trace)\s*/g,'').replace(/@Monitor\([^)]*\)\s*/g,'').replace(/\bexport /g,'');vm.runInContext(ts.transpileModule(s+names.map(n=>`\nglobalThis.${n}=${n};`).join(''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx,{filename:path});}
+load(root+'util/messageDrag.ets');
 ctx.AppStorage={get:()=>undefined};
 load(root+'util/drawnPlacementKey.ets',['drawnPlacementKey']);
 load(root+'util/systemFontWeight.ets');
