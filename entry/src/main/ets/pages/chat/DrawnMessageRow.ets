@@ -86,8 +86,8 @@ import { LegacyTextRow } from './LegacyTextRow';
 import { DrawnTextLayouts } from './DrawnTextLayout';
 import { drawnTextRowEligible } from '../../util/drawnTextRowPolicy';
 import { MessageDragGesture } from '../../util/messageDragGesture';
-import { configureMessageDrag, startMessageTouchDrag } from '../../services/MessageDragSource';
-import { messageDragType } from '../../util/messageDrag';
+import { configureMessageDrag, preflightMessageDrag, endMessageDrag, startMessageTouchDrag } from '../../services/MessageDragSource';
+import { messageDragContentReady, messageDragType } from '../../util/messageDrag';
 import { tableScrollTouched } from '../../util/tableTouchChannel';
 import { LegacyAlbumMessageBubble } from './LegacyAlbumMessageBubble';
 import { DrawnAlbumLayouts } from './DrawnAlbumLayout';
@@ -481,6 +481,7 @@ export struct DrawnMessageRow {
       const identity = `${this.rowData.chatId}:${m.rowId}`;
       if (identity !== this.inputIdentity) {
         this.canvasTransition?.cancel();
+        if (this.touchRowId) { this.dragGesture.reset(); }
         this.inputIdentity = identity; this.touchPlan = null; this.touchReaction = null; this.touchLink = null;
         this.touchRowId = 0; this.touchChatId = 0; this.foreground.press(null);
       }
@@ -793,9 +794,15 @@ export struct DrawnMessageRow {
       if (m.senderIsUser && m.senderId > 0) { this.actions.onAvatarLongPress(m.senderId, m.senderName, f.globalY); }
       return;
     }
-    if (this.canDragMessage() && this.touchOnBody) {
-      this.dragGesture.markMenuOpened();
+    const policy = messageGesturePolicy(this.env.gestureScheme);
+    if (this.touchOnBody && policy.longPressSelects && !this.rowData.selectionActive &&
+      this.actions.onPreviewMessages !== undefined) {
+      if (this.dragGesture.previewSelection(this.rowGroup.memberIds, this.actions.onPreviewMessages)) {
+        this.claimed = true; this.touchLink = null; this.foreground.press(null);
+      }
+      return;
     }
+    if (this.canDragMessage() && this.touchOnBody) { this.dragGesture.markMenuOpened(); }
     this.invokeLongPress(x);
   }
   private invokeLongPress(x: number): void {
@@ -875,31 +882,69 @@ export struct DrawnMessageRow {
     else if (select) { this.actions.onSelectMessages(this.rowGroup.memberIds); }
   }
 
+  private dragNoticeAt: number = 0;
+
   private canDragMessage(): boolean {
-    return this.kind === 'text' && !this.rowData.selectionActive && !this.rowData.editingActive &&
-      this.rowGroup.memberIds.length === 1 && this.rowGroup.head.id > 0;
+    if (this.rowData.selectionActive ||
+      this.rowData.editingActive ||
+      this.rowGroup.memberIds.length !== 1 || this.rowGroup.head.id <= 0) { return false; }
+    if (messageDragType(this.rowGroup.head.contentType) === '') { return false; }
+    // 单媒体气泡（图片/视频/语音/文件）和纯文字气泡都能拖；相册是多条消息，
+    // 拖出去无法对应一条可交付内容，仍不参与。
+    return this.kind === 'text' || this.kind === 'single';
+  }
+
+  private dragContentReady(): boolean {
+    const head = this.rowGroup.head;
+    return messageDragContentReady(messageDragType(head.contentType), head.photoPath, head.photoFullPath,
+      head.videoPath);
+  }
+
+  private notifyDragNeedsDownload(): void {
+    const now = Date.now();
+    if (now - this.dragNoticeAt < 1500) { return; }
+    this.dragNoticeAt = now;
+    showToast(str('drag_download_first'), 2500);
   }
   private dragTouch(event: TouchEvent): void {
     const t = event.touches[0] ?? event.changedTouches[0], p = this.plan;
+    if (event.type === TouchType.Cancel || event.touches.length > 1) { this.dragGesture.reset(); return; }
     if (event.type === TouchType.Down) {
       this.dragGesture.reset();
       this.touchOnBody = t !== undefined && p !== null && t.x >= p.bubbleX && this.reactionAt(t.x, t.y) === null;
       this.allowBodyDrag = this.touchOnBody;
-      if (this.canDragMessage() && this.touchOnBody && t !== undefined) {
-        this.dragGesture.begin(t.windowX, t.windowY, Date.now(), event.source === SourceType.TouchScreen);
+      if (this.touchOnBody && t !== undefined) {
+        const draggable = this.canDragMessage();
+        if (!draggable && (this.rowData.selectionActive || !messageGesturePolicy(this.env.gestureScheme).longPressSelects)) { return; }
+        const touchScreen = event.source === SourceType.TouchScreen;
+        this.dragGesture.begin(t.windowX, t.windowY, Date.now(), touchScreen);
+        if (draggable) {
+          this.dragGesture.trackPreflight(preflightMessageDrag(this.rowData.chatId, this.rowGroup.head.id, !touchScreen));
+        }
       }
       return;
     }
-    if (!this.canDragMessage() || !this.touchOnBody) { return; }
+    if (!this.touchOnBody) { return; }
     const now = Date.now();
     const stale = this.touchRowId !== this.rowGroup.head.rowId || this.touchChatId !== this.rowData.chatId;
+    if (stale) {
+      this.dragGesture.end(now, true); return;
+    }
     if (event.type === TouchType.Move && t !== undefined) {
-      if (this.dragGesture.shouldStartTouchDrag(t.windowX, t.windowY, now) && !stale &&
+      const wantsDrag = this.dragGesture.shouldStartTouchDrag(t.windowX, t.windowY, now) && this.canDragMessage();
+      if (wantsDrag && !this.dragContentReady()) {
+        // 手指已经做出拖拽动作但文件没下载：明确提示先下载，避免拖出空内容。
+        this.dragGesture.reset();
+        this.notifyDragNeedsDownload();
+        return;
+      }
+      if (wantsDrag &&
         (!this.claimed || this.dragGesture.hasOpenedMenu()) && !tableScrollTouched()) {
-        this.dragGesture.claim();
-        if (startMessageTouchDrag(this.getUIContext(), t.id ?? 0, this.rowData.chatId, this.rowGroup.head.id,
+        const started = startMessageTouchDrag(this.getUIContext(), t.id ?? 0, this.rowData.chatId, this.rowGroup.head.id,
           messageDragType(this.rowGroup.head.contentType), this.deleteNodeKey,
-          (): void => { this.draggingMessage = false; })) {
+          (): void => { this.draggingMessage = false; });
+        this.dragGesture.claim();
+        if (started) {
           this.draggingMessage = true; this.claimed = true;
           this.menuShown = false; this.touchLink = null; this.foreground.press(null);
           return;
@@ -908,8 +953,8 @@ export struct DrawnMessageRow {
       return;
     }
     if (t !== undefined) { this.dragGesture.move(t.windowX, t.windowY, now); }
-    if (event.type === TouchType.Up || event.type === TouchType.Cancel || event.touches.length > 1) {
-      if (this.dragGesture.end(now, event.type !== TouchType.Up || stale || this.claimed)) {
+    if (event.type === TouchType.Up) {
+      if (this.dragGesture.end(now, this.claimed && !this.dragGesture.hasOpenedMenu())) {
         this.invokeLongPress(t?.x ?? this.touchX);
       }
     }
@@ -1385,17 +1430,21 @@ export struct DrawnMessageRow {
     .onDragStart((event: DragEvent): DragItemInfo => {
       // Reaction holds are handled before the system's 500ms drag recognizer.
       // Never export the message when the initial target was a reaction chip.
-      if (preview || !this.canDragMessage() || !this.touchOnBody ||
+      if (preview || !this.canDragMessage() || !this.touchOnBody || !this.dragContentReady() ||
         (this.claimed && !this.dragGesture.hasOpenedMenu()) ||
         !this.dragGesture.canStartDrag() || this.touchRowId !== this.rowGroup.head.rowId ||
         this.touchChatId !== this.rowData.chatId || tableScrollTouched()) {
         event.setResult(DragResult.DRAG_CANCELED); return {};
       }
-      this.dragGesture.claim(); this.draggingMessage = true; this.claimed = true;
+      const info = configureMessageDrag(event, this.rowData.chatId, this.rowGroup.head.id,
+        messageDragType(this.rowGroup.head.contentType));
+      this.dragGesture.claim();
+      if (!info.extraInfo) { return info; }
+      this.draggingMessage = true; this.claimed = true;
       this.menuShown = false; this.foreground.press(null);
-      return configureMessageDrag(event, this.rowData.chatId, this.rowGroup.head.id, messageDragType(this.rowGroup.head.contentType));
+      return info;
     })
-    .onDragEnd((): void => { this.draggingMessage = false; });
+    .onDragEnd((): void => { endMessageDrag(); this.draggingMessage = false; });
   }
 
   build() {

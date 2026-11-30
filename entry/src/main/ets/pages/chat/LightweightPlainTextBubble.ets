@@ -11,8 +11,8 @@ import { senderLabelWidths } from '../../util/senderLabelWidths';
 import { BubbleGlassGeometry } from './BubbleGlassGeometry';
 import { DissolveDeleteEffect } from '../common/DissolveDeleteEffect';
 import { RowLeaveChannel } from '../../util/rowLeaveChannel';
-import { MESSAGE_HOLD_MENU_MS, MessageDragGesture } from '../../util/messageDragGesture';
-import { configureMessageDrag, startMessageTouchDrag } from '../../services/MessageDragSource';
+import { MESSAGE_HOLD_MENU_MS, BeginMessagePreview, MessageDragGesture } from '../../util/messageDragGesture';
+import { configureMessageDrag, preflightMessageDrag, endMessageDrag, startMessageTouchDrag } from '../../services/MessageDragSource';
 import { messageDragType } from '../../util/messageDrag';
 import { JUMP_FOCUS_BRIGHTNESS, JUMP_FOCUS_SCALE } from '../../util/bubbleFocusChannel';
 import { SymbolGlyphModifier } from '@kit.ArkUI';
@@ -111,6 +111,7 @@ export interface LightweightPlainTextActions {
   onViewSenderHistory: (senderId: number) => void;
   onReportMsg: (messageId: number) => void;
   onSelectMessages: (messageIds: number[]) => void;
+  onPreviewMessages?: BeginMessagePreview;
   onDeleteMsg: (messageId: number) => void;
   onOpenReactions: (messageId: number) => void;
   onRetryTranslation: (messageId: number) => void;
@@ -492,7 +493,6 @@ export struct LightweightPlainTextBubble {
       .accessibilityText(this.drawnAccessibilityText())
       .parallelGesture(LongPressGesture({ fingers: 1, repeat: false, duration: MESSAGE_HOLD_MENU_MS })
         .onAction((event: GestureEvent): void => {
-          if (this.canDragMessage()) { this.dragGesture.markMenuOpened(); }
           this.onLongPress(event);
         }))
       .onTouch((event: TouchEvent): void => { this.onDragSourceTouch(event); })
@@ -727,7 +727,7 @@ export struct LightweightPlainTextBubble {
   // @Local（menuShown/swipeX/通道值/玻璃尺寸）由框架在 aboutToReuse
   // 之前统一重置（批 0.5 实测 1370/1370）。
   private resetTransient(): void {
-    this.dragGesture = new MessageDragGesture();
+    this.dragGesture.reset();
     this.menuOffsetX = 0;
     this.gestureClaimed = false;
     this.draggingMessage = false;
@@ -738,6 +738,7 @@ export struct LightweightPlainTextBubble {
     this.attachChannels(this.msg);
   }
   aboutToDisappear(): void {
+    this.dragGesture.reset();
     this.detachChannels();
   }
   aboutToRecycle(): void {
@@ -895,29 +896,35 @@ export struct LightweightPlainTextBubble {
   private canDragMessage(): boolean { return !this.editingActive && this.msg.id > 0 && messageDragType(this.msg.contentType) !== ''; }
 
   private onDragSourceTouch(event: TouchEvent): void {
-    if (!this.canDragMessage()) { return; }
     const touch = event.touches[0] ?? event.changedTouches[0];
     const now = Date.now();
-    if (event.type === TouchType.Down && touch !== undefined) {
-      this.dragGesture.begin(touch.windowX, touch.windowY, now, event.source === SourceType.TouchScreen);
-      this.recordMenuOffset(touch.x, Number(event.target.area.width));
-    } else if (event.type === TouchType.Cancel || event.touches.length > 1) {
+    if (event.type === TouchType.Cancel || event.touches.length > 1) {
       this.dragGesture.end(now, true);
+    } else if (event.type === TouchType.Down && touch !== undefined) {
+      const draggable = this.canDragMessage();
+      if (!draggable && !messageGesturePolicy(this.env.gestureScheme).longPressSelects) { return; }
+      const touchScreen = event.source === SourceType.TouchScreen;
+      this.dragGesture.begin(touch.windowX, touch.windowY, now, touchScreen);
+      if (draggable) {
+        this.dragGesture.trackPreflight(preflightMessageDrag(this.chatId, this.msg.id, !touchScreen));
+      }
+      this.recordMenuOffset(touch.x, Number(event.target.area.width));
     } else if (event.type === TouchType.Move && touch !== undefined) {
-      if (this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now) &&
+      if (this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now) && this.canDragMessage() &&
         (!this.gestureClaimed || this.dragGesture.hasOpenedMenu())) {
-        this.dragGesture.claim();
-        if (startMessageTouchDrag(this.getUIContext(), touch.id ?? 0, this.chatId, this.msg.id,
+        const started = startMessageTouchDrag(this.getUIContext(), touch.id ?? 0, this.chatId, this.msg.id,
           messageDragType(this.msg.contentType), `dissolve-delete-message-${this.chatId}-${this.msg.rowId}`,
-          (): void => { this.draggingMessage = false; })) {
+          (): void => { this.draggingMessage = false; });
+        this.dragGesture.claim();
+        if (started) {
           this.draggingMessage = true;
           this.gestureClaimed = true;
           this.menuShown = false;
         }
       }
-    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+    } else if (event.type === TouchType.Up) {
       if (touch !== undefined) { this.dragGesture.move(touch.windowX, touch.windowY, now); }
-      if (this.dragGesture.end(now, event.type === TouchType.Cancel)) { this.onLongPress(); }
+      if (this.dragGesture.end(now, false)) { this.onLongPress(); }
     }
   }
 
@@ -939,8 +946,13 @@ export struct LightweightPlainTextBubble {
       + ` winH=${Math.round(this.env.screenHeightVp)}`
       + ` compact=${menuPreviewCompact(this.env.keyboardHeightVp, this.env.screenHeightVp)}`);
     if (policy.longPressOpensMenu) {
+      this.dragGesture.markMenuOpened();
       this.menuShown = true;
     } else if (policy.longPressSelects) {
+      if (event !== undefined && this.actions.onPreviewMessages !== undefined) {
+        this.dragGesture.previewSelection(this.memberIds, this.actions.onPreviewMessages);
+        return;
+      }
       this.actions.onSelectMessages(this.memberIds);
     }
   }
@@ -1325,7 +1337,6 @@ export struct LightweightPlainTextBubble {
     // 主体不能单独投影到尾角上，避免连接处出现竖向暗缝（与富气泡壳一致）。
     .parallelGesture(LongPressGesture({ fingers: 1, repeat: false, duration: MESSAGE_HOLD_MENU_MS })
       .onAction((event: GestureEvent): void => {
-        if (this.canDragMessage()) { this.dragGesture.markMenuOpened(); }
         this.onLongPress(event);
       }))
     .onTouch((event: TouchEvent): void => { this.onDragSourceTouch(event); })
@@ -1456,13 +1467,15 @@ export struct LightweightPlainTextBubble {
             (this.gestureClaimed && !this.dragGesture.hasOpenedMenu())) {
             event.setResult(DragResult.DRAG_CANCELED); return {};
           }
+          const info = configureMessageDrag(event, this.chatId, this.msg.id, messageDragType(this.msg.contentType));
           this.dragGesture.claim();
+          if (!info.extraInfo) { return info; }
           this.draggingMessage = true;
           this.gestureClaimed = true;
           this.menuShown = false;
-          return configureMessageDrag(event, this.chatId, this.msg.id, messageDragType(this.msg.contentType));
+          return info;
         })
-        .onDragEnd((): void => { this.draggingMessage = false; })
+        .onDragEnd((): void => { endMessageDrag(); this.draggingMessage = false; })
         .bindContextMenu(this.menuShown, this.contextMenu(), {
           offset: { x: this.menuOffsetX, y: 0 },
           preview: (this.menuShown && menuPreviewCompact(this.env.keyboardHeightVp, this.env.screenHeightVp))
@@ -1519,11 +1532,12 @@ export struct LightweightPlainTextBubble {
             return;
           }
           if (this.canDragMessage() && this.dragGesture.prefersDrag(Date.now())) { return; }
-          this.onLongPress(event);
+          this.onLongPress();
           this.recordRowMenu(x, Number(event.target.area.width));
         }))
       .onTouch((event: TouchEvent): void => {
         if (event.type === TouchType.Down) {
+          this.dragGesture.resetIfFinished();
           this.gestureClaimed = false;
           this.draggingMessage = false;
           const touches: TouchObject[] = event.touches;

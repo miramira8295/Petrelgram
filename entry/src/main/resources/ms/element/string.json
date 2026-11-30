@@ -13425,6 +13425,10 @@
       "value": "Destinasi: %1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "Muat turun fail sebelum menyeretnya"
+    },
+    {
       "name": "drop_release_draft",
       "value": "Lepaskan untuk memasukkan ke medan mesej"
     },

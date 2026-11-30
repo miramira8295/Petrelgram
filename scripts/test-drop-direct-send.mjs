@@ -17,11 +17,11 @@ const timers = new Map(), allTimers = new Map(), cleanups = [], dialogs = [], to
 const ctx = vm.createContext({ TdError, SendPermissionError, str:x=>x, $r:x=>x, logE:()=>{}, logI:()=>{}, showToast:t=>toasts.push(t),
   isAnimationPath:p=>p.endsWith('.gif'), powerAnimationDuration:(_key,d)=>animated?d:0, KEY_POWER_SMOOTH_TRANSITIONS:'animation',
   setTimeout(fn, delay) { const id=++nextTimer;const fire=()=>{timers.delete(id);fn();};timers.set(id,{fn:fire,delay});allTimers.set(id,fire);return id; },
-  clearTimeout:id=>timers.delete(id), getActiveTdAccountSlot:()=> 'account',
-  isSameChatMessageDragExtra:x=>x==='self', isSameChatMessageDrag:x=>x==='self',
+  clearTimeout:id=>timers.delete(id),
   fs:{rmdir:async p=>{cleanups.push(p);}}, sweepStaging:()=>{}, ensureStagingDir:(_p,_n,_t,id)=>`/cache/${id}`,
   decodeDrop:async data=>data.payload, fileUri:{getUriFromPath:p=>p},
   udc:{FileConflictOptions:{SKIP:0},ProgressIndicator:{DEFAULT:0}},
+  CHAT_DROP_TYPES: ['general.plain-text','general.hyperlink','general.html','general.image','general.video','general.audio','general.file','general.file-uri'],
   DragResult:{DRAG_CANCELED:'cancel',DRAG_FAILED:'failed',DRAG_SUCCESSFUL:'ok'},DragBehavior:{COPY:0},
   openDropRecovery(ui, payload, target, active, send, closed, initial) {
     const dialog={payload,target,active,send,closed,initial};dialogs.push(dialog);
@@ -31,6 +31,7 @@ const ctx = vm.createContext({ TdError, SendPermissionError, str:x=>x, $r:x=>x, 
 const load = (p,names) => vm.runInContext(js(read(p)+`\nObject.assign(globalThis,{${names.join(',')}});`),ctx);
 load('util/directSharePlan',['directShareSteps']);load('util/sendProgress',['SendProgress']);
 load('util/shareArrival',['sendShareDirectly','remainingDirectShare']);load('util/dropSend',['sendDropBatch']);
+load('util/messageDragOrigin',['messageDragOriginTag','setMessageDragActive']);
 load('util/dropArrival',['DropArrivalSession']);load('pages/chat/ChatDropReceiver',['ChatDropReceiver']);
 load('pages/chat/DropHoverState',['DropHoverState']);
 const item=(uri,kind='file')=>({uri,kind,title:uri,text:'',sourceUri:''});
@@ -88,8 +89,11 @@ await check('large-batch work stays linear',async()=>{
   const result=await ctx.sendDropBatch(payload(...items),h,()=>true);
   assert.equal(h.calls.length,1000);assert.equal(result.remaining.media.length,1);assert.ok(reads<=10000);
 });
-const event=p=>({getData:()=>({getRecords:()=>[1],properties:{tag:''},payload:p}),setResult(r){this.result=r;}});
-const receive=(r,h,p,extra)=>{const e=event(p);r.receive(e,{cacheDir:'/cache'},{},h,()=>h.alive,'Chat',1,extra);return e;};
+const context = {cacheDir:'/cache',applicationInfo:{name:'test.app'}};
+const event=(payload, tag='', source='files.app')=>({getDragSource:()=>source,
+  getData:()=>({getRecords:()=>[1],properties:{tag},payload}),setResult(r){this.result=r;}});
+const receiveEvent=(r,h,e,extra)=>{r.receive(e,context,{},h,()=>h.alive,'Chat',extra);return e;};
+const receive=(r,h,p,extra)=>receiveEvent(r,h,event(p),extra);
 await check('successful drop sends immediately without dialog',async()=>{
   const h=host(),r=new ctx.ChatDropReceiver(),count=dialogs.length;
   receive(r,h,payload(item('a')));await tick();assert.equal(h.calls.length,1);assert.equal(dialogs.length,count);assert.equal(r.pending,false);
@@ -130,10 +134,57 @@ await check('leaving during initial media check prevents send and recovery',asyn
   r.cancel();wait.resolve();await tick();
   assert.equal(h.calls.length,0);assert.equal(dialogs.length,dialogCount);assert.equal(r.isPending(),false);
 });
-await check('text only appends draft and self drags are ignored',async()=>{
+await check('external text appends to the draft without sending',async()=>{
   const h=host(),r=new ctx.ChatDropReceiver();receive(r,h,{caption:'incoming',media:[]});await tick();
   assert.equal(h.draft,'existing\nincoming');assert.equal(h.calls.length,0);assert.equal(r.pending,false);
-  assert.equal(receive(r,h,payload(item('a')),'self').result,'cancel');assert.equal(h.calls.length,0);
+});
+await check('message origins cancel across chats and accounts without loading data',async()=>{
+  for (const [account,chat] of [['account',1],['account',2],['other',1]]) {
+    const h=host(),r=new ctx.ChatDropReceiver(),e=event(payload(item('never')));
+    e.getData=()=>assert.fail('internal extra must cancel before loading');
+    const extra=JSON.stringify({extraInfo:ctx.messageDragOriginTag(account,chat)});
+    assert.equal(receiveEvent(r,h,e,extra).result,'cancel');
+    assert.equal(h.draft,'existing');assert.equal(h.calls.length,0);assert.equal(r.pending,false);
+  }
+});
+await check('UDMF tag blocks direct and deferred message payloads without extra or active drag',async()=>{
+  for (const fields of [{caption:'text',media:[]},payload(item('photo','image'))]) {
+    const h=host(),r=new ctx.ChatDropReceiver(),tag=ctx.messageDragOriginTag('other',2);
+    const direct=event(fields,tag,'test.app');assert.equal(receiveEvent(r,h,direct).result,'cancel');
+    const e=event(fields,'','');e.getData=()=>{throw new Error('data deferred');};
+    let listener;e.startDataLoading=options=>{listener=options.dataProgressListener;return 'test';};
+    receiveEvent(r,h,e);await tick();
+    listener({progress:100,status:0},direct.getData());await tick();
+    assert.equal(h.draft,'existing');assert.equal(h.calls.length,0);assert.equal(r.pending,false);
+  }
+});
+await check('active own-source drag cancels without reads; stale activity permits external drops',async()=>{
+  const h=host(),r=new ctx.ChatDropReceiver();
+  ctx.setMessageDragActive(true);
+  const own=event(payload(item('never')),'','test.app');
+  own.getData=()=>assert.fail('own drag must cancel before loading');
+  assert.equal(receiveEvent(r,h,own).result,'cancel');
+  ctx.setMessageDragActive(true);
+  const other=event({caption:'external',media:[]});
+  assert.equal(receiveEvent(r,h,other).result,'ok');await tick();
+  assert.equal(h.draft,'existing\nexternal');assert.equal(h.calls.length,0);
+  const unknown=event(payload(item('file')));unknown.getDragSource=()=>{throw new Error('unavailable');};
+  assert.equal(receiveEvent(r,h,unknown).result,'cancel');await tick();assert.equal(h.calls.length,0);
+  assert.equal(receiveEvent(r,h,unknown).result,'ok');await tick();assert.equal(h.calls.length,1);
+});
+await check('new external drags can reuse tagged data from a completed message drag',async()=>{
+  const tag=ctx.messageDragOriginTag('account',1),r=new ctx.ChatDropReceiver(),h=host();
+  const text=event({caption:'via hub',media:[]},tag,'hub.app');
+  assert.equal(receiveEvent(r,h,text).result,'ok');await tick();
+  assert.equal(h.draft,'existing\nvia hub');assert.equal(h.calls.length,0);
+  const external=event(payload(item('hub-file')),tag,'hub.app'),data=external.getData();
+  external.getData=()=>{throw new Error('deferred');};
+  let listener;external.startDataLoading=options=>{listener=options.dataProgressListener;return 'hub';};
+  receiveEvent(r,h,external);await tick();listener({progress:100,status:0},data);await tick();
+  assert.deepEqual(h.calls.map(c=>c.data),['hub-file']);
+  const localFile=event(payload(item('ordinary-local-file')),'','test.app');
+  assert.equal(receiveEvent(r,h,localFile).result,'ok');await tick();
+  assert.deepEqual(h.calls.map(c=>c.data),['hub-file','ordinary-local-file']);
 });
 await check('failure opens only remaining batch and blocks concurrent drop until dismissed',async()=>{
   const h=host(),r=new ctx.ChatDropReceiver();h.fail=async c=>{if(c.data==='b')throw new TdError(500,'failed');};
@@ -180,7 +231,8 @@ await check('retry double click and closed dialog cannot issue extra send',async
   wait.resolve({remaining:null,uncertain:false,error:''});await tick();d.send();assert.equal(calls,1);assert.equal(closes,1);
 });
 // Page routing must preserve the outgoing hint while its exit animation runs.
-const page=read('pages/chat/ChatPage');
+const compiledDir='entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/entry/src/main/ets/pages/chat/';
+const page=fs.readFileSync(compiledDir+'ChatPage.ts','utf8');
 const methods=page.slice(page.indexOf('  private setDropHover('),page.indexOf('  private shareHost('));
 vm.runInContext(js('class DropPageHarness { '+methods+' }\nglobalThis.DropPageHarness=DropPageHarness;'),ctx);
 await check('hover and receiver agree during loading, sending, recovery and after dismissal',async()=>{
@@ -201,30 +253,36 @@ await check('hover and receiver agree during loading, sending, recovery and afte
 });
 await check('unknown types stay neutral and fading hint does not change on drop',async()=>{
   const p=new ctx.DropPageHarness();p.dropHover=new ctx.DropHoverState();p.dropHoverHideTimer=-1;p.chatId=1;
-  const data=types=>({getData:()=>({getRecords:()=>types.map(type=>({getType:()=>type}))})});
+  const data=types=>({getSummary:()=>({summary:Object.fromEntries(types.map(t=>[t,1]))}),
+    getData:()=>assert.fail('hover should not fetch deferred content')});
   assert.equal(p.dropSendsDirectly(data(['general.plain-text','general.hyperlink'])),false);
   assert.equal(p.dropSendsDirectly(data(['general.image'])),true);
   assert.equal(p.dropSendsDirectly(data([])),null);
-  assert.equal(p.dropSendsDirectly({getData(){throw new Error('deferred');}}),null);
-  p.setDropHover(true,undefined,true);p.setDropHover(false);assert.equal(p.dropHover.sendMode,true);p.dropHover.dispose();
+  assert.equal(p.dropSendsDirectly(data(['unknown.type','general.plain-text'])),null);
+  assert.equal(p.dropSendsDirectly({getSummary(){throw new Error('deferred');}}),null);
+  p.setDropHover(true,true);p.setDropHover(false);assert.equal(p.dropHover.sendMode,true);p.dropHover.dispose();
 });
 const rendered=[],glass=[];
 class View {
   initParam(k,v){this[k]=v;} finalizeConstruction(){} observeComponentCreation2(fn){fn(1,true);}
   ifElseBranchUpdateFunction(_i,fn){fn();} static create(){}
 }
-const ui=vm.createContext({ViewV2:View,ViewPU:class{},systemMaterialState:{chatEnabled:false},
+const ui=vm.createContext({ViewV2:View,ViewPU:class{},chatPlainFill:()=>'',systemMaterialState:{chatEnabled:false},
   immersiveMaterialAvailable:()=>true,NativeGlassHost:class{constructor(_parent,params){glass.push(params);}},
   str:k=>k,COLOR_PRIMARY:'primary',COLOR_TEXT_PRIMARY:'text',COLOR_TEXT_SECONDARY:'secondary',
   Color:{Transparent:'transparent'},Alignment:{Center:0,TopStart:1},HitTestMode:{None:0},
   BorderStyle:{Dashed:0},FontWeight:{Medium:0},TextAlign:{Center:0},TextOverflow:{Ellipsis:0},Curve:{EaseOut:0,EaseIn:1},
   KEY_POWER_SMOOTH_TRANSITIONS:'animation',powerAnimationDuration:(_k,d)=>animated?d:0});
 for(const type of ['Context','If','Stack','Column','Circle','SymbolGlyph','Text'])ui[type]=new Proxy({}, {get:(_t,key)=>(...args)=>rendered.push({type,key,args})});
-const compiled='entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/entry/src/main/ets/pages/chat/DropHoverOverlay.ts';
-vm.runInContext(js(fs.readFileSync(compiled,'utf8').replace(/@(?:Require|Param|Local)\s*/g,'')+'\nglobalThis.Overlay=DropHoverOverlay;'),ui);
+vm.runInContext(js(fs.readFileSync(compiledDir+'DropHoverOverlay.ts','utf8').replace(/@(?:Require|Param|Local)\s*/g,'')+'\nglobalThis.Overlay=DropHoverOverlay;'),ui);
 await check('compiled overlay follows material, reduced motion and pass-through hit testing',async()=>{
   const o=new ui.Overlay(null,{state:{visible:true,shown:true,sendMode:true},target:'Chat'});o.cardW=300;o.cardH=220;
-  o.initialRender();assert.equal(glass.length,0);assert.ok(rendered.some(r=>r.key==='hitTestBehavior'&&r.args[0]===0));
+  o.initialRender();assert.ok(rendered.some(r=>r.type==='Text'&&r.key==='create'&&r.args[0]==='drop_release_send'));
+  rendered.length=0;o.state.sendMode=null;o.initialRender();
+  assert.ok(rendered.some(r=>r.type==='Text'&&r.key==='create'&&r.args[0]==='drop_release_unknown'));
+  rendered.length=0;o.state.sendMode=false;o.initialRender();
+  assert.ok(rendered.some(r=>r.type==='Text'&&r.key==='create'&&r.args[0]==='drop_release_draft'));
+  assert.equal(glass.length,0);assert.ok(rendered.some(r=>r.key==='hitTestBehavior'&&r.args[0]===0));
   ui.systemMaterialState.chatEnabled=true;o.initialRender();assert.equal(glass.length,1);assert.equal(glass[0].surface,'control');
   rendered.length=0;animated=false;o.initialRender();
   assert.ok(rendered.filter(r=>r.key==='animation'&&r.args[0]).every(r=>r.args[0].duration===0));animated=true;

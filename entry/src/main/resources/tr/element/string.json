@@ -13425,6 +13425,10 @@
       "value": "Hedef: %1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "Sürüklemeden önce dosyayı indirin"
+    },
+    {
       "name": "drop_release_draft",
       "value": "Mesaj alanına eklemek için bırakın"
     },

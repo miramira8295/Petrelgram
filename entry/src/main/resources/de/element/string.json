@@ -13425,6 +13425,10 @@
       "value": "Ziel: %1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "Vor dem Ziehen zuerst herunterladen"
+    },
+    {
       "name": "drop_release_draft",
       "value": "Ablegen, um ins Nachrichtenfeld einzufügen"
     },

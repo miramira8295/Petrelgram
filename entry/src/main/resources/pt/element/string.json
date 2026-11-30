@@ -13425,6 +13425,10 @@
       "value": "Destino: %1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "Baixe o arquivo antes de arrastá-lo"
+    },
+    {
       "name": "drop_release_draft",
       "value": "Solte para inserir na mensagem"
     },

@@ -279,7 +279,7 @@ import { conversationScopeId, conversationScopeKey } from '../../util/messageTop
 import { navigateToSearch } from '../../util/searchNav';
 import { navigateToSetting } from '../../util/settingsNav';
 import { getActiveTdAccountSlot, getActiveTdUserId } from '../../tdkit/Globals';
-import { isSameChatMessageDragExtra } from '../../util/messageDragOrigin';
+import { hasExternalDragSource, isMessageDragEvent } from '../../util/messageDragOrigin';
 import { DropHoverOverlay } from './DropHoverOverlay';
 import { DropHoverState } from './DropHoverState';
 import {
@@ -711,6 +711,7 @@ export struct ChatPage {
             reportFlowUiFor(this.getUIContext()));
         },
         onSelectMessages: (messageIds: number[]): void => { this.selection.selectRow(messageIds); },
+        onPreviewMessages: (ids: number[]): ((commit: boolean) => void) => this.selection.beginPreview(ids),
         // 相册逐格勾选：只切这一条。已经在多选态才有意义，非多选态由长按进入。
         onToggleSelectedMessage: (messageId: number): void => {
           this.selection.toggleMember(messageId);
@@ -2377,32 +2378,24 @@ export struct ChatPage {
     this.stageSharedPayloadInComposer(upgraded, store);
   }
 
-  // 分享落地要用到的页面能力。两档共用一份。
-  // 拖拽悬停提示的显隐。应用内拖消息也会走到这里，那种拖拽的意思是「搬动这条
-  // 消息」，不能提示「松手即发送」——和 ChatDropReceiver 里的排除判据一致。
-  private setDropHover(visible: boolean, extraParams?: string, sendMode: boolean | null = null): void {
+  private setDropHover(visible: boolean, sendMode: boolean | null = null): void {
     if (this.dropHoverHideTimer >= 0) { clearTimeout(this.dropHoverHideTimer); this.dropHoverHideTimer = -1; }
-    if (visible && isSameChatMessageDragExtra(extraParams, getActiveTdAccountSlot(), this.chatId)) {
-      visible = false;
-    }
     if (visible && this.dropHover.sendMode !== sendMode) { this.dropHover.sendMode = sendMode; }
     this.dropHover.setVisible(visible);
   }
 
   // 拖进来的东西松手后会不会真的「直接发出」。纯文字/链接拖进来只放进输入框，
-  // 这时提示层不能写「松手即发送」。本地拖拽（含中转站）在进入时就能读到数据；
-  // 系统延迟拖拽读不到类型时保持中性提示，不预告尚未确定的发送行为。
+  // 悬停时只取系统类型摘要，延迟载荷留到实际松手时读取。
   private dropSendsDirectly(event: DragEvent): boolean | null {
     try {
-      const records = event.getData().getRecords();
-      if (records.length === 0) { return null; }
-      for (const record of records) {
-        const type = record.getType();
-        if (type !== 'general.plain-text' && type !== 'general.hyperlink' && type !== 'general.html') {
-          return true;
-        }
+      const types = Object.keys(event.getSummary().summary);
+      let textOnly: boolean = types.length > 0;
+      for (const type of types) {
+        if (type === 'general.plain-text' || type === 'general.hyperlink' || type === 'general.html') { continue; }
+        if (CHAT_DROP_TYPES.includes(type)) { return true; }
+        textOnly = false;
       }
-      return false;
+      return textOnly ? false : null;
     } catch (_) {
       return null;
     }
@@ -7395,7 +7388,7 @@ export struct ChatPage {
           onQueryChange: (v: string): void => { this.search.updateQuery(v); },
           onSubmit: (): void => { this.search.run(0, 0); }
         });
-      } else if (this.selection.active) {
+      } else if (this.selection.active || this.selection.previewActive()) {
         this.selectionBar(true);
       } else {
         ChatHeader({
@@ -7749,12 +7742,19 @@ export struct ChatPage {
         (): boolean => this.store === store && getTdClient() === client && this.chatId === chatId && this.threadRootId === threadId &&
           this.timeline.pageVisible && this.appIsForeground && !this.viewerOpen() && !this.search.mode && !this.selection.active &&
           this.composer.editingId === 0 && !this.recording.isRecording && this.membershipState === 'writable',
-        this.header.titleTextOf(), chatId, extraParams);
+        this.header.titleTextOf(), extraParams);
     })
     // 悬停提示：拖拽进入页面就亮出「松手即发送」，离开或松手收起。onDragEnter
     // 只在组件上已有 onDrop 时才会回调。
     .onDragEnter((event: DragEvent, extraParams?: string): void => {
-      this.setDropHover(this.dropHoverAllowed(), extraParams, this.dropSendsDirectly(event));
+      // 应用内消息拖拽：不读 event.getData()，否则会触发延迟数据加载，
+      // 拖拽会话要等 TDLib 超时才收尾（用户看到的松手后延迟两三秒）。
+      const bundle = this.getUIContext().getHostContext()?.applicationInfo.name ?? '';
+      if (isMessageDragEvent(extraParams, hasExternalDragSource(event, bundle))) {
+        this.setDropHover(false);
+        return;
+      }
+      this.setDropHover(this.dropHoverAllowed(), this.dropSendsDirectly(event));
     })
     .onDragLeave((): void => {
       if (this.dropHoverHideTimer >= 0) { return; }

@@ -13425,6 +13425,10 @@
       "value": "Đích: %1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "Tải tệp xuống trước khi kéo"
+    },
+    {
       "name": "drop_release_draft",
       "value": "Thả để chèn vào ô tin nhắn"
     },

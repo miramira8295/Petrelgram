@@ -1,7 +1,9 @@
 import { DissolveDeleteEffect } from '../common/DissolveDeleteEffect';
 import { MESSAGE_HOLD_MENU_MS, MessageDragGesture } from '../../util/messageDragGesture';
-import { configureMessageDrag, startMessageTouchDrag } from '../../services/MessageDragSource';
-import { messageDragType } from '../../util/messageDrag';
+import { configureMessageDrag, preflightMessageDrag, endMessageDrag, startMessageTouchDrag } from '../../services/MessageDragSource';
+import { messageDragContentReady, messageDragType } from '../../util/messageDrag';
+import { showToast } from '../../util/toast';
+import { str } from '../../util/strings';
 import { tableScrollTouched } from '../../util/tableTouchChannel';
 import { JUMP_FOCUS_SCALE } from '../../util/bubbleFocusChannel';
 import { MessageMenuTransitions } from '../../util/messageMenuTransitions';
@@ -184,30 +186,57 @@ export struct DrawnContentRow {
 
   private canDragMessage(): boolean { return !this.data.selectionActive && !this.data.editingActive && this.group.memberIds.length === 1 && this.msg.id > 0 && messageDragType(this.msg.contentType) !== ''; }
 
+  private dragNoticeAt: number = 0;
+
+  private dragContentReady(): boolean {
+    return messageDragContentReady(messageDragType(this.msg.contentType), this.msg.photoPath,
+      this.msg.photoFullPath, this.msg.videoPath);
+  }
+
+  private notifyDragNeedsDownload(): void {
+    const now = Date.now();
+    if (now - this.dragNoticeAt < 1500) { return; }
+    this.dragNoticeAt = now;
+    showToast(str('drag_download_first'), 2500);
+  }
+
   private onDragSourceTouch(event: TouchEvent): void {
-    if (!this.canDragMessage()) { return; }
     const touch = event.touches[0] ?? event.changedTouches[0];
     const now = Date.now();
-    if (event.type === TouchType.Down && touch !== undefined) {
-      this.dragGesture.begin(touch.windowX, touch.windowY, now, event.source === SourceType.TouchScreen);
-      this.recordMenuOffset(touch.x, Number(event.target.area.width));
-    } else if (event.type === TouchType.Cancel || event.touches.length > 1) {
+    if (event.type === TouchType.Cancel || event.touches.length > 1) {
       this.dragGesture.end(now, true);
+    } else if (event.type === TouchType.Down && touch !== undefined) {
+      const draggable = this.canDragMessage();
+      if (!draggable && (this.data.selectionActive || !messageGesturePolicy(this.env.gestureScheme).longPressSelects)) { return; }
+      const touchScreen = event.source === SourceType.TouchScreen;
+      this.dragGesture.begin(touch.windowX, touch.windowY, now, touchScreen);
+      if (draggable) {
+        this.dragGesture.trackPreflight(preflightMessageDrag(this.data.chatId, this.msg.id, !touchScreen));
+      }
+      this.recordMenuOffset(touch.x, Number(event.target.area.width));
     } else if (event.type === TouchType.Move && touch !== undefined) {
-      if (this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now) &&
+      const wantsDrag: boolean = this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now) && this.canDragMessage();
+      if (wantsDrag && !this.dragContentReady()) {
+        // 手指已经做出拖拽动作但文件没下载：明确提示先下载，避免拖出空内容。
+        this.dragGesture.reset();
+        this.notifyDragNeedsDownload();
+        return;
+      }
+      if (wantsDrag &&
         (!this.context.gestureClaimed || this.dragGesture.hasOpenedMenu()) && !tableScrollTouched()) {
-        this.dragGesture.claim();
-        if (startMessageTouchDrag(this.getUIContext(), touch.id ?? 0, this.data.chatId, this.msg.id,
+        const started = startMessageTouchDrag(this.getUIContext(), touch.id ?? 0, this.data.chatId, this.msg.id,
           messageDragType(this.msg.contentType), `dissolve-delete-message-${this.data.chatId}-${this.msg.rowId}`,
-          (): void => { this.draggingMessage = false; })) {
+          (): void => { this.draggingMessage = false; });
+        this.dragGesture.claim();
+        if (started) {
           this.draggingMessage = true;
           this.context.gestureClaimed = true;
           this.context.msgContextMenuShown = false;
         }
       }
-    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+    } else if (event.type === TouchType.Up) {
       if (touch !== undefined) { this.dragGesture.move(touch.windowX, touch.windowY, now); }
-      if (this.dragGesture.end(now, event.type === TouchType.Cancel)) { this.onLongPress(); }
+      if (this.dragGesture.end(now, false)) { this.onLongPress(); }
     }
   }
 
@@ -241,10 +270,15 @@ export struct DrawnContentRow {
     }
     const policy: MessageGesturePolicy = messageGesturePolicy(this.env.gestureScheme);
     if (policy.longPressOpensMenu) {
+      this.dragGesture.markMenuOpened();
       this.context.msgContextMenuShown = true;
       return;
     }
     if (policy.longPressSelects) {
+      if (event !== undefined && this.actions.onPreviewMessages !== undefined) {
+        this.dragGesture.previewSelection(this.group.memberIds, this.actions.onPreviewMessages);
+        return;
+      }
       this.actions.onSelectMessages(this.group.memberIds);
     }
   }
@@ -442,7 +476,6 @@ export struct DrawnContentRow {
                   centerX: this.msg.isOutgoing ? '100%' : '0%', centerY: '50%' })
                 .parallelGesture(LongPressGesture({ fingers: 1, repeat: false, duration: MESSAGE_HOLD_MENU_MS })
                   .onAction((e: GestureEvent): void => {
-                    if (this.canDragMessage()) { this.dragGesture.markMenuOpened(); }
                     this.onLongPress(e);
                   }))
                 .onTouch((e: TouchEvent): void => { this.onDragSourceTouch(e); })
@@ -457,15 +490,19 @@ export struct DrawnContentRow {
           .draggable(this.canDragMessage())
           .dragPreviewOptions({}, { isLiftingDisabled: true })
           .onDragStart((e: DragEvent): DragItemInfo => {
-            if (!this.canDragMessage() || !this.dragGesture.canStartDrag() ||
+            if (!this.canDragMessage() || !this.dragContentReady() || !this.dragGesture.canStartDrag() ||
               (this.context.gestureClaimed && !this.dragGesture.hasOpenedMenu()) || tableScrollTouched()) {
               e.setResult(DragResult.DRAG_CANCELED); return {};
             }
-            this.dragGesture.claim(); this.draggingMessage = true; this.context.gestureClaimed = true;
+            const info = configureMessageDrag(e, this.data.chatId, this.msg.id,
+              messageDragType(this.msg.contentType));
+            this.dragGesture.claim();
+            if (!info.extraInfo) { return info; }
+            this.draggingMessage = true; this.context.gestureClaimed = true;
             this.context.msgContextMenuShown = false;
-            return configureMessageDrag(e, this.data.chatId, this.msg.id, messageDragType(this.msg.contentType));
+            return info;
           })
-          .onDragEnd((): void => { this.draggingMessage = false; })
+          .onDragEnd((): void => { endMessageDrag(); this.draggingMessage = false; })
           .bindContextMenu(this.context.msgContextMenuShown, this.menu(), {
             offset: { x: this.context.menuOffsetX, y: 0 },
             preview: this.hasLiveVideoSurface() || this.compactMenuContext() ? MenuPreviewMode.NONE : MenuPreviewMode.IMAGE,
@@ -487,10 +524,11 @@ export struct DrawnContentRow {
           const f = firstFinger(e.fingerList);
           if (f !== undefined && hitSenderAvatarColumn(f.localX, this.data.isGroup, this.msg.isOutgoing, this.group.showAvatar)) { return; }
           if (this.canDragMessage() && this.dragGesture.prefersDrag(Date.now())) { return; }
-          this.recordRowMenuOffset(f?.localX ?? 0); this.onLongPress(e);
+          this.recordRowMenuOffset(f?.localX ?? 0); this.onLongPress();
         }))
         .onTouch((e: TouchEvent): void => {
           if (e.type === TouchType.Down) {
+            this.dragGesture.resetIfFinished();
             this.context.gestureClaimed = false; this.draggingMessage = false;
             const t = e.touches[0] ?? e.changedTouches[0];
             this.swipeFromEdge = t !== undefined && isEdgeSwipeStart(t.windowX, this.env.screenWidthVp);

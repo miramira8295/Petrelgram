@@ -149,6 +149,8 @@
   "test-video-stream-seek.mjs",
   "test-drawn-menu-preview.mjs",
   "test-menu-drag-ownership.mjs",
+  "test-message-selection-preview.mjs",
+  "test-message-drag-delivery.mjs",
   "test-message-link-scope.mjs",
   "test-scoped-unread.mjs",
   "test-command-panel.mjs",
