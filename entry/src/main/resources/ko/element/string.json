@@ -993,6 +993,10 @@
       "value": "진행자가 방송을 시작하기를 기다리는 중"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "메시지로 위치를 보내거나 저전력 위치 모드를 선택했을 때 연결을 유지하는 데 사용합니다."
+    },
+    {
       "name": "location_permission_reason",
       "value": "위치 메시지를 보내려면 현재 위치 정보가 필요합니다"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "부드러운 전환 스위치"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "백그라운드 실행"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "백그라운드에서 메시지를 동기화하고 프록시 연결을 유지합니다. 기본값은 꺼짐입니다."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "꺼짐"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "전환 중…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "이 기기 또는 앱 버전에서 이 모드를 사용할 수 없습니다"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "모드를 전환할 수 없습니다(오류 %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "꺼짐"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "배터리를 절약합니다. 백그라운드에서 메시지 수신이 지연될 수 있습니다."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "연산 작업 유지"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "앱을 더 오래 활성 상태로 유지하며 배터리 소모와 발열이 늘어날 수 있습니다."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "저전력 위치"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "위치 서비스를 사용해 연결을 유지합니다. 위치는 기록하지 않습니다."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "이 모드를 사용하려면 위치 권한이 필요합니다"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "먼저 기기 위치 서비스를 켜세요"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "백그라운드 실행에는 API 21 이상이 필요합니다"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "연산 작업 유지"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "저전력 위치"
     },
     {
       "name": "wp_registered_with_id",

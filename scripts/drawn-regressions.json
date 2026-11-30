@@ -162,5 +162,7 @@
   "test-bottom-follow-geometry.mjs",
   "test-composer-window-follow.mjs",
   "test-pr51-search-media.mjs",
-  "test-split-bubble-width.mjs"
+  "test-split-bubble-width.mjs",
+  "test-continuous-task-ownership.mjs",
+  "test-background-keepalive.mjs"
 ]

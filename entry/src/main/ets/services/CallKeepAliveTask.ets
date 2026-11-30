@@ -1,4 +1,5 @@
 import { common, wantAgent } from '@kit.AbilityKit';
+import { startContinuousTask, stopContinuousTask } from './ContinuousTask';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { avSession } from '@kit.AVSessionKit';
 import { str } from '../util/strings';
@@ -9,25 +10,23 @@ import { logE, logI } from '../util/log';
 // start/stop 是异步系统调用，快速接挂切换不能留下孤儿任务。
 class CallKeepAliveTask {
   private context: common.UIAbilityContext | null = null;
-  private started: boolean = false;
   private wantsRunning: boolean = false;
   private operation: Promise<void> = Promise.resolve();
+  private task: backgroundTaskManager.ContinuousTaskNotification | null = null;
   // 系统要求 VoIP 通话持有已激活的 voice_call AVSession，否则切后台后
   // 通话音频会被静音（与直播的 audioPlayback 约束同源）。
   private session: avSession.AVSession | null = null;
 
   start(context: common.UIAbilityContext): void {
-    this.context = context;
     this.wantsRunning = true;
     this.enqueue(async (): Promise<void> => {
-      if (!this.wantsRunning || this.started || this.context === null) {
+      if (!this.wantsRunning || this.task !== null) {
         return;
       }
-      const current = this.context;
       const info: wantAgent.WantAgentInfo = {
         wants: [{
-          bundleName: current.abilityInfo.bundleName,
-          abilityName: current.abilityInfo.name
+          bundleName: context.abilityInfo.bundleName,
+          abilityName: context.abilityInfo.name
         }],
         actionType: wantAgent.OperationType.START_ABILITY,
         requestCode: 8296,
@@ -35,18 +34,17 @@ class CallKeepAliveTask {
       };
       const agent = await wantAgent.getWantAgent(info);
       try {
-        await backgroundTaskManager.startBackgroundRunning(current, ['voip'], agent);
+        this.task = await startContinuousTask(context, ['voip'], agent);
         logI('[CallKeepAliveTask] started mode=voip');
       } catch (caught) {
         // 部分机型/版本对 voip 类型有额外校验；退化为 audioPlayback，
         // 保证通话音频在后台仍然存活。
         logE(`[CallKeepAliveTask] voip failed: ${(caught as Error).message}`);
-        await backgroundTaskManager.startBackgroundRunning(
-          current, ['audioPlayback'], agent);
+        this.task = await startContinuousTask(context, ['audioPlayback'], agent);
         logI('[CallKeepAliveTask] started mode=audioPlayback (fallback)');
       }
-      this.started = true;
-      await this.ensureSession(current);
+      this.context = context;
+      await this.ensureSession(context);
       if (!this.wantsRunning) {
         await this.stopCurrent();
       }
@@ -91,12 +89,13 @@ class CallKeepAliveTask {
   }
 
   private async stopCurrent(): Promise<void> {
-    if (!this.started || this.context === null) {
+    if (this.task === null || this.context === null) {
       return;
     }
+    await stopContinuousTask(this.context, this.task);
+    this.task = null;
+    this.context = null;
     await this.destroySession();
-    await backgroundTaskManager.stopBackgroundRunning(this.context);
-    this.started = false;
     logI('[CallKeepAliveTask] stopped');
   }
 

@@ -993,6 +993,10 @@
       "value": "होस्ट के स्ट्रीम शुरू करने की प्रतीक्षा"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "संदेश में लोकेशन भेजने या कम ऊर्जा वाली लोकेशन चुनने पर कनेक्शन बनाए रखने के लिए।"
+    },
+    {
       "name": "location_permission_reason",
       "value": "स्थान संदेश भेजने के लिए वर्तमान लोकेशन की ज़रूरत है"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "स्मूद ट्रांज़िशन स्विच"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "बैकग्राउंड गतिविधि"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "बैकग्राउंड में संदेश सिंक करें और प्रॉक्सी कनेक्शन बनाए रखें। डिफ़ॉल्ट रूप से बंद है।"
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "बंद"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "बदला जा रहा है…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "यह मोड इस डिवाइस या ऐप संस्करण पर उपलब्ध नहीं है"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "मोड नहीं बदला जा सका (त्रुटि %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "बंद"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "बैटरी बचाता है। बैकग्राउंड में संदेश देर से आ सकते हैं।"
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "कम्प्यूटिंग कार्य जारी रखें"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "ऐप को ज़्यादा देर तक सक्रिय रखता है। बैटरी की खपत और गर्मी बढ़ सकती है।"
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "कम ऊर्जा वाली लोकेशन"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "कनेक्शन बनाए रखने के लिए लोकेशन का उपयोग करता है। आपकी लोकेशन दर्ज नहीं की जाती।"
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "इस मोड के लिए लोकेशन की अनुमति चाहिए"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "पहले डिवाइस की लोकेशन चालू करें"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "बैकग्राउंड गतिविधि के लिए API 21 या उससे नया संस्करण चाहिए"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "कम्प्यूटिंग कार्य जारी रखें"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "कम ऊर्जा वाली लोकेशन"
     },
     {
       "name": "wp_registered_with_id",

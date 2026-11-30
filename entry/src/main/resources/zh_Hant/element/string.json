@@ -993,6 +993,10 @@
       "value": "等待主播開始推流"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "用於傳送位置訊息，或在你選擇低耗電定位時維持背景連線。"
+    },
+    {
       "name": "location_permission_reason",
       "value": "傳送位置訊息需要獲取當前定位"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "平滑過渡開關"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "背景持續執行"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "在背景同步訊息並維持代理連線。預設關閉。"
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "已關閉"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "正在切換…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "此裝置或應用程式版本不支援此模式"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "切換失敗（錯誤碼 %1$d）"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "關閉"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "節省電量，背景訊息可能延遲。"
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "保持運算工作"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "延長背景執行時間，可能增加耗電與發熱。"
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "低耗電定位"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "使用定位維持連線，不會記錄你的位置。"
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "使用此模式需要定位權限"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "請先開啟系統定位"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "背景持續執行需要 API 21 或更新版本"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "保持運算工作"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "低耗電定位"
     },
     {
       "name": "wp_registered_with_id",

@@ -1,4 +1,5 @@
-import { common, wantAgent } from '@kit.AbilityKit';
+import { common, wantAgent, WantAgent } from '@kit.AbilityKit';
+import { startContinuousTask, stopContinuousTask, updateContinuousTask } from './ContinuousTask';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { avSession } from '@kit.AVSessionKit';
 import { KEY_BG_PLAY_LIVE } from '../store/AppSettings';
@@ -11,10 +12,11 @@ import { logE, logI } from '../util/log';
 // background mode behind.
 class LiveStreamBackgroundTask {
   private context: common.UIAbilityContext | null = null;
-  private started: boolean = false;
   private wantsRunning: boolean = false;
   private recording: boolean = false;
   private operation: Promise<void> = Promise.resolve();
+  private agent: WantAgent | null = null;
+  private task: backgroundTaskManager.ContinuousTaskNotification | null = null;
   // The live renderer plays a STREAM_USAGE_MOVIE stream. The system mutes and
   // freezes such streams in the background unless the app holds BOTH an
   // audioPlayback continuous task AND an activated AVSession, so the session
@@ -28,29 +30,28 @@ class LiveStreamBackgroundTask {
       logI('[LiveStreamBackgroundTask] bg play disabled by setting, skip');
       return;
     }
-    this.context = context;
     this.wantsRunning = true;
     this.recording = recording;
     this.enqueue(async (): Promise<void> => {
-      if (!this.wantsRunning || this.context === null) { return; }
-      if (this.started) {
+      if (!this.wantsRunning) { return; }
+      if (this.task !== null) {
         await this.updateModes();
         return;
       }
-      const current = this.context;
       const info: wantAgent.WantAgentInfo = {
         wants: [{
-          bundleName: current.abilityInfo.bundleName,
-          abilityName: current.abilityInfo.name
+          bundleName: context.abilityInfo.bundleName,
+          abilityName: context.abilityInfo.name
         }],
         actionType: wantAgent.OperationType.START_ABILITY,
         requestCode: 8295,
         actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
       };
       const agent = await wantAgent.getWantAgent(info);
-      await backgroundTaskManager.startBackgroundRunning(current, this.modes(), agent);
-      this.started = true;
-      await this.ensureSession(current);
+      this.task = await startContinuousTask(context, this.modes(), agent);
+      this.context = context;
+      this.agent = agent;
+      await this.ensureSession(context);
       logI(`[LiveStreamBackgroundTask] started modes=${this.modes().join(',')}`);
       if (!this.wantsRunning) { await this.stopCurrent(); }
     });
@@ -60,7 +61,7 @@ class LiveStreamBackgroundTask {
     if (this.recording === recording) { return; }
     this.recording = recording;
     this.enqueue(async (): Promise<void> => {
-      if (this.started && this.wantsRunning) { await this.updateModes(); }
+      if (this.task !== null && this.wantsRunning) { await this.updateModes(); }
     });
   }
 
@@ -74,16 +75,24 @@ class LiveStreamBackgroundTask {
   }
 
   private async updateModes(): Promise<void> {
-    if (this.context === null) { return; }
-    await backgroundTaskManager.updateBackgroundRunning(this.context, this.modes());
+    if (this.context === null || this.task === null || this.agent === null) { return; }
+    this.task = await updateContinuousTask(this.context, this.task, this.modes(), this.agent);
+    if (this.task === null) {
+      this.context = null;
+      this.agent = null;
+      await this.destroySession();
+      return;
+    }
     logI(`[LiveStreamBackgroundTask] updated modes=${this.modes().join(',')}`);
   }
 
   private async stopCurrent(): Promise<void> {
-    if (!this.started || this.context === null) { return; }
+    if (this.task === null || this.context === null) { return; }
+    await stopContinuousTask(this.context, this.task);
+    this.task = null;
+    this.context = null;
+    this.agent = null;
     await this.destroySession();
-    await backgroundTaskManager.stopBackgroundRunning(this.context);
-    this.started = false;
     logI('[LiveStreamBackgroundTask] stopped');
   }
 

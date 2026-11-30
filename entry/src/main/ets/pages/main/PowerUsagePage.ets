@@ -1,4 +1,8 @@
 import {
+  KEY_BACKGROUND_KEEP_ALIVE_MODE,
+  KEEP_ALIVE_LOCATION,
+  KEEP_ALIVE_OFF,
+  KEEP_ALIVE_TASK_KEEPING,
   KEY_BATTERY_PERCENT,
   KEY_POWER_ACTIVE,
   KEY_POWER_CALL_ANIMATIONS,
@@ -25,12 +29,18 @@ import {
   setBoolean,
   setNumber
 } from '../../store/AppSettings';
+import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
+import { supportsIndependentContinuousTasks } from '../../services/ContinuousTask';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { HdsSubDestination } from '../common/HdsSubDestination';
 import { BLUR_MAX_VP, EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
+import {
+  backgroundKeepAlive, KeepAliveResult,
+  KEEP_ALIVE_REASON_LOCATION_OFF, KEEP_ALIVE_REASON_PERMISSION, KEEP_ALIVE_REASON_UNSUPPORTED
+} from '../../services/BackgroundKeepAlive';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
@@ -75,6 +85,12 @@ export struct PowerUsagePage {
   @StorageLink(KEY_POWER_THRESHOLD) threshold: number = POWER_THRESHOLD_DEFAULT;
   @StorageProp(KEY_POWER_ACTIVE) active: boolean = false;
   @StorageProp(KEY_BATTERY_PERCENT) batteryPercent: number = 100;
+  // 后台持续运行：三选一（关闭/计算任务保持/低功耗定位），默认关闭。
+  @StorageProp(KEY_BACKGROUND_KEEP_ALIVE_MODE) keepAliveMode: string = KEEP_ALIVE_OFF;
+  private keepAlivePageRevision: number = 0;
+  @State private keepAliveBusy: boolean = false;
+  @State private taskKeepingAllowed: boolean = false;
+  @State private keepAliveHint: string = '';
   @StorageLink(KEY_POWER_ANIMATED_AVATAR) animatedAvatar: boolean = true;
   @StorageLink(KEY_POWER_STICKERS) animatedStickers: boolean = true;
   @StorageLink(KEY_POWER_EMOJI) animatedEmoji: boolean = true;
@@ -95,10 +111,13 @@ export struct PowerUsagePage {
   @State expandedKey: string = '';
 
   aboutToAppear(): void {
+    this.taskKeepingAllowed = backgroundKeepAlive.canUseTaskKeeping();
     refreshPowerSavingState();
   }
 
   aboutToDisappear(): void {
+    this.keepAlivePageRevision++;
+    this.keepAliveBusy = false;
     this.expandedKey = '';
   }
 
@@ -449,6 +468,133 @@ export struct PowerUsagePage {
     .backgroundColor(CARD_BG).borderRadius(CARD_RADIUS);
   }
 
+  private keepAliveStatusText(): string {
+    if (!supportsIndependentContinuousTasks()) { return str('power_keep_alive_requires_api21'); }
+    if (this.keepAliveBusy) {
+      return str('power_keep_alive_starting');
+    }
+    if (this.keepAliveHint !== '') {
+      return this.keepAliveHint;
+    }
+    if (this.keepAliveMode === KEEP_ALIVE_TASK_KEEPING) {
+      return str('power_keep_alive_current_task');
+    }
+    if (this.keepAliveMode === KEEP_ALIVE_LOCATION) {
+      return str('power_keep_alive_current_location');
+    }
+    return str('power_keep_alive_off');
+  }
+
+  private keepAliveErrorText(res: KeepAliveResult): string {
+    if (res.reason === KEEP_ALIVE_REASON_UNSUPPORTED) {
+      return str('power_keep_alive_unsupported');
+    }
+    if (res.reason === KEEP_ALIVE_REASON_PERMISSION) {
+      return str('power_keep_alive_need_location');
+    }
+    if (res.reason === KEEP_ALIVE_REASON_LOCATION_OFF) {
+      return str('power_keep_alive_location_off');
+    }
+    return str('power_keep_alive_failed', res.code);
+  }
+
+  private async selectKeepAliveMode(mode: string): Promise<void> {
+    if (this.keepAliveBusy || mode === this.keepAliveMode || !supportsIndependentContinuousTasks()) { return; }
+    const revision = this.keepAlivePageRevision;
+    this.keepAliveBusy = true;
+    this.keepAliveHint = '';
+    try {
+      if (mode === KEEP_ALIVE_LOCATION) {
+        const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+        const permissions: Permissions[] = ['ohos.permission.APPROXIMATELY_LOCATION'];
+        const result = await abilityAccessCtrl.createAtManager().requestPermissionsFromUser(context, permissions);
+        if (this.keepAlivePageRevision !== revision) { return; }
+        if (result.authResults[0] !== 0) {
+          this.keepAliveHint = str('power_keep_alive_need_location');
+          return;
+        }
+      }
+      const result: KeepAliveResult = await backgroundKeepAlive.setMode(mode);
+      if (this.keepAlivePageRevision === revision && result.reason !== '') {
+        this.keepAliveHint = this.keepAliveErrorText(result);
+      }
+    } catch (e) {
+      if (this.keepAlivePageRevision === revision) {
+        this.keepAliveHint = str('power_keep_alive_failed', e.code ?? -1);
+      }
+    } finally {
+      if (this.keepAlivePageRevision === revision) { this.keepAliveBusy = false; }
+    }
+  }
+
+  @Builder
+  private keepAliveOption(mode: string, title: string, note: string) {
+    Row({ space: 12 }) {
+      Stack() {
+        Row()
+          .width(20).height(20).borderRadius(10)
+          .border({
+            width: 1.5,
+            color: this.keepAliveMode === mode ? COLOR_PRIMARY : '#C7C7CC'
+          });
+        if (this.keepAliveMode === mode) {
+          Row().width(10).height(10).borderRadius(5).backgroundColor(COLOR_PRIMARY);
+        }
+      }
+      .width(22).height(22);
+      Column({ space: 2 }) {
+        Text(title)
+          .fontSize(15).fontColor(COLOR_TEXT_PRIMARY);
+        Text(note)
+          .fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1);
+    }
+    .width('100%')
+    .padding({ left: 18, right: 16, top: 10, bottom: 10 })
+    .backgroundColor(this.keepAliveMode === mode ? '#0A007DFF' : Color.Transparent)
+    .enabled(!this.keepAliveBusy && supportsIndependentContinuousTasks() &&
+      (mode !== KEEP_ALIVE_TASK_KEEPING || this.taskKeepingAllowed))
+    .onClick((): void => {
+      this.selectKeepAliveMode(mode);
+    });
+  }
+
+  @Builder
+  keepAliveCard() {
+    Column() {
+      Row({ space: 12 }) {
+        Column({ space: 3 }) {
+          Text(str('power_keep_alive'))
+            .fontSize(16).fontColor(COLOR_TEXT_PRIMARY);
+          Text(this.keepAliveStatusText())
+            .fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+            .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis });
+        }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1);
+        if (this.keepAliveBusy) {
+          LoadingProgress().width(22).height(22).color(COLOR_PRIMARY);
+        }
+      }
+      .width('100%')
+      .padding({ left: 18, right: 16, top: 14, bottom: 6 });
+      Divider().strokeWidth(0.7).color($r('app.color.divider')).margin({ left: 18, right: 18 });
+      this.keepAliveOption(KEEP_ALIVE_OFF, str('power_keep_alive_mode_off'),
+        str('power_keep_alive_mode_off_note'));
+      this.keepAliveOption(KEEP_ALIVE_TASK_KEEPING, str('power_keep_alive_mode_task'),
+        !supportsIndependentContinuousTasks() || this.taskKeepingAllowed
+          ? str('power_keep_alive_mode_task_note') : str('power_keep_alive_unsupported'));
+      this.keepAliveOption(KEEP_ALIVE_LOCATION, str('power_keep_alive_mode_location'),
+        str('power_keep_alive_mode_location_note'));
+      Text(str('power_keep_alive_note'))
+        .fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+        .width('100%').padding({ left: 18, right: 18, top: 6, bottom: 13 });
+    }
+    .width('100%').backgroundColor(CARD_BG).borderRadius(CARD_RADIUS);
+  }
+
   build() {
     Column() {
       HdsSubDestination({ title: $r('app.string.settings_power'), scroller: this.hdsScroller }) {
@@ -463,6 +609,7 @@ export struct PowerUsagePage {
           Text($r('app.string.power_smooth_note'))
             .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%')
             .padding({ left: 15, right: 15 });
+          this.keepAliveCard();
         }
         .width('100%')
         .padding({ left: 12, right: 12, top: EDGE_OVERLAY_VP, bottom: this.bottomSafe + 24 });

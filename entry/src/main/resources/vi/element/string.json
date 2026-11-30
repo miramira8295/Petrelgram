@@ -993,6 +993,10 @@
       "value": "Đợi streamer bắt đầu phát sóng"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Để gửi vị trí qua tin nhắn hoặc giữ kết nối khi bạn chọn chế độ vị trí tiết kiệm pin."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Gửi tin nhắn vị trí cần lấy vị trí hiện tại"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Công tắc chuyển tiếp mượt"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Hoạt động nền"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Đồng bộ tin nhắn và duy trì kết nối proxy trong nền. Mặc định tắt."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Đã tắt"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Đang chuyển…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Chế độ này không khả dụng trên thiết bị hoặc phiên bản ứng dụng này"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Không thể đổi chế độ (lỗi %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Tắt"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Tiết kiệm pin. Tin nhắn có thể đến chậm khi chạy nền."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Duy trì tác vụ tính toán"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Giữ ứng dụng hoạt động lâu hơn, có thể tốn pin và làm máy nóng hơn."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Vị trí tiết kiệm pin"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Dùng dịch vụ vị trí để duy trì kết nối. Vị trí của bạn không được ghi lại."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Chế độ này cần quyền vị trí"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Hãy bật dịch vụ vị trí của hệ thống trước"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "Hoạt động nền yêu cầu API 21 trở lên"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Duy trì tác vụ tính toán"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Vị trí tiết kiệm pin"
     },
     {
       "name": "wp_registered_with_id",

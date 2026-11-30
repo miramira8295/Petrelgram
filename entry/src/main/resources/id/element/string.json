@@ -993,6 +993,10 @@
       "value": "Menunggu host memulai streaming"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Untuk mengirim lokasi dalam pesan atau menjaga koneksi saat Anda memilih lokasi hemat daya."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Mengirim pesan lokasi memerlukan izin lokasi"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Sakelar transisi halus"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Aktivitas latar belakang"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Sinkronkan pesan dan pertahankan koneksi proksi di latar belakang. Nonaktif secara default."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Nonaktif"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Beralih…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Mode ini tidak tersedia pada perangkat atau versi aplikasi ini"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Gagal mengganti mode (kesalahan %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Nonaktif"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Menghemat baterai. Pesan di latar belakang mungkin terlambat."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Pertahankan tugas komputasi"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Menjaga aplikasi aktif lebih lama dan dapat meningkatkan konsumsi daya serta suhu."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Lokasi hemat daya"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Menggunakan lokasi untuk menjaga koneksi. Lokasi Anda tidak direkam."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Mode ini memerlukan izin lokasi"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Aktifkan lokasi perangkat terlebih dahulu"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "Aktivitas latar belakang memerlukan API 21 atau lebih baru"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Pertahankan tugas komputasi"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Lokasi hemat daya"
     },
     {
       "name": "wp_registered_with_id",

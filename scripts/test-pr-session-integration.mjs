@@ -42,7 +42,7 @@ assert.equal(timers.size,1,'one cooldown timer despite repeated requests');fresh
 
 load(ctx,'services/MediaPlaybackKeepAlive.ets',['MediaPlaybackKeepAlive']);
 vm.runInContext('globalThis.keep=mediaPlaybackKeepAlive;',ctx);
-const keep=ctx.keep;keep.started=true;let stops=0;keep.stopCurrent=async()=>{stops++;keep.started=false;};
+const keep=ctx.keep;keep.task={continuousTaskId: 42};let stops=0;keep.stopCurrent=async()=>{stops++;keep.task=null;};
 ctx.mediaPlaybackKeepAlive=keep;ctx.getUiAbilityContext=()=>({});ctx.KEY_BG_PLAY_VIDEO='videoBackground';storage.set('videoBackground',true);
 const compiled='entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/'+root+'pages/chat/StreamingVideoPlayer.ts';
 const source=fs.readFileSync(compiled,'utf8'),ast=ts.createSourceFile(compiled,source,ts.ScriptTarget.Latest,true);

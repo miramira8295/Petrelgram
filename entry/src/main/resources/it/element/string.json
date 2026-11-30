@@ -993,6 +993,10 @@
       "value": "In attesa che l'host inizi lo streaming"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Per inviare la posizione nei messaggi o mantenere la connessione se scegli la posizione a basso consumo."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Per inviare messaggi di posizione è necessario accedere alla tua posizione"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Interruttore transizioni fluide"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Attività in background"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Sincronizza i messaggi e mantiene connesso il proxy in background. Disattivata per impostazione predefinita."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Disattivata"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Cambio in corso…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Modalità non disponibile su questo dispositivo o in questa versione"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Cambio di modalità non riuscito (errore %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Disattivata"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Risparmia batteria. In background i messaggi possono arrivare in ritardo."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Mantieni attive le attività di calcolo"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Mantiene attiva l’app più a lungo e può aumentare i consumi e la temperatura."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Posizione a basso consumo"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Usa la posizione per mantenere la connessione. La tua posizione non viene registrata."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Questa modalità richiede il permesso di localizzazione"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Attiva prima la posizione di sistema"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "L’attività in background richiede API 21 o successive"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Mantieni attive le attività di calcolo"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Posizione a basso consumo"
     },
     {
       "name": "wp_registered_with_id",

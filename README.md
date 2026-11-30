@@ -114,6 +114,8 @@ Studio and use **File > Project Structure > Signing Configs > Support HarmonyOS
 Auto-Sign** (requires a Huawei developer account) to generate a local debug
 certificate. No signing material needs to be committed or shared.
 
+Phone builds signed with a profile that grants `ohos.permission.KEEP_BACKGROUND_RUNNING_SYSTEM` can enable the computing-task mode with `hvigorw assembleHap -p petrelTaskKeepingAcl=true`. Standard builds support low-power location mode on API 21 and later.
+
 ### 4. Build and run
 
 Open in DevEco Studio and run on a HarmonyOS NEXT device or emulator, or:

@@ -993,6 +993,10 @@
       "value": "في انتظار بدء البث"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "لمشاركة موقعك في الرسائل أو إبقاء الاتصال نشطًا عند اختيار تحديد الموقع منخفض الطاقة."
+    },
+    {
       "name": "location_permission_reason",
       "value": "يتطلب إرسال رسائل الموقع الحصول على موقعك الحالي"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "مفتاح الانتقالات السلسة"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "النشاط في الخلفية"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "مزامنة الرسائل والحفاظ على اتصال الوكيل في الخلفية. معطّل افتراضيًا."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "معطّل"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "جارٍ التبديل…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "هذا الوضع غير متاح على هذا الجهاز أو في هذا الإصدار من التطبيق"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "تعذّر تبديل الوضع (الخطأ %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "إيقاف"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "يوفّر طاقة البطارية. قد تتأخر الرسائل في الخلفية."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "استمرار المهام الحسابية"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "يبقي التطبيق نشطًا لفترة أطول وقد يزيد استهلاك الطاقة وحرارة الجهاز."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "تحديد الموقع منخفض الطاقة"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "يستخدم الموقع للحفاظ على الاتصال. لا يُسجّل موقعك."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "يتطلب هذا الوضع إذن الوصول إلى الموقع"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "فعّل خدمة الموقع في الجهاز أولًا"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "يتطلب النشاط في الخلفية الإصدار 21 من واجهة API أو أحدث"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "استمرار المهام الحسابية"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "تحديد الموقع منخفض الطاقة"
     },
     {
       "name": "wp_registered_with_id",

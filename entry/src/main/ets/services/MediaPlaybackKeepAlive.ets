@@ -1,4 +1,5 @@
 import { common, wantAgent } from '@kit.AbilityKit';
+import { startContinuousTask, stopContinuousTask } from './ContinuousTask';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { avSession } from '@kit.AVSessionKit';
 import { str } from '../util/strings';
@@ -15,37 +16,35 @@ class MediaPlaybackKeepAlive {
   // 内嵌视频退出时若撤掉 'video'，会连全屏/悬浮窗那份的保活一起撤掉。
   private holds: Map<string, string> = new Map();
   private sequence: number = 0;
-  private started: boolean = false;
   private session: avSession.AVSession | null = null;
   private operation: Promise<void> = Promise.resolve();
+  private task: backgroundTaskManager.ContinuousTaskNotification | null = null;
   // 曲目信息的订阅。系统媒体卡片（下拉状态栏那张）原来只拿到通用文案
   // 「正在播放」——setAVMetadata 只在建会话时调过一次，且没有曲名/演唱者/封面。
   // 现在跟着 nowPlayingChannel 走，换歌就刷新。
   private unsubNowPlaying: (() => void) | null = null;
 
   acquire(context: common.UIAbilityContext, kind: string): string {
-    this.context = context;
     this.sequence++;
     const token: string = `${kind}#${this.sequence}`;
     this.holds.set(token, kind);
     this.enqueue(async (): Promise<void> => {
-      if (this.started || this.holds.size === 0 || this.context === null) {
+      if (this.task !== null || this.holds.size === 0) {
         return;
       }
-      const current = this.context;
       const info: wantAgent.WantAgentInfo = {
         wants: [{
-          bundleName: current.abilityInfo.bundleName,
-          abilityName: current.abilityInfo.name
+          bundleName: context.abilityInfo.bundleName,
+          abilityName: context.abilityInfo.name
         }],
         actionType: wantAgent.OperationType.START_ABILITY,
         requestCode: 8299,
         actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
       };
       const agent = await wantAgent.getWantAgent(info);
-      await backgroundTaskManager.startBackgroundRunning(current, ['audioPlayback'], agent);
-      this.started = true;
-      await this.ensureSession(current);
+      this.task = await startContinuousTask(context, ['audioPlayback'], agent);
+      this.context = context;
+      await this.ensureSession(context);
       logI(`[MediaPlaybackKeepAlive] started kinds=${Array.from(this.holds.values()).join(',')}`);
       if (this.holds.size === 0) {
         await this.stopCurrent();
@@ -67,12 +66,13 @@ class MediaPlaybackKeepAlive {
   }
 
   private async stopCurrent(): Promise<void> {
-    if (!this.started || this.context === null) {
+    if (this.task === null || this.context === null) {
       return;
     }
+    await stopContinuousTask(this.context, this.task);
+    this.task = null;
+    this.context = null;
     await this.destroySession();
-    await backgroundTaskManager.stopBackgroundRunning(this.context);
-    this.started = false;
     logI('[MediaPlaybackKeepAlive] stopped');
   }
 

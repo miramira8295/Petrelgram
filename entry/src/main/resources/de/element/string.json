@@ -993,6 +993,10 @@
       "value": "Warten auf Start der Übertragung durch den Gastgeber"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Zum Teilen deines Standorts und zum Aufrechterhalten der Verbindung, wenn du die energiesparende Ortung wählst."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Zum Senden von Standortnachrichten wird dein aktueller Standort benötigt"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Schalter für sanfte Übergänge"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Hintergrundaktivität"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Nachrichten im Hintergrund synchronisieren und die Proxy-Verbindung halten. Standardmäßig aus."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Aus"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Wird umgeschaltet…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Dieser Modus ist auf diesem Gerät oder in dieser App-Version nicht verfügbar"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Moduswechsel fehlgeschlagen (Fehler %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Aus"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Spart Akku. Nachrichten können im Hintergrund später eintreffen."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Rechenaufgaben fortführen"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Hält die App länger aktiv und kann Stromverbrauch und Wärmeentwicklung erhöhen."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Energiesparende Ortung"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Hält die Verbindung per Ortung aufrecht. Dein Standort wird nicht aufgezeichnet."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Dieser Modus erfordert die Standortberechtigung"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Aktiviere zuerst die Ortung des Geräts"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "Hintergrundaktivität erfordert API 21 oder höher"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Rechenaufgaben fortführen"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Energiesparende Ortung"
     },
     {
       "name": "wp_registered_with_id",

@@ -1073,6 +1073,10 @@
       "value": "Waiting for the host to start"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Share your location in messages or keep your connection active when you choose low-power location."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Sending a location needs your current position"
     },
@@ -3671,6 +3675,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Smooth transitions switch"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Background activity"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Sync messages and keep the proxy connected in the background. Off by default."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Off"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Switching…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "This mode is unavailable on this device or app build"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Could not switch modes (error %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Off"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Saves battery. Messages may arrive later in the background."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Keep computing tasks running"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Keeps the app active longer and may increase battery use and heat."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Low-power location"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Uses location to keep the connection active. Your location is not recorded."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Location permission is required for this mode"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Turn on system location first"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "Background activity requires API 21 or later"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Keep computing tasks running"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Low-power location"
     },
     {
       "name": "wp_registered_with_id",

@@ -993,6 +993,10 @@
       "value": "Очікування початку трансляції"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Для надсилання геопозиції в повідомленнях і підтримання зв’язку, коли ви обираєте енергоощадну геолокацію."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Для надсилання повідомлень із місцезнаходженням потрібен доступ до геолокації"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Перемикач плавних переходів"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Фонова робота"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Синхронізує повідомлення та підтримує з’єднання з проксі у фоні. Типово вимкнено."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Вимкнено"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Перемикання…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Режим недоступний на цьому пристрої або в цій версії застосунку"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Не вдалося змінити режим (помилка %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Вимкнено"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Заощаджує заряд. Повідомлення у фоні можуть надходити із затримкою."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Підтримка обчислювальних завдань"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Подовжує роботу застосунку у фоні й може збільшити витрату заряду та нагрівання."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Енергоощадна геолокація"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Використовує геолокацію для підтримання зв’язку. Координати не записуються."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Для цього режиму потрібен доступ до місцезнаходження"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Спочатку ввімкніть геолокацію пристрою"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "Для фонової роботи потрібна версія API 21 або новіша"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Підтримка обчислювальних завдань"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Енергоощадна геолокація"
     },
     {
       "name": "wp_registered_with_id",

@@ -993,6 +993,10 @@
       "value": "Aguardando o apresentador iniciar a transmissão"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Para enviar sua localização em mensagens ou manter a conexão quando você escolhe a localização de baixo consumo."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Enviar mensagens de localização requer acesso à sua localização atual"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Alternar transições suaves"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Atividade em segundo plano"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Sincroniza mensagens e mantém o proxy conectado em segundo plano. Desativada por padrão."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Desativada"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Alterando…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Modo indisponível neste dispositivo ou versão do aplicativo"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Não foi possível mudar de modo (erro %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Desativada"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Economiza bateria. Mensagens em segundo plano podem chegar com atraso."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Manter tarefas de cálculo"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Mantém o aplicativo ativo por mais tempo e pode aumentar o consumo e a temperatura."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Localização de baixo consumo"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Usa a localização para manter a conexão. Sua localização não é registrada."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Este modo precisa da permissão de localização"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Ative primeiro a localização do sistema"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "A atividade em segundo plano requer a API 21 ou posterior"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Manter tarefas de cálculo"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Localização de baixo consumo"
     },
     {
       "name": "wp_registered_with_id",

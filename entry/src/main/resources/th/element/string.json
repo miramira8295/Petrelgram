@@ -993,6 +993,10 @@
       "value": "รอสตรีมเมอร์เริ่มสตรีม"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "เพื่อส่งตำแหน่งในข้อความ หรือรักษาการเชื่อมต่อเมื่อคุณเลือกโหมดตำแหน่งแบบประหยัดพลังงาน"
+    },
+    {
       "name": "location_permission_reason",
       "value": "การส่งข้อความตำแหน่งจำเป็นต้องเข้าถึงตำแหน่งปัจจุบัน"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "สวิตช์การเปลี่ยนฉากแบบราบรื่น"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "การทำงานเบื้องหลัง"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "ซิงค์ข้อความและรักษาการเชื่อมต่อพร็อกซีในเบื้องหลัง ปิดไว้ตามค่าเริ่มต้น"
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "ปิดอยู่"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "กำลังเปลี่ยน…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "โหมดนี้ใช้ไม่ได้กับอุปกรณ์หรือแอปเวอร์ชันนี้"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "เปลี่ยนโหมดไม่สำเร็จ (ข้อผิดพลาด %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "ปิด"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "ประหยัดแบตเตอรี่ ข้อความอาจมาถึงช้าขณะทำงานเบื้องหลัง"
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "ให้การประมวลผลทำงานต่อ"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "ช่วยให้แอปทำงานนานขึ้น แต่อาจใช้แบตเตอรี่มากขึ้นและทำให้เครื่องร้อน"
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "ตำแหน่งแบบประหยัดพลังงาน"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "ใช้บริการตำแหน่งเพื่อรักษาการเชื่อมต่อ โดยไม่บันทึกตำแหน่งของคุณ"
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "โหมดนี้ต้องได้รับสิทธิ์เข้าถึงตำแหน่ง"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "เปิดบริการตำแหน่งของระบบก่อน"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "การทำงานเบื้องหลังต้องใช้ API 21 ขึ้นไป"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "ให้การประมวลผลทำงานต่อ"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "ตำแหน่งแบบประหยัดพลังงาน"
     },
     {
       "name": "wp_registered_with_id",

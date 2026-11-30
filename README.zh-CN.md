@@ -102,6 +102,8 @@ TDLib 需要你自己的 `api_id`/`api_hash` —— 本仓库不提供任何凭�
 **File > Project Structure > Signing Configs > Support HarmonyOS Auto-Sign**
 （需要华为开发者账号）在本地生成调试证书。任何签名材料都不需要提交或分享。
 
+手机签名 profile 获准 `ohos.permission.KEEP_BACKGROUND_RUNNING_SYSTEM` 后，可用 `hvigorw assembleHap -p petrelTaskKeepingAcl=true` 打包支持「计算任务保持」的版本。普通构建在 API 21 及以上可使用低功耗定位模式。
+
 ### 4. 构建与运行
 
 用 DevEco Studio 打开并在 HarmonyOS NEXT 设备/模拟器上运行，或使用命令行：

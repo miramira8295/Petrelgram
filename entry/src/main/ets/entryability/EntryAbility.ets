@@ -23,6 +23,7 @@ import { clearLinkPreviewPresentationCache } from '../util/linkPreview';
 import { refreshLocale } from '../util/intlFormat';
 import { bumpLanguageEpoch } from '../util/appLanguage';
 import { backgroundGraceTask } from '../services/BackgroundGraceTask';
+import { backgroundKeepAlive } from '../services/BackgroundKeepAlive';
 import { startCrashWatch } from '../services/crashReport';
 import { initDiagLog } from '../util/log';
 import { initSettings, refreshPowerSavingState, KEY_CACHE_LIMIT } from '../store/AppSettings';
@@ -77,6 +78,7 @@ export default class EntryAbility extends UIAbility {
   // loadContent 回调之前窗口还没有内容，setWindowBackgroundColor 必失败
   // （"This window state is abnormal"）——原来每次冷启动都在诊断日志里留一行。
   private contentLoaded: boolean = false;
+  private releaseKeepAlive: (() => void) | null = null;
   // 上一次跑缓存收缩的时间戳；配合 CACHE_TRIM_MIN_INTERVAL_MS 防止频繁切前台反复触发重操作。
   private lastCacheTrimAt: number = 0;
 
@@ -98,7 +100,9 @@ export default class EntryAbility extends UIAbility {
     installStringsFromContext(this.context.getApplicationContext());
     // Loads persisted settings into AppStorage and applies the stored night
     // mode (which subsumes the old unconditional COLOR_MODE_NOT_SET).
-    initSettings(this.context).then((): void => {
+    const settingsReady = initSettings(this.context);
+    this.releaseKeepAlive = backgroundKeepAlive.attach(this.context, settingsReady);
+    settingsReady.then((): void => {
       migrateLegacyAppWallpaperStates();
       proxyAutoSwitchService.settingsChanged();
     }).catch((error: Error): void => {
@@ -367,6 +371,8 @@ export default class EntryAbility extends UIAbility {
   }
 
   onDestroy(): void {
+    this.releaseKeepAlive?.();
+    this.releaseKeepAlive = null;
     // 保存任务全吊在这个 ability 的 context 上，ability 一没它们就都是死的，
     // 通知栏里那条进度不撤就永远停在原地（用户转述："总是停留在通知栏"）。
     cancelLiveDownloadNotifications();

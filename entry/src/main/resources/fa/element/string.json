@@ -993,6 +993,10 @@
       "value": "در انتظار شروع پخش میزبان"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "برای ارسال موقعیت در پیام یا حفظ اتصال هنگامی که مکان‌یابی کم‌مصرف را انتخاب می‌کنید."
+    },
+    {
       "name": "location_permission_reason",
       "value": "برای ارسال پیام موقعیت، به موقعیت مکانی فعلی نیاز است"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "کلید گذار نرم"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "فعالیت در پس‌زمینه"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "همگام‌سازی پیام‌ها و حفظ اتصال پراکسی در پس‌زمینه. به‌طور پیش‌فرض خاموش است."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "خاموش"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "در حال تغییر…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "این حالت در این دستگاه یا نسخهٔ برنامه در دسترس نیست"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "تغییر حالت انجام نشد (خطای %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "خاموش"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "در مصرف باتری صرفه‌جویی می‌کند. ممکن است پیام‌ها در پس‌زمینه با تأخیر برسند."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "ادامهٔ کارهای محاسباتی"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "برنامه را مدت بیشتری فعال نگه می‌دارد و ممکن است مصرف باتری و گرما را افزایش دهد."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "مکان‌یابی کم‌مصرف"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "از مکان‌یابی برای حفظ اتصال استفاده می‌کند. مکان شما ثبت نمی‌شود."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "این حالت به مجوز مکان نیاز دارد"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "ابتدا مکان‌یابی دستگاه را روشن کنید"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "فعالیت در پس‌زمینه به API 21 یا بالاتر نیاز دارد"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "ادامهٔ کارهای محاسباتی"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "مکان‌یابی کم‌مصرف"
     },
     {
       "name": "wp_registered_with_id",

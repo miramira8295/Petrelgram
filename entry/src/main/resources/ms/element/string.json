@@ -993,6 +993,10 @@
       "value": "Menunggu penyiar memulakan penstriman"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Untuk menghantar lokasi dalam mesej atau mengekalkan sambungan apabila anda memilih lokasi kuasa rendah."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Lokasi semasa diperlukan untuk menghantar mesej lokasi"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Suis peralihan lancar"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Aktiviti latar belakang"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Segerakkan mesej dan kekalkan sambungan proksi di latar belakang. Dimatikan secara lalai."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Dimatikan"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Sedang menukar…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Mod ini tidak tersedia pada peranti atau versi aplikasi ini"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Gagal menukar mod (ralat %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Dimatikan"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Menjimatkan bateri. Mesej di latar belakang mungkin lewat diterima."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Kekalkan tugas pengiraan"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Mengekalkan aplikasi aktif lebih lama dan mungkin meningkatkan penggunaan bateri serta suhu."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Lokasi kuasa rendah"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Menggunakan lokasi untuk mengekalkan sambungan. Lokasi anda tidak direkodkan."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Mod ini memerlukan kebenaran lokasi"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Hidupkan lokasi sistem dahulu"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "Aktiviti latar belakang memerlukan API 21 atau lebih baharu"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Kekalkan tugas pengiraan"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Lokasi kuasa rendah"
     },
     {
       "name": "wp_registered_with_id",

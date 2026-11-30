@@ -1,3 +1,4 @@
+import { startContinuousTask, stopContinuousTask } from './ContinuousTask';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
 import { wantAgent } from '@kit.AbilityKit';
 import { common } from '@kit.AbilityKit';
@@ -43,7 +44,9 @@ class LiveLocationService {
   private endsAtMs: number = 0;
   private periodSec: number = 0;
   private timer: number = -1;
-  private taskStarted: boolean = false;
+  private task: backgroundTaskManager.ContinuousTaskNotification | null = null;
+  private taskContext: common.UIAbilityContext | null = null;
+  private taskOperation: Promise<void> = Promise.resolve();
   private unsubSendSucceeded: (() => void) | null = null;
   private unsubActive: (() => void) | null = null;
   private prefs: preferences.Preferences | null = null;
@@ -51,6 +54,7 @@ class LiveLocationService {
 
   init(context: common.UIAbilityContext): void {
     this.context = context;
+    if (this.isActive()) { this.syncBackgroundTask(); }
     this.watchActiveMessages();
     preferences.getPreferences(context, STORE_NAME).then((p: preferences.Preferences): void => {
       this.prefs = p;
@@ -106,7 +110,7 @@ class LiveLocationService {
     this.endsAtMs = endsAtMs;
     this.periodSec = periodSec;
     this.watchSendSucceeded();
-    this.startBackgroundTask();
+    this.syncBackgroundTask();
     this.armTimer();
     this.notify();
   }
@@ -168,7 +172,7 @@ class LiveLocationService {
     this.periodSec = periodSec;
     this.watchSendSucceeded();
     this.persistCurrent();
-    this.startBackgroundTask();
+    this.syncBackgroundTask();
     this.armTimer();
     this.notify();
   }
@@ -184,7 +188,7 @@ class LiveLocationService {
     this.messageId = 0;
     this.endsAtMs = 0;
     this.periodSec = 0;
-    this.stopBackgroundTask();
+    this.syncBackgroundTask();
     this.notify();
     if (messageId === 0) {
       return;
@@ -254,7 +258,7 @@ class LiveLocationService {
       this.chatId = 0;
       this.messageId = 0;
       this.endsAtMs = 0;
-      this.stopBackgroundTask();
+      this.syncBackgroundTask();
       this.notify();
       return;
     }
@@ -297,40 +301,32 @@ class LiveLocationService {
       });
   }
 
-  private startBackgroundTask(): void {
-    const context = this.context;
-    if (context === null || this.taskStarted) {
-      return;
-    }
-    const info: wantAgent.WantAgentInfo = {
-      wants: [{
-        bundleName: context.abilityInfo.bundleName,
-        abilityName: context.abilityInfo.name
-      }],
-      actionType: wantAgent.OperationType.START_ABILITY,
-      requestCode: 8296,
-      actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
-    };
-    wantAgent.getWantAgent(info).then((agent: Object): Promise<void> => {
-      // 用字符串数组的重载，和仓库里其它长时任务保持一致。
-      return backgroundTaskManager.startBackgroundRunning(context, ['location'], agent)
-        .then((): void => {});
-    }).then((): void => {
-      this.taskStarted = true;
-    }).catch((e: Object): void => {
-      // 拿不到长时任务不影响前台上报，只是切后台后会被冻结。
-      logE(`LiveLocationService.startBackgroundRunning failed: ${JSON.stringify(e)}`);
-    });
-  }
-
-  private stopBackgroundTask(): void {
-    const context = this.context;
-    if (context === null || !this.taskStarted) {
-      return;
-    }
-    this.taskStarted = false;
-    backgroundTaskManager.stopBackgroundRunning(context).catch((e: Object): void => {
-      logE(`LiveLocationService.stopBackgroundRunning failed: ${JSON.stringify(e)}`);
+  // Switching shares or stopping while the system is still starting a task
+  // always reconciles the returned task with the latest sharing state.
+  private syncBackgroundTask(): void {
+    this.taskOperation = this.taskOperation.then(async (): Promise<void> => {
+      const context = this.context;
+      if (this.task !== null && this.taskContext !== null && (!this.isActive() || this.taskContext !== context)) {
+        await stopContinuousTask(this.taskContext, this.task);
+        this.task = null;
+        this.taskContext = null;
+      }
+      if (!this.isActive() || context === null || this.task !== null) { return; }
+      const info: wantAgent.WantAgentInfo = {
+        wants: [{
+          bundleName: context.abilityInfo.bundleName,
+          abilityName: context.abilityInfo.name
+        }],
+        actionType: wantAgent.OperationType.START_ABILITY,
+        requestCode: 8297,
+        actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
+      };
+      const agent = await wantAgent.getWantAgent(info);
+      if (!this.isActive() || this.context !== context) { return; }
+      this.task = await startContinuousTask(context, ['location'], agent);
+      this.taskContext = context;
+    }).catch((e: Error): void => {
+      logE(`LiveLocationService background task failed: ${e.message}`);
     });
   }
 

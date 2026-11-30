@@ -1,3 +1,4 @@
+import { findContinuousTaskId, startContinuousTask, stopContinuousTask } from './ContinuousTask';
 import { notificationManager } from '@kit.NotificationKit';
 import { common, wantAgent } from '@kit.AbilityKit';
 import { backgroundTaskManager } from '@kit.BackgroundTasksKit';
@@ -382,30 +383,44 @@ class DownloadTransferKeepAlive {
   private context: common.UIAbilityContext | null = null;
   private activeTokens: Set<number> = new Set<number>();
   private nextToken: number = 1;
-  private started: boolean = false;
+  private task: backgroundTaskManager.ContinuousTaskNotification | null = null;
+  private watching: boolean = false;
+  private verifyTask: boolean = false;
   private operation: Promise<void> = Promise.resolve();
+  private onCancel = (info: backgroundTaskManager.ContinuousTaskCancelInfo): void => {
+    // Serialize with start: cancellation can arrive before its task ID is returned.
+    this.enqueue(async (): Promise<void> => {
+      if (this.task === null) { return; }
+      if (this.task.continuousTaskId === info.id) { this.task = null; }
+      else if ((this.task.continuousTaskId ?? -1) < 0) { this.verifyTask = true; }
+    });
+  };
 
   acquire(context: common.UIAbilityContext): number {
     const token: number = this.nextToken++;
-    this.context = context;
     this.activeTokens.add(token);
     this.enqueue(async (): Promise<void> => {
-      if (this.started || this.activeTokens.size === 0 || this.context === null) {
-        return;
+      if (!this.activeTokens.has(token) || await this.isRunning()) { return; }
+      if (!this.watching) {
+        try {
+          backgroundTaskManager.on('continuousTaskCancel', this.onCancel);
+          this.watching = true;
+        } catch (e) { logE(`[DownloadTransfer] cancel subscription failed: ${e.message}`); }
       }
-      const current: common.UIAbilityContext = this.context;
       const info: wantAgent.WantAgentInfo = {
         wants: [{
-          bundleName: current.abilityInfo.bundleName,
-          abilityName: current.abilityInfo.name
+          bundleName: context.abilityInfo.bundleName,
+          abilityName: context.abilityInfo.name
         }],
         actionType: wantAgent.OperationType.START_ABILITY,
         requestCode: TRANSFER_WANT_REQUEST_CODE,
         actionFlags: [wantAgent.WantAgentFlags.UPDATE_PRESENT_FLAG]
       };
       const agent = await wantAgent.getWantAgent(info);
-      await backgroundTaskManager.startBackgroundRunning(current, ['dataTransfer'], agent);
-      this.started = true;
+      if (!this.activeTokens.has(token)) { return; }
+      this.task = await startContinuousTask(context, ['dataTransfer'], agent);
+      this.context = context;
+      this.verifyTask = false;
       logI(`[DownloadTransfer] background task started active=${this.activeTokens.size}`);
       if (this.activeTokens.size === 0) {
         await this.stopCurrent();
@@ -424,15 +439,29 @@ class DownloadTransferKeepAlive {
   }
 
   private async stopCurrent(): Promise<void> {
-    if (!this.started || this.context === null) {
-      return;
-    }
-    try {
-      await backgroundTaskManager.stopBackgroundRunning(this.context);
+    if (this.context !== null && this.task !== null) {
+      await stopContinuousTask(this.context, this.task);
       logI('[DownloadTransfer] background task stopped');
-    } finally {
-      this.started = false;
     }
+    this.task = null;
+    this.context = null;
+    if (this.watching) {
+      backgroundTaskManager.off('continuousTaskCancel', this.onCancel);
+      this.watching = false;
+    }
+  }
+
+  private async isRunning(): Promise<boolean> {
+    const task = this.task;
+    if (task === null || this.context === null) { return false; }
+    if (this.watching && !this.verifyTask) { return true; }
+    // Some responses omit continuousTaskId. Match the OS notification so a
+    // cancellation for another background service can't invalidate this lease.
+    if (await findContinuousTaskId(this.context, task) < 0) {
+      this.task = null;
+    }
+    this.verifyTask = false;
+    return this.task !== null;
   }
 
   private enqueue(action: () => Promise<void>): void {

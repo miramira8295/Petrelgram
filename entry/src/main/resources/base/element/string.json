@@ -1073,6 +1073,10 @@
       "value": "等待主播开始推流"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "用于发送位置消息，或在你选择低功耗定位时保持后台连接。"
+    },
+    {
       "name": "location_permission_reason",
       "value": "发送位置消息需要获取当前定位"
     },
@@ -3731,6 +3735,74 @@
     {
       "name": "power_smooth_switch",
       "value": "平滑过渡开关"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "后台持续运行"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "在后台同步消息并保持代理连接。默认关闭。"
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "已关闭"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "正在切换…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "此设备或应用版本不支持该模式"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "切换失败（错误码 %1$d）"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "关闭"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "节省电量，后台消息可能延迟。"
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "计算任务保持"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "提高后台活跃度，可能增加耗电和发热。"
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "低功耗定位"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "使用定位维持连接，应用不会记录位置。"
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "使用此模式需要定位权限"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "请先打开系统定位"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "后台持续运行需要 API 21 或更高版本"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "计算任务保持"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "低功耗定位"
     },
     {
       "name": "wp_registered_with_id",

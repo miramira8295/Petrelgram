@@ -993,6 +993,10 @@
       "value": "配信者の配信開始を待機中"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "メッセージで位置情報を送信するため、または省電力の位置情報を選んだときに接続を維持するために使用します。"
+    },
+    {
       "name": "location_permission_reason",
       "value": "位置情報メッセージの送信には現在地の取得が必要です"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "スムーズな遷移スイッチ"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "バックグラウンド動作"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "バックグラウンドでメッセージを同期し、プロキシ接続を維持します。初期設定はオフです。"
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "オフ"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "切り替え中…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "この端末またはアプリのバージョンでは利用できません"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "切り替えに失敗しました（エラー %1$d）"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "オフ"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "電池を節約します。バックグラウンドでの受信が遅れる場合があります。"
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "計算タスクを維持"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "アプリの動作時間を延ばします。電池の消費や発熱が増える場合があります。"
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "省電力の位置情報"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "位置情報で接続を維持します。位置は記録しません。"
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "このモードには位置情報の権限が必要です"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "端末の位置情報をオンにしてください"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "バックグラウンド動作には API 21 以降が必要です"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "計算タスクを維持"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "省電力の位置情報"
     },
     {
       "name": "wp_registered_with_id",

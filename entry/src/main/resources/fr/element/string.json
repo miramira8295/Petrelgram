@@ -993,6 +993,10 @@
       "value": "En attente du début de la diffusion de l'hôte"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Pour partager votre position par message ou maintenir la connexion si vous choisissez la localisation économe."
+    },
+    {
       "name": "location_permission_reason",
       "value": "L'envoi de messages de localisation nécessite l'accès à votre position"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Commutateur des transitions fluides"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Activité en arrière-plan"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Synchronise les messages et maintient la connexion au proxy en arrière-plan. Désactivé par défaut."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Désactivé"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Changement en cours…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Ce mode est indisponible sur cet appareil ou dans cette version"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Échec du changement de mode (erreur %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Désactivé"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Économise la batterie. Les messages peuvent arriver en retard en arrière-plan."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "Maintenir les tâches de calcul"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Prolonge l’activité de l’application et peut augmenter la consommation et la chauffe."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Localisation économe"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Utilise la localisation pour maintenir la connexion. Votre position n’est pas enregistrée."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Ce mode nécessite l’autorisation de localisation"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Activez d’abord la localisation de l’appareil"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "L’activité en arrière-plan nécessite l’API 21 ou une version ultérieure"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "Maintenir les tâches de calcul"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Localisation économe"
     },
     {
       "name": "wp_registered_with_id",

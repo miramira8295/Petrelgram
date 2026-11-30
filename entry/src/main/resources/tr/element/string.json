@@ -993,6 +993,10 @@
       "value": "Yayıncının yayını başlatması bekleniyor"
     },
     {
+      "name": "approximate_location_reason",
+      "value": "Mesajlarda konum göndermek ve düşük güçte konumu seçtiğinizde bağlantıyı sürdürmek için kullanılır."
+    },
+    {
       "name": "location_permission_reason",
       "value": "Konum mesajı göndermek için mevcut konumunuz gerekir"
     },
@@ -3591,6 +3595,74 @@
     {
       "name": "power_smooth_switch",
       "value": "Yumuşak geçiş anahtarı"
+    },
+    {
+      "name": "power_keep_alive",
+      "value": "Arka plan etkinliği"
+    },
+    {
+      "name": "power_keep_alive_note",
+      "value": "Mesajları eşitler ve arka planda vekil sunucu bağlantısını korur. Varsayılan olarak kapalıdır."
+    },
+    {
+      "name": "power_keep_alive_off",
+      "value": "Kapalı"
+    },
+    {
+      "name": "power_keep_alive_starting",
+      "value": "Değiştiriliyor…"
+    },
+    {
+      "name": "power_keep_alive_unsupported",
+      "value": "Bu mod bu cihazda veya uygulama sürümünde kullanılamıyor"
+    },
+    {
+      "name": "power_keep_alive_failed",
+      "value": "Mod değiştirilemedi (hata %1$d)"
+    },
+    {
+      "name": "power_keep_alive_mode_off",
+      "value": "Kapalı"
+    },
+    {
+      "name": "power_keep_alive_mode_off_note",
+      "value": "Pil tasarrufu sağlar. Arka planda mesajlar gecikebilir."
+    },
+    {
+      "name": "power_keep_alive_mode_task",
+      "value": "İşlem görevlerini sürdür"
+    },
+    {
+      "name": "power_keep_alive_mode_task_note",
+      "value": "Uygulamayı daha uzun süre etkin tutar, pil tüketimini ve ısınmayı artırabilir."
+    },
+    {
+      "name": "power_keep_alive_mode_location",
+      "value": "Düşük güçte konum"
+    },
+    {
+      "name": "power_keep_alive_mode_location_note",
+      "value": "Bağlantıyı sürdürmek için konumu kullanır. Konumunuz kaydedilmez."
+    },
+    {
+      "name": "power_keep_alive_need_location",
+      "value": "Bu mod için konum izni gerekir"
+    },
+    {
+      "name": "power_keep_alive_location_off",
+      "value": "Önce cihazın konum hizmetini açın"
+    },
+    {
+      "name": "power_keep_alive_requires_api21",
+      "value": "Arka plan etkinliği API 21 veya üstünü gerektirir"
+    },
+    {
+      "name": "power_keep_alive_current_task",
+      "value": "İşlem görevlerini sürdür"
+    },
+    {
+      "name": "power_keep_alive_current_location",
+      "value": "Düşük güçte konum"
     },
     {
       "name": "wp_registered_with_id",
