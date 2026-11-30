@@ -2,6 +2,9 @@ import { forgetSearchSession } from '../util/searchSession';
 import { attachRecentChatHistory, detachRecentChatHistory } from '../services/RecentChatHistoryService';
 import { attachProxyMigration, ensureProxyMigration, detachProxyMigration } from '../services/ProxyMigration';
 import { closeFloatingVideo } from '../util/floatingVideoRuntime';
+import { downloadSaveService } from '../services/DownloadSaveNotification';
+import { resetBackgroundCacheSession } from '../services/BackgroundCache';
+import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { SessionSecurityStore } from '../store/SessionSecurityStore';
 import { attachTdLanguage, detachTdLanguage, initTdLanguageContext, syncTdLanguage } from '../services/TdLanguage';
 import testNapi from 'libentry.so';
@@ -29,6 +32,7 @@ import { retryPendingMeowRelayDelete } from '../services/MeowPushRegistration';
 import { applyPreferIpv6, resetPreferIpv6Cache } from '../services/PreferIpv6Option';
 import { ensureHmsPushRegistered } from '../services/HmsRelayRegistration';
 import { resetScopeMute } from '../store/ScopeMuteStore';
+import { getFolderNewChatsStore, resetFolderNewChats } from '../store/FolderNewChatsStore';
 import { resetScopePreview } from '../store/ScopePreviewStore';
 import { CHAT_TAB_INDEX, KEY_MAIN_TAB } from '../util/chatNav';
 import { resetChatPositions } from '../util/chatResume';
@@ -221,6 +225,7 @@ function createRuntime(slotId: string): void {
   }
   files = new FileService(client, chats);
   folders = new FolderStore(client);
+  getFolderNewChatsStore().attach(client);
   unread = new UnreadCountStore(client);
   chatThemes = new ChatThemeStore(client);
   accentColors = new AccentColorStore(client);
@@ -277,6 +282,7 @@ function createRuntime(slotId: string): void {
       proxyAutoSwitchService.runtimeReady(runtimeClient);
     } else if (client === runtimeClient && auth === runtimeAuth && stage !== AuthStage.Init) {
       runtimeReady = false;
+      if (stage === AuthStage.LoggedOut) { resetDownloadSession(); }
     }
   });
   try {
@@ -435,6 +441,12 @@ function reregisterStoredWebPush(client: TdClient): void {
   });
 }
 
+export function resetDownloadSession(): void {
+  manualDownloadNotifications.reset();
+  downloadSaveService.reset();
+  resetBackgroundCacheSession();
+}
+
 // 停掉当前运行时。
 //
 // mode 决定**本地数据的去留**，这是两者唯一但要命的区别：
@@ -442,6 +454,7 @@ function reregisterStoredWebPush(client: TdClient): void {
 //   'destroy' 删掉本地授权数据 —— 只有卡在扫码授权态、必须从零重来时才用
 //             （见 util/authError.ets 的 needsAuthorizationReset）。
 async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
+  resetDownloadSession();
   closeFloatingVideo();
   sessionSecurity?.close();
   sessionSecurity = undefined;
@@ -492,6 +505,7 @@ async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
   // 分类默认静音是**按账号**的：上一个账号把频道整类静音了，新账号未必。
   // 它住在模块级的 Map 里，不随运行时一起销毁，必须显式清。
   resetScopeMute();
+  resetFolderNewChats();
   resetScopePreview();
   // 页签回到聊天。运行时停掉时整棵主屏会重建，Tabs 从 0 起；而 mainTabIndex
   // 还留着切换前的下标（多半是「设置」——切账号的入口就在那儿），于是底栏高亮

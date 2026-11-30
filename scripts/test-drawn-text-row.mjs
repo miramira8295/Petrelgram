@@ -314,3 +314,89 @@ console.log('PASS: plain/rich switches skip cold allocation and 1000 warm prepar
  recipient.env={...recipient.env,appearanceEpoch:2};void recipient.plan;assert.equal(bodyLayouts,before+4);
  console.log('PASS: home-prepared real rich paragraph transfers into compiled row without re-layout; message edits, width, font and theme invalidate correctly.');
 }
+
+// Use the compiled row's live plan getter for changes between Down and Click.
+{
+  const firstUrl = 'https://one.test', secondUrl = 'https://two.test';
+  const entities = [firstUrl, secondUrl].map((url, offset) => ({
+    offset, length: 1, type: { '@type': 'textEntityTypeTextUrl', url }
+  }));
+  const quoted = group('AB', entities);
+  Object.assign(quoted.head, { replyToMessageId: 33, replySenderName: 'Quoted', replyText: 'Original' });
+  const actions = [];
+  gate.group = quoted;
+  gate.views = '9';
+  gate.data = { ...data, isChannel: true, lightweightPlainText: false };
+  gate.foreground = row.foreground;
+  gate.dragGesture = new ctx.MessageDragGesture();
+  gate.actions = new Proxy({}, { get: (_target, name) => (...args) => actions.push([name, ...args]) });
+
+  const original = gate.plan;
+  function linkPoint(url) {
+    const hit = original.caption.hits.find(item => item.link.url === url);
+    return { x: original.captionX + hit.x + hit.widthVp / 2, y: original.captionY + hit.y + 0.5 };
+  }
+  const first = linkPoint(firstUrl), second = linkPoint(secondUrl);
+  const quoteEdge = { x: first.x, y: original.quoteRect.y + original.quoteRect.height - 0.5 };
+  assert.ok(quoteEdge.x >= original.quoteRect.x && quoteEdge.x < original.quoteRect.x + original.quoteRect.width);
+  assert.ok(first.y - quoteEdge.y > 0 && first.y - quoteEdge.y <= 5);
+
+  function sendTouch(type, position) {
+    const point = { ...position, id: 0, windowX: 100 + position.x, windowY: 100 + position.y };
+    const event = { type, source: ctx.SourceType.TouchScreen, changedTouches: [point],
+      touches: type === ctx.TouchType.Up || type === ctx.TouchType.Cancel ? [] : [point] };
+    gate.touch(event);
+    gate.rowTouch(event);
+  }
+  function down(position) {
+    actions.length = 0;
+    sendTouch(ctx.TouchType.Down, position);
+  }
+  function release(position) {
+    sendTouch(ctx.TouchType.Up, position);
+    gate.click({ ...position, source: ctx.SourceType.TouchScreen });
+    return actions;
+  }
+  const openedFirst = [['onLinkTap', firstUrl, true]];
+  down(first);
+  sendTouch(ctx.TouchType.Move, quoteEdge);
+  assert.deepEqual(release(quoteEdge), openedFirst, 'slight finger roll into the quote keeps the original link');
+  down(quoteEdge);
+  assert.deepEqual(release(quoteEdge), [['onReplyTap', 33, 10]], 'a tap starting in the quote still opens it');
+  down(first);
+  assert.deepEqual(release(second), [], 'rolling onto an adjacent link opens neither target');
+  down(first);
+  sendTouch(ctx.TouchType.Cancel, first);
+  gate.click({ ...first, source: ctx.SourceType.TouchScreen });
+  assert.deepEqual(actions, [], 'a delayed click after Cancel stays canceled');
+
+  down(first);
+  gate.views = '10';
+  const updated = gate.plan;
+  assert.notEqual(updated, original);
+  assert.equal(updated.caption, original.caption);
+  assert.deepEqual([updated.captionX, updated.captionY], [original.captionX, original.captionY]);
+  assert.deepEqual(release(first), openedFirst, 'wider view count keeps a tap on an unchanged caption');
+  down(first);
+  gate.views = '11';
+  assert.equal(gate.plan, updated);
+  assert.deepEqual(release(first), openedFirst, 'an equal-width count update still opens the link once');
+
+  down(first);
+  gate.group = { ...quoted, showAvatar: !quoted.showAvatar };
+  assert.equal(gate.plan.caption, original.caption);
+  assert.notEqual(gate.plan.captionX, original.captionX, 'tail gutter moves the caption origin');
+  assert.deepEqual(release(first), [], 'a moved caption invalidates the tap even if the same link lies under it');
+
+  gate.group = quoted;
+  down(first);
+  const editedEntities = [{ ...entities[0], type: { ...entities[0].type, url: secondUrl } }, entities[1]];
+  gate.group = { ...quoted, head: { ...quoted.head, textEntities: editedEntities } };
+  assert.notEqual(gate.plan.caption, original.caption);
+  assert.deepEqual(release(first), [], 'an edited link under the finger cannot replace the pressed target');
+
+  gate.group = quoted;
+  down(first);
+  gate.group = { ...quoted, head: { ...quoted.head, rowId: 11, id: 11 }, memberIds: [11] };
+  assert.deepEqual(release(first), [], 'row reuse cannot open the next message with the same text and link');
+}

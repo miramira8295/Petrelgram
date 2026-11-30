@@ -24,6 +24,8 @@ vm.runInContext(compile(`class StoreHarness {
  closed=false; retryTimers=new Set();
  fullRichLoader=null; richTaskRequests=new Map(); applied=[]; notices=0;
  constructor(client,chatId,messages){this.client=client;this.chatId=chatId;this.messages=messages;}
+ invalidatePendingHistoryJump() {}
+ invalidateWindowPages() {}
  indexOf(id){return this.messages.findIndex(m=>m.id===id);}
  patch(id,fn){const i=this.indexOf(id);if(i>=0)fn(this.messages[i]);}
  notifySoon(){this.notices++;}

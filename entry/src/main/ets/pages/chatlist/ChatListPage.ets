@@ -17,6 +17,9 @@ import { flushPendingNavs } from '../../util/pendingNavFlush';
 import { getSessionSecurityStore, getFolderStore, getUnreadCountStore, getChatStore, getConnectionState, getTdClient } from '../../tdkit/Globals';
 import { TdObject, TdRequest } from '../../tdkit/TdTypes';
 import { FolderInfo } from '../../store/FolderStore';
+import { getFolderNewChatsStore } from '../../store/FolderNewChatsStore';
+import { isSubscribedShareableFolder } from '../../util/folderNewChats';
+import { FolderNewChatsBanner } from './FolderNewChatsBanner';
 import { folderSymbol } from '../../util/FolderVisuals';
 import { GLASS_OUTLINE_COLOR } from '../../util/bubbleTail';
 import { ChatListView } from './ChatListView';
@@ -70,6 +73,8 @@ import { rememberSplitNavWidth, resolveSplitNavWidth } from '../../util/splitNav
 
 interface TabSpec {
   key: string;
+  folderId: number;
+  isSubscribedShareable: boolean;
   iconName: string;
   // 文件夹名来自服务器（不翻译），只有「全部」是本地文案。它用 ResourceStr：
   // $r() 由框架在渲染时解析，切语言立刻生效；原来存 str() 出来的普通字符串，
@@ -491,6 +496,7 @@ export struct ChatListPage {
       // 整页和标题栏都不牵动——这正是当初把它做成旁路的目的。
       this.flushFolderBadges();
       this.resumeListRenderingAfterTransition();
+      this.checkNewChatsForTab(this.selectedIndex);
     }
     if (AppStorage.get<boolean>(CHAT_NAV_BAR_VISIBLE_KEY) !== isVisible) {
       AppStorage.setOrCreate<boolean>(CHAT_NAV_BAR_VISIBLE_KEY, isVisible);
@@ -620,6 +626,7 @@ export struct ChatListPage {
       || this.mainListPosition !== nextMainListPosition;
     this.folders = f;
     this.mainListPosition = nextMainListPosition;
+    getFolderNewChatsStore().pruneToFolders(f);
     if (foldersChanged) {
       this.reconcileSelectedFolder(selectedKey, previousTabs);
       this.reloadFolderLists(f);
@@ -629,6 +636,17 @@ export struct ChatListPage {
       this.ensureFolderLoads(f);
     }
     this.refreshUnread();
+    this.checkNewChatsForTab(this.selectedIndex);
+  }
+
+  private checkNewChatsForTab(index: number): void {
+    const spec: TabSpec | undefined = this.tabs()[index];
+    if (spec === undefined || !spec.isSubscribedShareable || spec.folderId <= 0) {
+      return;
+    }
+    const folder: FolderInfo | undefined =
+      this.folders.find((item: FolderInfo): boolean => item.id === spec.folderId);
+    getFolderNewChatsStore().checkIfNeeded(folder);
   }
 
   // Folder edits can arrive while this keep-alive page is behind Settings.
@@ -925,11 +943,23 @@ export struct ChatListPage {
     const specs: TabSpec[] = [];
     for (const f of this.folders) {
       // 服务器给的文件夹名本就不翻译，两个字段同值。
-      specs.push({ key: `folder:${f.id}`, title: f.title, plainTitle: f.title, iconName: f.iconName });
+      specs.push({
+        key: `folder:${f.id}`,
+        folderId: f.id,
+        isSubscribedShareable: isSubscribedShareableFolder(f.isShareable, f.hasMyInviteLinks),
+        title: f.title,
+        plainTitle: f.title,
+        iconName: f.iconName
+      });
     }
     const position = Math.max(0, Math.min(specs.length, this.mainListPosition));
     specs.splice(position, 0, {
-      key: 'main', title: $r('app.string.cl_all'), plainTitle: str('cl_all'), iconName: 'All'
+      key: 'main',
+      folderId: 0,
+      isSubscribedShareable: false,
+      title: $r('app.string.cl_all'),
+      plainTitle: str('cl_all'),
+      iconName: 'All'
     });
     return specs;
   }
@@ -1476,6 +1506,9 @@ export struct ChatListPage {
                   }).layoutWeight(1);
                 }
               } else {
+                if (spec.isSubscribedShareable) {
+                  FolderNewChatsBanner({ folderId: spec.folderId, folderTitle: spec.plainTitle });
+                }
                 ChatListView({
                   openChatId: this.splitOpenChatId(),
                   listKey: spec.key,
@@ -1547,6 +1580,7 @@ export struct ChatListPage {
         this.setPillAnimate(true);
         this.moveIndicatorTo(targetIndex);
         this.revealTab(targetIndex);
+        this.checkNewChatsForTab(targetIndex);
       })
       .onAnimationEnd((_index: number) => {
         this.finishFolderHaptic(_index);
@@ -1584,6 +1618,7 @@ export struct ChatListPage {
         } else {
           this.keepOrRevealStrip();
         }
+        this.checkNewChatsForTab(index);
         // 无动画 changeIndex / 省电关闭动画时没有 onAnimationEnd，在这里兜底。
         // 正常动画仍由 onAnimationEnd 排，避免重复改写计时器。
         if (!this.tabAnimationActive) {

@@ -267,7 +267,8 @@ export struct TopBanners {
               LoadingProgress().width(12).height(12).color(COLOR_PRIMARY);
             }
           }
-          Text(this.topCard.pinnedPreview).fontSize(13).fontColor(COLOR_TEXT_PRIMARY)
+          Text(this.topCard.pinnedReturnsToLatest ? str('cp_return_latest') : this.topCard.pinnedPreview)
+            .fontSize(13).fontColor(COLOR_TEXT_PRIMARY)
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         }
         .alignItems(HorizontalAlign.Start).layoutWeight(1);
@@ -288,7 +289,8 @@ export struct TopBanners {
         curve: Curve.EaseOut
       })
       .enabled(!this.topCard.pinnedJumpBusy)
-      .accessibilityText(str('cp_pinned_a11y', this.topCard.pinnedPreview))
+      .accessibilityText(this.topCard.pinnedReturnsToLatest ? str('cp_return_latest')
+        : str('cp_pinned_a11y', this.topCard.pinnedPreview))
       .onTouch((event: TouchEvent): void => { this.trackGrab(event, 0); })
       .onClick((): void => { this.onPinnedTap(); });
       // 查看全部置顶。定位跳转跳的是"当前这一条"，看全量得另有入口。

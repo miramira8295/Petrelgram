@@ -1,4 +1,6 @@
-import { describe, expect, it } from '@ohos/hypium';
+import { describe, expect, it, MockKit } from '@ohos/hypium';
+import { downloadSaveService } from '../main/ets/services/DownloadSaveNotification';
+import { str } from '../main/ets/util/strings';
 import { MediaSaveState, MediaSaveStateHost } from '../main/ets/pages/chat/MediaSaveState';
 import { cloneMessage, MessageEntry } from '../main/ets/store/MessageEntry';
 import { MessageStore } from '../main/ets/store/MessageStore';
@@ -31,19 +33,8 @@ import { KEY_AUTOSAVE_PRIVATE } from '../main/ets/store/AppSettings';
 // context 的合法性、进而在拿到非法 context 时同步失败，还是径直弹出一个
 // 需要真人交互才能关掉的系统弹层，本地无法验证，风险与 AttachActions 对
 // photoAccessHelper/picker 的顾虑完全一致。因此：
-//   - saveViewerMedia 四个分支里，只有"本地路径已存在""thumbnail 未取回"两
-//     个会调 saveMediaTo 的分支不测（会摸 photoAccessHelper/picker）；
-//     "toFiles=true 的两个远程分支"同样会摸 downloadSaveService 内部的
-//     picker，也不测；"toFiles=false 的两个远程分支"（还没下载完，先建立
-//     等待句柄+发起 TDLib 下载）跟"照片彻底没有可保存内容"分支完全不碰这两
-//     个系统 API，可以安全测。
-//   - onSnapshot 的"落地保存成功"两个分支（3105/3117 那两条，成功后调
-//     saveMediaTo）不测；"下载失败"两个分支虽然不碰 saveMediaTo，但
-//     pendingGallerySaveId/pendingGallerySaveProgress 是没有读口子的私有
-//     字段，唯一能验证"确实清空了"的手段是让下一次 onSnapshot 走到本该被
-//     跳过的成功分支——而"确实清空"的反面（回归重现）恰恰就是没跳过、
-//     真的摸到了 saveMediaTo，等于用一个本该避免触发的调用去证明另一个
-//     调用没被触发，不安全，见 skippedAreas。
+//   - 远程视频和原图保存到图库时，用 MockKit 替换 saveRemoteToGallery，核对
+//     文件和消息来源以及页面销毁时的取消操作。本地已有文件的导出会拉起系统选择器。
 //   - onFileSave 的三个非 guard 分支全部经 downloadSaveService（同上，
 //     picker 风险），只测三条 guard。
 //   - onFileTap 不受这条限制：它的"已下载→打开"分支走 util/openLocalFile.ets
@@ -54,19 +45,6 @@ import { KEY_AUTOSAVE_PRIVATE } from '../main/ets/store/AppSettings';
 //     行为，因此这条分支可以安全测（这一点是 onFileTap 与 saveMediaTo 的
 //     关键区别：前者的风险 API 是我们自己可控 context 上的方法，后者是
 //     独立的系统模块函数，不会因为参数不合法就必然同步失败）。
-//
-// 【关于 DownloadSaveNotification 摸到的 notificationManager——判断依据，非
-// 已验证的先例】saveViewerMedia 的两条"toFiles=false 远程待下载"分支会
-// `new DownloadSaveNotification(...)`，其构造函数内部异步调用
-// `notificationManager.isSupportTemplate/.publish`（services/
-// DownloadSaveNotification.ets）。全仓 `entry/src/test/` 目前没有任何一个
-// 文件碰过 notificationManager，这条判断不像 promptAction.showToast 那样
-// 有直接先例可循。之所以仍然纳入测试而不是归进 skippedAreas 的 Category A
-// （photoAccessHelper/picker）：这是一枚"发通知"的 fire-and-forget 异步
-// 系统服务调用，不弹出需要真人交互才能关闭的界面——不同于选择器/确认
-// 对话框，通知一发出 Promise 就落地，不会挂起等谁去点它；且调用方自己
-// 的 `.catch((e) => logE(...))` 已经包住了失败路径。判断依据仅此而已，
-// 如果这条判断有误，请把对应用例移进 skippedAreas 并说明原因。
 //
 // 另外，requestVideoDownload/requestFullPhoto/pauseFileDownload 内部都先
 // `this.indexOf(messageId)` 在 MessageStore **自己的** messages 数组里查，
@@ -103,6 +81,36 @@ class FakeHost implements MediaSaveStateHost {
     this.callOrder.push('latestMessages');
     return this.latestMessagesValue;
   };
+}
+
+function verifyGalleryDownload(entry: MessageEntry, expectedFileId: number, expectedName: string, video: boolean): void {
+  const host = new FakeHost();
+  host.chatIdValue = 9;
+  const controller = controllerOn(host);
+  const mock = new MockKit();
+  let calls: number = 0;
+  let cancellations: number = 0;
+  const save = (context: common.UIAbilityContext, fileId: number, chatId: number, messageId: number,
+    name: string, isVideo: boolean): (() => void) => {
+    calls++;
+    expect(context === host.contextValue).assertTrue();
+    expect(fileId).assertEqual(expectedFileId);
+    expect(chatId).assertEqual(9);
+    expect(messageId).assertEqual(entry.id);
+    expect(name).assertEqual(expectedName);
+    expect(isVideo).assertEqual(video);
+    return (): void => { cancellations++; };
+  };
+  mock.mockProperty(downloadSaveService, 'saveRemoteToGallery', save);
+  try {
+    controller.saveMediaEntry(entry, false);
+    expect(calls).assertEqual(1);
+    expect(host.callOrder).assertDeepEquals(['context', 'chatId']);
+    controller.dispose();
+    expect(cancellations).assertEqual(1);
+  } finally {
+    mock.clear(downloadSaveService);
+  }
 }
 
 function controllerOn(host: FakeHost): MediaSaveState {
@@ -301,49 +309,21 @@ export default function mediaSaveStateTest() {
       expect(host.callOrder).assertDeepEquals(['context']);
     });
 
-    // 防的回归：视频"还没下载完，toFiles=false"这条分支漏调
-    // store.requestVideoDownload，或者把 register 参数写死成 false（该分支
-    // 原文固定传 true——用户点了保存，理应进 TDLib 下载管理器，跨页面持续）。
-    it('saveMediaEntry: 视频远程待下载（toFiles=false）经 host.store() 调 requestVideoDownload(register=true)', 0, (): void => {
-      const wired: WiredStore = newWiredStore(9);
+    it('saveMediaEntry: 远程视频由保存服务按来源消息下载到图库', 0, (): void => {
+      const wired = newWiredStore(9);
       pushNewMessage(wired.bridge, videoMessage(5, 9, 777, 778));
-      const entry: MessageEntry = wired.store.getMessages()[0];
-      expect(entry.videoPath).assertEqual(''); // 前置条件：确实还没下载完
-
-      const host: FakeHost = new FakeHost();
-      host.storeValue = wired.store;
-      const controller: MediaSaveState = controllerOn(host);
-
-      controller.saveMediaEntry(entry, false);
-
-      expect(host.callOrder).assertDeepEquals(['context', 'store']);
-      const sent: TdObject[] = wired.bridge.sent.map((json: string): TdObject => JSON.parse(json) as TdObject);
-      const req: TdObject | undefined =
-        sent.find((o: TdObject): boolean => o['@type'] === 'addFileToDownloads');
-      expect(req !== undefined).assertTrue();
-      expect(req !== undefined ? req['file_id'] : 0).assertEqual(777);
+      const entry = cloneMessage(wired.store.getMessages()[0]);
+      entry.videoFileName = 'river.mp4';
+      expect(entry.videoPath).assertEqual('');
+      verifyGalleryDownload(entry, 777, 'river.mp4', true);
     });
 
-    // 同上，图片远程待下载分支，经 requestFullPhoto 发 downloadFile（不进
-    // 下载管理器——这条原文没传 register，是普通的按需高清下载）。
-    it('saveMediaEntry: 图片远程待下载（toFiles=false）经 host.store() 调 requestFullPhoto', 0, (): void => {
-      const wired: WiredStore = newWiredStore(9);
+    it('saveMediaEntry: 远程图片交给图库保存服务下载原图', 0, (): void => {
+      const wired = newWiredStore(9);
       pushNewMessage(wired.bridge, photoMessage(6, 9, 900, 901));
-      const entry: MessageEntry = wired.store.getMessages()[0];
-      expect(entry.photoFullFileId).assertEqual(901);
-      expect(entry.photoFullPath).assertEqual(''); // 前置条件：高清版确实还没取回
-
-      const host: FakeHost = new FakeHost();
-      host.storeValue = wired.store;
-      const controller: MediaSaveState = controllerOn(host);
-
-      controller.saveMediaEntry(entry, false);
-
-      expect(host.callOrder).assertDeepEquals(['context', 'store']);
-      const sent: TdObject[] = wired.bridge.sent.map((json: string): TdObject => JSON.parse(json) as TdObject);
-      const req: TdObject | undefined =
-        sent.find((o: TdObject): boolean => o['@type'] === 'downloadFile' && o['file_id'] === 901);
-      expect(req !== undefined).assertTrue();
+      const entry = wired.store.getMessages()[0];
+      expect(entry.photoFullPath).assertEqual('');
+      verifyGalleryDownload(entry, 901, str('storage_photo'), false);
     });
 
     // ================= onFileTap =================

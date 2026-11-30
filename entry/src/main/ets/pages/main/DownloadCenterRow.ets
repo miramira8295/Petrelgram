@@ -12,7 +12,7 @@ import { accentSoft, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEX
 import {
   DC_KIND_APK, DC_KIND_AUDIO, DC_KIND_PHOTO, DC_KIND_VIDEO, DC_KIND_VOICE, DC_STATE_COMPLETE, DC_STATE_DOWNLOADING,
   DC_STATE_FAILED, DC_STATE_PARTIAL, DC_STATE_PAUSED, DC_STATE_QUEUED, DC_STATE_WAITING_NETWORK, DC_STATE_WAITING_WIFI,
-  displayNameOf, etaSeconds, progressPercent
+  etaSeconds, progressPercent
 } from '../../util/downloadCenterModel';
 import { dcKindLabel } from '../../util/downloadCenterLabels';
 import {
@@ -148,9 +148,8 @@ export struct DownloadCenterRow {
 
   // 有真名用真名；TDLib 生成的数字名、或者没有名字的，用「类型 · 日期」。
   private title(): string {
-    const named: string = displayNameOf(this.row.name);
-    if (named !== '') {
-      return named;
+    if (this.row.name !== '') {
+      return this.row.name;
     }
     return this.row.mtime > 0
       ? `${dcKindLabel(this.row.kind)} · ${monthDay(new Date(this.row.mtime))}` : dcKindLabel(this.row.kind);

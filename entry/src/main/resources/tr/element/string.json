@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "Yalnızca video"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "Bu listede kaynağı bilinen indirmeler gösterilir. Toplam önbellek boyutuna profil fotoğrafları ve çıkartmalar gibi dosyalar da dahildir."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "Genişletmek için dokunun, ardından “%1$s” seçeneğini seçin"
     }
   ]
 }

@@ -1,15 +1,17 @@
 import { invalidateTextMeasurements } from '../util/textMeasureCache';
 import { seedSystemFontWeightScale } from '../util/systemFontWeight';
 import { mediaThumbWidth } from '../util/mediaBox';
-import { deviceInfo } from '@kit.BasicServicesKit';
+import { BusinessError, commonEventManager, deviceInfo } from '@kit.BasicServicesKit';
 import { AbilityConstant, Configuration, UIAbility, Want } from '@kit.AbilityKit';
 import { mirrorChatEnvKey } from '../util/chatEnvMirror';
 import { clearOutlineCache } from '../util/bubbleTail';
 import { notificationManager } from '@kit.NotificationKit';
 import {
-  cancelLiveDownloadNotifications, clearStaleDownloadNotifications
+  cancelLiveDownloadNotifications, clearStaleDownloadNotifications, downloadSaveService
 } from '../services/DownloadSaveNotification';
 import { stashDownloadCenterWant } from '../util/downloadCenterWant';
+import { MANUAL_DOWNLOAD_EVENT_SUFFIX, manualDownloadNotifier } from '../services/ManualDownloadNotifier';
+import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { isHandledDeepLinkUri } from '../util/deepLink';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { display, window, KeyboardAvoidMode, UIContext } from '@kit.ArkUI';
@@ -17,7 +19,7 @@ import { bindUIContext, px2vpUI } from '../util/uiContext';
 import { applyDefaultOrientation } from '../util/appOrientation';
 import { KEY_APP_DARK, darkResourceMode } from '../util/theme';
 import { recomputeAppearance } from '../util/appearance';
-import { getTdClient, initTdKit, setTdOnlineState, setUiAbilityContext } from '../tdkit/Globals';
+import { getTdClient, initTdKit, resetDownloadSession, setTdOnlineState, setUiAbilityContext } from '../tdkit/Globals';
 import { installStringsFromContext, invalidateStringCache } from '../util/strings';
 import { clearLinkPreviewPresentationCache } from '../util/linkPreview';
 import { refreshLocale } from '../util/intlFormat';
@@ -79,6 +81,7 @@ export default class EntryAbility extends UIAbility {
   // （"This window state is abnormal"）——原来每次冷启动都在诊断日志里留一行。
   private contentLoaded: boolean = false;
   private releaseKeepAlive: (() => void) | null = null;
+  private downloadSubscriber: commonEventManager.CommonEventSubscriber | null = null;
   // 上一次跑缓存收缩的时间戳；配合 CACHE_TRIM_MIN_INTERVAL_MS 防止频繁切前台反复触发重操作。
   private lastCacheTrimAt: number = 0;
 
@@ -116,6 +119,8 @@ export default class EntryAbility extends UIAbility {
     // 版本号与上次的检查结果先读出来，红点在网络请求回来之前就是对的。
     updateChecker.init(this.context).catch((): void => {});
     setUiAbilityContext(this.context);
+    manualDownloadNotifier.bind(this.context);
+    this.subscribeDownloadActions();
     beginNetworkMonitoring();
     // 读屏开没开查一次并订阅变更。会话行的无障碍文本按它短路——那段话每行
     // 每次渲染都要拼，而读屏关着时没人读（见 util/a11yState）。
@@ -370,7 +375,42 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('pendingNotifyChatId', chatId);
   }
 
+  private subscribeDownloadActions(): void {
+    const bundle: string = this.context.abilityInfo.bundleName;
+    try {
+      const sub = commonEventManager.createSubscriberSync({
+        events: [bundle + MANUAL_DOWNLOAD_EVENT_SUFFIX], publisherBundleName: bundle
+      });
+      commonEventManager.subscribe(sub, (error: BusinessError, data: commonEventManager.CommonEventData): void => {
+        if (error?.code || this.downloadSubscriber !== sub) { return; }
+        const params = data.parameters as Record<string, Object> | undefined;
+        const fileId = params?.['fileId'];
+        const token = params?.['token'];
+        const action = params?.['action'];
+        if (typeof fileId !== 'number' || !Number.isSafeInteger(fileId) || fileId <= 0 ||
+          typeof token !== 'string' || (action !== 'pause' && action !== 'resume')) { return; }
+        manualDownloadNotifications.action(fileId, token, action === 'pause').catch((e: Error): void => {
+          logW(`Manual download action failed: ${e.message}`);
+        });
+        downloadSaveService.action(fileId, token, action === 'pause').catch((e: Error): void => {
+          logW(`Download save action failed: ${e.message}`);
+        });
+      });
+      this.downloadSubscriber = sub;
+    } catch (err) {
+      logW(`Manual download action subscription failed: ${err}`);
+    }
+  }
+
   onDestroy(): void {
+    const subscriber = this.downloadSubscriber;
+    this.downloadSubscriber = null;
+    if (subscriber !== null) {
+      commonEventManager.unsubscribe(subscriber, (error: BusinessError): void => {
+        if (error?.code) { logW(`Manual download unsubscribe failed: ${error.message}`); }
+      });
+    }
+    resetDownloadSession();
     this.releaseKeepAlive?.();
     this.releaseKeepAlive = null;
     // 保存任务全吊在这个 ability 的 context 上，ability 一没它们就都是死的，

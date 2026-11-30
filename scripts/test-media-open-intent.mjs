@@ -115,12 +115,12 @@ for (const contentType of ['photo', 'video']) for (const album of [false, true])
   surface.generation++; click(event); assert.equal(out.length, 0, 'reused handler stays rejected');
 }
 
-const Transfers = methods('MediaSaveState', ['openDownloadedFile', 'resetFileOpenIntent', 'dispose']);
+const Transfers = methods('MediaSaveState', ['openDownloadedFile', 'resetFileOpenIntent', 'dispose', 'saveMediaEntry']);
 const pending = [];
 ctx.openLocalFile = () => new Promise((resolve, reject) => pending.push({resolve, reject}));
 const transfer = new Transfers();
 Object.assign(transfer, {fileOpenGeneration: 0, fileOpenInFlightId: 0, host: {context: () => ({})},
-  manualGalleryIds: new Set(), pendingGallerySaveProgress: null});
+  manualGalleryIds: new Set(), cancelViewerGallerySave: null});
 const file = {id: 7, videoPath: '/file', videoFileName: 'file.pdf', videoMimeType: 'application/pdf'};
 const flush = async () => { await Promise.resolve(); await Promise.resolve(); };
 transfer.openDownloadedFile({...file, videoPath: ''}); assert.equal(pending.length, 0);
@@ -143,4 +143,36 @@ for (const reject of [false, true]) {
   await flush(); assert.equal(transfer.fileOpenInFlightId, 0);
   assert.equal(toasts.at(-1), reject ? 'app.string.cp_file_open_failed' : 'app.string.cp_no_app_for_file');
 }
+// A remote original has one download owner even if a cached thumbnail already exists.
+const gallery = [], files = [], local = [], cancelled = [];
+ctx.str = key => key;
+ctx.DownloadSaveNotification = class {};
+ctx.downloadSaveService = {
+  saveRemoteToGallery: (_, id, chat, msg, name, video) => {
+    gallery.push({id, chat, msg, name, video});
+    return () => cancelled.push(id);
+  },
+  saveRemoteFile: (_, id) => files.push(id)
+};
+transfer.host.chatId = () => -123;
+transfer.saveMediaTo = (_, path, video, name, toFiles) => local.push({path, video, name, toFiles});
+const pic = {id: 7, contentType: 'photo', photoFullPath: '', photoFullFileId: 555, photoPath: '/thumb'};
+const clip = {id: 8, contentType: 'video', videoPath: '', videoFileId: 777, videoFileName: 'clip.mp4'};
+transfer.saveMediaEntry(pic, false);
+transfer.saveMediaEntry(clip, false);
+assert.deepEqual(gallery, [
+  {id: 555, chat: -123, msg: 7, name: 'storage_photo', video: false},
+  {id: 777, chat: -123, msg: 8, name: 'clip.mp4', video: true}
+]);
+assert.deepEqual(cancelled, [555]);
+transfer.saveMediaEntry(pic, true);
+assert.deepEqual(files, [555]);
+transfer.dispose(); transfer.dispose();
+assert.deepEqual(cancelled, [555, 777]);
+transfer.saveMediaEntry({...pic, photoFullPath: '/original'}, false);
+transfer.saveMediaEntry({...pic, photoFullFileId: 0}, true);
+assert.deepEqual(local, [
+  {path: '/original', video: false, name: '', toFiles: false},
+  {path: '/thumb', video: false, name: '', toFiles: true}
+]);
 console.log(`PASS: ${cases} viewer availability cases; single/album/native and canvas media taps; semantic/stale target isolation; file busy feedback and cross-session completion guards.`);

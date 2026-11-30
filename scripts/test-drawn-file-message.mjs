@@ -164,7 +164,7 @@ const current = {...g.head};
 ctx.showToast = () => {};
 transfer.host = {findMsg: id => id === current.id ? current : undefined, store: () => ({
   pauseFileDownload: id => operations.push(['pause', id]),
-  requestVideoDownload: id => operations.push(['download', id])
+  requestManualDownload: id => operations.push(['download', id])
 })};
 transfer.openDownloadedFile = msg => operations.push(['open', msg.id]);
 const displayedCard = {downloadActive: true, uploading: false, filePath: '', sourceUnavailable: () => false,

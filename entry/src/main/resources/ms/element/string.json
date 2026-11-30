@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "Video sahaja"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "Senarai ini memaparkan muat turun yang diketahui sumbernya. Jumlah cache turut merangkumi fail seperti foto profil dan pelekat."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "Ketik untuk kembangkan, kemudian pilih “%1$s”"
     }
   ]
 }

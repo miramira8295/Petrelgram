@@ -21,7 +21,7 @@ import { navigateToSetting } from './settingsNav';
 import { logE, logW } from './log';
 import { navigateToSearch } from './searchNav';
 import { postWebProxyDraft } from './webProxyImport';
-import { endLinkNav, endLinkNavIf } from './linkTapGuard';
+import { endLinkNav, endLinkNavIf, FinishLinkNav } from './linkTapGuard';
 import { parseWebProxyLink, WebProxyLinkInfo } from './webProxyConfig';
 
 // **一律 'content'。** 这条路上的每一次跳转，用户都是"在内容里点了什么"——
@@ -379,7 +379,7 @@ function applyUnpaidTokenIfPresent(type: TdObject): void {
 }
 
 function handleInternalLinkType(context: common.UIAbilityContext, type: TdObject, original: string,
-    allowBrowser: boolean): void {
+    allowBrowser: boolean, finish?: FinishLinkNav): void {
   const typeName = (type['@type'] as string | undefined) ?? '';
   if (typeName === 'internalLinkTypePublicChat') {
     applyUnpaidTokenIfPresent(type);
@@ -424,9 +424,9 @@ function handleInternalLinkType(context: common.UIAbilityContext, type: TdObject
       expectCustomEmoji: (type['expect_custom_emoji'] as boolean | undefined) ?? false
     };
     if (sticker.name !== '') {
-      openStickerSetLink(sticker);
-    } else {
-      onLinkUnresolved(context, original, allowBrowser);
+      openStickerSetLink(sticker, finish);
+    } else if (finish === undefined || finish()) {
+      showToast(str('tglink_unrecognized'), 1700);
     }
     return;
   }
@@ -534,11 +534,11 @@ function openMiniAppLink(context: common.UIAbilityContext, type: TdObject, isMai
 }
 
 function classifyTelegramLink(context: common.UIAbilityContext, url: string,
-    allowBrowser: boolean): void {
+    allowBrowser: boolean, finish?: FinishLinkNav): void {
   const req: TdRequest = { '@type': 'getInternalLinkType' };
   req['link'] = url;
   getTdClient().send(req).then((type: TdObject): void => {
-    handleInternalLinkType(context, type, url, allowBrowser);
+    handleInternalLinkType(context, type, url, allowBrowser, finish);
   }).catch((error: TdError): void => {
     logE(`openTelegramLink.getInternalLinkType failed: ${error.message}`);
     // Keep a compatibility fallback for older TDLib builds: the two oldest
@@ -676,11 +676,13 @@ export function openChatFolderInviteLink(invite: string): void {
 
 // Resolve a sticker-set short name, show its actual server-side metadata, then
 // install/activate it in-place. Custom emoji links use the same TDLib object.
-export function openStickerSetLink(link: StickerSetLink): void {
+export function openStickerSetLink(link: StickerSetLink, finish?: FinishLinkNav): void {
   const req: TdRequest = { '@type': 'searchStickerSet' };
   req['name'] = link.name;
   req['ignore_cache'] = false;
   getTdClient().send(req).then((set: TdObject): void => {
+    // The lookup is complete. The dialog and its install action have their own lifetime.
+    if (finish !== undefined && !finish()) { return; }
     const setId = (set['id'] as number | undefined) ?? 0;
     const title = (set['title'] as string | undefined) ?? link.name;
     const installed = (set['is_installed'] as boolean | undefined) ?? false;
@@ -716,6 +718,7 @@ export function openStickerSetLink(link: StickerSetLink): void {
       });
     }).catch((): void => {});
   }).catch((error: TdError): void => {
+    if (finish !== undefined && !finish()) { return; }
     logE(`openStickerSetLink.search(${link.name}) failed: ${error.message}`);
     showToast(str('sticker_link_invalid'), 1800);
   });
@@ -765,7 +768,7 @@ export function openChatLinkAction(context: common.UIAbilityContext, action: Cha
 // resolve to a profile/chat, message links open the chat at the message, and
 // external web URLs still go to the system browser.
 export function openTelegramLink(context: common.UIAbilityContext, url: string,
-    allowBrowser: boolean = true): void {
+    allowBrowser: boolean = true, finish?: FinishLinkNav): void {
   const raw = url.trim();
   if (raw === '') {
     return;
@@ -807,7 +810,7 @@ export function openTelegramLink(context: common.UIAbilityContext, url: string,
   }
   const stickerSet = stickerSetLinkOf(raw);
   if (stickerSet !== null) {
-    openStickerSetLink(stickerSet);
+    openStickerSetLink(stickerSet, finish);
     return;
   }
   const invite = inviteLinkOf(raw);
@@ -835,7 +838,7 @@ export function openTelegramLink(context: common.UIAbilityContext, url: string,
     return;
   }
   if (isTelegramInternalUrl(raw)) {
-    classifyTelegramLink(context, raw, allowBrowser);
+    classifyTelegramLink(context, raw, allowBrowser, finish);
     return;
   }
   onLinkUnresolved(context, raw, allowBrowser);

@@ -1,10 +1,7 @@
 // 点置顶条：这一下该做什么。
 //
 // 置顶条是个循环器——反复点会在多条置顶之间轮转，转到最后一条再点就回到
-// 「当前」（最新消息）。这条循环规则不直观，而且它的判据里混着视口位置，
-// 很容易在改动中被抹掉，所以单独拿出来钉住。
-
-import { pinnedShownIndex } from './pinnedSegments';
+// 「当前」（最新消息）。只有成功跳过一次这条消息，才算轮完。
 
 export const PINNED_IGNORE: string = 'ignore';   // 跳转守卫里，什么都不做
 export const PINNED_RETRY: string = 'retry';     // 置顶列表没取到，重取
@@ -18,12 +15,9 @@ export interface PinnedTapInput {
   busy: boolean;
   // 'loading' | 'ready' | 'error'
   loadState: string;
-  // 会话的置顶消息 id，新 → 旧。
-  pinnedIds: number[];
-  // 当前轮转到第几条。
-  cycle: number;
-  // 视口最上面那条消息的 id；取不到时为 0。
-  topVisibleId: number;
+  // 当前显示的置顶记录和上次真正定位的置顶。0 表示没有。
+  targetId: number;
+  lastVisitedId: number;
 }
 
 export interface PinnedTap {
@@ -48,24 +42,11 @@ export function pinnedTapAction(
   if (input.loadState === 'error') {
     return tap(PINNED_RETRY, 0, -1);
   }
-  const ids: number[] = input.pinnedIds;
-  if (ids.length === 0) {
+  const targetId = input.targetId;
+  if (targetId <= 0) {
     return tap(PINNED_EMPTY, 0, -1);
   }
-  // 用 ids.length 而不是外部维护的计数来夹：两者由不同的订阅更新，中间有窗口
-  // 期可能不一致，拿大的那个去索引会取到 undefined。
-  const idx: number = pinnedShownIndex(input.cycle, ids.length);
-  const targetId: number = ids[idx];
-  // 最后一条（最旧的那条）再点一次 → 循环回到最新。
-  //
-  // 判据要顺着"聊天列表越靠上越旧"来读：topVisibleId 是视口最上面那条的 id，
-  // topVisibleId <= targetId 意思是"最上面那条比目标还旧（或就是它）"，
-  // 也就是**目标位于视口顶部之下**——用户已经滚到它这里或更靠下的位置，
-  // 这条置顶算过眼了，再点就该回到当前。
-  //
-  // 反之（最上面那条比目标新）说明目标还在视口上方、没看到过，照常跳过去。
-  if (idx === ids.length - 1 && input.topVisibleId !== 0 &&
-    input.topVisibleId <= targetId) {
+  if (input.lastVisitedId === targetId) {
     return tap(PINNED_LATEST, targetId, -1);
   }
   const loaded: number = loadedIndexOf(targetId);

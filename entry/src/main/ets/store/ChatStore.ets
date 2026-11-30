@@ -20,6 +20,7 @@ import { SCOPE_MUTE_EPOCH, scopeMutedForKind } from './ScopeMuteStore';
 import { listKeyOf, chatListOf } from './ListKey';
 import { formatPreview, previewThumbOf } from '../util/formatPreview';
 import { parseTdDraftMessage } from '../util/draftCache';
+import { hasPendingDraftClear } from '../util/pendingDraftClear';
 import { seedCloudDraft, syncCloudDraft } from './DraftStore';
 import { str } from '../util/strings';
 import { logE, logI, logW } from '../util/log';
@@ -314,7 +315,7 @@ export class ChatStore {
       }
     }
     const draft = chat['draft_message'] as TdObject | undefined;
-    if (draft !== undefined) {
+    if (draft !== undefined && !hasPendingDraftClear(this.client, id, 'chat')) {
       const parsed = parseTdDraftMessage(draft);
       seedCloudDraft(id, parsed.text, parsed.date);
     }
@@ -322,7 +323,7 @@ export class ChatStore {
 
   private onChatDraftMessage(update: TdObject): void {
     const chatId = update['chat_id'] as number | undefined;
-    if (chatId === undefined || chatId === 0) {
+    if (chatId === undefined || chatId === 0 || hasPendingDraftClear(this.client, chatId, 'chat')) {
       return;
     }
     const parsed = parseTdDraftMessage(update['draft_message'] as TdObject | undefined);

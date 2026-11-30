@@ -3,7 +3,8 @@ import { common } from '@kit.AbilityKit';
 import { promptAction } from '@kit.ArkUI';
 import { MessageEntry } from '../store/MessageEntry';
 import { cacheRecordFromMessage, canBackgroundCache } from '../util/backgroundCacheEligibility';
-import { startBackgroundCache } from './BackgroundCache';
+import { registerMediaCache } from './BackgroundCache';
+import { getTdClient } from '../tdkit/Globals';
 import { str } from '../util/strings';
 import { logW } from '../util/log';
 
@@ -20,13 +21,15 @@ export function cacheMessagesInBackground(context: common.UIAbilityContext, mess
 async function startAll(context: common.UIAbilityContext, messages: MessageEntry[], ids: number[],
   chatId: number): Promise<number> {
   const picked: Set<number> = new Set<number>(ids);
+  const client = getTdClient();
   let started: number = 0;
   for (const m of messages) {
+    if (client !== getTdClient()) { break; }
     if (!picked.has(m.id) || !canBackgroundCache(m)) {
       continue;
     }
     try {
-      await startBackgroundCache(context, cacheRecordFromMessage(m, chatId));
+      await registerMediaCache(context, cacheRecordFromMessage(m, chatId));
       started++;
     } catch (e) {
       logW(`cacheMessagesInBackground(${m.id}) failed: ${JSON.stringify(e)}`);

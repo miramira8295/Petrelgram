@@ -13459,6 +13459,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "僅影片"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "這裡顯示有來源記錄的下載。上方的快取用量也包括頭像、貼圖等檔案。"
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "輕點展開，選擇「%1$s」"
     }
   ]
 }

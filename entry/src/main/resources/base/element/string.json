@@ -14175,6 +14175,42 @@
     {
       "name": "mf_global_badge",
       "value": "全局"
+    },
+    {
+      "name": "fnc_banner_text",
+      "value": "有 %s 个新会话可加入此文件夹"
+    },
+    {
+      "name": "fnc_view",
+      "value": "查看"
+    },
+    {
+      "name": "fnc_sheet_title",
+      "value": "“%s”有新会话"
+    },
+    {
+      "name": "fnc_sheet_sub",
+      "value": "文件夹创建者新增了 %s 个会话，勾选后可一并加入"
+    },
+    {
+      "name": "fnc_add_selected",
+      "value": "加入 %s 个会话"
+    },
+    {
+      "name": "fnc_ignore_update",
+      "value": "忽略此次更新"
+    },
+    {
+      "name": "fnc_dismissed",
+      "value": "已忽略此次文件夹更新"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "这里显示有来源记录的下载。上方的缓存占用也包括头像、贴纸等文件。"
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "点按展开，选择「%1$s」"
     }
   ]
 }

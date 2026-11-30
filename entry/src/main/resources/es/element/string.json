@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "Solo vídeo"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "Esta lista muestra las descargas de origen conocido. El tamaño total de la caché también incluye archivos como fotos de perfil y stickers."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "Toca para desplegar y elige «%1$s»"
     }
   ]
 }

@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "動画のみ"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "ここには取得元が記録されているダウンロードが表示されます。上のキャッシュ使用量にはプロフィール写真やステッカーなども含まれます。"
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "タップして展開し、「%1$s」を選択"
     }
   ]
 }

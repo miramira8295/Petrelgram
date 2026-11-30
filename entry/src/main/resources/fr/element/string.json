@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "Vidéo uniquement"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "Cette liste affiche les téléchargements dont la source est connue. Le cache comprend aussi des fichiers tels que les photos de profil et les autocollants."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "Touchez pour développer, puis choisissez « %1$s »"
     }
   ]
 }

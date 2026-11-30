@@ -1,6 +1,6 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  DC_KIND_FILE, DC_SECTION_ACTIVE, DC_SECTION_DONE, DC_SORT_SIZE, DC_SOURCE_DISK, DC_SOURCE_MANAGER,
+  DC_KIND_FILE, DC_SECTION_ACTIVE, DC_SECTION_DONE, DC_SORT_SIZE, DC_SOURCE_CACHE, DC_SOURCE_DISK, DC_SOURCE_MANAGER,
   DC_STATE_COMPLETE, DC_STATE_DOWNLOADING, DC_STATE_PAUSED, DownloadCenterItem, DownloadCenterSection, displayNameOf,
   isGeneratedCacheName
 } from '../main/ets/util/downloadCenterModel';
@@ -119,10 +119,13 @@ export default function downloadCenterRowsTest() {
     it('TDLib 生成的数字文件名不当标题', 0, () => {
       expect(isGeneratedCacheName('4985985701404937637_121.jpg')).assertTrue();
       expect(isGeneratedCacheName('5192003.mp4')).assertTrue();
+      expect(displayNameOf('17.mp4', DC_SOURCE_MANAGER)).assertEqual('17.mp4');
+      expect(displayNameOf('17.mp4', DC_SOURCE_CACHE)).assertEqual('17.mp4');
+      expect(displayNameOf('17.mp4', DC_SOURCE_DISK)).assertEqual('');
       expect(isGeneratedCacheName('旅行.mp4')).assertFalse();
       expect(isGeneratedCacheName('report_2024.pdf')).assertFalse();
-      expect(displayNameOf('4985985701404937637_121.jpg')).assertEqual('');
-      expect(displayNameOf('会议纪要.docx')).assertEqual('会议纪要.docx');
+      expect(displayNameOf('4985985701404937637_121.jpg', DC_SOURCE_DISK)).assertEqual('');
+      expect(displayNameOf('会议纪要.docx', DC_SOURCE_DISK)).assertEqual('会议纪要.docx');
     });
   });
 }

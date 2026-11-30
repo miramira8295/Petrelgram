@@ -5,13 +5,29 @@ const imported=await import(process.env.TYPESCRIPT_MODULE||'typescript'),ts=impo
 const root='entry/src/main/ets/';
 const compiled='entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/'+root;
 const file=(id,path='')=>({id,size:100,local:{path,is_downloading_completed:path!==''}});
-const requests=[];let update;
-let client={onUpdate(_type,callback){update=callback;return ()=>{};},send(request){return new Promise((resolve,reject)=>requests.push({request,resolve,reject}));}};
-const ctx=vm.createContext({getTdClient:()=>client,publishProgress(){},ViewV2:class{},ViewPU:class{},MEDIA_USER_PRIORITY:24,THUMBNAIL_PRIORITY:16});
+const requests=[], updates=new WeakMap(), notices=[];
+let foreground=true;
+let client={onUpdate(type,callback){
+ if(!updates.has(this))updates.set(this,new Map());
+ const events=updates.get(this);
+ if(!events.has(type))events.set(type,new Set());
+ events.get(type).add(callback);
+ return ()=>events.get(type).delete(callback);
+},send(request){return new Promise((resolve,reject)=>requests.push({request,resolve,reject}));}};
+const update=event=>updates.get(client)?.get(event['@type']??'updateFile')?.forEach(callback=>callback(event));
+const flush=()=>new Promise(resolve=>setImmediate(resolve));
+const ctx=vm.createContext({getTdClient:()=>client,publishProgress(){},ViewV2:class{},ViewPU:class{},MEDIA_USER_PRIORITY:24,THUMBNAIL_PRIORITY:16,
+ AppStorage:{get:()=>foreground},formatPreview:()=>'',util:{generateRandomUUID:()=>crypto.randomUUID()},displayFileName:name=>name,
+ manualDownloadProgressText:(downloaded,total,completed)=>`${downloaded}/${total}/${completed}`,
+ manualDownloadNotifier:{async show(notice){notices.push(notice);},async remove(){}},acquireTransferKeepAlive:()=>1,releaseTransferKeepAlive(){},
+ setTimeout:()=>1,clearTimeout(){},logW(){}});
 function load(path,names=[]){const source=fs.readFileSync(path,'utf8').replace(/^import\s[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,'')
  .replace(/@(?:Require|Param|Local|Computed|Event)\s*/g,'').replace(/@Monitor\([^)]*\)\s*/g,'');
  vm.runInContext(ts.transpileModule(source+names.map(n=>`\nglobalThis.${n}=${n};`).join(''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);}
 load(root+'util/documentEmbedNavigation.ets');load(root+'util/drawnDocumentMedia.ets');load(root+'util/drawnDocumentWidget.ets',['drawnDocumentWidget']);
+load(root+'store/DownloadApi.ets',['parseDownloadEntry']);
+load(root+'util/downloadNotify.ets');load(root+'util/downloadCenterModel.ets');
+load(root+'services/ManualDownloadNotifications.ets',['manualDownloadNotifications']);
 load(root+'util/documentFileChannel.ets',['watchDocumentFile','documentFileState','requestDocumentFile','cancelDocumentFile']);
 load(root+'util/documentMapCache.ets',['documentMapFile']);
 const widget=ctx.drawnDocumentWidget({'@type':'pageBlockMap',location:{latitude:0,longitude:0},zoom:99,width:320,height:180},'map');
@@ -40,7 +56,7 @@ let activity=0,pixels=0;
 const off=ctx.watchDocumentFile(file(10),()=>activity++,true),offPixels=ctx.watchDocumentFile(file(10),()=>pixels++);
 ctx.requestDocumentFile(file(10),24,true);const oldRequest=requests.at(-1);
 assert.equal(activity,1);assert.equal(pixels,0);
-ctx.cancelDocumentFile(file(10));const cancel=requests.at(-1);cancel.resolve({});await Promise.resolve();
+ctx.cancelDocumentFile(file(10));const cancel=requests.at(-1);cancel.resolve({});await flush();
 assert.equal(activity,2);assert.equal(pixels,0);oldRequest.resolve(file(10,'/too-late'));await Promise.resolve();assert.equal(ctx.documentFileState(file(10)).path,'');
 off();offPixels();
 let opened=[],saved=[];
@@ -49,19 +65,63 @@ Object.assign(ctx,{fileOpenMimeType:(_name,mime)=>mime,openLocalFile:async(_cont
  downloadSaveService:{saveDownloadedFile:(_context,path)=>saved.push(path),saveRemoteFile:(_context,id,chat,message)=>saved.push([id,chat,message])},showToast(){},$r:x=>x});
 load(compiled+'pages/chat/DrawnDocumentFile.ts',['DrawnDocumentFile']);
 const card=Object.create(ctx.DrawnDocumentFile.prototype),attachment=id=>({key:'f',kind:'file',file:file(id),name:'a.pdf',mimeType:'application/pdf',size:100});
-Object.assign(card,{widget:attachment(20),chatId:3,messageId:45,visible:true,generation:0,off:null,path:'',failed:false,downloading:false,pending:'',opening:false,
+Object.assign(card,{widget:attachment(20),chatId:-1003,messageId:45,visible:true,generation:0,off:null,path:'',failed:false,downloading:false,pending:'',opening:false,
  onClaim:()=>true,getUIContext:()=>({getHostContext:()=>({})})});
 card.bind();card.tap(false);assert.equal(card.pending,'open');
+const admit20=requests.at(-1);
+assert.deepEqual({...admit20.request},{'@type':'addFileToDownloads',file_id:20,chat_id:-1003,message_id:45,priority:24});
+assert.deepEqual([notices.at(-1).fileName,notices.at(-1).total],['a.pdf',100]);
 card.widget=attachment(21);card.onSourceChanged();update({file:file(20,'/wrong')});assert.equal(opened.length,0);
+admit20.resolve(file(20,'/wrong'));await flush();
+assert.equal(notices.findLast(n=>n.fileId===20).completed,true);
 card.tap(false);update({file:file(21,'/right')});await Promise.resolve();assert.deepEqual(opened,['/right']);
-card.widget=attachment(22);card.onSourceChanged();card.tap(true);assert.deepEqual(saved,[[22,3,45]]);
+card.widget=attachment(22);card.onSourceChanged();card.tap(true);assert.deepEqual(saved,[[22,-1003,45]]);
 card.downloading = true;
 card.tap(false);
-assert.equal(requests.at(-1).request['@type'], 'downloadFile', 'idle file with a stale active indicator');
+assert.equal(requests.at(-1).request['@type'], 'addFileToDownloads', 'idle file with a stale active indicator');
+requests.at(-1).resolve(file(22));await flush();
 card.downloading = false;
 card.tap(false);
-assert.equal(requests.at(-1).request['@type'], 'cancelDownloadFile', 'active file with a stale idle indicator');
+const pause22=requests.findLast(r=>r.request['@type']==='toggleDownloadIsPaused');
+assert.deepEqual({...pause22.request},{'@type':'toggleDownloadIsPaused',file_id:22,is_paused:true});
+pause22.resolve({});await flush();assert.equal(card.downloading,false);
+update({file:{...file(22),local:{is_downloading_active:true}}});
+assert.equal(card.downloading,false,'late raw transfer update cannot undo a manager pause');
+card.tap(false);assert.equal(requests.at(-1).request.is_paused,false);requests.at(-1).resolve({});await flush();
+assert.equal(card.downloading,true);
+update({'@type':'updateFileDownload',file_id:22,is_paused:true,complete_date:0});
+assert.equal(card.downloading,false);assert.equal(card.pending,'','external pause clears deferred open');
+card.tap(false);requests.at(-1).resolve({});await flush();
+foreground=false;update({file:file(22,'/finished-in-background')});foreground=true;
+assert.deepEqual(opened,['/right']);assert.equal(card.pending,'');
+card.widget=attachment(23);card.onSourceChanged();card.tap(false);
+const denied=requests.at(-1);card.aboutToDisappear();denied.reject(new Error('rejected'));await flush();
+assert.equal(ctx.manualDownloadNotifications.paused(client,23),undefined,'detached failure releases enrollment');
+card.visible=true;card.widget=attachment(24);card.bind();card.tap(false);
+requests.at(-1).resolve(file(24));await flush();card.aboutToDisappear();
+update({file:file(24,'/finished-offscreen')});card.visible=true;card.bind();
+assert.equal(requests.at(-1).request['@type'],'getFile');requests.at(-1).resolve(file(24,'/finished-offscreen'));await flush();
+assert.equal(card.path,'/finished-offscreen');assert.deepEqual(opened,['/right']);
+card.chatId=0;card.messageId=0;card.widget=attachment(25);card.bind();
+const beforeStandalone=notices.length;
+card.tap(false);assert.equal(requests.at(-1).request['@type'],'downloadFile');
+card.tap(false);assert.equal(requests.at(-1).request['@type'],'cancelDownloadFile');assert.equal(notices.length,beforeStandalone);
 card.aboutToDisappear();assert.equal(card.pending,'');
+card.chatId=-1003;card.messageId=45;card.visible=true;card.widget=attachment(26);card.bind();
+update({file:{...file(26),local:{is_downloading_active:true}}});card.tap(false);
+const restoredPause=requests.at(-1);
+assert.deepEqual({...restoredPause.request},{'@type':'toggleDownloadIsPaused',file_id:26,is_paused:true});
+restoredPause.reject(Object.assign(new Error("Can't find file"),{code:400}));await flush();
+assert.equal(requests.at(-1).request['@type'],'cancelDownloadFile','compatibility with a previous direct transfer');
+requests.at(-1).resolve({});await flush();assert.equal(card.downloading,false);card.aboutToDisappear();
+const documentBlock=(id,name)=>({'@type':'pageBlockDocument',document:{file_name:name,document:file(id)}});
+const richMessage={id:45,chat_id:-1003,content:{'@type':'messageRichMessage',message:{blocks:[
+ documentBlock(20,'first.pdf'),{'@type':'pageBlockDetails',blocks:[{'@type':'pageBlockList',items:[
+ {blocks:[{'@type':'pageBlockCover',cover:documentBlock(21,'second.pdf')}]}]}]}]}}};
+for(const [id,name] of [[20,'first.pdf'],[21,'second.pdf'],[999,'']]){
+ assert.equal(ctx.parseDownloadEntry({file_id:id,message:richMessage}).fileName,name);
+}
+console.log('PASS: manager enrollment for channel files, pause/resume across surfaces, offscreen and background completion, silent standalone downloads and ID-matched nested names.');
 console.log('PASS: map single-flight/cache/account boundaries, zero-coordinate validation, file activity-only notifications, cancel generation, reuse-safe open intent and background-save delegation.');
 // Embedded voice uses a disjoint playback namespace without relaxing the
 // ordinary message API's invalid-ID check or retaining UI owners in playback.

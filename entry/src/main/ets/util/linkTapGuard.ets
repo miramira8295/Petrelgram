@@ -47,6 +47,8 @@ export class LinkTapGate {
 }
 
 const gate: LinkTapGate = new LinkTapGate();
+let generation: number = 0;
+export type FinishLinkNav = () => boolean;
 
 // 被点中的链接 url，供 MessageBubble 把那段文字画成加载中。空串表示空闲。
 export const LINK_NAV_BUSY_KEY: string = 'linkNavBusyUrl';
@@ -56,12 +58,16 @@ function publish(): void {
   mirrorChatEnvKey(LINK_NAV_BUSY_KEY, gate.busyUrl());
 }
 
-export function beginLinkNav(url: string): boolean {
-  const admitted = gate.begin(url, Date.now());
-  if (admitted) {
-    publish();
-  }
-  return admitted;
+export function beginLinkNav(url: string): FinishLinkNav | null {
+  if (!gate.begin(url, Date.now())) { return null; }
+  const attempt = ++generation;
+  publish();
+  // A timeout or page change can admit a second tap on the exact same URL.
+  return (): boolean => {
+    if (generation !== attempt || gate.busyUrl() !== url) { return false; }
+    endLinkNav();
+    return true;
+  };
 }
 
 export function endLinkNav(): void {

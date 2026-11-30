@@ -95,7 +95,7 @@ export async function requireForwardPermissions(port: SendPermissionPort, toChat
 }
 
 export async function sendWithChatPermissions(client: TdClient, request: TdRequest,
-  explicitKeys?: string[], active: () => boolean = (): boolean => true): Promise<TdObject> {
+  explicitKeys?: string[], active: () => boolean = (): boolean => true, beforeSend?: () => void): Promise<TdObject> {
   const port: SendPermissionPort = (req: TdRequest): Promise<TdObject> => client.send(req, 15000);
   try {
     const chatId: number = request['chat_id'] as number;
@@ -115,6 +115,7 @@ export async function sendWithChatPermissions(client: TdClient, request: TdReque
     throw error as Error;
   }
   if (!active()) { throw new Error('send session ended'); }
+  beforeSend?.();
   try { return await client.send(request); }
   catch (error) {
     const message: string = (error as Error).message ?? '';

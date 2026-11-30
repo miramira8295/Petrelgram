@@ -11,7 +11,7 @@ import {
 import {
   openTelegramLink, openInviteLink, openChatLinkAction, openChatFolderInviteLink, openStickerSetLink
 } from '../../util/openTelegramLink';
-import { beginLinkNav, endLinkNavIf } from '../../util/linkTapGuard';
+import { beginLinkNav, endLinkNavIf, FinishLinkNav } from '../../util/linkTapGuard';
 import { EXT_LINK_DEFAULT, EXT_LINK_OPEN, normalizeExternalLinkPolicy } from '../../util/externalLinkPolicy';
 import { copyPlainText } from '../../util/clipboard';
 import { navigateToProfile } from '../../util/profileNav';
@@ -326,13 +326,14 @@ export class ChatMessageActionCoordinator {
     // 从这里往下每一条分支都要往返一次服务器才知道该开哪一页。网络一慢，
     // 用户看不到反馈就会再点，同一个群于是被开出好几层。闸门放行一次、
     // 挡住其余，并把这个 url 广播出去让那段文字自己表现成加载中。
-    if (!beginLinkNav(url)) {
+    const finish = beginLinkNav(url);
+    if (finish === null) {
       return;
     }
-    if (this.openKnownTelegramLink(url)) {
+    if (this.openKnownTelegramLink(url, finish)) {
       return;
     }
-    this.resolveMessageLink(url);
+    this.resolveMessageLink(url, finish);
   }
 
   private handleLocalLinkAction(action: LinkAction): boolean {
@@ -365,7 +366,7 @@ export class ChatMessageActionCoordinator {
     return false;
   }
 
-  private openKnownTelegramLink(url: string): boolean {
+  private openKnownTelegramLink(url: string, finish: FinishLinkNav): boolean {
     const folderInvite = chatFolderInviteLinkOf(url);
     if (folderInvite !== '') {
       openChatFolderInviteLink(folderInvite);
@@ -373,7 +374,7 @@ export class ChatMessageActionCoordinator {
     }
     const stickerSet = stickerSetLinkOf(url);
     if (stickerSet !== null) {
-      openStickerSetLink(stickerSet);
+      openStickerSetLink(stickerSet, finish);
       return true;
     }
     // Private invite link: preview → confirm → join in-app.
@@ -389,7 +390,7 @@ export class ChatMessageActionCoordinator {
     }
     const bareName = bareUsernameOf(url);
     if (bareName !== '') {
-      openTelegramLink(this.actions.context(), url, true);
+      openTelegramLink(this.actions.context(), url, true, finish);
       return true;
     }
     return false;
@@ -400,10 +401,10 @@ export class ChatMessageActionCoordinator {
       this.actions.directMessagesTopicId());
   }
 
-  private resolveMessageLink(url: string): void {
+  private resolveMessageLink(url: string, finish: FinishLinkNav): void {
     const tgUrl = normalizeTelegramLink(url);
     if (tgUrl === '') {
-      openTelegramLink(this.actions.context(), url, true);
+      openTelegramLink(this.actions.context(), url, true, finish);
       return;
     }
     const epoch = this.sessionEpoch;
@@ -438,7 +439,7 @@ export class ChatMessageActionCoordinator {
         scope !== this.messageLinkScope()) { return; }
       logW(`[MsgLinkResolve] error seq=${revision} stage=resolve code=${error.code}`);
       this.actions.logError(`ChatPage.getMessageLinkInfo failed: ${error.message}`);
-      openTelegramLink(this.actions.context(), url, true);
+      openTelegramLink(this.actions.context(), url, true, finish);
     });
   }
 

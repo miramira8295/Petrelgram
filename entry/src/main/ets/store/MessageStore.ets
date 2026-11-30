@@ -3,7 +3,8 @@ import { createRichTaskEditContent, updateRichTaskChecked } from '../util/richMe
 import { parseComposeMarkdown, composeFormattedText, markdownForEditing } from '../util/composeMarkdown';
 import { ChecklistOperations } from '../util/checklistOperations';
 import { inputChecklist } from '../util/checklistRequest';
-import { getTdClient } from '../tdkit/Globals';
+import { getTdClient, getUiAbilityContext } from '../tdkit/Globals';
+import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { pollVoteIds, pollVoteOptions } from '../util/pollVoteOptions';
 import { DrawnStage, drawnStageMetrics } from '../util/drawnStageMetrics';
 import { customEmojiNeedsRepainting, inlineEmojiUpdate, InlineEmojiUpdate } from '../util/inlineCustomEmojiPaint';
@@ -18,6 +19,7 @@ import { isBackgroundCaching } from './CacheRegistry';
 import { stickerSetIdOf } from '../util/stickerSetItems';
 import { viewMessageSourceType } from '../util/viewMessageSource';
 import { ViewReceiptQueue } from '../util/viewReceiptQueue';
+import { beginPendingDraftClear, commitPendingDraftClear, endPendingDraftClear, supersedePendingDraftClears } from '../util/pendingDraftClear';
 import { ScopedUnreadState } from './ScopedUnreadState';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { UserStore } from './UserStore';
@@ -47,7 +49,7 @@ import { decideMedia, subjectOfEntry, MediaContext, MediaIntent } from './MediaP
 import { PollOptionInfo } from '../util/formatMsgContent';
 import { reactionTypeOf } from '../util/reactions';
 import { str } from '../util/strings';
-import { publishProgress } from '../util/mediaProgressChannel';
+import { progressForOr, publishProgress } from '../util/mediaProgressChannel';
 import { uploadPercentOf } from '../util/uploadProgress';
 import { publishSendState } from '../util/sendStateChannel';
 import { logE, logI, logW } from '../util/log';
@@ -66,7 +68,7 @@ import {
 import { animationShapeRejected } from '../util/animationShape';
 import { isAnimationPath, isVideoPath } from '../util/mediaPick';
 import {
-  applyMessageTopicScope, messageOutsideTopicScope, messageTopicObject
+  applyMessageTopicScope, conversationScopeKey, messageOutsideTopicScope, messageTopicObject
 } from '../util/messageTopicScope';
 import { stickerFramesCached, warmStickerFrameIndex } from '../services/stickerFrameIndex';
 import { ALPHA_MAX_BUCKET } from '../util/webm/alphaCacheKey';
@@ -163,9 +165,21 @@ type MsgListener = (msgs: MessageEntry[]) => void;
 type SubtitleListener = (s: string) => void;
 type ReplyKeyboardListener = (kb: ReplyKeyboard | null) => void;
 
+interface AroundHistoryRequest {
+  targetId: number;
+  explicit: boolean;
+}
+
 interface KeyboardMarkupHit {
   messageId: number;
   keyboard: ReplyKeyboard | null;
+}
+
+export interface TextSendOptions {
+  parseMarkdown?: boolean;
+  clearDraft?: boolean;
+  silent?: boolean;
+  sendDate?: number;
 }
 
 export interface MediaSendItem {
@@ -352,6 +366,10 @@ export class MessageStore {
   private initialJoinServiceReadPending: boolean = false;
   private manualUnreadClearSent: boolean = false;
   private latestPending: boolean = false;
+  private pendingAround: AroundHistoryRequest | null = null;
+  private historyJumpSeq: number = 0;
+  private historyWindowSeq: number = 0;
+
   private hasMoreOlder: boolean = true;
   private hasMoreNewer: boolean = false;
   // 会话最后一条消息的 id，由 updateChatLastMessage 直接给。这是"到没到实时
@@ -592,6 +610,20 @@ export class MessageStore {
     this.unsubs.push(this.client.onUpdate('updateForumTopic',
       (u: TdObject) => this.onForumTopic(u)));
     this.unsubs.push(this.client.onUpdate('updateFile', (u: TdObject) => this.onFile(u)));
+    this.unsubs.push(manualDownloadNotifications.onState(this.client,
+      (fileId: number, paused: boolean | undefined): void => {
+        const entry = this.messages.find((m: MessageEntry): boolean => m.videoFileId === fileId && m.videoPath === '');
+        if (entry === undefined) { return; }
+        if (paused === false) {
+          this.videoFileToMsg.set(fileId, entry.id);
+        } else {
+          this.videoFileToMsg.delete(fileId);
+        }
+        this.patchVideoEntries(fileId, (m: MessageEntry): void => {
+          m.mediaDownloadActive = paused === false;
+          m.videoProgress = progressForOr(fileId, m.videoProgress);
+        });
+      }));
     this.unsubs.push(this.client.onUpdate('updateUserStatus', (u: TdObject) => this.onUserStatus(u)));
     this.unsubs.push(this.client.onUpdate('updateBasicGroup', (u: TdObject) => this.onGroup(u)));
     this.unsubs.push(this.client.onUpdate('updateSupergroup', (u: TdObject) => this.onGroup(u)));
@@ -657,6 +689,8 @@ export class MessageStore {
 
   close(): void {
     this.closed = true;
+    this.invalidatePendingHistoryJump();
+    this.invalidateWindowPages();
     this.viewReceiptQueue?.close();
     this.scopedUnread?.close();
     for (const timer of this.retryTimers) {
@@ -668,7 +702,6 @@ export class MessageStore {
     this.richTaskRequests.clear();
     this.fullRichLoader?.close(); this.fullRichLoader = null;
     this.viewedMentions.clear();
-    this.clearOlderPrefetch();
     if (this.coalesceTimer !== -1) {
       clearTimeout(this.coalesceTimer);
       this.coalesceTimer = -1;
@@ -1516,14 +1549,17 @@ export class MessageStore {
       return false;
     }
     const anchorId = this.oldestId;
+    const windowSeq: number = this.historyWindowSeq;
     this.olderPending = true;
     this.olderLoadState = 'loading';
     this.notify('paginationState');
     const req = this.historyRequest(anchorId, 0, this.olderRequestLimit());
     this.client.send(req).then((res: TdObject) => {
+      if (windowSeq !== this.historyWindowSeq) { return; }
       this.olderPending = false;
       this.applyOlderPage(res, anchorId);
     }).catch((e: TdError) => {
+      if (windowSeq !== this.historyWindowSeq) { return; }
       this.olderPending = false;
       this.failOlderLoad(e);
     });
@@ -1607,6 +1643,46 @@ export class MessageStore {
     this.loadNewer(true);
   }
 
+  // An explicit navigation owns the next replacement, including a jump to a row already loaded.
+  invalidatePendingHistoryJump(): void {
+    const interruptedSendFollow: boolean = this.latestPending && this.deferOutgoingUntilLatest;
+    const interruptedInitialLoad: boolean = this.initialLoadStarted && this.initialHistoryState === 'loading';
+    const seq: number = ++this.historyJumpSeq;
+    this.pendingAround = null;
+    this.latestPending = false;
+    if (this.closed || (!interruptedSendFollow && !interruptedInitialLoad)) { return; }
+    // The page may start a replacement in this same turn. Let it take ownership before
+    // releasing staged sends or supplying the first readable page after a canceled jump.
+    Promise.resolve().then((): void => {
+      if (this.closed) { return; }
+      if (interruptedSendFollow && !this.latestPending && this.deferOutgoingUntilLatest) {
+        this.flushDeferredOutgoing();
+      }
+      if (interruptedInitialLoad && seq === this.historyJumpSeq && this.pendingAround === null &&
+        !this.latestPending && this.initialHistoryState === 'loading') {
+        this.loadHistory(0);
+      }
+    });
+  }
+
+  // A normal page or an update may deliver the target while its own fetch is still in flight.
+  finishHistoryJumpAt(messageId: number): void {
+    if (this.pendingAround?.explicit && this.pendingAround.targetId === messageId) {
+      this.invalidatePendingHistoryJump();
+    }
+  }
+
+  // Paging may continue while a destination is loading. Once its window replaces the old
+  // rows, pages and retries anchored to the old rows must not merge or change load state.
+  private invalidateWindowPages(): void {
+    this.historyWindowSeq++;
+    this.olderPending = false;
+    this.newerPending = false;
+    this.initialFillTries = 0;
+    this.userDrivenAppendPending = false;
+    this.clearOlderPrefetch();
+  }
+
   // Jump straight to the newest messages: drop the loaded window and reload
   // latest page. The replacement is atomic: keep the current window visible
   // until the request succeeds, so a network failure never leaves a blank list.
@@ -1623,12 +1699,15 @@ export class MessageStore {
       }
       return;
     }
+    this.invalidatePendingHistoryJump();
+    const seq: number = this.historyJumpSeq;
     this.latestPending = true;
     const req = this.historyRequest(0, 0);
     logW(`[JumpLatest] #${probeSeq} store request limit=${this.historyPageSize}` +
       ` rows=${this.messages.length} hasMoreNewer=${this.hasMoreNewer}` +
       ` chatLast=${this.chatLastMessageId}`);
     this.client.send(req).then((res: TdObject): void => {
+      if (seq !== this.historyJumpSeq) { return; }
       this.latestPending = false;
       const got: number = ((res['messages'] as TdObject[] | undefined) ?? []).length;
       // 空回复不能把窗口清空。原来是先 `this.messages = []` 再 onHistory，
@@ -1646,12 +1725,10 @@ export class MessageStore {
       }
       this.hasMoreNewer = false;
       this.hasMoreOlder = true;
-      this.newerPending = false;
-      this.olderPending = false;
+      this.invalidateWindowPages();
       this.olderEmptyRetries = OLDER_EMPTY_RETRIES;
       this.newerLoadState = 'end';
       this.olderLoadState = 'idle';
-      this.clearOlderPrefetch();
       this.messages = [];
       this.oldestId = 0;
       this.onHistory(res, 'latest');
@@ -1667,6 +1744,7 @@ export class MessageStore {
         onComplete(true);
       }
     }).catch((e: TdError): void => {
+      if (seq !== this.historyJumpSeq) { return; }
       this.latestPending = false;
       logW(`[JumpLatest] #${probeSeq} store failed code=${(e as TdError).code}`);
       if ((e as TdError).code !== 404) {
@@ -1782,11 +1860,13 @@ export class MessageStore {
       return false;
     }
     const newestId = this.messages[this.messages.length - 1].id;
+    const windowSeq: number = this.historyWindowSeq;
     this.newerPending = true;
     this.newerLoadState = 'loading';
     this.notify('paginationState');
     const req = this.historyRequest(newestId, -(this.historyPageSize - 1));
     this.client.send(req).then((res: TdObject) => {
+      if (windowSeq !== this.historyWindowSeq) { return; }
       this.newerPending = false;
       // 标记**不**在这里置位。这一页还没合并，下面好几条分支（缓存预热重问、
       // 页首断链整页丢弃）一行都不会追加就返回，在这里置位等于凭空造一个没人
@@ -1942,6 +2022,7 @@ export class MessageStore {
       }
       this.onHistory(res, 'newer');
     }).catch((e: TdError) => {
+      if (windowSeq !== this.historyWindowSeq) { return; }
       this.newerPending = false;
       if ((e as TdError).code === 404) {
         this.hasMoreNewer = false;
@@ -1961,9 +2042,10 @@ export class MessageStore {
   }
 
   send(text: string, replyToId: number = 0): void {
+    const seq: number = this.historyJumpSeq;
     this.sendAsync(text, replyToId).catch((e: TdError) => {
       logE(`MessageStore.send failed code=${e.code}: ${e.message}`);
-      this.reconcileAfterUnknownSend(e);
+      if (seq === this.historyJumpSeq) { this.reconcileAfterUnknownSend(e); }
     });
   }
 
@@ -2000,43 +2082,56 @@ export class MessageStore {
 
   // entities 目前只用于按 user_id 提及没有用户名的成员（见 mentionEntities）。
   // 其余实体仍由服务器扫文本自行识别，这里不接管。
-  async sendAsync(text: string, replyToId: number = 0, entities: TdObject[] = [], parseMarkdown: boolean = false): Promise<void> {
+  async sendAsync(text: string, replyToId: number = 0, entities: TdObject[] = [],
+    options: TextSendOptions = {}): Promise<void> {
     const pendingTopic = this.pendingTopicForSend(text);
     if (pendingTopic !== null && !(await pendingTopic)) {
       throw new TdError(-1, 'failed to create bot topic');
     }
-    // 记一笔"我主动发过"，系统分享的目标名单按它排（util/recentOutgoing）。
-    noteOutgoingChat(this.chatId);
-    const ft = parseMarkdown ? await parseComposeMarkdown(this.client, text, entities) : composeFormattedText(text, entities);
-    const content: TdObject = { '@type': 'inputMessageText' };
-    content['text'] = ft;
-    const req: TdRequest = { '@type': 'sendMessage' };
-    req['chat_id'] = this.chatId;
-    if (replyToId !== 0) {
-      const rt: TdObject = { '@type': 'inputMessageReplyToMessage' };
-      rt['message_id'] = replyToId;
-      req['reply_to'] = rt;
+    const sendDate = options.sendDate ?? 0;
+    const immediate = sendDate <= 0;
+    if (immediate) { noteOutgoingChat(this.chatId); }
+    const clear = options.clearDraft ? beginPendingDraftClear(this.client, this.chatId,
+      conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId)) : null;
+    try {
+      const content: TdObject = { '@type': 'inputMessageText' };
+      content['text'] = options.parseMarkdown ? await parseComposeMarkdown(this.client, text, entities)
+        : composeFormattedText(text, entities);
+      const req: TdRequest = { '@type': 'sendMessage' };
+      req['chat_id'] = this.chatId;
+      req['input_message_content'] = content;
+      if (replyToId !== 0) {
+        const reply: TdObject = { '@type': 'inputMessageReplyToMessage' };
+        reply['message_id'] = replyToId;
+        req['reply_to'] = reply;
+      }
+      if (options.silent || !immediate) {
+        const sendOptions: TdObject = { '@type': 'messageSendOptions' };
+        sendOptions['disable_notification'] = options.silent ?? false;
+        if (!immediate) {
+          const schedule: TdObject = { '@type': 'messageSchedulingStateSendAtDate' };
+          schedule['send_date'] = sendDate;
+          sendOptions['scheduling_state'] = schedule;
+        }
+        req['options'] = sendOptions;
+      }
+      this.applyTopicScope(req);
+      const sentAt = Date.now();
+      const beforeSend = clear === null ? undefined : (): void => {
+        if (commitPendingDraftClear(clear)) { content['clear_draft'] = true; }
+      };
+      const message = await sendWithChatPermissions(this.client, req, undefined, undefined, beforeSend);
+      if (immediate) {
+        const pendingId = (message['id'] as number | undefined) ?? 0;
+        if (pendingId !== 0) { this.sendStartedAt.set(pendingId, sentAt); }
+        this.publishOutgoing(buildMessageEntry(message, this.users));
+        this.resolveReplies();
+        this.notifySoon();
+      }
+    } finally {
+      // TDLib dispatches the draft update from sendMessage before the request resolves.
+      if (clear !== null) { endPendingDraftClear(clear); }
     }
-    req['input_message_content'] = content;
-    this.applyTopicScope(req);
-    // 诊断：sendMessage 的往返耗时。用户报"发消息慢"（issue #47），但慢在
-    // 哪一段没量过——TDLib 本地接收下这个请求本该是毫秒级的，真慢的话说明
-    // 应答排在主线程上别的活后面（所有 TDLib 应答都经 threadsafe function
-    // 投递到 UI 线程，updateFile 的洪流也在同一条队里）。先把数拿到。
-    const sentAt: number = Date.now();
-    return sendWithChatPermissions(this.client, req).then((m: TdObject): void => {
-      const roundTripMs: number = Date.now() - sentAt;
-      if (roundTripMs > 300) {
-      } else {
-      }
-      const pendingId: number = (m['id'] as number | undefined) ?? 0;
-      if (pendingId !== 0) {
-        this.sendStartedAt.set(pendingId, sentAt);
-      }
-      this.publishOutgoing(buildMessageEntry(m, this.users));
-      this.resolveReplies();
-      this.notifySoon();
-    });
   }
 
   // Replace a text message's content in place. TDLib returns the edited
@@ -2094,8 +2189,8 @@ export class MessageStore {
     this.lastTypingAtMs = 0;
   }
 
-  // Persist (or clear, when text is empty) the chat draft so it syncs to the
-  // account's other devices. TDLib clears the draft itself on send.
+  // Sync this composer edit to other devices. A newer edit takes precedence
+  // over an earlier text send that is still parsing Markdown or checking permission.
   saveDraft(text: string, replyToId: number): void {
     if (this.forumTopicId < 0) { return; }
     // [Draft] 探针：真机上「退出后草稿没保存」，保存/恢复两步原本都没留痕。
@@ -2122,47 +2217,10 @@ export class MessageStore {
       }
       req['draft_message'] = draft;
     }
+    supersedePendingDraftClears(this.client, this.chatId,
+      conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId));
     this.client.send(req).catch((e: TdError): void => {
       logE(`MessageStore.saveDraft failed: ${e.message}`);
-    });
-  }
-
-  // Send a text message at a future time (scheduling_state), or silently.
-  async sendScheduledAsync(
-    text: string, replyToId: number, sendDate: number, silent: boolean
-  ): Promise<void> {
-    const pendingTopic = this.pendingTopicForSend(text);
-    if (pendingTopic !== null && !(await pendingTopic)) {
-      throw new TdError(-1, 'failed to create bot topic');
-    }
-    const ft: TdObject = { '@type': 'formattedText' };
-    ft['text'] = text;
-    const content: TdObject = { '@type': 'inputMessageText' };
-    content['text'] = ft;
-    const options: TdObject = { '@type': 'messageSendOptions' };
-    options['disable_notification'] = silent;
-    if (sendDate > 0) {
-      const schedule: TdObject = { '@type': 'messageSchedulingStateSendAtDate' };
-      schedule['send_date'] = sendDate;
-      options['scheduling_state'] = schedule;
-    }
-    const req: TdRequest = { '@type': 'sendMessage' };
-    req['chat_id'] = this.chatId;
-    if (replyToId !== 0) {
-      const rt: TdObject = { '@type': 'inputMessageReplyToMessage' };
-      rt['message_id'] = replyToId;
-      req['reply_to'] = rt;
-    }
-    req['input_message_content'] = content;
-    req['options'] = options;
-    this.applyTopicScope(req);
-    return sendWithChatPermissions(this.client, req).then((m: TdObject): void => {
-      // Scheduled messages live in a separate list; only immediate silent
-      // sends belong in the visible history.
-      if (sendDate <= 0) {
-        this.upsert(buildMessageEntry(m, this.users));
-        this.notifySoon();
-      }
     });
   }
 
@@ -3134,6 +3192,8 @@ export class MessageStore {
   }
 
   private loadHistory(fromId: number): void {
+    if (this.latestPending || this.pendingAround !== null || this.closed) { return; }
+    const seq: number = this.historyJumpSeq;
     const req = this.historyRequest(fromId, 0);
     // 首屏页刻意取小。实测把通知风暴整个压掉后首帧依然掉帧——瓶颈是一帧里
     // 构建 30 个 MessageBubble 本身。12 条铺满一屏出头；'latest' 的短页补链
@@ -3142,9 +3202,11 @@ export class MessageStore {
       req['limit'] = INITIAL_LATEST_LIMIT;
     }
     this.client.send(req).then((res: TdObject) => {
+      if (seq !== this.historyJumpSeq) { return; }
       this.onHistory(res, fromId === 0 ? 'latest' : 'history');
     })
       .catch((e: TdError) => {
+      if (seq !== this.historyJumpSeq) { return; }
       const code = (e as TdError).code;
       if (code !== 404) {
         logE(`MessageStore.getChatHistory failed: ${e.message}`);
@@ -3243,7 +3305,7 @@ export class MessageStore {
         ` [${pageOldest}..${pageNewest}] windowNewest=${windowNewest}` +
         ` windowLen=${this.messages.length} replaced=${replaced}`);
       if (replaced) {
-        this.clearOlderPrefetch();
+        this.invalidateWindowPages();
         this.messages = [];
         this.hasMoreOlder = true;
         this.olderLoadState = 'idle';
@@ -3277,7 +3339,7 @@ export class MessageStore {
         ` [${pageOldest}..${pageNewest}] window=[${windowOldest}..${windowNewest}]` +
         ` detached=${detached} unsent=${unsent}`);
       if (detached && !unsent) {
-        this.clearOlderPrefetch();
+        this.invalidateWindowPages();
         this.messages = [];
         this.hasMoreOlder = true;
         this.olderLoadState = 'idle';
@@ -4838,7 +4900,8 @@ export class MessageStore {
         continue;
       }
       // 用户点过「后台缓存」的也不动（services/BackgroundCache）。
-      if (this.userRequestedFiles.has(fileId) || this.liveArrivals.has(messageId) || isBackgroundCaching(fileId)) {
+      if (this.userRequestedFiles.has(fileId) || this.liveArrivals.has(messageId) || isBackgroundCaching(fileId) ||
+        manualDownloadNotifications.paused(this.client, fileId) !== undefined) {
         continue;
       }
       this.videoFileToMsg.delete(fileId);
@@ -5345,6 +5408,10 @@ export class MessageStore {
     this.startVideoDownload(messageId, register, register, forceRetry);
   }
 
+  requestManualDownload(messageId: number, forceRetry: boolean = false): void {
+    this.startVideoDownload(messageId, true, true, forceRetry, true);
+  }
+
   // 为"现在看"而下载。豁免可见窗口的自动取消（用户正盯着它），但**不**进
   // TDLib 的下载管理器：addFileToDownloads 是持久注册，按设计跨页面、跨应用
   // 重启继续跑，进去了就只能靠 removeFileFromDownloads 摘出来。用它来支撑
@@ -5367,6 +5434,12 @@ export class MessageStore {
     const e = this.messages[idx];
     const fileId = e.videoFileId;
     if (fileId === 0 || e.videoPath !== '') {
+      return;
+    }
+    if (manualDownloadNotifications.paused(this.client, fileId) !== undefined) {
+      manualDownloadNotifications.control(this.client, fileId, true).catch((err: Error): void => {
+        logW(`MessageStore.pauseFileDownload: ${err.message}`);
+      });
       return;
     }
     this.userRequestedFiles.delete(fileId);
@@ -5417,7 +5490,8 @@ export class MessageStore {
       return;
     }
     this.userRequestedFiles.delete(fileId);
-    if (e.videoPath !== '' || this.managedFiles.has(fileId) || isBackgroundCaching(fileId)) {
+    if (e.videoPath !== '' || this.managedFiles.has(fileId) || isBackgroundCaching(fileId) ||
+      manualDownloadNotifications.paused(this.client, fileId) !== undefined) {
       return;
     }
     this.videoFileToMsg.delete(fileId);
@@ -5440,7 +5514,8 @@ export class MessageStore {
   // 所以被认领的既不能发预取、也不能取消。
   isVideoFileClaimed(fileId: number): boolean {
     return this.videoFileToMsg.has(fileId) || this.userRequestedFiles.has(fileId) ||
-      this.managedFiles.has(fileId) || isBackgroundCaching(fileId);
+      this.managedFiles.has(fileId) || isBackgroundCaching(fileId) ||
+      manualDownloadNotifications.paused(this.client, fileId) !== undefined;
   }
 
   // manage：进 TDLib 的下载管理器（用户要"留下"这个文件）。
@@ -5448,7 +5523,7 @@ export class MessageStore {
   // 两者过去被同一个 register 布尔绑在一起，于是"点开看一眼"也拿到了永久的
   // 下载注册 + 永久的取消豁免。
   private startVideoDownload(
-    messageId: number, manage: boolean, exempt: boolean, forceRetry: boolean
+    messageId: number, manage: boolean, exempt: boolean, forceRetry: boolean, notify: boolean = false
   ): void {
     const idx = this.indexOf(messageId);
     if (idx < 0) {
@@ -5465,12 +5540,21 @@ export class MessageStore {
       });
       return;
     }
-    if (forceRetry && e.videoFileId !== 0) {
-      this.videoFileToMsg.delete(e.videoFileId);
-    }
     if (e.videoFileId === 0 || e.videoPath !== '') {
       return;
     }
+    const paused = manualDownloadNotifications.paused(this.client, e.videoFileId);
+    if (notify && paused !== undefined) {
+      if (paused) {
+        manualDownloadNotifications.control(this.client, e.videoFileId, false).catch((err: Error): void => {
+          logW(`MessageStore.requestManualDownload: ${err.message}`);
+        });
+      }
+      return;
+    }
+    // Scrolling and playback prefetch must respect a pause from the notification.
+    if (!manage && !exempt && paused === true) { return; }
+    if (forceRetry) { this.videoFileToMsg.delete(e.videoFileId); }
     // 已经在下了（自动预取，或另一处先触发了）。意图仍然要记下来：不记的话
     // 关播放器时 releaseVideoPlayback 找不到该取消谁，视频就一直下下去。
     // manage 是例外 —— 光记标记不等于真进了下载管理器，得把请求发出去。
@@ -5512,7 +5596,15 @@ export class MessageStore {
       req['chat_id'] = this.chatId;
       req['message_id'] = messageId;
     }
-    this.client.send(req).then((f: TdObject) => this.applyFile(f)).catch((err: TdError) => {
+    const context = notify ? getUiAbilityContext() : null;
+    const attempt = context !== null && this.client === getTdClient()
+      ? manualDownloadNotifications.start(context, this.client, e.videoFileId, e.videoFileName ||
+        str(e.contentType === 'file' ? 'storage_file' : 'storage_video'), e.videoFileSize) : 0;
+    this.client.send(req).then((f: TdObject): void => {
+      if (attempt) { manualDownloadNotifications.accepted(this.client, e.videoFileId, attempt, f); }
+      this.applyFile(f);
+    }).catch((err: TdError) => {
+      if (attempt) { manualDownloadNotifications.failed(this.client, e.videoFileId, attempt); }
       this.videoFileToMsg.delete(e.videoFileId);
       this.patchVideoEntries(e.videoFileId, (c: MessageEntry): void => {
         c.videoFailed = true;
@@ -6273,28 +6365,13 @@ export class MessageStore {
   // that isn't in the currently loaded window). Notifies when it arrives.
   loadAround(messageId: number, onComplete?: (found: boolean) => void,
     initialAlignFromStart: boolean = false): void {
-    // Any cached page belongs to the previous window. A jump can change the
-    // oldest id before its request returns, so invalidate both ready/in-flight
-    // prefetches up front.
+    this.invalidatePendingHistoryJump();
+    const seq: number = this.historyJumpSeq;
+    this.pendingAround = { targetId: messageId, explicit: onComplete !== undefined };
     this.clearOlderPrefetch();
-    // Jumping into the middle of history: newer messages beyond this window
-    // may exist — enable downward prefetch to discover/load them.
-    //
-    // 但这**不能无条件为真**。判据和别处一样是 reachedLiveTail（util/liveTail）：
-    // 锚点已经追上会话最后一条，这次开窗就已经在实时尾部，下面没有东西可取。
-    // 无条件置真的后果是一整条链：hasMoreNewer 真 ⇒ atBottomVerdict 恒 NO ⇒
-    // 「新消息不跟随」、「↓ 走重装窗口那条路」、以及（在改判据之前）每次追加
-    // 都复位视口。首屏最常走这条路——unreadCount 陈旧时锚点其实就是最后一条，
-    // 从进会话起 hasMoreNewer 就错着。
-    const hadMoreNewer: boolean = this.hasMoreNewer;
-    const anchorAtTail: boolean = reachedLiveTail(messageId, this.chatLastMessageId);
-    this.hasMoreNewer = !anchorAtTail;
-    this.newerLoadState = anchorAtTail ? 'end' : 'idle';
-    // ⚠️ 临时探针 [InitialPage]：这一处正是"无条件置真"改掉的地方。
-    // 改前这行恒 hasMoreNewer=true；改后 anchorAtTail 为真时是 false。
-    logW(`[InitialPage] around request anchor=${messageId}` +
-      ` chatLast=${this.chatLastMessageId} anchorAtTail=${anchorAtTail}` +
-      ` hasMoreNewer=${this.hasMoreNewer} was=${hadMoreNewer}`);
+    // A user may tap the banner before the opening getChat returns. That later
+    // metadata can still be applied, but it must not start a second initial jump.
+    if (onComplete !== undefined) { this.initialLoadStarted = true; }
     // 首屏同样取小窗：见 loadHistory 里的注释。但两种落点要取不同方向：
     //
     //   · 未读锚点要保留上下文，继续用居中窗口；
@@ -6314,7 +6391,18 @@ export class MessageStore {
     const req = this.historyRequest(messageId, offset);
     req['limit'] = wanted;
     this.client.send(req).then((res: TdObject): void => {
-      const got: number = ((res['messages'] as TdObject[] | undefined) ?? []).length;
+      if (seq !== this.historyJumpSeq) { return; }
+      this.pendingAround = null;
+      const rows = (res['messages'] as TdObject[] | undefined) ?? [];
+      const got: number = rows.length;
+      if (onComplete !== undefined && !rows.some((row: TdObject): boolean => row['id'] === messageId)) {
+        // TDLib can return neighboring messages for a missing anchor. Keep the current window.
+        onComplete(this.indexOf(messageId) >= 0);
+        if (seq === this.historyJumpSeq && this.initialHistoryState === 'loading') { this.loadHistory(0); }
+        return;
+      }
+      this.hasMoreNewer = !reachedLiveTail(messageId, this.chatLastMessageId);
+      this.newerLoadState = this.hasMoreNewer ? 'idle' : 'end';
       this.onHistory(res, 'around');
       // 窗口落地了才知道它够到哪儿。用的是和 updateChatLastMessage 那条同一个
       // 判据（syncTailFromChatLast → reachedLiveTail），不另发明一套：窗口最新
@@ -6349,7 +6437,8 @@ export class MessageStore {
         onComplete(found);
       }
     }).catch((e: TdError) => {
-      this.hasMoreNewer = hadMoreNewer;
+      if (seq !== this.historyJumpSeq) { return; }
+      this.pendingAround = null;
       logE(`MessageStore.loadAround failed: ${e.message}`);
       if (this.initialHistoryState === 'loading') {
         if ((e as TdError).code === 404) {
@@ -6614,7 +6703,9 @@ export class MessageStore {
       this.hasMoreNewer = !anchorAtTail;
       this.newerLoadState = anchorAtTail ? 'end' : 'idle';
     }
+    const seq: number = this.historyJumpSeq;
     hit.then((res: TdObject): void => {
+      if (seq !== this.historyJumpSeq) { return; }
       // **空结果绝不能交给 onHistory。**
       //
       // 预取带 only_local:true，本地没缓存的会话合法地返回 0 条；而 onHistory
@@ -6633,6 +6724,7 @@ export class MessageStore {
       }
       this.onHistory(res, route.kind === ROUTE_AROUND ? 'around' : 'latest');
     }).catch((e: TdError): void => {
+      if (seq !== this.historyJumpSeq) { return; }
       // 预取失败：按原路重来一次，用户看不出区别，只是没提速。
       logW(`[InitialPage] prefetch rejected, falling back: ${e.message}`);
       if (route.kind === ROUTE_AROUND) {
@@ -7327,6 +7419,17 @@ export class MessageStore {
         hydrated.stickerProgress = 100;
         hydrated.stickerFailed = false;
         hydrated.stickerDownloadActive = false;
+      }
+    }
+    if (hydrated.videoFileId > 0 && hydrated.videoPath === '') {
+      const paused = manualDownloadNotifications.paused(this.client, hydrated.videoFileId);
+      if (paused !== undefined) {
+        if (!paused) { this.videoFileToMsg.set(hydrated.videoFileId, hydrated.id); }
+        const active = !paused;
+        if (hydrated.mediaDownloadActive !== active) {
+          if (hydrated === entry) { hydrated = cloneMessage(entry); }
+          hydrated.mediaDownloadActive = active;
+        }
       }
     }
     // **自己发的视频：把本地封面补回去。**

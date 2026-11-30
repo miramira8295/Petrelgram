@@ -1,43 +1,48 @@
 import { common } from '@kit.AbilityKit';
 import { fileIo as fs, storageStatistics } from '@kit.CoreFileKit';
-import { getChatStore, getTdClient, getTdFilesDirectory } from '../tdkit/Globals';
-import { TdObject, TdRequest } from '../tdkit/TdTypes';
+import { getChatStore, getTdClient } from '../tdkit/Globals';
+import { TdClient } from '../tdkit/TdClient';
+import { TdError, TdObject, TdRequest } from '../tdkit/TdTypes';
 import { ChatEntry } from './ChatEntry';
 import {
-  DownloadEntry, DownloadPage, DownloadQuery, defaultDownloadQuery, removeDownload, searchDownloads,
+  DownloadEntry, DownloadPage, DownloadQuery, defaultDownloadQuery, parseDownloadEntry, removeDownload, searchDownloads,
   setAllDownloadsPaused, setDownloadPaused
 } from './DownloadApi';
-import { CacheClearResult, clearCache, DetailedStorageUsage, getDetailedStorageUsage } from './StorageApi';
-import { cachedMediaRecords, ensureCacheRegistry, forgetCachedMedia, isBackgroundCaching } from './CacheRegistry';
+import { clearCacheAndGetFreedBytes, DetailedStorageUsage, getDetailedStorageUsage } from './StorageApi';
+import {
+  cacheRecordFor, cachedMediaRecords, currentCacheSlot, ensureCacheRegistry, forgetCachedMedia, isBackgroundCaching,
+  markCachedMediaComplete, subscribeCachedMedia
+} from './CacheRegistry';
 import {
   ensureSavedLocalRegistry, isSavedLocal, savedLocalTotalBytes, subscribeSavedLocal
 } from './SavedLocalRegistry';
 import { CacheRecord } from '../util/cacheRegistryModel';
 import {
-  allowCellularForBackgroundCache, backgroundCacheWaitReason, startBackgroundCache, stopBackgroundCache,
+  afterBackgroundCacheRemoval, allowCellularForBackgroundCache, backgroundCacheWaitReason, registerMediaCache, stopBackgroundCache,
   subscribeBackgroundCache
 } from '../services/BackgroundCache';
+import { downloadSaveService } from '../services/DownloadSaveNotification';
 import { subscribeNetworkType } from '../services/NetworkStateService';
+import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { KEY_CURRENT_NETWORK_TYPE } from './AppSettings';
 import { BG_WAIT_NETWORK, BG_WAIT_WIFI } from '../util/backgroundCacheModel';
-import { scanTdCacheFiles, TdCacheFile } from '../util/tdCacheScan';
 import { FileSaveProgress, saveFileToDownloads, saveMediaToGallery } from '../util/mediaSaver';
 import { GallerySaveEntry, saveMediaBatchToGallery } from '../util/batchGallerySave';
 import {
-  copyDownloadCenterItem, DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SOURCE_CACHE, DC_SOURCE_DISK, DC_SOURCE_MANAGER,
+  copyDownloadCenterItem, DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SOURCE_CACHE, DC_SOURCE_MANAGER,
   DC_STATE_COMPLETE, DC_STATE_DOWNLOADING, DC_STATE_FAILED, DC_STATE_PARTIAL, DC_STATE_PAUSED, DC_STATE_QUEUED,
-  DownloadCenterItem, kindOfDiskDir, kindOfTdContentType, mergeDownloadCenterItems, nextSpeed, refineKindByName,
+  DownloadCenterItem, kindOfTdContentType, mergeDownloadCenterItems, nextSpeed, refineKindByName,
   SPEED_MIN_INTERVAL_MS, DC_STATE_WAITING_NETWORK, DC_STATE_WAITING_WIFI
 } from '../util/downloadCenterModel';
 import { applyDoneWatermark, DcSourceWindow, doneWatermark, oldestMtime } from '../util/downloadCenterPaging';
 import { logE, logI, logW } from '../util/log';
 
-// 下载中心的数据（2026-09-15；第三版照设计稿加了速度、排队 / 失败、已存本地、存储占用；第四版分页）。三路来源：
+// 下载中心的数据（2026-09-15；第三版加了速度、排队 / 失败、已存本地、存储占用；第四版分页）。列表有两路来源：
 //   · TDLib 下载管理器（searchFileDownloads）——进行中的（含暂停）一次拉全，已完成的每页 100 条续拉；
 //   · 缓存记录（store/CacheRegistry）——边看边缓存、点过「后台缓存」的；每页只向 getFile 查 100 条的进度，
 //     点过「后台缓存」的第一页就全部带上（它们是用户在意的「进行中」）；
-//   · 磁盘扫描（util/tdCacheScan）——后台线程排好序，每页交给界面 100 条。
-// 「已完成」三路按时间合并，用水位线挡住还没翻到的那一截（util/downloadCenterPaging），续拉只会接在末尾。
+// 缓存总量由 TDLib 独立统计。没有下载来源的磁盘文件不参与列表及其分页。
+// 「已完成」按时间合并，用水位线挡住还没翻到的那一截（util/downloadCenterPaging），续拉只会接在末尾。
 // 另外两块：「已存本地」（store/SavedLocalRegistry），缓存总占用与设备可用空间（存储卡片）。
 // 进度靠 updateFile 实时推，页面刷新有节流。
 
@@ -45,8 +50,6 @@ const PAGE_SIZE: number = 100;
 const MANAGER_ACTIVE_MAX_PAGES: number = 5;
 const LOAD_ALL_MAX_ROUNDS: number = 60;
 const GETFILE_BATCH: number = 16;
-const MIN_PHOTO_BYTES: number = 100 * 1024;
-const DISK_SCAN_CAP: number = 5000;
 const NOTIFY_THROTTLE_MS: number = 250;
 
 interface SpeedSample {
@@ -100,10 +103,12 @@ class SaveOutcome implements FileSaveProgress {
 }
 
 export class DownloadCenterStore {
+  // The undo window may flush this page's old rows after the active account has already changed.
+  private readonly ownerClient: TdClient = getTdClient();
   loading: boolean = false;
   loadingMore: boolean = false;
-  // TDLib 缓存总占用（getStorageStatistics 的 size），0 = 还没算出来。
-  totalCacheBytes: number = 0;
+  // TDLib 缓存总占用，-1 表示还未取得统计。
+  totalCacheBytes: number = -1;
   // 设备可用空间，-1 = 取不到。
   freeBytes: number = -1;
   // 「已存本地」累计字节。
@@ -112,13 +117,22 @@ export class DownloadCenterStore {
   private managerDone: DownloadCenterItem[] = [];
   private managerDoneOffset: string = '';
   private managerDoneMore: boolean = true;
+  private managerActiveFailed: boolean = false;
+  // null = no failed page; true retries the first page, false retries the saved cursor.
+  private managerDoneRetry: boolean | null = null;
+  private managerUpdateSeq: number = 0;
+  private removalSeq: number = 0;
+  private pendingRemovals: Map<number, number> = new Map<number, number>();
+  private activeRequestSeq: number = 0;
+  private doneRequestSeq: number = 0;
+  private managerEventsOff: Array<() => void> = [];
+  private emptyCachedIds: Set<number> = new Set<number>();
+  private unreadableFileIds: Set<number> = new Set<number>();
+  private fileRequestSeq: number = 0;
+  private fileRequests: Map<number, number> = new Map<number, number>();
   private records: CacheRecord[] = [];
   private cachedLoaded: number = 0;
   private cached: DownloadCenterItem[] = [];
-  private diskFiles: TdCacheFile[] = [];
-  private diskLoaded: number = 0;
-  private diskScanned: boolean = false;
-  private disk: DownloadCenterItem[] = [];
   private initialLoad: Promise<void> = Promise.resolve();
   private moreInFlight: Promise<void> | null = null;
   private loadAllRunning: boolean = false;
@@ -129,9 +143,14 @@ export class DownloadCenterStore {
   private samples: Map<number, SpeedSample> = new Map<number, SpeedSample>();
   private unsubFile: (() => void) | null = null;
   private unsubSaved: (() => void) | null = null;
+  private unsubRecords: (() => void) | null = null;
   private unsubCache: (() => void) | null = null;
   private unsubNetwork: (() => void) | null = null;
   private notifyTimer: number = -1;
+  private cacheStatsRevision: number = 0;
+  private cacheStatsTimer: number = -1;
+  private cacheStatsReading: boolean = false;
+  private cacheRemovalBatches: number = 0;
   private disposed: boolean = false;
   private readonly onChange: () => void;
 
@@ -140,20 +159,54 @@ export class DownloadCenterStore {
   }
 
   items(): DownloadCenterItem[] {
-    const merged: DownloadCenterItem[] = mergeDownloadCenterItems(this.managerItems(), this.cached, this.disk)
+    const merged: DownloadCenterItem[] = mergeDownloadCenterItems(this.managerItems(), this.visibleCachedItems())
       .map((it: DownloadCenterItem): DownloadCenterItem => this.decorate(it));
     return applyDoneWatermark(merged, doneWatermark(this.windows()));
   }
 
+  private visibleCachedItems(): DownloadCenterItem[] {
+    return this.cached.filter((it: DownloadCenterItem): boolean => !this.emptyCachedIds.has(it.fileId));
+  }
+
+  hasListError(): boolean {
+    return this.managerActiveFailed || this.managerDoneRetry !== null || this.unreadableFileIds.size > 0;
+  }
+
+  async retryList(_context: common.Context): Promise<void> {
+    if (this.disposed || this.loading || this.loadingMore || !this.hasListError()) { return; }
+    this.loadingMore = true;
+    this.notifyNow();
+    try {
+      const jobs: Promise<void>[] = [];
+      if (this.managerActiveFailed) { jobs.push(this.loadManagerActive()); }
+      if (this.managerDoneRetry !== null) {
+        const reset: boolean = this.managerDoneRetry;
+        this.managerDoneMore = true;
+        jobs.push(this.loadManagerDonePage(reset));
+      }
+      if (this.unreadableFileIds.size > 0) { jobs.push(this.refreshFiles(Array.from(this.unreadableFileIds))); }
+      await Promise.all(jobs);
+    } finally {
+      this.loadingMore = false;
+      this.notifyNow();
+    }
+  }
+
   hasMore(): boolean {
-    return this.managerDoneMore || this.cachedLoaded < this.records.length || !this.diskScanned ||
-      this.diskLoaded < this.diskFiles.length;
+    return this.managerDoneMore || this.cachedLoaded < this.records.length;
   }
 
   load(context: common.Context): void {
     this.loading = true;
+    this.watchManagerEvents();
     this.watchFiles();
     this.watchSaved(context);
+    if (this.unsubRecords === null) {
+      const slot = currentCacheSlot();
+      this.unsubRecords = subscribeCachedMedia((record: CacheRecord): void => {
+        if (currentCacheSlot() === slot) { this.refreshCacheRecord(record); }
+      });
+    }
     this.watchCacheState();
     this.notifyNow();
     this.initialLoad = this.reload(context).then((): void => {
@@ -168,7 +221,7 @@ export class DownloadCenterStore {
     if (this.moreInFlight !== null) {
       return this.moreInFlight;
     }
-    if (this.disposed || this.loading || !this.hasMore()) {
+    if (this.disposed || this.loading || this.loadingMore || !this.hasMore()) {
       return Promise.resolve();
     }
     this.loadingMore = true;
@@ -202,6 +255,15 @@ export class DownloadCenterStore {
 
   dispose(): void {
     this.disposed = true;
+    for (const off of this.managerEventsOff) { off(); }
+    this.managerEventsOff = [];
+    this.fileRequests.clear();
+    this.unsubRecords?.();
+    this.unsubRecords = null;
+    if (this.cacheStatsTimer !== -1) {
+      clearTimeout(this.cacheStatsTimer);
+      this.cacheStatsTimer = -1;
+    }
     if (this.unsubFile !== null) {
       this.unsubFile();
       this.unsubFile = null;
@@ -228,13 +290,19 @@ export class DownloadCenterStore {
 
   // 暂停：下载管理器里的走 toggleDownloadIsPaused；缓存记录里的停掉后台缓存（记成暂停，重启后不自动续上）。
   async pause(item: DownloadCenterItem): Promise<void> {
-    if (item.fileId === 0 || item.state === DC_STATE_COMPLETE) {
+    if (item.fileId === 0 || item.state === DC_STATE_COMPLETE || this.ownerClient !== getTdClient()) {
       return;
     }
+    const client = getTdClient();
     if (item.source === DC_SOURCE_MANAGER) {
-      await setDownloadPaused(getTdClient(), item.fileId, true);
-      this.pausedIds.add(item.fileId);
-      this.setManagerState(item.fileId, DC_STATE_PAUSED);
+      const updateSave = downloadSaveService.afterManagerPause(client, item.fileId, true);
+      if (manualDownloadNotifications.paused(client, item.fileId) !== undefined) {
+        await manualDownloadNotifications.control(client, item.fileId, true);
+      } else {
+        await setDownloadPaused(client, item.fileId, true);
+      }
+      updateSave();
+      this.syncManagerPause(client, item.fileId, true);
     } else {
       await stopBackgroundCache(item.fileId, true);
       this.setCachedState(item.fileId, DC_STATE_PARTIAL);
@@ -245,18 +313,20 @@ export class DownloadCenterStore {
 
   // 继续 / 重试。报错的记成失败，界面给「重试」。
   async resume(context: common.UIAbilityContext, item: DownloadCenterItem): Promise<void> {
-    if (item.fileId === 0 || item.state === DC_STATE_COMPLETE) {
+    if (item.fileId === 0 || item.state === DC_STATE_COMPLETE || this.ownerClient !== getTdClient()) {
       return;
     }
     this.failedIds.delete(item.fileId);
+    const client = getTdClient();
     try {
       if (item.source === DC_SOURCE_MANAGER) {
-        await setDownloadPaused(getTdClient(), item.fileId, false);
-        this.pausedIds.delete(item.fileId);
-        this.setManagerState(item.fileId, DC_STATE_QUEUED);
+        const updateSave = downloadSaveService.afterManagerPause(client, item.fileId, false);
+        await this.resumeManaged(context, client, item);
+        updateSave();
+        this.syncManagerPause(client, item.fileId, false);
       } else {
         this.backgroundIds.add(item.fileId);
-        await startBackgroundCache(context, this.cacheRecordOf(item));
+        await registerMediaCache(context, this.cacheRecordOf(item));
       }
     } catch (e) {
       this.failedIds.add(item.fileId);
@@ -266,35 +336,41 @@ export class DownloadCenterStore {
     }
   }
 
-  // 取消：停下并丢掉已缓存的部分，条目随之消失。
-  async cancel(item: DownloadCenterItem): Promise<void> {
-    if (item.fileId === 0) {
+  private async resumeManaged(context: common.UIAbilityContext, client: TdClient, item: DownloadCenterItem): Promise<void> {
+    if (manualDownloadNotifications.paused(client, item.fileId) !== undefined) {
+      await manualDownloadNotifications.control(client, item.fileId, false);
       return;
     }
-    if (item.source === DC_SOURCE_MANAGER) {
-      await removeDownload(getTdClient(), item.fileId, true);
-    } else {
-      await stopBackgroundCache(item.fileId, false);
-      await this.deleteTdFile(item.fileId);
+    if (downloadSaveService.handlesTransfer(client, item.fileId)) {
+      await setDownloadPaused(client, item.fileId, false);
+      return;
     }
-    this.dropFile(item.fileId);
+    const attempt = manualDownloadNotifications.start(context, client, item.fileId, item.name, item.size, item.downloaded);
+    try {
+      await setDownloadPaused(client, item.fileId, false);
+      manualDownloadNotifications.accepted(client, item.fileId, attempt);
+    } catch (e) {
+      manualDownloadNotifications.failed(client, item.fileId, attempt);
+      throw e as Error;
+    }
+  }
+
+  // 取消：停下并丢掉已缓存的部分，条目随之消失。
+  async cancel(item: DownloadCenterItem): Promise<void> {
+    if (item.fileId === 0 || this.ownerClient !== getTdClient()) { return; }
+    await this.removeFile(item, true);
+    this.scheduleCacheStatsRefresh();
   }
 
   // 删缓存：有 fileId 的交给 TDLib（下载管理器里的顺带摘掉）；只有路径的直接删文件。存到本地的副本不受影响。
   async deleteCache(item: DownloadCenterItem): Promise<void> {
+    if (this.ownerClient !== getTdClient()) { return; }
     if (item.fileId !== 0) {
-      if (item.source === DC_SOURCE_MANAGER) {
-        await removeDownload(getTdClient(), item.fileId, true);
-      } else {
-        await this.deleteTdFile(item.fileId);
-      }
-      this.dropFile(item.fileId);
+      await this.removeFile(item, false);
     } else if (item.path !== '') {
       await fs.unlink(item.path);
     }
-    if (item.path !== '') {
-      this.removeDiskPath(item.path);
-    }
+    this.scheduleCacheStatsRefresh();
     this.notifyNow();
   }
 
@@ -326,7 +402,14 @@ export class DownloadCenterStore {
   // 「全部暂停 / 全部开始」。全部开始只拉起下载管理器里的、失败的、和点过「后台缓存」的；
   // 看视频时顺带缓存了一半的不在其列——几百条记录一起开下，流量和存储都扛不住。
   async toggleAll(context: common.UIAbilityContext, pauseAll: boolean): Promise<void> {
-    await setAllDownloadsPaused(getTdClient(), pauseAll);
+    const client = getTdClient();
+    if (this.ownerClient !== client) { return; }
+    const updateNotices = manualDownloadNotifications.afterManagerPauseAll(client, pauseAll);
+    const updateSaves = downloadSaveService.afterManagerPause(client, null, pauseAll);
+    await setAllDownloadsPaused(client, pauseAll);
+    updateNotices();
+    updateSaves();
+    if (this.ownerClient !== getTdClient()) { return; }
     for (const it of this.items()) {
       if (it.source === DC_SOURCE_MANAGER || it.fileId === 0) {
         continue;
@@ -374,35 +457,41 @@ export class DownloadCenterStore {
 
   // 批量删除：已完成的删缓存，进行中的取消。返回处理成功的条数。
   async deleteBatch(items: DownloadCenterItem[]): Promise<number> {
+    this.cacheRemovalBatches++;
     let removed: number = 0;
-    for (const it of items) {
-      try {
-        if (it.state === DC_STATE_COMPLETE) {
-          await this.deleteCache(it);
-        } else {
-          await this.cancel(it);
+    try {
+      for (const it of items) {
+        if (this.ownerClient !== getTdClient()) { break; }
+        try {
+          if (it.state === DC_STATE_COMPLETE) {
+            await this.deleteCache(it);
+          } else {
+            await this.cancel(it);
+          }
+          removed++;
+        } catch (e) {
+          logE(`DownloadCenterStore.deleteBatch(${downloadIdOf(it)}) failed: ${JSON.stringify(e)}`);
         }
-        removed++;
-      } catch (e) {
-        logE(`DownloadCenterStore.deleteBatch(${downloadIdOf(it)}) failed: ${JSON.stringify(e)}`);
       }
+    } finally {
+      this.cacheRemovalBatches--;
+      this.scheduleCacheStatsRefresh();
     }
     return removed;
   }
 
   // 清理缓存（存储卡片右上角）：TDLib optimizeStorage 删干净，然后从第一页重新加载。返回释放的字节数。
   async clearAllCache(context: common.Context): Promise<number> {
-    let before: number = this.totalCacheBytes;
-    if (before <= 0) {
-      before = (await getDetailedStorageUsage(0)).size;
+    if (this.ownerClient !== getTdClient()) { return 0; }
+    const freed: number = await clearCacheAndGetFreedBytes();
+    if (!this.disposed && this.ownerClient === getTdClient()) {
+      this.totalCacheBytes = -1;
+      this.initialLoad = this.reload(context);
+      this.notifyNow();
+      await this.initialLoad;
+      this.notifyNow();
     }
-    const res: CacheClearResult = await clearCache();
-    this.totalCacheBytes = res.remainingSize;
-    this.notifyNow();
-    this.initialLoad = this.reload(context);
-    await this.initialLoad;
-    this.notifyNow();
-    return Math.max(0, before - res.remainingSize);
+    return freed;
   }
 
   // —— 加载 ——
@@ -410,7 +499,7 @@ export class DownloadCenterStore {
   private reload(context: common.Context): Promise<void> {
     this.loadStats();
     return Promise.all([
-      this.loadManagerActive(), this.loadManagerDonePage(true), this.loadCachedPage(context, true), this.loadDiskPage(true)
+      this.loadManagerActive(), this.loadManagerDonePage(true), this.loadCachedPage(context, true)
     ]).then((): void => {});
   }
 
@@ -422,9 +511,6 @@ export class DownloadCenterStore {
     if (this.cachedLoaded < this.records.length) {
       jobs.push(this.loadCachedPage(context, false));
     }
-    if (!this.diskScanned || this.diskLoaded < this.diskFiles.length) {
-      jobs.push(this.loadDiskPage(false));
-    }
     await Promise.all(jobs);
   }
 
@@ -435,10 +521,6 @@ export class DownloadCenterStore {
       {
         hasMore: this.cachedLoaded < this.records.length, loadedCount: this.cachedLoaded,
         oldestLoadedMtime: this.cachedLoaded > 0 ? this.records[this.cachedLoaded - 1].addedAt : 0
-      },
-      {
-        hasMore: !this.diskScanned || this.diskLoaded < this.diskFiles.length, loadedCount: this.diskLoaded,
-        oldestLoadedMtime: this.diskLoaded > 0 ? this.diskFiles[this.diskLoaded - 1].mtimeSec * 1000 : 0
       }
     ];
   }
@@ -531,68 +613,69 @@ export class DownloadCenterStore {
 
   // 进行中的（含暂停）数量不大，一次拉全：它们永远该在最上面，不能埋进后几页。
   private async loadManagerActive(): Promise<void> {
+    const request: number = ++this.activeRequestSeq;
+    const client: TdClient = getTdClient();
     try {
-      const entries: DownloadEntry[] = [];
-      let offset: string = '';
-      for (let page = 0; page < MANAGER_ACTIVE_MAX_PAGES; page++) {
-        const query: DownloadQuery = defaultDownloadQuery();
-        query.onlyActive = true;
-        query.offset = offset;
-        query.limit = PAGE_SIZE;
-        const res: DownloadPage = await searchDownloads(getTdClient(), query);
-        for (const entry of res.entries) {
-          entries.push(entry);
+      // A membership event can precede an older search response. Re-read the snapshot
+      // in that case instead of publishing rows which would undo the event.
+      let revision: number;
+      let entries: DownloadEntry[];
+      do {
+        revision = this.managerUpdateSeq;
+        entries = [];
+        let offset: string = '';
+        for (let page = 0; page < MANAGER_ACTIVE_MAX_PAGES; page++) {
+          const query: DownloadQuery = defaultDownloadQuery();
+          query.onlyActive = true;
+          query.offset = offset;
+          query.limit = PAGE_SIZE;
+          const res: DownloadPage = await searchDownloads(client, query);
+          if (this.disposed || client !== getTdClient() || request !== this.activeRequestSeq) { return; }
+          for (const entry of res.entries) { entries.push(entry); }
+          if (res.nextOffset === '' || revision !== this.managerUpdateSeq) { break; }
+          offset = res.nextOffset;
         }
-        if (res.nextOffset === '') {
-          break;
-        }
-        offset = res.nextOffset;
-      }
-      if (this.disposed) {
-        return;
-      }
+      } while (revision !== this.managerUpdateSeq);
       const paused: Set<number> = new Set<number>();
       for (const entry of entries) {
-        if (entry.isPaused) {
-          paused.add(entry.fileId);
-        }
+        if (entry.isPaused) { paused.add(entry.fileId); }
       }
       this.pausedIds = paused;
       this.managerActive = entries.map((entry: DownloadEntry): DownloadCenterItem =>
         this.withKnownProgress(this.managerItem(entry), paused));
-      logI(`[DC] manager active ${entries.length}`);
+      this.managerActiveFailed = false;
       this.notifyNow();
-      await this.refreshFiles(entries.map((e: DownloadEntry): number => e.fileId), (_id: number): void => {});
+      await this.refreshFiles(entries.map((e: DownloadEntry): number => e.fileId));
     } catch (e) {
+      if (this.disposed || client !== getTdClient() || request !== this.activeRequestSeq) { return; }
+      this.managerActiveFailed = true;
+      this.notifyNow();
       logE(`DownloadCenterStore.loadManagerActive failed: ${JSON.stringify(e)}`);
     }
   }
 
   private async loadManagerDonePage(reset: boolean): Promise<void> {
-    if (reset) {
-      this.managerDoneOffset = '';
-      this.managerDoneMore = true;
-    }
-    if (!this.managerDoneMore) {
-      return;
-    }
+    if (!reset && !this.managerDoneMore) { return; }
+    const request: number = ++this.doneRequestSeq;
+    const client: TdClient = getTdClient();
     try {
       const query: DownloadQuery = defaultDownloadQuery();
       query.onlyCompleted = true;
-      query.offset = this.managerDoneOffset;
+      query.offset = reset ? '' : this.managerDoneOffset;
       query.limit = PAGE_SIZE;
-      const res: DownloadPage = await searchDownloads(getTdClient(), query);
-      if (this.disposed) {
-        return;
-      }
+      let revision: number;
+      let res: DownloadPage;
+      do {
+        revision = this.managerUpdateSeq;
+        res = await searchDownloads(client, query);
+        if (this.disposed || client !== getTdClient() || request !== this.doneRequestSeq) { return; }
+      } while (revision !== this.managerUpdateSeq);
       const base: DownloadCenterItem[] = reset ? [] : this.managerDone;
       const seen: Set<number> = new Set<number>(base.map((m: DownloadCenterItem): number => m.fileId));
       const next: DownloadCenterItem[] = base.slice();
       const fresh: number[] = [];
       for (const entry of res.entries) {
-        if (seen.has(entry.fileId)) {
-          continue;
-        }
+        if (seen.has(entry.fileId)) { continue; }
         seen.add(entry.fileId);
         next.push(this.withKnownProgress(this.managerItem(entry), this.pausedIds));
         fresh.push(entry.fileId);
@@ -600,14 +683,76 @@ export class DownloadCenterStore {
       this.managerDone = next;
       this.managerDoneOffset = res.nextOffset;
       this.managerDoneMore = res.nextOffset !== '';
-      logI(`[DC] manager done +${fresh.length} more=${this.managerDoneMore}`);
+      this.managerDoneRetry = null;
       this.notifyNow();
-      await this.refreshFiles(fresh, (_id: number): void => {});
+      await this.refreshFiles(fresh);
     } catch (e) {
-      // 翻不动就当到底了：留着「还有下一页」会让水位线一直压着整段「已完成」。
+      if (this.disposed || client !== getTdClient() || request !== this.doneRequestSeq) { return; }
       this.managerDoneMore = false;
+      this.managerDoneRetry = reset;
+      this.notifyNow();
       logE(`DownloadCenterStore.loadManagerDonePage failed: ${JSON.stringify(e)}`);
     }
+  }
+
+  private watchManagerEvents(): void {
+    if (this.managerEventsOff.length > 0) { return; }
+    const client: TdClient = getTdClient();
+    this.managerEventsOff.push(client.onUpdate('updateFileAddedToDownloads', (u: TdObject): void => {
+      const raw = u['file_download'] as TdObject | undefined;
+      if (raw === undefined || this.disposed || client !== getTdClient()) { return; }
+      const entry: DownloadEntry = parseDownloadEntry(raw);
+      if (entry.fileId === 0) { return; }
+      this.pendingRemovals.delete(entry.fileId);
+      this.managerUpdateSeq++;
+      this.setManagerMembership(this.managerItem(entry), entry.completeDate, entry.isPaused);
+      this.refreshFiles([entry.fileId]);
+      if (entry.completeDate > 0) { this.scheduleCacheStatsRefresh(); }
+    }));
+    this.managerEventsOff.push(client.onUpdate('updateFileDownload', (u: TdObject): void => {
+      if (this.disposed || client !== getTdClient()) { return; }
+      const id: number = (u['file_id'] as number | undefined) ?? 0;
+      if (id === 0) { return; }
+      this.managerUpdateSeq++;
+      const done: number = (u['complete_date'] as number | undefined) ?? 0;
+      const item: DownloadCenterItem | undefined = this.findManager(id);
+      if (item !== undefined) {
+        this.setManagerMembership(item, done, (u['is_paused'] as boolean | undefined) ?? false);
+        if (done > 0 && item.path === '') { this.refreshFiles([id]); }
+      }
+      if (done > 0) { this.scheduleCacheStatsRefresh(); }
+    }));
+    this.managerEventsOff.push(client.onUpdate('updateFileRemovedFromDownloads', (u: TdObject): void => {
+      if (this.disposed || client !== getTdClient()) { return; }
+      const id: number = (u['file_id'] as number | undefined) ?? 0;
+      if (id === 0) { return; }
+      this.managerUpdateSeq++;
+      this.managerActive = this.managerActive.filter((m: DownloadCenterItem): boolean => m.fileId !== id);
+      this.managerDone = this.managerDone.filter((m: DownloadCenterItem): boolean => m.fileId !== id);
+      this.pausedIds.delete(id);
+      if (!this.cached.some((m: DownloadCenterItem): boolean => m.fileId === id)) {
+        this.unreadableFileIds.delete(id);
+        this.fileRequests.delete(id);
+      }
+      this.scheduleCacheStatsRefresh();
+      this.notifyNow();
+    }));
+  }
+
+  private setManagerMembership(item: DownloadCenterItem, completeDate: number, paused: boolean): void {
+    const id: number = item.fileId;
+    if (paused) { this.pausedIds.add(id); } else { this.pausedIds.delete(id); }
+    const next: DownloadCenterItem = copyDownloadCenterItem(item);
+    next.state = managerState(completeDate > 0, item.state === DC_STATE_DOWNLOADING, paused);
+    this.managerActive = this.managerActive.filter((m: DownloadCenterItem): boolean => m.fileId !== id);
+    this.managerDone = this.managerDone.filter((m: DownloadCenterItem): boolean => m.fileId !== id);
+    if (completeDate > 0) {
+      next.mtime = completeDate * 1000;
+      this.managerDone.unshift(next);
+    } else {
+      this.managerActive.unshift(next);
+    }
+    this.notifyNow();
   }
 
   private managerItem(entry: DownloadEntry): DownloadCenterItem {
@@ -625,7 +770,9 @@ export class DownloadCenterStore {
   private async loadCachedPage(context: common.Context, reset: boolean): Promise<void> {
     try {
       if (reset) {
+        const client: TdClient = getTdClient();
         await ensureCacheRegistry(context);
+        if (this.disposed || client !== getTdClient()) { return; }
         this.records = cachedMediaRecords();
         this.cachedLoaded = 0;
         this.backgroundIds = new Set<number>(this.records
@@ -654,24 +801,36 @@ export class DownloadCenterStore {
       this.cached = next;
       this.cachedLoaded = end;
       this.notifyNow();
-      const stale: number[] = [];
-      await this.refreshFiles(fresh, (id: number): void => { stale.push(id); });
-      if (this.disposed) {
-        return;
-      }
-      // 一个字节都没有、也不在下载的：缓存已经被清掉了，记录跟着剔除。records 不动——cachedLoaded 按它的下标算窗口。
-      logI(`[DC] cached +${fresh.length} of ${this.records.length} stale ${stale.length}`);
-      if (stale.length > 0) {
-        const staleIds: Set<number> = new Set<number>(stale);
-        for (const id of stale) {
-          forgetCachedMedia(id);
-        }
-        this.cached = this.cached.filter((it: DownloadCenterItem): boolean => !staleIds.has(it.fileId));
-        this.notifyNow();
-      }
+      await this.refreshFiles(fresh);
     } catch (e) {
       logE(`DownloadCenterStore.loadCachedPage failed: ${JSON.stringify(e)}`);
     }
+  }
+
+  refreshCacheRecord(record: CacheRecord): void {
+    if (this.disposed) { return; }
+    const id: number = record.fileId;
+    const oldIndex: number = this.records.findIndex((r: CacheRecord): boolean => r.fileId === id);
+    this.records = cachedMediaRecords();
+    if (oldIndex < 0 || oldIndex >= this.cachedLoaded) {
+      this.cachedLoaded = Math.min(this.records.length, this.cachedLoaded + 1);
+    }
+    const retained: Set<number> = new Set<number>(this.records.map((r: CacheRecord): number => r.fileId));
+    for (const item of this.cached) {
+      if (!retained.has(item.fileId) && this.findManager(item.fileId) === undefined) {
+        this.fileRequests.delete(item.fileId);
+        this.unreadableFileIds.delete(item.fileId);
+        this.emptyCachedIds.delete(item.fileId);
+        this.backgroundIds.delete(item.fileId);
+      }
+    }
+    if (record.background) { this.backgroundIds.add(id); }
+    const previous: DownloadCenterItem | undefined = this.cached.find((m: DownloadCenterItem): boolean => m.fileId === id);
+    this.cached = [this.cachedItem(record, previous), ...this.cached.filter((m: DownloadCenterItem): boolean =>
+      m.fileId !== id && retained.has(m.fileId))];
+    this.notifyNow();
+    this.refreshFiles([id]);
+    this.scheduleCacheStatsRefresh();
   }
 
   private cachedItem(r: CacheRecord, prev: DownloadCenterItem | undefined): DownloadCenterItem {
@@ -685,58 +844,11 @@ export class DownloadCenterStore {
       : withFileState(it, prev.path, prev.size > 0 ? prev.size : it.size, prev.downloaded, prev.state);
   }
 
-  private async loadDiskPage(reset: boolean): Promise<void> {
-    try {
-      if (reset || !this.diskScanned) {
-        const files: TdCacheFile[] = await scanTdCacheFiles(getTdFilesDirectory(), MIN_PHOTO_BYTES, DISK_SCAN_CAP);
-        if (this.disposed) {
-          return;
-        }
-        this.diskFiles = files;
-        this.diskScanned = true;
-        this.diskLoaded = 0;
-        this.disk = [];
-        logI(`[DC] disk scanned ${files.length}`);
-      }
-      const from: number = this.diskLoaded;
-      this.diskLoaded = Math.min(this.diskFiles.length, from + PAGE_SIZE);
-      this.disk = this.disk.concat(this.diskFiles.slice(from, this.diskLoaded)
-        .map((f: TdCacheFile): DownloadCenterItem => this.diskItem(f)));
-      this.notifyNow();
-    } catch (e) {
-      this.diskScanned = true;
-      logE(`DownloadCenterStore.loadDiskPage failed: ${JSON.stringify(e)}`);
-    }
-  }
-
-  private diskItem(f: TdCacheFile): DownloadCenterItem {
-    return {
-      fileId: 0, path: f.path, name: f.name, kind: refineKindByName(kindOfDiskDir(f.dir), f.name), size: f.size,
-      downloaded: f.size, state: DC_STATE_COMPLETE, source: DC_SOURCE_DISK, mtime: f.mtimeSec * 1000, preview: '',
-      chatId: 0, messageId: 0, mimeType: '', session: '', savedLocal: false, speed: 0
-    };
-  }
-
-  private removeDiskPath(path: string): void {
-    const index: number = this.diskFiles.findIndex((f: TdCacheFile): boolean => f.path === path);
-    if (index >= 0) {
-      this.diskFiles = this.diskFiles.filter((_f: TdCacheFile, i: number): boolean => i !== index);
-      if (index < this.diskLoaded) {
-        this.diskLoaded--;
-      }
-    }
-    this.disk = this.disk.filter((m: DownloadCenterItem): boolean => m.path !== path);
-  }
-
   // 存储卡片的两个数：缓存总占用（getStorageStatistics 可能要几秒）和设备可用空间，各跑各的，回来再刷。
   private loadStats(): void {
-    getDetailedStorageUsage(0).then((usage: DetailedStorageUsage): void => {
-      this.totalCacheBytes = usage.size;
-      this.notifyNow();
-    }).catch((e: Object): void => {
-      logE(`DownloadCenterStore.loadStats failed: ${JSON.stringify(e)}`);
-    });
+    this.scheduleCacheStatsRefresh(0);
     storageStatistics.getFreeSize().then((free: number): void => {
+      if (this.disposed) { return; }
       this.freeBytes = free;
       this.notifyNow();
     }).catch((e: Object): void => {
@@ -744,18 +856,63 @@ export class DownloadCenterStore {
     });
   }
 
-  // 分批向 getFile 要当前状态。查不到的 fileId（文件记录已失效）也算作陈旧。
-  private async refreshFiles(ids: number[], onStale: (id: number) => void): Promise<void> {
-    for (let i = 0; i < ids.length && !this.disposed; i += GETFILE_BATCH) {
+  // Several files can finish or be deleted together. Keep at most one TDLib scan in flight.
+  private scheduleCacheStatsRefresh(delayMs: number = NOTIFY_THROTTLE_MS): void {
+    if (this.disposed || this.ownerClient !== getTdClient()) { return; }
+    this.cacheStatsRevision++;
+    if (this.cacheRemovalBatches > 0 || this.cacheStatsReading || this.cacheStatsTimer !== -1) { return; }
+    this.cacheStatsTimer = setTimeout((): void => {
+      this.cacheStatsTimer = -1;
+      if (this.cacheRemovalBatches === 0) { this.readCacheStats(); }
+    }, delayMs);
+  }
+
+  private async readCacheStats(): Promise<void> {
+    const revision: number = this.cacheStatsRevision;
+    this.cacheStatsReading = true;
+    try {
+      const usage: DetailedStorageUsage = await getDetailedStorageUsage(0);
+      if (!this.disposed && revision === this.cacheStatsRevision) {
+        this.totalCacheBytes = usage.size;
+        this.notifyNow();
+      }
+    } catch (e) {
+      logE(`DownloadCenterStore.readCacheStats failed: ${JSON.stringify(e)}`);
+    } finally {
+      this.cacheStatsReading = false;
+      if (revision !== this.cacheStatsRevision) { this.scheduleCacheStatsRefresh(); }
+    }
+  }
+
+  // A failed probe says nothing about the file's presence on disk. Keep its provenance
+  // and retry it explicitly. A new updateFile or probe supersedes older replies.
+  private async refreshFiles(ids: number[]): Promise<void> {
+    const client: TdClient = getTdClient();
+    for (let i = 0; i < ids.length && !this.disposed && client === getTdClient(); i += GETFILE_BATCH) {
       const batch: number[] = ids.slice(i, i + GETFILE_BATCH);
-      await Promise.all(batch.map((id: number): Promise<void> => {
+      await Promise.all(batch.map(async (id: number): Promise<void> => {
+        if (this.findManager(id) === undefined && !this.cached.some((item: DownloadCenterItem): boolean =>
+          item.fileId === id)) { return; }
+        const seq: number = ++this.fileRequestSeq;
+        this.fileRequests.set(id, seq);
         const req: TdRequest = { '@type': 'getFile' };
         req['file_id'] = id;
-        return getTdClient().send(req).then((f: TdObject): void => {
-          if (this.applyFile(f)) {
-            onStale(id);
+        try {
+          const f: TdObject = await client.send(req);
+          if (this.fileRequests.get(id) !== seq || client !== getTdClient()) { return; }
+          this.applyFile(f);
+        } catch (error) {
+          if (this.fileRequests.get(id) !== seq || client !== getTdClient()) { return; }
+          const tdError: TdError = error as TdError;
+          if (tdError.code === 400 && /FILE_ID_INVALID|Invalid file identifier|Unknown file ID/i.test(tdError.message)) {
+            this.unreadableFileIds.delete(id);
+            this.emptyCachedIds.add(id);
+          } else {
+            this.unreadableFileIds.add(id);
           }
-        }).catch((_e: Object): void => { onStale(id); });
+        } finally {
+          if (this.fileRequests.get(id) === seq) { this.fileRequests.delete(id); }
+        }
       }));
       this.scheduleNotify();
     }
@@ -765,10 +922,12 @@ export class DownloadCenterStore {
     if (this.unsubFile !== null) {
       return;
     }
-    this.unsubFile = getTdClient().onUpdate('updateFile', (u: TdObject): void => {
+    const client: TdClient = getTdClient();
+    this.unsubFile = client.onUpdate('updateFile', (u: TdObject): void => {
+      if (this.disposed || client !== getTdClient()) { return; }
       const f = u['file'] as TdObject | undefined;
       if (f !== undefined && this.tracks(f)) {
-        this.applyFile(f);
+        this.applyFile(f, true);
         this.scheduleNotify();
       }
     });
@@ -781,19 +940,23 @@ export class DownloadCenterStore {
       this.cached.some((m: DownloadCenterItem): boolean => m.fileId === id));
   }
 
-  // 把一份 TDLib file 状态写进对应条目。返回 true = 这是一条缓存记录，而它一个字节都没有、也没在下载。
-  private applyFile(file: TdObject): boolean {
+  // 零字节且未在后台缓存的普通观看记录暂不入列，保留来源，后续文件进度可以让它重新出现。
+  private applyFile(file: TdObject, fromUpdate: boolean = false): void {
     const id: number = (file['id'] as number | undefined) ?? 0;
     if (id === 0) {
-      return false;
+      return;
     }
-    const inManager: boolean = this.findManager(id) !== undefined;
-    const inCache: boolean = this.cached.some((m: DownloadCenterItem): boolean => m.fileId === id);
-    if (!inManager && !inCache) {
-      return false;
+    const manager = this.findManager(id);
+    const cached = this.cached.find((m: DownloadCenterItem): boolean => m.fileId === id);
+    const previous = manager ?? cached;
+    if (previous === undefined) {
+      return;
     }
+    this.fileRequests.delete(id);
+    this.unreadableFileIds.delete(id);
     const local = file['local'] as TdObject | undefined;
     const done: boolean = local !== undefined && ((local['is_downloading_completed'] as boolean | undefined) ?? false);
+    if (fromUpdate && done !== (previous.state === DC_STATE_COMPLETE)) { this.scheduleCacheStatsRefresh(); }
     const active: boolean = local !== undefined && ((local['is_downloading_active'] as boolean | undefined) ?? false);
     const size: number = Math.max((file['size'] as number | undefined) ?? 0, (file['expected_size'] as number | undefined) ?? 0);
     const got: number = local !== undefined
@@ -804,21 +967,22 @@ export class DownloadCenterStore {
     if (active) {
       this.failedIds.delete(id);
     }
-    if (inManager) {
+    if (manager !== undefined) {
       const paused: boolean = this.pausedIds.has(id);
       const update = (m: DownloadCenterItem): DownloadCenterItem => m.fileId !== id ? m
         : withFileState(m, path, size, done ? size : got, managerState(done, active, paused));
       this.managerActive = this.managerActive.map(update);
       this.managerDone = this.managerDone.map(update);
     }
-    let staleCache: boolean = false;
-    if (inCache) {
+    if (cached !== undefined) {
+      if (done && this.backgroundIds.delete(id)) { markCachedMediaComplete(id); }
       this.cached = this.cached.map((m: DownloadCenterItem): DownloadCenterItem => m.fileId !== id ? m
         : withFileState(m, path, size > 0 ? size : m.size, done ? size : got,
           done ? DC_STATE_COMPLETE : (active ? DC_STATE_DOWNLOADING : DC_STATE_PARTIAL)));
-      staleCache = !done && !active && got <= 0 && !isBackgroundCaching(id);
+      const empty: boolean = !done && !active && got <= 0 && !this.failedIds.has(id) && !isBackgroundCaching(id) &&
+        !(this.backgroundIds.has(id) && cacheRecordFor(id)?.paused === true);
+      if (empty) { this.emptyCachedIds.add(id); } else { this.emptyCachedIds.delete(id); }
     }
-    return staleCache;
   }
 
   private trackSpeed(id: number, bytes: number, active: boolean): void {
@@ -845,11 +1009,16 @@ export class DownloadCenterStore {
     this.samples.delete(id);
   }
 
-  private setManagerState(fileId: number, state: string): void {
+  private syncManagerPause(client: TdClient, fileId: number, requested: boolean): void {
+    if (client !== getTdClient() || this.disposed) { return; }
+    const item = this.findManager(fileId);
+    if (item === undefined || item.state === DC_STATE_COMPLETE) { return; }
+    const paused = manualDownloadNotifications.paused(client, fileId) ?? requested;
+    if (paused) { this.pausedIds.add(fileId); } else { this.pausedIds.delete(fileId); }
+    const state = managerState(false, item.state === DC_STATE_DOWNLOADING, paused);
     const update = (m: DownloadCenterItem): DownloadCenterItem => m.fileId !== fileId ? m
       : withFileState(m, m.path, m.size, m.downloaded, state);
     this.managerActive = this.managerActive.map(update);
-    this.managerDone = this.managerDone.map(update);
   }
 
   private setCachedState(fileId: number, state: string): void {
@@ -864,14 +1033,43 @@ export class DownloadCenterStore {
     };
   }
 
-  private async deleteTdFile(fileId: number): Promise<void> {
-    const req: TdRequest = { '@type': 'deleteFile' };
-    req['file_id'] = fileId;
-    await getTdClient().send(req);
+  private async removeFile(item: DownloadCenterItem, cancelTransfer: boolean): Promise<void> {
+    const client = getTdClient();
+    const id = item.fileId;
+    const seq = ++this.removalSeq;
+    this.pendingRemovals.set(id, seq);
+    const removeManual = manualDownloadNotifications.afterFileRemoval(client, id);
+    const removeSave = downloadSaveService.afterFileRemoval(client, id);
+    const removeBackground = afterBackgroundCacheRemoval(id);
+    try {
+      if (item.source === DC_SOURCE_MANAGER || this.findManager(id) !== undefined ||
+        manualDownloadNotifications.paused(client, id) !== undefined) {
+        await removeDownload(client, id, true);
+      } else {
+        if (cancelTransfer) { await stopBackgroundCache(id, false); }
+        const req: TdRequest = { '@type': 'deleteFile' };
+        req['file_id'] = id;
+        await client.send(req);
+      }
+      if (client !== getTdClient()) { return; }
+      removeManual();
+      removeSave();
+      removeBackground();
+      if (this.pendingRemovals.get(id) === seq && !isBackgroundCaching(id) &&
+        manualDownloadNotifications.paused(client, id) === undefined) {
+        this.managerUpdateSeq++;
+        this.dropFile(id);
+      }
+    } finally {
+      if (this.pendingRemovals.get(id) === seq) { this.pendingRemovals.delete(id); }
+    }
   }
 
   private dropFile(fileId: number): void {
     forgetCachedMedia(fileId);
+    this.fileRequests.delete(fileId);
+    this.unreadableFileIds.delete(fileId);
+    this.emptyCachedIds.delete(fileId);
     this.failedIds.delete(fileId);
     this.pausedIds.delete(fileId);
     this.backgroundIds.delete(fileId);

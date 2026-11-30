@@ -1,5 +1,5 @@
 import { DcRow, dcRowId, dcRowLayout } from './downloadCenterRows';
-import { downloadCenterItemId } from './downloadCenterModel';
+import { displayNameOf, downloadCenterItemId } from './downloadCenterModel';
 
 // 下载中心一行的可观察模型（2026-09-15 第四版：行组件复用）。
 // 每个页签按行身份各留一份，刷新时原地改字段：进度、速度、勾选这些变化经 @Trace 只刷用到它的节点，不整行重建。
@@ -88,8 +88,9 @@ export class DcRowVM {
     if (this.path !== it.path) {
       this.path = it.path;
     }
-    if (this.name !== it.name) {
-      this.name = it.name;
+    const name = displayNameOf(it.name, it.source);
+    if (this.name !== name) {
+      this.name = name;
     }
     if (this.kind !== it.kind) {
       this.kind = it.kind;

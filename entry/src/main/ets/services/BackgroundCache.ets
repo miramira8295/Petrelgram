@@ -3,7 +3,7 @@ import { getTdClient } from '../tdkit/Globals';
 import { TdObject, TdRequest } from '../tdkit/TdTypes';
 import { CacheRecord } from '../util/cacheRegistryModel';
 import {
-  cachedMediaRecords, cacheRecordFor, currentCacheSlot, ensureCacheRegistry, isBackgroundCaching, noteCachedMedia,
+  cachedMediaRecords, cacheRecordFor, currentCacheSlot, ensureCacheRegistry, isBackgroundCaching, markCachedMediaComplete, noteCachedMedia,
   setBackgroundCaching, setCacheAllowCellular, setCachePaused
 } from '../store/CacheRegistry';
 import { KEY_BG_CACHE_WIFI_ONLY, KEY_CURRENT_NETWORK_TYPE } from '../store/AppSettings';
@@ -11,7 +11,7 @@ import { subscribeNetworkType } from './NetworkStateService';
 import { acquireTransferKeepAlive, releaseTransferKeepAlive } from './DownloadSaveNotification';
 import { backgroundCacheNotifier } from './BackgroundCacheNotifier';
 import { publishProgress } from '../util/mediaProgressChannel';
-import { displayNameOf, progressPercent } from '../util/downloadCenterModel';
+import { progressPercent } from '../util/downloadCenterModel';
 import { dcKindLabel } from '../util/downloadCenterLabels';
 import {
   BG_WAIT_NONE, BG_WAIT_WIFI, cacheWaitReason, MAX_IDLE_REARMS, messageHasFile, resumableCacheRecords
@@ -56,8 +56,10 @@ interface CacheTask {
   size: number;
   waiting: string;
   armed: boolean;
+  clearTerminal?: () => void;
 }
 
+let session: number = 0;
 let unsubFile: (() => void) | null = null;
 let unsubNetwork: (() => void) | null = null;
 const resumedSlots: Set<string> = new Set<string>();
@@ -79,13 +81,37 @@ export function backgroundCacheWaitReason(fileId: number): string {
   return task !== undefined ? task.waiting : BG_WAIT_NONE;
 }
 
-export async function startBackgroundCache(context: common.UIAbilityContext, rec: CacheRecord): Promise<void> {
-  logI(`[DC] background cache start file=${rec.fileId}`);
+// A viewed file or an explicit cache action may complete registry initialization after an account switch.
+export async function registerMediaCache(context: common.UIAbilityContext, rec: CacheRecord,
+  alreadyComplete: boolean = false): Promise<void> {
+  const slot: string = currentCacheSlot();
+  const client = getTdClient();
+  const startedIn = session;
   await ensureCacheRegistry(context);
+  if (startedIn !== session || slot !== currentCacheSlot() || client !== getTdClient()) {
+    throw new Error('Cache account changed');
+  }
+  if (alreadyComplete) { markCachedMediaComplete(rec.fileId); }
   noteCachedMedia(rec);
+  const running = tasks.get(rec.fileId);
+  const name = rec.name.trim();
+  if (running !== undefined && name !== '' && running.title !== name) {
+    running.title = name;
+    reportTask(rec.fileId);
+  }
+  if (!rec.background) { return; }
+  logI(`[DC] background cache start file=${rec.fileId}`);
   setCachePaused(rec.fileId, false);
   setBackgroundCaching(rec.fileId, true);
-  backgroundCacheNotifier.bind(context, (): void => { pauseAllBackgroundCaches(); });
+  backgroundCacheNotifier.bind(context, pauseAllBackgroundCaches, (ids: number[]): void => {
+    if (slot !== currentCacheSlot() || client !== getTdClient()) { return; }
+    for (const id of ids) {
+      const record = cacheRecordFor(id);
+      if (record?.background && record.paused === true) {
+        registerMediaCache(context, record).catch((error: Error): void => { logW(`Resume cache ${id}: ${error.message}`); });
+      }
+    }
+  });
   ensureTask(context, rec);
   watchFiles();
   watchNetwork();
@@ -99,7 +125,7 @@ export async function allowCellularForBackgroundCache(context: common.UIAbilityC
   if (tasks.has(rec.fileId)) {
     await applyGate(rec.fileId);
   } else {
-    await startBackgroundCache(context, rec);
+    await registerMediaCache(context, rec);
   }
 }
 
@@ -123,8 +149,31 @@ export async function stopBackgroundCache(fileId: number, paused: boolean = true
   if (paused) {
     setCachePaused(fileId, true);
   }
-  endBackgroundCache(fileId, true);
+  endBackgroundCache(fileId, true, paused);
   await cancelDownload(fileId);
+}
+
+// Bind deletion to the captured transfer, including a completion notice created while the delete was in flight.
+export function afterBackgroundCacheRemoval(fileId: number): () => void {
+  const task = tasks.get(fileId);
+  const slot = currentCacheSlot();
+  const removeNotice = backgroundCacheNotifier.afterFileRemoval(fileId);
+  return (): void => {
+    if (currentCacheSlot() !== slot) { return; }
+    removeNotice();
+    task?.clearTerminal?.();
+    if (task !== undefined && tasks.get(fileId) === task) {
+      endBackgroundCache(fileId, true);
+      cancelDownload(fileId).catch((e: Error): void => { logW(`Remove background cache ${fileId}: ${e.message}`); });
+    }
+  };
+}
+
+export function resetBackgroundCacheSession(): void {
+  session++;
+  for (const id of Array.from(tasks.keys())) { endBackgroundCache(id, true); }
+  resumedSlots.clear();
+  backgroundCacheNotifier.reset();
 }
 
 // 登录就绪后调（pages/Index，切账号之后也会再来）：其它账号的任务作废；当前账号每个进程续一次。
@@ -161,15 +210,22 @@ function dropTasksOfOtherAccounts(slot: string): void {
 }
 
 async function resumeBackgroundCaches(context: common.UIAbilityContext): Promise<void> {
+  const startedIn = session;
+  const client = getTdClient();
   await ensureCacheRegistry(context);
+  if (session !== startedIn || client !== getTdClient()) { return; }
   const candidates: CacheRecord[] = resumableCacheRecords(cachedMediaRecords());
   let resumed: number = 0;
   for (const rec of candidates) {
+    if (session !== startedIn || client !== getTdClient()) { return; }
     if (isBackgroundCaching(rec.fileId) || !(await stillPending(rec))) {
       continue;
     }
+    if (session !== startedIn || client !== getTdClient()) { return; }
     try {
-      await startBackgroundCache(context, rec);
+      const current: CacheRecord | undefined = cacheRecordFor(rec.fileId);
+      if (current === undefined || !current.background || current.paused || isBackgroundCaching(rec.fileId)) { continue; }
+      await registerMediaCache(context, current);
       resumed++;
     } catch (e) {
       logW(`BackgroundCache resume(${rec.fileId}) failed: ${JSON.stringify(e)}`);
@@ -181,18 +237,24 @@ async function resumeBackgroundCaches(context: common.UIAbilityContext): Promise
 // 来源消息里还是这个文件，而且还没下完。
 async function stillPending(rec: CacheRecord): Promise<boolean> {
   try {
+    const client = getTdClient();
     const msgReq: TdRequest = { '@type': 'getMessage' };
     msgReq['chat_id'] = rec.chatId;
     msgReq['message_id'] = rec.messageId;
-    const msg: TdObject = await getTdClient().send(msgReq);
+    const msg: TdObject = await client.send(msgReq);
     if (!messageHasFile(msg['content'] as Object | undefined, rec.fileId)) {
       return false;
     }
     const fileReq: TdRequest = { '@type': 'getFile' };
     fileReq['file_id'] = rec.fileId;
-    const file: TdObject = await getTdClient().send(fileReq);
+    const file: TdObject = await client.send(fileReq);
     const local = file['local'] as TdObject | undefined;
-    return !(local !== undefined && ((local['is_downloading_completed'] as boolean | undefined) ?? false));
+    if (client !== getTdClient() || isBackgroundCaching(rec.fileId)) { return false; }
+    if (local !== undefined && local['is_downloading_completed'] === true) {
+      markCachedMediaComplete(rec.fileId);
+      return false;
+    }
+    return true;
   } catch (e) {
     return false;
   }
@@ -202,7 +264,7 @@ function ensureTask(context: common.UIAbilityContext, rec: CacheRecord): void {
   if (tasks.has(rec.fileId)) {
     return;
   }
-  const title: string = displayNameOf(rec.name) !== '' ? rec.name : dcKindLabel(rec.kind);
+  const title = rec.name.trim() || cacheRecordFor(rec.fileId)?.name.trim() || dcKindLabel(rec.kind);
   tasks.set(rec.fileId, {
     slot: currentCacheSlot(), title: title, chatId: rec.chatId, messageId: rec.messageId,
     keepAliveToken: acquireTransferKeepAlive(context), rearmTimer: -1, idleRearms: 0, lastBytes: -1,
@@ -238,7 +300,7 @@ async function applyGate(fileId: number): Promise<void> {
     try {
       await armDownload(fileId);
     } catch (e) {
-      endBackgroundCache(fileId, false);
+      if (tasks.get(fileId) === task) { endBackgroundCache(fileId, false); }
       throw e as Error;
     }
   }
@@ -253,7 +315,7 @@ function regateAll(): void {
 }
 
 // 结束一条后台缓存。stopped = 用户叫停（通知栏里去掉它）；否则是失败（发一行「后台缓存失败」）。
-function endBackgroundCache(fileId: number, stopped: boolean): void {
+function endBackgroundCache(fileId: number, stopped: boolean, paused: boolean = false): void {
   setBackgroundCaching(fileId, false);
   lastArmedAt.delete(fileId);
   const task: CacheTask | undefined = tasks.get(fileId);
@@ -261,10 +323,13 @@ function endBackgroundCache(fileId: number, stopped: boolean): void {
     tasks.delete(fileId);
     clearRearm(task);
     releaseTransferKeepAlive(task.keepAliveToken);
-    if (stopped) {
+    if (paused) {
+      backgroundCacheNotifier.paused(fileId);
+    } else if (stopped) {
       backgroundCacheNotifier.remove(fileId);
     } else {
       backgroundCacheNotifier.failed(fileId, task.title);
+      task.clearTerminal = backgroundCacheNotifier.afterFileRemoval(fileId);
     }
   }
   stopWatchingIfIdle();
@@ -272,6 +337,8 @@ function endBackgroundCache(fileId: number, stopped: boolean): void {
 }
 
 function armDownload(fileId: number): Promise<void> {
+  const client = getTdClient();
+  const task: CacheTask | undefined = tasks.get(fileId);
   lastArmedAt.set(fileId, Date.now());
   const req: TdRequest = { '@type': 'downloadFile' };
   req['file_id'] = fileId;
@@ -279,7 +346,9 @@ function armDownload(fileId: number): Promise<void> {
   req['offset'] = 0;
   req['limit'] = 0;
   req['synchronous'] = false;
-  return getTdClient().send(req).then((f: TdObject): void => { onFile(f); });
+  return client.send(req).then((f: TdObject): void => {
+    if (client === getTdClient() && task !== undefined && tasks.get(fileId) === task) { onFile(f); }
+  });
 }
 
 function cancelDownload(fileId: number): Promise<void> {
@@ -293,7 +362,9 @@ function watchFiles(): void {
   if (unsubFile !== null) {
     return;
   }
-  unsubFile = getTdClient().onUpdate('updateFile', (u: TdObject): void => {
+  const client = getTdClient();
+  unsubFile = client.onUpdate('updateFile', (u: TdObject): void => {
+    if (client !== getTdClient()) { return; }
     const f = u['file'] as TdObject | undefined;
     if (f !== undefined) {
       onFile(f);
@@ -327,12 +398,14 @@ function onFile(file: TdObject): void {
     task.size = size;
   }
   if (done) {
+    markCachedMediaComplete(id);
     setBackgroundCaching(id, false);
     lastArmedAt.delete(id);
     tasks.delete(id);
     clearRearm(task);
     releaseTransferKeepAlive(task.keepAliveToken);
     backgroundCacheNotifier.completed(id, task.title, task.chatId, task.messageId);
+    task.clearTerminal = backgroundCacheNotifier.afterFileRemoval(id);
     stopWatchingIfIdle();
     notifyListeners();
     return;

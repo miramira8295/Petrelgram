@@ -2,7 +2,7 @@ import { showToast } from '../../util/toast';
 import { router, promptAction } from '@kit.ArkUI';
 import {
   DetailedStorageUsage, StorageCategory, ChatStorageUsage, formatBytes,
-  getDetailedStorageUsage, clearCacheSelection
+  getDetailedStorageUsage, clearCacheSelection, canClearStorageCategory
 } from '../../store/StorageApi';
 import { getChatStore } from '../../tdkit/Globals';
 import { ChatEntry } from '../../store/ChatEntry';
@@ -163,7 +163,7 @@ struct StorageUsagePage {
   }
 
   private confirmClear(key: string, title: string, message: string,
-    category: string, chatId: number): void {
+    category: StorageCategory | null, chatId: number): void {
     if (this.actionKey !== '') { return; }
     this.getUIContext().getPromptAction().showDialog({
       title, message,
@@ -254,7 +254,9 @@ struct StorageUsagePage {
           LoadingProgress().width(17).height(17).color(COLOR_PRIMARY).margin({ right: 10 });
         }
         Text(formatBytes(item.size)).fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
-        Text($r('app.string.clear')).fontSize(13).fontColor(COLOR_PRIMARY).margin({ left: 12 });
+        if (canClearStorageCategory(item)) {
+          Text($r('app.string.clear')).fontSize(13).fontColor(COLOR_PRIMARY).margin({ left: 12 });
+        }
       }.width('100%');
       Stack({ alignContent: Alignment.Start }) {
         Row().width('100%').height(5).borderRadius(3).backgroundColor($r('app.color.surface_alt'));
@@ -264,10 +266,10 @@ struct StorageUsagePage {
       Text(plural('storage_file_count', item.count, item.count)).fontSize(11).fontColor(COLOR_TEXT_SECONDARY).width('100%');
     }
     .width('100%').padding({ left: 14, right: 14, top: 11, bottom: 11 })
-    .enabled(this.actionKey === '')
+    .enabled(this.actionKey === '' && canClearStorageCategory(item))
     .stateStyles({ normal: this.rowNormalStyle, pressed: this.rowPressedStyle })
     .onClick((): void => this.confirmClear(`category_${item.key}`, str('storage_clear_category', item.label),
-      str('storage_clear_category_confirm', formatBytes(item.size), item.label), item.key, 0));
+      str('storage_clear_category_confirm', formatBytes(item.size), item.label), item, 0));
   }
 
   @Builder
@@ -279,7 +281,8 @@ struct StorageUsagePage {
         ForEach(this.usage.categories, (item: StorageCategory, index: number) => {
           if (index > 0) { Divider().strokeWidth(0.5).color(COLOR_DIVIDER).margin({ left: 14 }); }
           this.categoryRow(item);
-        }, (item: StorageCategory): string => item.key);
+        }, (item: StorageCategory): string =>
+          `${item.key}_${item.size}_${item.count}_${item.fileTypes.join(',')}_${item.label}`);
       }
     }.width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS).clip(true);
   }
@@ -309,7 +312,7 @@ struct StorageUsagePage {
         .onClick((): void => {
           if (item.chatId !== 0) {
             this.confirmClear(`chat_${item.chatId}`, str('storage_clear_chat', item.title),
-              str('storage_clear_chat_confirm', formatBytes(item.size)), '', item.chatId);
+              str('storage_clear_chat_confirm', formatBytes(item.size)), null, item.chatId);
           }
         });
       }, (item: StorageChatItem, index: number): string =>

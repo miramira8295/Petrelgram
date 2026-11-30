@@ -139,18 +139,34 @@ export function parseDownloadCounts(raw: TdObject | undefined): DownloadCounts {
   };
 }
 
-// TDLib 把文件名放在具体的媒体子对象里，没有统一字段，只能逐类兜底。
-export function downloadFileName(message: TdObject | undefined): string {
-  const content = message !== undefined ? (message['content'] as TdObject | undefined) : undefined;
-  if (content === undefined) {
-    return '';
+const NAMED_MEDIA: string[] = ['document', 'video', 'audio', 'animation'];
+
+function mediaName(node: TdObject, fileId: number = 0): string {
+  for (const key of NAMED_MEDIA) {
+    const media = node[key] as TdObject | undefined;
+    const name = (media?.['file_name'] as string | undefined) ?? '';
+    const file = media?.[key] as TdObject | undefined;
+    if (name !== '' && (fileId === 0 || file?.['id'] === fileId)) { return name; }
   }
-  const keys: string[] = ['document', 'video', 'audio', 'animation'];
-  for (const key of keys) {
-    const media = content[key] as TdObject | undefined;
-    const name = media !== undefined ? ((media['file_name'] as string | undefined) ?? '') : '';
-    if (name !== '') {
-      return name;
+  return '';
+}
+
+export function downloadFileName(message: TdObject | undefined, fileId: number = 0): string {
+  const content = message?.['content'] as TdObject | undefined;
+  if (content === undefined) { return ''; }
+  if (content['@type'] !== 'messageRichMessage') { return mediaName(content); }
+  if (fileId <= 0) { return ''; }
+  // Each attachment in a rich message shares the same source message.
+  const rich = content['message'] as TdObject | undefined;
+  const pending = ((rich?.['blocks'] as TdObject[] | undefined) ?? []).slice();
+  for (let block = pending.pop(); block !== undefined; block = pending.pop()) {
+    const name = mediaName(block, fileId);
+    if (name !== '') { return name; }
+    const cover = block['cover'] as TdObject | undefined;
+    if (cover) { pending.push(cover); }
+    const children = (block['blocks'] ?? block['items'] ?? block['page_blocks']) as TdObject[] | undefined;
+    if (children !== undefined) {
+      for (const child of children) { pending.push(child); }
     }
   }
   return '';
@@ -159,10 +175,11 @@ export function downloadFileName(message: TdObject | undefined): string {
 export function parseDownloadEntry(raw: TdObject): DownloadEntry {
   const message = raw['message'] as TdObject | undefined;
   const content = message !== undefined ? (message['content'] as TdObject | undefined) : undefined;
+  const fileId = (raw['file_id'] as number | undefined) ?? 0;
   return {
-    fileName: downloadFileName(message),
+    fileName: downloadFileName(message, fileId),
     contentType: content !== undefined ? ((content['@type'] as string | undefined) ?? '') : '',
-    fileId: (raw['file_id'] as number | undefined) ?? 0,
+    fileId: fileId,
     chatId: message !== undefined ? ((message['chat_id'] as number | undefined) ?? 0) : 0,
     messageId: message !== undefined ? ((message['id'] as number | undefined) ?? 0) : 0,
     preview: message !== undefined ? formatPreview(message) : '',

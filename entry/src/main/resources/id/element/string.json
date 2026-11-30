@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "Video saja"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "Daftar ini menampilkan unduhan yang sumbernya diketahui. Total cache juga mencakup file seperti foto profil dan stiker."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "Ketuk untuk membuka, lalu pilih “%1$s”"
     }
   ]
 }

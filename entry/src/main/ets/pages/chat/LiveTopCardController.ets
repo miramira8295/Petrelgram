@@ -53,10 +53,9 @@ import { KEY_POWER_PARTICLES, powerFeatureEnabled } from '../../store/AppSetting
 import { AlbumGroup, groupIndexOf } from '../../util/collapseAlbums';
 import {
   PINNED_EMPTY, PINNED_IGNORE, PINNED_JUMP, PINNED_LATEST, PINNED_RETRY,
-  PinnedTap, pinnedTapAction
+  pinnedTapAction
 } from '../../util/pinnedJump';
 import { groupCallGone, groupCallIsLive } from '../../util/liveCallState';
-import { pinnedShownIndex } from '../../util/pinnedSegments';
 import { PinnedEntry } from '../../util/pinnedEntry';
 import { TOP_CARD_ACTION_GUARD_MS } from '../../util/chatPageTuning';
 import { plural, str } from '../../util/strings';
@@ -91,11 +90,9 @@ export interface LiveTopCardHost {
   prepareUserJump: () => void;
   // 回到最新消息。
   scrollToLatest: () => void;
-  // 目标已在已加载列表里，直接滚过去（页面侧是 scroller.scrollToIndex(index,
-  // false, ScrollAlign.START)）。
-  scrollToIndex: (index: number) => void;
-  // 落点高亮闪烁两下。
-  flashAtIndex: (index: number) => void;
+  // 行号用于首次居中，消息 ID 用于相册成员高亮和后续校位。
+  scrollToIndex: (index: number, messageId: number) => void;
+  flashAtIndex: (index: number, messageId: number) => void;
   // 目标不在当前窗口内，要先去取。**所有权裁决（B5）**：pendingJumpId 是整个
   // 跳转系统的共享字段（landPendingJump / openStoreForRoute /
   // resetOrPreserveScrollSession 都读写它），留在页面。页面侧在这里做
@@ -127,6 +124,7 @@ export class LiveTopCardController {
   @Trace pinnedCount: number = 0;
   @Trace pinnedLoadState: string = 'loading'; // loading | ready | error
   @Trace pinnedJumpBusy: boolean = false;
+  @Trace pinnedReturnsToLatest: boolean = false;
   // B5 更正：搬进来之前这条注释写的是「@Local: the segment indicator renders
   // from this — a plain field wouldn't trigger a re-render when
   // scrolling/tapping moves the shown pinned index.」。装饰器换成 @Trace，理由
@@ -187,6 +185,10 @@ export class LiveTopCardController {
   private liveGroupResolveSeq: number = 0;
   private liveGroupRequestId: number = 0;
   private topCardActionTimer: number = -1;
+  private pinnedEntries: PinnedEntry[] = [];
+  // null 随手动阅读位置选择；0 表示刚回到最新；正数是上次成功定位的置顶。
+  private lastPinnedJumpId: number | null = null;
+  private pendingPinnedJumpId: number = 0;
   private unsubMusicTrack: (() => void) | null = null;
   private unsubMusicVoice: (() => void) | null = null;
   // 上一次回调里"音乐条该亮着"的判定。只用来取边沿（见 applyMusicVoiceState），
@@ -306,11 +308,7 @@ export class LiveTopCardController {
     this.liveGroupRequestId = 0;
     this.liveDialogOpening = false;
     this.liveNavigationBusy = false;
-    this.pinnedJumpBusy = false;
-    if (this.topCardActionTimer !== -1) {
-      clearTimeout(this.topCardActionTimer);
-      this.topCardActionTimer = -1;
-    }
+    this.clearPinnedCycle();
     if (this.livePulseTimer !== -1) { clearInterval(this.livePulseTimer); this.livePulseTimer = -1; }
     if (this.liveStateRefreshTimer !== -1) {
       clearInterval(this.liveStateRefreshTimer);
@@ -328,11 +326,8 @@ export class LiveTopCardController {
     this.pinnedVisibility = pinnedVisibilityFor(this.host.chatId());
     this.liveChatResolveSeq++;
     this.liveGroupResolveSeq++;
-    this.pinnedPreview = '';
-    this.pinnedCount = 0;
-    this.pinnedCycle = 0;
+    this.clearPinnedCycle();
     this.pinnedLoadState = this.host.threadRootId() > 0 ? 'ready' : 'loading';
-    this.pinnedJumpBusy = false;
     this.liveGroupCallId = 0;
     this.liveCallIsActive = false;
     this.liveCallIsRtmp = false;
@@ -408,18 +403,45 @@ export class LiveTopCardController {
 
   // ——— 置顶条：订阅入口 ———
 
-  // 搬之前是 registerHeaderDerivedSubscriptions 里 store.subscribePinned 的回调体。
-  // 三个值由页面在回调里从**那个具体的 MessageStore 实例**（订阅时的形参 store，
-  // 不是 this.store）现取后传进来——控制器不去猜数据源是谁。
-  applyPinned(preview: string, count: number, loadState: string): void {
-    this.pinnedPreview = preview;
-    this.pinnedCount = count;
+  private clearPinnedCycle(): void {
+    this.finishPinnedJump();
+    this.lastPinnedJumpId = null;
+    this.pinnedEntries = [];
+    this.pinnedCount = 0;
+    this.showPin(0);
+  }
+
+  private showPin(index: number): void {
+    if (this.pinnedCycle !== index) { this.pinnedCycle = index; }
+    const entry = this.pinnedEntries[index];
+    this.pinnedPreview = entry?.preview ?? '';
+    const returnsToLatest = entry !== undefined && entry.id === this.lastPinnedJumpId;
+    if (this.pinnedReturnsToLatest !== returnsToLatest) { this.pinnedReturnsToLatest = returnsToLatest; }
+  }
+
+  applyPinned(entries: PinnedEntry[], loadState: string): void {
     this.pinnedLoadState = loadState;
-    this.pinnedCycle = Math.min(this.pinnedCycle, Math.max(0, this.pinnedCount - 1));
-    if (this.pinnedCount === 0) {
-      this.pinnedCycle = 0;
-      this.finishPinnedJump();
+    if (entries.length === 0) {
+      this.clearPinnedCycle();
+      return;
     }
+    const shownId = this.pinnedEntries[this.pinnedCycle]?.id ?? 0;
+    this.pinnedEntries = entries;
+    this.pinnedCount = entries.length;
+    if (this.lastPinnedJumpId === null && this.pendingPinnedJumpId === 0) {
+      this.showPin(this.viewportPinIndex(this.host.curStartIdx()));
+      return;
+    }
+    // 刷新可能在两个置顶之间插入或删除一条，保住条上已显示的目标。
+    let index = entries.findIndex((entry: PinnedEntry): boolean => entry.id === shownId);
+    if (index < 0) {
+      index = entries.findIndex((entry: PinnedEntry): boolean => entry.id < shownId);
+      if (index < 0) { index = entries.length - 1; }
+    } else if (shownId === this.lastPinnedJumpId && index + 1 < entries.length) {
+      // 已读完的最旧置顶之后又补进了更旧的一条。
+      index++;
+    }
+    this.showPin(index);
   }
 
   // ——— 直播条：拉取与身份守卫 ———
@@ -678,58 +700,43 @@ export class LiveTopCardController {
 
   // ——— 置顶条：跟随滚动 / 点击 ———
 
-  // The banner tracks the scroll position: it shows the newest pinned message
-  // strictly ABOVE the viewport top (the one a tap would jump to). Scrolling
-  // past a pinned message therefore switches the banner to its neighbor, and
-  // after a tap-jump lands this naturally advances to the next older one.
+  private viewportPinIndex(start: number): number {
+    const top = this.host.groups()[start];
+    if (top === undefined) { return 0; }
+    const index = this.pinnedEntries.findIndex((entry: PinnedEntry): boolean => entry.id < top.head.id);
+    return index >= 0 ? index : this.pinnedEntries.length - 1;
+  }
+
   updatePinnedFromScroll(start: number): void {
-    const store: MessageStore | null = this.host.store();
-    const groups: AlbumGroup[] = this.host.groups();
-    if (store === null || this.pinnedCount === 0 || start < 0 || start >= groups.length) {
-      return;
-    }
-    const ids: number[] = store.getPinnedIds(); // newest → oldest
-    const entries: PinnedEntry[] = store.getPinnedEntries();
-    const topId: number = groups[start].head.id;
-    let idx = -1;
-    for (let i = 0; i < ids.length; i++) {
-      if (ids[i] < topId) {
-        idx = i;
-        break;
-      }
-    }
-    if (idx < 0) {
-      idx = ids.length - 1; // viewport is above every pinned message → nearest is the oldest
-    }
-    if (idx !== pinnedShownIndex(this.pinnedCycle, this.pinnedCount)) {
-      this.pinnedCycle = idx;
-      if (idx < entries.length) {
-        this.pinnedPreview = entries[idx].preview;
-      }
+    if (this.lastPinnedJumpId === null && this.pendingPinnedJumpId === 0 && this.pinnedEntries.length > 0) {
+      this.showPin(this.viewportPinIndex(start));
     }
   }
 
-  // Tap the pinned banner: jump to the pinned message it currently shows.
-  // Once at/above the oldest pinned message, tapping wraps back to the bottom.
+  onPinnedUserScroll(): void {
+    if (this.lastPinnedJumpId === null && this.pendingPinnedJumpId === 0 && !this.pinnedJumpBusy) { return; }
+    this.lastPinnedJumpId = null;
+    this.finishPinnedJump();
+    this.updatePinnedFromScroll(this.host.curStartIdx());
+  }
+
+  private advanceAfterPinnedJump(messageId: number): void {
+    const index = this.pinnedEntries.findIndex((entry: PinnedEntry): boolean => entry.id === messageId);
+    if (index < 0) { return; }
+    this.lastPinnedJumpId = messageId;
+    this.showPin(Math.min(index + 1, this.pinnedEntries.length - 1));
+  }
+
   onPinnedTap(): void {
     const store = this.host.store();
-    if (store === null) {
-      return;
-    }
-    // groups / curStartIdx 一次取出：搬之前它们是 this.groups / this.curStartIdx，
-    // 同一次点击里读几次都是同一个值，这里保持同样的读取次数语义。
-    const groups: AlbumGroup[] = this.host.groups();
-    const curStartIdx: number = this.host.curStartIdx();
-    // 这一下该做什么，判定在 util/pinnedJump（10 条测）——尤其是"转到最后
-    // 一条且已经滚过它就循环回最新"那条规则。
-    const action: PinnedTap = pinnedTapAction({
+    if (store === null) { return; }
+    const entry = this.pinnedEntries[this.pinnedCycle];
+    const action = pinnedTapAction({
       busy: this.pinnedJumpBusy,
       loadState: this.pinnedLoadState,
-      pinnedIds: store.getPinnedIds(),
-      cycle: this.pinnedCycle,
-      topVisibleId: curStartIdx >= 0 && curStartIdx < groups.length
-        ? groups[curStartIdx].head.id : 0
-    }, (messageId: number): number => groupIndexOf(groups, messageId));
+      targetId: entry?.id ?? 0,
+      lastVisitedId: this.lastPinnedJumpId ?? 0
+    }, (messageId: number): number => groupIndexOf(this.host.groups(), messageId));
 
     if (action.kind === PINNED_IGNORE) {
       return;
@@ -740,29 +747,27 @@ export class LiveTopCardController {
       return;
     }
     if (action.kind === PINNED_EMPTY) {
-      this.pinnedPreview = '';
-      this.pinnedCount = 0;
+      this.clearPinnedCycle();
       return;
     }
-    this.startPinnedJumpGuard(2500);
-    this.host.prepareUserJump();
     if (action.kind === PINNED_LATEST) {
+      this.lastPinnedJumpId = 0;
+      this.showPin(0);
       this.host.scrollToLatest();
       this.startPinnedJumpGuard(TOP_CARD_ACTION_GUARD_MS);
       return;
     }
+    this.host.prepareUserJump();
     if (action.kind === PINNED_JUMP) {
-      this.host.scrollToIndex(action.index);
-      this.host.flashAtIndex(action.index);
+      this.advanceAfterPinnedJump(action.targetId);
       this.startPinnedJumpGuard(TOP_CARD_ACTION_GUARD_MS);
+      this.host.scrollToIndex(action.index, action.targetId);
+      this.host.flashAtIndex(action.index, action.targetId);
       return;
     }
-    // PINNED_LOAD 兜底分支。B5 所有权裁决：pendingJumpId + store.loadAround 那
-    // 一段留在页面（pendingJumpId 是跳转系统的共享字段），控制器只发出请求。
-    // 上面那道 2500ms 的 busy 守卫比另两支的 TOP_CARD_ACTION_GUARD_MS 长，就是
-    // 为了等这趟异步 loadAround。
-    const targetId: number = action.targetId;
-    this.host.jumpToPinned(targetId);
+    this.pendingPinnedJumpId = action.targetId;
+    this.startPinnedJumpGuard(2500);
+    this.host.jumpToPinned(action.targetId);
   }
 
   private startPinnedJumpGuard(duration: number): void {
@@ -776,14 +781,12 @@ export class LiveTopCardController {
     }, duration);
   }
 
-  // 与 startPinnedJumpGuard 共用 topCardActionTimer，所以两个方法必须一起搬——
-  // 定时器留在页面而方法搬走就会出现悬空清理。
-  // 簇外还有两个调用者：landPendingJump（跳转落地）与 subscribePinned 回调
-  // （置顶清空时，现在走 applyPinned），页面侧改调 this.topCard.finishPinnedJump()。
-  //
-  // 注意 resetTopCardState **不**清 topCardActionTimer——这是搬之前就有的语义差异，
-  // 原样保留。
-  finishPinnedJump(): void {
+  finishPinnedJump(landedId: number = 0): void {
+    if (landedId > 0) {
+      if (landedId !== this.pendingPinnedJumpId) { return; }
+      this.advanceAfterPinnedJump(landedId);
+    }
+    this.pendingPinnedJumpId = 0;
     this.pinnedJumpBusy = false;
     if (this.topCardActionTimer !== -1) {
       clearTimeout(this.topCardActionTimer);

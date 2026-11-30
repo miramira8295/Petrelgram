@@ -39,8 +39,7 @@ import {
 import { chatEffectDurationOf } from '../../util/chatEffects';
 import { mediaEntryIsVideo } from '../../util/mediaEntryKind';
 import { str } from '../../util/strings';
-import { startBackgroundCache } from '../../services/BackgroundCache';
-import { ensureCacheRegistry, noteCachedMedia } from '../../store/CacheRegistry';
+import { registerMediaCache } from '../../services/BackgroundCache';
 import { CacheRecord } from '../../util/cacheRegistryModel';
 import { DC_KIND_PHOTO, DC_KIND_VIDEO } from '../../util/downloadCenterModel';
 import { firstFinger } from '../../util/firstFinger';
@@ -438,7 +437,6 @@ export struct MediaViewerOverlay {
     this.pageIdx = initialPagerIdx >= 0 ? initialPagerIdx : this.initIdx;
     this.initialViewerMsgId = this.viewerMsgId;
     this.activatePhotoLoad(this.viewerMsgId, false);
-    this.noteViewedVideo();
     const entranceMs: number = this.effectDuration(KEY_POWER_SMOOTH_TRANSITIONS, this.underlay?.fadeOnly ? 160 : 300);
     if (this.underlay !== null && entranceMs > 0) {
       // 等入场黑幕盖住会话页后再藏系统状态栏，避免入场动画中途 TYPE_SYSTEM 变 0
@@ -898,7 +896,6 @@ export struct MediaViewerOverlay {
     const landingPagerIdx: number = indexOfId(this.pagerIndex, landing);
     this.pageIdx = landingPagerIdx >= 0 ? landingPagerIdx : landingFilmIdx;
     this.ensureLiveDownload(landing);
-    this.noteViewedVideo();
     this.activatePhotoLoad(landing, false);
     this.prefetchNeighbours(this.pageIdx);
     // 缩略图条的内容随 viewerMsgId 自动换掉，但滚动偏移不会——手动带回去。
@@ -1289,7 +1286,6 @@ export struct MediaViewerOverlay {
     this.onViewerMsgIdChange(id);
     this.rebuildViewerSources();
     this.ensureLiveDownload(id);
-    this.noteViewedVideo();
     this.activatePhotoLoad(id, false);
     this.prefetchNeighbours(this.pageIdx);
     // 组内翻页也把缩略图条带过去：不然翻到第七张时高亮的那一格还在条外面。
@@ -1302,8 +1298,8 @@ export struct MediaViewerOverlay {
     }
   }
 
-  // 当前这一项的缓存记录（services/BackgroundCache、store/CacheRegistry）。视频取整段视频文件，图片取原图。
-  private cacheRecordForCurrent(background: boolean): CacheRecord | null {
+  // Explicit background caching targets the original. Playback supplies the file mounted by the player.
+  private cacheRecordForCurrent(background: boolean, playingId: number = 0): CacheRecord | null {
     if (this.downloadsMode) {
       return null;
     }
@@ -1312,15 +1308,27 @@ export struct MediaViewerOverlay {
       return null;
     }
     const video: boolean = mediaEntryIsVideo(e);
-    const fileId: number = video ? e.videoFileId : (e.photoFullFileId !== 0 ? e.photoFullFileId : e.photoFileId);
+    const originalId: number = video ? e.videoFileId : (e.photoFullFileId !== 0 ? e.photoFullFileId : e.photoFileId);
+    const fileId: number = playingId > 0 ? playingId : originalId;
     if (fileId === 0) {
       return null;
+    }
+    const variant: VideoVariant | undefined = fileId !== originalId
+      ? e.videoVariants.find((v: VideoVariant): boolean => v.fileId === fileId) : undefined;
+    if (fileId !== originalId && variant === undefined) { return null; }
+    let name: string = video ? e.videoFileName : '';
+    if (variant !== undefined) {
+      const height: string = variantLabel(variant);
+      const base: string = name.replace(/\.[^./]+$/, '');
+      const title: string = base !== '' && height !== '' ? `${base} (${height})` : (base || height);
+      name = title !== '' ? title + '.mp4' : '';
     }
     return {
       fileId: fileId, chatId: this.chatId, messageId: e.id,
       kind: video ? DC_KIND_VIDEO : DC_KIND_PHOTO,
-      name: video ? e.videoFileName : '', size: video ? e.videoFileSize : 0,
-      mimeType: video ? e.videoMimeType : '', preview: e.text, background: background, addedAt: Date.now()
+      name: name, size: variant !== undefined ? variant.size : (video ? e.videoFileSize : 0),
+      mimeType: variant !== undefined ? 'video/mp4' : (video ? e.videoMimeType : ''),
+      preview: e.text, background: background, addedAt: Date.now()
     };
   }
 
@@ -1429,33 +1437,33 @@ export struct MediaViewerOverlay {
   // 右上角菜单「后台缓存」（2026-09-15）：走 downloadFile 缓存进 TDLib，不存相册、不进下载管理器；
   // 进度在「设置 › 下载中心」看。关掉查看器、滑出可见窗口都不会把它取消（见 MessageStore 里的 isBackgroundCaching）。
   private cacheCurrentInBackground(): void {
-    if (this.currentAlreadyCached()) {
-      showToast(str('dc_background_cache_done'), 1600);
-      return;
-    }
-    const rec: CacheRecord | null = this.cacheRecordForCurrent(true);
+    const complete: boolean = this.currentAlreadyCached();
+    const rec: CacheRecord | null = this.cacheRecordForCurrent(!complete);
     if (rec === null) {
       showToast(str('dc_background_cache_failed'), 1600);
       return;
     }
-    startBackgroundCache(this.getUIContext().getHostContext() as common.UIAbilityContext, rec).then((): void => {
-      showToast(str('dc_background_cache_started'), 2000);
+    const client = getTdClient();
+    registerMediaCache(this.getUIContext().getHostContext() as common.UIAbilityContext, rec, complete).then((): void => {
+      if (!this.disappearing && this.viewerMsgId === rec.messageId && getTdClient() === client) {
+        showToast(complete ? str('dc_background_cache_done') : str('dc_background_cache_started'), 2000);
+      }
     }).catch((e: Object): void => {
       logE(`MediaViewer.cacheCurrentInBackground failed: ${JSON.stringify(e)}`);
-      showToast(str('dc_background_cache_failed'), 1800);
+      if (!this.disappearing && this.viewerMsgId === rec.messageId && getTdClient() === client) {
+        showToast(str('dc_background_cache_failed'), 1800);
+      }
     });
   }
 
   // 看过的视频登记进缓存记录：边看边缓存的那部分，下载中心才找得到（TDLib 没有列出缓存文件的接口）。
-  private noteViewedVideo(): void {
-    if (!this.isVideo()) {
-      return;
-    }
-    const rec: CacheRecord | null = this.cacheRecordForCurrent(false);
-    if (rec === null) {
-      return;
-    }
-    ensureCacheRegistry(this.getUIContext().getHostContext() as common.UIAbilityContext).then((): void => { noteCachedMedia(rec); });
+  private noteViewedVideo(messageId: number, playingId: number): void {
+    if (this.viewerMsgId !== messageId || playingId <= 0 || this.disappearing) { return; }
+    const rec: CacheRecord | null = this.cacheRecordForCurrent(false, playingId);
+    if (rec === null) { return; }
+    registerMediaCache(this.getUIContext().getHostContext() as common.UIAbilityContext, rec).catch((e: Error): void => {
+      logE(`MediaViewer.noteViewedVideo failed: ${e.message}`);
+    });
   }
 
   private isVideo(): boolean {
@@ -1895,6 +1903,7 @@ export struct MediaViewerOverlay {
                   fileId: playingId,
                   onPlaybackControls: (controls: VideoPlaybackControls | null): void => {
                     this.playbackControls = controls;
+                    if (controls !== null) { this.noteViewedVideo(vm.id, playingId); }
                   },
                   fileSize: this.playingFileSize(),
                   mimeType: this.videoMimeType(),

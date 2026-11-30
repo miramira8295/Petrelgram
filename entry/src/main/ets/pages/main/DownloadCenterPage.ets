@@ -27,7 +27,7 @@ import {
 } from '../../util/theme';
 import {
   DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SORT_SIZE, DC_SORT_TIME, DC_SOURCE_MANAGER, DC_STATE_COMPLETE, DC_TABS,
-  DownloadCenterItem, displayNameOf, downloadCenterItemId, filterDownloadCenterItems, groupDownloadCenterItems, isUnsourcedCache
+  DownloadCenterItem, displayNameOf, downloadCenterItemId, filterDownloadCenterItems, groupDownloadCenterItems
 } from '../../util/downloadCenterModel';
 import { dcKindLabel } from '../../util/downloadCenterLabels';
 import {
@@ -83,9 +83,10 @@ export struct DownloadCenterPage {
   @State private currentTab: number = 0;
   @State private loading: boolean = true;
   @State private loadingMore: boolean = false;
+  @State private listLoadFailed: boolean = false;
   @State private batch: boolean = false;
   @State private selectedCount: number = 0;
-  @State private cacheBytes: number = 0;
+  @State private cacheBytes: number = -1;
   @State private localBytes: number = 0;
   @State private freeBytes: number = -1;
   @State private clearing: boolean = false;
@@ -132,8 +133,8 @@ export struct DownloadCenterPage {
   // —— 数据 ——
 
   private onStoreChanged(): void {
-    // 原始磁盘缓存仍由 store 统计、清理；各页签、搜索与批量选择只展示可识别来源的下载。
-    this.items = this.store.items().filter((it: DownloadCenterItem): boolean => !isUnsourcedCache(it));
+    this.items = this.store.items();
+    this.listLoadFailed = this.store.hasListError();
     this.loading = this.store.loading;
     this.loadingMore = this.store.loadingMore;
     this.cacheBytes = this.store.totalCacheBytes;
@@ -482,7 +483,7 @@ export struct DownloadCenterPage {
   }
 
   private itemTitle(it: DownloadCenterItem): string {
-    const named: string = displayNameOf(it.name);
+    const named: string = displayNameOf(it.name, it.source);
     return named !== '' ? named : dcKindLabel(it.kind);
   }
 
@@ -622,6 +623,9 @@ export struct DownloadCenterPage {
                     batch: this.batch,
                     loading: this.loading,
                     loadingMore: this.loadingMore,
+                    loadFailed: this.listLoadFailed,
+                    hasCache: this.cacheBytes > 0,
+                    onRetry: (): void => { this.store.retryList(this.ctx()); },
                     empty: this.tabItemCounts[i] === 0,
                     endSpace: this.listEndSpace(),
                     onRowTap: (itemId: string): void => { this.onRowTap(itemId); },

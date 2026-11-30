@@ -621,15 +621,24 @@ export struct DrawnMessageRow {
       ? p.caption.hitIndex.findNear(cx, cy, slopX, slopY)
       : p.caption.hitIndex.find(cx, cy);
   }
+  private linkLayoutUnchanged(plan: DrawnBubblePlan | null): boolean {
+    const down = this.touchPlan;
+    // A wider view count can replace the bubble while reusing the exact text
+    // layout and its hit rectangles at the original position.
+    return down !== null && plan !== null && (down === plan ||
+      (down.caption !== null && down.caption === plan.caption &&
+        down.captionX === plan.captionX && down.captionY === plan.captionY));
+  }
   private reactionAt(x: number, y: number): DrawnReactionChip | null {
     const c = this.plan?.chrome;
     return c?.reactions?.hit(x - c.reactionsX, y - c.reactionsY) ?? null;
   }
   private click(event: ClickEvent, hitX: number = event.x, hitY: number = event.y, semantic: boolean = false): void {
     const p = this.plan;
+    const touchSource = !semantic && event.source === SourceType.TouchScreen;
     // Virtual accessibility activation is a new operation, not a continuation
     // of the last physical gesture. Its target is validated by the semantic layer.
-    if ((!semantic && this.claimed) || p === null || (!semantic && event.source === SourceType.TouchScreen &&
+    if ((!semantic && this.claimed) || p === null || (touchSource &&
       (this.touchRowId !== this.rowGroup.head.rowId || this.touchChatId !== this.rowData.chatId))) {
       return;
     }
@@ -677,16 +686,23 @@ export struct DrawnMessageRow {
       return;
     }
     if (p.quote !== null && albumRectContains(p.quoteRect, hitX, hitY)) {
-      this.actions.onReplyTap(m.replyToMessageId, m.id); return;
+      const down = this.touchPlan;
+      if (!touchSource || (down !== null && down.quote === p.quote &&
+        albumRectContains(down.quoteRect, this.touchX, this.touchY))) {
+        this.actions.onReplyTap(m.replyToMessageId, m.id); return;
+      }
+      // A finger can roll over the edge of the quote from the link below it.
+      // The original link still gets its usual release tolerance.
+      if (this.touchLink === null) { return; }
     }
-    const touchSource = !semantic && event.source === SourceType.TouchScreen;
     const withinTapSlop = Math.hypot(hitX - this.touchX, hitY - this.touchY) <= LINK_TAP_MOVE_MAX;
-    const link = touchSource && this.touchPlan === p && this.touchLink !== null
+    const trackingLink = touchSource && this.touchLink !== null && this.linkLayoutUnchanged(p);
+    const link = trackingLink
       ? this.linkAt(hitX, hitY, withinTapSlop ? LINK_HOLD_SLOP : 0, withinTapSlop ? LINK_HOLD_SLOP : 0)
       : this.linkAt(hitX, hitY);
     if (link !== null) {
       this.claimed = true;
-      if (!touchSource || (this.touchPlan === p && this.sameLinkTarget(this.touchLink, link))) {
+      if (!touchSource || (trackingLink && this.sameLinkTarget(this.touchLink, link))) {
         const askFromTouch = touchSource && this.touchLink !== null && this.touchLink.link.hidesUrl;
         this.foreground.press(null);
         if (link.link.action === 'rich-task-toggle' && link.link.taskId !== undefined) {
@@ -835,15 +851,13 @@ export struct DrawnMessageRow {
       this.touchReaction = this.reactionAt(t.x, t.y);
       this.foreground.setPress(this.touchLink, this.plan?.density ?? 1);
       if (!this.rowData.selectionActive) { this.foreground.pressReaction(this.touchReaction); }
-    } else if (event.type === TouchType.Cancel || event.touches.length > 1 || this.touchPlan !== this.plan) {
-      if (event.type === TouchType.Cancel || event.touches.length > 1) {
-        this.claimed = true; this.touchRowId = 0; this.touchChatId = 0;
-      }
+    } else if (event.type === TouchType.Cancel || event.touches.length > 1) {
+      this.claimed = true; this.touchRowId = 0; this.touchChatId = 0;
       this.touchLink = null; this.foreground.press(null);
       this.touchReaction = null;
     } else if (event.type === TouchType.Move || event.type === TouchType.Up) {
       if (this.touchLink !== null) {
-        if (t === undefined) {
+        if (t === undefined || !this.linkLayoutUnchanged(this.plan)) {
           this.touchLink = null;
         } else {
           const slop = Math.hypot(t.x - this.touchX, t.y - this.touchY) <= LINK_TAP_MOVE_MAX ? LINK_HOLD_SLOP : 0;
@@ -851,7 +865,9 @@ export struct DrawnMessageRow {
           if (!this.sameLinkTarget(current, this.touchLink)) { this.touchLink = null; }
         }
       }
-      if (t === undefined || this.reactionAt(t.x, t.y) !== this.touchReaction) { this.touchReaction = null; this.foreground.pressReaction(null); }
+      if (t === undefined || this.touchPlan !== this.plan || this.reactionAt(t.x, t.y) !== this.touchReaction) {
+        this.touchReaction = null; this.foreground.pressReaction(null);
+      }
       if (event.type === TouchType.Up || this.touchLink === null) {
         this.foreground.press(null);
       }

@@ -2,7 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { accountRegistry } from '../tdkit/AccountRegistry';
 import {
-  CACHE_REGISTRY_CAP, CacheRecord, parseCacheRecords, removeCacheRecord, serializeCacheRecords, upsertCacheRecord,
+  CACHE_REGISTRY_CAP, CacheRecord, copyCacheRecord, parseCacheRecords, removeCacheRecord, serializeCacheRecords, upsertCacheRecord,
   withCacheAllowCellular, withCachePaused
 } from '../util/cacheRegistryModel';
 import { logE, logI } from '../util/log';
@@ -27,6 +27,7 @@ let loading: Promise<void> | null = null;
 let persistTimer: number = -1;
 // 正在「后台缓存」的文件：MessageStore 的自动取消（播放结束、滑出可见窗口）必须跳过它们。
 const backgroundActive: Set<number> = new Set<number>();
+const recordListeners: Set<(record: CacheRecord) => void> = new Set<(record: CacheRecord) => void>();
 
 function slotKey(slot: string): string {
   return `records@${slot}`;
@@ -112,16 +113,42 @@ export function cacheRecordFor(fileId: number): CacheRecord | undefined {
 }
 
 export function noteCachedMedia(rec: CacheRecord): void {
+  if (rec.fileId <= 0) { return; }
   syncSlot();
   logI(`[DC] note file=${rec.fileId} kind=${rec.kind} bg=${rec.background} ready=${prefs !== null}`);
   records = upsertCacheRecord(records, rec, CACHE_REGISTRY_CAP);
   schedulePersist();
+  const updated: CacheRecord = records[0];
+  recordListeners.forEach((listener: (record: CacheRecord) => void): void => {
+    try {
+      listener(updated);
+    } catch (error) {
+      logE(`CacheRegistry listener failed: ${error}`);
+    }
+  });
+}
+
+export function subscribeCachedMedia(listener: (record: CacheRecord) => void): () => void {
+  recordListeners.add(listener);
+  return (): void => { recordListeners.delete(listener); };
 }
 
 export function forgetCachedMedia(fileId: number): void {
   syncSlot();
   records = removeCacheRecord(records, fileId);
   backgroundActive.delete(fileId);
+  schedulePersist();
+}
+
+// A later storage cleanup may evict this file. Only a new explicit request may download it again.
+export function markCachedMediaComplete(fileId: number): void {
+  syncSlot();
+  const index: number = records.findIndex((r: CacheRecord): boolean => r.fileId === fileId);
+  if (index < 0 || !records[index].background) { return; }
+  const completed: CacheRecord = copyCacheRecord(records[index]);
+  completed.background = false;
+  completed.paused = false;
+  records[index] = completed;
   schedulePersist();
 }
 

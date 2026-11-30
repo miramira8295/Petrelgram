@@ -85,6 +85,7 @@ export interface ChatTimelineBindings {
   headerChromeHeight: () => number;
   viewerOpen: () => boolean;
   jumpLandingHolding: () => boolean;
+  onUserTimelineInput: () => void;
   syncReturnState: () => void;
   markVisibleRead: (end: number) => void;
   closeBottomPanels: () => void;
@@ -935,6 +936,8 @@ export class ChatTimelineSession {
   handleTimelineTouch(e: TouchEvent): void {
     if (e.type === TouchType.Down) {
       this.userTouchSeq++;
+      this.scrollActionSeq++;
+      this.bindings!.onUserTimelineInput();
       this.followIntentEpoch++;
       this.initialJumpTargetId = 0;
       this.bottomLayoutFollowSeq++;
@@ -1017,6 +1020,12 @@ export class ChatTimelineSession {
     // edge spring does not cancel a send explicitly requested during that motion.
     if (_offset !== 0 && (source === ScrollSource.DRAG || source === ScrollSource.OTHER_USER_INPUT ||
       source === ScrollSource.SCROLL_BAR)) {
+      this.bindings!.topCard.onPinnedUserScroll();
+      if (!this.listTouchActive) {
+        // Wheel and scrollbar input can take over without a preceding Touch.Down.
+        this.scrollActionSeq++;
+        this.bindings!.onUserTimelineInput();
+      }
       this.followIntentEpoch++;
       this.clearSelfSendFollow();
       this.bottomLayoutFollowSeq++;

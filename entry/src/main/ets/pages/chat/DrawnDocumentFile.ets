@@ -11,6 +11,9 @@ import { MEDIA_USER_PRIORITY } from '../../util/downloadPriority';
 import { fileOpenMimeType } from '../../util/fileMessage';
 import { openLocalFile } from '../../util/openLocalFile';
 import { downloadSaveService } from '../../services/DownloadSaveNotification';
+import { manualDownloadNotifications } from '../../services/ManualDownloadNotifications';
+import { getTdClient } from '../../tdkit/Globals';
+import { logW } from '../../util/log';
 import { showToast } from '../../util/toast';
 
 @ComponentV2
@@ -29,18 +32,26 @@ export struct DrawnDocumentFile {
   @Local private failed: boolean = false;
   @Local private downloading: boolean = false;
   private off: (() => void) | null = null;
+  private offManual: (() => void) | null = null;
   private generation: number = 0;
   private pending: string = '';
   private opening: boolean = false;
   private visible: boolean = false;
-  private detach(): void { this.generation++; this.off?.(); this.off = null; this.offProgress?.(); this.offProgress = null; this.offThumb?.(); this.offThumb = null; this.pending = ''; this.opening = false; }
+  private detach(): void { this.generation++; this.off?.(); this.off = null; this.offProgress?.(); this.offProgress = null; this.offThumb?.(); this.offThumb = null; this.offManual?.(); this.offManual = null; this.pending = ''; this.opening = false; }
   private bind(): void {
     this.detach(); this.thumbnailPath = documentFilePath(this.widget.thumbnailFile); this.path = ''; this.failed = false; this.downloading = false;
     const file = this.widget.file; if (file === undefined) { return; }
-    const state = documentFileState(file); this.path = state.path; this.failed = state.failed; this.downloading = state.active === true;
+    const id = documentFileId(file), client = getTdClient();
+    const state = documentFileState(file), paused = manualDownloadNotifications.paused(client, id);
+    this.path = state.path; this.failed = state.failed; this.downloading = paused === undefined ? state.active === true : !paused;
     this.progress = progressForOr(documentFileId(file), state.progress);
     if (!this.visible) { return; }
     const owner = this.generation;
+    this.offManual = manualDownloadNotifications.onState(client, (fileId: number, isPaused: boolean | undefined): void => {
+      if (owner !== this.generation || fileId !== id) { return; }
+      this.downloading = isPaused === false;
+      if (isPaused === true) { this.pending = ''; }
+    });
     this.offProgress = subscribeProgress(documentFileId(file), (value: number): void => {
       if (owner === this.generation && this.progress !== value) { this.progress = value; }
     });
@@ -54,12 +65,14 @@ export struct DrawnDocumentFile {
     }
     this.off = watchDocumentFile(file, (next: DocumentFileState): void => {
       if (owner !== this.generation) { return; }
-      this.path = next.path; this.failed = next.failed; this.downloading = next.active === true;
+      const isPaused = manualDownloadNotifications.paused(client, id);
+      this.path = next.path; this.failed = next.failed; this.downloading = isPaused === undefined ? next.active === true : !isPaused;
       if (next.failed) { this.pending = ''; }
       if (next.path !== '' && this.pending !== '') {
-        const save = this.pending === 'save'; this.pending = ''; this.open(save);
+        this.pending = '';
+        if (AppStorage.get<boolean>('appIsForeground') !== false) { this.open(false); }
       }
-    }, true);
+    }, true, this.chatId !== 0 && this.messageId > 0);
   }
   @Monitor('widget') onSourceChanged(): void { this.bind(); }
   aboutToAppear(): void { this.bind(); }
@@ -85,9 +98,20 @@ export struct DrawnDocumentFile {
         documentFileId(this.widget.file), this.chatId, this.messageId, this.widget.name);
       return;
     }
-    if (state.active) { this.pending = ''; cancelDocumentFile(this.widget.file); return; }
+    const client = getTdClient(), id = documentFileId(this.widget.file);
+    const paused = manualDownloadNotifications.paused(client, id);
+    if (paused !== undefined) {
+      this.pending = paused ? 'open' : '';
+      manualDownloadNotifications.control(client, id, !paused).catch((e: Error): void => { logW(`DrawnDocumentFile: ${e.message}`); });
+      return;
+    }
+    const fromChat = this.chatId !== 0 && this.messageId > 0;
+    if (state.active) { this.pending = ''; cancelDocumentFile(this.widget.file, fromChat); return; }
     this.pending = 'open';
-    requestDocumentFile(this.widget.file, MEDIA_USER_PRIORITY, true);
+    requestDocumentFile(this.widget.file, MEDIA_USER_PRIORITY, true, {
+      context: this.getUIContext().getHostContext() as common.UIAbilityContext, chatId: this.chatId, messageId: this.messageId,
+      name: this.widget.name
+    });
   }
   build() {
     FileBubble({ fileId: documentFileId(this.widget.file), fileName: this.widget.name,

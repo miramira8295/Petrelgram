@@ -7,7 +7,7 @@ import { accentSoft, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEX
 // 右上角「清理缓存」；底下是「仅在 Wi‑Fi 下后台缓存」开关。只负责画，清理的确认和执行、开关的落盘在页面里。
 @Component
 export struct DownloadCenterStorageCard {
-  @Prop cacheBytes: number = 0;
+  @Prop cacheBytes: number = -1;
   @Prop localBytes: number = 0;
   @Prop freeBytes: number = -1;
   @Prop clearing: boolean = false;
@@ -27,12 +27,12 @@ export struct DownloadCenterStorageCard {
   }
 
   private totalUsedText(): string {
-    return formatBytes(Math.max(0, this.cacheBytes) + Math.max(0, this.localBytes));
+    return this.cacheBytes < 0 ? '--' : formatBytes(this.cacheBytes + Math.max(0, this.localBytes));
   }
 
   // 缓存总占用要等 getStorageStatistics 回来（可能几秒），没回来之前显示占位。
   private cacheText(): string {
-    return this.cacheBytes > 0 ? formatBytes(this.cacheBytes) : '--';
+    return this.cacheBytes < 0 ? '--' : formatBytes(this.cacheBytes);
   }
 
   private cacheLabel(): string {

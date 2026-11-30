@@ -32,7 +32,8 @@ function setup(){
  getNewerLoadState:()=>'',getInitialHistoryError:()=>'',isInitialFillPending:()=>false,prefetchOlder:()=>{},flushScrollDeferredUpdate:()=>{}};
  state.store=store;
  Object.assign(t,{bindings:{screenH:()=>800,bottomChromeH:()=>100,store:()=>state.store,viewerOpen:()=>state.viewer,
- pendingJumpId:()=>state.pendingJump,jumpLandingHolding:()=>state.jump,cancelImeFollow:()=>{},keyboardVisible:()=>false,
+ pendingJumpId:()=>state.pendingJump,jumpLandingHolding:()=>state.jump,onUserTimelineInput:()=>{},
+ topCard:{onPinnedUserScroll:()=>{}},cancelImeFollow:()=>{},keyboardVisible:()=>false,
  flash:{cancelFlash:()=>{},syncFlashRect:()=>{}},closeBottomPanels:()=>{},imeTailPinned:()=>false,
  translation:{onListSettled:()=>{}},playSlot:{setScrolling:()=>{},armSettle:()=>{}},capMessageReuseBuckets:()=>{}},
  scroller:{isAtEnd:()=>state.end,getItemRect:()=>{state.reads++;return {width:100,height:100,y:state.bottom-100};},scrollEdge:()=>state.scrolls++},

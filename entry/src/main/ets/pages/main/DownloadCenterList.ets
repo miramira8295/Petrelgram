@@ -36,6 +36,8 @@ export struct DownloadCenterList {
   @Param batch: boolean = false;
   @Param loading: boolean = false;
   @Param loadingMore: boolean = false;
+  @Param loadFailed: boolean = false;
+  @Param hasCache: boolean = false;
   @Param empty: boolean = false;
   @Param endSpace: number = 32;
   @Event onRowTap: (itemId: string) => void = (_itemId: string): void => {};
@@ -44,6 +46,7 @@ export struct DownloadCenterList {
   @Event onToggleSort: () => void = (): void => {};
   @Event onToggleGroup: () => void = (): void => {};
   @Event onListEnd: () => void = (): void => {};
+  @Event onRetry: () => void = (): void => {};
 
   build() {
     List() {
@@ -91,7 +94,16 @@ export struct DownloadCenterList {
           .padding({ top: 8, bottom: 16 });
         }
       }
-      if (this.empty && !this.loadingMore) {
+      if (this.loadFailed && !this.loading && !this.loadingMore) {
+        ListItem() {
+          Column({ space: 8 }) {
+            Text($r('app.string.load_failed')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
+            Button($r('app.string.dc_action_retry')).onClick((): void => { this.onRetry(); });
+          }
+          .width('100%')
+          .padding(16);
+        }
+      } else if (this.empty && !this.loadingMore) {
         ListItem() {
           this.emptyState();
         }
@@ -143,8 +155,16 @@ export struct DownloadCenterList {
         Text($r('app.string.dc_loading')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
       } else {
         SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(44).fontColor([COLOR_TEXT_SECONDARY]).opacity(0.5);
-        Text($r('app.string.dc_empty_title')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
-        Text($r('app.string.dc_empty_sub')).fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY).opacity(0.8);
+        if (this.listIndex === 0 && this.query.trim() === '') {
+          Text($r('app.string.gs_no_downloads')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
+          if (this.hasCache) {
+            Text($r('app.string.dc_cache_without_downloads'))
+              .fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
+          }
+        } else {
+          Text($r('app.string.dc_empty_title')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
+          Text($r('app.string.dc_empty_sub')).fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY).opacity(0.8);
+        }
       }
     }
     .width('100%')

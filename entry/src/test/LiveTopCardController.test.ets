@@ -12,6 +12,7 @@ import {
   KEY_POWER_ACTIVE, KEY_POWER_PARTICLES, KEY_POWER_SMOOTH_TRANSITIONS
 } from '../main/ets/store/AppSettings';
 import { AlbumGroup } from '../main/ets/util/collapseAlbums';
+import { PinnedEntry } from '../main/ets/util/pinnedEntry';
 import { NowPlaying } from '../main/ets/util/nowPlayingChannel';
 
 // 顶栏下挂那张浮卡（置顶条 + 直播条）的状态机，B5 把它从 ChatPage 整体搬进
@@ -81,6 +82,10 @@ class FakeHost implements LiveTopCardHost {
   }
 }
 
+function pin(id: number, preview: string): PinnedEntry {
+  return { id, preview, senderId: 0, date: 0 };
+}
+
 function controllerOn(host: FakeHost): LiveTopCardController {
   const controller: LiveTopCardController = new LiveTopCardController();
   controller.bind(host);
@@ -131,7 +136,7 @@ function armBothBanners(controller: LiveTopCardController): void {
   const defaults = pinnedVisibilityDefaults;
   defaults.hidden = false;
   controller.pinnedVisibility = new PinnedVisibility();
-  controller.applyPinned('置顶内容', 1, 'ready');
+  controller.applyPinned([pin(1, '置顶内容')], 'ready');
   controller.musicTrack = trackOf();
   controller.applyMusicVoiceState('music', 'playing', 0, 180000);
 }
@@ -165,7 +170,7 @@ export default function liveTopCardControllerTest() {
       const controller = controllerOn(new FakeHost());
       const defaults = pinnedVisibilityDefaults; defaults.hidden = true;
       controller.pinnedVisibility = new PinnedVisibility();
-      controller.applyPinned('new pin', 1, 'ready');
+      controller.applyPinned([pin(2, 'new pin')], 'ready');
       expect(controller.pinnedVisible()).assertFalse();
       expect(controller.shouldShow()).assertFalse();
       controller.liveGroupCallId = 7;
@@ -251,26 +256,19 @@ export default function liveTopCardControllerTest() {
       controller.dispose();
     });
 
-    // 防的回归：置顶条数变少（管理员取消了几条置顶）之后 pinnedCycle 还停在旧
-    // 下标，下一次点条会拿越界下标去索引 pinnedIds，取到 undefined。
-    it('applyPinned 把 pinnedCycle 夹进 [0, count-1]（防的回归：取消置顶后轮转下标越界）', 0, (): void => {
-      const controller: LiveTopCardController = controllerOn(new FakeHost());
-      controller.pinnedCycle = 5;
-      controller.pinnedJumpBusy = true;
-
-      controller.applyPinned('第三条置顶', 3, 'ready');
-
-      expect(controller.pinnedPreview).assertEqual('第三条置顶');
-      expect(controller.pinnedCount).assertEqual(3);
-      expect(controller.pinnedLoadState).assertEqual('ready');
+    it('置顶更新保留显示目标的 ID，并显示该记录的新文案', 0, (): void => {
+      const host = new FakeHost();
+      host.storeValue = storeOf();
+      const controller = controllerOn(host);
+      controller.applyPinned([pin(30, '30'), pin(20, '20'), pin(10, '10')], 'ready');
+      controller.onPinnedTap();
+      controller.finishPinnedJump(30);
+      expect(controller.pinnedPreview).assertEqual('20');
+      controller.applyPinned([pin(40, '40'), pin(30, '30'), pin(20, 'edited'), pin(10, '10')], 'ready');
       expect(controller.pinnedCycle).assertEqual(2);
-      // count > 0 时不碰跳转守卫：正在进行的那一次跳转不能被一条订阅更新打断。
-      expect(controller.pinnedJumpBusy).assertTrue();
-
-      // 没越界的原样留着，别把用户翻到的位置顶回最新那条。
-      controller.pinnedCycle = 1;
-      controller.applyPinned('还是第三条置顶', 5, 'ready');
-      expect(controller.pinnedCycle).assertEqual(1);
+      expect(controller.pinnedPreview).assertEqual('edited');
+      controller.applyPinned([pin(40, '40'), pin(30, '30'), pin(10, '10')], 'ready');
+      expect(controller.pinnedPreview).assertEqual('10');
       controller.dispose();
     });
 
@@ -281,7 +279,7 @@ export default function liveTopCardControllerTest() {
       controller.pinnedCycle = 2;
       controller.pinnedJumpBusy = true;
 
-      controller.applyPinned('', 0, 'ready');
+      controller.applyPinned([], 'ready');
 
       expect(controller.pinnedPreview).assertEqual('');
       expect(controller.pinnedCount).assertEqual(0);
@@ -712,7 +710,7 @@ export default function liveTopCardControllerTest() {
       expect(onlyMusic.musicPage).assertEqual('music');
 
       const onlyPinned: LiveTopCardController = controllerOn(new FakeHost());
-      onlyPinned.applyPinned('置顶内容', 1, 'ready');
+      onlyPinned.applyPinned([pin(1, '置顶内容')], 'ready');
       onlyPinned.setMusicPage('pinned');
       expect(onlyPinned.musicPage).assertEqual('music');
     });

@@ -8,6 +8,7 @@
 // 的 id，落不进这个区间，所以按段清扫不会误伤它们。
 export const NOTIFICATION_ID_START: number = 1800000000;
 export const NOTIFICATION_ID_END: number = 1899999999;
+export const DOWNLOAD_NOTICE_PROGRESS_INTERVAL_MS: number = 5000;
 
 // 下一个 id。走到段尾绕回段首，绝不越界到别人的号段里去。
 export function nextNotificationIdAfter(id: number): number {

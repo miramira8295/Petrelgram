@@ -150,7 +150,7 @@ export function refineKindByName(kind: string, name: string): string {
 
 // 三路合并：同一 fileId 下载管理器优先于缓存记录；磁盘扫描出来的文件若路径已被带 fileId 的条目占着就丢掉。
 export function mergeDownloadCenterItems(manager: DownloadCenterItem[], cached: DownloadCenterItem[],
-  disk: DownloadCenterItem[]): DownloadCenterItem[] {
+  disk: DownloadCenterItem[] = []): DownloadCenterItem[] {
   const seenFiles: Set<number> = new Set();
   const out: DownloadCenterItem[] = [];
   for (const it of [...manager, ...cached]) {
@@ -160,6 +160,7 @@ export function mergeDownloadCenterItems(manager: DownloadCenterItem[], cached: 
     seenFiles.add(it.fileId);
     out.push(it);
   }
+  if (disk.length === 0) { return out; }
   const seenPaths: Set<string> = new Set();
   for (const it of out) {
     if (it.path !== '') {
@@ -290,6 +291,7 @@ export function isGeneratedCacheName(name: string): boolean {
   return GENERATED_CACHE_NAME.test(name);
 }
 
-export function displayNameOf(name: string): string {
-  return isGeneratedCacheName(name) ? '' : name;
+export function displayNameOf(name: string, source: string): string {
+  // A real message filename can also be numeric, for example 17.mp4.
+  return source === DC_SOURCE_DISK && isGeneratedCacheName(name) ? '' : name;
 }

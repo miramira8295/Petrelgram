@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "Chỉ video"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "Danh sách này hiển thị các tệp tải xuống có nguồn xác định. Tổng dung lượng bộ nhớ đệm cũng bao gồm ảnh đại diện, nhãn dán và các tệp khác."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "Chạm để mở rộng, rồi chọn “%1$s”"
     }
   ]
 }

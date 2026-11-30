@@ -32,11 +32,10 @@ export const NO_JUMP_LANDING: number = 0;
 
 // 落地所有权窗口的长度。
 //
-// 【下界】必须盖住落地自己的两个动作：landPendingJump 的 80ms 补发滚动、
-// JumpFlashState 的 150ms 取矩形，再加两三帧排版。盖不住就等于没修。
+// 【下界】必须盖住异步跳转最后一次 420ms 的布局修正。
 // 【上界】必须比返回栈那道 JUMP_LANDING_GRACE_MS(900) 短。那道管的是"用户算不算
 // 自己滑回了最新"，这道管的是"谁能动列表"；把定位按住 900ms 会把新消息跟随也拖住。
-export const JUMP_LANDING_SETTLE_MS: number = 400;
+export const JUMP_LANDING_SETTLE_MS: number = 450;
 
 // 开窗：返回这次落地的截止时刻。
 export function jumpLandingDeadline(

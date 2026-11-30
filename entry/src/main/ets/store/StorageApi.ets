@@ -13,9 +13,13 @@ export interface StorageUsage {
   totalSize: number;
 }
 
-export interface StorageCategory {
+interface StorageLabel {
   key: string;
   label: string;
+}
+
+export interface StorageCategory extends StorageLabel {
+  fileTypes: string[];
   size: number;
   count: number;
 }
@@ -98,22 +102,27 @@ export async function getStorageUsage(): Promise<StorageUsage> {
   };
 }
 
-function fileTypeInfo(type: TdObject | undefined): StorageCategory {
-  const raw = type !== undefined ? ((type['@type'] as string | undefined) ?? '') : '';
-  if (raw === 'fileTypePhoto') { return { key: 'photo', label: str('storage_photo'), size: 0, count: 0 }; }
-  if (raw === 'fileTypeVideo' || raw === 'fileTypeVideoNote') {
-    return { key: 'video', label: str('storage_video'), size: 0, count: 0 };
-  }
-  if (raw === 'fileTypeAnimation') { return { key: 'animation', label: 'GIF', size: 0, count: 0 }; }
-  if (raw === 'fileTypeAudio') { return { key: 'audio', label: str('storage_audio'), size: 0, count: 0 }; }
-  if (raw === 'fileTypeVoiceNote') { return { key: 'voice', label: str('storage_voice'), size: 0, count: 0 }; }
-  if (raw === 'fileTypeSticker') { return { key: 'sticker', label: str('storage_sticker'), size: 0, count: 0 }; }
-  if (raw === 'fileTypeDocument') { return { key: 'file', label: str('storage_file'), size: 0, count: 0 }; }
-  if (raw === 'fileTypeThumbnail') { return { key: 'thumbnail', label: str('storage_thumbnail'), size: 0, count: 0 }; }
-  if (raw === 'fileTypeProfilePhoto') { return { key: 'profile', label: str('storage_profile'), size: 0, count: 0 }; }
-  if (raw === 'fileTypeWallpaper') { return { key: 'wallpaper', label: str('storage_wallpaper'), size: 0, count: 0 }; }
-  if (raw === 'fileTypeSecret') { return { key: 'secret', label: str('storage_secret'), size: 0, count: 0 }; }
-  return { key: 'other', label: str('storage_other'), size: 0, count: 0 };
+function fileTypeName(type: TdObject | undefined): string {
+  return (type?.['@type'] as string | undefined) ?? '';
+}
+
+// TDLib reports its public FileType here. fileTypeWallpaper covers backgrounds and
+// fileTypeUnknown covers temporary files; retain these exact values for optimizeStorage.
+const STORAGE_FILE_CATEGORIES: Map<string, string> = new Map<string, string>([
+  ['fileTypePhoto', 'photo'], ['fileTypeVideo', 'video'], ['fileTypeVideoNote', 'video'],
+  ['fileTypeAnimation', 'animation'], ['fileTypeAudio', 'audio'], ['fileTypeVoiceNote', 'voice'],
+  ['fileTypeSticker', 'sticker'], ['fileTypeDocument', 'file'], ['fileTypeThumbnail', 'thumbnail'],
+  ['fileTypeProfilePhoto', 'profile'], ['fileTypeWallpaper', 'wallpaper'], ['fileTypeSecret', 'secret'],
+  ['fileTypeUnknown', 'other'], ['fileTypeNotificationSound', 'other'], ['fileTypeSecure', 'other'],
+  ['fileTypeSecretThumbnail', 'other'], ['fileTypePhotoStory', 'other'], ['fileTypeVideoStory', 'other'],
+  ['fileTypeLivePhotoVideo', 'other'], ['fileTypeSelfDestructingLivePhotoVideo', 'other'],
+  ['fileTypeSelfDestructingPhoto', 'other'], ['fileTypeSelfDestructingVideo', 'other'],
+  ['fileTypeSelfDestructingVideoNote', 'other'], ['fileTypeSelfDestructingVoiceNote', 'other']
+]);
+
+function fileTypeInfo(name: string): StorageLabel {
+  const key: string = STORAGE_FILE_CATEGORIES.get(name) ?? 'other';
+  return { key: key, label: key === 'animation' ? 'GIF' : str(`storage_${key}`) };
 }
 
 function addCategory(target: Map<string, StorageCategory>, item: StorageCategory): void {
@@ -123,6 +132,9 @@ function addCategory(target: Map<string, StorageCategory>, item: StorageCategory
   } else {
     existing.size += item.size;
     existing.count += item.count;
+    for (const name of item.fileTypes) {
+      if (!existing.fileTypes.includes(name)) { existing.fileTypes.push(name); }
+    }
   }
 }
 
@@ -134,10 +146,12 @@ function sortedCategories(map: Map<string, StorageCategory>): StorageCategory[] 
 function categoriesOf(raw: TdObject[]): StorageCategory[] {
   const map = new Map<string, StorageCategory>();
   for (const entry of raw) {
-    const item = fileTypeInfo(entry['file_type'] as TdObject | undefined);
-    item.size = safeNumber(entry['size']);
-    item.count = safeNumber(entry['count']);
-    addCategory(map, item);
+    const name = fileTypeName(entry['file_type'] as TdObject | undefined);
+    const label = fileTypeInfo(name);
+    addCategory(map, {
+      key: label.key, label: label.label, fileTypes: [name],
+      size: safeNumber(entry['size']), count: safeNumber(entry['count'])
+    });
   }
   return sortedCategories(map);
 }
@@ -153,7 +167,7 @@ export async function getDetailedStorageUsage(chatLimit: number = 30): Promise<D
     const categories = categoriesOf((raw['by_file_type'] as TdObject[] | undefined) ?? []);
     for (const item of categories) {
       addCategory(totalCategories, {
-        key: item.key, label: item.label, size: item.size, count: item.count
+        key: item.key, label: item.label, fileTypes: item.fileTypes.slice(), size: item.size, count: item.count
       });
     }
     chats.push({
@@ -175,38 +189,38 @@ export async function getDetailedStorageUsage(chatLimit: number = 30): Promise<D
 // protected classes such as secret thumbnails; the UI describes the result as
 // "可清理缓存" rather than promising the whole file database becomes empty.
 export async function clearCache(): Promise<CacheClearResult> {
-  return clearCacheSelection('', 0);
+  return clearCacheSelection(null, 0);
 }
 
-function tdFileTypes(category: string): TdObject[] {
-  if (category === 'photo') { return [{ '@type': 'fileTypePhoto' }]; }
-  if (category === 'video') {
-    return [{ '@type': 'fileTypeVideo' }, { '@type': 'fileTypeVideoNote' }];
-  }
-  if (category === 'animation') { return [{ '@type': 'fileTypeAnimation' }]; }
-  if (category === 'audio') { return [{ '@type': 'fileTypeAudio' }]; }
-  if (category === 'voice') { return [{ '@type': 'fileTypeVoiceNote' }]; }
-  if (category === 'sticker') { return [{ '@type': 'fileTypeSticker' }]; }
-  if (category === 'file') { return [{ '@type': 'fileTypeDocument' }]; }
-  if (category === 'thumbnail') { return [{ '@type': 'fileTypeThumbnail' }]; }
-  if (category === 'profile') { return [{ '@type': 'fileTypeProfilePhoto' }]; }
-  if (category === 'wallpaper') { return [{ '@type': 'fileTypeWallpaper' }]; }
-  if (category === 'secret') { return [{ '@type': 'fileTypeSecret' }]; }
-  return [];
+export function canClearStorageCategory(category: StorageCategory): boolean {
+  return category.fileTypes.some((name: string): boolean => name !== 'fileTypeSecretThumbnail') &&
+    category.fileTypes.every((name: string): boolean => STORAGE_FILE_CATEGORIES.get(name) === category.key);
 }
 
-export async function clearCacheSelection(category: string, chatId: number): Promise<CacheClearResult> {
+function cacheCleanupRequest(fileTypes: string[], chatId: number, reportDeleted: boolean): TdRequest {
   const request: TdRequest = { '@type': 'optimizeStorage' };
   request['size'] = 0;
   request['ttl'] = 0;
   request['count'] = 0;
   request['immunity_delay'] = 0;
-  request['file_types'] = tdFileTypes(category);
+  request['file_types'] = fileTypes.map((name: string): TdObject => ({ '@type': name }));
   request['chat_ids'] = chatId !== 0 ? [chatId] : [];
   request['exclude_chat_ids'] = [];
-  request['return_deleted_file_statistics'] = false;
+  request['return_deleted_file_statistics'] = reportDeleted;
   request['chat_limit'] = 0;
-  const result = await getTdClient().send(request, 60000);
+  return request;
+}
+
+export async function clearCacheAndGetFreedBytes(): Promise<number> {
+  const result = await getTdClient().send(cacheCleanupRequest([], 0, true), 60000);
+  return safeNumber(result['size']);
+}
+
+export async function clearCacheSelection(category: StorageCategory | null, chatId: number): Promise<CacheClearResult> {
+  if (category !== null && !canClearStorageCategory(category)) {
+    throw new Error('Unsupported storage category');
+  }
+  const result = await getTdClient().send(cacheCleanupRequest(category?.fileTypes ?? [], chatId, false), 60000);
   return { remainingSize: safeNumber(result['size']), remainingCount: safeNumber(result['count']) };
 }
 
@@ -219,7 +233,7 @@ function networkInfo(type: TdObject | undefined): NetworkBreakdown {
 }
 
 function fileNetworkCategory(type: TdObject | undefined): NetworkBreakdown {
-  const storage = fileTypeInfo(type);
+  const storage = fileTypeInfo(fileTypeName(type));
   return { key: storage.key, label: storage.label, sent: 0, received: 0, duration: 0 };
 }
 

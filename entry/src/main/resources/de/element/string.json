@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "Nur Video"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "Hier erscheinen Downloads mit bekannter Quelle. Zum gesamten Cache gehören auch Dateien wie Profilbilder und Sticker."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "Zum Aufklappen tippen, dann „%1$s“ wählen"
     }
   ]
 }

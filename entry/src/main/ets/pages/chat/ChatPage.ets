@@ -210,6 +210,7 @@ import { LiveTopCardController } from './LiveTopCardController';
 import { SearchSession } from './SearchSession';
 import { SelectionSession } from './SelectionSession';
 import { ComposerSession } from './ComposerSession';
+import { ComposerDraftSync } from './ComposerDraftSync';
 import {
   MentionSuggestionState, CommandSuggestionState, InlineQueryState, StickerSuggestionState
 } from './ComposerSuggestionState';
@@ -276,6 +277,7 @@ import {
   RememberedChatViewport, isResumeFragment, rememberChatPosition, rememberedChatViewport
 } from '../../util/chatResume';
 import { conversationScopeId, conversationScopeKey } from '../../util/messageTopicScope';
+import { hasPendingDraftClear } from '../../util/pendingDraftClear';
 import { navigateToSearch } from '../../util/searchNav';
 import { navigateToSetting } from '../../util/settingsNav';
 import { getActiveTdAccountSlot, getActiveTdUserId } from '../../tdkit/Globals';
@@ -325,7 +327,6 @@ import { bottomFollowShouldApply } from '../../util/bottomFollow';
 import {
   NO_JUMP_LANDING, chunkPrependAllowed, jumpLandingDeadline, jumpLandingHolds
 } from '../../util/jumpLandingOwner';
-import { isResumeLanding } from '../../util/jumpAlign';
 import { entryInlineSize, entryOwnsVideoFile, entryPrefetchFile } from '../../util/entryVideoVariant';
 
 // B14 的四个建议控制器经宿主取值器拿 TDLib 客户端（缝的理由见
@@ -602,7 +603,7 @@ export struct ChatPage {
         onPaidMediaOpen: (messageId: number, index: number = 0): void => { this.onPaidMediaOpen(messageId, index); },
         onSpecialPhotoRetry: (messageId: number): void => { this.store?.retryPhoto(messageId); },
         onVideoRetry: (messageId: number): void => {
-          this.store?.requestVideoDownload(messageId, true);
+          this.store?.requestManualDownload(messageId, true);
         },
         onGiftCodeCopy: (code: string): void => { this.onGiftCodeCopy(code); },
         onGiveawayChannelOpen: (chatId: number): void => { if (chatId !== 0) { navigateToChatProfile({ 'chatId': chatId }); } },
@@ -695,6 +696,7 @@ export struct ChatPage {
             return;
           }
           this.composer.startReply(messageId);
+          if (this.composer.replyToId === messageId) { this.scheduleDraftSync(); }
         },
         onCopyText: (messageId: number): void => { this.copyMessageText(messageId); },
         onSelectText: (messageId: number): void => { this.openSelectText(messageId); },
@@ -725,7 +727,7 @@ export struct ChatPage {
         },
         onRecognizeSpeech: (messageId: number): void => { this.recognizeSpeech(messageId); },
         onVideoNoteDownload: (messageId: number): void => {
-          this.store?.requestVideoDownload(messageId, true);
+          this.store?.requestManualDownload(messageId);
         },
         onLiveStreamTap: (_groupCallId: number): void => { this.topCard.onLiveStreamTap(); }
       };
@@ -1203,8 +1205,7 @@ export struct ChatPage {
   private composerMountScheduled: boolean = false;
   private composerMountSeq: number = 0;
   private composerController: TextAreaController = new TextAreaController();
-  private draftSyncTimer: number = -1;
-  private lastLocalDraftEditMs: number = 0;
+  private draftSync: ComposerDraftSync = new ComposerDraftSync();
   // 选好但还没发出去的媒体。和 composer.replyToId 正交——回复某条 + 附图 +
   // 配文是一次完整操作，所以不进 ComposerSession 那个互斥状态机（B9 批搬迁
   // 前叫 composerMode，见 util/pendingMedia）。
@@ -1388,6 +1389,7 @@ export struct ChatPage {
   }
 
   private resetComposerSession(): void {
+    this.draftSync.reset();
     this.dropReceiver.cancel();
     this.setDropHover(false);
     this.dropHover.dispose();
@@ -1709,6 +1711,7 @@ export struct ChatPage {
       headerChromeHeight: (): number => this.headerChromeHeight(),
       viewerOpen: (): boolean => this.viewerOpen(),
       jumpLandingHolding: (): boolean => this.jumpLandingHolding(),
+      onUserTimelineInput: (): void => { this.onUserTimelineInput(); },
       syncReturnState: (): void => { this.syncReturnState(); },
       markVisibleRead: (end: number): void => { this.markVisibleRead(end); },
       closeBottomPanels: (): void => { this.closeBottomPanels(); },
@@ -1742,20 +1745,15 @@ export struct ChatPage {
       store: (): MessageStore | null => this.store,
       groups: (): AlbumGroup[] => this.timeline.groups,
       curStartIdx: (): number => this.timeline.curStartIdx,
-      prepareUserJump: (): void => { this.prepareUserJump(); },
-      scrollToLatest: (): void => { this.scrollToLatest(); },
+      prepareUserJump: (): void => { this.prepareUserJump(true); },
+      scrollToLatest: (): void => { this.scrollToLatest(true); },
       // scroller 是页面独有的（不变量 10），所以这条动作回调把
       // 「怎么滚到那一行」（现在是居中，见 scrollToJumpTarget）这个细节挡在控制器之外，
       // 顺带让 ArkUI 的滚动类型不必进那个文件。
-      scrollToIndex: (index: number): void => {
-        const targetId: number = this.timeline.groups[index]?.head.id ?? 0;
-        if (targetId > 0) {
-          this.scrollAndSettleJumpTarget(index, targetId, false, 0, false, false);
-        } else {
-          this.timeline.scrollToJumpTarget(index);
-        }
+      scrollToIndex: (index: number, targetId: number): void => {
+        this.scrollAndSettleJumpTarget(index, targetId, false, 0, false, false);
       },
-      flashAtIndex: (index: number): void => { this.flash.flashAtIndex(index); },
+      flashAtIndex: (index: number, targetId: number): void => { this.flash.flashAtIndex(index, targetId); },
       jumpToPinned: (messageId: number): void => { this.jumpToPinned(messageId); }
     });
     // 顶栏身份解析控制器接上宿主（B8）。前九个是取值器——控制器不缓存页面的
@@ -2741,7 +2739,7 @@ export struct ChatPage {
     // so the host receives row data and chat kind in the same snapshot.
     const autoScope: string = this.isChannel ? 'channel' : (this.isGroup ? 'group' : 'private');
     this.mediaSave.onSnapshot(list, store, autoScope);
-    this.landPendingJump(groups);
+    this.landPendingJump(groups, resumeLandingPrepared);
     // Empty/error chats never start message admission, while populated chats
     // reach this call again after the staged release completes. The method's
     // store/stage guards make both paths converge without a timer race.
@@ -3206,8 +3204,9 @@ export struct ChatPage {
     withFlash: boolean,
     isAsyncLoad: boolean
   ): void {
+    this.beginJumpLanding();
     const jumpSeq: number = ++this.jumpLayoutSeq;
-    const touchSeq: number = this.timeline.userTouchSeq;
+    const inputEpoch: number = this.timeline.followIntentEpoch;
     if (resume) {
       this.timeline.scrollToTimelineIndexAtY(initialIdx, itemY);
     } else {
@@ -3218,7 +3217,7 @@ export struct ChatPage {
     }
     const stillOwned = (): boolean =>
       jumpSeq === this.jumpLayoutSeq &&
-      touchSeq === this.timeline.userTouchSeq &&
+      inputEpoch === this.timeline.followIntentEpoch &&
       !this.timeline.listTouchActive &&
       this.timeline.pageVisible;
     const settleDelays: number[] = isAsyncLoad ? [80, 220, 420] : [60, 180];
@@ -3249,29 +3248,23 @@ export struct ChatPage {
     }
   }
 
-  private landPendingJump(groups: AlbumGroup[]): void {
+  private landPendingJump(groups: AlbumGroup[], resume: boolean = false): void {
     // A pinned/quoted jump target that had to be loaded has now arrived — scroll to it.
     if (this.pendingJumpId !== 0) {
       const jumpTargetId: number = this.pendingJumpId;
       const jg: number = groupIndexOf(groups, jumpTargetId);
       logW(`[Jump80] pending land target=${jumpTargetId} idx=${jg} rows=${groups.length}`);
       if (jg >= 0) {
-        const itemY: number = jumpTargetId === this.timeline.resumeDividerId
-          ? this.timeline.resumeDividerItemY : 0;
-        // 回到上次阅读位置按记下的行内偏移原样恢复；其余（@提及、引用、置顶、
-        // 搜索结果、消息链接……）一律居中。按行比，见 util/jumpAlign。
-        const resumeRow: number = this.timeline.resumeDividerId > 0
-          ? groupIndexOf(groups, this.timeline.resumeDividerId) : -1;
-        const resume: boolean = isResumeLanding(jg, resumeRow);
+        const itemY: number = resume ? this.timeline.resumeDividerItemY : 0;
         this.pendingJumpId = 0;
+        this.store?.finishHistoryJumpAt(jumpTargetId);
         // 落地宽限从**此刻**起算（issue #51）：原来只在点击时上了 900ms，目标不在
         // 窗口里要先 loadAround，慢链路上一超时，刚压进返回栈的那层就被
         // syncReturnState 当成"手动滑过"弹掉了。
         this.jumpLandingUntil = Date.now() + JUMP_LANDING_GRACE_MS;
         // 异步落地这条路才是被抢的那条：pendingJumpId 上一行刚清零，所有
         // 「让路给跳转」的判据同时失效（util/jumpLandingOwner 文件头）。
-        this.beginJumpLanding();
-        this.topCard.finishPinnedJump();
+        this.topCard.finishPinnedJump(jumpTargetId);
         this.scrollAndSettleJumpTarget(jg, jumpTargetId, resume, itemY, true, true);
       }
     }
@@ -3304,11 +3297,8 @@ export struct ChatPage {
         this.replyKeyboardSendingKey = '';
       }
     }));
-    // 三个值仍在这里从**订阅时的那个 store 形参**现取（不是 this.store），再交给
-    // 控制器落库——控制器不去猜数据源是谁。夹紧 pinnedCycle、清空时收掉跳转闸门、
-    // 结算同步态这三步整体搬进了 applyPinned()（B5）。
-    this.subscriptions.set('pinned', store.subscribePinned((s: string) => {
-      this.topCard.applyPinned(s, store.getPinnedIds().length, store.getPinnedLoadState());
+    this.subscriptions.set('pinned', store.subscribePinned((): void => {
+      this.topCard.applyPinned(store.getPinnedEntries(), store.getPinnedLoadState());
     }));
   }
 
@@ -3567,6 +3557,7 @@ export struct ChatPage {
 
   private handleWillHide(): void {
     this.mediaSave.leavePendingFileInDownloads();
+    // 离开会话即撤销「前台免打扰」资格：此后这个会话的新消息照常通知。
     hideNoticeChat(this.chatDestToken);
     this.remoteDelete.flush();
     cancelClearChatDetailHiding(true);
@@ -3687,7 +3678,7 @@ export struct ChatPage {
   }
 
   private persistDraftAndViewport(): void {
-    this.clearDraftSyncTimer();
+    this.draftSync.cancel();
     // Sync the composer draft to the account (other devices see it). While an
     // edit is in progress the real draft is the stashed pre-edit text.
     const draftText: string = this.composer.draftToPersist(this.draft);
@@ -3710,7 +3701,7 @@ export struct ChatPage {
   }
 
   private disposeTimersAndSeqGuards(): void {
-    this.clearDraftSyncTimer();
+    this.draftSync.reset();
     const markdown = this.markdownResolver; this.markdownResolver = null;
     if (markdown !== null) { markdown.cancel().catch((error: Error): void => { logE(`Markdown cleanup failed: ${error.message}`); }); }
     this.inputSwitch.dispose();
@@ -4510,7 +4501,8 @@ export struct ChatPage {
   // 一次可见范围里可能连着落好几条译文，所以**合并**：只记第一次的位置，
   // 后面每次都把落定的时刻往后推，最后统一补一次。
   private holdAnchorForTranslation(): void {
-    if (!shouldHoldTranslationAnchor(this.timeline.atBottom, this.timeline.anchorIndexFresh())) {
+    if (this.pendingJumpId !== 0 || this.jumpLandingHolding() ||
+      !shouldHoldTranslationAnchor(this.timeline.atBottom, this.timeline.anchorIndexFresh())) {
       return;
     }
     if (this.translationAnchorIdx < 0) {
@@ -4571,12 +4563,39 @@ export struct ChatPage {
     this.timeline.glueBottom('translationGrowth');
   }
 
-  private prepareUserJump(): void {
+  private prepareUserJump(fromPinnedBanner: boolean = false): void {
+    if (!fromPinnedBanner) { this.topCard.onPinnedUserScroll(); }
+    this.cancelPendingHistoryPosition();
+    this.timeline.invalidateScrollWork();
+    this.timeline.scrollActionSeq++;
+    this.timeline.anchor.invalidate();
+    this.bottomChromeLayoutSeq++;
+    this.translationAnchorIdx = -1;
     this.timeline.clearFloatingDate();
     this.timeline.stayAtUnread = false;
     this.timeline.initialJumpTargetId = 0;
+    this.routeResumeWaiting = false;
+    this.resumeScrollPending = false;
+    this.pendingResumeId = 0;
     this.jumpLayoutSeq++;
     this.flash.cancelFlash();
+  }
+
+  private cancelPendingHistoryPosition(): void {
+    this.store?.invalidatePendingHistoryJump();
+    this.pendingJumpId = 0;
+    this.clearPendingScrollBottom('positionChanged');
+    this.scrollToBottomBusy = false;
+    this.topCard.finishPinnedJump();
+    this.jumpLandingSettleUntil = NO_JUMP_LANDING;
+  }
+
+  private onUserTimelineInput(): void {
+    if (this.pendingJumpId !== 0 || this.pendingScrollBottom || this.scrollToBottomBusy) {
+      this.cancelPendingHistoryPosition();
+    } else {
+      this.jumpLandingSettleUntil = NO_JUMP_LANDING;
+    }
   }
 
   // 跳转落地的所有权窗口：开窗与问询各一行，判据全在 util/jumpLandingOwner。
@@ -4604,8 +4623,11 @@ export struct ChatPage {
     }
     const targetId: number = messageId;
     this.pendingJumpId = targetId;
+    store.revealFilteredMessage(targetId);
+    // A hidden row already in this window can be published and positioned synchronously.
+    if (this.pendingJumpId !== targetId) { return; }
     store.loadAround(targetId, (found: boolean): void => {
-      if (!found && this.pendingJumpId === targetId) {
+      if (this.store === store && !found && this.pendingJumpId === targetId) {
         this.pendingJumpId = 0;
         this.topCard.finishPinnedJump();
         this.store?.refreshPinned();
@@ -4806,7 +4828,6 @@ export struct ChatPage {
 
   private jumpToLinkedMessageInThisChat(messageId: number): void {
     this.prepareUserJump();
-    this.beginJumpLanding();
     const gidx = groupIndexOf(this.timeline.groups, messageId);
     logW(`[MsgLink] jump chat=${this.chatId} msg=${messageId} inGroups=${gidx >= 0}` +
       ` rows=${this.timeline.groups.length}`);
@@ -4840,17 +4861,18 @@ export struct ChatPage {
   // 点引用块：先把"跳走之前在哪"压进返回栈，再跳。
   // 返回点取**被点的那条消息**，不是视口底部那条：引用块可能在屏幕靠上，
   // 跨屏的长消息里两者能差一整屏。fromId 为 0（拿不到）时退回视口底部。
-  private onReplyTap(messageId: number, fromId: number = 0): void {
+  private onReplyTap(messageId: number, fromId: number = 0, fromPinnedList: boolean = false): void {
     if (messageId <= 0) {
       return;
     }
     this.returnState = pushJump(this.returnState, fromId > 0 ? fromId : this.timeline.curBottomId);
     this.jumpLandingUntil = Date.now() + JUMP_LANDING_GRACE_MS;
     this.prepareUserJump();
-    this.beginJumpLanding();
     const gidx = groupIndexOf(this.timeline.groups, messageId);
     if (gidx >= 0) {
       this.scrollAndSettleJumpTarget(gidx, messageId, false, 0, true, false);
+    } else if (fromPinnedList) {
+      this.jumpToPinned(messageId);
     } else if (this.store !== null) {
       this.pendingJumpId = messageId;
       this.store.loadAround(messageId, (found: boolean): void => {
@@ -6200,14 +6222,15 @@ export struct ChatPage {
     }));
   }
 
-  private doSend(): void {
+  private doSend(sendDate: number = 0, silent: boolean = false): void {
     if (this.composer.editingId !== 0) {
       this.commitEdit();
       return;
     }
     // 有暂存媒体就走相册路径，正文当说明。判断放在文本的空串闸门之前——
     // 只挑了图没打字也要能发。
-    if (hasPendingMedia(this.pendingMedia)) {
+    const fromSendOptions: boolean = silent || sendDate > 0;
+    if (!fromSendOptions && hasPendingMedia(this.pendingMedia)) {
       this.sendPendingMedia();
       return;
     }
@@ -6225,14 +6248,16 @@ export struct ChatPage {
       return;
     }
     const replyId: number = this.composer.replyToId;
+    const replyName: string = this.composer.replyToName;
+    const replyText: string = this.composer.replyToText;
     const mentionsSnapshot: NameMention[] = this.mention.readPendingNameMentions();
     this.command.closeMenu();
-    const needsLatestWindow: boolean = store.getHasMoreNewer();
+    const needsLatestWindow: boolean = sendDate === 0 && store.getHasMoreNewer();
     if (needsLatestWindow) {
       store.deferOutgoingForLatest();
     }
     let followToken: number = 0;
-    if (!needsLatestWindow) {
+    if (sendDate === 0 && !needsLatestWindow) {
       this.timeline.atBottom = true;
       this.timeline.stayAtUnread = false;
       // 发送是显式动作：接下来这条自己发的消息必须被看见，哪怕此刻列表只差几像素
@@ -6241,11 +6266,11 @@ export struct ChatPage {
     }
     // 按名字提及的实体在这里生成：偏移必须相对**实际发出去的那串文本**，
     // 所以用 trim 之后的 text，不是原始草稿。
-    const entities: TdObject[] = buildMentionEntities(text, this.mention.readPendingNameMentions());
+    const entities: TdObject[] = fromSendOptions ? [] : buildMentionEntities(text, mentionsSnapshot);
     // 清空放在**发送之前**，不等应答。消息本身不用我们伪造回显：TDLib 会先
     // 发 updateNewMessage（自己发的消息在 onNewMessage 里是放行的），列表那边
     // 立刻就有一条 pending 的气泡。
-    this.clearDraftSyncTimer();
+    const sendRevision: number = this.draftSync.beginLocalChange();
     this.draft = '';
     if (this.forumTopicId === 0 && rememberLocalDraft(this.chatId, '')) {
       bumpDraftEpoch();
@@ -6257,11 +6282,15 @@ export struct ChatPage {
     }
     this.mention.clear();
     this.command.clearItems();
-    store.sendAsync(text, replyId, entities, true).then((): void => {
+    store.sendAsync(text, replyId, entities,
+      { parseMarkdown: !fromSendOptions, clearDraft: true, sendDate: sendDate, silent: silent }).then((): void => {
+      if (fromSendOptions) {
+        showToast(sendDate > 0 ? $r('app.string.cp_scheduled') : $r('app.string.cp_sent_silently'), 1600);
+      }
       // The local outgoing row is now present. Replace the around-unread
       // window with the real latest page so the gap below it becomes ordinary
       // older history that can be loaded while scrolling upward.
-      if (needsLatestWindow && store.getHasMoreNewer()) {
+      if (this.store === store && needsLatestWindow && store.getHasMoreNewer()) {
         this.scrollToLatest();
       }
     }).catch((e: TdError): void => {
@@ -6269,11 +6298,16 @@ export struct ChatPage {
       logE(`ChatPage.doSend failed: ${e.message}`);
       // 提示语说的是"草稿已保留"，那就真的还回去。但用户可能已经开始写下
       // 一条了——那种情况不覆盖他的输入，只报错。
-      if (this.draft === '') {
+      if (this.store === store && this.draftSync.revision === sendRevision && this.draft === '' &&
+        this.composer.editingId === 0 && this.composer.replyToId === 0) {
         this.draft = draftSnapshot;
         this.mention.restorePendingNameMentions(mentionsSnapshot);
+        if (replyId !== 0) { this.composer.restoreReply(replyId, replyName, replyText); }
+        this.scheduleDraftSync();
+        showToast($r('app.string.cp_send_failed_kept'), 1800);
+      } else {
+        showToast($r('app.string.send_failed'), 1800);
       }
-      showToast($r('app.string.cp_send_failed_kept'), 1800);
     });
   }
 
@@ -6542,9 +6576,9 @@ export struct ChatPage {
   // 跳到指定消息：已在当前页就直接滚动并高亮，否则围绕它重新拉一页。
   // 定位后让目标气泡轻轻呼吸一次；「↓」返回与引用跳转共用这个反馈。
   private jumpToMessageId(targetId: number): void {
+    this.prepareUserJump();
     this.store?.revealFilteredMessage(targetId);
     this.jumpLandingUntil = Date.now() + JUMP_LANDING_GRACE_MS;
-    this.beginJumpLanding();
     const gidx: number = groupIndexOf(this.timeline.groups, targetId);
     logW(`[Jump80] jumpToMessageId target=${targetId} idxInLoaded=${gidx} rows=${this.timeline.groups.length}`);
     if (gidx >= 0) {
@@ -6607,7 +6641,9 @@ export struct ChatPage {
 
   // Long-press the send button: schedule or send silently.
   private showSendOptions(): void {
-    if (this.draft.trim() === '' || this.composer.editingId !== 0) { return; }
+    const store = this.store;
+    const topicId = this.forumTopicId;
+    if (store === null || this.draft.trim() === '' || this.composer.editingId !== 0) { return; }
     const labels: string[] = [str('cp_send_silently'), str('cp_send_in_1h'), str('cp_send_tomorrow_9')];
     this.getUIContext().getPromptAction().showActionMenu({
       title: $r('app.string.cp_send_options'),
@@ -6616,6 +6652,7 @@ export struct ChatPage {
         [promptAction.Button, promptAction.Button?, promptAction.Button?,
           promptAction.Button?, promptAction.Button?, promptAction.Button?]
     }).then((chosen): void => {
+      if (this.store !== store || this.forumTopicId !== topicId || this.composer.editingId !== 0) { return; }
       const nowSeconds = Math.floor(Date.now() / 1000);
       let sendDate = 0;
       let silent = false;
@@ -6631,16 +6668,7 @@ export struct ChatPage {
       } else {
         return;
       }
-      const text = this.draft.trim();
-      const replyId = this.composer.replyToId;
-      this.store?.sendScheduledAsync(text, replyId, sendDate, silent).then((): void => {
-        this.draft = '';
-        this.composer.clearReply();
-        showToast(sendDate > 0 ? $r('app.string.cp_scheduled') : $r('app.string.cp_sent_silently'), 1600);
-      }).catch((e: TdError): void => {
-        logE(`ChatPage.sendScheduled failed: ${e.message}`);
-        showToast($r('app.string.send_failed'), 1600);
-      });
+      this.doSend(sendDate, silent);
     }).catch((): void => {});
   }
 
@@ -6650,25 +6678,16 @@ export struct ChatPage {
   // updateChatAction 给 this.typing.onChatAction(u)，composerPlaceholder 改读
   // this.typing.label（详见 TypingIndicatorState.ets）。
 
-  private clearDraftSyncTimer(): void {
-    if (this.draftSyncTimer !== -1) {
-      clearTimeout(this.draftSyncTimer);
-      this.draftSyncTimer = -1;
-    }
-  }
-
   // 输入或修改回复目标时防抖 1.2s 自动同步草稿到云端与本地缓存，
   // 停留在聊天页或直接杀进程时其他端也能看到草稿。
   private scheduleDraftSync(): void {
     if (this.composer.editingId !== 0 || this.forumTopicId < 0) {
+      this.draftSync.beginLocalChange();
       return;
     }
-    this.lastLocalDraftEditMs = Date.now();
-    this.clearDraftSyncTimer();
     const targetChatId: number = this.chatId;
     const targetTopicId: number = this.forumTopicId;
-    this.draftSyncTimer = setTimeout((): void => {
-      this.draftSyncTimer = -1;
+    this.draftSync.schedule((): void => {
       if (this.chatId !== targetChatId || this.forumTopicId !== targetTopicId || this.composer.editingId !== 0) {
         return;
       }
@@ -6677,7 +6696,7 @@ export struct ChatPage {
         bumpDraftEpoch();
       }
       this.store?.saveDraft(draftText, this.composer.replyToId);
-    }, 1200);
+    });
   }
 
   private restoreReplyDraft(replyToId: number): void {
@@ -6699,11 +6718,13 @@ export struct ChatPage {
     }
     const targetChatId: number = this.chatId;
     const targetTopicId: number = this.forumTopicId;
+    const revision: number = this.draftSync.revision;
     const req: TdRequest = { '@type': 'getMessage' };
     req['chat_id'] = targetChatId;
     req['message_id'] = replyToId;
     getTdClient().send(req).then((msg: TdObject): void => {
-      if (this.chatId !== targetChatId || this.forumTopicId !== targetTopicId || this.composer.editingId !== 0) {
+      if (this.draftSync.revision !== revision || this.chatId !== targetChatId ||
+        this.forumTopicId !== targetTopicId || this.composer.editingId !== 0) {
         return;
       }
       const content = msg['content'] as TdObject | undefined;
@@ -6713,7 +6734,8 @@ export struct ChatPage {
         : (caption !== undefined ? ((caption['text'] as string | undefined) ?? '') : '');
       this.composer.restoreReply(replyToId, '', preview);
     }).catch((): void => {
-      if (this.chatId === targetChatId && this.forumTopicId === targetTopicId && this.composer.editingId === 0) {
+      if (this.draftSync.revision === revision && this.chatId === targetChatId &&
+        this.forumTopicId === targetTopicId && this.composer.editingId === 0) {
         this.composer.restoreReply(replyToId, '', '');
       }
     });
@@ -6722,17 +6744,15 @@ export struct ChatPage {
   // 停留在聊天页内时实时响应其他端推送的 updateChatDraftMessage。
   private onCloudDraftUpdate(update: TdObject): void {
     if (((update['chat_id'] as number | undefined) ?? 0) !== this.chatId ||
-      this.forumTopicId !== 0 || this.composer.editingId !== 0) {
+      this.forumTopicId !== 0 || this.composer.editingId !== 0 ||
+      hasPendingDraftClear(getTdClient(), this.chatId, 'chat')) {
       return;
     }
     const parsed: ParsedTdDraft = parseTdDraftMessage(update['draft_message'] as TdObject | undefined);
     if (parsed.text === this.draft && parsed.replyToId === this.composer.replyToId) {
       return;
     }
-    // 用户正在连续按键的 2 秒窗口内不打断当前输入，避免回声覆盖光标。
-    if (this.composerFocused && Date.now() - this.lastLocalDraftEditMs < 2000) {
-      return;
-    }
+    if (!this.draftSync.acceptCloudChange(this.composerFocused)) { return; }
     this.draft = parsed.text;
     this.restoreReplyDraft(parsed.replyToId);
   }
@@ -6744,14 +6764,20 @@ export struct ChatPage {
     }
     const targetChatId: number = this.chatId;
     const targetTopicId: number = this.forumTopicId;
+    const revision: number = this.draftSync.revision;
     const isForumTopic: boolean = targetTopicId > 0;
+    const client = getTdClient();
+    const scope: string = conversationScopeKey(this.threadRootId, targetTopicId, this.directMessagesTopicId);
+    if (hasPendingDraftClear(client, targetChatId, scope)) { return; }
     const req: TdRequest = { '@type': isForumTopic ? 'getForumTopic' : 'getChat' };
     req['chat_id'] = targetChatId;
     if (isForumTopic) {
       req['forum_topic_id'] = targetTopicId;
     }
-    getTdClient().send(req).then((obj: TdObject): void => {
-      if (this.chatId !== targetChatId || this.forumTopicId !== targetTopicId || this.composer.editingId !== 0) {
+    client.send(req).then((obj: TdObject): void => {
+      if (this.draftSync.revision !== revision || this.chatId !== targetChatId ||
+        this.forumTopicId !== targetTopicId || this.composer.editingId !== 0 ||
+        hasPendingDraftClear(client, targetChatId, scope)) {
         return;
       }
       const parsed: ParsedTdDraft = parseTdDraftMessage(obj['draft_message'] as TdObject | undefined);
@@ -7256,21 +7282,21 @@ export struct ChatPage {
     logW(`[JumpLatest] #${this.jumpLatestSeq} pendingBottom cleared by=${source}`);
   }
 
-  private scrollToLatest(): void {
+  private scrollToLatest(fromPinnedBanner: boolean = false): void {
     if (this.store === null || this.scrollToBottomBusy) {
       logW(`[JumpLatest] #${this.jumpLatestSeq} abort reason=` +
         `${this.store === null ? 'storeNull' : 'busy'} ${this.scrollStateProbe()}`);
       return;
     }
-    this.prepareUserJump();
+    this.prepareUserJump(fromPinnedBanner);
     // Far from the live tail — unloaded pages below, OR a long stretch of
     // already-loaded history (scrollToIndex over thousands of lazy rows still
     // lays them out one by one and visibly crawls): atomically replace the
     // window with the newest page.
     const farFromEnd: boolean = this.timeline.groups.length - this.timeline.curStartIdx > JUMP_RELOAD_THRESHOLD;
     const probeSeq: number = this.jumpLatestSeq;
+    const actionSeq: number = this.timeline.scrollActionSeq;
     if (this.store.getHasMoreNewer() || farFromEnd) {
-      const actionSeq: number = ++this.timeline.scrollActionSeq;
       this.scrollToBottomBusy = true;
       this.pendingScrollBottom = true;
       logW(`[JumpLatest] #${probeSeq} path=reload farFromEnd=${farFromEnd}` +
@@ -7298,7 +7324,6 @@ export struct ChatPage {
       return;
     }
     // Close to the end and fully loaded — snap instantly, no animated crawl.
-    const actionSeq: number = ++this.timeline.scrollActionSeq;
     const snapIndex: number = Math.max(0, this.timeline.groups.length - 1);
     logW(`[JumpLatest] #${probeSeq} path=snap call=scrollToIndex index=${snapIndex}` +
       ` actionSeq=${actionSeq} ${this.scrollStateProbe()}`);
@@ -7645,7 +7670,7 @@ export struct ChatPage {
       onVideoClose: (): void => {
         this.overlayState.showVideoNoteRecorder = false;
       },
-      onPinnedJump: (messageId: number): void => { this.onReplyTap(messageId); },
+      onPinnedJump: (messageId: number): void => { this.onReplyTap(messageId, 0, true); },
       effectDuration: (key: string, ms: number): number => this.chatEffectDuration(key, ms)
     });
   }

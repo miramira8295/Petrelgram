@@ -15,7 +15,7 @@ export interface CacheRecord {
   size: number;       // 总字节，0 = 未知
   mimeType: string;
   preview: string;
-  // 用户点过「后台缓存」：播放结束、滑出可见窗口时不许被自动取消。一旦为真就保持为真。
+  // 用户要求补完的后台传输。浏览保留这个意图，TDLib 确认整份下完后释放。
   background: boolean;
   addedAt: number;    // 毫秒
   // 用户在下载中心暂停了这条后台缓存：重启应用后不自动续上。只由 withCachePaused 改，upsert 沿用旧值。
@@ -38,10 +38,11 @@ export function upsertCacheRecord(list: CacheRecord[], rec: CacheRecord, cap: nu
     return list;
   }
   const prev: CacheRecord | undefined = list.find((r: CacheRecord): boolean => r.fileId === rec.fileId);
+  const hasSource: boolean = rec.chatId !== 0 && rec.messageId > 0;
   const merged: CacheRecord = prev === undefined ? rec : {
     fileId: rec.fileId,
-    chatId: pickNumber(rec.chatId, prev.chatId),
-    messageId: pickNumber(rec.messageId, prev.messageId),
+    chatId: hasSource ? rec.chatId : prev.chatId,
+    messageId: hasSource ? rec.messageId : prev.messageId,
     kind: pickText(rec.kind, prev.kind),
     name: pickText(rec.name, prev.name),
     size: pickNumber(rec.size, prev.size),
@@ -111,7 +112,7 @@ export function serializeCacheRecords(list: CacheRecord[]): string {
   return JSON.stringify(list);
 }
 
-function copyCacheRecord(r: CacheRecord): CacheRecord {
+export function copyCacheRecord(r: CacheRecord): CacheRecord {
   return {
     fileId: r.fileId, chatId: r.chatId, messageId: r.messageId, kind: r.kind, name: r.name, size: r.size,
     mimeType: r.mimeType, preview: r.preview, background: r.background, addedAt: r.addedAt, paused: r.paused,

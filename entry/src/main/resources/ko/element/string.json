@@ -13455,6 +13455,14 @@
     {
       "name": "mv_forward_video_only",
       "value": "동영상만"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "이 목록에는 출처가 기록된 다운로드가 표시됩니다. 위의 캐시 사용량에는 프로필 사진과 스티커 등의 파일도 포함됩니다."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "탭하여 펼친 후 ‘%1$s’ 선택"
     }
   ]
 }

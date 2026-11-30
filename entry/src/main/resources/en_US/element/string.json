@@ -14115,6 +14115,42 @@
     {
       "name": "mf_global_badge",
       "value": "Global"
+    },
+    {
+      "name": "fnc_banner_text",
+      "value": "%s new chats can be added to this folder"
+    },
+    {
+      "name": "fnc_view",
+      "value": "View"
+    },
+    {
+      "name": "fnc_sheet_title",
+      "value": "New Chats in \"%s\""
+    },
+    {
+      "name": "fnc_sheet_sub",
+      "value": "The folder creator added %s new chats. Select which ones to join."
+    },
+    {
+      "name": "fnc_add_selected",
+      "value": "Add %s Chats"
+    },
+    {
+      "name": "fnc_ignore_update",
+      "value": "Ignore Update"
+    },
+    {
+      "name": "fnc_dismissed",
+      "value": "Folder update dismissed"
+    },
+    {
+      "name": "dc_cache_without_downloads",
+      "value": "This list shows downloads with a known source. The cache total also includes files such as profile photos and stickers."
+    },
+    {
+      "name": "dc_notify_tap_for_controls",
+      "value": "Tap to expand, then choose “%1$s”"
     }
   ]
 }
