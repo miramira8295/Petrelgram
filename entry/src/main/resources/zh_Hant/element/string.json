@@ -13429,6 +13429,10 @@
       "value": "目標：%1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "請先下載再拖曳"
+    },
+    {
       "name": "drop_release_draft",
       "value": "放開填入輸入框"
     },

@@ -93,7 +93,7 @@ function setup() {
     const page = new ctx.RootProbe();
     Object.assign(page, {
       navBarVisible: false, listRenderActive: false, lastReportedNavBarVisible: false,
-      chatDetailShown: false, chatStack: { size: () => 0 },
+      chatDetailShown: false, chatStack: { size: () => 0 }, profileStack: { size: () => 0 },
       widthBp: 1, heightBp: 2, forceSingleColumn: false, windowPortrait: true, viewerCoversWindow: false,
       suspendListRendering() {}, flushFolderBadges() {}, resumeListRenderingAfterTransition() {}, closeQr() {}
     });

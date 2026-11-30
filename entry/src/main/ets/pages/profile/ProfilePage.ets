@@ -1157,7 +1157,8 @@ export struct ProfilePage {
   }
 
   private avatarRing(): number {
-    return avatarRingOf(this.effectiveAvatarPull(), this.isAvatarExpanded(), AVATAR_PROFILE_RING);
+    return avatarRingOf(this.effectiveAvatarPull(), this.isAvatarExpanded(), AVATAR_PROFILE_RING,
+      this.avatarTargetWidth() - this.avatarPhotoW());
   }
 
   private avatarBoxW(): number {

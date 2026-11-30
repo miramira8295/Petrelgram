@@ -1,6 +1,5 @@
 import { showToast } from '../../util/toast';
-import { getActiveTdAccountSlot } from '../../tdkit/Globals';
-import { isSameChatMessageDrag, isSameChatMessageDragExtra } from '../../util/messageDragOrigin';
+import { hasExternalDragSource, isMessageDragEvent, isMessageDragTag, setMessageDragActive } from '../../util/messageDragOrigin';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { logI, logE } from '../../util/log';
 import { common } from '@kit.AbilityKit';
@@ -34,9 +33,10 @@ export class ChatDropReceiver {
   }
 
   receive(event: DragEvent, context: common.Context, ui: UIContext, host: ShareArrivalHost,
-    active: () => boolean, target: string, chatId: number, extraParams?: string): void {
-    const account: string = getActiveTdAccountSlot();
-    if (isSameChatMessageDragExtra(extraParams, account, chatId)) {
+    active: () => boolean, target: string, extraParams?: string): void {
+    const external = hasExternalDragSource(event, context.applicationInfo.name);
+    if (isMessageDragEvent(extraParams, external)) {
+      setMessageDragActive(false);
       event.setResult(DragResult.DRAG_CANCELED);
       return;
     }
@@ -46,6 +46,15 @@ export class ChatDropReceiver {
       showToast($r('app.string.processing'), 2500);
       return;
     }
+    let immediate: udc.UnifiedData | null = null;
+    try {
+      const data = event.getData();
+      if (!external && isMessageDragTag(data.properties.tag ?? '')) {
+        event.setResult(DragResult.DRAG_CANCELED);
+        return;
+      }
+      if (data.getRecords().length > 0) { immediate = data; }
+    } catch (error) { logI(`[Drop] event data unavailable code=${(error as BusinessError).code ?? 0}`); }
     const generation = ++this.generation;
     const current = (): boolean => generation === this.generation && active();
     const now = Date.now();
@@ -55,11 +64,6 @@ export class ChatDropReceiver {
     this.pending = true;
     let retained = false;
     const cleanup = (): void => { fs.rmdir(directory).catch((): void => {}); };
-    const decode = (data: udc.UnifiedData): Promise<SharedPayload | null> => {
-      // Also check the UDMF marker after deferred or system-mediated delivery.
-      if (isSameChatMessageDrag(data.properties.tag ?? '', account, chatId)) { return Promise.resolve(null); }
-      return decodeDrop(data, directory, current);
-    };
     const load = (): Promise<SharedPayload | null> => new Promise<SharedPayload | null>((resolve, reject): void => {
       let settled = false;
       let loadingKey = '';
@@ -75,15 +79,10 @@ export class ChatDropReceiver {
       timer = setTimeout(fail, 60000);
       // Local SuperHub drags can already carry the complete data on this event.
       // Asking UDMF to fetch the same key again may find no DB entry.
-      let immediate: udc.UnifiedData | null = null;
-      try {
-        const data = event.getData();
-        if (data.getRecords().length > 0) { immediate = data; }
-      } catch (error) { logI(`[Drop] event data unavailable code=${(error as BusinessError).code ?? 0}`); }
       if (immediate !== null) {
         settled = true; clearTimeout(timer); this.abort = null;
         logI('[Drop] reading event payload');
-        decode(immediate).then(resolve).catch(reject);
+        decodeDrop(immediate, directory, current).then(resolve).catch(reject);
         return;
       }
       try {
@@ -98,7 +97,8 @@ export class ChatDropReceiver {
             if (!current() || progress.progress < 0) { fail(); return; }
             if (progress.progress !== 100 || data === null) { return; }
             settled = true; clearTimeout(timer); this.abort = null;
-            decode(data).then(resolve).catch(reject);
+            if (!external && isMessageDragTag(data.properties.tag ?? '')) { resolve(null); return; }
+            decodeDrop(data, directory, current).then(resolve).catch(reject);
           }
         });
       } catch (error) { logE(`[Drop] deferred start failed code=${(error as BusinessError).code ?? 0}`); fail(); }

@@ -5,6 +5,8 @@ export const MESSAGE_DRAG_HOLD_MS: number = 320;
 export const MESSAGE_HOLD_SLOP_VP: number = 10;
 export const MESSAGE_TOUCH_DRAG_DISTANCE_VP: number = 42;
 
+export type BeginMessagePreview = (ids: number[]) => (commit: boolean) => void;
+
 export class MessageDragGesture {
   private started: number = -1;
   private x: number = 0;
@@ -17,19 +19,25 @@ export class MessageDragGesture {
   private finished: boolean = false;
   private held: boolean = false;
   private menuOpened: boolean = false;
+  private finishPreview?: (commit: boolean) => void;
+  private cancelPreflight?: () => void;
 
   reset(): void {
     this.started = -1; this.x = 0; this.y = 0; this.maxDistance = 0;
     this.touch = false; this.moved = false; this.earlyMove = false;
     this.claimed = false; this.finished = false; this.held = false;
-    this.menuOpened = false;
+    this.menuOpened = false; this.resolvePreview(false); this.releasePreflight();
   }
+
+  // Parent row Down also sees child events. Forget only the previous, completed
+  // contact so a new press in row whitespace can select or swipe as usual.
+  resetIfFinished(): void { if (this.finished) { this.reset(); } }
 
   begin(x: number, y: number, now: number, touch: boolean = false): void {
     this.started = now; this.x = x; this.y = y; this.maxDistance = 0;
     this.touch = touch; this.moved = false; this.earlyMove = false;
     this.claimed = false; this.finished = false; this.held = false;
-    this.menuOpened = false;
+    this.menuOpened = false; this.resolvePreview(false); this.releasePreflight();
   }
 
   prefersDrag(now: number): boolean {
@@ -44,7 +52,10 @@ export class MessageDragGesture {
     if (dist > this.maxDistance) { this.maxDistance = dist; }
     if (dist > MESSAGE_HOLD_SLOP_VP) {
       this.moved = true;
-      if (!this.held && !this.menuOpened) { this.earlyMove = true; }
+      if (!this.held && !this.menuOpened && !this.earlyMove) {
+        this.earlyMove = true;
+        if (this.touch) { this.releasePreflight(); }
+      }
     }
   }
 
@@ -55,6 +66,28 @@ export class MessageDragGesture {
     }
   }
 
+  // Only the gesture that opened a preview can finish it on release or cancel.
+  previewSelection(ids: number[], begin?: BeginMessagePreview): boolean {
+    if (begin === undefined || this.started < 0 || this.finished || this.claimed || this.earlyMove) { return false; }
+    this.markMenuOpened();
+    if (this.finishPreview === undefined) { this.finishPreview = begin(ids); }
+    return true;
+  }
+
+  trackPreflight(cancel: () => void): void { this.cancelPreflight = cancel; }
+
+  private releasePreflight(): void {
+    const cancel = this.cancelPreflight;
+    this.cancelPreflight = undefined;
+    cancel?.();
+  }
+
+  private resolvePreview(commit: boolean): void {
+    const finish = this.finishPreview;
+    this.finishPreview = undefined;
+    finish?.(commit);
+  }
+
   hasOpenedMenu(): boolean {
     return this.menuOpened && !this.claimed && !this.finished;
   }
@@ -62,6 +95,8 @@ export class MessageDragGesture {
   claim(): void {
     this.claimed = true;
     this.menuOpened = false;
+    this.resolvePreview(false);
+    this.releasePreflight();
   }
 
   // Mouse drags start at the native threshold; touch drags require a stationary
@@ -86,7 +121,11 @@ export class MessageDragGesture {
       this.started >= 0 && !this.earlyMove && now - this.started >= MESSAGE_HOLD_MENU_MS);
     const invoke: boolean = !this.finished && !this.menuOpened && held &&
       !canceled && !this.claimed && !this.moved;
+    const select: boolean = !this.finished && !canceled && !this.claimed &&
+      this.maxDistance < MESSAGE_TOUCH_DRAG_DISTANCE_VP;
     this.held = held; this.finished = true; this.menuOpened = false;
+    this.releasePreflight();
+    this.resolvePreview(select);
     return invoke;
   }
 }

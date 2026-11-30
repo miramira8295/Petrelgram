@@ -341,7 +341,7 @@ export struct ChatTimelineHost {
         }
         .width('100%')
         .alignItems(VerticalAlign.Center)
-        .backgroundColor(this.selection.active && this.selection.isRowSelected(ri.item)
+        .backgroundColor(this.selection.isRowSelected(ri.item)
           ? $r('app.color.select_highlight') : Color.Transparent)
         .onClick((): void => {
           if (!this.selection.active) {

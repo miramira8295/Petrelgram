@@ -71,7 +71,7 @@ for (const name of ['DrawnMessageRow', 'MessageBubbleShell']) {
     const state = gesture(); state.begin(0, 0, Date.now() - 600, touch);
     if (touch) { state.markMenuOpened(); }
     state.move(dist, 0, Date.now());
-    return { dragGesture: state, canDragMessage: () => true, touchOnBody: true,
+    return { dragGesture: state, canDragMessage: () => true, dragContentReady: () => true, touchOnBody: true,
       claimed: touch, touchRowId: 9, touchChatId: 1, rowGroup: { head: { id: 9, rowId: 9, contentType: 'text' } },
       rowData: { chatId: 1 }, data: { chatId: 1 }, msg: { id: 9, contentType: 'text' },
       context: { gestureClaimed: touch, msgContextMenuShown: true }, menuShown: true,

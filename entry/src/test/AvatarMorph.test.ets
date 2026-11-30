@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
-  AVATAR_BASE, AVATAR_CARD_RADIUS, AVATAR_EXPANDED_H, AVATAR_PROFILE_BASE, AVATAR_PROFILE_RING,
+  AVATAR_BASE, AVATAR_CARD_RADIUS, AVATAR_EXPAND_AT, AVATAR_EXPANDED_H, AVATAR_PROFILE_BASE, AVATAR_PROFILE_RING,
   AVATAR_RATIO_SPAN, AVATAR_RING,
   avatarDecodeHeightOf, avatarDecodeWidthOf, avatarHeightOf, avatarOffsetYOf,
   avatarRadiusOf, avatarRatioOf, avatarRingOf, avatarUsesCardLayout, avatarWidthOf, canExpandAvatar
@@ -52,10 +52,34 @@ export default function avatarMorphTest() {
       expect(avatarRingOf(20, true, AVATAR_PROFILE_RING)).assertEqual(0);
     });
 
+    it('窄分栏、手机和平板上，圆环都在照片碰到内容列边缘前消失', 0, () => {
+      const widths: number[] = [280, 320, 360, 390.75, 560, 840];
+      for (const width of widths) {
+        for (const baseSize of [AVATAR_BASE, AVATAR_PROFILE_BASE]) {
+          const baseRing: number = baseSize === AVATAR_BASE ? AVATAR_RING : AVATAR_PROFILE_RING;
+          let fits: boolean = true;
+          let ringTouchesEdge: boolean = false;
+          for (let pull: number = 0; pull <= AVATAR_RATIO_SPAN; pull += 0.25) {
+            const photo: number = avatarWidthOf(pull, false, width, baseSize);
+            const ring: number = avatarRingOf(pull, false, baseRing, width - photo);
+            const outer: number = photo + 2 * ring;
+            if (outer > width) { fits = false; }
+            if (ring > 0 && outer >= width - 0.5) { ringTouchesEdge = true; }
+          }
+          expect(fits).assertTrue();
+          expect(ringTouchesEdge).assertFalse();
+          expect(avatarRingOf(0, false, baseRing, width - baseSize)).assertEqual(baseRing);
+          expect(avatarWidthOf(0, true, width, baseSize)).assertEqual(width);
+        }
+      }
+    });
+
     it('越界上移在满行程后持续抵消 pull，把照片顶边钉死在目标顶边', 0, () => {
       const topInset = 80;
-      // 满行程后照片屏幕顶坐标 = topInset + pull + offsetY === 0
-      expect(topInset + 115 + avatarOffsetYOf(115, false, topInset)).assertEqual(0);
+      expect(AVATAR_EXPAND_AT).assertEqual(135);
+      expect(AVATAR_RATIO_SPAN).assertEqual(AVATAR_EXPAND_AT);
+      expect(topInset + 115 + avatarOffsetYOf(115, false, topInset) > 0).assertTrue();
+      expect(topInset + AVATAR_EXPAND_AT + avatarOffsetYOf(AVATAR_EXPAND_AT, false, topInset)).assertEqual(0);
       expect(topInset + 180 + avatarOffsetYOf(180, true, topInset)).assertEqual(0);
     });
 

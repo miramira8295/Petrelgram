@@ -8,8 +8,8 @@ import { ReactionTransitions } from '../../util/reactionTransitions';
 import { TextMeasureCache, textMeasureEnvironment, sharedTextMeasurements } from '../../util/textMeasureCache';
 import { DissolveDeleteEffect } from '../common/DissolveDeleteEffect';
 import { MESSAGE_HOLD_MENU_MS, MessageDragGesture } from '../../util/messageDragGesture';
-import { configureMessageDrag, startMessageTouchDrag } from '../../services/MessageDragSource';
-import { messageDragType } from '../../util/messageDrag';
+import { configureMessageDrag, preflightMessageDrag, endMessageDrag, startMessageTouchDrag } from '../../services/MessageDragSource';
+import { messageDragContentReady, messageDragType } from '../../util/messageDrag';
 import { tableScrollTouched } from '../../util/tableTouchChannel';
 import { JUMP_FOCUS_BRIGHTNESS, JUMP_FOCUS_SCALE } from '../../util/bubbleFocusChannel';
 import { pillSegments, PillSegment } from '../../util/systemPillLinks';
@@ -361,7 +361,7 @@ export struct MessageBubbleShell {
     this.attachMessageChannels(this.msg);
   }
 
-  aboutToDisappear(): void { this.detachMessageChannels(); }
+  aboutToDisappear(): void { this.dragGesture.reset(); this.detachMessageChannels(); }
 
   aboutToRecycle(): void {
     this.detachMessageChannels();
@@ -384,6 +384,7 @@ export struct MessageBubbleShell {
       this.context.bubbleW = this.measuredBubbleW;
       this.attachMessageChannels(this.msg);
     } else if (this.msg.id !== this.attachedMessageId) {
+      this.dragGesture.reset();
       // Sending keeps rowId stable while replacing a temporary message id.
       // Translation, like views, is keyed by message id rather than rowId.
       this.attachMessageChannels(this.msg);
@@ -484,30 +485,57 @@ export struct MessageBubbleShell {
 
   private canDragMessage(): boolean { return !this.data.selectionActive && !this.data.editingActive && this.group.memberIds.length === 1 && this.msg.id > 0 && messageDragType(this.msg.contentType) !== ''; }
 
+  private dragNoticeAt: number = 0;
+
+  private dragContentReady(): boolean {
+    return messageDragContentReady(messageDragType(this.msg.contentType), this.msg.photoPath,
+      this.msg.photoFullPath, this.msg.videoPath);
+  }
+
+  private notifyDragNeedsDownload(): void {
+    const now = Date.now();
+    if (now - this.dragNoticeAt < 1500) { return; }
+    this.dragNoticeAt = now;
+    showToast(str('drag_download_first'), 2500);
+  }
+
   private onDragSourceTouch(event: TouchEvent): void {
-    if (!this.canDragMessage()) { return; }
     const touch = event.touches[0] ?? event.changedTouches[0];
     const now = Date.now();
-    if (event.type === TouchType.Down && touch !== undefined) {
-      this.dragGesture.begin(touch.windowX, touch.windowY, now, event.source === SourceType.TouchScreen);
-      this.recordMenuOffset(touch.x, Number(event.target.area.width));
-    } else if (event.type === TouchType.Cancel || event.touches.length > 1) {
+    if (event.type === TouchType.Cancel || event.touches.length > 1) {
       this.dragGesture.end(now, true);
+    } else if (event.type === TouchType.Down && touch !== undefined) {
+      const draggable = this.canDragMessage();
+      if (!draggable && (this.data.selectionActive || !messageGesturePolicy(this.env.gestureScheme).longPressSelects)) { return; }
+      const touchScreen = event.source === SourceType.TouchScreen;
+      this.dragGesture.begin(touch.windowX, touch.windowY, now, touchScreen);
+      if (draggable) {
+        this.dragGesture.trackPreflight(preflightMessageDrag(this.data.chatId, this.msg.id, !touchScreen));
+      }
+      this.recordMenuOffset(touch.x, Number(event.target.area.width));
     } else if (event.type === TouchType.Move && touch !== undefined) {
-      if (this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now) &&
+      const wantsDrag: boolean = this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now) && this.canDragMessage();
+      if (wantsDrag && !this.dragContentReady()) {
+        // 手指已经做出拖拽动作但文件没下载：明确提示先下载，避免拖出空内容。
+        this.dragGesture.reset();
+        this.notifyDragNeedsDownload();
+        return;
+      }
+      if (wantsDrag &&
         (!this.context.gestureClaimed || this.dragGesture.hasOpenedMenu()) && !tableScrollTouched()) {
-        this.dragGesture.claim();
-        if (startMessageTouchDrag(this.getUIContext(), touch.id ?? 0, this.data.chatId, this.msg.id,
+        const started = startMessageTouchDrag(this.getUIContext(), touch.id ?? 0, this.data.chatId, this.msg.id,
           messageDragType(this.msg.contentType), `dissolve-delete-message-${this.data.chatId}-${this.msg.rowId}`,
-          (): void => { this.draggingMessage = false; })) {
+          (): void => { this.draggingMessage = false; });
+        this.dragGesture.claim();
+        if (started) {
           this.draggingMessage = true;
           this.context.gestureClaimed = true;
           this.context.msgContextMenuShown = false;
         }
       }
-    } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
+    } else if (event.type === TouchType.Up) {
       if (touch !== undefined) { this.dragGesture.move(touch.windowX, touch.windowY, now); }
-      if (this.dragGesture.end(now, event.type === TouchType.Cancel)) { this.onLongPress(); }
+      if (this.dragGesture.end(now, false)) { this.onLongPress(); }
     }
   }
 
@@ -542,10 +570,15 @@ export struct MessageBubbleShell {
     this.askDeletable();
     const policy: MessageGesturePolicy = messageGesturePolicy(this.env.gestureScheme);
     if (policy.longPressOpensMenu) {
+      this.dragGesture.markMenuOpened();
       this.context.msgContextMenuShown = true;
       return;
     }
     if (policy.longPressSelects) {
+      if (event !== undefined && this.actions.onPreviewMessages !== undefined) {
+        this.dragGesture.previewSelection(this.group.memberIds, this.actions.onPreviewMessages);
+        return;
+      }
       this.actions.onSelectMessages(this.group.memberIds);
     }
   }
@@ -1856,7 +1889,6 @@ export struct MessageBubbleShell {
     .parallelGesture(
       LongPressGesture({ fingers: 1, repeat: false, duration: MESSAGE_HOLD_MENU_MS })
         .onAction((event: GestureEvent): void => {
-          if (this.canDragMessage()) { this.dragGesture.markMenuOpened(); }
           this.onLongPress(event);
         })
     )
@@ -2031,17 +2063,20 @@ export struct MessageBubbleShell {
       // Keep native pre-drag lifting from competing with the menu preview/mask.
       .dragPreviewOptions({}, { isLiftingDisabled: true })
       .onDragStart((event: DragEvent): DragItemInfo => {
-        if (!this.canDragMessage() || !this.dragGesture.canStartDrag() ||
+        if (!this.canDragMessage() || !this.dragContentReady() || !this.dragGesture.canStartDrag() ||
           (this.context.gestureClaimed && !this.dragGesture.hasOpenedMenu()) || tableScrollTouched()) {
           event.setResult(DragResult.DRAG_CANCELED); return {};
         }
+        const info = configureMessageDrag(event, this.data.chatId, this.msg.id,
+          messageDragType(this.msg.contentType));
         this.dragGesture.claim();
+        if (!info.extraInfo) { return info; }
         this.draggingMessage = true;
         this.context.gestureClaimed = true;
         this.context.msgContextMenuShown = false;
-        return configureMessageDrag(event, this.data.chatId, this.msg.id, messageDragType(this.msg.contentType));
+        return info;
       })
-      .onDragEnd((): void => { this.draggingMessage = false; })
+      .onDragEnd((): void => { endMessageDrag(); this.draggingMessage = false; })
       .bindContextMenu(this.context.msgContextMenuShown, this.msgContextMenu(), {
         onAppear: (): void => {
           logW(`[Menu114] menu appear id=${this.msg.id}`);
@@ -2125,17 +2160,17 @@ export struct MessageBubbleShell {
               this.msg.isOutgoing, this.group.showAvatar)) {
               return;
             }
-            // A draggable body opens its menu on release, like DrawnMessageRow.
-            // Opening here at 500ms races the still-active native drag recognizer.
+            // The body owns its hold while the finger is down. This handler covers row whitespace.
             if (this.canDragMessage() && this.dragGesture.prefersDrag(Date.now())) { return; }
             this.recordRowMenuOffset(localX);
-            this.onLongPress(event);
+            this.onLongPress();
           })
       )
       // 每次按下先把认领标记清掉。onTouch 是冒泡事件，落在任何子元素上都会
       // 走到这里，所以这一下一定发生在子元素的点击判定之前。
       .onTouch((event: TouchEvent): void => {
         if (event.type === TouchType.Down) {
+          this.dragGesture.resetIfFinished();
           this.context.gestureClaimed = false;
           this.draggingMessage = false;
           // 按下这一刻判一次落点是否在边缘死区里，整个手势期间沿用。

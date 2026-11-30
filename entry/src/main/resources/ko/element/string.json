@@ -13425,6 +13425,10 @@
       "value": "대상: %1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "파일을 다운로드한 후 드래그하세요"
+    },
+    {
       "name": "drop_release_draft",
       "value": "놓아서 메시지 입력란에 삽입"
     },

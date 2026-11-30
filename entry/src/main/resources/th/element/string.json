@@ -13425,6 +13425,10 @@
       "value": "ปลายทาง: %1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "ดาวน์โหลดไฟล์ก่อนลาก"
+    },
+    {
       "name": "drop_release_draft",
       "value": "ปล่อยเพื่อแทรกในช่องข้อความ"
     },

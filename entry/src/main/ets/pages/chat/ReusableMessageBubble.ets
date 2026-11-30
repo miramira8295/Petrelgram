@@ -1,3 +1,4 @@
+import { BeginMessagePreview } from '../../util/messageDragGesture';
 import { PlaySlotChannel } from './PlaySlotChannel';
 import { DrawnStagedAlbumRow } from './DrawnStagedAlbumRow';
 import { DrawnStage, drawnStageMetrics } from '../../util/drawnStageMetrics';
@@ -102,6 +103,7 @@ export interface MessageBubbleActions {
   onViewSenderHistory: (senderId: number) => void;
   onReportMsg: (messageId: number) => void;
   onSelectMessages: (messageIds: number[]) => void;
+  onPreviewMessages?: BeginMessagePreview;
   // 相册逐格勾选：只切这一条。整行切换仍走 onSelectMessages / 行点击。
   onToggleSelectedMessage: (messageId: number) => void;
   onDeleteMsg: (messageId: number) => void;

@@ -61,7 +61,7 @@ import { mainPageFill } from '../../util/theme';
 import { KEY_APP_BG_ON } from '../../store/AppSettings';
 import { emojiStatusVisible } from '../../util/emojiStatus';
 import {
-  AVATAR_BASE, AVATAR_TOP_LIFT, AVATAR_EXPAND_AT, AVATAR_COLLAPSE_AT, AVATAR_SNAP_MS,
+  AVATAR_BASE, AVATAR_RING, AVATAR_TOP_LIFT, AVATAR_EXPAND_AT, AVATAR_COLLAPSE_AT, AVATAR_SNAP_MS,
   AVATAR_TEXT_INSET, AVATAR_TEXT_BOTTOM, AVATAR_TEXT_H, AVATAR_CARD_RADIUS, AVATAR_BUTTON_INSET,
   canExpandAvatar, avatarUsesCardLayout, avatarRatioOf, avatarWidthOf, avatarHeightOf,
   avatarRadiusOf, avatarRingOf, avatarOffsetYOf, avatarDecodeWidthOf, avatarDecodeHeightOf
@@ -231,6 +231,7 @@ export struct MyProfilePage {
   // 个人资料页签的路由栈。本页强制单栏，推进来的目的地是**整页替换**——
   // 正是 AccountEditPage 迁移前那条 router.pushUrl 的观感。
   private profileStack: NavPathStack = new NavPathStack();
+  @State private profileRootVisible: boolean = false;
   private profileLoadSequence: number = 0;
   private profileLoadTimer: number = -1;
   private headerRevealTimer: number = -1;
@@ -1453,7 +1454,8 @@ export struct MyProfilePage {
 
   // 宽度：先顶满目标宽（两边先到边，不改成与高度同步长的正方形）。
   private avatarPhotoW(): number {
-    return avatarWidthOf(this.effectiveAvatarPull(), this.isAvatarExpanded(), this.avatarTargetWidth(), AVATAR_BASE);
+    return avatarWidthOf(this.effectiveAvatarPull(), this.isAvatarExpanded(),
+      this.avatarTargetWidth(), AVATAR_BASE);
   }
 
   // 高度：后到 390。宽先满、高后到，接上顶端贴住屏幕顶后，观感是「两边到边后继续往下长」。
@@ -1469,7 +1471,8 @@ export struct MyProfilePage {
 
   // 原来那颗 4vp 的卡底圆环，形变时一起收掉，否则展开后照片边上会留一圈白边。
   private avatarRing(): number {
-    return avatarRingOf(this.effectiveAvatarPull(), this.isAvatarExpanded());
+    return avatarRingOf(this.effectiveAvatarPull(), this.isAvatarExpanded(), AVATAR_RING,
+      this.avatarTargetWidth() - this.avatarPhotoW());
   }
 
   private avatarBoxW(): number {
@@ -2360,23 +2363,21 @@ export struct MyProfilePage {
       });
     }
     .height(TOP_ACTION_SIZE)
-    .padding({
-      right: (this.paneMode ? 0 : contentSideGutter(this.screenW)) +
-        (this.paneMode ? 12 : this.pageMargin()) + AVATAR_BUTTON_INSET * this.avatarRatio()
-    })
-    // 页签壳原点在窗口左上角（加 topSafe + 6）；左栏壳已被父容器垫过 topSafe。
-    // 平板卡片态展开后顺势下移 6vp，使按钮距卡片顶/右均保持 12vp。
+    // 只有子按钮参与命中。两钮之间和内容列右侧的空白仍可滚动。
+    .hitTestBehavior(HitTestMode.None)
+    // 左栏壳已被父容器垫过 topSafe；展开卡片时与照片保持同一边距。
     .margin({
+      right: (this.paneMode ? 0 : contentSideGutter(this.screenW)) +
+        (this.paneMode ? 12 : this.pageMargin()) + AVATAR_BUTTON_INSET * this.avatarRatio(),
       top: (this.paneMode ? 0 : this.topSafe) + 6 +
         (this.avatarCardInset() > 0 ? 6 * this.avatarRatio() : 0)
     })
     .zIndex(99)
   }
 
-  build() {
+  @Builder
+  profileNavigation() {
     HdsNavigation(this.profileStack) {
-      // 外层 Stack 只为把两颗玻璃钮固定浮在标题栏那一行，不跟着列表滚。
-      Stack({ alignContent: Alignment.TopEnd }) {
       Scroll(this.profileScroller) {
         // 两层 Column 是故意的：外层铺满、负责居中，内层才是被限宽的内容。
         // 限宽如果加在 Scroll 上，滚动条和边缘回弹会跟着一起缩进来。
@@ -2398,6 +2399,7 @@ export struct MyProfilePage {
         .padding({ top: EDGE_OVERLAY_VP, bottom: this.bottomSafe + 88 });
       }
       .width('100%')
+      .height('100%')
       .align(Alignment.Top)
       .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       .scrollBar(BarState.Off)
@@ -2423,11 +2425,6 @@ export struct MyProfilePage {
       })
       // 不裁剪，头像块才能穿到标题栏底下——渐变模糊模糊的正是这部分。
       .clip(false);
-
-        this.headerActions()
-      }
-      .width('100%')
-      .height('100%')
     }
     .titleBar({
       // 两个都要，各管一头：
@@ -2472,6 +2469,7 @@ export struct MyProfilePage {
     .mode(NavigationMode.Stack)
 
     .onNavBarStateChange((isVisible: boolean): void => {
+      this.profileRootVisible = isVisible && this.profileStack.size() === 0;
       if (!isVisible) { this.closeQr(); }
       // 左栏壳不写页签级的「资料栏可见」键。这个键是 MainScreen 用来判第 4 个
       // 页签的胶囊宽度/显隐的；左栏壳和页签壳此刻是**两个实例**，后触发的那个
@@ -2496,6 +2494,18 @@ export struct MyProfilePage {
     .bindToScrollable([this.profileScroller])
     .width('100%').height('100%')
     .backgroundColor(mainPageFill(this.appWallpaperOn));
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.TopEnd }) {
+      this.profileNavigation();
+      // 放在 HDS 标题栏上方才能收到点击；子页（如编辑页的保存）拥有自己的标题栏。
+      if (this.profileRootVisible) {
+        this.headerActions();
+      }
+    }
+    .width('100%')
+    .height('100%');
   }
 }
 

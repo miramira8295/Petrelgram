@@ -13425,6 +13425,10 @@
       "value": "送信先：%1$s"
     },
     {
+      "name": "drag_download_first",
+      "value": "先にダウンロードしてからドラッグしてください"
+    },
+    {
       "name": "drop_release_draft",
       "value": "ドロップしてメッセージ欄に挿入"
     },
