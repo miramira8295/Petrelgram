@@ -156,6 +156,7 @@
   "test-command-panel.mjs",
   "test-command-drawer.mjs",
   "test-avatar-gallery.mjs",
+  "test-profile-header-actions.mjs",
   "test-media-open-intent.mjs",
   "test-shatter-frame-budget.mjs",
   "test-chat-chrome-material.mjs",

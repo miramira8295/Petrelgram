@@ -5,23 +5,23 @@ import { HEIGHT_BP_SM, WIDTH_BP_MD } from './layoutBreakpoint';
 // 曲线是**分轴**的（ArkGram v3.3 设置页 ProfileHeader 的真实形态）：宽先顶满目标宽、
 // 高后到 390，圆角与卡底圆环按 ratio 收敛，同时整块往上移，直到照片顶边贴到目标上沿。
 //
-// 行程（用户 2026-11-24 定的）：手指要拉出去 115vp 才完全展开，实测慢拖越界能到 187vp，
-// 覆盖手指行程的六成以上——太短（60/80）会「一下就拉出来、没有 Q 弹感」。
+// 越界下拉到 135vp 时形变完成，继续下拉即提交展开。
 //
 // 关键：Scroll/List 越界时**内容整体被向下平移 |yOffset|**，所以 offsetY 里必须再减掉
 // pull，否则手指后半程会把照片整体往下带（顶上露出白条，只有松手回弹才合上）。
 
 export const AVATAR_BASE: number = 100;         // 「我的资料」收起态照片边长
 export const AVATAR_PROFILE_BASE: number = 116; // 联系人/群组资料页收起态照片边长
-export const AVATAR_RATIO_SPAN: number = 115;   // 圆角/圆环/上移走完的行程
+export const AVATAR_RATIO_SPAN: number = 135;   // 圆角与上移走完全程的距离
 export const AVATAR_W_GAIN: number = 3.39;      // 下拉每 vp 宽涨多少（先顶满目标宽）
 export const AVATAR_H_GAIN: number = 2.6;       // 下拉每 vp 高涨多少（后到 390）
 export const AVATAR_TOP_LIFT: number = 12;      // 收起态整体上移多少 vp（用户：提一点点）
 export const AVATAR_EXPANDED_H: number = 390;   // 展开态高度
 export const AVATAR_CARD_RADIUS: number = 16;   // 平板卡片态圆角（跟内容卡片一致）
 export const AVATAR_RING: number = 4;           // 「我的资料」卡底圆环宽度（随 ratio 收到 0）
+const AVATAR_RING_END_RATIO: number = 0.62;     // 圆环在形变前段收起
 export const AVATAR_PROFILE_RING: number = 7;   // 联系人/群组资料页卡底圆环宽度（外径 130）
-export const AVATAR_EXPAND_AT: number = 115;    // 下拉超过它自动展开（= 形变走完的位置）
+export const AVATAR_EXPAND_AT: number = AVATAR_RATIO_SPAN;
 export const AVATAR_COLLAPSE_AT: number = 14;   // 展开后回滚超过它自动收起
 export const AVATAR_SNAP_MS: number = 420;      // 展开/收起动画时长
 export const AVATAR_TEXT_INSET: number = 20;    // 展开态文字的左缩进
@@ -77,11 +77,14 @@ export function avatarRadiusOf(pull: number, expanded: boolean,
 }
 
 export function avatarRingOf(pull: number, expanded: boolean,
-  baseRing: number = AVATAR_RING): number {
+  baseRing: number = AVATAR_RING, remainingWidth: number = Number.POSITIVE_INFINITY): number {
   if (expanded) {
     return 0;
   }
-  return baseRing * (1 - avatarRatioOf(pull, expanded));
+  const ratio: number = avatarRatioOf(pull, expanded);
+  const ring: number = baseRing * Math.max(0, 1 - ratio / AVATAR_RING_END_RATIO);
+  // 窄栏中照片可能先到边。每侧预留一个静止圆环宽度，避免卡底色贴到列边。
+  return Math.min(ring, Math.max(0, remainingWidth / 2 - baseRing));
 }
 
 // 形变中的上移量：ratio 走完之前按比例抬，之后靠 -pull 抵消越界平移，照片钉在目标顶边。
