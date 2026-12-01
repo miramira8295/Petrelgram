@@ -1,5 +1,5 @@
 import { webview } from '@kit.ArkWeb';
-import { logI, logW } from '../../util/log';
+import { logW } from '../../util/log';
 import {
   KEY_WEB_PROXY_CARRIERS, webProxyCarrierManager, WebProxyCarrierSpec
 } from '../../services/WebProxyHost';
@@ -45,15 +45,40 @@ function buildCarrierShimScript(origin: string, bridgeObjectName: string): strin
     + "  }\n"
     + "  var listener = null;\n"
     + "  var pending = [];\n"
+    + "  var pendingBytes = 0;\n"
+    + "  var stopped = false;\n"
+    + "  var closed = false;\n"
+    + "  function stop(){\n"
+    + "    if (stopped) { return; }\n"
+    + "    stopped = true;\n"
+    + "    pending = [];\n"
+    + "    pendingBytes = 0;\n"
+    + "  }\n"
+    + "  var PENDING_MAX_BYTES = 4 * 1024 * 1024;\n"
+    + "  function pendingSize(ev){\n"
+    + "    var d = ev && ev.data;\n"
+    + "    if (typeof d === 'string') { return d.length * 2; }\n"
+    + "    if (d && typeof d.byteLength === 'number') { return d.byteLength; }\n"
+    + "    return 0;\n"
+    + "  }\n"
     + "  function dispatch(ev){\n"
     + "    if (typeof listener === 'function') {\n"
     + "      try { listener(ev); } catch (e) {}\n"
-    + "    } else if (pending.length < 128) {\n"
-    + "      pending.push(ev);\n"
+    + "      return true;\n"
     + "    }\n"
+    + "    var size = pendingSize(ev);\n"
+    + "    if (pending.length >= 128 || pendingBytes + size > PENDING_MAX_BYTES) {\n"
+    + "      stop();\n"
+    + "      try { send('text', JSON.stringify({t:'petrel-shim-pending-overflow', v:1})); } catch (e) {}\n"
+    + "      return false;\n"
+    + "    }\n"
+    + "    pending.push(ev);\n"
+    + "    pendingBytes += size;\n"
+    + "    return true;\n"
     + "  }\n"
     + "  var bridge = {\n"
     + "    postMessage: function(value){\n"
+    + "      if (stopped) { return; }\n"
     + "      if (typeof value === 'string') { send('text', value); return; }\n"
     + "      if (value instanceof ArrayBuffer) { send('binary', toB64(new Uint8Array(value))); return; }\n"
     + "      if (ArrayBuffer.isView(value)) {\n"
@@ -67,12 +92,10 @@ function buildCarrierShimScript(origin: string, bridgeObjectName: string): strin
     + "    get: function(){ return listener; },\n"
     + "    set: function(fn){\n"
     + "      listener = fn;\n"
-    + "      if (typeof listener === 'function' && pending.length > 0) {\n"
-    + "        var list = pending;\n"
-    + "        pending = [];\n"
-    + "        for (var i = 0; i < list.length; i++) {\n"
-    + "          try { listener(list[i]); } catch (e) {}\n"
-    + "        }\n"
+    + "      while (typeof listener === 'function' && pending.length > 0) {\n"
+    + "        var ev = pending.shift();\n"
+    + "        pendingBytes -= pendingSize(ev);\n"
+    + "        try { listener(ev); } catch (e) {}\n"
     + "      }\n"
     + "    },\n"
     + "    enumerable: true,\n"
@@ -84,22 +107,44 @@ function buildCarrierShimScript(origin: string, bridgeObjectName: string): strin
     + "      value: bridge, writable: false, configurable: false, enumerable: true\n"
     + "    });\n"
     + "  } catch (e) {}\n"
+    + "  window.__petrelTdWebProxyStop = stop;\n"
     + "  window.__petrelTdWebProxyDeliver = function(kind, payload){\n"
+    + "    if (kind === 'text' && payload === '{\"t\":\"close\"}') {\n"
+    + "      if (closed) { return true; }\n"
+    + "      stop();\n"
+    + "      closed = true;\n"
+    + "      return dispatch({ data: payload });\n"
+    + "    }\n"
+    + "    if (stopped) { return false; }\n"
     + "    var data = kind === 'binary' ? fromB64(payload) : payload;\n"
-    + "    dispatch({ data: data });\n"
+    + "    return dispatch({ data: data });\n"
     + "  };\n"
+    + "  function announceReady(tries){\n"
+    + "    if (stopped) { return; }\n"
+    + "    var a = api();\n"
+    + "    if (!a || typeof a.post !== 'function') {\n"
+    + "      if (tries < 100) { setTimeout(function(){ announceReady(tries + 1); }, 50); }\n"
+    + "      return;\n"
+    + "    }\n"
+    + "    try {\n"
+    + "      a.post('text', JSON.stringify({t:'petrel-shim-ready', v:1}));\n"
+    + "    } catch (e) {\n"
+    + "      if (tries < 100) { setTimeout(function(){ announceReady(tries + 1); }, 50); }\n"
+    + "    }\n"
+    + "  }\n"
+    + "  setTimeout(function(){ announceReady(0); }, 0);\n"
     + "})();";
 }
 
 class TdWebProxyPageBridge {
-  private carrierId: number;
+  private spec: WebProxyCarrierSpec;
 
-  constructor(carrierId: number) {
-    this.carrierId = carrierId;
+  constructor(spec: WebProxyCarrierSpec) {
+    this.spec = spec;
   }
 
   post(kind: string, data: string): void {
-    webProxyCarrierManager.onPageMessage(this.carrierId, kind, data);
+    webProxyCarrierManager.onPageMessage(webProxyCarrierManager.currentCarrierId(this.spec), kind, data);
   }
 }
 
@@ -119,20 +164,24 @@ function carrierBridgePermission(origin: string): string {
 @Component
 struct TdWebProxyCarrierItemView {
   spec: WebProxyCarrierSpec = {
-    id: 0, proxyId: 0, url: '', origin: '', pathPrefix: '',
+    id: 0, viewId: 0, proxyId: 0, url: '', origin: '', pathPrefix: '',
     bridgeObjectName: 'TelegramWebProxy', isTemporary: false
   };
   private controller: webview.WebviewController = new webview.WebviewController();
-  private bridge: TdWebProxyPageBridge = new TdWebProxyPageBridge(0);
+  private bridge: TdWebProxyPageBridge = new TdWebProxyPageBridge(this.spec);
   private shimScript: string = '';
 
   aboutToAppear(): void {
-    this.bridge = new TdWebProxyPageBridge(this.spec.id);
+    this.bridge = new TdWebProxyPageBridge(this.spec);
     this.shimScript = buildCarrierShimScript(this.spec.origin, this.spec.bridgeObjectName);
   }
 
+  private carrierId(): number {
+    return webProxyCarrierManager.currentCarrierId(this.spec);
+  }
+
   aboutToDisappear(): void {
-    webProxyCarrierManager.detachController(this.spec.id);
+    webProxyCarrierManager.detachController(this.carrierId());
   }
 
   build() {
@@ -154,10 +203,12 @@ struct TdWebProxyCarrierItemView {
         permission: carrierBridgePermission(this.spec.origin)
       })
       .javaScriptOnDocumentStart([
-        { script: this.shimScript, scriptRules: [this.spec.origin] }
+        // carrier URL 带路径/查询参数，只写 origin 在精确匹配下不会注入；
+        // 用通配让脚本在每个文档起始执行，脚本自身会校验 top 与 location.origin。
+        { script: this.shimScript, scriptRules: ['*'] }
       ])
       .onControllerAttached((): void => {
-        webProxyCarrierManager.attachController(this.spec.id, this.controller);
+        webProxyCarrierManager.attachController(this.carrierId(), this.controller);
       })
       .onLoadIntercept((event): boolean => {
         const target: string = event.data.getRequestUrl();
@@ -181,25 +232,28 @@ struct TdWebProxyCarrierItemView {
       .onSslErrorEventReceive((event): void => {
         logW(`[WebProxy] carrier ${this.spec.id} rejected invalid certificate`);
         event.handler.handleCancel();
-        webProxyCarrierManager.onPageError(this.spec.id, 'load_failed', 'ssl error');
+        webProxyCarrierManager.onPageError(this.carrierId(), 'load_failed', 'ssl error');
       })
       .onErrorReceive((event): void => {
         if (event && event.request.isMainFrame()) {
-          webProxyCarrierManager.onPageError(this.spec.id, 'load_failed', 'network error');
+          webProxyCarrierManager.onPageError(this.carrierId(), 'load_failed', 'network error');
         }
       })
       .onHttpErrorReceive((event): void => {
         if (event && event.request.isMainFrame() && event.response.getResponseCode() >= 400) {
           webProxyCarrierManager.onPageError(
-            this.spec.id, 'load_failed', 'http ' + event.response.getResponseCode()
+            this.carrierId(), 'load_failed', 'http ' + event.response.getResponseCode()
           );
         }
       })
       .onRenderExited((): void => {
-        webProxyCarrierManager.onPageError(this.spec.id, 'terminated');
+        webProxyCarrierManager.onPageError(this.carrierId(), 'terminated');
+      })
+      .onPageBegin((event): void => {
+        if (event) { webProxyCarrierManager.onPageBegin(this.carrierId(), event.url); }
       })
       .onPageEnd((): void => {
-        logI(`[WebProxy] carrier ${this.spec.id} page loaded`);
+        webProxyCarrierManager.onPageEnd(this.carrierId());
       })
       .width(1).height(1)
       .opacity(0.01)
@@ -215,7 +269,7 @@ export struct WebProxyCarrierView {
     Stack() {
       ForEach(this.carriers, (item: WebProxyCarrierSpec) => {
         TdWebProxyCarrierItemView({ spec: item })
-      }, (item: WebProxyCarrierSpec): string => `${item.id}`)
+      }, (item: WebProxyCarrierSpec): string => `${item.viewId}`)
     }
     .width(1).height(1)
     .hitTestBehavior(HitTestMode.None);

@@ -157,7 +157,9 @@ export async function testProxy(entry: ProxyEntry): Promise<number> {
   // MTProto 还带 secret，一旦 JSON.stringify 进 hilog，任何能连上设备的人
   // 都读得到。当初排查形状问题时加过这行，问题已经定位，日志必须撤掉。
   const startedAt = Date.now();
-  await getTdClient().send(request, 12000);
+  // TDLib 的 10 秒预算包含临时 carrier 的准备和后续握手。WEB 请求在应用层
+  // 多留一些时间接收 TDLib 的最终结果；这不会延长 TDLib 的测试窗口。
+  await getTdClient().send(request, entry.type === PROXY_WEB ? 20000 : 12000);
   return (Date.now() - startedAt) / 1000;
 }
 

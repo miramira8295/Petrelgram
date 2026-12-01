@@ -180,5 +180,7 @@
   "test-notification-account-navigation.mjs",
   "test-background-keepalive.mjs",
   "test-chat-notice-delivery.mjs",
-  "test-split-bubble-width.mjs"
+  "test-split-bubble-width.mjs",
+  "test-web-proxy-carrier-lifecycle.mjs",
+  "test-web-proxy-shim.mjs"
 ]
