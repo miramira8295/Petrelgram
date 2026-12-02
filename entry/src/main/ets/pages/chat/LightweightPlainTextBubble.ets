@@ -1,6 +1,8 @@
 import { DrawnSenderHeaderCache } from './DrawnSenderHeader';
+import { DrawnSenderEmojiBadge } from './DrawnSenderEmojiBadge';
 import { DrawnReplyQuoteCache } from './DrawnReplyQuote';
 import { DrawnSenderRoleBinding } from '../../util/drawnSenderRoleBinding';
+import { DrawnSenderStatusBinding } from '../../util/drawnSenderStatusBinding';
 import {
   DrawnPlainTextLayout, DrawnPlainTextLayouts, drawnTextUsesRtlLayout
 } from './DrawnPlainTextLayout';
@@ -70,6 +72,7 @@ import { formatClockTime } from '../../util/formatTime';
 import { probeHit } from '../../util/panelProbe';
 import { CachedImage } from '../common/CachedImage';
 import { SenderRoleTag } from './SenderRoleTag';
+import { SenderStatusBadgeView } from './SenderStatusBadgeView';
 import { SenderAnimatedLayer } from './SenderAnimatedLayer';
 import { senderHasAnimatedPhoto } from '../../services/PhotoAnimationFetch';
 import { logW } from '../../util/log';
@@ -368,7 +371,9 @@ export struct LightweightPlainTextBubble {
   private drawnHeader: DrawnSenderHeaderCache | null = null;
   private drawnQuote: DrawnReplyQuoteCache | null = null;
   private drawnRoleBinding: DrawnSenderRoleBinding = new DrawnSenderRoleBinding();
+  private drawnStatusBinding: DrawnSenderStatusBinding = new DrawnSenderStatusBinding();
   @Local private drawnRoleLabel: string = '';
+  @Local private drawnBadgeKind: string = '';
   private drawnFailureLogged: boolean = false;
   private drawnLinkPresence: PlainTextLinkPresenceCache = new PlainTextLinkPresenceCache();
 
@@ -395,7 +400,7 @@ export struct LightweightPlainTextBubble {
       if (this.msg.replyToMessageId !== 0 && this.drawnQuote === null) { this.drawnQuote = new DrawnReplyQuoteCache(); }
       const header = sender !== '' && this.drawnHeader !== null ? this.drawnHeader.prepare(ui, sender, role,
         maxPx, this.senderColor(), $r('app.color.tag_text'), $r('app.color.selected_pill'),
-        textEnvironment, environment) : null;
+        textEnvironment, environment, this.env.emojiStatus !== false ? this.drawnBadgeKind : '') : null;
       const quote = this.msg.replyToMessageId !== 0 && this.drawnQuote !== null ? this.drawnQuote.prepare(ui,
         this.msg.replySenderName, this.msg.replyText, maxPx, this.accent(), $r('app.color.quote_text'),
         accentSoft(), textEnvironment, environment) : null;
@@ -433,12 +438,20 @@ export struct LightweightPlainTextBubble {
   }
 
   private syncDrawnRole(): void {
-    if (this.attachedKey !== '' && this.senderLabelShown() && this.msg.senderTag === '' && this.drawnCandidate()) {
+    const canDrawn: boolean = this.attachedKey !== '' && this.senderLabelShown() && this.drawnCandidate();
+    if (canDrawn && this.msg.senderTag === '') {
       this.drawnRoleLabel = this.drawnRoleBinding.attach(this.chatId, this.msg.senderId,
         (label: string): void => { this.drawnRoleLabel = label; });
     } else {
       this.drawnRoleBinding.detach();
       this.drawnRoleLabel = '';
+    }
+    if (canDrawn && this.env.emojiStatus !== false && this.msg.senderIsUser && this.msg.senderId > 0) {
+      this.drawnBadgeKind = this.drawnStatusBinding.attach(this.msg.senderId,
+        (kind: string): void => { this.drawnBadgeKind = kind; });
+    } else {
+      this.drawnStatusBinding.detach();
+      this.drawnBadgeKind = '';
     }
   }
 
@@ -446,7 +459,7 @@ export struct LightweightPlainTextBubble {
   // Read every input so changing one policy flag cannot hide another dependency.
   @Computed
   private get drawnEnvironmentKey(): string {
-    return `${this.env.bubbleMaterialOn}:${this.env.langEpoch}:${textMeasureEnvironment.epoch}`;
+    return `${this.env.bubbleMaterialOn}:${this.env.langEpoch}:${textMeasureEnvironment.epoch}:${this.env.emojiStatus !== false}`;
   }
 
   @Monitor('chatId', 'isGroup', 'showSenderName', 'translationStatus', 'liveViews', 'drawnEnvironmentKey')
@@ -468,6 +481,14 @@ export struct LightweightPlainTextBubble {
   @Builder
   drawnBubble() {
     Stack({ alignContent: Alignment.TopStart }) {
+      if (this.drawnLayout !== null && this.drawnLayout.header !== null && this.drawnLayout.header.badgeKind === 'emoji') {
+        DrawnSenderEmojiBadge({ senderId: this.msg.senderId, header: this.drawnLayout.header })
+          .position({
+            x: (this.drawnLayout.bodyX + this.drawnLayout.header.badgeX) / this.drawnLayout.density,
+            y: (this.drawnLayout.headerY + this.drawnLayout.header.badgeY) / this.drawnLayout.density
+          })
+          .hitTestBehavior(HitTestMode.None);
+      }
       if (this.drawnLayout !== null && this.drawnLayout.quote !== null && this.msg.replyToMessageId !== 0) {
         // A real interaction/accessibility node over the drawn quote. Its click
         // wins native click arbitration; long press/swipe still use the outer row.
@@ -714,6 +735,8 @@ export struct LightweightPlainTextBubble {
   private detachChannels(): void {
     this.drawnRoleBinding.detach();
     this.drawnRoleLabel = '';
+    this.drawnStatusBinding.detach();
+    this.drawnBadgeKind = '';
     if (this.unsubSend !== null) { this.unsubSend(); this.unsubSend = null; }
     if (this.unsubTranslation !== null) {
       this.unsubTranslation();
@@ -1298,6 +1321,10 @@ export struct LightweightPlainTextBubble {
           Text(this.msg.senderName).fontSize(14).fontColor(this.senderColor())
             .fontWeight(FontWeight.Medium).maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
+          SenderStatusBadgeView({
+            senderId: this.msg.senderId, senderIsUser: this.msg.senderIsUser,
+            color: this.senderColor()
+          });
           SenderRoleTag({
             chatId: this.chatId, senderId: this.msg.senderId,
             presetTag: this.msg.senderTag
@@ -1379,7 +1406,7 @@ export struct LightweightPlainTextBubble {
               })
               .gesture(LongPressGesture().onAction((event: GestureEvent): void => {
                 if (this.msg.senderIsUser && this.msg.senderId > 0) {
-                  const y: number | undefined = event.fingerList.length > 0 ? event.fingerList[0].globalY : undefined;
+                  const y: number | undefined = firstFinger(event.fingerList)?.globalY;
                   this.actions.onAvatarLongPress(this.msg.senderId, this.msg.senderName, y);
                 }
               }));
@@ -1525,9 +1552,9 @@ export struct LightweightPlainTextBubble {
       .parallelGesture(LongPressGesture({ fingers: 1, repeat: false, duration: MESSAGE_HOLD_MENU_MS })
         .onAction((event: GestureEvent): void => {
           if (this.gestureClaimed || this.menuShown) { return; }
-          const fingers: FingerInfo[] = event.fingerList;
-          const x: number = fingers && fingers.length > 0 ? fingers[0].localX : 0;
-          if (fingers && fingers.length > 0
+          const finger = firstFinger(event.fingerList);
+          const x: number = finger?.localX ?? 0;
+          if (finger !== undefined
             && hitSenderAvatarColumn(x, this.isGroup, this.msg.isOutgoing, this.showAvatar)) {
             return;
           }
@@ -1540,16 +1567,12 @@ export struct LightweightPlainTextBubble {
           this.dragGesture.resetIfFinished();
           this.gestureClaimed = false;
           this.draggingMessage = false;
-          const touches: TouchObject[] = event.touches;
-          this.swipeFromEdge = touches.length > 0
-            && isEdgeSwipeStart(touches[0].windowX, this.env.screenWidthVp);
+          const touch = firstFinger(event.touches) ?? firstFinger(event.changedTouches);
+          this.swipeFromEdge = touch !== undefined
+            && isEdgeSwipeStart(touch.windowX, this.env.screenWidthVp);
         }
       });
     }
-    .width('100%')
-    .transition(this.animateIn
-      ? TransitionEffect.translate({ y: 16 }).combine(TransitionEffect.OPACITY)
-        .animation({ duration: this.effectDuration(220), curve: Curve.FastOutSlowIn })
-      : TransitionEffect.IDENTITY);
+    .width('100%');
   }
 }

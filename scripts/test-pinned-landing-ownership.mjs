@@ -50,8 +50,8 @@ const code = [
     'viewportPinIndex', 'updatePinnedFromScroll', 'showPin'
   ]) + '}',
   'globalThis.Timeline = class {' + methods('ChatTimelineSession', 'ChatTimelineSession', [
-    'invalidateScrollWork', 'glueBottom', 'clearSelfSendFollow', 'scrollToJumpTarget', 'correctJumpLanding',
-    'handleTimelineTouch', 'handleTimelineWillScroll'
+    'invalidateScrollWork', 'glueBottom', 'clearSelfSendFollow', 'endProgrammaticTailScroll',
+    'scrollToJumpTarget', 'correctJumpLanding', 'handleTimelineTouch', 'handleTimelineWillScroll'
   ]) + '}'
 ].join('\n');
 const replay = ts.transpileModule(code, {compilerOptions: {target: ts.ScriptTarget.ES2020}}).outputText;
@@ -86,13 +86,15 @@ function fixture() {
     groups: Array.from({length: 20}, (_, i) => row(100 + i)), curStartIdx: 16, curEndIdx: 19,
     didInitialScroll: true, atBottom: true, bottomLayoutFollowSeq: 0, scrollActionSeq: 0, userTouchSeq: 0,
     followIntentEpoch: 0, listTouchActive: false, pageVisible: true, scrollWorkEpoch: 0,
+    programmaticTailScrollActive: false, programmaticTailScrollUntil: 0, programmaticTailScrollTimer: -1,
+    pendingAppendAnimateMs: 0, liveIncomingModifiers: new Map(),
     scrollWorkTimers: new Set(), anchor: {invalidate: noop}, clearFloatingDate: noop, refreshAtBottom: noop,
     finishInitialMessageStageForInteraction: noop, scheduleScrollWork: noop,
     scrollToTimelineIndexAtY(index, y) { scrolls.push([now - 10000, 'resume', timeline.groups[index].head.id, y]); },
     bindings: {
       headerChromeHeight: () => 100, screenH: () => 800, bottomChromeH: () => 100, topCard: card,
       onUserTimelineInput: () => page.onUserTimelineInput(), cancelImeFollow: noop, keyboardVisible: () => false,
-      flash: {cancelFlash: noop}, closeBottomPanels: noop, translation: {onListSettled: noop}
+      flash: {cancelFlash: noop}, captureDrawerDismissTap: noop, closeBottomPanels: noop, translation: {onListSettled: noop}
     },
     scroller: {
       scrollToIndex(index, _animate, align) {

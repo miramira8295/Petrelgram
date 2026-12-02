@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Нажмите, чтобы развернуть, затем выберите «%1$s»"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Изменить порядок"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Отключить все уведомления"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Только непрочитанные"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Показать все"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Нет непрочитанных чатов"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Отключить уведомления в чатах папки «%1$s»?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Уведомления в выбранных чатах (%1$d) будут отключены бессрочно во всех папках. У чатов, добавленных позже, сохранятся свои настройки."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Эта папка скрывает чаты с отключёнными уведомлениями."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Нет чатов для отключения уведомлений"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Не удалось загрузить полный список чатов. Попробуйте ещё раз."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Чатов с отключёнными уведомлениями · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Готово · %1$d   Осталось · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Повторить для оставшихся чатов"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Форматирование"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Форматирование"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Предпросмотр"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Сообщение"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Длинная публикация"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Полужирный"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Курсив"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Подчёркнутый"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Зачёркнутый"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Спойлер"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Встроенный код"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Ссылка"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Очистить форматирование"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Адрес ссылки"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Применить"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Не удалось преобразовать текст"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Сначала выделите текст"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Не удалось применить формат. Проверьте выделение и ссылку."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "Символов в исходнике: %1$d"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Сообщение"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Публикация"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Черновик"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "Кому · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Цитата"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Блок кода"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Заголовок"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Список"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Список задач"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Повторить"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Нумерованный список"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Разделитель"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Таблица"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Кол."
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "Неверный URL. Введите полную ссылку или домен."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Исходник %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __курсив__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · сохранено стилей: %1$d"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Статья · *курсив* · таблицы и фото"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Черновик статьи хранится отдельно, текст сообщения сохранён"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Черновик статьи сохранён — можно вернуться в любой момент"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Нажмите на спойлер, чтобы открыть"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Спойлеры открыты · Нажмите, чтобы скрыть"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "Изображение загрузится и прикрепится при отправке"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Прочитать все"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Отметить чаты в «%1$s» как прочитанные?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Эти непрочитанные чаты (%1$d) будут отмечены как прочитанные во всех папках."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Эта папка скрывает прочитанные чаты."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Нет непрочитанных чатов"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Не удалось загрузить полный список чатов. Повторите попытку."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Отмечено прочитанными · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Прочитано · %1$d   Не завершено · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Повторить для незавершённых чатов"
     }
   ]
 }

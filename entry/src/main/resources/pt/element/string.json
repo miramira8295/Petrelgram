@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Toque para expandir e escolha “%1$s”"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Reordenar"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Silenciar todas"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Só não lidas"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Mostrar todas"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Nenhuma conversa não lida"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Silenciar as conversas de “%1$s”?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "As conversas afetadas (%1$d) ficarão silenciadas por tempo indeterminado em todas as pastas. As adicionadas depois manterão suas configurações."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Esta pasta oculta conversas silenciadas."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Nenhuma conversa para silenciar"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Não foi possível carregar a lista completa. Tente novamente."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Conversas silenciadas · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Silenciadas · %1$d   Pendentes · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Tentar novamente nas pendentes"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Texto formatado"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Texto formatado"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Prévia"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Mensagem"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Publicação longa"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Negrito"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Itálico"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Sublinhado"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Tachado"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Spoiler"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Código em linha"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Link"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Limpar formatação"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Endereço do link"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Aplicar"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Não foi possível converter o texto"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Selecione o texto primeiro"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Não foi possível aplicar o formato. Confira a seleção e o link."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d caracteres no código-fonte"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Escrever mensagem"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Criar publicação"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Rascunho"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "Para · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Citação"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Bloco de código"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Título"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Lista"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Lista de tarefas"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Refazer"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Lista numerada"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Divisor"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Tabela"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Col."
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "URL do link inválida. Digite uma URL completa ou domínio."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Código %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __itálico__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · %1$d estilo(s) mantido(s)"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Post longo · *itálico* · tabelas e imagens"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Rascunhos de post são salvos separadamente; sua mensagem foi mantida"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Rascunho do post salvo — volte quando quiser"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Toque no spoiler para revelar"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Spoilers visíveis · Toque para ocultar"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "A imagem será baixada e anexada ao enviar"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Marcar todas como lidas"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Marcar as conversas em “%1$s” como lidas?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Estas conversas não lidas (%1$d) serão marcadas como lidas em todas as pastas."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Esta pasta oculta conversas lidas."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Nenhuma conversa não lida"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Não foi possível carregar a lista completa de conversas. Tente novamente."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Marcadas como lidas · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Marcadas como lidas · %1$d   Pendentes · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Tentar novamente conversas pendentes"
     }
   ]
 }

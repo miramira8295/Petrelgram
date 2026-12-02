@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Tocca per espandere, poi scegli «%1$s»"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Riordina"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Silenzia tutte"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Solo non lette"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Mostra tutte"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Nessuna chat non letta"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Silenziare le chat in «%1$s»?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Le chat interessate (%1$d) saranno silenziate a tempo indeterminato in tutte le cartelle. Le chat aggiunte in seguito manterranno le proprie impostazioni."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Questa cartella nasconde le chat silenziate."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Nessuna chat da silenziare"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Impossibile caricare l’elenco completo. Riprova."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Chat silenziate · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Silenziate · %1$d   In sospeso · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Riprova con le chat rimanenti"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Testo formattato"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Testo formattato"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Anteprima"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Messaggio"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Post lungo"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Grassetto"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Corsivo"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Sottolineato"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Barrato"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Spoiler"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Codice in linea"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Link"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Rimuovi formattazione"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Indirizzo del link"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Applica"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Impossibile convertire il testo"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Seleziona prima il testo"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Impossibile applicare il formato. Controlla la selezione e il link."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d caratteri nel sorgente"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Scrivi messaggio"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Scrivi post"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Bozza"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "A · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Citazione"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Blocco di codice"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Titolo"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Elenco"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Elenco attività"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Ripeti"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Elenco numerato"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Divisore"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Tabella"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Col."
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "URL del link non valido. Inserisci un URL completo o un dominio."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Sorgente %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __corsivo__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · %1$d stile/i mantenuto/i"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Articolo · *corsivo* · tabelle e immagini"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Le bozze degli articoli sono salvate separatamente; il messaggio è al sicuro"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Bozza articolo salvata — puoi tornarci quando vuoi"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Tocca lo spoiler per mostrarlo"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Spoiler visibili · Tocca per nascondere"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "L'immagine verrà scaricata e allegata all'invio"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Segna tutte come lette"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Segnare le chat in «%1$s» come lette?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Queste chat non lette (%1$d) verranno segnate come lette in tutte le cartelle."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Questa cartella nasconde le chat lette."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Nessuna chat non letta"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Impossibile caricare l'elenco completo delle chat. Riprova."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Segnate come lette · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Segnate come lette · %1$d   Non completate · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Riprova le chat non completate"
     }
   ]
 }

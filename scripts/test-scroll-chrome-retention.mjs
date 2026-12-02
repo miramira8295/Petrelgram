@@ -7,7 +7,7 @@ function method(file,name){const s=fs.readFileSync(root+file+'.ts','utf8'),a=ts.
 const calls=[],children=[],glassHosts=[];let tapped=0;
 const ui=name=>new Proxy({}, {get:(_,key)=>(...args)=>calls.push([name,key,...args])});
 const enums=new Proxy({}, {get:(_,k)=>k});
-const ctx=vm.createContext({Monitor:()=>()=>{},systemMaterialState:{chatEnabled:false},chatMaterialEnabled:level=>level>=-2&&level<=2,Context:{animation(){}},__Common__:ui('__Common__'),Stack:ui('Stack'),Row:ui('Row'),Column:ui('Column'),Text:ui('Text'),If:ui('If'),
+const ctx=vm.createContext({Monitor:()=>()=>{},chatPlainFill:()=>({type:10001}),systemMaterialState:{chatEnabled:false},chatMaterialEnabled:level=>level>=-2&&level<=2,Context:{animation(){}},__Common__:ui('__Common__'),Stack:ui('Stack'),Row:ui('Row'),Column:ui('Column'),Text:ui('Text'),If:ui('If'),
  Button:ui('Button'),SymbolGlyph:ui('SymbolGlyph'),LoadingProgress:ui('LoadingProgress'),
  Visibility:enums,HitTestMode:enums,Alignment:enums,FlexAlign:enums,FontWeight:enums,TextAlign:enums,VerticalAlign:enums,
  Color:enums,ButtonType:enums,Curve:enums,EffectScope:enums,EffectDirection:enums,
@@ -52,10 +52,10 @@ assert.doesNotMatch(date,/ifElseBranchUpdateFunction/,'date subtree is resident 
 assert.match(date,/no-hide-descendants/);assert.match(date,/state\.shown/);
 console.log('PASS: retained return control, mention-only/both positions, drawer/search/emoji gates; material host and accessibility/click guards including badge; resident date subtree.');
 
-run(`class Glass {${method('NativeGlassHost','initialRender')}} globalThis.Glass=Glass;`);
+run(`class Glass {${method('NativeGlassHost','initialRender')} ${method('NativeGlassHost','materialFeedbackActive')}} globalThis.Glass=Glass;`);
 for(const tapHost of [false,true]) {
  const glass=init(new ctx.Glass());
- Object.assign(glass,{effectsEnabled:false,tapHost,hostWidth:46,hostHeight:46,hostRadius:23,onHostTap:()=>tapped++});
+ Object.assign(glass,{epoch:{epoch:0},effectsEnabled:false,tapHost,hostWidth:46,hostHeight:46,hostRadius:23,onHostTap:()=>tapped++});
  calls.length=0;glass.initialRender();
  assert.ok(calls.some(c=>c[1]==='backgroundColor'));
  assert.ok(!calls.some(c=>['backdropBlur','backgroundEffect','shadow','attributeModifier'].includes(c[1])));

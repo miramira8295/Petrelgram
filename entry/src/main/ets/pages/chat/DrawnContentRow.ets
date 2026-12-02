@@ -457,7 +457,7 @@ export struct DrawnContentRow {
                 .gesture(LongPressGesture().onAction((event: GestureEvent): void => {
                   if (this.msg.senderIsUser && this.msg.senderId > 0) {
                     this.context.gestureClaimed = true;
-                    const y: number | undefined = event.fingerList.length > 0 ? event.fingerList[0].globalY : undefined;
+                    const y: number | undefined = firstFinger(event.fingerList)?.globalY;
                     this.actions.onAvatarLongPress(this.msg.senderId, this.msg.senderName, y);
                   }
                 }));
@@ -542,8 +542,7 @@ export struct DrawnContentRow {
         if (this.msg.inlineButtons.length > 0) {
           BubbleInlineKeyboard({ msg: this.msg, group: this.group, data: this.data, actions: this.actions, context: this.context });
         }
-      }.width('100%').transition(this.data.animateIn ? TransitionEffect.translate({ y: 16 }).combine(TransitionEffect.OPACITY)
-        .animation({ duration: this.effectDuration(220), curve: Curve.FastOutSlowIn }) : TransitionEffect.IDENTITY);
+      }.width('100%');
     }
   }
 }

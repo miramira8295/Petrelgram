@@ -90,6 +90,18 @@ export interface ComposerEditPayload {
   parseMarkdown: boolean;
 }
 
+export function trimmedComposePayload(payload: ComposerEditPayload): ComposerEditPayload {
+  const text = payload.text.trim();
+  if (text === '') { return { text, entities: [], parseMarkdown: payload.parseMarkdown }; }
+  // A finalized rich document may start with indented code or end in a
+  // styled space. Retain its exact offsets. Raw composer source keeps the
+  // established whitespace trimming behavior.
+  if (!payload.parseMarkdown || text === payload.text) { return payload; }
+  const left = payload.text.trimStart();
+  const moved = remapComposeEntities(payload.text, left, payload.entities);
+  return { text, entities: remapComposeEntities(left, text, moved), parseMarkdown: payload.parseMarkdown };
+}
+
 export interface ComposerSessionHost {
   // 顶栏当前标题（HeaderIdentitySession 的 title）——startReply 在消息没有
   // senderName 时的回退文案。控制器之间不互相持有引用，只经宿主中转。
@@ -111,6 +123,7 @@ export interface ComposerSessionHost {
   // 这个 setter 写回页面。
   draft: () => string;
   setDraft: (value: string) => void;
+  captureNormalFormatting?: () => void;
   // startReply 里原来直接调用的 this.closeReactionSheet()——反应面板域本轮
   // 不动（B11 才搬），仍由页面处理。
   closeReactionSheet: () => void;
@@ -142,6 +155,9 @@ export class ComposerSession {
   // 原样保留，不趁搬迁顺手"统一"成 ''，避免引入未经验证的行为变化。目前没有
   // 任何读者会在首次 apply() 之前读它，窗口无害，但值得留一条单测钉住。
   @Trace editingKind: string = 'text';
+  // True when the active draft carries explicit rich entities or finalized
+  // rich-text mode (parseMarkdown === false) that is invisible in a plain TextArea.
+  @Trace hasRichFormat: boolean = false;
 
   // ——— 内部机件：一律**不加 @Trace** ———
   // 进入编辑前的草稿只在 apply() 里整体写入，不驱动任何 UI；定时器句柄同理。
@@ -158,25 +174,62 @@ export class ComposerSession {
   private editDraftText: string = '';
   private editDraftEntities: TdObject[] = [];
 
+  private normalDraft: ComposerEditPayload = { text: '', entities: [], parseMarkdown: true };
+  private explicitEdit: boolean = false;
+  private editParseMarkdown: boolean = true;
+
+  private refreshRichFormat(): void {
+    const rich = this.editingId !== 0
+      ? (this.editDraftEntities.length > 0 || (!this.editParseMarkdown && this.editDraftText !== ''))
+      : (this.normalDraft.entities.length > 0 || (!this.normalDraft.parseMarkdown && this.normalDraft.text !== ''));
+    if (this.hasRichFormat !== rich) { this.hasRichFormat = rich; }
+  }
+
+  setPayload(text: string, entities: TdObject[], parseMarkdown: boolean): void {
+    if (this.editingId !== 0) {
+      this.editPrepareEpoch++;
+      this.explicitEdit = true;
+      this.editDraftText = text;
+      this.editDraftEntities = entities;
+      this.editParseMarkdown = parseMarkdown;
+    } else {
+      this.normalDraft = { text, entities, parseMarkdown };
+    }
+    this.refreshRichFormat();
+  }
+
+  normalPayload(text: string): ComposerEditPayload {
+    if (text !== this.normalDraft.text) {
+      this.normalDraft = { text, entities: remapComposeEntities(this.normalDraft.text, text, this.normalDraft.entities),
+        parseMarkdown: text === '' || this.normalDraft.parseMarkdown };
+      this.refreshRichFormat();
+    }
+    return this.normalDraft;
+  }
+
   private clearEditFormatting(): void {
     this.editPrepareEpoch++;
+    this.explicitEdit = false;
+    this.editParseMarkdown = true;
     this.editSourceText = ''; this.editSourceEntities = [];
     this.editSeedText = ''; this.editDraftText = ''; this.editDraftEntities = [];
   }
 
   draftChanged(value: string): void {
-    if (this.editingId === 0 || this.editDraftText === value) { return; }
+    if (this.editingId === 0) { this.normalPayload(value); return; }
+    if (this.editDraftText === value) { return; }
     this.editDraftEntities = remapComposeEntities(this.editDraftText, value, this.editDraftEntities);
     this.editDraftText = value;
+    this.refreshRichFormat();
   }
 
-  editPayload(value: string): ComposerEditPayload {
+  editPayload(value: string, forEditor: boolean = false): ComposerEditPayload {
     this.draftChanged(value);
     // No-op editing preserves literal Markdown-looking text and every entity.
-    if (value === this.editSeedText) {
+    if (!this.explicitEdit && value === this.editSeedText && (!forEditor || value === this.editSourceText)) {
       return { text: this.editSourceText, entities: this.editSourceEntities, parseMarkdown: false };
     }
-    return { text: value, entities: this.editDraftEntities, parseMarkdown: true };
+    return { text: value, entities: this.editDraftEntities, parseMarkdown: this.editParseMarkdown };
   }
 
   // 未 bind 时的空宿主：字段类型非空，且控制器在 aboutToAppear 之前就已经被
@@ -222,6 +275,7 @@ export class ComposerSession {
     this.editingKind = next.editingKind;
     this.editingPreview = next.editingPreview;
     this.draftBeforeEdit = next.draftBeforeEdit;
+    this.refreshRichFormat();
   }
 
   clearReply(): void {
@@ -305,10 +359,12 @@ export class ComposerSession {
     const editKind: string = msg.contentType === 'text' ? 'text' : 'caption';
     const preview: string = msg.text !== '' ? msg.text
       : (editKind === 'caption' ? str('cp_no_caption') : '');
+    if (this.editingId === 0) { this.host.captureNormalFormatting?.(); }
     this.apply(enterEdit(this.mode, messageId, editKind, preview, this.host.draft()));
     this.clearEditFormatting();
     this.editSourceText = msg.text; this.editSourceEntities = msg.textEntities ?? [];
     this.editSeedText = msg.text; this.editDraftText = msg.text; this.editDraftEntities = this.editSourceEntities;
+    this.refreshRichFormat();
     this.host.setDraft(msg.text);
     const epoch = this.editPrepareEpoch, seed = msg.text;
     if (this.editSourceEntities.length === 0 || store === null || store === undefined || typeof store.prepareMarkdownEdit !== 'function') { return; }
@@ -320,6 +376,7 @@ export class ComposerSession {
       this.editSeedText = formatted['text'] as string;
       this.editDraftText = this.editSeedText;
       this.editDraftEntities = formatted['entities'] as TdObject[];
+      this.refreshRichFormat();
       this.host.setDraft(this.editSeedText);
     }).catch((): void => {
       // Native parse/connection failure keeps the original editable draft and
@@ -343,6 +400,7 @@ export class ComposerSession {
   // 其余约 25 行（草稿/暂存媒体/发送锁/录音/表情面板/@提及与命令面板/回复
   // 键盘等页面自有的输入区状态）与本簇无关，仍留在页面自己清。
   reset(): void {
+    this.normalDraft = { text: '', entities: [], parseMarkdown: true };
     this.apply(idleComposer());
   }
 

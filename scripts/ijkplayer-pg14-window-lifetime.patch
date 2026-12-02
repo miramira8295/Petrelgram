@@ -1,0 +1,266 @@
+diff --git a/ijkplayer/oh-package.json5 b/ijkplayer/oh-package.json5
+index 13ca4d6..5c60364 100644
+--- a/ijkplayer/oh-package.json5
++++ b/ijkplayer/oh-package.json5
+@@ -15,7 +15,7 @@
+   "main": "index.ets",
+   "type": "module",
+   "repository": "https://gitcode.com/CPF-ApplicationTPC/ohos_ijkplayer",
+-  "version": "2.0.14-pg.13",
++  "version": "2.0.14-pg.14",
+   "tags": [
+     "Media"
+   ],
+diff --git a/ijkplayer/src/main/cpp/ijkplayer/ff_ffplay.c b/ijkplayer/src/main/cpp/ijkplayer/ff_ffplay.c
+index 67503b8..63c6295 100644
+--- a/ijkplayer/src/main/cpp/ijkplayer/ff_ffplay.c
++++ b/ijkplayer/src/main/cpp/ijkplayer/ff_ffplay.c
+@@ -3498,6 +3498,12 @@ static enum AVPixelFormat ff_ohcodec_get_format(AVCodecContext *avctx,
+     return pix_fmts[0];
+ }
+ 
++static void ff_ohcodec_release_surface(AVHWDeviceContext *device)
++{
++    AVOHCodecDeviceContext *oh = device->hwctx;
++    ffpipeline_release_surface(oh->native_window);
++}
++
+ /**
+  * Attach AV_HWDEVICE_TYPE_OHCODEC so ohdec enables output_to_window (SetSurface).
+  * Returns 0 on success, <0 on FFmpeg error, 1 if skipped (no window / not ohcodec).
+@@ -3515,21 +3521,24 @@ static int ff_ohcodec_try_setup_surface_hw_device(FFPlayer *ffp, AVCodecContext
+     if (!ffp->pipeline)
+         return 1;
+ 
+-    native_window = ffpipeline_get_surface(ffp->pipeline);
++    native_window = ffpipeline_acquire_surface(ffp->pipeline);
+     if (!native_window)
+         return 1;
+ 
+-    err = av_hwdevice_ctx_create(&hw_device_ctx, AV_HWDEVICE_TYPE_OHCODEC, NULL, NULL, 0);
+-    if (err < 0) {
+-        av_log(ffp, AV_LOG_ERROR, "OHCODEC av_hwdevice_ctx_create failed for %s: %s\n",
+-               codec->name, av_err2str(err));
+-        return err;
++    hw_device_ctx = av_hwdevice_ctx_alloc(AV_HWDEVICE_TYPE_OHCODEC);
++    if (!hw_device_ctx) {
++        ffpipeline_release_surface(native_window);
++        return AVERROR(ENOMEM);
+     }
+ 
+-    {
+-        AVHWDeviceContext *device_ctx = (AVHWDeviceContext *)hw_device_ctx->data;
+-        AVOHCodecDeviceContext *oh_dev = device_ctx->hwctx;
+-        oh_dev->native_window = native_window;
++    AVHWDeviceContext *device = (AVHWDeviceContext *)hw_device_ctx->data;
++    AVOHCodecDeviceContext *oh = device->hwctx;
++    oh->native_window = native_window;
++    device->free = ff_ohcodec_release_surface;
++    err = av_hwdevice_ctx_init(hw_device_ctx);
++    if (err < 0) {
++        av_buffer_unref(&hw_device_ctx);
++        return err;
+     }
+ 
+     av_buffer_unref(&avctx->hw_device_ctx);
+diff --git a/ijkplayer/src/main/cpp/ijkplayer/pipeline/ffpipeline_android.c b/ijkplayer/src/main/cpp/ijkplayer/pipeline/ffpipeline_android.c
+index 3e19b0d..15a1e1b 100644
+--- a/ijkplayer/src/main/cpp/ijkplayer/pipeline/ffpipeline_android.c
++++ b/ijkplayer/src/main/cpp/ijkplayer/pipeline/ffpipeline_android.c
+@@ -24,6 +24,8 @@
+ #include "ffpipeline_android.h"
+ #include "ffpipenode_ffplay_vdec.h"
+ #include "../ff_ffplay.h"
++#include <native_window/external_window.h>
++#include <pthread.h>
+ #include "../../ijksdl/ijksdl_android.h"
+ 
+ 
+@@ -49,7 +51,10 @@ typedef struct IJKFF_Pipeline_Opaque {
+ static void func_destroy(IJKFF_Pipeline *pipeline)
+ {
+     IJKFF_Pipeline_Opaque *opaque = pipeline->opaque;
+-    SDL_DestroyMutexP(&opaque->surface_mutex);
++    if (opaque->surface_mutex) {
++        ffpipeline_set_surface(pipeline, NULL);
++        SDL_DestroyMutexP(&opaque->surface_mutex);
++    }
+ 
+ //    if (JNI_OK != SDL_JNI_SetupThreadEnv(&env)) {
+ //        ALOGE("amediacodec-pipeline:destroy: SetupThreadEnv failed\n");
+@@ -180,20 +185,51 @@ void ffpipeline_set_vout(IJKFF_Pipeline* pipeline, SDL_Vout *vout)
+     opaque->weak_vout = vout;
+ }
+ 
++// The native-window reference APIs are not thread-safe. The player can bind the
++// same XComponent from the UI thread while an older decoder releases its handle.
++static pthread_mutex_t window_ref_mutex = PTHREAD_MUTEX_INITIALIZER;
++
++static int retain_surface(void *window)
++{
++    pthread_mutex_lock(&window_ref_mutex);
++    int ret = OH_NativeWindow_NativeObjectReference(window);
++    pthread_mutex_unlock(&window_ref_mutex);
++    return ret;
++}
++
++void ffpipeline_release_surface(void *window)
++{
++    pthread_mutex_lock(&window_ref_mutex);
++    OH_NativeWindow_NativeObjectUnreference(window);
++    pthread_mutex_unlock(&window_ref_mutex);
++}
++
+ int ffpipeline_set_surface(IJKFF_Pipeline* pipeline, void* nativeWindow)
+ {
+     if (!check_ffpipeline(pipeline, __func__))
+         return -1;
+     IJKFF_Pipeline_Opaque *opaque = pipeline->opaque;
+-    opaque->native_window = nativeWindow;
+-    return 0;
++    int ret = nativeWindow ? retain_surface(nativeWindow) : 0;
++    SDL_LockMutex(opaque->surface_mutex);
++    void *old_window = opaque->native_window;
++    opaque->native_window = ret == 0 ? nativeWindow : NULL;
++    SDL_UnlockMutex(opaque->surface_mutex);
++    if (old_window)
++        ffpipeline_release_surface(old_window);
++    return ret;
+ }
+ 
+-void *ffpipeline_get_surface(IJKFF_Pipeline *pipeline)
++void *ffpipeline_acquire_surface(IJKFF_Pipeline *pipeline)
+ {
+     if (!check_ffpipeline(pipeline, __func__))
+         return NULL;
+-    return pipeline->opaque->native_window;
++    IJKFF_Pipeline_Opaque *opaque = pipeline->opaque;
++    SDL_LockMutex(opaque->surface_mutex);
++    void *window = opaque->native_window;
++    if (window && retain_surface(window) != 0)
++        window = NULL;
++    SDL_UnlockMutex(opaque->surface_mutex);
++    return window;
+ }
+ 
+ bool ffpipeline_is_surface_need_reconfigure_l(IJKFF_Pipeline* pipeline)
+diff --git a/ijkplayer/src/main/cpp/ijkplayer/pipeline/ffpipeline_android.h b/ijkplayer/src/main/cpp/ijkplayer/pipeline/ffpipeline_android.h
+index 114365c..c2fe30e 100644
+--- a/ijkplayer/src/main/cpp/ijkplayer/pipeline/ffpipeline_android.h
++++ b/ijkplayer/src/main/cpp/ijkplayer/pipeline/ffpipeline_android.h
+@@ -38,8 +38,9 @@ void    ffpipeline_set_vout(IJKFF_Pipeline* pipeline, SDL_Vout *vout);
+ 
+ int     ffpipeline_set_surface(IJKFF_Pipeline* pipeline, void* nativeWindow);
+ 
+-/** OHNativeWindow* from set_surface, or NULL if not set. */
+-void   *ffpipeline_get_surface(IJKFF_Pipeline *pipeline);
++/** Returns an owned native-window reference, or NULL. Release with ffpipeline_release_surface. */
++void   *ffpipeline_acquire_surface(IJKFF_Pipeline *pipeline);
++void    ffpipeline_release_surface(void *window);
+ 
+ int     ffpipeline_lock_surface(IJKFF_Pipeline* pipeline);
+ int     ffpipeline_unlock_surface(IJKFF_Pipeline* pipeline);
+diff --git a/tests/oh-window-lifetime.test.py b/tests/oh-window-lifetime.test.py
+new file mode 100644
+index 0000000..6cf05ac
+--- /dev/null
++++ b/tests/oh-window-lifetime.test.py
+@@ -0,0 +1,98 @@
++#!/usr/bin/env python3
++"""Replay the decoder/pipeline window ownership contract using the production functions."""
++import os
++import re
++import subprocess
++import tempfile
++from pathlib import Path
++
++root = Path(__file__).resolve().parents[1] / 'ijkplayer/src/main/cpp/ijkplayer'
++pipeline = (root / 'pipeline/ffpipeline_android.c').read_text()
++player = (root / 'ff_ffplay.c').read_text()
++def implementation(source, name):
++    return re.search(r'^[^\n]*(?: |\*)' + name + r'\([^;{]+?\)\n\{.*?^\}', source, re.M | re.S).group()
++
++shim = r'''
++#include <assert.h>
++#include <stdbool.h>
++#include <errno.h>
++#include <pthread.h>
++#include <stdlib.h>
++#define AVERROR(e) (-(e))
++#define AV_HWDEVICE_TYPE_OHCODEC 1
++typedef struct { int refs; } Window;
++static bool alloc_fails, init_fails;
++static int OH_NativeWindow_NativeObjectReference(void *p) { assert(((Window*)p)->refs > 0); ((Window*)p)->refs++; return 0; }
++static int OH_NativeWindow_NativeObjectUnreference(void *p) { assert(((Window*)p)->refs > 0); ((Window*)p)->refs--; return 0; }
++typedef struct { pthread_mutex_t *surface_mutex; void *native_window; } IJKFF_Pipeline_Opaque;
++typedef struct { IJKFF_Pipeline_Opaque *opaque; } IJKFF_Pipeline;
++#define SDL_LockMutex pthread_mutex_lock
++#define SDL_UnlockMutex pthread_mutex_unlock
++static pthread_mutex_t window_ref_mutex = PTHREAD_MUTEX_INITIALIZER;
++static bool check_ffpipeline(IJKFF_Pipeline *p, const char *name) { return p && p->opaque; }
++typedef struct { void *native_window; } AVOHCodecDeviceContext;
++typedef struct Dev { AVOHCodecDeviceContext *hwctx; void (*free)(struct Dev*); } AVHWDeviceContext;
++typedef struct { AVHWDeviceContext *data; } AVBufferRef;
++typedef struct { IJKFF_Pipeline *pipeline; } FFPlayer;
++typedef struct { AVBufferRef *hw_device_ctx; int (*get_format)(void); } AVCodecContext;
++typedef struct { int hardware; } AVCodec;
++static int ff_codec_is_ohcodec_vdec(const AVCodec *c) { return c->hardware; }
++static int ff_ohcodec_get_format(void) { return 0; }
++static AVBufferRef *av_hwdevice_ctx_alloc(int type) {
++    assert(type == AV_HWDEVICE_TYPE_OHCODEC);
++    if (alloc_fails) return NULL;
++    AVBufferRef *ref = calloc(1, sizeof(*ref));
++    ref->data = calloc(1, sizeof(*ref->data)); ref->data->hwctx = calloc(1, sizeof(*ref->data->hwctx)); return ref;
++}
++static int av_hwdevice_ctx_init(AVBufferRef *ref) { return init_fails ? -1 : 0; }
++static void av_buffer_unref(AVBufferRef **ref) {
++    if (!*ref) return;
++    AVHWDeviceContext *d = (*ref)->data;
++    if (d->free) d->free(d);
++    free(d->hwctx); free(d); free(*ref); *ref = NULL;
++}
++'''
++cases = r'''
++int main(void) {
++    pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
++    IJKFF_Pipeline_Opaque state = { &mutex, NULL };
++    IJKFF_Pipeline pipeline = { &state };
++    FFPlayer player = { &pipeline };
++    AVCodecContext decoder = {0};
++    AVCodec hardware = {1}, software = {0};
++    Window first = {1}, second = {1};
++
++    assert(ff_ohcodec_try_setup_surface_hw_device(&player, &decoder, &hardware) == 1);
++    assert(ffpipeline_set_surface(&pipeline, &first) == 0 && first.refs == 2);
++    OH_NativeWindow_NativeObjectUnreference(&first); // XComponent is destroyed before ff_read.
++    assert(ff_ohcodec_try_setup_surface_hw_device(&player, &decoder, &hardware) == 0);
++    assert(ffpipeline_set_surface(&pipeline, &second) == 0);
++    assert(first.refs == 1 && decoder.hw_device_ctx->data->hwctx->native_window == &first);
++    av_buffer_unref(&decoder.hw_device_ctx);
++    assert(first.refs == 0 && second.refs == 2);
++    assert(ff_ohcodec_try_setup_surface_hw_device(&player, &decoder, &software) == 1);
++    assert(!decoder.hw_device_ctx && second.refs == 2);
++    alloc_fails = true;
++    assert(ff_ohcodec_try_setup_surface_hw_device(&player, &decoder, &hardware) < 0);
++    alloc_fails = false; init_fails = true;
++    assert(ff_ohcodec_try_setup_surface_hw_device(&player, &decoder, &hardware) < 0);
++    assert(!decoder.hw_device_ctx && second.refs == 2);
++    init_fails = false;
++    assert(ff_ohcodec_try_setup_surface_hw_device(&player, &decoder, &hardware) == 0);
++    assert(ff_ohcodec_try_setup_surface_hw_device(&player, &decoder, &hardware) == 0 && second.refs == 3);
++    assert(ffpipeline_set_surface(&pipeline, NULL) == 0 && second.refs == 2);
++    av_buffer_unref(&decoder.hw_device_ctx);
++    assert(second.refs == 1);
++    return 0;
++}
++'''
++functions = [implementation(pipeline, name) for name in ('retain_surface', 'ffpipeline_release_surface',
++                                                         'ffpipeline_set_surface', 'ffpipeline_acquire_surface')]
++functions.extend(implementation(player, name) for name in ('ff_ohcodec_release_surface', 'ff_ohcodec_try_setup_surface_hw_device'))
++with tempfile.TemporaryDirectory() as directory:
++    src = Path(directory) / 'ownership.c'
++    exe = Path(directory) / 'test'
++    src.write_text('\n'.join([shim, *functions, cases]))
++    subprocess.run([os.environ.get('CC', 'cc'), '-std=c11', '-pthread', '-o', exe, src], check=True)
++    subprocess.run([exe], check=True)
++print('PASS pinned decoder window, replacement, detach, software bypass, allocation and init failures')

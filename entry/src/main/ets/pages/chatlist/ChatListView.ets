@@ -46,11 +46,13 @@ import {
 
 const EMPTY_FOLDER_IDS: number[] = [];
 const FLUSH_BYPASS_DEFER_MS: number = 32;
+const UNREAD_PAGE_ROWS: number = 12;
 
 @Component
 export struct ChatListView {
   // Homepage shares one surface; standalone archive retains individual cards.
   @Prop continuousPanel: boolean = false;
+  @Prop unreadOnly: boolean = false;
   @Prop @Watch('onOpenChatChanged') openChatId: number = 0;
   @State private fixedChannel: ChatListRowState | undefined = undefined;
   private fixedScroller: ListScroller = new ListScroller();
@@ -285,6 +287,10 @@ export struct ChatListView {
   @State loadFailed: boolean = false;
   @State paging: boolean = false;
   @State pagingFailed: boolean = false;
+  @State private unreadListExhausted: boolean = false;
+  private unreadRowsWanted: number = UNREAD_PAGE_ROWS;
+  private unreadSnapshotSeen: boolean = false;
+  private unreadSnapshotNeeded: boolean = true;
   @StorageProp('appIsForeground') @Watch('onForegroundChanged')
   private appIsForeground: boolean = true;
   private rowReloadPending: boolean = false;
@@ -306,7 +312,8 @@ export struct ChatListView {
   private reportFolderBarScroll(delta: number): void {
     const report: ((delta: number, atTop: boolean) => void) | undefined = this.onScrollForFolderBar;
     if (report !== undefined) {
-      report(delta, this.listScroller.currentOffset().yOffset <= 0);
+      const y = this.listScroller.currentOffset()?.yOffset;
+      if (y !== undefined) { report(delta, y <= 0); }
     }
   }
 
@@ -350,6 +357,10 @@ export struct ChatListView {
   }
 
   private onUpdatesActiveChanged(): void {
+    if (this.unreadOnly && !this.updatesActive) {
+      this.unreadSnapshotNeeded = true;
+      this.unreadListExhausted = false;
+    }
     this.flushBufferedChats();
   }
 
@@ -395,8 +406,10 @@ export struct ChatListView {
       // becomes static. It may be constructed while the global finger-down
       // gate is closed, so the first non-empty snapshot explicitly bypasses
       // that gate; all later updates remain frozen as before.
-      const forceInitial: boolean = this.chats.length === 0 && list.length > 0;
-      const next = this.updateGate.accept(list,
+      const visible: ChatEntry[] = this.unreadOnly ? list.filter((chat: ChatEntry): boolean => this.rowUnread(chat)) : list;
+      if (this.unreadOnly && list.length > 0) { this.unreadSnapshotSeen = true; }
+      const forceInitial: boolean = this.chats.length === 0 && visible.length > 0;
+      const next = this.updateGate.accept(visible,
         this.publishingActive() || this.loading, forceInitial);
       if (next !== null) {
         this.applyChats(next);
@@ -405,8 +418,9 @@ export struct ChatListView {
         // 转场窗口里到货的内容变更：accept 已经把它收进缓冲了，这里立刻取出来发。
         this.drainContentOnly();
       }
+      if (this.unreadOnly) { this.fillUnreadList(); }
     }, this.listKey, () => chatListPublicationMode(this.updatesActive, this.gateOpen(),
-      this.listMoving, this.flushBypass, this.chats.length === 0 && store.hasChats(this.listKey)));
+      this.listMoving, this.flushBypass, this.chats.length === 0 && !this.unreadSnapshotSeen && store.hasChats(this.listKey)));
     this.loadInitial();
   }
 
@@ -415,11 +429,12 @@ export struct ChatListView {
     this.loadFailed = false;
     const store = getChatStore();
     store.ensureLoaded(this.listKey).then((success: boolean): void => {
-      if (!this.active) { return; }
+      if (!this.active || store !== getChatStore()) { return; }
       // Read once after loading, but only when the view can use the snapshot.
       this.listSubscription?.refresh(true);
       this.loading = false;
       this.loadFailed = !success;
+      if (this.unreadOnly) { this.fillUnreadList(); }
     });
   }
 
@@ -480,17 +495,53 @@ export struct ChatListView {
   }
 
   private loadMore(): void {
+    if (this.paging) { return; }
+    if (this.unreadOnly) {
+      this.unreadRowsWanted = Math.max(this.unreadRowsWanted, this.chats.length + UNREAD_PAGE_ROWS);
+      this.pagingFailed = false;
+      this.fillUnreadList();
+    } else {
+      this.requestMoreChats();
+    }
+  }
+
+  // An unread chat can be below several entirely read TDLib pages. Keep the
+  // requested row count across scroll freezes and tab changes until it is met.
+  private fillUnreadList(): void {
+    if (!this.active || this.loading || this.loadFailed || this.paging || this.pagingFailed ||
+      !this.publishingActive() || this.touchHold || this.menuOpen) { return; }
+    if (this.unreadSnapshotNeeded || (!this.unreadListExhausted && this.chats.length < this.unreadRowsWanted)) {
+      this.requestMoreChats();
+    }
+  }
+
+  private async requestMoreChats(): Promise<void> {
     const store = getChatStore();
-    if (this.paging || store.isListExhausted(this.listKey)) {
+    const exhausted: boolean = store.isListExhausted(this.listKey);
+    if (this.paging || (!this.unreadOnly && exhausted)) {
       return;
     }
     this.paging = true;
     this.pagingFailed = false;
-    store.loadMore(this.listKey).then((success: boolean): void => {
-      if (!this.active) { return; }
-      this.paging = false;
-      this.pagingFailed = !success;
-    });
+    const needsPage: boolean = !this.unreadOnly || (!this.unreadSnapshotNeeded && !exhausted);
+    let success: boolean = true;
+    if (needsPage) { success = await store.loadMore(this.listKey); }
+    if (!this.active || store !== getChatStore()) { return; }
+    if (this.unreadOnly && success) {
+      this.unreadSnapshotNeeded = true;
+      if (this.publishingActive() && !this.touchHold && !this.menuOpen) {
+        success = await store.flushChatListSnapshot();
+        if (!this.active || store !== getChatStore()) { return; }
+        if (success && this.publishingActive() && !this.touchHold && !this.menuOpen) {
+          this.unreadSnapshotNeeded = false;
+          this.unreadListExhausted = store.isListExhausted(this.listKey);
+          this.listSubscription?.refresh(true);
+        }
+      }
+    }
+    this.paging = false;
+    this.pagingFailed = !success;
+    if (success && this.unreadOnly) { this.fillUnreadList(); }
   }
 
   private endInset(): number {
@@ -508,6 +559,7 @@ export struct ChatListView {
       this.applyChats(next);
     }
     if (this.rowReloadPending) { this.onLanguageEpochChanged(); }
+    if (this.unreadOnly) { this.fillUnreadList(); }
   }
 
   private onMenuToggle(): void {
@@ -621,7 +673,7 @@ export struct ChatListView {
   @Builder
   emptyState() {
     Column({ space: 10 }) {
-      if (this.loading) {
+      if (this.loading || (this.unreadOnly && !this.unreadListExhausted && !this.loadFailed && !this.pagingFailed)) {
         Stack({ alignContent: Alignment.Center }) {
           Circle({ width: 58, height: 58 }).fill($r('app.color.surface_alt'));
           LoadingProgress().width(28).height(28).color(this.accent());
@@ -630,7 +682,7 @@ export struct ChatListView {
           .fontSize(15).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
         Text($r('app.string.cl_content_appears'))
           .fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
-      } else if (this.loadFailed) {
+      } else if (this.loadFailed || this.pagingFailed) {
         Row() {
           SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
             .fontSize(28).fontColor([this.accent()]);
@@ -649,7 +701,9 @@ export struct ChatListView {
         .height(38).padding({ left: 15, right: 16 }).borderRadius(19)
         .backgroundColor(this.accent())
         .stateStyles({ normal: this.actionNormalStyle, pressed: this.actionPressedStyle })
-        .onClick((): void => this.loadInitial());
+        .onClick((): void => {
+          if (this.pagingFailed) { this.loadMore(); } else { this.loadInitial(); }
+        });
       } else {
         Row() {
           SymbolGlyph(this.listKey === 'archive'
@@ -659,12 +713,13 @@ export struct ChatListView {
         .width(56).height(56).borderRadius(28)
         .backgroundColor($r('app.color.surface_alt'))
         .justifyContent(FlexAlign.Center);
-        Text(this.listKey === 'archive' ? $r('app.string.cl_no_archived') : $r('app.string.cl_folder_empty'))
+        Text(this.unreadOnly ? $r('app.string.folder_no_unread') :
+          this.listKey === 'archive' ? $r('app.string.cl_no_archived') : $r('app.string.cl_folder_empty'))
           .fontSize(17).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
         if (this.listKey === 'archive') {
           Text($r('app.string.cl_archive_hint'))
             .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
-        } else {
+        } else if (!this.unreadOnly) {
           Text($r('app.string.cl_add_hint'))
             .fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
         }
@@ -767,7 +822,7 @@ export struct ChatListView {
       // 原来的行（归档页不参与，见 util/chatListPosition）。
       List({
         scroller: this.listScroller,
-        initialIndex: this.listKey === 'archive' ? 0 : recallListPosition(this.listKey)
+        initialIndex: this.listKey === 'archive' || this.unreadOnly ? 0 : recallListPosition(this.listKey)
       }) {
         if (this.loadFailed) {
           ListItem() {
@@ -841,7 +896,7 @@ export struct ChatListView {
       .onScrollIndex((start: number): void => {
         this.firstVisibleIndex = start;
         this.topVisible = start <= 0;
-        if (this.listKey !== 'archive') {
+        if (this.listKey !== 'archive' && !this.unreadOnly) {
           rememberListPosition(this.listKey, start);
         }
       })

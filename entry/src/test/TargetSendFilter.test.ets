@@ -139,5 +139,70 @@ export default function targetSendFilterTest() {
       expect(port.reads.join(',')).assertEqual('1,2,3'); expect(filter.permissionKeys(1)!.includes('sendPhotos')).assertTrue();
       expect(filter.permissionKeys(999)).assertNull(); filter.dispose();
     });
+    it('按给定目标集合判断可见权限是否仍在检查', 0, async () => {
+      const port = new FilterPort(); const filter = create(port, ['sendPhotos']);
+      filter.include([1]); await settle();
+      expect(filter.checkingIds([1])).assertFalse();
+      port.hold = true;
+      filter.include([2]);
+      expect(filter.checkingIds([1])).assertFalse();
+      expect(filter.checkingIds([2])).assertTrue();
+      expect(filter.checkingIds([1, 2])).assertTrue();
+      port.hold = false; port.release(); await settle();
+      expect(filter.checkingIds([2])).assertFalse();
+      filter.dispose();
+    });
+    it('单会话权限更新仅失效目标会话不清空其余缓存', 0, async () => {
+      const port = new FilterPort(); const bridge = new UpdateBridge(); const client = new TdClient(bridge); client.start();
+      const filter = new TargetSendFilter(port.send, async (): Promise<string[]> => ['sendPhotos'], (): void => {}, (): boolean => true);
+      filter.bind(client); filter.include([1, 2]); await settle();
+      expect(port.reads.join(',')).assertEqual('1,2');
+      expect(filter.isAllowed(1)).assertTrue(); expect(filter.isAllowed(2)).assertTrue();
+      const denied1 = allPermissions(true); denied1.sendPhotos = false; port.values.set(1, denied1);
+      bridge.receive(JSON.stringify({ '@type': 'updateSupergroup', 'supergroup': { 'id': 1 } as TdObject }));
+      await settle();
+      expect(port.reads.join(',')).assertEqual('1,2,1');
+      expect(filter.isAllowed(1)).assertFalse();
+      expect(filter.isAllowed(2)).assertTrue();
+      expect(filter.allowedSet().has(1)).assertFalse();
+      expect(filter.allowedSet().has(2)).assertTrue();
+      const denied2 = allPermissions(true); denied2.sendPhotos = false; port.values.set(2, denied2);
+      bridge.receive(JSON.stringify({ '@type': 'updateChatPermissions', 'chat_id': 2 }));
+      await settle();
+      expect(port.reads.join(',')).assertEqual('1,2,1,2');
+      expect(filter.isAllowed(2)).assertFalse();
+      filter.dispose();
+    });
+    it('合批通知在首项可用和批次结束时立即触发并合并中间抖动', 0, async () => {
+      const port = new FilterPort(); port.hold = true;
+      let notifications: number = 0;
+      const filter = new TargetSendFilter(port.send, async (): Promise<string[]> => ['sendPhotos'],
+        (): void => { notifications++; }, (): boolean => true, 200);
+      filter.reload(); filter.include([1, 2, 3, 4]); await settle();
+      notifications = 0;
+      const r1 = port.replies.shift()!; r1(); await settle();
+      expect(notifications).assertEqual(1);
+      expect(filter.isAllowed(1)).assertTrue();
+      const r2 = port.replies.shift()!; const r3 = port.replies.shift()!;
+      r2(); r3(); await settle();
+      expect(notifications).assertEqual(1);
+      const r4 = port.replies.shift()!; r4(); await settle();
+      expect(notifications).assertEqual(2);
+      expect(filter.allowedIds().length).assertEqual(4);
+      filter.dispose();
+    });
+    it('销毁过滤器时取消待触发的合批通知定时器', 0, async () => {
+      const port = new FilterPort(); port.hold = true;
+      let notifications: number = 0;
+      const filter = new TargetSendFilter(port.send, async (): Promise<string[]> => ['sendPhotos'],
+        (): void => { notifications++; }, (): boolean => true, 30);
+      filter.reload(); filter.include([1, 2, 3]); await settle();
+      port.replies.shift()!(); await settle();
+      notifications = 0;
+      port.replies.shift()!(); await settle();
+      filter.dispose();
+      await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 60); });
+      expect(notifications).assertEqual(0);
+    });
   });
 }

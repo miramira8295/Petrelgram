@@ -25,6 +25,9 @@ export interface TdBridge {
   // 那条路最终仍要字符串；统一成对象只会把 stringify 从 TdClient 挪到直连桥，
   // 而所有测试替身都得跟着改。用可选能力表达"谁来干这件事"更窄。
   sendObject?: (request: TdObject) => void;
+  // Reply on the normal @extra path after previously received chat entries
+  // and list positions reach the UI. Direct bridges have no worker queue.
+  flushChatListSnapshot?: (extra: string) => void;
   // 可选：桥自己负责销毁 native 运行时。
   //
   // 【为什么销毁也要归桥】td* 一旦被某个线程独占（worker 路径），销毁就必须

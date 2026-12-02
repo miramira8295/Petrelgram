@@ -27,6 +27,7 @@ export function interactionChanged(
     const b: ReactionInfo = nextReactions[i];
     if (a.emoji !== b.emoji || a.customEmojiId !== b.customEmojiId ||
       a.count !== b.count || a.isChosen !== b.isChosen ||
+      a.canGetAddedReactions !== b.canGetAddedReactions ||
       (a.recentSenderKey ?? '') !== (b.recentSenderKey ?? '') ||
       (a.areTags === true) !== (b.areTags === true) || (a.isPaid === true) !== (b.isPaid === true)) {
       return true;

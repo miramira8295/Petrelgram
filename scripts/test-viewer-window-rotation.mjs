@@ -37,7 +37,9 @@ Object.assign(session, {
   viewerClosing: false, viewerMsgId: 0, openState: false,
   host: { onTargetChanged: () => page.onViewerTargetChanged() }
 });
-Object.assign(page, { syncChatTgsGate() {}, viewerOpen: () => session.openState });
+let canceledTailFollows = 0;
+Object.assign(page, { syncChatTgsGate() {}, viewerOpen: () => session.openState,
+  cancelImeFollow() { canceledTailFollows++; } });
 Object.assign(main, {
   dockActive: true, appIsForeground: true, tab: 0, chatDetailHiding: false,
   storedNavBarFlag: () => true, // Includes a delayed framework "navbar visible" callback.
@@ -58,6 +60,7 @@ function target(id) { session.setTarget(id); refresh(); }
 
 layout(1, 2, true);
 target(10);
+assert.equal(canceledTailFollows, 1, 'opening the viewer cancels a pending keyboard scroll');
 layout(3, 0, false);
 assert.equal(nav.viewerHidesNavBar(), true,
   'portrait open then wide landscape must hide the left pane without a target change');
@@ -76,6 +79,7 @@ for (let i = 0; i < 1000; i++) {
 }
 assert.equal(writes, beforeRotations, 'rotation does not publish new state or traverse messages');
 target(11);
+assert.equal(canceledTailFollows, 1, 'swiping between viewer items does not cancel again');
 assert.equal(writes, beforeRotations, 'swiping media does not republish the same open state');
 for (const geometry of rotations) {
   layout(...geometry);

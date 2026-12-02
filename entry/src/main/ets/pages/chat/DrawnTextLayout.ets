@@ -105,7 +105,7 @@ export class DrawnTextLayouts implements DrawnRowLayoutEngine {
     this.units.prepare(ui, style.textEnvironment);
     const m = group.head, d = this.units.density;
     const geometry = `${d}:${data.contentWidth}:${data.splitLayout === true}:${data.isGroup}:${data.isChannel}:${data.themeBubbleOut}:${data.chatId}:${data.liveSharingId}:` +
-      `${style.radius}:${style.fontSize}:${style.environment}:${style.textEnvironment}:${style.role}:` +
+      `${style.radius}:${style.fontSize}:${style.environment}:${style.textEnvironment}:${style.role}:${style.senderBadge ?? ''}:` +
       `${systemFontWeightScale()}`;
     if (this.current !== null && this.cachedUi === ui && this.cachedGroup === group &&
       this.cachedSelection === data.selectedMemberIds && this.cachedTranslation === (style.translationStatus ?? null) &&
@@ -206,7 +206,7 @@ export class DrawnTextLayouts implements DrawnRowLayoutEngine {
     const senderColor: ResourceColor = (accentId >= 0 ? getAccentColorStore().nameColorHex(accentId, false) : '') ||
       AVATAR_PALETTE[Math.abs(m.senderId) % AVATAR_PALETTE.length];
     const header = shownName ? this.headers.prepare(ui, m.senderName, style.role, maxPx, senderColor,
-      this.tagText, this.tagFill, style.textEnvironment, style.environment) : null;
+      this.tagText, this.tagFill, style.textEnvironment, style.environment, style.senderBadge ?? '') : null;
     const quote = m.replyToMessageId !== 0 ? this.quotes.prepare(ui, m.replySenderName, m.replyText, maxPx,
       COLOR_PRIMARY, this.quoteText, this.quoteFill, style.textEnvironment, style.environment, m.replyThumbPath !== '' || m.replyDiceLayers.length > 0) : null;
     // A sticker has one immutable native widget. Anchor its time to that widget,

@@ -20,8 +20,7 @@
 // 内容里不要再写 backgroundColor / backdropBlur / visualEffect：底色和模糊都由
 // 材质层承担，自绘底色会把材质盖住（同一 BackgroundFilter 后写的赢）。
 //
-// 【为什么量的是外层 Stack】量内容自己是拿不到「含内边距的完整盒子」的（输入栏
-// 第一版就吃过这个 6px 的亏）。外层 Stack 的尺寸 = 内容的尺寸，直接量它即可。
+// 内容外包一层 Stack，将内边距计入测量。旧材质画布仍在下一层，不能参与这次测量。
 
 import { OverlaySurface } from '../../util/overlayMaterial';
 import { chatPlainFill, systemMaterialState } from '../../util/systemMaterialSetting';
@@ -88,29 +87,32 @@ export struct SystemGlassSurface {
           surface: this.surface
         });
       }
-      this.content();
+      Stack({ alignContent: Alignment.TopStart }) {
+        this.content();
+      }
+      .width(this.fill ? '100%' : (this.fixedWidth > 0 ? this.fixedWidth : 'auto'))
+      .height(this.fill ? '100%' : (this.fixedHeight > 0 ? this.fixedHeight : 'auto'))
+      .onAreaChange((_old: Area, area: Area): void => {
+        // Plain surfaces paint directly on this container: no second measurement publication or material child.
+        const w: number = area.width as number;
+        const h: number = area.height as number;
+        this.measuredW = w;
+        this.measuredH = h;
+        if (!this.effectsEnabled) { return; }
+        // 差值小于半像素不写回，避免测量抖动引起的重建风暴。
+        if (Math.abs(w - this.mw) > 0.5) {
+          this.mw = w;
+        }
+        if (Math.abs(h - this.mh) > 0.5) {
+          this.mh = h;
+        }
+      });
     }
-    // fill：铺满父容器；否则按 fixed* / 自量尺寸（'auto' 与不写等价）。
     .width(this.fill ? '100%' : (this.fixedWidth > 0 ? this.fixedWidth : 'auto'))
     .height(this.fill ? '100%' : (this.fixedHeight > 0 ? this.fixedHeight : 'auto'))
     .backgroundColor(this.showBackdrop && !this.effectsEnabled
       ? chatPlainFill(systemMaterialState.level) : Color.Transparent)
     .borderRadius(this.radius)
-    .border({ width: this.showBackdrop && !this.effectsEnabled && this.plainOutline ? 0.5 : 0, color: $r('app.color.divider') })
-    .onAreaChange((_old: Area, area: Area): void => {
-      // Plain surfaces paint directly on this container: no second measurement publication or material child.
-      const w: number = area.width as number;
-      const h: number = area.height as number;
-      this.measuredW = w;
-      this.measuredH = h;
-      if (!this.effectsEnabled) { return; }
-      // 差值小于半像素不写回，避免测量抖动引起的重建风暴。
-      if (Math.abs(w - this.mw) > 0.5) {
-        this.mw = w;
-      }
-      if (Math.abs(h - this.mh) > 0.5) {
-        this.mh = h;
-      }
-    });
+    .border({ width: this.showBackdrop && !this.effectsEnabled && this.plainOutline ? 0.5 : 0, color: $r('app.color.divider') });
   }
 }

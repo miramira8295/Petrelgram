@@ -64,6 +64,7 @@ export struct ChatComposerHost {
   @Event onFinishRecording: () => void = (): void => {};
   @Event onToggleBotMenu: () => void = (): void => {};
   @Event onEmojiButtonTap: () => void = (): void => {};
+  @Event onOpenRichEditor: (start: number, end: number) => void = (): void => {};
   @Event onDraftChange: (value: string) => void = (_value: string): void => {};
   @Event onSubmit: () => void = (): void => {};
   @Event onEditorFocus: () => void = (): void => {};
@@ -116,6 +117,7 @@ export struct ChatComposerHost {
         onFinishRecording: this.onFinishRecording,
         onToggleBotMenu: this.onToggleBotMenu,
         onEmojiButtonTap: this.onEmojiButtonTap,
+        onOpenRichEditor: this.onOpenRichEditor,
         onDraftChange: this.onDraftChange,
         onSubmit: this.onSubmit,
         onEditorFocus: this.onEditorFocus,

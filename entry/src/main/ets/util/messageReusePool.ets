@@ -90,10 +90,7 @@ export function messageRowViewportRows(listHeightVp: number, minRowHeightVp: num
 // 注意这是**每桶**的上限，不是全池的。medium 档的 rowReuseId 取值空间很大，
 // 但只有真正出现过的分桶才会被建出来，实际活着的桶是个位数量级。
 //
-// hostPages（F-6）：上面这段推导的前提是「**一个**页面的最坏回收潮」，而池是
-// shared 的——平板分栏之下左右两栏各有一个 ChatPage 同时服务，两页并存时这个
-// 上限是**低估**的，低估的后果正是要治的那条溢出。所以按当前活着的宿主页面数
-// 放大。默认 1 让所有既有调用点（和单测）语义不变。
+// 每页独立池使用默认值 1。hostPages 保留原先估算多个宿主共用容量时的计算方式。
 export function reuseBucketMaxCount(
   viewportRows: number, cachedCount: number, hostPages: number = 1): number {
   const rows: number = Math.max(0, Math.floor(viewportRows));
@@ -137,13 +134,8 @@ export function bucketsNeedingCap(
 // ── 活着的分桶总数上限 + 最久未用淘汰（F-6）──────────────────────────────
 //
 // 【为什么每桶封顶还不够】
-// reuseBucketMaxCount 给的是**每桶**上限（约 35）。但 REUSE_ID_LEVEL = 'medium'
-// 的 rowReuseId 取值空间约 3000 个桶，**桶数本身没有上界**；而池是 shared 的，
-// 只要 Navigation 栈上还压着任意一个会话页就不销毁。会话 A→B→C 逛下来，各自
-// 的形状分桶全部累积——P5 之前的默认池是随页面销毁的，这条累积是新引入的。
-// 官方使用限制原话：「只要拥有组件类的任何实例存在，池就会持续存在……回收的
-// 组件可能会累积。使用 maxCount 来控制内存使用」。maxCount 是唯一的旋钮，
-// 所以「淘汰一个桶」只能表达成「把它的 maxCount 写成 0」。
+// reuseBucketMaxCount 给的是每个桶的上限。一个大群中不同布局可能落入很多桶；
+// 停滚时为本页最久未用的桶设置 maxCount = 0，框架会回收其中的气泡。
 //
 // 【为什么 24】
 // medium 档的 12 个维度里，多数在一个会话内是常量（isGroup / isChannel /
@@ -256,31 +248,25 @@ export function planReuseBuckets(
 // getReusableInfo(comp) 不带 reuseId 时，返回的是「每个 count 为正、或
 // maxCount 非默认的 reuseId」各一条，外加一条 reuseId: undefined。
 //
-// 「最近用过」表挂在模块级而不是页面上：池是 shared 的，跨会话页共用同一份池，
-// 账也必须是同一本。它的大小被 REUSE_LIVE_BUCKET_LIMIT 夹住（每趟只留存活的
-// 那些），不会自己长大。
-let bucketLastSeen: Map<string, number> = new Map<string, number>();
-
+// 调用页面持有自己池的分桶时间，关闭页面时一并释放。
 export function capReuseBuckets(
   pool: IReusePool,
   component: Function,
-  target: number
-): number {
+  target: number,
+  lastSeen: Map<string, number>
+): Map<string, number> {
   const plan: ReuseCapPlan = planReuseBuckets(
-    pool.getReusableInfo(component), target, bucketLastSeen, Date.now(),
+    pool.getReusableInfo(component), target, lastSeen, Date.now(),
     REUSE_LIVE_BUCKET_LIMIT);
-  bucketLastSeen = plan.lastSeen;
   for (let i = 0; i < plan.writes.length; i++) {
     plan.writes[i].info.maxCount = plan.writes[i].maxCount;
   }
-  return plan.writes.length;
+  return plan.lastSeen;
 }
 
 // ── 并存的宿主页面数（F-6 的另一半）──────────────────────────────────────
 //
-// shared 池同时服务所有活着的 ChatPage（平板分栏左右两栏、Navigation 栈上先后
-// 压着的两份）。每桶上限的推导前提是「一个页面的最坏回收潮」，所以这里数一数
-// 实际有几个，喂给 reuseBucketMaxCount 放大。
+// 多宿主共享容量的历史计数接口。当前生产页面的 perInstance 池直接按单页计算。
 //
 // 计数只增减，不持有任何页面引用；漏减一次的后果是上限估高（多留几个空实例），
 // 方向和整段推导一致——估高只是白占一点内存，估低会把还要用的实例赶出池子。

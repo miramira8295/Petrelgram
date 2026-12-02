@@ -1562,7 +1562,8 @@ export struct ChatProfilePage {
   }
 
   private handlePageScroll(): void {
-    const y: number = this.pageScroller.currentOffset().yOffset;
+    const y = this.pageScroller.currentOffset()?.yOffset;
+    if (y === undefined) { return; }
     this.updateTabsPinned(y);
     if (!this.canMorphAvatar()) {
       if (this.avatarPull !== 0) { this.avatarPull = 0; }
@@ -2775,7 +2776,8 @@ export struct ChatProfilePage {
           const h: number = Number(area.height);
           if (h > 0 && Math.abs(h - this.profileHeadH) > 0.5) {
             this.profileHeadH = h;
-            this.updateTabsPinned(this.pageScroller.currentOffset().yOffset);
+            const y = this.pageScroller.currentOffset()?.yOffset;
+            if (y !== undefined) { this.updateTabsPinned(y); }
           }
         });
       }

@@ -4,6 +4,10 @@ import { ChannelDirectMessagesSession } from './ChannelDirectMessagesSession';
 import { PlaySlotChannel } from './PlaySlotChannel';
 import { taskpool } from '@kit.ArkTS';
 import { requestOutcomeUncertain } from '../../util/tdRequestTimeout';
+import { sameComposeEntities, hasComposeMarkdown, markdownForEditing, parseComposeMarkdown } from '../../util/composeMarkdown';
+import { loadMarkdownPostDraft, saveMarkdownPostDraft } from '../../services/MarkdownPostDraft';
+import { accountRegistry } from '../../tdkit/AccountRegistry';
+import { ComposerRichEditorSheet } from './ComposerRichEditorSheet';
 import { MarkdownRichDraft, resolveMarkdownRichMedia } from '../../util/markdownRichInput';
 import { parseMarkdownRichWorker } from '../../util/markdownRichWorker';
 import { MarkdownMediaResolver, MarkdownMediaSendLease } from '../../services/MarkdownMediaResolver';
@@ -11,7 +15,7 @@ import { MessageRowClock } from '../../util/messageRowClock';
 import { closeContextMenu } from '../../util/uiContext';
 import { showToast, showToastOptions } from '../../util/toast';
 import { shareableMessageLink, ShareableMessageLink } from '../../util/deepLink';
-import { ChatTimelineBindings, ChatTimelineSession } from './ChatTimelineSession';
+import { ChatTimelineBindings, ChatTimelineSession, ComposerResizeAnchor } from './ChatTimelineSession';
 import { timelinePrependRows } from '../../util/timelineCacheBudget';
 import { subscribeVideoPreload } from '../../util/videoPreloadSetting';
 import { initVideoPosterStore } from '../../util/videoPosterStore';
@@ -30,7 +34,7 @@ import { SendPermissionError } from '../../store/SendPermissionApi';
 import {
   HEIGHT_BP_LG, WIDTH_BP_SM, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
-import { bumpDraftEpoch, localDraft, localDraftDate, rememberLocalDraft } from '../../store/DraftStore';
+import { bumpDraftEpoch, localDraftRecord, rememberLocalDraft } from '../../store/DraftStore';
 import { ParsedTdDraft, parseTdDraftMessage, shouldAdoptServerDraft } from '../../util/draftCache';
 import { initialAvatarPaths, warmSenderAvatars } from '../../util/avatarWarm';
 import { dismissTopSheet, pushSheetDismiss } from '../../util/sheetDismissStack';
@@ -79,7 +83,7 @@ import { avatarInitialOf } from '../../util/avatarInitial';
 import { TdClient } from '../../tdkit/TdClient';
 import { MessageStore, MediaSendItem, MESSAGE_WINDOW_CAP
 } from '../../store/MessageStore';
-import { MessageEntry, buildMessageEntry } from '../../store/MessageEntry';
+import { MessageEntry, ReactionInfo, buildMessageEntry } from '../../store/MessageEntry';
 import { paidMediaViewerTarget } from '../../util/paidMediaModel';
 import { DocumentMediaSession } from '../../util/documentMediaViewer';
 import { stackOf } from '../../util/navStacks';
@@ -172,7 +176,6 @@ import {
   rowSelectable
 } from '../../util/messageSelection';
 import { commandLabel } from './SuggestionPanel';
-import { cancelEdit, draftToRestore } from '../../util/composerMode';
 import {
   SLOT_ATTACH, SLOT_EMOJI, SLOT_COMMANDS, SLOT_NONE, SLOT_REPLY_KB, claimIfFree, closeAllSlots, closeSlot,
   openSlot, slotIsDrawer, toggleSlot
@@ -185,17 +188,24 @@ import {
   SPLICE_PATCH_PUBLISH_ENABLED, PUBLISH_DUPLICATE_SCAN, DuplicateRowReport,
   findDuplicateIdentities
 } from '../../util/splicePublish';
-import { publishMessageRowPresentations } from '../../util/messageRowPresentationChannel';
+import { MessageRowPresentations } from '../../util/messageRowPresentationChannel';
 import { shouldFillViewport } from '../../util/viewportFill';
 import {
   KEY_AUTOPLAY_MAX_MB,
   KEY_POWER_EFFECT_MENU,
+  KEY_POWER_EFFECT_MESSAGE,
   KEY_POWER_EFFECT_REPLY,
   KEY_CURRENT_NETWORK_TYPE,
   KEY_POWER_SMOOTH_TRANSITIONS,
   powerAnimationDuration,
   powerSavingActive
 } from '../../store/AppSettings';
+import {
+  LIVE_MESSAGE_ENTER_DURATION_MS,
+  LIVE_TAIL_FOLLOW_DELAY_MS,
+  LIVE_TAIL_SMOOTH_SETTLE_MS,
+  LiveTailPushMode
+} from '../../util/liveMessageEntrance';
 import {
   COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, darkResourceMode
 } from '../../util/theme';
@@ -205,11 +215,11 @@ import { openWebUrl } from '../../util/webBrowserNav';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import { MentionItem, CommandItem } from '../../store/InputSuggestions';
 import { mentionQueryOf } from '../../util/mentionDraft';
-import { buildMentionEntities, NameMention } from '../../util/mentionEntities';
+import { buildMentionEntities } from '../../util/mentionEntities';
 import { LiveTopCardController } from './LiveTopCardController';
 import { SearchSession } from './SearchSession';
 import { SelectionSession } from './SelectionSession';
-import { ComposerSession } from './ComposerSession';
+import { ComposerEditPayload, ComposerSession, trimmedComposePayload } from './ComposerSession';
 import { ComposerDraftSync } from './ComposerDraftSync';
 import {
   MentionSuggestionState, CommandSuggestionState, InlineQueryState, StickerSuggestionState
@@ -276,11 +286,11 @@ import {
 import {
   RememberedChatViewport, isResumeFragment, rememberChatPosition, rememberedChatViewport
 } from '../../util/chatResume';
-import { conversationScopeId, conversationScopeKey } from '../../util/messageTopicScope';
+import { conversationScopeId, conversationScopeKey, messageTopicObject } from '../../util/messageTopicScope';
 import { hasPendingDraftClear } from '../../util/pendingDraftClear';
 import { navigateToSearch } from '../../util/searchNav';
 import { navigateToSetting } from '../../util/settingsNav';
-import { getActiveTdAccountSlot, getActiveTdUserId } from '../../tdkit/Globals';
+import { appFilesDir, getActiveTdAccountSlot, getActiveTdUserId } from '../../tdkit/Globals';
 import { hasExternalDragSource, isMessageDragEvent } from '../../util/messageDragOrigin';
 import { DropHoverOverlay } from './DropHoverOverlay';
 import { DropHoverState } from './DropHoverState';
@@ -323,7 +333,9 @@ import {
 import { DICE_CHOICES, DiceChoice } from '../../util/diceChoices';
 import { mediaEntryIsPhoto, mediaEntryIsVideo } from '../../util/mediaEntryKind';
 import { OneShotFrameCallback as ChatPageFrameCallback } from '../../util/oneShotFrameCallback';
-import { bottomFollowShouldApply } from '../../util/bottomFollow';
+import {
+  AT_BOTTOM_FLUSH_VP, AT_BOTTOM_TOLERANCE_VP, bottomFollowShouldApply
+} from '../../util/bottomFollow';
 import {
   NO_JUMP_LANDING, chunkPrependAllowed, jumpLandingDeadline, jumpLandingHolds
 } from '../../util/jumpLandingOwner';
@@ -349,6 +361,33 @@ import { entryInlineSize, entryOwnsVideoFile, entryPrefetchFile } from '../../ut
 // 别名保持原类名，4 处 new ChatPageFrameCallback(...) 调用点一字未动。
 
 // applyRouteParams 的阶段间上下文：只在 A->C 之间传递的路由派生量。
+// Only failed disk writes live here. A TDLib client owns one account runtime.
+const unsavedPosts: WeakMap<TdClient, Map<string, string>> = new WeakMap();
+
+interface RichEditorSession {
+  openedRevision: number;
+  deferredUpdate?: TdObject;
+  deferredRestore: boolean;
+  store: MessageStore;
+  client: TdClient;
+  slot: string;
+  directory: string;
+  chatId: number;
+  scope: string;
+  editId: number;
+  draft: ComposerEditPayload;
+  start: number;
+  end: number;
+  allowPost: boolean;
+  allowEmpty: boolean;
+  openPost: boolean;
+  initialPostDraft: string;
+  postDraft: string;
+  savedPost: string;
+  saveTimer: number;
+  unregister: (() => void) | null;
+}
+
 interface RouteApplyContext {
   jumpTo: number | undefined;
   // 系统分享送进来的内容等着落到这个会话。**必须等 store 建好之后再消费**
@@ -405,9 +444,7 @@ export struct ChatPage {
   private sessionLifecycle: ChatSessionLifecycle = new ChatSessionLifecycle();
   private viewer: ChatViewerSession = new ChatViewerSession();
   private messageActionsState: ChatMessageActionCoordinator = new ChatMessageActionCoordinator();
-  // The API 26 pool is shared by every ChatPage still in the navigation stack.
-  // Scope bucket ids to this concrete page so a row recycled by chat A can
-  // never be re-parented into chat B while chat A is still alive underneath.
+  // Keep the bucket namespace stable for this specific page across navigation hide/show.
   private reusePageScope: number = allocateChatPageReuseScope();
   @Require @Param appearanceEpoch: number = 0;
   // 强调色是 theme 里的活绑定，读一次 epoch 让 ArkUI 记下依赖，用户改色后即时重绘。
@@ -520,6 +557,7 @@ export struct ChatPage {
 
   // 官方预取算法：按可见区域变化决定预取/取消哪些行的图片解码。
 
+  private rowPresentations: MessageRowPresentations = new MessageRowPresentations();
   private messageActionsCache: MessageBubbleActions | null = null;
 
   private messageActions(): MessageBubbleActions {
@@ -529,7 +567,7 @@ export struct ChatPage {
           // Match Android setFieldText: populate the real composer, never send.
           // Leaving edit mode prevents the bot query from replacing an old message.
           if (this.composer.editingId !== 0) { this.composer.cancelEdit(); }
-          this.draft = text;
+          this.setComposePayload(text, [], true);
           this.updateSuggestions(text);
           const chat = this.chatId;
           setTimeout((): void => {
@@ -537,6 +575,7 @@ export struct ChatPage {
           }, 0);
         },
         playback: this.playback,
+        rowPresentations: this.rowPresentations,
         bubbleFocus: this.flash.focus,
         rowLeave: this.rowLeave,
         onStopLiveLocation: (): void => { confirmStopLiveLocation(); },
@@ -662,13 +701,17 @@ export struct ChatPage {
         onForwardTap: (originChatId: number, messageId: number, userId: number): void => {
           openForwardOrigin(originChatId, messageId, userId);
         },
-        onEditMsg: (messageId: number): void => { this.composer.startEdit(messageId); },
+        onEditMsg: (messageId: number): void => {
+          this.imeFollowInterruptedUntil = 0;
+          this.beginComposerResizeIntent();
+          this.composer.startEdit(messageId);
+        },
         onShowReactors: (messageId: number, emoji: string): void => {
           this.overlayState.showReactors(messageId, emoji);
         },
-        onShowReactorsList: (messageId: number, anchorId: string): void => {
+        onShowReactorsList: (messageId: number, anchorId: string, reactions?: ReactionInfo[]): void => {
           openReactorsMenu(this.getUIContext(), this.chatId, messageId, anchorId,
-            this.findMsg(messageId)?.reactions ?? []);
+            reactions ?? this.findMsg(messageId)?.reactions ?? []);
         },
         onTranslateMsg: (messageId: number): void => {
           this.messageActionsState.translateMessage(messageId);
@@ -695,6 +738,8 @@ export struct ChatPage {
           if (membershipLosesComposer(this.membershipState)) {
             return;
           }
+          this.imeFollowInterruptedUntil = 0;
+          this.beginComposerResizeIntent();
           this.composer.startReply(messageId);
           if (this.composer.replyToId === messageId) { this.scheduleDraftSync(); }
         },
@@ -738,34 +783,20 @@ export struct ChatPage {
 
   // ── 全局复用池：按 reuseId 分桶封顶 ──────────────────────────────────
   //
-  // 这是全局池相对默认池的实质收益之一（默认池根本没有这个旋钮），治的是
-  // 官方点名的「缓存池溢出：短时间内产生大量待回收项，超出缓存容量 → 旧实例
-  // 被丢弃，新项仍需重建」，同时也是 shared 所有权那条使用限制的解药——
-  // 「只要拥有组件类的任何实例存在，池就会持续存在……回收的组件可能会累积。
-  // 使用 maxCount 来控制内存使用」。
-  //
-  // 上限怎么来的写在 messageReusePool.reuseBucketMaxCount 的注释里，一句话：
-  // 一个桶在一次最坏回收潮里能收到的实例数 = 可视窗口行数 + 2 × cachedCount，
-  // 页面作用域已经进 reuseId，所以一个桶只属于一个 ChatPage；容量按单页算。
-  //
-  // 每桶封顶之外还有一层（F-6）：桶数**本身**也要封顶。medium 档的 rowReuseId
-  // 取值空间约 3000 个，而 shared 池只要栈上还压着任意会话页就不销毁，逛过的
-  // 会话的形状分桶会一直累积。planReuseBuckets 因此在同一趟里把最久未用的桶
-  // 淘汰掉，把活着的桶数压回 REUSE_LIVE_BUCKET_LIMIT 之内。
-  //
+  // 每个 ChatPagePoolHost 独立回收本页的气泡。滚停后同时限制每个形状分桶中的
+  // 节点数和本页的分桶总数，销毁池的宿主时框架释放其中所有节点。
   // 视口高度这里传的是**整屏高度** this.screenH，而不是 List 的实测高度：
   // 列表上下还压着头部和输入区，整屏高度是列表高度的上界，于是算出来的行数
   // 也是上界。方向是对的——上限估高了只是多留几个空实例，估低了会把还要用的
   // 实例赶出池子，正是要治的那条溢出。
   //
   // 只在**滚动停下**时跑，不在滚动中或页面退出时跑：赋值 maxCount 会触发框架
-  // 的异步清理，前者会制造滚动抖动，后者会与 NavDestination 销毁转场争抢帧预算。
-  // 用户实际滚过列表时自然会走 scrollStop；若在 fling 中直接退出，下一次会话的
-  // scrollStop 再收口即可，shared 池短暂多留几项比退出掉帧更可控。
+  // 的异步清理；滚动中不触发，退出时由宿主销毁整个池。
   //
   // 低于 API 26 直接返回：UIUtils.getCustomComponentContext 是 API 26 的接口，
   // 这一句是本页唯一会碰到它的地方，闸门就在函数第一行。
   private lastReuseCapMs: number = 0;
+  private reuseBucketLastSeen: Map<string, number> = new Map();
 
   private capMessageReuseBuckets(): void {
     if (!globalReusePoolAvailable()) {
@@ -785,8 +816,8 @@ export struct ChatPage {
         return;
       }
       const rows: number = messageRowViewportRows(this.screenH, MIN_MESSAGE_ROW_HEIGHT_VP);
-      capReuseBuckets(pool, ReusableMessageBubble,
-        reuseBucketMaxCount(rows, this.listCachedCount));
+      this.reuseBucketLastSeen = capReuseBuckets(pool, ReusableMessageBubble,
+        reuseBucketMaxCount(rows, this.listCachedCount), this.reuseBucketLastSeen);
     } catch (err) {
       // 封顶是纯优化，失败了不该影响任何一行的渲染——吞掉但留痕。
       logW('[ReusePool] cap failed', err);
@@ -881,6 +912,38 @@ export struct ChatPage {
   // 模块级单例：平板分栏/导航栈多层时同时活着多个 ChatPage，各自的回复/编辑态
   // 互不相干。
   private composer: ComposerSession = new ComposerSession();
+  private draftAccountSlot: string = getActiveTdAccountSlot();
+
+  private draftStorageScope(): string {
+    return `${this.draftAccountSlot}/${conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId)}`;
+  }
+
+  private currentComposePayload(forEditor: boolean = false): ComposerEditPayload {
+    const payload = this.composer.editingId === 0 ? this.composer.normalPayload(this.draft) :
+      this.composer.editPayload(this.draft, forEditor);
+    const mentions = buildMentionEntities(payload.text, this.mention.readPendingNameMentions());
+    if (mentions.length === 0) { return payload; }
+    const entities: TdObject[] = payload.entities.slice();
+    for (const mention of mentions) {
+      const occupied = entities.some((entity: TdObject): boolean => entity['offset'] === mention['offset'] &&
+        entity['length'] === mention['length'] && (entity['type'] as TdObject)['@type'] === 'textEntityTypeMentionName');
+      if (!occupied) { entities.push(mention); }
+    }
+    return { text: payload.text, entities, parseMarkdown: payload.parseMarkdown };
+  }
+
+  private replaceComposePayload(text: string, entities: TdObject[], parseMarkdown: boolean): void {
+    this.mention.clearPendingNameMentions();
+    if (text === '' && entities.length === 0) { this.richEditorPreferSource = false; }
+    this.composer.setPayload(text, entities, parseMarkdown);
+    this.draft = text;
+  }
+
+  private setComposePayload(text: string, entities: TdObject[], parseMarkdown: boolean): void {
+    this.replaceComposePayload(text, entities, parseMarkdown);
+    this.scheduleDraftSync();
+  }
+
   // 反应弹层（showReactionSheet/reactionTargetId/reactionPendingKey）、转发
   // 弹层（showForwardSheet/forwardMessageIds）、投票/联系人/录像笔记/定时消息
   // 四个弹层开关，以及贴纸"飞出"残影动画（stickerGhostPath/X/Y/Fly/Timer）
@@ -1078,7 +1141,10 @@ export struct ChatPage {
   // temporary clipped viewport, flips atBottom to false and leaves the last
   // messages behind the newly raised composer.
   private imeTailPinned: boolean = false;
-  private imeLayoutSeq: number = 0;
+  // After a close the native List can still move its rows without reporting a new height.
+  // Spend at most one extra correction on that scroll event, until the user takes over.
+  private pendingClosedTailCheck: boolean = false;
+  private imeFollowInterruptedUntil: number = 0;
   private lastKeyboardH: number = 0;
   private composerViewport: ComposerViewportState = new ComposerViewportState();
   private fullViewportH: number = 0;
@@ -1091,7 +1157,8 @@ export struct ChatPage {
   private drawerTargetHeight: number = 0;
   private drawerClosingToIme: boolean = false;
   private viewportResizeSettleTimer: number = -1;
-  private viewportScrollRemainder: number = 0;
+  private composerResizeReading: boolean = false;
+  private composerResizeAnchor: ComposerResizeAnchor | null = null;
   private lastComposerBottomGap: number = -1;
   // 媒体保存/下载簇（查看器"保存到相册"单槽等待 + 新消息自动保存队列 + 文档
   // 下载后自动打开）整体搬进 MediaSaveState（B15 批），原六个字段
@@ -1198,6 +1265,10 @@ export struct ChatPage {
   // "Voice recording state." 注释随字段一并带走，此处不再重复。字段初始化器
   // new：per-ChatPage 实例，不做模块级单例。
   private recording: VoiceRecordingState = new VoiceRecordingState();
+  @Local richEditorOpen: boolean = false;
+  @Local richEditorLimit: number = 4096;
+  private richEditorSession: RichEditorSession | null = null;
+  private richEditorPreferSource: boolean = false;
   @Local composerSending: boolean = false;
   @Local composerFocused: boolean = false;
   private composerEditorArea: Area | undefined = undefined;
@@ -1303,11 +1374,11 @@ export struct ChatPage {
   }
 
   private resetScrollSession(): void {
+    this.disposeRichEditor(this.richEditorSession);
     this.timeline.invalidateScrollWork();
     this.timeline.scrollActionSeq++;
     this.jumpLayoutSeq++;
     this.timeline.anchor.invalidate();
-    this.bottomChromeLayoutSeq++;
     this.timeline.initialUnreadLayoutSeq++;
     this.timeline.initialTimelinePresentationSeq++;
     this.timeline.initialTimelinePresentationScheduledSeq = 0;
@@ -1365,9 +1436,11 @@ export struct ChatPage {
     this.freshSinceId = 0;
     this.freshClearSeq++;
     this.imeTailPinned = false;
+    this.composerResizeReading = false;
+    this.composerResizeAnchor = null;
     this.bottomChromeMeasured = false;
     this.lastComposerBottomGap = -1;
-    this.imeLayoutSeq++;
+    this.imeFollowInterruptedUntil = 0;
     this.lastKeyboardH = this.keyboardH;
     this.flash.cancelFlash();
     this.timeline.clearFloatingDate();
@@ -1436,9 +1509,11 @@ export struct ChatPage {
     this.composerMountScheduled = false;
     this.composerEditorReady = true;
     this.imeTailPinned = false;
+    this.composerResizeReading = false;
+    this.composerResizeAnchor = null;
     this.bottomChromeMeasured = false;
     this.lastComposerBottomGap = -1;
-    this.imeLayoutSeq++;
+    this.imeFollowInterruptedUntil = 0;
     this.lastKeyboardH = this.keyboardH;
     this.mention.clear();
     this.command.clear();
@@ -1448,6 +1523,7 @@ export struct ChatPage {
     // 整个清成普通输入，而不是只 clearReply()。clearReply 按设计只处理回复态，
     // 编辑态下是空操作——换会话时编辑态因此能活下来，editingId 还指着上一个
     // 会话的消息，下一次提交就编辑到别的会话去了。
+    this.richEditorPreferSource = false;
     this.composer.reset();
   }
 
@@ -1595,6 +1671,10 @@ export struct ChatPage {
   private shareAutoSend: boolean = false;
 
   aboutToAppear(): void {
+    if (this.rowPresentations.isClosed()) {
+      this.rowPresentations = new MessageRowPresentations();
+      this.messageActionsCache = null;
+    }
     this.composerViewport.setWindow(this.screenW, this.screenH);
     this.composerViewport.setKeyboard(this.keyboardH);
     this.messageActionsState.bind({
@@ -1719,10 +1799,10 @@ export struct ChatPage {
       dismissKeyboardOnUserScroll: (): void => { this.dismissKeyboardOnUserScroll(); },
       keyboardVisible: (): boolean => this.keyboardH > 0,
       capMessageReuseBuckets: (): void => { this.capMessageReuseBuckets(); },
-      cancelImeFollow: (): void => {
-        this.imeTailPinned = false;
-        this.imeLayoutSeq++;
-      }
+      cancelImeFollow: (): void => { this.cancelImeFollow(); },
+      onListViewportHeightChange: (oldH: number, newH: number): void => { this.handleViewportHeightChange(oldH, newH); },
+      onComposerListScroll: (stopped: boolean): void => { this.onComposerListScroll(stopped); },
+      captureDrawerDismissTap: (): (() => void) | undefined => this.captureDrawerDismissTap()
     };
     this.timeline.bind(timelineBindings);
     this.rowLeave.stage = this.shatterStage;
@@ -1858,7 +1938,14 @@ export struct ChatPage {
       findMsg: (messageId: number): MessageEntry | null => this.findMsg(messageId),
       pendingMedia: (): PendingMediaItem[] => this.pendingMedia,
       draft: (): string => this.draft,
-      setDraft: (value: string): void => { this.draft = value; },
+      setDraft: (value: string): void => {
+        this.mention.clearPendingNameMentions();
+        this.draft = value;
+      },
+      captureNormalFormatting: (): void => {
+        const payload = this.currentComposePayload();
+        this.replaceComposePayload(payload.text, payload.entities, payload.parseMarkdown);
+      },
       closeReactionSheet: (): void => { this.overlayState.closeReactionSheet(); },
       setEmojiPanel: (show: boolean): void => { this.setEmojiPanel(show); },
       closeReplyKeyboardSlot: (): void => {
@@ -1962,8 +2049,10 @@ export struct ChatPage {
       },
       composerSending: (): boolean => this.composerSending,
       draftText: (): string => this.draft,
-      sendMarkdown: (): void => this.sendMarkdownPost(),
-      clearDraft: (): void => { this.draft = ''; },
+      openRichEditor: (): void => this.openRichEditor(-1, -1, true),
+      composePayload: (): ComposerEditPayload => this.currentComposePayload(),
+      draftRevision: (): number => this.draftSync.revision,
+      clearDraft: (): void => { this.setComposePayload('', [], true); },
       setAtBottom: (value: boolean): void => {
         this.timeline.atBottom = value;
         if (value) { this.timeline.armSelfSendFollow(); }
@@ -2004,7 +2093,9 @@ export struct ChatPage {
       chatId: (): number => this.chatId,
       draft: (): string => this.draft,
       applyDraft: (next: string): void => {
+        this.composer.draftChanged(next);
         this.draft = next;
+        this.scheduleDraftSync();
         setTimeout((): void => { focusControl.requestFocus('chat_composer'); }, 0);
       },
       client: (): TdClient => getTdClient()
@@ -2282,6 +2373,7 @@ export struct ChatPage {
     const params = this.navParams;
     const route = parseChatRouteParams(params);
     this.chatId = route.chatId;
+    this.draftAccountSlot = getActiveTdAccountSlot();
     this.threadRootId = route.threadRootId;
     // 话题模式（从 ForumTopicsPage 进入）：标题显示话题名而非"评论"。
     this.topicName = route.topicName;
@@ -2319,16 +2411,10 @@ export struct ChatPage {
     // — seedFromRoute's anchorId keeps the search from jumping somewhere else.
     // Deep links like t.me/<name>?text=… open the chat with a prefilled draft.
     if (route.draftText !== '') {
-      this.draft = route.draftText;
+      this.replaceComposePayload(route.draftText, [], true);
     } else {
-      // 本地那份先顶上（同步、无往返），服务端的再回来补；仅主会话复用本地缓存，
-      // 话题草稿由服务端 getForumTopic 独立恢复，避免与主会话串草稿。
-      if (this.forumTopicId === 0) {
-        const local: string = localDraft(this.chatId);
-        if (local !== '') {
-          this.draft = local;
-        }
-      }
+      const local = localDraftRecord(this.chatId, this.draftStorageScope());
+      this.replaceComposePayload(local.text, local.entities, local.parseMarkdown);
       this.restoreServerDraft();
     }
 
@@ -2417,7 +2503,7 @@ export struct ChatPage {
         this.pendingMedia = merged.items;
         return merged.dropped;
       },
-      setDraft: (text: string): void => { this.draft = text; },
+      setDraft: (text: string): void => { this.setComposePayload(text, [], true); },
       draftText: (): string => this.draft,
       sendDocument: (path: string, caption: string): Promise<void> => store.sendDocumentAsync(path, caption),
       sendAudio: (path: string, caption: string): Promise<void> => store.sendAudioAsync(path, caption),
@@ -2669,6 +2755,7 @@ export struct ChatPage {
   // 阶段 B：messages 订阅的回调体。store 逐层按参数传递（而不是读 this.store），
   // scheduleNewerTailRefresh 里的 this.store === store 身份判定要靠它。
   private onMessagesSnapshot(store: MessageStore, list: MessageEntry[], notifyKind: string): void {
+    if (this.store !== store) { return; }
     const historyState: string = store.getInitialHistoryState();
     this.timeline.olderLoadState = store.getOlderLoadState();
     this.timeline.newerLoadState = store.getNewerLoadState();
@@ -2704,18 +2791,27 @@ export struct ChatPage {
     // Transfer completion/failure and translation state keep the stable list
     // key. Publish them directly to the mounted row before the data-source
     // diff, so a key-equal snapshot still updates the one affected bubble.
-    publishMessageRowPresentations(this.chatId, groups);
+    this.rowPresentations.publish(groups);
     const prependAnchor: PrependAnchorSample =
       this.capturePrependAnchorSample(list, groups, notifyKind);
     const appendAnchor: AppendAnchorSample =
       this.captureAppendAnchorSample(store, groups, prependAnchor, followBeforePublish);
+    // 在发布新快照前登记实时尾部新增行（按稳定 rowId）并决定长/短列表协同顶起方式，
+    // 确保新插入的 ListItem 首帧就能挂上克制轻滑入场转场，且短列表能用一次性 animateTo 上推。
+    const liveTailPushMode: LiveTailPushMode =
+      followBeforePublish && !firstMessageStage && this.pendingJumpId === 0 && !this.jumpLandingHolding()
+        ? this.timeline.prepareLiveTailEntrance(
+          groups,
+          this.chatEffectDuration(KEY_POWER_EFFECT_MESSAGE, LIVE_MESSAGE_ENTER_DURATION_MS)
+        )
+        : 'none';
     this.publishSnapshotAndChrome(store, list, groups, firstMessageStage);
     this.restoreCapturedAnchors(prependAnchor, appendAnchor);
     const positionHandled: boolean = this.applyResumeLanding(list, groups, maxId);
     this.consumeLiveIncomingMediaAndCommands();
     const fillPending: boolean = this.store !== null && this.store.isInitialFillPending();
     this.applyInitialOrFollowLanding(
-      list, groups, maxId, notifyKind, positionHandled, fillPending, followBeforePublish);
+      list, groups, maxId, notifyKind, positionHandled, fillPending, followBeforePublish, liveTailPushMode);
     this.consumeJumpToLatestIntent(list, groups, maxId);
     this.scheduleNewerTailRefresh(store, notifyKind);
     // B15 批注：原 `this.landPendingGallerySave(list); this.landPendingFileOpen
@@ -2997,11 +3093,11 @@ export struct ChatPage {
   // if / else-if 结构原样保留，只把两条长分支的方法体搬进各自的方法。
   private applyInitialOrFollowLanding(list: MessageEntry[], groups: AlbumGroup[],
     maxId: number, notifyKind: string, positionHandled: boolean, fillPending: boolean,
-    followBeforePublish: boolean = false): void {
+    followBeforePublish: boolean = false, liveTailPushMode: LiveTailPushMode = 'none'): void {
     if (!positionHandled && !this.timeline.didInitialScroll && list.length > 0) {
       this.applyFirstScreenLanding(list, groups, maxId, fillPending);
     } else if (!positionHandled && this.timeline.didInitialScroll && maxId > this.lastMaxId) {
-      this.followNewTailIfAtBottom(maxId, notifyKind, followBeforePublish);
+      this.followNewTailIfAtBottom(maxId, notifyKind, followBeforePublish, liveTailPushMode);
     } else if (this.timeline.didInitialScroll && (this.timeline.atBottom || this.timeline.bottomFollowPending) &&
       !this.timeline.stayAtUnread && !this.viewerOpen()
       && (this.store === null || !this.store.getHasMoreNewer())) {
@@ -3057,33 +3153,21 @@ export struct ChatPage {
     }
   }
 
-  private followNewTailIfAtBottom(maxId: number, notifyKind: string, followBeforePublish: boolean): void {
+  private followNewTailIfAtBottom(maxId: number, notifyKind: string, followBeforePublish: boolean,
+    liveTailPushMode: LiveTailPushMode = 'none'): void {
     // Only follow to the bottom for genuinely new messages AND only when the
     // user is already near the bottom — never yank them down while they read
     // history or on photo/read-receipt updates.
-    // Mark the arrivals as fresh for a beat so their bubbles gently enter;
-    // rows rebuilt while scrolling history never animate.
-    if (notifyKind === 'update') {
-      this.freshSinceId = this.lastMaxId;
-      const clearSeq = ++this.freshClearSeq;
-      setTimeout(() => {
-        if (clearSeq === this.freshClearSeq) {
-          this.freshSinceId = 0;
-        }
-      }, 1500);
-    }
+    // 新消息入场转场已由 ChatTimelineSession.prepareLiveTailEntrance 按稳定 rowId
+    // 在 ListItem 外壳层按需挂载（非响应式 Map），不再写入 @Local freshSinceId，
+    // 避免 1.5s 后清零触发整屏 rowPageInputs 重算。
     this.lastMaxId = maxId;
     // Never follow while parked at the unread boundary (until the user
     // touches) or while the fullscreen viewer is open — the chat should
     // return to the same underlying message after the preview closes.
-    if (notifyKind === 'update') {
-      // 诊断（issue #62）：新消息到了，跟不跟随只取决于这三个标志。用户
-      // 报的现象是"手滑到底之后新消息不跟随，点箭头到底就跟随"——两条路
-      // 的差别一定落在这三个之一，打出来就不用猜了。
-    }
     if (notifyKind === 'update' && followBeforePublish && this.timeline.canFollowTail()) {
       this.timeline.stayAtUnread = false;
-      this.scheduleBottomAfterLayout('L1242');
+      this.scheduleBottomAfterLayout('L1242', liveTailPushMode !== 'none');
     }
   }
 
@@ -3099,15 +3183,18 @@ export struct ChatPage {
       this.timeline.atBottom = true;
       this.timeline.stayAtUnread = false;
       this.timeline.armSelfSendFollow();
-      this.scheduleBottomAfterLayout('sendComplete');
+      const smooth: boolean = this.timeline.canSmoothFollowTail(
+        this.chatEffectDuration(KEY_POWER_EFFECT_MESSAGE, LIVE_MESSAGE_ENTER_DURATION_MS));
+      this.scheduleBottomAfterLayout('sendComplete', smooth);
     };
   }
 
-  private scheduleBottomAfterLayout(tag: string): void {
+  private scheduleBottomAfterLayout(tag: string, smooth: boolean = false): void {
     const seq: number = ++this.timeline.bottomLayoutFollowSeq;
     const actionSeq: number = this.timeline.scrollActionSeq;
     const store: MessageStore | null = this.store;
     this.timeline.bottomFollowPending = true;
+    const delayMs: number = smooth ? LIVE_TAIL_FOLLOW_DELAY_MS : 32;
     setTimeout((): void => {
       const superseded: boolean = seq !== this.timeline.bottomLayoutFollowSeq ||
         actionSeq !== this.timeline.scrollActionSeq || store !== this.store || !this.timeline.pageVisible;
@@ -3129,14 +3216,22 @@ export struct ChatPage {
       })) {
         return;
       }
-      this.timeline.glueBottom(tag);
+      const usedSmooth: boolean = smooth && this.timeline.smoothFollowBottom(tag);
+      if (!usedSmooth) {
+        this.timeline.glueBottom(tag);
+      }
+      const settleMs: number = usedSmooth ? LIVE_TAIL_SMOOTH_SETTLE_MS : 60;
       setTimeout((): void => {
         if (seq === this.timeline.bottomLayoutFollowSeq && actionSeq === this.timeline.scrollActionSeq &&
           store === this.store && this.timeline.pageVisible) {
+          if (usedSmooth && !this.timeline.listTouchActive && !this.timeline.timelineScrollActive &&
+            !this.timeline.scroller.isAtEnd() && this.timeline.nearBottomFollow()) {
+            this.timeline.glueBottom(`${tag}_settle`);
+          }
           this.timeline.refreshAtBottom();
         }
-      }, 60);
-    }, 32);
+      }, settleMs);
+    }, delayMs);
   }
 
   private consumeJumpToLatestIntent(list: MessageEntry[], groups: AlbumGroup[],
@@ -3386,6 +3481,7 @@ export struct ChatPage {
     if (touch.windowY >= top - COMPOSER_TAP_BAND_TOLERANCE) {
       return HitTestMode.Default;
     }
+    this.beginComposerResizeIntent();
     this.composerController.stopEditing();
     this.composerFocused = false;
     // 在 DOWN 的命中测试阶段阻断子树；这整次触摸都不会交给菜单、媒体或按钮。
@@ -3439,39 +3535,149 @@ export struct ChatPage {
   }
 
   private clearViewportResizeSettleTimer(): void {
-    this.viewportScrollRemainder = 0;
+    this.composerResizeReading = false;
+    this.composerResizeAnchor = null;
     if (this.viewportResizeSettleTimer !== -1) {
       clearTimeout(this.viewportResizeSettleTimer);
       this.viewportResizeSettleTimer = -1;
     }
   }
 
+  private cancelImeFollow(): void {
+    // Discard late callbacks from the interrupted resize. A later independent resize
+    // (rotation, a multiline draft, or another keyboard) can adjust the viewport again.
+    if (this.imeTailPinned || this.composerResizeReading || this.viewportResizeSettleTimer !== -1 || this.keyboardH > 0 ||
+      this.emojiDrawer.shellHeight > 0) {
+      this.imeFollowInterruptedUntil = Date.now() + KEYBOARD_SETTLE_MS;
+    }
+    this.timeline.composerAtTail = false;
+    this.pendingClosedTailCheck = false;
+    this.imeTailPinned = false;
+    this.composerResizeReading = false;
+    this.composerResizeAnchor = null;
+  }
+
+  private imeFollowInterrupted(): boolean {
+    return this.imeFollowInterruptedUntil > Date.now();
+  }
+
+  private captureImeTail(oldH?: number, newH?: number): boolean {
+    if (this.imeFollowInterrupted() || !this.canAdjustComposerViewport()) { return false; }
+    if (!this.composerResizeReading && !this.imeTailPinned) {
+      const mayFollow = !this.timeline.stayAtUnread && this.timeline.canFollowTail();
+      const expanding = oldH !== undefined && newH !== undefined && newH > oldH;
+      const nearAtResize = newH === undefined
+        ? this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP)
+        : (expanding
+          ? this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP, oldH)
+          : this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP, newH) ||
+            (this.timeline.atBottom && this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP, oldH)));
+      this.imeTailPinned = mayFollow && (this.timeline.composerAtTail || this.timeline.bottomFollowPending || nearAtResize);
+      this.timeline.composerAtTail = this.imeTailPinned;
+      if (!this.imeTailPinned) {
+        // A measured reading position owns this transition, even if the resized
+        // last row later happens to cross the coordinates of the old viewport.
+        this.composerResizeReading = true;
+        this.composerResizeAnchor = newH === undefined
+          ? this.timeline.captureComposerResizeAnchor(this.timeline.listViewportHeight) : null;
+      }
+    }
+    return this.imeTailPinned;
+  }
+
+  private restoreComposerReading(viewportHeight: number, tolerance: number): void {
+    if (this.composerResizeAnchor === null) { return; }
+    const remaining = this.timeline.composerResizeRemainder(this.composerResizeAnchor, viewportHeight);
+    if (!Number.isFinite(remaining)) {
+      this.composerResizeAnchor = null;
+    } else if (Math.abs(remaining) > tolerance) {
+      this.timeline.scroller.scrollBy(0, remaining);
+    }
+  }
+
+  private beginComposerResizeIntent(): void {
+    if (this.timeline.listTouchActive || this.timeline.timelineScrollActive) { return; }
+    this.imeFollowInterruptedUntil = 0;
+    if (this.captureImeTail() || this.composerResizeReading) { this.onViewportResizeFrame(); }
+  }
+
+  private captureDrawerDismissTap(): (() => void) | undefined {
+    const drawer = slotIsDrawer(this.bottomSlot);
+    const settledKeyboard = this.keyboardH > 0 && this.timeline.composerAtTail && !this.imeTailPinned;
+    if ((!drawer && !settledKeyboard) || !this.captureImeTail()) { return undefined; }
+    const store: MessageStore | null = this.store;
+    return (): void => {
+      // A drag or cancellation discards this callback before the finger is lifted.
+      if (this.store !== store || !this.canAdjustComposerViewport() ||
+        this.timeline.stayAtUnread || !this.timeline.canFollowTail()) { return; }
+      this.imeFollowInterruptedUntil = 0;
+      this.timeline.composerAtTail = true;
+      if (!drawer && this.keyboardH > 0) { return; }
+      this.pendingClosedTailCheck = true;
+      this.imeTailPinned = true;
+      this.onViewportResizeFrame();
+    };
+  }
+
+  private canAdjustComposerViewport(): boolean {
+    return this.appIsForeground && this.timeline.pageVisible && this.timeline.didInitialScroll && !this.timeline.initialTimelineMasked &&
+      this.timeline.groups.length > 0 && !this.timeline.listTouchActive && !this.timeline.timelineScrollActive &&
+      !this.viewerOpen() && this.pendingJumpId === 0 && !this.jumpLandingHolding();
+  }
+
+  private onComposerListScroll(stopped: boolean): void {
+    if (this.timeline.composerAtTail) {
+      if (!this.pendingClosedTailCheck) { return; }
+    } else if (!stopped || this.imeFollowInterruptedUntil === 0 ||
+      (this.keyboardH <= 0 && !slotIsDrawer(this.bottomSlot))) {
+      return;
+    }
+    if (this.imeTailPinned || this.composerResizeReading || !this.canAdjustComposerViewport() ||
+      this.timeline.stayAtUnread || !this.timeline.canFollowTail()) { return; }
+    if (!this.timeline.composerAtTail) {
+      // A new manual gesture cancelled the old ownership. Returning within the unified
+      // at-bottom tolerance re-establishes ownership before a late keyboard/drawer close.
+      if (this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP)) {
+        this.timeline.composerAtTail = true;
+        this.imeFollowInterruptedUntil = 0;
+      }
+    } else if (!this.timeline.nearBottomFollow(AT_BOTTOM_FLUSH_VP)) {
+      this.pendingClosedTailCheck = false;
+      this.imeTailPinned = true;
+      this.onViewportResizeFrame();
+    }
+  }
+
   private onViewportResizeFrame(): void {
     this.timeline.pauseForViewportResize();
-    if (this.viewportResizeSettleTimer !== -1) {
-      clearTimeout(this.viewportResizeSettleTimer);
-    }
-    this.viewportResizeSettleTimer = setTimeout((): void => {
+    if (this.viewportResizeSettleTimer !== -1) { clearTimeout(this.viewportResizeSettleTimer); }
+    const epoch = this.timeline.followIntentEpoch;
+    const action = this.timeline.scrollActionSeq;
+    const settle = (confirm: boolean): void => {
       this.viewportResizeSettleTimer = -1;
-      // Finish after both viewport height and composer safe-area inset settle.
-      // A transient isAtEnd during layout is not proof the final inset is applied.
-      if (!this.viewerOpen() && !this.timeline.listTouchActive) {
-        if (this.imeTailPinned) {
-          this.timeline.glueBottom('viewportResizeSettled');
-        } else if (Math.abs(this.viewportScrollRemainder) > 0.001) {
-          this.timeline.scroller.scrollBy(0, this.viewportScrollRemainder);
+      const ownsViewport = epoch === this.timeline.followIntentEpoch && action === this.timeline.scrollActionSeq &&
+        !this.imeFollowInterrupted() && this.canAdjustComposerViewport();
+      if (ownsViewport && this.imeTailPinned && !this.timeline.stayAtUnread && this.timeline.canFollowTail()) {
+        if (!confirm || !this.timeline.nearBottomFollow(AT_BOTTOM_FLUSH_VP)) { this.timeline.glueBottom('viewportResizeSettled'); }
+      } else if (ownsViewport && this.composerResizeReading) {
+        this.restoreComposerReading(this.timeline.listViewportHeight, 0.001);
+      }
+      if (!confirm) {
+        this.timeline.resumeAfterViewportResize();
+        // The IME may announce its final height before the List lays out. Even when
+        // its height is correct, native row anchoring can still move the last bubble.
+        if (ownsViewport && (this.imeTailPinned || this.composerResizeReading)) {
+          this.viewportResizeSettleTimer = setTimeout((): void => settle(true), 350);
+          return;
         }
       }
-      this.viewportScrollRemainder = 0;
-      this.timeline.resumeAfterViewportResize();
-      if (this.keyboardH <= 0 && this.emojiDrawer.shellHeight <= 0 &&
-        !this.drawerClosingToIme && !this.emojiDrawer.closingImeToDrawer) {
-        if (this.imeTailPinned) {
-          this.imeTailPinned = false;
-          this.timeline.driveVisibleWork();
-        }
-      }
-    }, 150);
+      const wasPinned = this.imeTailPinned;
+      this.imeTailPinned = false;
+      this.composerResizeReading = false;
+      this.composerResizeAnchor = null;
+      if (wasPinned && this.timeline.pageVisible) { this.timeline.driveVisibleWork(); }
+    };
+    this.viewportResizeSettleTimer = setTimeout((): void => settle(false), 150);
   }
 
   private prepareComposerEditor(): void {
@@ -3549,6 +3755,7 @@ export struct ChatPage {
   }
 
   private handleWillHide(): void {
+    this.cancelImeFollow();
     this.mediaSave.leavePendingFileInDownloads();
     // 离开会话即撤销「前台免打扰」资格：此后这个会话的新消息照常通知。
     hideNoticeChat(this.chatDestToken);
@@ -3622,12 +3829,14 @@ export struct ChatPage {
   }
 
   aboutToDisappear(): void {
+    this.disposeRichEditor(this.richEditorSession);
     hideNoticeChat(this.chatDestToken);
     scheduleClearChatDetailHiding();
     markChatDestHidden(this.chatDestToken, true);
     this.shatterStage.dispose();
     this.messageActionsState.reset();
     this.sessionLifecycle.dispose();
+    this.rowPresentations.close();
     if (this.dropHoverHideTimer >= 0) { clearTimeout(this.dropHoverHideTimer); this.dropHoverHideTimer = -1; }
     this.dropHover.dispose();
   }
@@ -3674,18 +3883,14 @@ export struct ChatPage {
     this.draftSync.cancel();
     // Sync the composer draft to the account (other devices see it). While an
     // edit is in progress the real draft is the stashed pre-edit text.
-    const draftText: string = this.composer.draftToPersist(this.draft);
-    // 本地先落一份：服务端那条是 fire-and-forget，"返回再进来"这条最快的往返会
-    // 抢在草稿落地之前（真机日志 1.4.7.2：save len=3 → 同一会话 restore serverLen=0）。
-    // 仅当草稿文本真发生改变时才递增 DRAFT_EPOCH，避免退出会话（aboutToDisappear）
-    // 最后一帧无条件唤醒会话列表全部 ChatRow 同步重绘导致退场尾帧掉帧。
-    const draftChanged: boolean = this.forumTopicId === 0
-      ? rememberLocalDraft(this.chatId, draftText) : false;
-    if (draftChanged) {
-      bumpDraftEpoch();
-    }
-    if (draftChanged || draftText.trim() !== '' || this.composer.replyToId !== 0 || this.forumTopicId > 0) {
-      this.store?.saveDraft(draftText, this.composer.replyToId);
+    const payload = this.composer.editingId === 0 ? this.currentComposePayload() :
+      this.composer.normalPayload(this.composer.draftToPersist(this.draft));
+    if (this.forumTopicId >= 0) {
+      const changed = rememberLocalDraft(this.chatId, payload.text, 0, payload.entities, payload.parseMarkdown, this.draftStorageScope());
+      if (changed) { bumpDraftEpoch(); }
+      if (changed || payload.text.trim() !== '' || this.composer.replyToId !== 0 || this.forumTopicId > 0) {
+        this.store?.saveDraft(payload.text, this.composer.replyToId, payload.entities);
+      }
     }
     this.exitViewerLandscape();
     if (!this.scrollResumeCapturedOnHide) {
@@ -3703,11 +3908,12 @@ export struct ChatPage {
     this.drawerAnimSeq++;
     this.drawerClosingToIme = false;
     this.emojiDrawer.closingToIme = false;
-    this.bottomChromeLayoutSeq++;
     this.imeTailPinned = false;
+    this.composerResizeReading = false;
+    this.composerResizeAnchor = null;
     this.bottomChromeMeasured = false;
     this.lastComposerBottomGap = -1;
-    this.imeLayoutSeq++;
+    this.imeFollowInterruptedUntil = 0;
     this.closeHeaderMenu();
     // 原 showReactionSheet=false; reactionTargetId=0; closeForwardSheet() 三行
     // 搬进了 this.overlayState.dispose()（B11 批）——与 resetSession() 字段集合不
@@ -3879,40 +4085,11 @@ export struct ChatPage {
     this.timeline.groupsData.setLayoutContext(this.chatContentWidth, this.selection.active, this.isGroup);
   }
 
-  private syncTailAfterImeResize(releaseAfter: boolean = false): void {
-    if (!this.imeTailPinned || this.viewerOpen()) {
-      return;
-    }
-    const seq: number = ++this.imeLayoutSeq;
-    this.timeline.atBottom = true;
-    this.timeline.stayAtUnread = false;
-    // First pass follows the current resize frame; the second pass catches the
-    // final List measurement after the system IME animation has settled.
-    setTimeout((): void => {
-      if (seq === this.imeLayoutSeq && this.imeTailPinned) {
-        this.timeline.glueBottom('L2057');
-      }
-    }, 0);
-    setTimeout((): void => {
-      if (seq !== this.imeLayoutSeq || !this.imeTailPinned) {
-        return;
-      }
-      this.timeline.glueBottom('L2064');
-      this.timeline.atBottom = true;
-      if (releaseAfter) {
-        this.imeTailPinned = false;
-        this.timeline.driveVisibleWork();
-      }
-    }, releaseAfter ? 180 : 80);
-  }
-
   private syncTailOnImeFrame(): void {
-    if (!this.imeTailPinned || this.viewerOpen()) {
-      return;
+    if (this.imeTailPinned && !this.timeline.stayAtUnread && this.timeline.canFollowTail()) {
+      this.timeline.atBottom = true;
+      this.timeline.glueBottom('imeResizeFrame');
     }
-    this.timeline.atBottom = true;
-    this.timeline.stayAtUnread = false;
-    this.timeline.glueBottom('L2078');
   }
 
   private currentImeOverlap(): number {
@@ -3938,7 +4115,12 @@ export struct ChatPage {
     // dimensions, including when a panel is open during rotation/split resize.
     this.drawerAnimSeq++;
     this.clearImeBridge(true);
+    this.timeline.composerAtTail = false;
+    this.pendingClosedTailCheck = false;
     this.imeTailPinned = false;
+    this.composerResizeReading = false;
+    this.composerResizeAnchor = null;
+    this.imeFollowInterruptedUntil = 0;
     this.emojiDrawer.closingExpanded = false;
     this.emojiDrawer.cardOffsetY = 0;
     this.emojiDrawer.cardOpacity = 1;
@@ -4090,9 +4272,8 @@ export struct ChatPage {
       this.fullViewportH = this.emojiDrawer.viewport;
       this.emojiDrawer.fullViewportH = this.fullViewportH;
     }
-    if (this.timeline.atBottom && !this.viewerOpen()) {
-      this.imeTailPinned = true;
-    }
+    if (this.captureImeTail() || this.composerResizeReading) { this.onViewportResizeFrame(); }
+    if (targetH <= 0 && !closingToIme && this.timeline.composerAtTail) { this.pendingClosedTailCheck = true; }
     holdPlayerJobs(Math.max(KEYBOARD_SETTLE_MS, durationMs + 80));
     if (durationMs <= 0 || (Math.abs(targetH - startH) < 0.5 &&
       Math.abs(toOffsetY - fromOffsetY) < 0.5 && Math.abs(toOpacity - fromOpacity) < 0.01)) {
@@ -4107,10 +4288,7 @@ export struct ChatPage {
       if (onDone !== undefined) {
         onDone();
       }
-      if (!closingToIme) {
-        this.imeTailPinned = false;
-        this.timeline.driveVisibleWork();
-      }
+      if (this.imeTailPinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
       return;
     }
     this.emojiDrawer.shellHeight = Math.max(0, startH);
@@ -4143,15 +4321,7 @@ export struct ChatPage {
         if (onDone !== undefined) {
           onDone();
         }
-        this.getUIContext().postFrameCallback(new ChatPageFrameCallback((): void => {
-          if (seq !== this.drawerAnimSeq) {
-            return;
-          }
-          if (this.keyboardH <= 0 && this.viewportResizeSettleTimer === -1) {
-            this.imeTailPinned = false;
-            this.timeline.driveVisibleWork();
-          }
-        }));
+        if (this.imeTailPinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
       } else {
         if (onDone !== undefined) {
           onDone();
@@ -4197,26 +4367,14 @@ export struct ChatPage {
     }
     const deltaH: number = oldH - newH;
     if (deltaH === 0) { return; }
-    if (!this.timeline.didInitialScroll || this.timeline.initialTimelineMasked ||
-      this.timeline.groups.length === 0 || this.timeline.listTouchActive) {
-      this.viewportScrollRemainder = 0;
-      return;
-    }
+    if (!this.canAdjustComposerViewport() || this.imeFollowInterrupted()) { return; }
+    const pinned = this.captureImeTail(oldH, newH);
     this.onViewportResizeFrame();
-    if (this.imeTailPinned || this.timeline.atBottom) {
-      this.viewportScrollRemainder = 0;
-      this.imeTailPinned = true;
+    if (pinned) {
       this.timeline.atBottom = true;
-      if (deltaH > 0) { this.timeline.stayAtUnread = false; }
       this.timeline.glueBottom(deltaH > 0 ? 'imeResizeOpen' : 'imeResizeClose');
-    } else {
-      // Preserve fractional movement across frames. Dropping every <0.5vp
-      // resize loses the slow tail of the animation and causes round-trip drift.
-      this.viewportScrollRemainder += deltaH;
-      if (Math.abs(this.viewportScrollRemainder) >= 0.5) {
-        this.timeline.scroller.scrollBy(0, this.viewportScrollRemainder);
-        this.viewportScrollRemainder = 0;
-      }
+    } else if (this.composerResizeReading) {
+      this.restoreComposerReading(newH, 0.5);
     }
   }
 
@@ -4228,27 +4386,19 @@ export struct ChatPage {
     this.composerViewport.setKeyboard(this.keyboardH);
     this.publishComposerViewport();
     if (wasVisible !== visible) {
+      // A wheel/drag may have returned within the at-bottom tolerance before the system Back key.
+      // Only this new visibility change can reclaim an interrupted resize at the tail.
+      if (this.imeFollowInterrupted() && this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP)) {
+        this.imeFollowInterruptedUntil = 0;
+      }
       holdPlayerJobs(KEYBOARD_SETTLE_MS);
     }
-    if (!this.imeTailPinned && this.timeline.atBottom && !this.viewerOpen()) {
-      if ((!wasVisible && visible && this.composerFocused) || (wasVisible && !visible)) {
-        this.imeTailPinned = true;
-      }
-    }
+    this.captureImeTail();
+    if (wasVisible !== visible) { this.pendingClosedTailCheck = !visible && this.timeline.composerAtTail; }
     this.lastKeyboardH = this.keyboardH;
     this.syncComposerBottomGap();
-    if (this.imeTailPinned) {
-      if (visible) {
-        // keyboardHeightChange follows the system IME animation. Keep the
-        // message tail on the same layout frame instead of adding a separate
-        // delayed scroll animation with a visibly different velocity.
-        this.syncTailOnImeFrame();
-      } else if (this.emojiDrawer.shellHeight <= 0 && !this.emojiDrawer.closingImeToDrawer) {
-        // Closing already tracks naturally; retain one settled correction for
-        // the final navigation-inset layout.
-        this.syncTailAfterImeResize(true);
-      }
-    }
+    if (this.imeTailPinned) { this.syncTailOnImeFrame(); }
+    if (this.imeTailPinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
   }
 
   // 换算规则整条搬到 util/chatEffects.ets 的 chatEffectDurationOf（注释也在那边）；
@@ -4308,10 +4458,9 @@ export struct ChatPage {
       StickerSetSheet({
         setId: this.stickerSetSheetId,
         onPick: (item: StickerSetItem): void => {
-          if (!this.sendAccess.check('sendOtherMessages')) { return; }
-          this.timeline.atBottom = true;
-          this.store?.sendSticker(item.fileId, item.width, item.height);
-          this.stickerSetSheetOpen = false;
+          if (this.sendPickedSticker(item.fileId, item.width, item.height)) {
+            this.stickerSetSheetOpen = false;
+          }
         }
       });
     }
@@ -4358,6 +4507,7 @@ export struct ChatPage {
 
   // 查看器显式通知目标切换，页面协调动画闸门和窗口覆盖。
   private onViewerTargetChanged(): void {
+    if (this.viewerOpen()) { this.cancelImeFollow(); }
     this.syncChatTgsGate();
     // 发布查看器对整个窗口的占用，不锁定打开瞬间的断点。
     // 视频可在打开后才转横屏；布局层会按最新断点收起左栏。
@@ -4454,6 +4604,7 @@ export struct ChatPage {
     }
     if (this.command.commandPanelActive() && this.membershipState === 'writable' &&
       !this.showEmojiPanel && !this.replyKbVisible()) {
+      if (this.bottomSlot === SLOT_COMMANDS) { this.beginComposerResizeIntent(); }
       this.command.dismissPanel();
       return true;
     }
@@ -4464,6 +4615,7 @@ export struct ChatPage {
       return true;
     }
     if (slotIsDrawer(this.bottomSlot)) {
+      this.beginComposerResizeIntent();
       this.closeBottomPanels();
       return true;
     }
@@ -4562,7 +4714,6 @@ export struct ChatPage {
     this.timeline.invalidateScrollWork();
     this.timeline.scrollActionSeq++;
     this.timeline.anchor.invalidate();
-    this.bottomChromeLayoutSeq++;
     this.translationAnchorIdx = -1;
     this.timeline.clearFloatingDate();
     this.timeline.stayAtUnread = false;
@@ -4688,6 +4839,8 @@ export struct ChatPage {
       viewerOpen: this.viewerOpen(),
       imeTailPinned: this.imeTailPinned,
       scrollerAtEnd: scrollerAtEnd,
+      measuredNearBottom: (this.viewerOpen() || this.imeTailPinned || hasMoreNewer)
+        ? undefined : this.timeline.measuredAtBottom(scrollerAtEnd),
       visibleEndIdx: this.timeline.curEndIdx,
       indexGroupsLen: this.timeline.indexGroupsLen,
       groupsLen: this.timeline.groups.length,
@@ -4943,7 +5096,10 @@ export struct ChatPage {
   @Monitor('appIsForeground')
   private onAppForegroundChanged(): void {
     if (!this.appIsForeground) { this.remoteDelete.flush(); }
-    if (!this.appIsForeground) { this.dropReceiver.cancel(); }
+    if (!this.appIsForeground) {
+      this.cancelImeFollow();
+      this.dropReceiver.cancel();
+    }
     // 栈内隐藏页也会收到前后台通知，不能由它覆盖当前可见会话的动画总闸。
     if (this.timeline.pageVisible) {
       this.syncChatTgsGate();
@@ -5077,36 +5233,63 @@ export struct ChatPage {
   // this.inline.queryId()，两处清空换成 this.inline.clear()（原样两行
   // `this.inlineResults = []; this.inlineQueryId = '';`，见该方法注释）。
   private pickInlineResult(row: InlineResultRow): void {
-    if (this.inline.queryId() === '' || !this.sendAccess.check(sendPermissionForType(row.kind))) { return; }
-    const replyId = this.composer.replyToId;
-    const followSent: () => void = this.captureSendFollow();
-    sendInlineResult(this.chatId, this.inline.queryId(), row.resultId, replyId, false, sendPermissionForType(row.kind)).then((): void => {
-      this.draft = '';
-      this.inline.clear();
-      this.composer.clearReply();
-      followSent();
-    }).catch((e: TdError): void => {
-      logE(`ChatPage.sendInlineResult failed: ${e.message}`);
-      showToast(e instanceof SendPermissionError ? e.message : $r('app.string.cp_inline_send_failed'), 1600);
+    const queryId = this.inline.queryId();
+    if (queryId === '') { return; }
+    const draft = this.draft;
+    const permission = sendPermissionForType(row.kind);
+    this.sendPickerMessage(permission, (_store: MessageStore, replyId: number): Promise<boolean> =>
+      sendInlineResult(this.chatId, queryId, row.resultId, replyId, false, permission,
+        messageTopicObject(this.threadRootId, this.forumTopicId, this.directMessagesTopicId)).then((): boolean => true), (): void => {
+      if (this.draft === draft && this.inline.queryId() === queryId) {
+        this.setComposePayload('', [], true);
+        this.inline.clear();
+      }
     });
   }
 
-  // sendSuggestedSticker（调用 this.store?.sendSticker(...)，方案点名留
-  // 页面）：refreshStickerSuggestions/downloadSuggestionThumb 整簇搬进了
-  // StickerSuggestionState（B14 批）。原样两行
-  // `this.stickerSuggestions = []; this.stickerSuggestSeq++;` 换成
-  // this.sticker.clearAfterSend()——两个字段现在都是私有的，打包成这一个方法。
+  // All immediate sends from the emoji drawer and the opened sticker set use
+  // the reply selected at tap time. An unread/history viewport stays in place.
+  private sendPickerMessage(permission: string, send: (store: MessageStore, replyId: number) => Promise<boolean>,
+    onAccepted?: () => void): boolean {
+    const store = this.store;
+    if (store === null || !this.sendAccess.check(permission)) { return false; }
+    const replyId = this.composer.replyToId;
+    const follow = !this.timeline.stayAtUnread && this.timeline.shouldFollowNewTail()
+      ? this.captureSendFollow() : undefined;
+    send(store, replyId).then((sent: boolean): void => {
+      if (this.store !== store) { return; }
+      if (!sent) {
+        showToast($r('app.string.send_failed_retry_short'), 1600);
+        return;
+      }
+      if (replyId > 0 && this.composer.replyToId === replyId) {
+        this.composer.clearReply();
+        this.scheduleDraftSync();
+      }
+      if (onAccepted !== undefined) { onAccepted(); }
+      if (follow !== undefined) { follow(); }
+    }).catch((error: Error): void => {
+      logE(`ChatPage.sendPickerMessage failed: ${error.message}`);
+      if (this.store === store) {
+        showToast(error instanceof SendPermissionError ? error.message : $r('app.string.send_failed_retry_short'), 1600);
+      }
+    });
+    return true;
+  }
+
+  private sendPickedSticker(fileId: number, width: number, height: number, onAccepted?: () => void): boolean {
+    return this.sendPickerMessage('sendOtherMessages', (store: MessageStore, replyId: number): Promise<boolean> =>
+      store.sendSticker(fileId, width, height, replyId), onAccepted);
+  }
+
   private sendSuggestedSticker(fileId: number): void {
-    if (!this.sendAccess.check('sendOtherMessages')) { return; }
-    const draft: string = this.draft;
-    const store: MessageStore | null = this.store;
-    const followSent: () => void = this.captureSendFollow();
-    store?.sendSticker(fileId, 512, 512).then((sent: boolean): void => {
-      if (!sent || this.store !== store) { return; }
-      followSent();
+    const draft = this.draft;
+    this.sendPickedSticker(fileId, 512, 512, (): void => {
       rememberRecentSticker(fileId);
-      if (this.draft === draft) { this.draft = ''; }
-      this.sticker.clearAfterSend();
+      if (this.draft === draft) {
+        this.setComposePayload('', [], true);
+        this.sticker.clearAfterSend();
+      }
     });
   }
 
@@ -5124,6 +5307,8 @@ export struct ChatPage {
   // this.draft"）。
   private pickMention(item: MentionItem): void {
     this.draft = this.mention.pickMention(item);
+    this.composer.draftChanged(this.draft);
+    this.scheduleDraftSync();
     setTimeout((): void => { focusControl.requestFocus('chat_composer'); }, 0);
   }
 
@@ -5335,7 +5520,7 @@ export struct ChatPage {
   }
 
   private pickCommand(item: CommandItem): void {
-    this.draft = commandLabel(item);
+    this.setComposePayload(commandLabel(item), [], true);
     this.command.closePanel();
     this.doSend();
   }
@@ -5344,7 +5529,7 @@ export struct ChatPage {
   private fillCommand(item: CommandItem): void {
     const fromDrawer: boolean = this.bottomSlot === SLOT_COMMANDS;
     if (fromDrawer) { this.closeCommandDrawer(true); }
-    this.draft = `${commandLabel(item)} `;
+    this.setComposePayload(`${commandLabel(item)} `, [], true);
     this.command.closePanel();
     if (fromDrawer) { this.inputSwitch.showKeyboard(); }
   }
@@ -5569,7 +5754,6 @@ export struct ChatPage {
   // travel behind the floating input, while the final row can clear it.
   @Local bottomChromeH: number = 76;
   private bottomChromeMeasured: boolean = false;
-  private bottomChromeLayoutSeq: number = 0;
   // Measured bot-keyboard height; with the input bar it makes up the bottom
   // chrome the scroll-to-bottom FAB has to clear.
   // "Fake" animation: the open/close transition flies an empty white shell;
@@ -5788,7 +5972,9 @@ export struct ChatPage {
     if (!this.bottomChromeMeasured || Math.abs(deltaGap) < 0.5) {
       return;
     }
+    const pinned = this.captureImeTail();
     this.bottomChromeH = Math.max(0, this.bottomChromeH + deltaGap);
+    if (pinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
   }
 
   // 输入框高度的测量整段下沉到了 ChatComposerInput（第二轮第 9 项）：三个几何
@@ -5803,48 +5989,19 @@ export struct ChatPage {
     this.emojiDrawer.measureComposer(height);
     this.syncOpenDrawerHeight();
     this.lastComposerBottomGap = this.composerBottomGap();
-    const wasMeasured: boolean = this.bottomChromeMeasured;
     this.bottomChromeMeasured = true;
     if (Math.abs(height - this.bottomChromeH) < 0.5) {
       return;
     }
-    const prevChromeH: number = this.bottomChromeH;
-    const deltaChrome: number = height - prevChromeH;
-    const keepTailVisible: boolean = (this.timeline.atBottom || this.imeTailPinned) && !this.viewerOpen();
-    const drawerActive: boolean = this.emojiDrawer.shellHeight > 0 ||
-      this.emojiDrawer.closingImeToDrawer || this.drawerClosingToIme;
+    const pinned = this.captureImeTail();
     this.bottomChromeH = height;
-    if (keepTailVisible) {
-      this.timeline.atBottom = true;
-      if (drawerActive) {
-        this.timeline.glueBottom('L4617_sync');
-      } else {
-        const seq: number = ++this.bottomChromeLayoutSeq;
-        setTimeout((): void => {
-          if (seq === this.bottomChromeLayoutSeq && !this.timeline.listTouchActive && !this.viewerOpen()) {
-            this.timeline.atBottom = true;
-            this.timeline.glueBottom('L4617');
-          }
-        }, 0);
-      }
-    } else if (wasMeasured && this.timeline.didInitialScroll &&
-      !this.timeline.initialTimelineMasked && this.timeline.groups.length > 0 &&
-      !this.viewerOpen() && Math.abs(deltaChrome) >= 0.5) {
-      if (drawerActive) {
-        this.timeline.scroller.scrollBy(0, deltaChrome);
-      } else {
-        const seq: number = ++this.bottomChromeLayoutSeq;
-        setTimeout((): void => {
-          if (seq === this.bottomChromeLayoutSeq && !this.timeline.listTouchActive && !this.viewerOpen()) {
-            this.timeline.scroller.scrollBy(0, deltaChrome);
-          }
-        }, 0);
-      }
-    }
+    if (pinned) { this.syncTailOnImeFrame(); }
+    if (pinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
   }
 
   private dismissReplyKeyboard(): void {
     if (!this.replyKbVisible()) { return; }
+    this.beginComposerResizeIntent();
     // Closing never cancels an in-flight bot action or clears its keyboard.
     // Suppress a surviving slash draft so closing one panel cannot expose another.
     this.command.dismissPanel();
@@ -5858,6 +6015,7 @@ export struct ChatPage {
     if (this.replyKeyboard === null || this.replyKeyboardSendingKey !== '') {
       return;
     }
+    this.beginComposerResizeIntent();
     const openingCustom: boolean = this.replyKbCollapsed;
     this.closeCommandDrawer(false, false);
     this.setEmojiPanel(false);
@@ -5892,6 +6050,7 @@ export struct ChatPage {
     if (this.emojiDrawer.expanded === expanded) {
       return;
     }
+    this.beginComposerResizeIntent();
     const startH: number = this.emojiDrawer.shellHeight > 0
       ? this.emojiDrawer.shellHeight
       : this.emojiDrawer.liftHeight(this.headerChromeHeight(), this.bottomSafe);
@@ -6021,6 +6180,7 @@ export struct ChatPage {
   }
 
   private toggleBotMenu(): void {
+    this.beginComposerResizeIntent();
     if (this.command.commandMenuOpen) {
       this.closeCommandDrawer();
     } else {
@@ -6034,6 +6194,8 @@ export struct ChatPage {
 
   private insertEmoji(e: string): void {
     this.draft = `${this.draft}${e}`;
+    this.composer.draftChanged(this.draft);
+    this.scheduleDraftSync();
     this.updateSuggestions(this.draft);
   }
 
@@ -6107,16 +6269,181 @@ export struct ChatPage {
   //
   // 用 finally 而不是在两个分支各写一遍：放行不再依赖调用方记得写。调用方
   // 自己的 then/catch 照常挂在 task 上，只是不用再管这个标志。
-  private withSendLock(task: () => Promise<void>): void {
+  private async withSendLock(task: () => Promise<void | boolean>): Promise<boolean> {
     if (this.composerSending) {
       // 静默 return 是"点了没反应"的来源。文本发送已经不走这个闸门了，
       // 剩下三条（媒体、命令、编辑）本来就该一次一件，但至少要说一声。
       showToast($r('app.string.sending'), 1200);
-      return;
+      return false;
     }
     this.composerSending = true;
-    task().finally((): void => {
-      this.composerSending = false;
+    const store = this.store;
+    try {
+      return (await task()) !== false;
+    } finally {
+      if (this.store === store) { this.composerSending = false; }
+    }
+  }
+
+  private openRichEditor(start: number, end: number, fromAttachment: boolean = false): void {
+    const store = this.store;
+    if (store === null || this.richEditorSession !== null || this.composerSending) { return; }
+    const slot = this.draftAccountSlot;
+    if (slot !== getActiveTdAccountSlot()) { return; }
+    const scope = conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId);
+    const directory = accountRegistry.directories(appFilesDir(), slot).databaseDirectory;
+    let allowPost = this.composer.editingId === 0 && !hasPendingMedia(this.pendingMedia);
+    let post = '';
+    if (allowPost) {
+      try { post = loadMarkdownPostDraft(directory, this.chatId, scope); }
+      catch (error) { allowPost = false; showToast((error as Error).message, 2200); }
+    }
+    const client = getTdClient();
+    const recovered = unsavedPosts.get(client)?.get(`${this.chatId}/${scope}`);
+    const initialPost = recovered ?? post;
+    const session: RichEditorSession = {
+      store, client, slot, directory, scope, chatId: this.chatId,
+      openedRevision: this.draftSync.revision, deferredRestore: false,
+      editId: this.composer.editingId, draft: this.currentComposePayload(true), start, end, allowPost,
+      allowEmpty: hasPendingMedia(this.pendingMedia) || (this.composer.editingId !== 0 && this.composer.editingKind === 'caption'),
+      openPost: allowPost && fromAttachment && initialPost !== '', initialPostDraft: initialPost, postDraft: initialPost,
+      savedPost: post, saveTimer: -1, unregister: null
+    };
+    this.richEditorLimit = session.allowEmpty ? 1024 : 4096;
+    this.richEditorSession = session;
+    this.richEditorOpen = true;
+    const option: TdRequest = { '@type': 'getOption' };
+    option['name'] = session.allowEmpty ? 'message_caption_length_max' : 'message_text_length_max';
+    session.client.send(option).then((result: TdObject): void => {
+      const limit = Number(result['value']);
+      if (this.ownsRichEditor(session) && Number.isSafeInteger(limit) && limit > 0) {
+        this.richEditorLimit = limit;
+      }
+    }).catch((): void => {});
+    session.unregister = pushSheetDismiss((): void => {
+      if (this.richEditorSession === session) { this.richEditorOpen = false; }
+    });
+  }
+
+  private ownsRichEditor(session: RichEditorSession): boolean {
+    return this.richEditorSession === session && this.richEditorOpen && this.store === session.store &&
+      this.chatId === session.chatId && this.composer.editingId === session.editId &&
+      getActiveTdAccountSlot() === session.slot && getTdClient() === session.client &&
+      session.scope === conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId);
+  }
+
+  private flushPostDraft(session: RichEditorSession): void {
+    if (session.saveTimer >= 0) { clearTimeout(session.saveTimer); session.saveTimer = -1; }
+    const key = `${session.chatId}/${session.scope}`;
+    if (session.postDraft === session.savedPost) { unsavedPosts.get(session.client)?.delete(key); return; }
+    try {
+      saveMarkdownPostDraft(session.directory, session.chatId, session.scope, session.postDraft);
+      session.savedPost = session.postDraft;
+      unsavedPosts.get(session.client)?.delete(key);
+    } catch (error) {
+      const pending = unsavedPosts.get(session.client) ?? new Map<string, string>();
+      pending.set(key, session.postDraft);
+      unsavedPosts.set(session.client, pending);
+      showToast((error as Error).message, 2200);
+    }
+  }
+
+  private disposeRichEditor(session: RichEditorSession | null, resumeCloud: boolean = false): void {
+    if (session === null) { return; }
+    this.flushPostDraft(session);
+    if (session.unregister !== null) { session.unregister(); session.unregister = null; }
+    if (this.richEditorSession === session) {
+      this.richEditorOpen = false;
+      this.richEditorSession = null;
+      if (resumeCloud && this.store === session.store && session.slot === getActiveTdAccountSlot() &&
+        this.chatId === session.chatId && session.scope === conversationScopeKey(this.threadRootId, this.forumTopicId,
+          this.directMessagesTopicId) && session.openedRevision === this.draftSync.revision) {
+        if (session.deferredUpdate !== undefined) { this.onCloudDraftUpdate(session.deferredUpdate); }
+        else if (session.deferredRestore) { this.restoreServerDraft(); }
+      }
+    }
+  }
+
+  private onRichDraft(session: RichEditorSession, text: string, entities: TdObject[],
+    source: boolean, post: boolean): void {
+    if (!this.ownsRichEditor(session)) { return; }
+    if (!post) { this.setComposePayload(text, entities, source); return; }
+    session.postDraft = text;
+    if (session.saveTimer >= 0) { clearTimeout(session.saveTimer); }
+    session.saveTimer = setTimeout((): void => this.flushPostDraft(session), 350);
+  }
+
+  private async sendRichEditor(session: RichEditorSession, text: string, entities: TdObject[],
+    post: boolean, parseMarkdown: boolean): Promise<boolean> {
+    if (!this.ownsRichEditor(session)) { return false; }
+    let sent: boolean;
+    if (post) {
+      session.postDraft = text;
+      this.flushPostDraft(session);
+      sent = await this.sendMarkdownPost(session, text);
+      if (sent) {
+        // Another window may have edited the same post while TDLib was sending it.
+        try {
+          const stored = loadMarkdownPostDraft(session.directory, session.chatId, session.scope);
+          if (stored === text || stored === session.savedPost) {
+            saveMarkdownPostDraft(session.directory, session.chatId, session.scope, '');
+          }
+          session.savedPost = ''; session.postDraft = '';
+        } catch (error) { showToast((error as Error).message, 2200); }
+      }
+    } else {
+      this.setComposePayload(text, entities, parseMarkdown);
+      sent = await this.doSend();
+    }
+    if (sent && this.richEditorSession === session) { this.richEditorOpen = false; }
+    return sent;
+  }
+
+  private markdownResolver: MarkdownMediaResolver | null = null;
+
+  private async sendMarkdownPost(session: RichEditorSession, source: string): Promise<boolean> {
+    if (!session.allowPost || !this.sendAccess.check('sendMessages')) { return false; }
+    if (source.trim() === '') { showToast(str('compose_markdown_empty'), 1800); return false; }
+    if (this.composer.editingId !== 0 || hasPendingMedia(this.pendingMedia)) {
+      showToast(str('compose_markdown_finish_edit'), 1800); return false;
+    }
+    const replyId = this.composer.replyToId;
+    const followSent = this.captureSendFollow();
+    return this.withSendLock(async (): Promise<boolean> => {
+      const resolver = new MarkdownMediaResolver(this.getUIContext().getHostContext() as common.UIAbilityContext,
+        { isCurrent: (): boolean => this.ownsRichEditor(session) });
+      this.markdownResolver = resolver;
+      let lease: MarkdownMediaSendLease | null = null;
+      let submitted = false;
+      try {
+        const parsed = await taskpool.execute(parseMarkdownRichWorker, source) as MarkdownRichDraft;
+        if (!this.ownsRichEditor(session) ||
+          (parsed.media.length > 0 && !this.sendAccess.check('sendPhotos'))) { return false; }
+        const content = await resolveMarkdownRichMedia(parsed, resolver);
+        if (!this.ownsRichEditor(session)) { return false; }
+        // A structured post has its own local draft. Keep the ordinary TDLib draft intact.
+        content['clear_draft'] = false;
+        lease = resolver.beginSend(session.client);
+        const id = await session.store.sendRichMarkdownContentAsync(content, replyId);
+        submitted = true;
+        lease.adopt(id);
+        if (!session.store.retainMarkdownMediaForRetry(id)) { await lease.release(); }
+        if (this.ownsRichEditor(session)) {
+          if (replyId !== 0 && this.composer.replyToId === replyId) { this.composer.clearReply(); this.scheduleDraftSync(); }
+          followSent();
+        }
+        return true;
+      } catch (error) {
+        if (!submitted && lease !== null) {
+          if (requestOutcomeUncertain((error as Error).message)) { lease.abandon(); }
+          else { await lease.release(); }
+        }
+        if (this.ownsRichEditor(session)) { showToast((error as Error).message, 2200); }
+        return submitted;
+      } finally {
+        if (this.markdownResolver === resolver) { this.markdownResolver = null; }
+        await resolver.dispose();
+      }
     });
   }
 
@@ -6126,60 +6453,20 @@ export struct ChatPage {
   // sendMedia 一次请求带全部文件，失败了得把用户挑好的九张还回去，而那些
   // 只存在于这个数组里（文本失败还有 draftSnapshot 兜底）。所以清空放在
   // 成功回调里，期间由 withSendLock 挡住重复点击。
-  private markdownResolver: MarkdownMediaResolver | null = null;
-  private sendMarkdownPost(): void {
-    const store = this.store, chatId = this.chatId, draft = this.draft, replyId = this.composer.replyToId;
-    if (store === null || !this.sendAccess.check('sendMessages')) { return; }
-    if (draft.trim() === '') { showToast(str('compose_markdown_empty'), 1800); return; }
-    if (this.composer.editingId !== 0 || hasPendingMedia(this.pendingMedia)) {
-      showToast(str('compose_markdown_finish_edit'), 1800); return;
-    }
-    const client = getTdClient();
-    const followSent: () => void = this.captureSendFollow();
-    this.withSendLock(async (): Promise<void> => {
-      const resolver = new MarkdownMediaResolver(this.getUIContext().getHostContext() as common.UIAbilityContext,
-        { isCurrent: (): boolean => this.store === store && this.chatId === chatId && getTdClient() === client });
-      this.markdownResolver = resolver;
-      let lease: MarkdownMediaSendLease | null = null;
-      let submitted = false;
-      try {
-        const parsed = await taskpool.execute(parseMarkdownRichWorker, draft) as MarkdownRichDraft;
-        if (parsed.media.length > 0 && !this.sendAccess.check('sendPhotos')) { return; }
-        const content = await resolveMarkdownRichMedia(parsed, resolver);
-        lease = resolver.beginSend(client);
-        const id = await store.sendRichMarkdownContentAsync(content, replyId);
-        lease.adopt(id); submitted = true;
-        if (!store.retainMarkdownMediaForRetry(id)) { await lease.release(); }
-        if (this.store === store && this.chatId === chatId) {
-          if (this.draft === draft) { this.draft = ''; this.mention.clearPendingNameMentions(); }
-          if (this.composer.replyToId === replyId) { this.composer.clearReply(); }
-          followSent();
-        }
-      } catch (error) {
-        if (!submitted && lease !== null) {
-          if (requestOutcomeUncertain((error as Error).message)) { lease.abandon(); }
-          else { await lease.release(); }
-        }
-        if (this.store === store && this.chatId === chatId) { showToast((error as Error).message, 2200); }
-      } finally {
-        if (this.markdownResolver === resolver) { this.markdownResolver = null; }
-        await resolver.dispose();
-      }
-    });
-  }
-
-  private sendPendingMedia(): void {
+  private async sendPendingMedia(): Promise<boolean> {
     const store: MessageStore | null = this.store;
     if (store === null || !hasPendingMedia(this.pendingMedia)) {
-      return;
+      return false;
     }
-    if (this.composerSending) { showToast($r('app.string.sending'), 1200); return; }
+    if (this.composerSending) { showToast($r('app.string.sending'), 1200); return false; }
     // 搬运在 util/pendingMedia：这里曾经是个 `{ path, isVideo }` 字面量，
     // 把实况导出时算好的封面与旋转后宽高在发送前丢了个干净。
     const items: MediaSendItem[] = toMediaSendItems(this.pendingMedia);
-    if (!this.sendAccess.checkMedia(items)) { return; }
+    if (!this.sendAccess.checkMedia(items)) { return false; }
     const captionSnapshot: string = this.draft;
-    const caption: string = captionSnapshot.trim();
+    const revision = this.draftSync.revision;
+    const payload = trimmedComposePayload(this.currentComposePayload());
+    const selection = this.pendingMedia;
     const replyId: number = this.composer.replyToId;
     this.command.closeMenu();
     // When the initial view is parked at an unread boundary, the loaded tail
@@ -6196,11 +6483,11 @@ export struct ChatPage {
       this.timeline.stayAtUnread = false;
       followToken = this.timeline.armSelfSendFollow();
     }
-    this.withSendLock((): Promise<void> => store.sendMedia(items, caption, replyId).then((): void => {
-      this.pendingMedia = clearPendingMedia();
-      if (this.draft === captionSnapshot) {
-        this.draft = '';
-        this.mention.clearPendingNameMentions();
+    return this.withSendLock((): Promise<boolean> => store.sendMedia(items, payload.text, replyId, payload.entities, payload.parseMarkdown).then((): boolean => {
+      if (this.store !== store) { return false; }
+      this.pendingMedia = this.pendingMedia.filter((item: PendingMediaItem): boolean => selection.indexOf(item) < 0);
+      if (this.draftSync.revision === revision && this.draft === captionSnapshot) {
+        this.setComposePayload('', [], true);
       }
       if (this.composer.replyToId === replyId) {
         this.composer.clearReply();
@@ -6208,27 +6495,30 @@ export struct ChatPage {
       if (needsLatestWindow && store.getHasMoreNewer()) {
         this.scrollToLatest();
       }
-    }).catch((e: TdError): void => {
+      return true;
+    }).catch((e: TdError): boolean => {
+      if (this.store !== store) { return false; }
       this.timeline.clearSelfSendFollow(followToken);
       logE(`ChatPage.sendMedia failed: ${e.message}`);
       showToast(e instanceof SendPermissionError ? e.message : $r('app.string.cp_photo_send_failed'), 2000);
+      return false;
     }));
   }
 
-  private doSend(sendDate: number = 0, silent: boolean = false): void {
+  private async doSend(sendDate: number = 0, silent: boolean = false): Promise<boolean> {
     if (this.composer.editingId !== 0) {
-      this.commitEdit();
-      return;
+      return this.commitEdit();
     }
     // 有暂存媒体就走相册路径，正文当说明。判断放在文本的空串闸门之前——
     // 只挑了图没打字也要能发。
     const fromSendOptions: boolean = silent || sendDate > 0;
     if (!fromSendOptions && hasPendingMedia(this.pendingMedia)) {
-      this.sendPendingMedia();
-      return;
+      return this.sendPendingMedia();
     }
     const draftSnapshot: string = this.draft;
-    const text: string = draftSnapshot.trim();
+    const snapshot = this.currentComposePayload();
+    const payload = trimmedComposePayload(snapshot);
+    const text = payload.text;
     const store: MessageStore | null = this.store;
     // 这里**不再看 composerSending**。它原本横跨整个 TDLib 往返，于是走代理
     // 时输入框会连着几秒既不清空也不接受新的发送，而且两处闸门都是静默
@@ -6238,12 +6528,11 @@ export struct ChatPage {
     // text === '' 这一关就停住了，比一个横跨网络往返的标志可靠得多。
     // 上传媒体的时候照样能发文字，官方端也是这样。
     if (text === '' || store === null) {
-      return;
+      return false;
     }
     const replyId: number = this.composer.replyToId;
     const replyName: string = this.composer.replyToName;
     const replyText: string = this.composer.replyToText;
-    const mentionsSnapshot: NameMention[] = this.mention.readPendingNameMentions();
     this.command.closeMenu();
     const needsLatestWindow: boolean = sendDate === 0 && store.getHasMoreNewer();
     if (needsLatestWindow) {
@@ -6259,24 +6548,24 @@ export struct ChatPage {
     }
     // 按名字提及的实体在这里生成：偏移必须相对**实际发出去的那串文本**，
     // 所以用 trim 之后的 text，不是原始草稿。
-    const entities: TdObject[] = fromSendOptions ? [] : buildMentionEntities(text, mentionsSnapshot);
+    const entities = payload.entities;
     // 清空放在**发送之前**，不等应答。消息本身不用我们伪造回显：TDLib 会先
     // 发 updateNewMessage（自己发的消息在 onNewMessage 里是放行的），列表那边
     // 立刻就有一条 pending 的气泡。
     const sendRevision: number = this.draftSync.beginLocalChange();
-    this.draft = '';
-    if (this.forumTopicId === 0 && rememberLocalDraft(this.chatId, '')) {
+    this.replaceComposePayload('', [], true);
+    if (this.forumTopicId >= 0 && rememberLocalDraft(this.chatId, '', 0, [], true, this.draftStorageScope())) {
       bumpDraftEpoch();
     }
     store.resetTypingThrottle();
-    this.mention.clearPendingNameMentions();
     if (this.composer.replyToId === replyId) {
       this.composer.clearReply();
     }
     this.mention.clear();
     this.command.clearItems();
-    store.sendAsync(text, replyId, entities,
-      { parseMarkdown: !fromSendOptions, clearDraft: true, sendDate: sendDate, silent: silent }).then((): void => {
+    return store.sendAsync(text, replyId, entities,
+      { parseMarkdown: payload.parseMarkdown, clearDraft: true, sendDate: sendDate, silent: silent }).then((): boolean => {
+      if (this.store !== store) { return false; }
       if (fromSendOptions) {
         showToast(sendDate > 0 ? $r('app.string.cp_scheduled') : $r('app.string.cp_sent_silently'), 1600);
       }
@@ -6286,21 +6575,23 @@ export struct ChatPage {
       if (this.store === store && needsLatestWindow && store.getHasMoreNewer()) {
         this.scrollToLatest();
       }
-    }).catch((e: TdError): void => {
+      return true;
+    }).catch((e: TdError): boolean => {
+      if (this.store !== store) { return false; }
       this.timeline.clearSelfSendFollow(followToken);
       logE(`ChatPage.doSend failed: ${e.message}`);
       // 提示语说的是"草稿已保留"，那就真的还回去。但用户可能已经开始写下
       // 一条了——那种情况不覆盖他的输入，只报错。
       if (this.store === store && this.draftSync.revision === sendRevision && this.draft === '' &&
         this.composer.editingId === 0 && this.composer.replyToId === 0) {
-        this.draft = draftSnapshot;
-        this.mention.restorePendingNameMentions(mentionsSnapshot);
+        this.replaceComposePayload(draftSnapshot, snapshot.entities, snapshot.parseMarkdown);
         if (replyId !== 0) { this.composer.restoreReply(replyId, replyName, replyText); }
         this.scheduleDraftSync();
         showToast($r('app.string.cp_send_failed_kept'), 1800);
       } else {
         showToast($r('app.string.send_failed'), 1800);
       }
+      return false;
     });
   }
 
@@ -6678,17 +6969,13 @@ export struct ChatPage {
       this.draftSync.beginLocalChange();
       return;
     }
-    const targetChatId: number = this.chatId;
-    const targetTopicId: number = this.forumTopicId;
+    const targetStore = this.store;
+    const scope = this.draftStorageScope();
     this.draftSync.schedule((): void => {
-      if (this.chatId !== targetChatId || this.forumTopicId !== targetTopicId || this.composer.editingId !== 0) {
-        return;
-      }
-      const draftText: string = this.composer.draftToPersist(this.draft);
-      if (this.forumTopicId === 0 && rememberLocalDraft(this.chatId, draftText)) {
-        bumpDraftEpoch();
-      }
-      this.store?.saveDraft(draftText, this.composer.replyToId);
+      if (this.store !== targetStore || this.draftStorageScope() !== scope || this.composer.editingId !== 0) { return; }
+      const payload = this.currentComposePayload();
+      if (rememberLocalDraft(this.chatId, payload.text, 0, payload.entities, payload.parseMarkdown, scope)) { bumpDraftEpoch(); }
+      targetStore?.saveDraft(payload.text, this.composer.replyToId, payload.entities);
     });
   }
 
@@ -6720,6 +7007,7 @@ export struct ChatPage {
         this.forumTopicId !== targetTopicId || this.composer.editingId !== 0) {
         return;
       }
+      if (this.richEditorSession) { this.richEditorSession.deferredRestore = true; return; }
       const content = msg['content'] as TdObject | undefined;
       const ft = content !== undefined ? (content['text'] as TdObject | undefined) : undefined;
       const caption = content !== undefined ? (content['caption'] as TdObject | undefined) : undefined;
@@ -6729,6 +7017,7 @@ export struct ChatPage {
     }).catch((): void => {
       if (this.draftSync.revision === revision && this.chatId === targetChatId &&
         this.forumTopicId === targetTopicId && this.composer.editingId === 0) {
+        if (this.richEditorSession) { this.richEditorSession.deferredRestore = true; return; }
         this.composer.restoreReply(replyToId, '', '');
       }
     });
@@ -6737,16 +7026,18 @@ export struct ChatPage {
   // 停留在聊天页内时实时响应其他端推送的 updateChatDraftMessage。
   private onCloudDraftUpdate(update: TdObject): void {
     if (((update['chat_id'] as number | undefined) ?? 0) !== this.chatId ||
-      this.forumTopicId !== 0 || this.composer.editingId !== 0 ||
+      conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId) !== 'chat' || this.composer.editingId !== 0 ||
       hasPendingDraftClear(getTdClient(), this.chatId, 'chat')) {
       return;
     }
+    if (this.richEditorSession) { this.richEditorSession.deferredUpdate = update; return; }
     const parsed: ParsedTdDraft = parseTdDraftMessage(update['draft_message'] as TdObject | undefined);
-    if (parsed.text === this.draft && parsed.replyToId === this.composer.replyToId) {
+    const matches = parsed.text === this.draft && sameComposeEntities(parsed.entities, this.currentComposePayload().entities);
+    if (matches && parsed.replyToId === this.composer.replyToId) {
       return;
     }
     if (!this.draftSync.acceptCloudChange(this.composerFocused)) { return; }
-    this.draft = parsed.text;
+    if (!matches) { this.replaceComposePayload(parsed.text, parsed.entities, parsed.entities.length === 0); }
     this.restoreReplyDraft(parsed.replyToId);
   }
 
@@ -6761,7 +7052,8 @@ export struct ChatPage {
     const isForumTopic: boolean = targetTopicId > 0;
     const client = getTdClient();
     const scope: string = conversationScopeKey(this.threadRootId, targetTopicId, this.directMessagesTopicId);
-    if (hasPendingDraftClear(client, targetChatId, scope)) { return; }
+    if ((!isForumTopic && scope !== 'chat') || hasPendingDraftClear(client, targetChatId, scope)) { return; }
+    const storageScope = this.draftStorageScope();
     const req: TdRequest = { '@type': isForumTopic ? 'getForumTopic' : 'getChat' };
     req['chat_id'] = targetChatId;
     if (isForumTopic) {
@@ -6770,16 +7062,22 @@ export struct ChatPage {
     client.send(req).then((obj: TdObject): void => {
       if (this.draftSync.revision !== revision || this.chatId !== targetChatId ||
         this.forumTopicId !== targetTopicId || this.composer.editingId !== 0 ||
-        hasPendingDraftClear(client, targetChatId, scope)) {
+        getTdClient() !== client || this.draftStorageScope() !== storageScope || hasPendingDraftClear(client, targetChatId, scope)) {
         return;
       }
+      if (this.richEditorSession) { this.richEditorSession.deferredRestore = true; return; }
       const parsed: ParsedTdDraft = parseTdDraftMessage(obj['draft_message'] as TdObject | undefined);
-      const localDate: number = isForumTopic ? 0 : localDraftDate(targetChatId);
+      const local = localDraftRecord(targetChatId, storageScope);
+      const localDate = local.date;
       // [Draft] 探针：serverLen 是服务端记的草稿长度，localLen 是此刻输入框里的。
       logW(`[Draft] restore chat=${targetChatId} topic=${targetTopicId} serverLen=${parsed.text.length} serverDate=${parsed.date} reply=${parsed.replyToId} localLen=${this.draft.length} localDate=${localDate}`);
-      if (shouldAdoptServerDraft(this.draft, localDate, parsed.text, parsed.date)) {
-        this.draft = parsed.text;
-        if (!isForumTopic && rememberLocalDraft(targetChatId, parsed.text, parsed.date)) {
+      const matches = local.text === parsed.text && sameComposeEntities(local.entities, parsed.entities);
+      if (shouldAdoptServerDraft(this.draft, localDate, parsed.text, parsed.date) ||
+        (matches && parsed.date === localDate && parsed.text !== '' &&
+          (this.draft !== parsed.text || !sameComposeEntities(this.currentComposePayload().entities, parsed.entities)))) {
+        const source = matches ? local.parseMarkdown : parsed.entities.length === 0;
+        this.replaceComposePayload(parsed.text, parsed.entities, source);
+        if (rememberLocalDraft(targetChatId, parsed.text, parsed.date, parsed.entities, source, storageScope)) {
           bumpDraftEpoch();
         }
       }
@@ -6826,29 +7124,33 @@ export struct ChatPage {
   // 按所有权裁决整个留页面；只经 composer.editingId/editingKind 两个 @Trace
   // 直读，成功回调里改调 this.composer.apply(cancelEdit(this.composer.mode))
   // 走回 ComposerSession 唯一写入口。
-  private commitEdit(): void {
+  private async commitEdit(): Promise<boolean> {
     const store = this.store;
     const editId = this.composer.editingId;
     const text = this.draft.trim();
     // Captions may be cleared (empty); message text may not.
     if (store === null || editId === 0 || this.composerSending ||
       (text === '' && this.composer.editingKind === 'text')) {
-      return;
+      return false;
     }
     const editKind: string = this.composer.editingKind;
-    const payload = this.composer.editPayload(text);
-    this.withSendLock((): Promise<void> => (editKind === 'caption'
+    const revision = this.draftSync.revision;
+    const payload = this.currentComposePayload();
+    return this.withSendLock((): Promise<boolean> => (editKind === 'caption'
       ? store.editCaptionAsync(editId, payload.text, payload.entities, payload.parseMarkdown) : store.editTextAsync(editId, payload.text, payload.entities, payload.parseMarkdown)
-    ).then((): void => {
-      if (this.composer.editingId === editId) {
-        const restored: string = draftToRestore(this.composer.mode);
-        this.composer.apply(cancelEdit(this.composer.mode));
-        this.draft = restored;
+    ).then((): boolean => {
+      if (this.store !== store) { return false; }
+      if (this.composer.editingId === editId && this.draftSync.revision === revision) {
+        this.mention.clearPendingNameMentions();
+        this.composer.cancelEdit();
       }
-    }).catch((e: TdError): void => {
+      return true;
+    }).catch((e: TdError): boolean => {
+      if (this.store !== store) { return false; }
       logE(`ChatPage.commitEdit failed: ${e.message}`);
       showToast(e.message.indexOf('MESSAGE_NOT_MODIFIED') >= 0
           ? $r('app.string.cp_no_change') : $r('app.string.cp_edit_failed'), 1800);
+      return false;
     }));
   }
 
@@ -6899,6 +7201,7 @@ export struct ChatPage {
   }
 
   private toggleAttachPanel(): void {
+    this.beginComposerResizeIntent();
     const next: string = toggleSlot(this.bottomSlot, SLOT_ATTACH);
     if (next !== SLOT_ATTACH) {
       this.clearImeBridge(true);
@@ -7092,6 +7395,40 @@ export struct ChatPage {
   // 可写态底栏的完整输入树由 ChatComposerHost 持有；页面只接会话状态、
   // 发送动作和几何回调。搜索态与成员资格态仍由 bottomDock 留在页面。
   @Builder
+  private richEditorContent(session: RichEditorSession) {
+    ComposerRichEditorSheet({
+      recipient: this.header.titleTextOf(), editing: session.editId !== 0,
+      onClose: (): void => { if (this.richEditorSession === session) { this.richEditorOpen = false; } },
+      initialText: session.draft.text,
+      initialEntities: session.draft.entities,
+      initialSource: session.draft.parseMarkdown && (hasComposeMarkdown(session.draft.text) ||
+        (this.richEditorPreferSource && session.draft.entities.length === 0)),
+      initialPost: session.openPost, initialPostDraft: session.initialPostDraft,
+      selectionStart: session.start, selectionEnd: session.end,
+      allowPost: session.allowPost, allowEmpty: session.allowEmpty, messageLimit: this.richEditorLimit,
+      bottomInset: this.keyboardH > 0 ? 0 : this.bottomSafe,
+      accentColor: this.accent(),
+      bubbleColor: this.chatBg.bubbleOutColor,
+      onDraft: (value: string, spans: TdObject[], isSource: boolean, isPost: boolean): void =>
+        this.onRichDraft(session, value, spans, isSource, isPost),
+      onModeChange: (isSource: boolean, isPost: boolean): void => {
+        if (this.ownsRichEditor(session) && !isPost) { this.richEditorPreferSource = isSource; }
+      },
+      onParseSource: (value: string, spans: TdObject[]): Promise<TdObject> =>
+        parseComposeMarkdown(session.client, value, spans),
+      onMakeSource: (value: string, spans: TdObject[]): Promise<TdObject> =>
+        markdownForEditing(session.client, value, spans, true),
+      onSend: (value: string, spans: TdObject[], isPost: boolean, parse: boolean): Promise<boolean> =>
+        this.sendRichEditor(session, value, spans, isPost, parse)
+    }).onDisAppear((): void => this.disposeRichEditor(session, true));
+  }
+
+  @Builder
+  private richEditorSheet() {
+    if (this.richEditorSession !== null) { this.richEditorContent(this.richEditorSession); }
+  }
+
+  @Builder
   private composerDock() {
     ChatComposerHost({
       composer: this.composer,
@@ -7128,9 +7465,13 @@ export struct ChatPage {
         this.pendingMedia = movePendingMedia(this.pendingMedia, from, to);
       },
       onClearMedia: (): void => { this.pendingMedia = clearPendingMedia(); },
-      onCancelEdit: (): void => { this.composer.cancelEdit(); },
+      onCancelEdit: (): void => {
+        this.beginComposerResizeIntent();
+        this.composer.cancelEdit();
+      },
       onReplyTap: (messageId: number): void => { this.onReplyTap(messageId); },
       onClearReply: (): void => {
+        this.beginComposerResizeIntent();
         this.composer.clearReply();
         this.scheduleDraftSync();
       },
@@ -7138,18 +7479,18 @@ export struct ChatPage {
       onFinishRecording: (): void => { this.recording.finish(); },
       onToggleBotMenu: (): void => { this.toggleBotMenu(); },
       onEmojiButtonTap: (): void => {
+        this.beginComposerResizeIntent();
         this.inputSwitch.toggleEmoji();
         this.mention.clear();
         this.command.closePanel();
       },
+      onOpenRichEditor: (start: number, end: number): void => this.openRichEditor(start, end),
       onDraftChange: (value: string): void => {
         const prev = this.draft;
         this.composer.draftChanged(value);
         this.draft = value;
         this.updateSuggestions(value);
-        if (value !== prev && this.composer.editingId === 0) {
-          this.scheduleDraftSync();
-        }
+        if (value !== prev) { this.scheduleDraftSync(); }
         if (!this.composerFocused || value === prev || this.composer.editingId !== 0) {
           return;
         }
@@ -7163,7 +7504,7 @@ export struct ChatPage {
         if (this.sendByEnter) { this.doSend(); }
       },
       onEditorFocus: (): void => {
-        this.imeTailPinned = this.timeline.atBottom && !this.viewerOpen();
+        this.beginComposerResizeIntent();
         this.composerFocused = true;
         holdPlayerJobs(KEYBOARD_SETTLE_MS);
         if (this.showEmojiPanel) {
@@ -7202,6 +7543,11 @@ export struct ChatPage {
         this.chatEffectDuration(KEY_POWER_EFFECT_REPLY, duration),
       smoothEffectDuration: (duration: number): number =>
         powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, duration)
+    }).bindSheet($$this.richEditorOpen, this.richEditorSheet(), {
+      height: SheetSize.LARGE, showClose: false, dragBar: true,
+      keyboardAvoidMode: SheetKeyboardAvoidMode.TRANSLATE_AND_RESIZE,
+      backgroundColor: overlayGlassFill('dialog', $r('app.color.surface')),
+      blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
     });
   }
 
@@ -7231,30 +7577,26 @@ export struct ChatPage {
         onAttachPick: (key: string): void => { this.attach.runAttachAction(key); },
         onEmojiPick: (emoji: string): void => { this.insertEmoji(emoji); },
         onCustomEmojiPick: (emoji: string, customEmojiId: string): void => {
-          if (this.store === null || !this.sendAccess.check('sendMessages')) { return; }
-          this.timeline.atBottom = true;
-          this.timeline.armSelfSendFollow();
-          this.store.sendCustomEmoji(emoji, customEmojiId);
-          this.overlayState.flyStickerGhost('', 0, 0);
+          if (this.sendPickerMessage('sendMessages', (store: MessageStore, replyId: number): Promise<boolean> =>
+            store.sendCustomEmoji(emoji, customEmojiId, replyId))) {
+            this.overlayState.flyStickerGhost('', 0, 0);
+          }
         },
         onStickerPick: (sticker: StickerItem, x: number, y: number): void => {
-          if (!this.sendAccess.check('sendOtherMessages') || this.store === null) { return; }
-          this.timeline.atBottom = true;
-          this.timeline.armSelfSendFollow();
-          this.store.sendSticker(sticker.fileId, sticker.width, sticker.height);
-          this.overlayState.flyStickerGhost(sticker.thumbPath, x, y);
+          if (this.sendPickedSticker(sticker.fileId, sticker.width, sticker.height)) {
+            this.overlayState.flyStickerGhost(sticker.thumbPath, x, y);
+          }
         },
         onGifPick: (gif: GifItem): void => {
-          if (!this.sendAccess.check('sendOtherMessages') || this.store === null) { return; }
-          this.timeline.atBottom = true;
-          this.timeline.armSelfSendFollow();
-          if (gif.resultId !== '') {
-            sendInlineResult(this.chatId, gif.queryId, gif.resultId, 0, true)
-              .catch((e: TdError): void => { logE(`ChatPage.sendInlineGif failed: ${e.message}`); });
-          } else {
-            this.store.sendAnimation(gif.fileId, gif.width, gif.height, gif.duration);
+          if (this.sendPickerMessage('sendOtherMessages', (store: MessageStore, replyId: number): Promise<boolean> => {
+            if (gif.resultId !== '') {
+              return sendInlineResult(this.chatId, gif.queryId, gif.resultId, replyId, true, 'sendOtherMessages',
+                messageTopicObject(this.threadRootId, this.forumTopicId, this.directMessagesTopicId)).then((): boolean => true);
+            }
+            return store.sendAnimation(gif.fileId, gif.width, gif.height, gif.duration, replyId);
+          })) {
+            this.overlayState.flyStickerGhost('', 0, 0);
           }
-          this.overlayState.flyStickerGhost('', 0, 0);
         },
         onEmojiTabChange: (tab: number): void => { this.emojiPanelTab = tab; },
         onEmojiExpanded: (expanded: boolean): void => { this.setEmojiExpanded(expanded); },
@@ -7710,9 +8052,6 @@ export struct ChatPage {
         onPickInline: (row: InlineResultRow): void => { this.pickInlineResult(row); },
         onPickSticker: (fileId: number): void => { this.sendSuggestedSticker(fileId); },
         onReturnTap: (): void => { this.onScrollFabTap(); },
-        onViewportAreaChange: (oldH: number, newH: number): void => {
-          this.handleViewportHeightChange(oldH, newH);
-        },
         onResizeAreaChange: (oldH: number, newH: number): void => {
           this.handleResizeAreaChange(oldH, newH);
         }

@@ -5,12 +5,11 @@ import { TargetSendFilter } from '../../services/TargetSendFilter';
 import { TargetFolderTabs } from '../common/TargetFolderTabs';
 import { FolderInfo } from '../../store/FolderStore';
 import { ALL_FOLDER_ID, forwardListKey } from '../../util/forwardFolders';
-import { TargetGrid } from '../common/TargetGrid';
+import { TargetGrid, TargetGridModel, TargetRecentCell, TargetRowState } from '../common/TargetGrid';
 import { SendProgress } from '../../util/sendProgress';
 import { pickerChatRows, pickerRows, ensureSavedTarget } from '../../services/ShareChatSearch';
 import { clearPendingShareIf, onPendingShareChanged } from '../../services/ShareInbox';
 import { ChatEntry } from '../../store/ChatEntry';
-import { TargetAvatarCell } from '../common/TargetAvatarCell';
 import { getChatStore, getFolderStore } from '../../tdkit/Globals';
 import {
   COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY
@@ -22,13 +21,12 @@ import { SHARE_TARGET_LIMIT, ShareTarget, orderShareTargets } from '../../util/s
 import { recentOutgoingChats } from '../../util/recentOutgoing';
 import { ShareRow } from '../../util/shareSearch';
 import { localShareRows, searchShareRows } from '../../services/ShareChatSearch';
-import { promptAction } from '@kit.ArkUI';
 import { getTdClient, getUserStore } from '../../tdkit/Globals';
 import { MediaSendItem, MessageStore } from '../../store/MessageStore';
 import { ShareArrivalHost, sendShareDirectly } from '../../util/shareArrival';
 import { peekPendingShare } from '../../services/ShareInbox';
 import { SharedPayload } from '../../util/sharedContent';
-import { selectionCount, targetSelected, toggleTarget } from '../../util/targetSelection';
+import { selectionCount, toggleTarget } from '../../util/targetSelection';
 import { FanoutResult, fanoutShare } from '../../util/shareFanout';
 import { str } from '../../util/strings';
 import { logE } from '../../util/log';
@@ -43,6 +41,8 @@ import { logE } from '../../util/log';
 // 输入到发起搜索之间的静默期。每敲一下就查一次会把请求队列打满，而用户
 // 打完一个词也就 200ms 左右。
 const SEARCH_DEBOUNCE_MS: number = 220;
+const PICKER_WINDOW_SIZE: number = 48;
+const FILTER_NOTIFY_COALESCE_MS: number = 60;
 
 const RECENT_ROW_HEIGHT: number = 92;
 const RECENT_CELL_WIDTH: number = 70;
@@ -58,22 +58,26 @@ export struct ShareTargetSheet {
   onPick: (chatId: number) => void = (): void => {};
   onCancel: () => void = (): void => {};
 
-  @State private chats: ChatEntry[] = [];
+  // 静态快照池（打开面板/切文件夹时拍一次，不实时跟随消息重排）与当前窗口切片。
+  private snapshotPool: ChatEntry[] = [];
+  private snapshotIds: Set<number> = new Set<number>();
+  private visibleWindow: number = PICKER_WINDOW_SIZE;
+  private chats: ChatEntry[] = [];
+  private recentPool: ShareTarget[] = [];
   @State private query: string = '';
   @State private loadState: 'loading' | 'ready' | 'error' = 'loading';
-  // 搜索结果。空查询时不用它，直接渲染 chats（主列表的既有顺序）。
-  @State private results: ShareRow[] = [];
+  // 搜索结果。空查询时不用它，直接渲染 chats（当前静态快照窗口）。
+  private results: ShareRow[] = [];
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
-  // 网格列数跟窗口宽走，同 ForwardSheet（面板左右外边距 8×2 + 内边距 12×2）。
-  @StorageProp('screenWidthVp') screenW: number = 360;
   // 选中的目标会话（util/targetSelection）。选 1 个仍走 onPick 进会话、可以再编辑；
   // 选 2 个以上才直接群发——发单个人时先写句话是常用的，不该因为加了多选就丢掉。
   @State private selectedIds: number[] = [];
   @State private sending: boolean = false;
+  private sendingChatId: number = 0;
+  @State private searching: boolean = false;
   @State private folderId: number = ALL_FOLDER_ID;
   @State private folders: FolderInfo[] = [];
   private unsubFolders: (() => void) | null = null;
-  private unsubChats: (() => void) | null = null;
   private seq: number = 0;
   private sendSeq: number = 0;
   private unsubPayload: (() => void) | null = null;
@@ -81,12 +85,28 @@ export struct ShareTargetSheet {
   private taskPayload: SharedPayload | null = null;
   private searchSeq: number = 0;
   private searchTimer: number = -1;
+  private gridModel: TargetGridModel = new TargetGridModel();
+  private recentModel: TargetGridModel = new TargetGridModel();
+  private cachedRawRows: ShareRow[] = [];
+  @State private hasDisplayRows: boolean = false;
+  @State private hasRecentRows: boolean = false;
 
-  @State private allowedTargetIds: number[] = [];
+  private allowedTargetSet: Set<number> = new Set<number>();
   @State private checkingTargets: boolean = true;
+  @State private checkingVisible: boolean = true;
   @State private targetCheckFailed: boolean = false;
   private targetFilter: TargetSendFilter | null = null;
   private autoPageCount: number = -1;
+  private loadingMore: boolean = false;
+
+  private isTargetAllowed(chatId: number): boolean {
+    return this.allowedTargetSet.has(chatId);
+  }
+
+  private syncGridSelection(): void {
+    this.gridModel.setSelection(this.selectedIds, this.sendingChatId);
+    this.recentModel.setSelection(this.selectedIds, this.sendingChatId);
+  }
 
   private startTargetFilter(): void {
     this.targetFilter?.dispose();
@@ -100,31 +120,87 @@ export struct ShareTargetSheet {
       },
       (): void => {
         if (this.targetFilter !== filter) { return; }
-        this.allowedTargetIds = filter.allowedIds();
-        this.checkingTargets = filter.checking();
-        this.targetCheckFailed = filter.failed();
-        if (!this.sending && !this.checkingTargets && !this.targetCheckFailed) {
-          this.selectedIds = this.selectedIds.filter((id: number): boolean => this.allowedTargetIds.includes(id));
-          // A page containing only forbidden targets must not prevent reaching later chats.
+        this.allowedTargetSet = filter.allowedSet();
+        const nextChecking: boolean = filter.checking();
+        const nextFailed: boolean = filter.failed();
+        if (this.checkingTargets !== nextChecking) { this.checkingTargets = nextChecking; }
+        if (this.targetCheckFailed !== nextFailed) { this.targetCheckFailed = nextFailed; }
+        this.syncCheckingVisible();
+        this.rebuildDisplayRows();
+        if (!this.sending && !nextChecking && !nextFailed) {
+          const pruned: number[] = this.selectedIds.filter((id: number): boolean => this.allowedTargetSet.has(id));
+          if (pruned.length !== this.selectedIds.length) {
+            this.selectedIds = pruned;
+            this.syncGridSelection();
+          }
+          // A window containing only forbidden targets must not prevent reaching later chats.
           if (this.query.trim() === '' && this.chats.length > 0 &&
-            !this.chats.some((chat: ChatEntry): boolean => this.allowedTargetIds.includes(chat.id)) &&
+            !this.chats.some((chat: ChatEntry): boolean => this.allowedTargetSet.has(chat.id)) &&
             this.autoPageCount !== this.chats.length) {
             this.autoPageCount = this.chats.length;
-            getChatStore().loadMore(this.listKey());
+            this.loadMoreTargets();
           }
         }
-      }, (): boolean => client === getTdClient());
+      }, (): boolean => client === getTdClient(), FILTER_NOTIFY_COALESCE_MS);
     this.targetFilter = filter;
-    filter.bind(client);
+    // 静态快照面板不订阅实时群权限更新，避免活跃账号整表重查；实际发送前仍会校验权限。
+    filter.reload();
     this.refreshTargets();
   }
 
+  private syncCheckingVisible(): void {
+    const ids: number[] = this.cachedRawRows.map((row: ShareRow): number => row.chatId);
+    const next: boolean = this.targetFilter !== null && this.targetFilter.checkingIds(ids);
+    if (this.checkingVisible !== next) {
+      this.checkingVisible = next;
+    }
+  }
+
   private refreshTargets(): void {
-    const ids: number[] = this.chats.map((chat: ChatEntry): number => chat.id);
-    ids.push(...this.results.map((row: ShareRow): number => row.chatId));
-    ids.push(...this.rawRecent().map((row: ShareTarget): number => row.chatId));
-    ids.push(...this.selectedIds);
+    this.cachedRawRows = this.rawRows();
+    const ids: number[] = this.cachedRawRows.map((row: ShareRow): number => row.chatId);
+    for (let i: number = 0; i < this.recentPool.length; i++) {
+      ids.push(this.recentPool[i].chatId);
+    }
+    for (let i: number = 0; i < this.selectedIds.length; i++) {
+      ids.push(this.selectedIds[i]);
+    }
     this.targetFilter?.include(ids);
+    this.syncCheckingVisible();
+    this.rebuildDisplayRows();
+  }
+
+  private rebuildDisplayRows(): void {
+    const showRecent: boolean = this.folderId === ALL_FOLDER_ID && this.query.trim() === '';
+    const allowedRecent: ShareTarget[] = showRecent ? this.recent() : [];
+    const recentRows: ShareRow[] = allowedRecent.map((target: ShareTarget): ShareRow => ({
+      chatId: target.chatId,
+      title: target.isSavedMessages ? str('cl_saved_messages') : target.title,
+      subtitle: '',
+      avatarPath: target.avatarPath,
+      initials: target.initials,
+      isSavedMessages: target.isSavedMessages
+    }));
+    this.recentModel.setRows(recentRows);
+    const nextHasRecent: boolean = recentRows.length > 0;
+    if (this.hasRecentRows !== nextHasRecent) {
+      this.hasRecentRows = nextHasRecent;
+    }
+    const savedInRecent: boolean = nextHasRecent &&
+      allowedRecent.some((target: ShareTarget): boolean => target.isSavedMessages);
+    const baseRows: ShareRow[] = this.query.trim() === '' ? pickerChatRows(this.chats) : this.results;
+    const filtered: ShareRow[] = [];
+    for (let i: number = 0; i < baseRows.length; i++) {
+      const row: ShareRow = baseRows[i];
+      if (!this.isTargetAllowed(row.chatId)) { continue; }
+      if (savedInRecent && row.isSavedMessages) { continue; }
+      filtered.push(row);
+    }
+    this.gridModel.setRows(filtered);
+    const nextHasRows: boolean = filtered.length > 0;
+    if (this.hasDisplayRows !== nextHasRows) {
+      this.hasDisplayRows = nextHasRows;
+    }
   }
 
   aboutToAppear(): void {
@@ -135,12 +211,14 @@ export struct ShareTargetSheet {
         this.selectFolder(ALL_FOLDER_ID);
       }
     });
-    this.bindChats();
+    this.captureSnapshot();
     this.loadChats();
     this.unsubPayload = onPendingShareChanged((): void => {
       this.sendSeq++;
       this.sending = false;
+      this.sendingChatId = 0;
       this.selectedIds = [];
+      this.syncGridSelection();
       this.progress.clear();
       this.taskPayload = null;
       this.startTargetFilter();
@@ -157,35 +235,103 @@ export struct ShareTargetSheet {
     this.unsubPayload = null;
     this.seq++;
     this.searchSeq++;
+    this.searching = false;
     if (this.searchTimer !== -1) {
       clearTimeout(this.searchTimer);
       this.searchTimer = -1;
     }
-    if (this.unsubChats !== null) {
-      this.unsubChats();
-      this.unsubChats = null;
+  }
+
+  private listKeys(): string[] {
+    return this.folderId === ALL_FOLDER_ID ? ['main', 'archive'] : [forwardListKey(this.folderId)];
+  }
+
+  // 从 ChatStore 一次性拍下当前静态快照与「常用」池，不实时跟随消息跳动。
+  private captureSnapshot(): void {
+    const store = getChatStore();
+    const seen: Set<number> = new Set<number>();
+    const rows: ChatEntry[] = [];
+    for (const key of this.listKeys()) {
+      for (const chat of store.getChats(key)) {
+        if (chat.id !== 0 && !seen.has(chat.id)) {
+          seen.add(chat.id);
+          rows.push(chat);
+        }
+      }
     }
+    this.snapshotPool = rows;
+    this.snapshotIds = seen;
+    this.visibleWindow = PICKER_WINDOW_SIZE;
+    this.recentPool = this.rawRecent();
+    this.applyVisibleSlice();
   }
 
-  private listKey(): string {
-    return forwardListKey(this.folderId);
+  private appendNewFromStore(): boolean {
+    const store = getChatStore();
+    let added: boolean = false;
+    for (const key of this.listKeys()) {
+      for (const chat of store.getChats(key)) {
+        if (chat.id !== 0 && !this.snapshotIds.has(chat.id)) {
+          this.snapshotIds.add(chat.id);
+          this.snapshotPool.push(chat);
+          added = true;
+        }
+      }
+    }
+    return added;
   }
 
-  private bindChats(): void {
-    this.unsubChats?.();
-    this.unsubChats = getChatStore().subscribe((list: ChatEntry[]): void => {
-      this.applyChats(list);
-    }, this.listKey());
+  private applyVisibleSlice(): void {
+    this.chats = this.snapshotPool.slice(0, this.visibleWindow);
+    if (this.chats.length > 0 && this.loadState !== 'ready') {
+      this.loadState = 'ready';
+    }
+    this.refreshTargets();
+  }
+
+  private async loadListPages(more: boolean): Promise<boolean> {
+    const store = getChatStore();
+    const loaded = await Promise.all(this.listKeys().map((key: string): Promise<boolean> =>
+      more ? store.loadMore(key) : store.ensureLoaded(key)));
+    return loaded.some((ok: boolean): boolean => ok);
+  }
+
+  private loadMoreTargets(): void {
+    if (this.query.trim() !== '') {
+      return;
+    }
+    if (this.visibleWindow < this.snapshotPool.length) {
+      this.visibleWindow += PICKER_WINDOW_SIZE;
+      this.applyVisibleSlice();
+      return;
+    }
+    if (this.loadingMore) {
+      return;
+    }
+    this.loadingMore = true;
+    const seq: number = this.seq;
+    this.loadListPages(true).then((): void => {
+      this.loadingMore = false;
+      if (seq !== this.seq) { return; }
+      if (this.appendNewFromStore()) {
+        this.visibleWindow += PICKER_WINDOW_SIZE;
+        this.applyVisibleSlice();
+      }
+    }).catch((): void => {
+      this.loadingMore = false;
+    });
   }
 
   private selectFolder(id: number): void {
     if (this.sending || id === this.folderId) { return; }
     this.autoPageCount = -1;
+    this.loadingMore = false;
     this.folderId = id;
-    this.chats = [];
-    this.bindChats();
+    this.captureSnapshot();
     this.loadChats();
-    this.onQueryChanged(this.query);
+    if (this.query.trim() !== '') {
+      this.onQueryChanged(this.query);
+    }
   }
 
   // 输入变化。**先同步出本机结果再去查远端**：本机那一层不用等，输入过程中
@@ -199,71 +345,83 @@ export struct ShareTargetSheet {
     }
     this.searchSeq++;
     if (trimmed === '') {
+      this.searching = false;
       this.results = [];
       this.refreshTargets();
       return;
     }
-    this.results = localShareRows(trimmed, this.folderId);
+    this.searching = true;
+    this.results = localShareRows(trimmed, this.folderId, true);
     this.refreshTargets();
     const seq: number = this.searchSeq;
     const folderId: number = this.folderId;
     this.searchTimer = setTimeout((): void => {
       this.searchTimer = -1;
-      searchShareRows(trimmed, folderId).then((rows: ShareRow[]): void => {
+      searchShareRows(trimmed, folderId, true).then((rows: ShareRow[]): void => {
         // 结果回来时用户可能已经改了词，认序号不认时间。
         if (seq === this.searchSeq) {
+          this.searching = false;
           this.results = rows;
           this.refreshTargets();
         }
+      }).catch((): void => {
+        if (seq === this.searchSeq) { this.searching = false; }
       });
     }, SEARCH_DEBOUNCE_MS);
-  }
-
-  private applyChats(list: ChatEntry[]): void {
-    this.chats = list.filter((chat: ChatEntry): boolean => chat.id !== 0);
-    if (this.chats.length > 0) {
-      this.loadState = 'ready';
-    }
-    this.refreshTargets();
   }
 
   private loadChats(): void {
     if (this.targetCheckFailed) { this.startTargetFilter(); }
     this.loadState = this.chats.length > 0 ? 'ready' : 'loading';
     const seq: number = ++this.seq;
-    Promise.all([getChatStore().ensureLoaded(this.listKey()), ensureSavedTarget().then((): boolean => true).catch((): boolean => false)])
+    Promise.all([this.loadListPages(false), ensureSavedTarget().then((): boolean => true).catch((): boolean => false)])
       .then((loaded: boolean[]): void => {
       const success: boolean = loaded[0] || loaded[1];
       if (seq !== this.seq) {
         return;
       }
-      this.applyChats(getChatStore().getChats(this.listKey()));
+      const hadFullWindow: boolean = this.chats.length >= this.visibleWindow;
+      const appended: boolean = this.appendNewFromStore();
+      if (this.recentPool.length === 0) {
+        this.recentPool = this.rawRecent();
+      }
+      if (appended && !hadFullWindow) {
+        this.applyVisibleSlice();
+      } else if (this.chats.length === 0 && this.snapshotPool.length > 0) {
+        this.applyVisibleSlice();
+      }
       this.loadState = !success && this.chats.length === 0 ? 'error' : 'ready';
     });
   }
 
   private recent(): ShareTarget[] {
-    return this.rawRecent().filter((row: ShareTarget): boolean => this.allowedTargetIds.includes(row.chatId));
+    return this.recentPool.filter((row: ShareTarget): boolean => this.isTargetAllowed(row.chatId));
   }
 
   private rawRecent(): ShareTarget[] {
-    return pickerRows(orderShareTargets(this.chats, recentOutgoingChats(), SHARE_TARGET_LIMIT)
+    const store = getChatStore();
+    const recentIds: number[] = recentOutgoingChats();
+    const pool: ChatEntry[] = store.getChats('main').slice();
+    const seen: Set<number> = new Set<number>(pool.map((chat: ChatEntry): number => chat.id));
+    for (let i = 0; i < recentIds.length; i++) {
+      const id: number = recentIds[i];
+      if (id !== 0 && !seen.has(id)) {
+        const entry = store.entryOf(id);
+        if (entry !== undefined && entry.id !== 0) {
+          seen.add(id);
+          pool.push(entry);
+        }
+      }
+    }
+    return pickerRows(orderShareTargets(pool, recentIds, SHARE_TARGET_LIMIT)
       .map((target: ShareTarget): ShareRow => ({ chatId: target.chatId, title: target.title,
         subtitle: '', avatarPath: target.avatarPath, initials: target.initials,
         isSavedMessages: target.isSavedMessages }))).slice(0, SHARE_TARGET_LIMIT);
   }
 
-  // 列表要渲染的行。空查询走主列表的既有顺序；有查询走搜索结果
-  // （候选集是本机全部会话 + TDLib 本地索引，见 services/ShareChatSearch）。
-  private rows(): ShareRow[] {
-    return this.rawRows().filter((row: ShareRow): boolean => this.allowedTargetIds.includes(row.chatId));
-  }
-
   private rawRows(): ShareRow[] {
     if (this.query.trim() === '') {
       const rows: ShareRow[] = pickerChatRows(this.chats);
-      // 横向常用栏已展示收藏时，下面的全部网格不再重复。
-      // 文件夹和搜索会收起横栏，仍保留各自的收藏入口。
       const savedInRecent: boolean = this.folderId === ALL_FOLDER_ID &&
         this.recent().some((target: ShareTarget): boolean => target.isSavedMessages);
       return savedInRecent ? rows.filter((row: ShareRow): boolean => !row.isSavedMessages) : rows;
@@ -272,49 +430,33 @@ export struct ShareTargetSheet {
   }
 
   @Styles
-  rowNormalStyle() {
+  closeNormalStyle() {
     .backgroundColor(Color.Transparent)
-    .borderRadius(10)
+    .borderRadius(17)
+    .scale({ x: 1, y: 1 })
   }
 
   @Styles
-  rowPressedStyle() {
-    .backgroundColor($r('app.color.surface_alt'))
-    .borderRadius(10)
-  }
-
-  // 「常用」一排与下面的网格同一种格子（TargetAvatarCell），选中态两处一致。
-  // 「我的收藏」画书签，不画自己的头像——savedMessages 必须传，原来漏过一次，收藏长得
-  // 和"某个联系人"一模一样，用户认不出。
-  @Builder
-  recentCell(target: ShareTarget) {
-    TargetAvatarCell({
-      avatarPath: target.avatarPath,
-      initials: target.initials,
-      colorSeed: target.chatId,
-      savedMessages: target.isSavedMessages,
-      title: target.isSavedMessages ? str('cl_saved_messages') : target.title,
-      selected: targetSelected(this.selectedIds, target.chatId),
-      avatarSize: RECENT_AVATAR,
-      titleLines: 1
-    })
-      .width(RECENT_CELL_WIDTH)
-      .onClick((): void => this.toggle(target.chatId));
+  closePressedStyle() {
+    .backgroundColor($r('app.color.press_overlay'))
+    .borderRadius(17)
+    .scale({ x: 0.92, y: 0.92 })
   }
 
   private toggle(chatId: number): void {
-    if (!this.allowedTargetIds.includes(chatId)) { return; }
+    if (!this.isTargetAllowed(chatId)) { return; }
     if (this.sending) {
       return;
     }
     this.selectedIds = toggleTarget(this.selectedIds, chatId);
+    this.syncGridSelection();
   }
 
   // 选 1 个：原样走 onPick——进会话、内容落输入框，用户还能再写一句。
   // 选 2 个以上：没有输入框可进了，直接群发。
   private confirm(): void {
     if (this.sending || this.selectedIds.length === 0 ||
-      !this.selectedIds.every((id: number): boolean => this.allowedTargetIds.includes(id))) {
+      !this.selectedIds.every((id: number): boolean => this.isTargetAllowed(id))) {
       return;
     }
     if (this.selectedIds.length === 1 && this.taskPayload === null) {
@@ -361,6 +503,8 @@ export struct ShareTargetSheet {
     this.sending = true;
     fanoutShare(targets, (chatId: number): Promise<void> => {
       if (!active()) { return Promise.reject(new Error('share closed')); }
+      this.sendingChatId = chatId;
+      this.syncGridSelection();
       let progress: SendProgress | undefined = this.progress.get(chatId);
       if (progress === undefined) { progress = new SendProgress(); this.progress.set(chatId, progress); }
       return sendShareDirectly(payload, this.hostFor(chatId), new Map(), progress, active);
@@ -368,6 +512,8 @@ export struct ShareTargetSheet {
       if (!active()) { return; }
       this.selectedIds = result.failedIds;
       this.sending = false;
+      this.sendingChatId = 0;
+      this.syncGridSelection();
       if (result.failed === 0) {
         clearPendingShareIf(payload);
         showToast(str('fw_sent_to_n', result.ok), 1800);
@@ -385,18 +531,21 @@ export struct ShareTargetSheet {
 
   @Builder
   sendBar() {
-    Row({ space: 8 }) {
-      Text(this.selectedIds.length === 0
-        ? str('fw_pick_targets')
-        : str('fw_send_n', selectionCount(this.selectedIds)))
-        .fontSize(15).fontWeight(FontWeight.Medium)
-        .fontColor(this.selectedIds.length === 0 ? COLOR_TEXT_SECONDARY : Color.White)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-      if (this.sending) {
-        LoadingProgress().width(18).height(18).color(Color.White);
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Row({ space: 8 }) {
+        Text(this.selectedIds.length === 0
+          ? str('fw_pick_targets')
+          : str('fw_send_n', selectionCount(this.selectedIds)))
+          .fontSize(15).fontWeight(FontWeight.Medium)
+          .fontColor(this.selectedIds.length === 0 ? COLOR_TEXT_SECONDARY : Color.White)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+        if (this.sending) {
+          LoadingProgress().width(18).height(18).color(Color.White);
+        }
       }
+      .width('100%').justifyContent(FlexAlign.Center);
     }
-    .width('100%').height(44).justifyContent(FlexAlign.Center)
+    .width('100%').height(44)
     .borderRadius(12)
     .backgroundColor(this.selectedIds.length === 0 ? $r('app.color.surface_alt') : COLOR_PRIMARY)
     .enabled(this.selectedIds.length > 0 && !this.sending)
@@ -432,8 +581,8 @@ export struct ShareTargetSheet {
           }
           .width(34).height(34).borderRadius(17).justifyContent(FlexAlign.Center)
           .stateStyles({
-            normal: this.rowNormalStyle,
-            pressed: this.rowPressedStyle
+            normal: this.closeNormalStyle,
+            pressed: this.closePressedStyle
           })
           .animation({
             duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 110),
@@ -455,20 +604,26 @@ export struct ShareTargetSheet {
         }
 
         // 常用一排。搜索时收起——那时用户心里已经有目标，横排只会挡住结果。
-        if (this.folderId === ALL_FOLDER_ID && this.query.trim() === '' && this.recent().length > 0) {
+        if (this.folderId === ALL_FOLDER_ID && this.query.trim() === '' && this.hasRecentRows) {
           List({ space: 10 }) {
-            ForEach(this.recent(), (target: ShareTarget): void => {
+            LazyForEach(this.recentModel.data, (item: TargetRowState): void => {
               ListItem() {
-                this.recentCell(target);
+                TargetRecentCell({
+                  target: item,
+                  avatarSize: RECENT_AVATAR,
+                  cellWidth: RECENT_CELL_WIDTH,
+                  onToggle: (id: number): void => this.toggle(id)
+                });
               }
-            }, (target: ShareTarget): string => `share_recent_${target.chatId}`);
+            }, (item: TargetRowState): string => `share_recent_${item.id}`);
           }
           .listDirection(Axis.Horizontal)
           .height(RECENT_ROW_HEIGHT).width('100%')
           .scrollBar(BarState.Off);
         }
 
-        if (this.loadState === 'loading' || (this.checkingTargets && this.allowedTargetIds.length === 0)) {
+        if (!this.hasDisplayRows && (this.loadState === 'loading' || this.searching ||
+          this.checkingVisible || this.checkingTargets)) {
           Column({ space: 10 }) {
             LoadingProgress().width(26).height(26).color(COLOR_PRIMARY);
             Text($r('app.string.fw_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
@@ -479,7 +634,7 @@ export struct ShareTargetSheet {
             Text($r('app.string.fw_load_failed')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
             Button($r('app.string.settings_retry')).onClick((): void => { this.loadChats(); });
           }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
-        } else if (this.rows().length === 0) {
+        } else if (!this.hasDisplayRows) {
           Column({ space: 8 }) {
             SymbolGlyph($r('sys.symbol.magnifyingglass'))
               .fontSize(28).fontColor([COLOR_ICON_SECONDARY]);
@@ -488,11 +643,11 @@ export struct ShareTargetSheet {
           }
           .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
         } else {
-          // 头像网格，同 ForwardSheet（2026-09-17 用户要求分享抽屉也改成头像列表）。
-          // LazyForEach：空查询时是整个会话列表，翻页会一直涨。
-          TargetGrid({ rows: this.rows(), selectedIds: this.selectedIds,
+          // 头像网格：零拷贝 TargetGridModel + @Reusable 格子，点选 O(1)。
+          TargetGrid({
+            model: this.gridModel,
             onToggle: (id: number): void => { this.toggle(id); },
-            onMore: (): void => { if (this.query.trim() === '') { getChatStore().loadMore(this.listKey()); } }
+            onMore: (): void => { this.loadMoreTargets(); }
           }).layoutWeight(1).width('100%');
         }
         this.sendBar();

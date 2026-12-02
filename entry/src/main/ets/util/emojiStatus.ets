@@ -22,9 +22,18 @@ export function customEmojiIdOfStatus(es: TdObject | undefined): string {
   }
   const nested = es['type'] as TdObject | undefined;
   const raw: Object | undefined = (nested !== undefined && nested !== null)
-    ? nested['custom_emoji_id'] : es['custom_emoji_id'];
+    ? (nested['custom_emoji_id'] ?? nested['model_custom_emoji_id'])
+    : es['custom_emoji_id'];
   const id: string = raw === undefined || raw === null ? '' : `${raw}`;
   return id === 'undefined' || id === '0' ? '' : id;
+}
+
+export function emojiStatusExpirationOf(es: TdObject | undefined): number {
+  if (es === undefined || es === null) {
+    return 0;
+  }
+  const raw = es['expiration_date'] as number | undefined;
+  return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? raw : 0;
 }
 
 // getRecentEmojiStatuses / getDefaultEmojiStatuses 回包里的 custom_emoji_id 列表，

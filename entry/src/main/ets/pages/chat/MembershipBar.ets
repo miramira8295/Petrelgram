@@ -97,9 +97,7 @@ export struct MembershipBar {
           .fontSize(17).fontColor([COLOR_PRIMARY]).width(17);
         Text(this.isMuted ? $r('app.string.cp_unmute') : $r('app.string.cp_mute'))
           .fontSize(16).fontColor(COLOR_PRIMARY).fontWeight(FontWeight.Medium)
-          // 17vp icon + 8vp gap + 32vp horizontal padding must fit beside the
-          // label; constraining only the parent does not activate TextOverflow.
-          .constraintSize({ maxWidth: 'calc(100% - 57vp)' })
+          .flexShrink(1)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
       } else if (this.state === MEMBERSHIP_RESTRICTED || this.state === MEMBERSHIP_GROUP_READONLY) {
         Text(this.state === MEMBERSHIP_GROUP_READONLY ? str('cp_group_send_disabled') :

@@ -46,6 +46,7 @@ function setup(prefs = new Map()) {
     async send(req) {
       calls.push(req);
       if(req['@type']==='searchFileDownloads') return state.searched(req);
+      if(req['@type']==='deleteFile') return {};
       assert.equal(req['@type'], 'getFile');
       return state.getFile(req.file_id);
     },
@@ -58,13 +59,16 @@ function setup(prefs = new Map()) {
       deleteSync:k=>prefs.delete(k), flush:async()=>{}})},
     savedLocalTotalBytes:()=>0, isSavedLocal:()=>false, ensureSavedLocalRegistry:async()=>{},
     subscribeSavedLocal:unsub, subscribeNetworkType:unsub, subscribeBackgroundCache:unsub, backgroundCacheWaitReason:()=>'',
+    manualDownloadNotifications:{afterFileRemoval:unsub, paused:()=>undefined},
+    downloadSaveService:{afterFileRemoval:unsub}, afterBackgroundCacheRemoval:unsub,
+    registerMediaCache:async (_context,entry)=>ctx.note(entry),
     AppStorage:{get:()=>''}, KEY_CURRENT_NETWORK_TYPE:'net', BG_WAIT_WIFI:'wait-wifi', BG_WAIT_NETWORK:'wait-network',
     logE:noop, logW:noop, logI:noop, formatPreview:()=> 'clip',
     setTimeout(cb) { timers.set(++nextTimer,cb); return nextTimer; },
     clearTimeout(n) { timers.delete(n); }
   });
   vm.runInContext(code,ctx);
-  const store = new ctx.Store(noop);
+  const store = new ctx.Store(() => state.onChange?.());
   const ids = () => Array.from(store.items(),it=>it.fileId);
   async function settle() {
     await tick();
@@ -173,6 +177,53 @@ function setup(prefs = new Map()) {
   const f=setup(); for(let n=1;n<=300;n++)f.note(n);
   await f.open(); await f.store.loadAll({}); f.note(301); await f.settle();
   assert.equal(f.ctx.registered().length,300); assert.equal(f.ids().length,300); assert.equal(f.ids().includes(1),false);
+}
+
+// Delete a completed file, resume the remaining partial file and render on every
+// publication, including the next throttled TDLib progress tick.
+{
+  const f = setup();
+  f.note(1); f.note(2, true);
+  f.state.getFile = id => file(id, id === 1 ? bytes : 100);
+  await f.open();
+  const [complete, partial] = [1, 2].map(id => f.store.items().find(item => item.fileId === id));
+  f.state.onChange = () => f.store.items();
+  await f.store.deleteCache(complete);
+  await f.store.resume({}, partial);
+  f.emit('updateFile', {file:file(2, 1024, true)});
+  await f.settle();
+  assert.deepEqual(f.ids(), [2]);
+  assert.equal(f.store.items()[0].downloaded, 1024);
+  await f.store.deleteCache(f.store.items()[0]);
+  assert.deepEqual(f.ids(), []);
+  assert.equal(f.store.hasMore(), false);
+}
+
+// Removing a loaded entry and promoting a file from an unloaded page must leave
+// the next page starting at the first unseen ID, even with a preloaded background row.
+{
+  const f = setup();
+  for (let id = 1; id <= 205; id++) { f.note(id, id === 2); }
+  f.state.getFile = id => file(id, id === 2 ? 100 : bytes);
+  await f.open();
+  const firstPage = f.ids();
+  assert.ok(firstPage.includes(2) && firstPage.includes(106) && !firstPage.includes(105));
+  await f.store.deleteCache(f.store.items().find(item => item.fileId === 205));
+  f.ctx.note({...record(1), addedAt:2000});
+  await f.store.loadAll({});
+  const remainingIds = Array.from({length:204}, (_, i) => i + 1);
+  assert.deepEqual(f.ids().sort((a, b) => a - b), remainingIds);
+  assert.equal(f.store.hasMore(), false);
+  assert.equal(f.calls.filter(q => q['@type'] === 'getFile' && q.file_id === 105).length, 1);
+
+  // Storage cleanup can evict every file while its provenance record remains.
+  // The refreshed registry is paged again and produces no completed rows.
+  f.ctx.clearCacheAndGetFreedBytes = async () => bytes;
+  f.state.getFile = id => file(id, 0);
+  assert.equal(await f.store.clearAllCache({}), bytes);
+  await f.store.loadAll({});
+  assert.deepEqual(f.ids(), []);
+  assert.equal(f.store.hasMore(), false);
 }
 
 await testDownloadCenterPresentation();

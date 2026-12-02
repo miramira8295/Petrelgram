@@ -87,7 +87,7 @@ row.click({x,y,source:1});assert.deepEqual(events.at(-1),['onSetReaction',10,chi
 down(x,y);row.longPress({fingerList:[{localX:x+4,localY:y+3}],target:{area:{width:400}}});
 assert.deepEqual(events.at(-1),['onShowReactors',10,chip.key]);const held=events.length;row.click({x,y,source:1});assert.equal(events.length,held);
 const arrow=pl.chrome.reactions.arrow;const ax=pl.chrome.reactionsX+arrow.x+2,ay=pl.chrome.reactionsY+arrow.y+2;
-down(ax,ay);row.click({x:ax,y:ay,source:1});assert.deepEqual(events.at(-1),['onShowReactorsList',10,'reactors_anchor_9_10']);
+down(ax,ay);row.click({x:ax,y:ay,source:1});assert.deepEqual(events.at(-1),['onShowReactorsList',10,'reactors_anchor_9_10',row.group.head.reactions]);
 const f=pl.chrome.forwardRect;down(f.x+1,f.y+1);row.click({x:f.x+1,y:f.y+1,source:1});assert.deepEqual(events.at(-1),['onForwardTap',21,22,0]);
 row.data.selectionActive=true;const before=events.length;row.click({x,y,source:2});assert.equal(events.length,before);row.data.selectionActive=false;
 down(x,y);Object.defineProperty(row,'plan',{configurable:true,value:new ctx.DrawnTextLayouts().prepare(ui,message(5),data,style)});

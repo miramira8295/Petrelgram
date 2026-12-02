@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "แตะเพื่อขยาย แล้วเลือก “%1$s”"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "จัดลำดับใหม่"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "ปิดเสียงทั้งหมด"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "เฉพาะที่ยังไม่ได้อ่าน"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "แสดงทั้งหมด"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "ไม่มีแชทที่ยังไม่ได้อ่าน"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "ปิดเสียงแชทใน “%1$s” หรือไม่"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "แชทเหล่านี้ (%1$d) จะถูกปิดเสียงโดยไม่มีกำหนดในทุกโฟลเดอร์ แชทที่เพิ่มภายหลังจะคงการตั้งค่าการแจ้งเตือนเดิมไว้"
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "โฟลเดอร์นี้ซ่อนแชทที่ปิดเสียง"
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "ไม่มีแชทที่ต้องปิดเสียง"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "โหลดรายชื่อแชทได้ไม่ครบ โปรดลองอีกครั้ง"
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "ปิดเสียงแล้ว %1$d แชท"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "ปิดเสียงแล้ว %1$d แชท · ยังไม่เสร็จ %2$d แชท"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "ลองอีกครั้งเฉพาะแชทที่เหลือ"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/ข้อความแบบมีรูปแบบ"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "ข้อความแบบมีรูปแบบ"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "ดูตัวอย่าง"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "ข้อความ"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "โพสต์ยาว"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "ตัวหนา"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "ตัวเอียง"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "ขีดเส้นใต้"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "ขีดทับ"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "สปอยเลอร์"
+    },
+    {
+      "name": "md_format_code",
+      "value": "โค้ดในบรรทัด"
+    },
+    {
+      "name": "md_format_link",
+      "value": "ลิงก์"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "ล้างการจัดรูปแบบ"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "ที่อยู่ลิงก์"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "นำไปใช้"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "แปลงข้อความนี้ไม่ได้"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "เลือกข้อความก่อน"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "ใช้รูปแบบไม่ได้ โปรดตรวจสอบข้อความที่เลือกและลิงก์"
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "ต้นฉบับ %1$d ตัวอักษร"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "เขียนข้อความ"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "เขียนโพสต์"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "ฉบับร่าง"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "ถึง · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "อ้างอิง"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "บล็อกโค้ด"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "หัวข้อ"
+    },
+    {
+      "name": "md_format_list",
+      "value": "รายการ"
+    },
+    {
+      "name": "md_format_task",
+      "value": "รายการงาน"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "ทำซ้ำ"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "รายการแบบมีเลขลำดับ"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "เส้นคั่น"
+    },
+    {
+      "name": "md_format_table",
+      "value": "ตาราง"
+    },
+    {
+      "name": "md_table_col",
+      "value": "คอลัมน์"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "ลิงก์ไม่ถูกต้อง กรุณากรอก URL แบบเต็มหรือโดเมน"
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "ต้นฉบับ %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · ตัวเอียง __ข้อความ__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · เก็บสไตล์ไว้ %1$d รายการ"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "โพสต์ยาว · *ตัวเอียง* · ตารางและรูปภาพ"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "แบบร่างโพสต์ยาวถูกแยกเก็บไว้ ข้อความเดิมของคุณยังอยู่ครบ"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "บันทึกแบบร่างโพสต์ยาวแล้ว สามารถสลับกลับมาแก้ไขได้ตลอดเวลา"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "แตะข้อความสปอยล์เพื่อเปิดดู"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "แสดงสปอยล์แล้ว · แตะเพื่อซ่อนอีกครั้ง"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "จะดาวน์โหลดและแนบรูปภาพอัตโนมัติเมื่อส่ง"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "ทำเครื่องหมายว่าอ่านแล้วทั้งหมด"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "ทำเครื่องหมายแชทใน “%1$s” ว่าอ่านแล้ว?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "แชทที่ยังไม่ได้อ่านเหล่านี้ (%1$d) จะถูกทำเครื่องหมายว่าอ่านแล้วในทุกโฟลเดอร์"
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "โฟลเดอร์นี้จะซ่อนแชทที่อ่านแล้ว"
+    },
+    {
+      "name": "folder_read_already",
+      "value": "ไม่มีแชทที่ยังไม่ได้อ่าน"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "ไม่สามารถโหลดรายชื่อแชททั้งหมดได้ โปรดลองอีกครั้ง"
+    },
+    {
+      "name": "folder_read_done",
+      "value": "ทำเครื่องหมายว่าอ่านแล้ว · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "อ่านแล้ว · %1$d   ยังไม่เสร็จ · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "ลองแชทที่ยังไม่เสร็จอีกครั้ง"
     }
   ]
 }

@@ -30,7 +30,8 @@ export async function testSendOptions(fixture) {
     const requests = f.requests.filter(request => request['@type'] === 'sendMessage');
     assert.equal(requests.length, 1);
     const message = requests[0];
-    assert.equal(message.input_message_content.text.text, text);
+    assert.equal(message.input_message_content.text.text, 'literal');
+    assert.equal(message.input_message_content.text.entities[0].type['@type'], 'textEntityTypeBold');
     assert.equal(message.input_message_content.clear_draft, true);
     assert.equal(message.reply_to.message_id, 77);
     assert.equal(message.options.disable_notification ?? false, index === 0);

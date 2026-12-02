@@ -45,8 +45,22 @@ export struct RichMessageView {
   // 原始 blocks（TdObject），在这里解析一次。放原始数据而不是解析结果，是为了
   // 让 MessageEntry 只多带一个字段，不必为块模型再引一套类型。
   @Param rawBlocks: TdObject[] = [];
+  @Param previewBlocks: RichBlock[] | undefined = undefined;
+  @Param forceRevealSpoilers: boolean = false;
   @Param maxWidth: number = 260;
   @Param onOpenUrl: (url: string) => void = (): void => {};
+
+  private isSpoilerHidden(s: RichSpan): boolean {
+    return s.spoiler === true && !this.spoilersRevealed && !this.forceRevealSpoilers;
+  }
+
+  private isPreviewImagePlaceholder(b: RichBlock): boolean {
+    return this.previewBlocks !== undefined && b.spans.length > 0 && b.spans[0].text === '🖼 ';
+  }
+
+  private previewImageSpans(b: RichBlock): RichSpan[] {
+    return b.spans.slice(1);
+  }
 
   // 块模型的缓存。键是 rawBlocks 的**数组引用**：同一条消息的块数组在一次发布
   // 内是稳定的，所以 build 重跑不会重复解析——原来这个文件自己的注释就写着
@@ -59,8 +73,12 @@ export struct RichMessageView {
   private blockCache: RichBlock[] = [];
 
   @Monitor('rawBlocks') private onRawBlocksChanged(): void { this.spoilersRevealed = false; }
+  @Monitor('forceRevealSpoilers') private onForceRevealChanged(): void {
+    if (!this.forceRevealSpoilers) { this.spoilersRevealed = false; }
+  }
 
   private blocks(): RichBlock[] {
+    if (this.previewBlocks !== undefined) { return this.previewBlocks; }
     if (this.blockSource === this.rawBlocks) {
       return this.blockCache;
     }
@@ -113,14 +131,14 @@ export struct RichMessageView {
       ForEach(spans, (s: RichSpan) => {
         // 公式排好了就贴图（ImageSpan 能嵌在 Text 里，行内公式要的正是这个）；
         // 还没排好、或者公式本身有语法错，退回等宽显示 LaTeX 原文——比空着强。
-        if (!(s.spoiler === true && !this.spoilersRevealed) && s.math && this.mathImageOf(s.text, size) !== undefined) {
+        if (!this.isSpoilerHidden(s) && s.math && this.mathImageOf(s.text, size) !== undefined) {
           ImageSpan(this.mathImageOf(s.text, size)!.pixel)
             .width(this.mathImageOf(s.text, size)!.width / MATH_SUPERSAMPLE)
             .height(this.mathImageOf(s.text, size)!.height / MATH_SUPERSAMPLE)
             .verticalAlign(ImageSpanAlignment.CENTER)
             .objectFit(ImageFit.Contain);
         } else {
-        Span(s.spoiler === true && !this.spoilersRevealed ? str('mb_spoiler') : s.text)
+        Span(this.isSpoilerHidden(s) ? str('mb_spoiler') : s.text)
           .fontSize(s.code ? size - 1 : size)
           .fontWeight(s.bold ? FontWeight.Bold : weight)
           .fontStyle(s.italic ? FontStyle.Italic : FontStyle.Normal)
@@ -131,7 +149,7 @@ export struct RichMessageView {
                 : TextDecorationType.None)
           })
           .fontFamily(s.code ? 'monospace' : undefined)
-          .onClick(s.spoiler === true && !this.spoilersRevealed
+          .onClick(this.isSpoilerHidden(s)
             ? (): void => { this.spoilersRevealed = true; }
             : s.url !== '' ? (): void => { this.onOpenUrl(s.url); } : undefined);
         }
@@ -187,7 +205,7 @@ export struct RichMessageView {
     Column() {
     Text() {
       ForEach(cell.spans, (s: RichSpan) => {
-        Span(s.spoiler === true && !this.spoilersRevealed ? str('mb_spoiler') : s.text)
+        Span(this.isSpoilerHidden(s) ? str('mb_spoiler') : s.text)
           .fontSize(s.code ? CELL_SIZE - 1 : CELL_SIZE)
           .fontWeight(cell.header || s.bold ? FontWeight.Bold : FontWeight.Normal)
           .fontStyle(s.italic ? FontStyle.Italic : FontStyle.Normal)
@@ -198,7 +216,7 @@ export struct RichMessageView {
                 : TextDecorationType.None)
           })
           .fontFamily(s.code ? 'monospace' : undefined)
-          .onClick(s.spoiler === true && !this.spoilersRevealed
+          .onClick(this.isSpoilerHidden(s)
             ? (): void => { this.spoilersRevealed = true; }
             : s.url !== '' ? (): void => { this.onOpenUrl(s.url); } : undefined);
       }, (s: RichSpan, i: number) => `tc_${i}_${s.text.length}_${s.url}`);
@@ -383,6 +401,26 @@ export struct RichMessageView {
       }
       .alignItems(VerticalAlign.Top)
       .constraintSize({ maxWidth: this.maxWidth });
+    } else if (this.isPreviewImagePlaceholder(b)) {
+      Row({ space: 10 }) {
+        Row() {
+          SymbolGlyph($r('sys.symbol.picture')).fontSize(20).fontColor([COLOR_PRIMARY]);
+        }
+        .width(38).height(38).borderRadius(10)
+        .backgroundColor($r('app.color.code_surface'))
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center);
+        Column({ space: 2 }) {
+          this.spanText(this.previewImageSpans(b), BODY_SIZE - 1, FontWeight.Medium, COLOR_BUBBLE_TEXT);
+          Text($r('app.string.md_editor_image_preview_hint'))
+            .fontSize(11).fontColor(COLOR_TEXT_SECONDARY)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+        }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+      }
+      .width('100%').constraintSize({ maxWidth: this.maxWidth }).padding(10).borderRadius(10)
+      .backgroundColor($r('app.color.code_surface'))
+      .border({ width: 0.5, color: TABLE_BORDER })
+      .alignItems(VerticalAlign.Center);
     } else {
       this.spanText(b.spans, BODY_SIZE, FontWeight.Normal, COLOR_BUBBLE_TEXT);
     }

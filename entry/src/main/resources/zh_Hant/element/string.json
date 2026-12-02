@@ -13471,6 +13471,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "輕點展開，選擇「%1$s」"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "重新排序"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "全部靜音"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "只看未讀"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "顯示全部"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "目前沒有未讀對話"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "將「%1$s」中的對話設為靜音？"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "目前的 %1$d 個對話會長期靜音，在其他資料夾也會生效。之後加入的對話會保留原通知設定。"
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "此資料夾會隱藏已靜音的對話。"
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "目前沒有需要靜音的對話"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "無法載入完整的對話清單，請重試"
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "已將 %1$d 個對話設為靜音"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "已靜音 %1$d 個，%2$d 個未完成"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "重試未完成的對話"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/富文字"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "富文字"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "預覽"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "一般訊息"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "長文"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "粗體"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "斜體"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "底線"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "刪除線"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "防劇透"
+    },
+    {
+      "name": "md_format_code",
+      "value": "行內程式碼"
+    },
+    {
+      "name": "md_format_link",
+      "value": "連結"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "清除格式"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "連結網址"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "套用"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "無法轉換目前內容"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "請先選取文字"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "無法套用此格式，請檢查選取範圍及連結"
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "原始碼 %1$d 字元"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "寫訊息"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "寫長文"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "草稿"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "傳送至 · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "引用"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "程式碼區塊"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "標題"
+    },
+    {
+      "name": "md_format_list",
+      "value": "清單"
+    },
+    {
+      "name": "md_format_task",
+      "value": "待辦"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "重做"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "編號清單"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "分隔線"
+    },
+    {
+      "name": "md_format_table",
+      "value": "表格"
+    },
+    {
+      "name": "md_table_col",
+      "value": "欄"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "連結網址無效，請輸入完整網址或網域"
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "原始碼 %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram 語法 · 斜體 __文字__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram 語法 · 保留 %1$d 項富文本樣式"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "長文 · 斜體 *文字* · 支援標題/表格/圖片"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "長文草稿與一般訊息分開儲存，原訊息內容未遺失"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "長文草稿已暫存，可隨時切回繼續編輯"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "點擊劇透內容可展開預覽"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "已展開劇透 · 點擊重新隱藏"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "傳送時自動下載並附帶圖片"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "全部標記已讀"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "將「%1$s」中的對話全部標記已讀？"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "將目前的 %1$d 個未讀對話標記為已讀，在其他資料夾也會同步生效。"
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "這個資料夾會隱藏已讀的對話。"
+    },
+    {
+      "name": "folder_read_already",
+      "value": "目前沒有未讀對話"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "未能取得完整的資料夾名單，請重試"
+    },
+    {
+      "name": "folder_read_done",
+      "value": "已將 %1$d 個對話標記為已讀"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "已標記 %1$d 個，%2$d 個未完成"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "重試未完成的對話"
     }
   ]
 }

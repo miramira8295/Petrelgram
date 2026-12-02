@@ -21,7 +21,7 @@ import { listKeyOf, chatListOf } from './ListKey';
 import { formatPreview, previewThumbOf } from '../util/formatPreview';
 import { parseTdDraftMessage } from '../util/draftCache';
 import { hasPendingDraftClear } from '../util/pendingDraftClear';
-import { seedCloudDraft, syncCloudDraft } from './DraftStore';
+import { activeDraftScope, seedCloudDraft, syncCloudDraft } from './DraftStore';
 import { str } from '../util/strings';
 import { logE, logI, logW } from '../util/log';
 import { photoHasAnimation } from '../util/photoAnimation';
@@ -97,6 +97,7 @@ interface LateRowSync {
 }
 
 export class ChatStore {
+  private readonly draftScope: string = activeDraftScope();
   private client: TdClient;
   private users: UserStore;
   // 位置索引与排序（第二层第一步：从 store 里剥出来的纯结构，见 chatListOrder）。
@@ -317,7 +318,7 @@ export class ChatStore {
     const draft = chat['draft_message'] as TdObject | undefined;
     if (draft !== undefined && !hasPendingDraftClear(this.client, id, 'chat')) {
       const parsed = parseTdDraftMessage(draft);
-      seedCloudDraft(id, parsed.text, parsed.date);
+      seedCloudDraft(id, parsed.text, parsed.date, parsed.entities, this.draftScope);
     }
   }
 
@@ -327,7 +328,7 @@ export class ChatStore {
       return;
     }
     const parsed = parseTdDraftMessage(update['draft_message'] as TdObject | undefined);
-    syncCloudDraft(chatId, parsed.text, parsed.date);
+    syncCloudDraft(chatId, parsed.text, parsed.date, parsed.entities, this.draftScope);
   }
 
   // my_id：Saved Messages 判定与"自己"过滤都要它。
@@ -792,6 +793,10 @@ export class ChatStore {
 
   async loadMore(listKey: string = MAIN): Promise<boolean> {
     return await this.load(listKey);
+  }
+
+  flushChatListSnapshot(): Promise<boolean> {
+    return this.client.flushChatListSnapshot();
   }
 
   // 把一个列表一次性翻到底。

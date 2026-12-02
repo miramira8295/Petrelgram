@@ -12,6 +12,7 @@ import { animationDurationFor, scrollActiveNow } from '../../util/scrollEffects'
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../../util/theme';
 import { str } from '../../util/strings';
 import { progressForOr, subscribeProgress } from '../../util/mediaProgressChannel';
+import { subscribeThumbPath, thumbPathFor } from '../../util/mediaThumbChannel';
 import { AlbumGroup } from '../../util/collapseAlbums';
 import { MessageBubbleActions, MessageBubbleRenderData } from './ReusableMessageBubble';
 import { stickerFramesCached } from '../../services/stickerFrameIndex';
@@ -49,14 +50,15 @@ export struct StickerMessageBubble {
   private contentPath: string = '';
 
   private syncContentIdentity(): void {
+    const resolvedStickerPath: string = this.resolvedStickerPath();
     if (this.contentRowId !== this.msg.rowId || this.contentType !== this.msg.contentType ||
       this.contentFileId !== this.msg.stickerFileId || this.contentFormat !== this.msg.stickerFormat ||
-      this.contentPath !== this.msg.stickerPath) {
+      this.contentPath !== resolvedStickerPath) {
       this.contentRowId = this.msg.rowId;
       this.contentType = this.msg.contentType;
       this.contentFileId = this.msg.stickerFileId;
       this.contentFormat = this.msg.stickerFormat;
-      this.contentPath = this.msg.stickerPath;
+      this.contentPath = resolvedStickerPath;
       if (this.stickerPlaybackFailed) { this.stickerPlaybackFailed = false; }
     }
   }
@@ -69,33 +71,107 @@ export struct StickerMessageBubble {
   private attachedRowId: number = 0;
   private attachedPhotoFileId: number = 0;
   @Local private livePhotoProgress: number = 0;
+  @Local private livePhotoPath: string = '';
   private unsubPhotoProgress: (() => void) | null = null;
+  private unsubPhotoPath: (() => void) | null = null;
   private attachedStickerFileId: number = 0;
   @Local private liveStickerProgress: number = 0;
+  @Local private liveStickerPath: string = '';
   private unsubStickerProgress: (() => void) | null = null;
+  private unsubStickerPath: (() => void) | null = null;
 
   private attachMessageChannels(message: MessageEntry): void {
-    this.syncContentIdentity();
     this.detachMessageChannels();
-    this.seedProgress(message);
+    this.seedLiveMedia(message);
+    // 身份必须在种子落位后再同步，确保 resolvedStickerPath 与 attachedStickerFileId 对齐。
+    this.attachedRowId = message.rowId;
+    this.attachedPhotoFileId = message.photoFileId;
+    this.attachedStickerFileId = message.stickerFileId;
+    this.syncContentIdentity();
     const generation = this.channelGeneration;
     if (message.photoFileId !== 0) {
       this.unsubPhotoProgress = subscribeProgress(message.photoFileId,
         (percent: number): void => { if (generation === this.channelGeneration) { this.livePhotoProgress = percent; } });
+      // MessageStore 对 photoFileId 完成只发旁路 mediaThumbChannel、不再 notifySoon()；
+      // 静态 WebP 贴纸与动图贴纸缩略图都走 photoFileId，必须订阅该通道才能实时出图。
+      this.unsubPhotoPath = subscribeThumbPath(message.photoFileId,
+        (path: string): void => {
+          if (generation === this.channelGeneration && path !== '' && this.livePhotoPath !== path) {
+            this.livePhotoPath = path;
+          }
+        });
+      const seededPhoto: string = thumbPathFor(message.photoFileId);
+      if (seededPhoto !== '' && this.livePhotoPath !== seededPhoto) {
+        this.livePhotoPath = seededPhoto;
+      }
     }
     if (message.stickerFileId !== 0) {
       this.unsubStickerProgress = subscribeProgress(message.stickerFileId,
         (percent: number): void => { if (generation === this.channelGeneration) { this.liveStickerProgress = percent; } });
+      // TGS 源文件下载完成时 MessageStore 也会同步发布到 mediaThumbChannel，订阅后即便
+      // notifySoon 处于滚动/首屏合并窗也能零等待开播。
+      if (message.stickerFormat === 'tgs') {
+        this.unsubStickerPath = subscribeThumbPath(message.stickerFileId,
+          (path: string): void => {
+            if (generation === this.channelGeneration && path !== '' && this.liveStickerPath !== path) {
+              this.liveStickerPath = path;
+              this.syncContentIdentity();
+            }
+          });
+        const seededSticker: string = thumbPathFor(message.stickerFileId);
+        if (seededSticker !== '' && this.liveStickerPath !== seededSticker) {
+          this.liveStickerPath = seededSticker;
+        }
+      }
     }
-    // 原地替换媒体可能只换 fileId；保留精确的通道身份，普通正文/状态更新不重挂。
-    this.attachedRowId = message.rowId;
-    this.attachedPhotoFileId = message.photoFileId;
-    this.attachedStickerFileId = message.stickerFileId;
   }
 
-  private seedProgress(message: MessageEntry): void {
+  private seedLiveMedia(message: MessageEntry): void {
     this.livePhotoProgress = progressForOr(message.photoFileId, message.photoProgress);
     this.liveStickerProgress = progressForOr(message.stickerFileId, message.stickerProgress);
+    this.livePhotoPath = message.photoPath !== ''
+      ? message.photoPath
+      : (message.photoFileId !== 0 ? thumbPathFor(message.photoFileId) : '');
+    this.liveStickerPath = message.stickerPath !== ''
+      ? message.stickerPath
+      : (message.stickerFormat === 'tgs' && message.stickerFileId !== 0 ? thumbPathFor(message.stickerFileId) : '');
+  }
+
+  private resolvedPhotoPath(): string {
+    if (this.msg.photoPath !== '') {
+      return this.msg.photoPath;
+    }
+    if (this.attachedPhotoFileId === this.msg.photoFileId && this.livePhotoPath !== '') {
+      return this.livePhotoPath;
+    }
+    return this.msg.photoFileId !== 0 ? thumbPathFor(this.msg.photoFileId) : '';
+  }
+
+  private resolvedStickerPath(): string {
+    if (this.msg.stickerPath !== '') {
+      return this.msg.stickerPath;
+    }
+    if (this.attachedStickerFileId === this.msg.stickerFileId && this.liveStickerPath !== '') {
+      return this.liveStickerPath;
+    }
+    return this.msg.stickerFormat === 'tgs' && this.msg.stickerFileId !== 0
+      ? thumbPathFor(this.msg.stickerFileId) : '';
+  }
+
+  private stickerSourceReady(): boolean {
+    return this.resolvedStickerPath() !== '' ||
+      (this.msg.stickerFormat === 'webm' && this.webmFramesCached());
+  }
+
+  private needsStickerSourceBadge(): boolean {
+    if (this.msg.stickerFileId === 0 || this.stickerSourceReady()) {
+      return false;
+    }
+    // 动效关闭/省电态且静态缩略图已到位时展示缩略图即终态，不再挂动图源加载圈。
+    if (this.stickerAnimationSuspended() && this.resolvedPhotoPath() !== '') {
+      return false;
+    }
+    return true;
   }
 
   private detachMessageChannels(): void {
@@ -104,22 +180,34 @@ export struct StickerMessageBubble {
       this.unsubPhotoProgress();
       this.unsubPhotoProgress = null;
     }
+    if (this.unsubPhotoPath !== null) {
+      this.unsubPhotoPath();
+      this.unsubPhotoPath = null;
+    }
     if (this.unsubStickerProgress !== null) {
       this.unsubStickerProgress();
       this.unsubStickerProgress = null;
     }
+    if (this.unsubStickerPath !== null) {
+      this.unsubStickerPath();
+      this.unsubStickerPath = null;
+    }
     this.attachedRowId = 0;
+    this.attachedPhotoFileId = 0;
+    this.attachedStickerFileId = 0;
+    this.livePhotoPath = '';
+    this.liveStickerPath = '';
   }
 
   @Monitor('msg')
   onMsgPropChanged(): void {
-    this.syncContentIdentity();
     if (this.attachedRowId !== this.msg.rowId ||
       this.attachedPhotoFileId !== this.msg.photoFileId ||
       this.attachedStickerFileId !== this.msg.stickerFileId) {
       this.attachMessageChannels(this.msg);
     } else {
-      this.seedProgress(this.msg);
+      this.seedLiveMedia(this.msg);
+      this.syncContentIdentity();
     }
   }
 
@@ -132,11 +220,11 @@ export struct StickerMessageBubble {
     return !this.context.gestureClaimed && (!this.contentOnly || this.onClaim());
   }
   private playbackFailure(): () => void {
-    const rowId = this.msg.rowId, fileId = this.msg.stickerFileId, path = this.msg.stickerPath;
+    const rowId = this.msg.rowId, fileId = this.msg.stickerFileId, path = this.resolvedStickerPath();
     const generation = this.channelGeneration;
     return (): void => {
       if (generation === this.channelGeneration && rowId === this.msg.rowId &&
-        fileId === this.msg.stickerFileId && path === this.msg.stickerPath) { this.stickerPlaybackFailed = true; }
+        fileId === this.msg.stickerFileId && path === this.resolvedStickerPath()) { this.stickerPlaybackFailed = true; }
     };
   }
 
@@ -261,23 +349,23 @@ export struct StickerMessageBubble {
         : this.msg.text);
     } else if (this.msg.contentType === 'sticker') {
       Stack() {
-        if (this.stickerAnimationSuspended() && this.msg.photoPath === '') {
+        if (this.stickerAnimationSuspended() && this.resolvedPhotoPath() === '') {
           this.stickerPausedFallback();
-        } else if (this.stickerPlaybackFailed && this.msg.photoPath !== '') {
-          CachedImage({ spec: this.stickerImageSpec(this.msg.photoPath) });
-        } else if (this.stickerAnimationSuspended() && this.msg.photoPath !== '') {
-          CachedImage({ spec: this.stickerImageSpec(this.msg.photoPath) });
+        } else if (this.stickerPlaybackFailed && this.resolvedPhotoPath() !== '') {
+          CachedImage({ spec: this.stickerImageSpec(this.resolvedPhotoPath()) });
+        } else if (this.stickerAnimationSuspended() && this.resolvedPhotoPath() !== '') {
+          CachedImage({ spec: this.stickerImageSpec(this.resolvedPhotoPath()) });
         } else if (!this.stickerPlaybackFailed &&
-          this.msg.stickerFormat === 'tgs' && this.msg.stickerPath !== '') {
-          TgsStickerView({ tgsPath: this.msg.stickerPath, thumbPath: this.msg.photoPath,
+          this.msg.stickerFormat === 'tgs' && this.resolvedStickerPath() !== '') {
+          TgsStickerView({ tgsPath: this.resolvedStickerPath(), thumbPath: this.resolvedPhotoPath(),
             boxWidth: this.stickerW(), boxHeight: this.stickerH(),
             powerCategory: this.msg.isEmojiSticker ? 'emojiChat' : 'sticker',
             chatTimeline: true,
             onFailed: this.playbackFailure() })
             .hitTestBehavior(HitTestMode.None);
         } else if (!this.stickerPlaybackFailed &&
-          this.msg.stickerFormat === 'webm' && (this.msg.stickerPath !== '' || this.webmFramesCached())) {
-          SmartLoopVideo({ videoPath: this.msg.stickerPath, thumbPath: this.msg.photoPath,
+          this.msg.stickerFormat === 'webm' && (this.resolvedStickerPath() !== '' || this.webmFramesCached())) {
+          SmartLoopVideo({ videoPath: this.resolvedStickerPath(), thumbPath: this.resolvedPhotoPath(),
             stickerUid: this.msg.stickerUniqueId,
             boxWidth: this.stickerW(), boxHeight: this.stickerH(),
             powerCategory: this.msg.isEmojiSticker ? 'emojiChat' : 'sticker',
@@ -287,11 +375,14 @@ export struct StickerMessageBubble {
             scrollGated: true,
             onPlaybackFailed: this.playbackFailure() })
             .hitTestBehavior(HitTestMode.None);
-        } else if (this.msg.photoPath !== '') {
-          CachedImage({ spec: this.stickerImageSpec(this.msg.photoPath) })
-            .transition(TransitionEffect.OPACITY.animation({
-              duration: this.effectDuration(180), curve: Curve.EaseOut
-            }));
+        } else if (this.resolvedPhotoPath() !== '') {
+          CachedImage({ spec: this.stickerImageSpec(this.resolvedPhotoPath()) })
+            .transition(TransitionEffect.asymmetric(
+              TransitionEffect.OPACITY.animation({
+                duration: this.effectDuration(180), curve: Curve.EaseOut
+              }),
+              TransitionEffect.IDENTITY
+            ));
         } else if (this.msg.photoFileId === 0 && this.msg.stickerFileId === 0) {
           this.stickerUnavailable();
         } else {
@@ -300,7 +391,7 @@ export struct StickerMessageBubble {
             .backgroundColor('#10000000').borderRadius(18);
         }
 
-        if (this.msg.stickerPath === '' && this.msg.stickerFileId !== 0) {
+        if (this.needsStickerSourceBadge()) {
           Column() {
             this.stickerStatusBadge({ failed: this.msg.stickerFailed,
               percent: this.liveStickerProgress > 0 ? this.liveStickerProgress : this.livePhotoProgress });
@@ -309,7 +400,7 @@ export struct StickerMessageBubble {
           .padding({ right: 7, top: 7 })
           .justifyContent(FlexAlign.Start)
           .alignItems(HorizontalAlign.End);
-        } else if (this.msg.photoPath === '' && this.msg.photoFileId !== 0) {
+        } else if (this.resolvedPhotoPath() === '' && this.msg.photoFileId !== 0 && !this.stickerSourceReady()) {
           Column() {
             this.stickerStatusBadge({ failed: this.msg.photoFailed, percent: this.livePhotoProgress });
           }

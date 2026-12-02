@@ -516,11 +516,12 @@ export class DownloadCenterStore {
 
   // 每一路「已加载到哪儿、还有没有下一页」，算「已完成」的水位线用。
   private windows(): DcSourceWindow[] {
+    const loaded: number = Math.min(this.cachedLoaded, this.records.length);
     return [
       { hasMore: this.managerDoneMore, loadedCount: this.managerDone.length, oldestLoadedMtime: oldestMtime(this.managerDone) },
       {
-        hasMore: this.cachedLoaded < this.records.length, loadedCount: this.cachedLoaded,
-        oldestLoadedMtime: this.cachedLoaded > 0 ? this.records[this.cachedLoaded - 1].addedAt : 0
+        hasMore: loaded < this.records.length, loadedCount: loaded,
+        oldestLoadedMtime: this.records[loaded - 1]?.addedAt ?? 0
       }
     ];
   }
@@ -798,8 +799,7 @@ export class DownloadCenterStore {
         next.push(this.cachedItem(r, prev.get(r.fileId)));
         fresh.push(r.fileId);
       }
-      this.cached = next;
-      this.cachedLoaded = end;
+      this.setCachedRows(next);
       this.notifyNow();
       await this.refreshFiles(fresh);
     } catch (e) {
@@ -807,14 +807,19 @@ export class DownloadCenterStore {
     }
   }
 
+  // Background transfers can already have rows beyond the current page. Only the
+  // contiguous prefix of registered file IDs with loaded rows is safe to skip.
+  private setCachedRows(rows: DownloadCenterItem[]): void {
+    this.cached = rows;
+    const loadedIds: Set<number> = new Set<number>(rows.map((row: DownloadCenterItem): number => row.fileId));
+    const firstMissing: number = this.records.findIndex((r: CacheRecord): boolean => !loadedIds.has(r.fileId));
+    this.cachedLoaded = firstMissing < 0 ? this.records.length : firstMissing;
+  }
+
   refreshCacheRecord(record: CacheRecord): void {
     if (this.disposed) { return; }
     const id: number = record.fileId;
-    const oldIndex: number = this.records.findIndex((r: CacheRecord): boolean => r.fileId === id);
     this.records = cachedMediaRecords();
-    if (oldIndex < 0 || oldIndex >= this.cachedLoaded) {
-      this.cachedLoaded = Math.min(this.records.length, this.cachedLoaded + 1);
-    }
     const retained: Set<number> = new Set<number>(this.records.map((r: CacheRecord): number => r.fileId));
     for (const item of this.cached) {
       if (!retained.has(item.fileId) && this.findManager(item.fileId) === undefined) {
@@ -826,8 +831,8 @@ export class DownloadCenterStore {
     }
     if (record.background) { this.backgroundIds.add(id); }
     const previous: DownloadCenterItem | undefined = this.cached.find((m: DownloadCenterItem): boolean => m.fileId === id);
-    this.cached = [this.cachedItem(record, previous), ...this.cached.filter((m: DownloadCenterItem): boolean =>
-      m.fileId !== id && retained.has(m.fileId))];
+    this.setCachedRows([this.cachedItem(record, previous), ...this.cached.filter((m: DownloadCenterItem): boolean =>
+      m.fileId !== id && retained.has(m.fileId))]);
     this.notifyNow();
     this.refreshFiles([id]);
     this.scheduleCacheStatsRefresh();
@@ -1076,7 +1081,8 @@ export class DownloadCenterStore {
     this.clearSpeed(fileId);
     this.managerActive = this.managerActive.filter((m: DownloadCenterItem): boolean => m.fileId !== fileId);
     this.managerDone = this.managerDone.filter((m: DownloadCenterItem): boolean => m.fileId !== fileId);
-    this.cached = this.cached.filter((m: DownloadCenterItem): boolean => m.fileId !== fileId);
+    this.records = this.records.filter((r: CacheRecord): boolean => r.fileId !== fileId);
+    this.setCachedRows(this.cached.filter((m: DownloadCenterItem): boolean => m.fileId !== fileId));
     this.notifyNow();
   }
 

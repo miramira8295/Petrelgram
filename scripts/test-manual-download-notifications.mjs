@@ -41,6 +41,7 @@ const program = transpile([
   moduleCode('util/downloadCenterModel', ['progressPercent', 'DC_SOURCE_MANAGER', 'DC_STATE_COMPLETE', 'DC_STATE_PAUSED', 'DC_STATE_QUEUED', 'DC_STATE_PARTIAL', 'kindOfTdContentType', 'refineKindByName', 'copyDownloadCenterItem', 'DC_STATE_DOWNLOADING']),
   moduleCode('util/downloadCenterWant', ['DOWNLOAD_CENTER_WANT_KEY', 'stashDownloadCenterWant']),
   moduleCode('util/deferredRemoval', ['DeferredRemoval']),
+  moduleCode('util/recentValues', ['RecentValues']),
   moduleCode('util/mediaProgressChannel', ['progressForOr', 'publishProgress', 'progressFor']),
   moduleCode('util/downloadPriority', ['mediaDownloadPriority', 'MEDIA_USER_PRIORITY']),
   moduleCode('store/DownloadApi', ['setDownloadPaused', 'setAllDownloadsPaused', 'removeDownload', 'downloadFileName', 'parseDownloadEntry']),
@@ -181,9 +182,9 @@ function createFixture({ beforePublish = null, interceptRequest = null } = {}) {
     openDownloadedFile: m => opened.push(m.id), pendingGallerySaveId: 0, processAutomaticGallerySave: noop
   });
   const page = Object.assign(new context.ChatPage(), {
-    mediaSave: media, remoteDelete: { flush: noop }, inputSwitch: { cancel: noop },
+    cancelImeFollow: noop, mediaSave: media, remoteDelete: { flush: noop }, inputSwitch: { cancel: noop },
     dropReceiver: { cancel: noop }, timeline: { captureHiddenAnchor: noop }, captureScrollResume: noop,
-    appIsForeground: false, exitViewerLandscape: noop
+    appIsForeground: false, exitViewerLandscape: noop, cancelImeFollow: noop
   });
   async function tick(ms = 0) {
     const end = time + ms;

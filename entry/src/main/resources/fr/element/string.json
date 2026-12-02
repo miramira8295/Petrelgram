@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Touchez pour développer, puis choisissez « %1$s »"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Réorganiser"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Tout mettre en sourdine"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Non lus uniquement"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Tout afficher"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Aucune discussion non lue"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Mettre les discussions de « %1$s » en sourdine ?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Les discussions concernées (%1$d) seront mises en sourdine sans limite de durée dans tous les dossiers. Celles ajoutées ensuite conserveront leurs réglages."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Ce dossier masque les discussions en sourdine."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Aucune discussion à mettre en sourdine"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Impossible de charger la liste complète. Réessayez."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Discussions mises en sourdine · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "En sourdine · %1$d   En attente · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Réessayer pour les discussions restantes"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Texte enrichi"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Texte enrichi"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Aperçu"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Message"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Publication longue"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Gras"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Italique"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Souligné"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Barré"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Spoiler"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Code en ligne"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Lien"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Effacer la mise en forme"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Adresse du lien"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Appliquer"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Impossible de convertir ce texte"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Sélectionnez d’abord du texte"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Vérifiez la sélection et le lien pour appliquer ce format."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d caractères dans la source"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Nouveau message"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Nouvelle publication"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Brouillon"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "À · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Citation"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Bloc de code"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Titre"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Liste"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Liste de tâches"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Rétablir"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Liste numérotée"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Séparateur"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Tableau"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Col."
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "URL de lien invalide. Saisissez une URL complète ou un domaine."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Source %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __italique__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · %1$d style(s) conservé(s)"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Article · *italique* · tableaux et images"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Les brouillons d'article sont enregistrés séparément ; votre message est conservé"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Brouillon d'article enregistré — revenez-y à tout moment"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Appuyez sur un spoiler pour l'afficher"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Spoilers affichés · Appuyez pour masquer"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "L'image sera téléchargée et jointe lors de l'envoi"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Tout marquer comme lu"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Marquer les discussions dans « %1$s » comme lues ?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Ces discussions non lues (%1$d) seront marquées comme lues dans tous les dossiers."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Ce dossier masque les discussions lues."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Aucune discussion non lue"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Impossible de charger la liste complète des discussions. Réessayez."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Marquées comme lues · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Marquées comme lues · %1$d   Inachevées · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Réessayer les discussions inachevées"
     }
   ]
 }

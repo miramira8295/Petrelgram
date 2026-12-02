@@ -11,8 +11,14 @@ load(root+'util/interactionDelta.ets',['interactionChanged']);
 const user=id=>({'@type':'messageSenderUser',user_id:id});
 const chat=id=>({'@type':'messageSenderChat',chat_id:id});
 const raw=(senders,count=senders.length,extra={})=>({type:{'@type':'reactionTypeEmoji',emoji:'👍'},total_count:count,recent_sender_ids:senders,...extra});
-const parse=(list,are_tags=false)=>ctx.reactionsFromInteraction({reactions:{reactions:list,are_tags}});
+const parse=(list,are_tags=false,capability)=>ctx.reactionsFromInteraction({reactions:{reactions:list,are_tags,...capability}});
 const r=parse([raw([user(2),user(1)])])[0];
+const capabilityStates=[{}, {can_get_added_reactions:false}, {can_get_added_reactions:true}];
+const distinct=capabilityStates.map(capability=>parse([raw([user(1)])],false,capability));
+assert.deepEqual(distinct.map(items=>items[0].canGetAddedReactions),[undefined,false,true]);
+for(const [i,before] of distinct.entries())for(const [j,after] of distinct.entries()){
+ assert.equal(ctx.interactionChanged(0,[],before,0,[],after),i!==j);
+}
 assert.equal(r.recentSenderKey,'u1,u2');assert.equal(r.recentSenders.length,2);
 assert.equal(parse([raw([user(2),user(2),chat(-3)])])[0].recentSenderKey,'c-3,u2');
 assert.equal(parse([raw([user(0),user(NaN),{'@type':'bad'}])])[0].recentSenderKey,'');
@@ -55,13 +61,14 @@ for(const filename of ['MessageBubbleShell','BubbleContentLayout']){
  compat.data.isChannel=false;compat.msg={reactions:[r,{...r,count:3}]};assert.equal(compat.reactionAvatars(r),0);
  compat.data.isGroup=false;assert.equal(compat.reactionAvatars(r),2);
 }
-const custom=parse([raw([user(1)],1,{type:{'@type':'reactionTypeCustomEmoji',custom_emoji_id:'9007199254740999'}})])[0];
+const custom=parse([raw([user(1)],1,{type:{'@type':'reactionTypeCustomEmoji',custom_emoji_id:'9007199254740999'}})],false,{can_get_added_reactions:false})[0];
 assert.equal(custom.customEmojiId,'9007199254740999');assert.equal(custom.recentSenderKey,'u1');
 const storeSource=fs.readFileSync(root+'store/MessageStore.ets','utf8'),methodStart=storeSource.indexOf('  private updatedReactionCustomEmojiPaths(');
 const hydrateMethod=storeSource.slice(methodStart,storeSource.indexOf('\n  }',methodStart)+4);
 vm.runInContext(ts.transpileModule('class HydrationOwner {'+hydrateMethod+'} globalThis.HydrationOwner=HydrationOwner;',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
 const store=new ctx.HydrationOwner();store.inlineCustomEmojiPathById=new Map([[custom.customEmojiId,'emoji.webp']]);
 const hydrated=store.updatedReactionCustomEmojiPaths({reactions:[custom]})[0];
+assert.equal(hydrated.canGetAddedReactions,false);
 assert.equal(hydrated.customEmojiPath,'emoji.webp');assert.equal(hydrated.recentSenders,custom.recentSenders);assert.equal(hydrated.recentSenderKey,'u1');
 assert.equal(store.updatedReactionCustomEmojiPaths({reactions:[hydrated]}),null);
 console.log('PASS: bounded TDLib identity parsing, canonical ordering, same-count swaps, privacy/tag/paid rules, private/group policy, avatar geometry, 1000 warm hits and retained body.');

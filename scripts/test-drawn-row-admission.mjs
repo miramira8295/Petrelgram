@@ -49,6 +49,7 @@ load(root+'util/drawnRowInput.ets',['sameDrawnRowData','sameDrawnAlbumInput','sa
 loadObserved(root+'pages/chat/DrawnPreparedAlbum.ets',['DrawnPreparedAlbum','DrawnAlbumPublication']);
 let owner={};ctx.getTdClient=()=>owner;ctx.translationStatusFor=()=>null;ctx.viewCountLabelFor=()=>'';
 ctx.senderRoleFor=()=>'';ctx.senderRoleKey=(c,s)=>`${c}:${s}`;
+ctx.senderStatusKindFor=()=>'';
 ctx.textMeasureEnvironment={epoch:1};ctx.chatEnv={drawnAlbumStaging:true,langEpoch:1,appearanceEpoch:1,bubbleRadius:12,msgTextSize:16};
 ctx.a11yRuntimeState={active:false};ctx.logW=m=>{throw Error(m);};
 const hostQueue=new ctx.DrawnRowAdmissionQueue(()=>now,e=>{throw e;});

@@ -187,6 +187,10 @@
     {
       "name": "reaction_out_text",
       "value": "#FF4B8C37"
+    },
+    {
+      "name": "editor_error",
+      "value": "#B3261E"
     }
   ]
 }

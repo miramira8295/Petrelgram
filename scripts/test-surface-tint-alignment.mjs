@@ -22,6 +22,7 @@ function run(source,name){
  vm.runInContext(result.outputText,context,{filename:name});
 }
 run(read('util/materialTuning'),'materialTuning');
+run(read('util/systemMaterialSetting').split('@ObservedV2')[0],'system material settings');
 const theme=read('util/theme'),themeAst=ts.createSourceFile('theme.ets',theme,ts.ScriptTarget.Latest,true);
 run(themeAst.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(themeAst)==='KEY_APP_DARK')).getText(themeAst),'theme dark key');
 const appearance=read('util/appearance'),appearanceAst=ts.createSourceFile('appearance.ets',appearance,ts.ScriptTarget.Latest,true);

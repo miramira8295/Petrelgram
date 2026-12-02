@@ -135,7 +135,8 @@ export class CachedImageSession {
       this.heldKey, spec.sourceKey ?? '')) {
       this.releaseHeld();
     }
-    if (this.sameAsHeld(spec.path, width, height, opaque) && this.held !== null) {
+    if (this.heldKey === (spec.sourceKey ?? '') &&
+      this.sameAsHeld(spec.path, width, height, opaque) && this.held !== null) {
       this.publish(this.held.pixelMap, true, this.held.width, this.held.height);
       return;
     }

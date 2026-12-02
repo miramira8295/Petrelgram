@@ -1,0 +1,16 @@
+diff --git a/td/telegram/td_json_client.cpp b/td/telegram/td_json_client.cpp
+--- a/td/telegram/td_json_client.cpp
++++ b/td/telegram/td_json_client.cpp
+@@ -10,6 +10,12 @@
+ #include "td/telegram/ClientJson.h"
+ 
+ #include "td/utils/Slice.h"
++#include "petrelgram_storage_revision.h"
++
++namespace {
++// Keep the exact storage patch revisions in the final stripped HAP.
++__attribute__((used, retain)) const char storage_revision[] = PETRELGRAM_STORAGE_REVISION;
++}  // namespace
+ 
+ void *td_json_client_create() {
+   return new td::ClientJson();

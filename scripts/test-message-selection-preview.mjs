@@ -8,7 +8,7 @@ let now = 0, preflight = 0, canceledPreflights = 0, touchDrags = 0, allow = true
 const nop = () => {};
 const ctx = vm.createContext({
   Date: { now: () => now }, TouchType: { Down: 0, Move: 1, Up: 2, Cancel: 3 },
-  SourceType: { TouchScreen: 0 }, firstFinger: fingers => fingers[0],
+  SourceType: { TouchScreen: 0 },
   messageGesturePolicy: scheme => ({ longPressSelects: scheme === 'tapFirst', longPressOpensMenu: scheme === 'classic' }),
   preflightMessageDrag: () => { preflight++; return () => { canceledPreflights++; }; }, startMessageTouchDrag: () => { touchDrags++; return allow; },
   messageDragType: () => 'general.plain-text', tableScrollTouched: () => false,
@@ -17,6 +17,7 @@ const ctx = vm.createContext({
 function evaluate(source) {
   return vm.runInContext(ts.transpileModule(source, {compilerOptions: {target: ts.ScriptTarget.ES2022}}).outputText, ctx);
 }
+evaluate(fs.readFileSync(root + 'util/firstFinger.ets', 'utf8').replace(/\bexport /g, ''));
 function methods(name, names) {
   const source = fs.readFileSync(root + 'pages/chat/' + name + '.ets', 'utf8').replace(/\bstruct /g, 'class ');
   const ast = ts.createSourceFile(name + '.ts', source, ts.ScriptTarget.Latest, true);
@@ -41,6 +42,8 @@ function methods(name, names) {
       bind('bodyHold', '.onAction(', source.indexOf('.onAction(', source.indexOf('LongPressGesture({ fingers: 1, repeat: false, duration: MESSAGE_HOLD_MENU_MS }')));
       bind('outerHold', '.onAction(', outer);
       bind('outerTouch', '.onTouch(', source.indexOf('.onTouch(', outer));
+      const avatar = source.indexOf('LongPressGesture().onAction((event: GestureEvent)');
+      bind('avatarHold', '.onAction(', source.indexOf('.onAction(', avatar));
     }
   }
   return evaluate('(class {\n' + selected.join('\n') + '\n})');
@@ -149,6 +152,18 @@ for (const name of ['MessageBubbleShell','DrawnContentRow','LightweightPlainText
     assert.equal(s.previewIds.length, 0);
   }
   if (name !== 'DrawnMessageRow') {
+    for (const fingerList of [new Array(1), [null], []]) {
+      const s = selection(), r = row(s);
+      r.host.outerHold({fingerList, target: {area: {width: 60}}});
+      assert.deepEqual(s.chosen, [3], name + ' missing coordinate preserves whitespace hold');
+      r.host.outerTouch({type: 0, touches: fingerList, changedTouches: []});
+      const positions = [];
+      Object.assign(r.host.msg, {senderIsUser: true, senderId: 2, senderName: 'sender'});
+      r.host.actions.onAvatarLongPress = (_id, _name, y) => positions.push(y);
+      r.host.avatarHold({fingerList});
+      r.host.avatarHold({fingerList: [{globalY: 71}]});
+      assert.deepEqual(positions, [undefined, 71], name + ' avatar uses coordinates only when available');
+    }
     const s = selection(), r = row(s);
     r.touch(0, 0); r.hold(); r.touch(2, 500);
     assert.deepEqual(s.chosen, [3]);

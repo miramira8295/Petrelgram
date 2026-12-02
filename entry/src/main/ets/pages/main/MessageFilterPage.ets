@@ -1,6 +1,7 @@
 import { showToast } from '../../util/toast';
 import {
-  FilterMatchField, FilterMatchMode, MessageFilterRule, validateFilterPattern
+  FilterMatchField, FilterMatchMode, MessageFilterRule, RuleUpdateStatus,
+  normalizeUsernamePattern, validateFilterPattern
 } from '../../util/messageFilter';
 import { getMessageFilterStore, MESSAGE_FILTER_EPOCH } from '../../store/MessageFilterStore';
 import { getChatStore } from '../../tdkit/Globals';
@@ -54,11 +55,38 @@ export struct MessageFilterPage {
   @State private inheritedGlobalRules: MessageFilterRule[] = [];
   @State private customChats: number[] = [];
 
-  @State private addSheetOpen: boolean = false;
+  @State private ruleSheetOpen: boolean = false;
+  @State private editingRuleId: string = '';
+  @State private editingRuleChatId: number = 0;
+  @State private editingOriginalPattern: string = '';
+  @State private editingOriginalUserId: number = 0;
   @State private draftField: FilterMatchField = 'keyword';
   @State private draftMode: FilterMatchMode = 'contains';
   @State private draftPattern: string = '';
+  @State private draftNote: string = '';
   @State private draftError: string = '';
+
+  @Styles
+  rowNormalStyle() {
+    .backgroundColor(Color.Transparent)
+  }
+
+  @Styles
+  rowPressedStyle() {
+    .backgroundColor($r('app.color.surface_alt'))
+  }
+
+  @Styles
+  iconNormalStyle() {
+    .backgroundColor(Color.Transparent)
+    .opacity(1)
+  }
+
+  @Styles
+  iconPressedStyle() {
+    .backgroundColor($r('app.color.surface_alt'))
+    .opacity(0.72)
+  }
 
   aboutToAppear(): void {
     this.reload();
@@ -144,15 +172,61 @@ export struct MessageFilterPage {
   }
 
   private openAddSheet(): void {
+    this.editingRuleId = '';
+    this.editingRuleChatId = this.scopeChatId;
+    this.editingOriginalPattern = '';
+    this.editingOriginalUserId = 0;
     this.draftField = 'keyword';
     this.draftMode = 'contains';
     this.draftPattern = '';
+    this.draftNote = '';
     this.draftError = '';
-    this.addSheetOpen = true;
+    this.ruleSheetOpen = true;
   }
 
-  private submitNewRule(): void {
+  private openEditSheet(rule: MessageFilterRule): void {
+    this.editingRuleId = rule.id;
+    this.editingRuleChatId = rule.chatId;
+    this.editingOriginalPattern = rule.pattern;
+    this.editingOriginalUserId = rule.userId ?? 0;
+    this.draftField = rule.field;
+    this.draftMode = rule.field === 'user' ? 'contains' : rule.mode;
+    this.draftPattern = rule.pattern;
+    this.draftNote = rule.note ?? '';
+    this.draftError = '';
+    this.ruleSheetOpen = true;
+  }
+
+  private willKeepBoundUserId(): boolean {
+    return this.editingRuleId !== '' && this.editingOriginalUserId > 0 && this.draftField === 'user' &&
+      normalizeUsernamePattern(this.draftPattern) === this.editingOriginalPattern.toLowerCase();
+  }
+
+  private submitRule(): void {
     const effectiveMode: FilterMatchMode = this.draftField === 'user' ? 'exact' : this.draftMode;
+    if (this.editingRuleId !== '') {
+      const status: RuleUpdateStatus = getMessageFilterStore().updateRule(
+        this.editingRuleId, this.draftField, effectiveMode, this.draftPattern, this.draftNote);
+      if (status === 'ok') {
+        this.ruleSheetOpen = false;
+        this.reload();
+        showToast(str('mf_rule_updated'), 1500);
+        return;
+      }
+      if (status === 'duplicate') {
+        this.draftError = str('mf_err_duplicate_rule');
+        return;
+      }
+      if (status === 'not_found') {
+        this.ruleSheetOpen = false;
+        this.reload();
+        return;
+      }
+      this.draftError = effectiveMode === 'regex' && this.draftPattern.trim() !== ''
+        ? str('mf_err_invalid_regex')
+        : str('mf_err_empty_pattern');
+      return;
+    }
     if (!validateFilterPattern(this.draftField, effectiveMode, this.draftPattern)) {
       this.draftError = effectiveMode === 'regex' && this.draftPattern.trim() !== ''
         ? str('mf_err_invalid_regex')
@@ -160,9 +234,9 @@ export struct MessageFilterPage {
       return;
     }
     const added: boolean = getMessageFilterStore().addRule(
-      this.scopeChatId, this.draftField, effectiveMode, this.draftPattern);
+      this.scopeChatId, this.draftField, effectiveMode, this.draftPattern, 0, this.draftNote);
     if (added) {
-      this.addSheetOpen = false;
+      this.ruleSheetOpen = false;
       this.reload();
       showToast(str('mf_rule_added'), 1500);
     }
@@ -210,11 +284,27 @@ export struct MessageFilterPage {
   }
 
   @Builder
-  private addRuleSheet() {
+  private ruleEditorSheet() {
     Column({ space: 14 }) {
-      Text(str('mf_add_rule'))
-        .fontSize(18).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
-        .width('100%');
+      Row({ space: 8 }) {
+        Text(this.editingRuleId !== '' ? str('mf_edit_rule') : str('mf_add_rule'))
+          .fontSize(18).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
+        if (this.editingRuleId !== '' && this.scopeChatId !== 0 && this.editingRuleChatId === 0) {
+          Text($r('app.string.mf_global_badge'))
+            .fontSize(11).fontColor(this.accent())
+            .backgroundColor($r('app.color.surface_alt'))
+            .borderRadius(10)
+            .padding({ left: 8, right: 8, top: 3, bottom: 3 });
+        }
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center);
+
+      if (this.editingRuleId !== '' && this.scopeChatId !== 0 && this.editingRuleChatId === 0) {
+        Text(str('mf_edit_global_hint'))
+          .fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+          .width('100%');
+      }
 
       Row({ space: 8 }) {
         this.fieldChip('keyword', $r('app.string.mf_field_keyword'));
@@ -249,7 +339,31 @@ export struct MessageFilterPage {
             this.draftError = '';
           }
         })
-        .onSubmit((): void => { this.submitNewRule(); });
+        .onSubmit((): void => { this.submitRule(); });
+
+      if (this.editingRuleId !== '' && this.editingOriginalUserId > 0 && this.draftField === 'user') {
+        Text(this.willKeepBoundUserId()
+          ? str('mf_bound_user_id_hint', String(this.editingOriginalUserId))
+          : str('mf_bound_user_id_unbind_hint', String(this.editingOriginalUserId)))
+          .fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+          .width('100%');
+      }
+
+      TextInput({
+        text: this.draftNote,
+        placeholder: str('mf_placeholder_note')
+      })
+        .height(44)
+        .fontSize(15)
+        .fontColor(COLOR_TEXT_PRIMARY)
+        .placeholderColor(COLOR_TEXT_SECONDARY)
+        .backgroundColor($r('app.color.surface_alt'))
+        .borderRadius(12)
+        .padding({ left: 14, right: 14 })
+        .onChange((val: string): void => {
+          this.draftNote = val;
+        })
+        .onSubmit((): void => { this.submitRule(); });
 
       if (this.draftError !== '') {
         Text(this.draftError)
@@ -257,12 +371,12 @@ export struct MessageFilterPage {
           .width('100%');
       }
 
-      Button(str('mf_add_confirm'))
+      Button(this.editingRuleId !== '' ? str('mf_save_confirm') : str('mf_add_confirm'))
         .width('100%').height(46)
         .fontSize(16).fontWeight(FontWeight.Medium).fontColor(Color.White)
         .backgroundColor(this.accent())
         .borderRadius(23)
-        .onClick((): void => { this.submitNewRule(); });
+        .onClick((): void => { this.submitRule(); });
     }
     .width('100%')
     .padding({ left: 20, right: 20, top: 16, bottom: this.bottomSafe + 24 });
@@ -270,7 +384,7 @@ export struct MessageFilterPage {
 
   @Builder
   private ruleRow(rule: MessageFilterRule) {
-    Row({ space: 10 }) {
+    Row({ space: 6 }) {
       Column({ space: 3 }) {
         Text(this.rulePrimaryText(rule))
           .fontSize(16).fontColor(rule.enabled ? COLOR_TEXT_PRIMARY : COLOR_TEXT_SECONDARY)
@@ -280,7 +394,16 @@ export struct MessageFilterPage {
           .fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
           .width('100%');
-      }.layoutWeight(1);
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start)
+      .padding({ left: 6, right: 6, top: 8, bottom: 8 })
+      .borderRadius(8)
+      .stateStyles({
+        normal: this.rowNormalStyle,
+        pressed: this.rowPressedStyle
+      })
+      .onClick((): void => { this.openEditSheet(rule); });
 
       if (this.scopeChatId !== 0) {
         Text(str('mf_promote_global'))
@@ -288,7 +411,7 @@ export struct MessageFilterPage {
           .fontColor(this.accent())
           .backgroundColor($r('app.color.surface_alt'))
           .borderRadius(12)
-          .padding({ left: 9, right: 9, top: 5, bottom: 5 })
+          .padding({ left: 8, right: 8, top: 5, bottom: 5 })
           .onClick((): void => {
             if (getMessageFilterStore().promoteRuleToGlobal(rule.id)) {
               this.reload();
@@ -303,14 +426,29 @@ export struct MessageFilterPage {
           getMessageFilterStore().toggleRule(rule.id, on);
         });
 
-      SymbolGlyph($r('sys.symbol.trash'))
-        .fontSize(20).fontColor([COLOR_TEXT_SECONDARY])
+      SymbolGlyph($r('sys.symbol.pencil_line'))
+        .fontSize(19).fontColor([COLOR_TEXT_SECONDARY])
         .padding(6)
+        .borderRadius(16)
+        .stateStyles({
+          normal: this.iconNormalStyle,
+          pressed: this.iconPressedStyle
+        })
+        .onClick((): void => { this.openEditSheet(rule); });
+
+      SymbolGlyph($r('sys.symbol.trash'))
+        .fontSize(19).fontColor([COLOR_TEXT_SECONDARY])
+        .padding(6)
+        .borderRadius(16)
+        .stateStyles({
+          normal: this.iconNormalStyle,
+          pressed: this.iconPressedStyle
+        })
         .onClick((): void => {
           getMessageFilterStore().removeRule(rule.id);
         });
     }
-    .width('100%').padding({ left: 16, right: 12, top: 10, bottom: 10 })
+    .width('100%').padding({ left: 10, right: 8, top: 2, bottom: 2 })
     .alignItems(VerticalAlign.Center);
   }
 
@@ -390,10 +528,11 @@ export struct MessageFilterPage {
                   Divider().color($r('app.color.divider')).strokeWidth(0.7).margin({ left: 16 });
                 }
                 this.ruleRow(rule);
-              }, (rule: MessageFilterRule): string => `${rule.id}_${rule.enabled}_${this.langEpoch}`);
+              }, (rule: MessageFilterRule): string =>
+                `${rule.id}_${rule.enabled}_${rule.field}_${rule.mode}_${rule.pattern}_${rule.userId ?? 0}_${rule.note ?? ''}_${this.langEpoch}`);
             }
           }
-          .width('100%').backgroundColor(CARD_BG).borderRadius(CARD_RADIUS).padding({ bottom: 4 });
+          .width('100%').backgroundColor(CARD_BG).borderRadius(CARD_RADIUS).clip(true).padding({ bottom: 4 });
 
           // 单会话视图下展示继承自全局的生效规则，避免外层显示有规则、进来却看到空列表
           if (this.scopeChatId !== 0 && !this.globalDisabledHere && this.inheritedGlobalRules.length > 0) {
@@ -416,7 +555,7 @@ export struct MessageFilterPage {
                 if (idx > 0) {
                   Divider().color($r('app.color.divider')).strokeWidth(0.7).margin({ left: 16 });
                 }
-                Row({ space: 10 }) {
+                Row({ space: 8 }) {
                   Column({ space: 3 }) {
                     Text(this.rulePrimaryText(rule))
                       .fontSize(16).fontColor(COLOR_TEXT_PRIMARY)
@@ -432,12 +571,20 @@ export struct MessageFilterPage {
                     .backgroundColor($r('app.color.surface_alt'))
                     .borderRadius(10)
                     .padding({ left: 8, right: 8, top: 3, bottom: 3 });
+                  SymbolGlyph($r('sys.symbol.pencil_line'))
+                    .fontSize(17).fontColor([COLOR_TEXT_SECONDARY]);
                 }
-                .width('100%').padding({ left: 16, right: 16, top: 10, bottom: 10 })
-                .alignItems(VerticalAlign.Center);
-              }, (rule: MessageFilterRule): string => `g_${rule.id}_${this.langEpoch}`);
+                .width('100%').padding({ left: 16, right: 14, top: 10, bottom: 10 })
+                .alignItems(VerticalAlign.Center)
+                .stateStyles({
+                  normal: this.rowNormalStyle,
+                  pressed: this.rowPressedStyle
+                })
+                .onClick((): void => { this.openEditSheet(rule); });
+              }, (rule: MessageFilterRule): string =>
+                `g_${rule.id}_${rule.field}_${rule.mode}_${rule.pattern}_${rule.userId ?? 0}_${rule.note ?? ''}_${this.langEpoch}`);
             }
-            .width('100%').backgroundColor(CARD_BG).borderRadius(CARD_RADIUS).padding({ bottom: 4 });
+            .width('100%').backgroundColor(CARD_BG).borderRadius(CARD_RADIUS).clip(true).padding({ bottom: 4 });
           }
 
           // 全局视图下展示有独立配置的群组/频道列表
@@ -498,11 +645,11 @@ export struct MessageFilterPage {
         this.blurViewH,
         edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop),
         edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
-      .bindSheet($$this.addSheetOpen, this.addRuleSheet(), {
+      .bindSheet($$this.ruleSheetOpen, this.ruleEditorSheet(), {
         height: SheetSize.FIT_CONTENT,
         dragBar: true,
         backgroundColor: CARD_BG,
-        onDisappear: (): void => { this.addSheetOpen = false; }
+        onDisappear: (): void => { this.ruleSheetOpen = false; }
       });
     }
   }

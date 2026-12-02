@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Zum Aufklappen tippen, dann „%1$s“ wählen"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Neu sortieren"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Alle stummschalten"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Nur ungelesene"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Alle anzeigen"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Keine ungelesenen Chats"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Chats in „%1$s“ stummschalten?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Die betroffenen Chats (%1$d) werden in allen Ordnern dauerhaft stummgeschaltet. Später hinzugefügte Chats behalten ihre Einstellungen."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Dieser Ordner blendet stummgeschaltete Chats aus."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Keine Chats zum Stummschalten"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Die vollständige Chatliste konnte nicht geladen werden. Versuche es erneut."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Stummgeschaltete Chats · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Stummgeschaltet · %1$d   Ausstehend · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Ausstehende erneut versuchen"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Rich Text"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Rich Text"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Vorschau"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Nachricht"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Langer Beitrag"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Fett"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Kursiv"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Unterstrichen"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Durchgestrichen"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Spoiler"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Inline-Code"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Link"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Formatierung entfernen"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Link-Adresse"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Anwenden"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Dieser Text konnte nicht konvertiert werden"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Zuerst Text auswählen"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Format konnte nicht angewandt werden. Auswahl und Link prüfen."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d Zeichen im Quelltext"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Nachricht schreiben"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Beitrag schreiben"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Entwurf"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "An · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Zitat"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Codeblock"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Überschrift"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Liste"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Aufgabenliste"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Wiederholen"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Nummerierte Liste"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Trennlinie"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Tabelle"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Spalte"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "Ungültige Link-URL. Gib eine vollständige URL oder Domain ein."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Quelltext %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram-MD · __kursiv__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram-MD · %1$d Stil(e) erhalten"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Beitrag · *kursiv* · Tabellen & Bilder"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Beitragsentwürfe werden getrennt gespeichert; dein Nachrichtenentwurf bleibt erhalten"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Beitragsentwurf gespeichert – du kannst jederzeit zurückwechseln"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Auf Spoiler tippen zum Aufdecken"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Spoiler sichtbar · Tippen zum Verbergen"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "Bild wird beim Senden automatisch geladen und angehängt"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Alle als gelesen markieren"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Chats in „%1$s“ als gelesen markieren?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Diese ungelesenen Chats (%1$d) werden in allen Ordnern als gelesen markiert."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Dieser Ordner blendet gelesene Chats aus."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Keine ungelesenen Chats"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Die vollständige Chatliste konnte nicht geladen werden. Bitte erneut versuchen."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Als gelesen markiert · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Als gelesen markiert · %1$d   Offen · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Offene Chats erneut versuchen"
     }
   ]
 }

@@ -9,10 +9,10 @@ function load(file,names=[]){const s=fs.readFileSync(root+file,'utf8').replace(/
 load('store/ChatEntry.ets',['cloneEntry']);load('store/chatEntryFactory.ets',['buildChatEntry']);load('store/chatMirror.ets',['ChatMirror']);load('store/ChatPreviewSenders.ets',['ChatPreviewSenders']);
 const source=fs.readFileSync(root+'store/ChatStore.ets','utf8'),ast=ts.createSourceFile('store.ts',source,ts.ScriptTarget.Latest,true);
 const cls=ast.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='ChatStore');
-const names=['normalizePeer','compareWorkerEntries','onChatActionUser'];
+const names=['normalizePeer','compareWorkerEntries','onChatActionUser','syncUserOnline'];
 vm.runInContext(compile('class Store {'+cls.members.filter(n=>names.includes(n.name?.getText(ast))).map(n=>n.getText(ast)).join('\n')+'}globalThis.Store=Store;'),ctx);
 const userNames=new Map(),ensured=new Set(),notifications=[];
-const store=new ctx.Store();Object.assign(store,{selfId:99,mirror:new ctx.ChatMirror(),previewSenders:new ctx.ChatPreviewSenders(),unreadSeen:new Map(),dirtyAvatarChatIds:new Set(),chatActions:new Map(),notify:id=>notifications.push(id),users:{knows:id=>userNames.has(id),ensure:id=>ensured.add(id),displayName:id=>userNames.get(id)??'',isDeleted:()=>false}});
+const store=new ctx.Store();Object.assign(store,{selfId:99,mirror:new ctx.ChatMirror(),previewSenders:new ctx.ChatPreviewSenders(),unreadSeen:new Map(),dirtyAvatarChatIds:new Set(),chatActions:new Map(),notify:id=>notifications.push(id),users:{isOnline:()=>false,knows:id=>userNames.has(id),ensure:id=>ensured.add(id),displayName:id=>userNames.get(id)??'',isDeleted:()=>false}});
 function entry(id,senderId,isUser=true,out=false,title='Group',kind='chatTypeBasicGroup',messageId=1){return ctx.buildChatEntry({chat:{id,title,type:{'@type':kind},last_message:messageId===0?null:{id:messageId,preview:'hello',is_outgoing:out,sender_id:{'@type':isUser?'messageSenderUser':'messageSenderChat',[isUser?'user_id':'chat_id']:senderId}}},selfId:99,previous:undefined,senderName:()=>''});}
 const a=entry(-10,7),b=entry(-11,8);assert.equal(a.lastSenderId,7);assert.equal(a.lastSenderIsUser,true);assert.equal(ctx.cloneEntry(a).lastSenderId,7);
 store.compareWorkerEntries([a,b]);assert.equal(ensured.has(7),true);notifications.length=0;

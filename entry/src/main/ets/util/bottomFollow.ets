@@ -52,23 +52,37 @@ export function bottomFollowShouldSchedule(
   return atBottom || followPending;
 }
 
+// Unified at-bottom capacity (~one 2-line text message bubble: 2 lines × ~21.5vp + 16vp bubble
+// padding + optional ~20vp group sender header / wrapped timestamp + row padding ≈ 85-90vp).
+// Within this distance from the usable List end, the timeline counts as already at the bottom
+// for at-bottom status, reply/composer push-up, keyboard/drawer push-up, and new-message follow.
+export const AT_BOTTOM_TOLERANCE_VP: number = 90;
+
+// Tight flush precision used only after a committed tail push/close to confirm the last bubble
+// settled cleanly against the composer without leaving an empty gap or buried pixels.
+export const AT_BOTTOM_FLUSH_VP: number = 2;
+
 // A measured old tail is authoritative even when isAtEnd is temporarily stale.
 // Missing geometry only accepts the existing exact-bottom state plus fresh indices.
 export interface NearBottomFollowGeometry {
   bottom: number;
   target: number;
+  wholeListFits: boolean;
   scrollerAtEnd: boolean;
   indexAtTail: boolean;
   atBottom: boolean;
 }
 
-export function nearBottomFollowGeometry(input: NearBottomFollowGeometry): boolean {
+export function nearBottomFollowGeometry(
+  input: NearBottomFollowGeometry,
+  toleranceVp: number = AT_BOTTOM_TOLERANCE_VP
+): boolean {
   if (!Number.isFinite(input.target) || input.target <= 0) { return false; }
   if (!Number.isFinite(input.bottom)) {
     return input.scrollerAtEnd && input.indexAtTail && input.atBottom;
   }
   const distance: number = input.bottom - input.target;
   // A short list can end well above the composer while already at its bottom.
-  if (distance < 0 && input.scrollerAtEnd && input.indexAtTail) { return true; }
-  return Math.abs(distance) <= 160;
+  if (distance < 0 && input.wholeListFits && input.scrollerAtEnd && input.indexAtTail) { return true; }
+  return Math.abs(distance) <= toleranceVp;
 }

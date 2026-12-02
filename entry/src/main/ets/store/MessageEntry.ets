@@ -238,6 +238,7 @@ export interface MessageEntry {
 }
 
 export interface ReactionInfo {
+  canGetAddedReactions?: boolean; // TDLib sets this per message; older snapshots may omit it.
   recentSenders?: ReactionSender[]; // Bounded server-provided identities, no per-row member lookup.
   recentSenderKey?: string;
   areTags?: boolean;
@@ -943,11 +944,12 @@ function reactions(message: TdObject): ReactionInfo[] {
 
 export function reactionsFromInteraction(ii: TdObject | undefined): ReactionInfo[] {
   const rx = ii !== undefined ? (ii['reactions'] as TdObject | undefined) : undefined;
-  const list = rx !== undefined ? (rx['reactions'] as TdObject[] | undefined) : undefined;
+  const list = rx?.['reactions'] as TdObject[] | undefined;
   if (list === undefined) {
     return [];
   }
   const out: ReactionInfo[] = [];
+  const canGetAddedReactions = rx?.['can_get_added_reactions'];
   for (const r of list) {
     const t = r['type'] as TdObject | undefined;
     const tt = t !== undefined ? ((t['@type'] as string | undefined) ?? '') : '';
@@ -970,6 +972,7 @@ export function reactionsFromInteraction(ii: TdObject | undefined): ReactionInfo
     }
     const recentSenders = parseReactionSenders(r['recent_sender_ids'] as TdObject[] | undefined);
     out.push({
+      canGetAddedReactions: typeof canGetAddedReactions === 'boolean' ? canGetAddedReactions : undefined,
       recentSenders, recentSenderKey: recentSenders.map((sender: ReactionSender): string => sender.key).join(','),
       areTags: rx?.['are_tags'] === true, isPaid: tt === 'reactionTypePaid',
       emoji,

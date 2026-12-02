@@ -15,6 +15,7 @@ function evaluate(source) {
     target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None
   } }).outputText, ctx);
 }
+evaluate(fs.readFileSync('entry/src/main/ets/util/firstFinger.ets', 'utf8').replace(/\bexport /g, ''));
 evaluate(fs.readFileSync('entry/src/main/ets/util/messageDragGesture.ets', 'utf8')
   .replace(/export /g, '') + '\nglobalThis.Gesture = MessageDragGesture;');
 const gesture = () => new ctx.Gesture();

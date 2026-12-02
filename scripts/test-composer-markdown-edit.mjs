@@ -13,6 +13,8 @@ const host={headerTitle:()=>'',store:()=>activeStore,findMsg:id=>current?.id===i
 const session=new ctx.Session();session.bind(host);session.startEdit(1);assert.equal(draft,'bold @Name');assert.equal(jobs.length,1);
 jobs.shift().resolve({'@type':'formattedText',text:'**bold** @Name',entities:[{...mention,offset:9}]});await Promise.resolve();assert.equal(draft,'**bold** @Name');
 let payload=session.editPayload(draft);assert.equal(payload.text,'bold @Name');assert.equal(payload.entities,current.textEntities);assert.equal(payload.parseMarkdown,false,'unchanged formatted edit retains exact original payload');
+assert.equal(session.editPayload(draft,true).text,'**bold** @Name','sheet selection uses offsets in the visible composer');
+assert.equal(session.editPayload(draft,true).entities[0].offset,9);
 session.draftChanged('prefix **bold** @Name');draft='prefix **bold** @Name';payload=session.editPayload(draft);assert.equal(payload.parseMarkdown,true);assert.equal(payload.entities[0].offset,16);
 session.cancelEdit();assert.equal(draft,'previous draft');assert.equal(session.editingId,0);
 // Native result cannot overwrite a user edit, another message, a new store,
@@ -29,4 +31,8 @@ for(const action of ['typed','switched','store','remote','cancel','dispose','sam
 }
 current={id:3,isOutgoing:true,contentType:'text',text:'**literal raw**',textEntities:[],editDate:0};draft='';session.reset();activeStore=store;session.startEdit(3);assert.equal(jobs.length,0);payload=session.editPayload(draft);assert.equal(payload.text,'**literal raw**');assert.equal(payload.parseMarkdown,false,'literal Markdown-looking no-op must not gain formatting');
 current={id:4,isOutgoing:true,contentType:'photo',text:'bold',textEntities:[bold],editDate:0};session.startEdit(4);jobs.shift().resolve({'@type':'formattedText',text:'**bold**',entities:[]});await Promise.resolve();assert.equal(session.editingKind,'caption');assert.equal(session.editPayload(draft).parseMarkdown,false);
+session.setPayload('bold',[bold],false);draft='bold';let rich=session.editPayload(draft);assert.equal(rich.text,'bold');
+assert.equal(rich.parseMarkdown,false);assert.equal(rich.entities.length,1);assert.equal(session.hasRichFormat,true);
+session.setPayload('bold',[],false);assert.equal(session.editPayload(draft).entities.length,0,'same-text format-only edit persists');assert.equal(session.hasRichFormat,true);
+session.reset();assert.equal(session.hasRichFormat,false);
 console.log('PASS: composer getMarkdownText roundtrip and remaining entity shifts, exact no-op/literal/caption edits, prior draft restore and async typed/switch/store/remote/cancel/dispose/same-id ownership guards.');

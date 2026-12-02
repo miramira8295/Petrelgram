@@ -2,6 +2,7 @@ import { TdObject, TdRequest, TdError, TdBridge } from './TdTypes';
 import { logE } from '../util/log';
 
 export const DEFAULT_TIMEOUT_MS: number = 15000;
+let chatSnapshotSequence: number = 0;
 
 // 回调比它「计划的触发时刻」晚了多少，才算这段时间进程根本没在跑。
 //
@@ -73,24 +74,32 @@ export class TdClient {
   }
 
   send(request: TdRequest, timeoutMs: number = DEFAULT_TIMEOUT_MS): Promise<TdObject> {
+    return this.sendInternal(request, timeoutMs);
+  }
+
+  flushChatListSnapshot(): Promise<boolean> {
+    if (this.bridge.flushChatListSnapshot === undefined) { return Promise.resolve(!this.disposed); }
+    return this.sendInternal(null, DEFAULT_TIMEOUT_MS).then((): boolean => true, (): boolean => false);
+  }
+
+  private sendInternal(request: TdRequest | null, timeoutMs: number): Promise<TdObject> {
     if (this.disposed) {
       return Promise.reject(new TdError(-1, 'TDLib session disposed'));
     }
-    this.extraSeq += 1;
-    const extra = `req_${this.extraSeq}`;
-    // TD requests are flat at the top level; nested values are never modified.
-    // A shallow copy protects the caller's object without the former
-    // stringify -> parse -> mutate -> stringify round-trip on the UI thread.
-    const requestObj: TdObject = {};
-    for (const key of Object.keys(request)) {
-      requestObj[key] = request[key];
-    }
-    requestObj['@extra'] = extra;
+    const extra = request === null ? `chat_snapshot_${++chatSnapshotSequence}` : `req_${++this.extraSeq}`;
     return new Promise<TdObject>((resolve, reject) => {
       const window: number = Math.max(0, timeoutMs);
       const deadlineMs: number = this.nowMs() + window;
       this.pending.set(extra, { resolve, reject, deadlineMs, timeoutMs: window });
       this.scheduleTimeoutTimer();
+      if (request === null) {
+        this.bridge.flushChatListSnapshot?.(extra);
+        return;
+      }
+      // A shallow copy protects the caller's object; nested values are never modified.
+      const requestObj: TdObject = {};
+      for (const key of Object.keys(request)) { requestObj[key] = request[key]; }
+      requestObj['@extra'] = extra;
       // 能自己序列化的桥（worker）拿到的是对象：stringify 在 worker 线程、
       // tdSend 之前发生，UI 线程只剩一次浅拷贝。直连桥没有这个能力，照旧在
       // 这里序列化——它背后的 testNapi.tdSend 只接受字符串。

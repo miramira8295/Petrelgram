@@ -21,6 +21,7 @@ import { a11yRuntimeState } from '../../util/a11yState';
 import { translationStatusFor } from '../../util/translationChannel';
 import { viewCountLabelFor } from '../../util/viewCountChannel';
 import { senderRoleFor, senderRoleKey } from '../../util/senderRoleChannel';
+import { senderStatusKindFor } from '../../util/senderStatusChannel';
 import { getTdClient } from '../../tdkit/Globals';
 import { logW } from '../../util/log';
 
@@ -88,9 +89,12 @@ export struct DrawnStagedAlbumRow {
     const textEnvironment = `${this.env.langEpoch}:${textMeasureEnvironment.epoch}`;
     const role = m.senderTag || (this.data.isGroup && !m.isOutgoing && this.group.showSenderName
       ? senderRoleFor(senderRoleKey(this.data.chatId, m.senderId)) : '');
+    const senderBadge: string = (this.env.emojiStatus !== false && this.data.isGroup && !m.isOutgoing &&
+      this.group.showSenderName && m.senderIsUser && m.senderId > 0)
+      ? senderStatusKindFor(m.senderId) : '';
     const style: DrawnBubbleStyle = { translationStatus: translationStatusFor(m.id),
       replaceTranslation: this.env.translateReplaceOriginal, radius: this.env.bubbleRadius, fontSize: this.env.msgTextSize,
-      environment: `${this.env.appearanceEpoch}:${textEnvironment}`, textEnvironment, role,
+      environment: `${this.env.appearanceEpoch}:${textEnvironment}`, textEnvironment, role, senderBadge,
       views: viewCountLabelFor(this.data.chatId, m.id) };
     if (this.owner !== getTdClient()) {
       this.layouts = null; this.prepared = null; this.preparedUi = null; this.hostUi = null; this.owner = getTdClient();

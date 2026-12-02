@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Chạm để mở rộng, rồi chọn “%1$s”"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Sắp xếp lại"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Tắt thông báo tất cả"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Chỉ hiện chưa đọc"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Hiện tất cả"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Không có cuộc trò chuyện chưa đọc"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Tắt thông báo các cuộc trò chuyện trong “%1$s”?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Các cuộc trò chuyện này (%1$d) sẽ tắt thông báo vô thời hạn trong mọi thư mục. Cuộc trò chuyện thêm sau vẫn giữ cài đặt thông báo riêng."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Thư mục này ẩn các cuộc trò chuyện đã tắt thông báo."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Không có cuộc trò chuyện nào cần tắt thông báo"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Không tải được toàn bộ danh sách cuộc trò chuyện. Hãy thử lại."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Đã tắt thông báo cho %1$d cuộc trò chuyện"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Đã tắt thông báo · %1$d   Chưa xong · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Thử lại với các cuộc trò chuyện còn lại"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Văn bản có định dạng"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Văn bản có định dạng"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Xem trước"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Tin nhắn"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Bài viết dài"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "In đậm"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "In nghiêng"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Gạch chân"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Gạch ngang"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Tiết lộ nội dung"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Mã nội dòng"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Liên kết"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Xóa định dạng"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Địa chỉ liên kết"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Áp dụng"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Không thể chuyển đổi văn bản này"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Hãy chọn văn bản trước"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Không thể áp dụng định dạng. Hãy kiểm tra vùng chọn và liên kết."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d ký tự nguồn"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Viết tin nhắn"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Viết bài"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Bản nháp"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "Đến · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Trích dẫn"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Khối mã"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Tiêu đề"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Danh sách"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Danh sách việc cần làm"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Làm lại"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Danh sách đánh số"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Đường phân cách"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Bảng"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Cột"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "Liên kết không hợp lệ. Hãy nhập URL đầy đủ hoặc tên miền."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Mã nguồn %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __in nghiêng__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · giữ %1$d định dạng"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Bài viết · *in nghiêng* · bảng & ảnh"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Bản nháp bài viết được lưu riêng; tin nhắn cũ vẫn còn nguyên"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Đã lưu tạm bản nháp bài viết — có thể quay lại bất cứ lúc nào"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Chạm vào nội dung ẩn để xem"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Đã mở nội dung ẩn · Chạm để ẩn lại"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "Ảnh sẽ tự động tải và đính kèm khi gửi"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Đánh dấu tất cả đã đọc"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Đánh dấu các cuộc trò chuyện trong “%1$s” là đã đọc?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Các cuộc trò chuyện chưa đọc này (%1$d) sẽ được đánh dấu đã đọc ở mọi thư mục."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Thư mục này ẩn các cuộc trò chuyện đã đọc."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Không có cuộc trò chuyện chưa đọc"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Không thể tải đầy đủ danh sách trò chuyện. Vui lòng thử lại."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Đã đánh dấu đã đọc · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Đã đánh dấu · %1$d   Chưa xong · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Thử lại các cuộc trò chuyện chưa xong"
     }
   ]
 }

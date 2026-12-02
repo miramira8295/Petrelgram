@@ -1,5 +1,6 @@
 import {
   CompiledChatFilter, FilterMatchField, FilterMatchMode, MessageFilterConfig, MessageFilterRule,
+  RuleUpdateResult, RuleUpdateStatus, applyRuleUpdate,
   compileFilterForChat, emptyMessageFilterConfig, normalizeUsernamePattern,
   parseMessageFilterConfig, serializeMessageFilterConfig
 } from '../util/messageFilter';
@@ -156,13 +157,14 @@ class MessageFilterStore {
     pattern: string, userId: number = 0, note: string = ''
   ): boolean {
     this.ensureLoaded();
+    const effectiveMode: FilterMatchMode = field === 'user' ? 'exact' : mode;
     const cleanedPattern: string = field === 'user' ? normalizeUsernamePattern(pattern) : pattern.trim();
     if (cleanedPattern === '' && !(field === 'user' && userId > 0)) {
       return false;
     }
     // 去重：同作用域、同字段、同匹配模式/目标不重复添加。
     for (const existing of this.config.rules) {
-      if (existing.chatId === chatId && existing.field === field && existing.mode === mode &&
+      if (existing.chatId === chatId && existing.field === field && existing.mode === effectiveMode &&
         existing.pattern.toLowerCase() === cleanedPattern.toLowerCase() &&
         (existing.userId ?? 0) === userId) {
         if (!existing.enabled) {
@@ -177,7 +179,7 @@ class MessageFilterStore {
       enabled: true,
       chatId,
       field,
-      mode: field === 'user' ? 'exact' : mode,
+      mode: effectiveMode,
       pattern: cleanedPattern
     };
     if (userId > 0) { rule.userId = userId; }
@@ -185,6 +187,20 @@ class MessageFilterStore {
     this.config.rules = [rule, ...this.config.rules];
     this.commit();
     return true;
+  }
+
+  updateRule(
+    id: string, field: FilterMatchField, mode: FilterMatchMode,
+    pattern: string, note?: string
+  ): RuleUpdateStatus {
+    this.ensureLoaded();
+    const result: RuleUpdateResult = applyRuleUpdate(this.config.rules, id, field, mode, pattern, note);
+    if (result.status !== 'ok') {
+      return result.status;
+    }
+    this.config.rules = result.rules;
+    this.commit();
+    return 'ok';
   }
 
   // 长按头像快捷拦截此人在本群的发言：同时记 userId 与当前 username，防止改名绕过。

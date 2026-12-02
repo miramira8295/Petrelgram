@@ -13,6 +13,8 @@ const ctx=vm.createContext({str,logE:()=>{},logW:()=>{},showToast:()=>{},setTime
  senderChannelKey:id=>String(id),invalidateSenderAnimation:()=>{},getTdClient:()=>client,
  TdError:class extends Error{constructor(code,message){super(message);this.code=code;}}});
 load(ctx,'util/deletedUser.ets',['isDeletedUser']);
+load(ctx,'util/emojiStatus.ets',['customEmojiIdOfStatus','emojiStatusExpirationOf']);
+load(ctx,'util/senderStatusChannel.ets',['publishSenderStatusMeta','senderStatusKindFor']);
 load(ctx,'store/UserStore.ets',['UserStore']);
 load(ctx,'store/ChatEntry.ets',['cloneEntry','computeInitials']);
 load(ctx,'store/chatEntryFactory.ets',['compareChatEntries']);
@@ -29,7 +31,7 @@ const client={onUpdate:(k,fn)=>{callbacks.set(k,fn);return()=>{};},send:request=
 const user=(deleted,id=7)=>({'@type':'user',id,first_name:'',last_name:'',type:{'@type':deleted?'userTypeDeleted':'userTypeRegular'},profile_photo:{small:{id:42},has_animation:true}});
 assert.equal(ctx.isDeletedUser(undefined),false);assert.equal(ctx.isDeletedUser(user(false)),false,'empty name is not deletion');
 const users=new ctx.UserStore(client);callbacks.get('updateUser')({user:user(true)});
-assert.equal(users.displayName(7),'deleted_account');assert.equal(users.isDeleted(7),true);assert.equal(users.photoFileId(7),0);assert.equal(users.hasAnimatedPhoto(7),false);
+assert.equal(users.displayName(7),'deleted_account');assert.equal(users.isDeleted(7),true);assert.equal(users.photoFileId(7),0);assert.equal(users.hasAnimatedPhoto(7),false);assert.equal(users.isPremium(7),false);assert.equal(ctx.senderStatusKindFor(7),'');
 // Exercise the actual ChatStore normalizer, with no constructor services.
 const source=fs.readFileSync(root+'store/ChatStore.ets','utf8'),ast=ts.createSourceFile('ChatStore.ts',source,ts.ScriptTarget.Latest,true);
 const cls=ast.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='ChatStore');

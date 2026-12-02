@@ -10,7 +10,7 @@ const source = ts.createSourceFile('store.ts', fs.readFileSync(built + 'store/Me
   ts.ScriptTarget.Latest, true);
 const cls = source.statements.find(node => ts.isClassDeclaration(node) && node.name?.text === 'MessageStore');
 const methods = [
-  'invalidatePendingHistoryJump', 'finishHistoryJumpAt', 'trimWindowTo', 'invalidateWindowPages', 'loadAround', 'jumpToLatest', 'loadHistory',
+  'invalidatePendingHistoryJump', 'finishHistoryJumpAt', 'clearMessageWindow', 'trimWindowTo', 'invalidateWindowPages', 'loadAround', 'jumpToLatest', 'loadHistory',
   'resumeOpenChat', 'onHistory', 'clearOlderPrefetch', 'syncTailFromChatLast', 'indexOf', 'upsertBatch',
   'historyRequest', 'deferOutgoingForLatest', 'flushDeferredOutgoing', 'publishOutgoing',
   'send', 'reconcileAfterUnknownSend', 'loadNewer', 'loadOlder', 'olderRequestLimit', 'olderPageHasEntry', 'applyOlderPage'
@@ -49,11 +49,12 @@ function fixture() {
     historyJumpSeq: 0, historyWindowSeq: 0, pendingAround: null, historyPageSize: 30, initialHistoryState: 'ready',
     messages: rows(1000), hasMoreOlder: true, hasMoreNewer: false, oldestId: 1000 * step, initialFillTries: 0,
     olderPrefetchResult: null, olderPrefetchAnchorId: 0, olderLoadState: 'idle', newerLoadState: 'end',
-    sendSimple: noop, readAllReactions: noop, deferredOutgoing: [], deferOutgoingUntilLatest: false,
+    sendSimple: noop, readAllReactions: noop, deferredOutgoing: [], deferOutgoingUntilLatest: false, retiredOutgoingIds: new Map(),
     upsert(entry) { this.upsertBatch([entry]); }, notifySoon: noop, ensureKeyboardHistoryProbe: noop,
     logWindowGap: noop, hydrateFromFileCache: entry => entry, rememberMessageUsers: noop,
     injectLastMessageAtTail: noop, resolveReplies: noop, resolveForwardTitles: noop, requestPhotos: noop,
     resolveSenderAvatars: noop, resolveCommentAvatars: noop, acknowledgeInitialJoinService: noop,
+    liveArrivals: new Set(), filterCache: new Map(),
     prefetchOlder: noop, notify: kind => publications.push(kind)
   });
   return {
@@ -152,7 +153,7 @@ for (const direction of ['older', 'newer']) {
   }
 }
 // Replacing a canceled tail jump with another tail jump transfers its staged outgoing row.
-// When a touch cancels it outright, the row and future sends become publishable again.
+// When a touch cancels the jump, future history pages own the outgoing row and the gap stays navigable.
 for (const replaceWithTail of [false, true]) {
   const f = fixture();
   f.store.hasMoreNewer = true;
@@ -166,10 +167,10 @@ for (const replaceWithTail of [false, true]) {
   assert.equal(f.store.deferOutgoingUntilLatest, replaceWithTail);
   assert.equal(f.store.deferredOutgoing.length, replaceWithTail ? 1 : 0);
   if (replaceWithTail) { await f.reply(1, rows(1030)); }
-  assert.equal(f.store.indexOf(sent.id) >= 0, true);
+  assert.equal(f.store.indexOf(sent.id) >= 0, replaceWithTail);
   assert.equal(f.store.deferOutgoingUntilLatest, false);
   await f.reply(0, rows(1000));
-  assert.equal(f.store.indexOf(sent.id) >= 0, true);
+  assert.equal(f.store.indexOf(sent.id) >= 0, replaceWithTail);
 }
 
 // A canceled first pin has no readable window. Only a page that still needs a first

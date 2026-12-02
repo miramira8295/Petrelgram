@@ -1,0 +1,1069 @@
+diff --git a/td/telegram/DialogDb.cpp b/td/telegram/DialogDb.cpp
+index e2446c064..5384b99a4 100644
+--- a/td/telegram/DialogDb.cpp
++++ b/td/telegram/DialogDb.cpp
+@@ -120,8 +120,9 @@ class DialogDbImpl final : public DialogDbSyncInterface {
+     TRY_RESULT_ASSIGN(add_dialog_stmt_, db_.get_statement("INSERT OR REPLACE INTO dialogs VALUES(?1, ?2, ?3, ?4)"));
+     TRY_RESULT_ASSIGN(add_notification_group_stmt_,
+                       db_.get_statement("INSERT OR REPLACE INTO notification_groups VALUES(?1, ?2, ?3)"));
+-    TRY_RESULT_ASSIGN(delete_notification_group_stmt_,
+-                      db_.get_statement("DELETE FROM notification_groups WHERE notification_group_id = ?1"));
++    TRY_RESULT_ASSIGN(
++        delete_notification_group_stmt_,
++        db_.get_statement("DELETE FROM notification_groups WHERE notification_group_id = ?1 AND dialog_id = ?2"));
+     TRY_RESULT_ASSIGN(get_dialog_stmt_, db_.get_statement("SELECT data FROM dialogs WHERE dialog_id = ?1"));
+     TRY_RESULT_ASSIGN(
+         get_dialogs_stmt_,
+@@ -133,7 +134,7 @@ class DialogDbImpl final : public DialogDbSyncInterface {
+         db_.get_statement("SELECT notification_group_id, dialog_id, last_notification_date FROM notification_groups "
+                           "WHERE last_notification_date < ?1 OR (last_notification_date = ?1 "
+                           "AND (dialog_id < ?2 OR (dialog_id = ?2 AND notification_group_id < ?3))) ORDER BY "
+-                          "last_notification_date DESC, dialog_id DESC LIMIT ?4"));
++                          "last_notification_date DESC, dialog_id DESC, notification_group_id DESC LIMIT ?4"));
+     //                          "WHERE (last_notification_date, dialog_id, notification_group_id) < (?1, ?2, ?3) ORDER BY "
+     //                          "last_notification_date DESC, dialog_id DESC, notification_group_id DESC LIMIT ?4"));
+     TRY_RESULT_ASSIGN(
+@@ -188,6 +189,7 @@ class DialogDbImpl final : public DialogDbSyncInterface {
+           delete_notification_group_stmt_.reset();
+         };
+         delete_notification_group_stmt_.bind_int32(1, to_add.group_id.get()).ensure();
++        delete_notification_group_stmt_.bind_int64(2, dialog_id.get()).ensure();
+         delete_notification_group_stmt_.step().ensure();
+       }
+     }
+diff --git a/td/telegram/MessagesManager.cpp b/td/telegram/MessagesManager.cpp
+index ceb9a9d2a..ab7472771 100644
+--- a/td/telegram/MessagesManager.cpp
++++ b/td/telegram/MessagesManager.cpp
+@@ -3886,6 +3886,21 @@ BufferSlice MessagesManager::get_dialog_database_value(const Dialog *d) {
+   return value_buffer;
+ }
+ 
++// Dialog state and the projected notification group can change while an actor event is queued.
++template <class Method, class... Args>
++static void send_message_group_action(DialogId dialog_id, bool from_mentions, Method method,
++                                      NotificationGroupId group_id, Args &&...args) {
++  auto actor = G()->notification_manager();
++  auto action = create_delayed_closure(method, group_id, std::forward<Args>(args)...);
++  send_event_later(
++      actor, Event::from_lambda([actor, dialog_id, from_mentions, group_id, action = std::move(action)]() mutable {
++        auto *manager = actor.get_actor_unsafe();
++        if (manager->can_apply_message_group_update(group_id, dialog_id, from_mentions)) {
++          action.run(manager);
++        }
++      }));
++}
++
+ void MessagesManager::save_dialog_to_database(DialogId dialog_id) {
+   CHECK(G()->use_message_database());
+   auto d = get_dialog(dialog_id);
+@@ -3917,18 +3932,20 @@ void MessagesManager::on_save_dialog_to_database(DialogId dialog_id, bool can_re
+     auto d = get_dialog(dialog_id);
+     CHECK(d != nullptr);
+     if (d->notification_info != nullptr) {
+-      try_reuse_notification_group(d->notification_info->message_notification_group_);
+-      try_reuse_notification_group(d->notification_info->mention_notification_group_);
++      try_reuse_notification_group(dialog_id, d->notification_info->message_notification_group_);
++      try_reuse_notification_group(dialog_id, d->notification_info->mention_notification_group_);
+     }
+   }
+ 
+   // TODO erase some events from binlog
+ }
+ 
+-void MessagesManager::try_reuse_notification_group(NotificationGroupInfo &group_info) {
++void MessagesManager::try_reuse_notification_group(DialogId dialog_id, NotificationGroupInfo &group_info) {
+   auto group_id = group_info.get_reused_group_id();
+-  if (group_id.is_valid()) {
+-    send_closure_later(G()->notification_manager(), &NotificationManager::try_reuse_notification_group_id, group_id);
++  auto owner = notification_group_id_to_dialog_id_.find(group_id);
++  if (group_id.is_valid() && owner != notification_group_id_to_dialog_id_.end() && owner->second == dialog_id) {
++    send_closure_later(G()->notification_manager(), &NotificationManager::try_reuse_notification_group_id, group_id,
++                       dialog_id);
+     notification_group_id_to_dialog_id_.erase(group_id);
+   }
+ }
+@@ -10048,10 +10065,10 @@ void MessagesManager::set_dialog_last_read_inbox_message_id(Dialog *d, MessageId
+                    << " pending new message notifications after reading history up to " << message_id;
+         total_count = 0;
+       }
+-      send_closure_later(G()->notification_manager(), &NotificationManager::remove_notification_group,
+-                         d->notification_info->message_notification_group_.get_group_id(), NotificationId(),
+-                         d->last_read_inbox_message_id, total_count, Slice(source) == Slice("read_dialog_inbox"),
+-                         Promise<Unit>());
++      send_message_group_action(d->dialog_id, false, &NotificationManager::remove_notification_group,
++                                d->notification_info->message_notification_group_.get_group_id(), NotificationId(),
++                                d->last_read_inbox_message_id, total_count, Slice(source) == Slice("read_dialog_inbox"),
++                                Promise<Unit>());
+     }
+ 
+     if (d->notification_info != nullptr && d->notification_info->mention_notification_group_.is_valid() &&
+@@ -11163,13 +11180,14 @@ void MessagesManager::on_update_secret_chat_state(SecretChatId secret_chat_id, S
+         remove_new_secret_chat_notification(d, true);
+       }
+       if (d->notification_info->message_notification_group_.is_valid() &&
++          !d->notification_info->mention_notification_group_.has_group_id(
++              d->notification_info->message_notification_group_.get_group_id()) &&
+           get_dialog_pending_notification_count(d, false) == 0 &&
+           !d->notification_info->message_notification_group_.get_last_notification_id().is_valid()) {
+         d->notification_info->message_notification_group_.try_reuse();
+         on_dialog_updated(d->dialog_id, "on_update_secret_chat_state");
+       }
+-      CHECK(!d->notification_info->mention_notification_group_
+-                 .is_valid());  // there can't be unread mentions in secret chats
++      // Leave any persisted mention slot intact for the ownership repair.
+     }
+   }
+ }
+@@ -12589,8 +12607,9 @@ void MessagesManager::set_dialog_pinned_message_notification(Dialog *d, MessageI
+       remove_message_notification_id(d, m, true, false, true);
+       on_message_changed(d, m, false, source);
+     } else {
+-      send_closure_later(G()->notification_manager(), &NotificationManager::remove_temporary_notification_by_object_id,
+-                         notification_info->mention_notification_group_.get_group_id(), old_message_id, false, source);
++      send_message_group_action(d->dialog_id, true, &NotificationManager::remove_temporary_notification_by_object_id,
++                                notification_info->mention_notification_group_.get_group_id(), old_message_id, false,
++                                source);
+     }
+   }
+   notification_info->pinned_message_notification_message_id_ = message_id;
+@@ -12663,7 +12682,11 @@ void MessagesManager::remove_dialog_mention_notifications(Dialog *d) {
+ 
+   auto notification_group_id = d->notification_info->mention_notification_group_.get_group_id();
+   CHECK(notification_group_id.is_valid());
+-  message_ids = td_->notification_manager_->get_notification_group_message_ids(notification_group_id);
++  if (td_->notification_manager_->can_apply_message_group_update(notification_group_id, d->dialog_id, true)) {
++    message_ids = td_->notification_manager_->get_notification_group_message_ids(notification_group_id);
++  } else {
++    message_ids.clear();
++  }
+   VLOG(notifications) << "Found active mention notifications in " << message_ids;
+   for (auto &message_id : message_ids) {
+     CHECK(!message_id.is_scheduled());
+@@ -12683,9 +12706,9 @@ void MessagesManager::remove_dialog_mention_notifications(Dialog *d) {
+     removed_notification_ids.push_back(notification_id);
+   }
+   for (size_t i = 0; i < removed_notification_ids.size(); i++) {
+-    send_closure_later(G()->notification_manager(), &NotificationManager::remove_notification, notification_group_id,
+-                       removed_notification_ids[i], false, i + 1 == removed_notification_ids.size(), Promise<Unit>(),
+-                       "remove_dialog_mention_notifications");
++    send_message_group_action(d->dialog_id, true, &NotificationManager::remove_notification, notification_group_id,
++                              removed_notification_ids[i], false, i + 1 == removed_notification_ids.size(),
++                              Promise<Unit>(), "remove_dialog_mention_notifications");
+   }
+ }
+ 
+@@ -13472,9 +13495,9 @@ void MessagesManager::remove_message_notification_id(Dialog *d, Message *m, bool
+ 
+   if (is_permanent) {
+     if (had_active_notification) {
+-      send_closure_later(G()->notification_manager(), &NotificationManager::remove_notification,
+-                         group_info.get_group_id(), notification_id, is_permanent, force_update, Promise<Unit>(),
+-                         "remove_message_notification_id");
++      send_message_group_action(d->dialog_id, from_mentions, &NotificationManager::remove_notification,
++                                group_info.get_group_id(), notification_id, is_permanent, force_update, Promise<Unit>(),
++                                "remove_message_notification_id");
+     }
+ 
+     // on_message_changed will be called by the caller
+@@ -13496,9 +13519,9 @@ void MessagesManager::remove_new_secret_chat_notification(Dialog *d, bool is_per
+                                        NotificationId(), "remove_new_secret_chat_notification");
+   if (is_permanent) {
+     CHECK(d->notification_info->message_notification_group_.is_valid());
+-    send_closure_later(G()->notification_manager(), &NotificationManager::remove_notification,
+-                       d->notification_info->message_notification_group_.get_group_id(), notification_id, true, true,
+-                       Promise<Unit>(), "remove_new_secret_chat_notification");
++    send_message_group_action(d->dialog_id, false, &NotificationManager::remove_notification,
++                              d->notification_info->message_notification_group_.get_group_id(), notification_id, true,
++                              true, Promise<Unit>(), "remove_new_secret_chat_notification");
+   }
+ }
+ 
+@@ -25849,34 +25872,76 @@ NotificationGroupInfo &MessagesManager::get_notification_group_info(Dialog *d, c
+   return get_notification_group_info(d, is_from_mention_notification_group(m));
+ }
+ 
+-NotificationGroupId MessagesManager::get_dialog_notification_group_id(DialogId dialog_id,
+-                                                                      NotificationGroupInfo &group_info) {
++bool MessagesManager::split_shared_notification_group(Dialog *d) {
++  auto &messages = d->notification_info->message_notification_group_;
++  auto &mentions = d->notification_info->mention_notification_group_;
++  if (!messages.is_valid() || messages.get_group_id() != mentions.get_group_id()) {
++    return true;
++  }
++  auto old_id = messages.get_group_id();
++  auto new_id = td_->notification_manager_->get_next_notification_group_id();
++  if (!new_id.is_valid()) {
++    return false;
++  }
++  // Cold restoration has historically interpreted a shared ID as mentions. Keep a group
++  // already shown as messages with its original ID, and preserve each slot's own watermarks.
++  bool keep_mentions =
++      !d->notification_info->new_secret_chat_notification_id_.is_valid() &&
++      td_->notification_manager_->can_use_notification_group(old_id, d->dialog_id, NotificationGroupType::Mentions);
++  auto &moved = keep_mentions ? messages : mentions;
++  auto &kept = keep_mentions ? mentions : messages;
++  moved.assign_group_id(new_id);
++  if (get_cached_notification_group_dialog(old_id) == d) {
++    kept.mark_key_changed();
++  }
++  notification_group_id_to_dialog_id_.emplace(new_id, d->dialog_id);
++  on_dialog_updated(d->dialog_id, "split_shared_notification_group");
++  // Enumeration is following the old SQLite cursor. Publish the other slot after
++  // its original group finishes loading, even if no subsequent message arrives.
++  auto moved_type = keep_mentions ? NotificationGroupType::Messages : NotificationGroupType::Mentions;
++  send_closure_later(G()->notification_manager(), &NotificationManager::load_group_force, new_id, d->dialog_id,
++                     moved_type);
++  return true;
++}
++
++NotificationGroupId MessagesManager::get_dialog_notification_group_id(Dialog *d, NotificationGroupType type) {
+   CHECK(!td_->auth_manager_->is_bot());
+-  if (!group_info.is_valid()) {
+-    NotificationGroupId next_notification_group_id;
+-    do {
+-      next_notification_group_id = td_->notification_manager_->get_next_notification_group_id();
+-      if (!next_notification_group_id.is_valid()) {
+-        return NotificationGroupId();
+-      }
+-    } while (td_->notification_manager_->have_group_force(next_notification_group_id));
+-    group_info = NotificationGroupInfo(next_notification_group_id);
++  auto &group_info = get_notification_group_info(d, type == NotificationGroupType::Mentions);
++  if (!split_shared_notification_group(d)) {
++    return {};
++  }
++  auto dialog_id = d->dialog_id;
++  auto owner = group_info.is_valid() ? get_cached_notification_group_dialog(group_info.get_group_id()) : nullptr;
++  if (!group_info.is_valid() || (owner != nullptr && owner != d) ||
++      !td_->notification_manager_->can_use_notification_group(group_info.get_group_id(), dialog_id, type)) {
++    auto next_notification_group_id = td_->notification_manager_->get_next_notification_group_id();
++    if (!next_notification_group_id.is_valid()) {
++      return {};
++    }
++    if (owner != nullptr && owner != d) {
++      // Keep both dialogs' notification and removal watermarks when separating colliding groups.
++      auto from_mentions =
++          owner->notification_info->mention_notification_group_.has_group_id(group_info.get_group_id());
++      get_notification_group_info(owner, from_mentions).mark_key_changed();
++      on_dialog_updated(owner->dialog_id, "split_notification_group_id");
++    }
++    group_info.assign_group_id(next_notification_group_id);
+     VLOG(notifications) << "Assign " << next_notification_group_id << " to " << dialog_id;
+     on_dialog_updated(dialog_id, "get_dialog_notification_group_id");
+ 
+-    notification_group_id_to_dialog_id_.emplace(next_notification_group_id, dialog_id);
+-
+     if (running_get_channel_difference(dialog_id) || get_channel_difference_to_log_event_id_.count(dialog_id) != 0) {
+-      send_closure_later(G()->notification_manager(), &NotificationManager::before_get_chat_difference,
+-                         next_notification_group_id);
++      send_message_group_action(d->dialog_id, type == NotificationGroupType::Mentions,
++                                &NotificationManager::before_get_chat_difference, next_notification_group_id);
+     }
+   }
+   CHECK(group_info.is_valid());
+ 
+   // notification group must be preloaded to guarantee that there is no race between
+   // get_message_notifications_from_database_force and new notifications added right now
+-  td_->notification_manager_->load_group_force(group_info.get_group_id());
+-
++  notification_group_id_to_dialog_id_.emplace(group_info.get_group_id(), dialog_id);
++  if (!td_->notification_manager_->load_group_force(group_info.get_group_id(), dialog_id, type)) {
++    return {};
++  }
+   return group_info.get_group_id();
+ }
+ 
+@@ -25976,7 +26041,8 @@ Result<MessagesManager::MessagePushNotificationInfo> MessagesManager::get_messag
+     return Status::Error("Ignore notification in chat, because notifications are disabled in the chat");
+   }
+ 
+-  auto group_id = get_dialog_notification_group_id(dialog_id, get_notification_group_info(d, contains_mention));
++  auto group_id = get_dialog_notification_group_id(
++      d, contains_mention ? NotificationGroupType::Mentions : NotificationGroupType::Messages);
+   if (!group_id.is_valid()) {
+     return Status::Error("Can't assign notification group ID");
+   }
+@@ -26020,43 +26086,108 @@ NotificationId MessagesManager::get_next_notification_id(NotificationInfo *notif
+   return notification_id;
+ }
+ 
++bool MessagesManager::is_cached_message_group_owner(NotificationGroupId group_id, DialogId dialog_id,
++                                                    bool from_mentions) {
++  auto d = get_cached_notification_group_dialog(group_id);
++  return d != nullptr && d->dialog_id == dialog_id && split_shared_notification_group(d) &&
++         get_notification_group_info(d, from_mentions).has_group_id(group_id);
++}
++
++Result<bool> MessagesManager::is_message_notification_group_id_reserved(NotificationGroupId group_id) {
++  if (notification_group_id_to_dialog_id_.count(group_id) != 0) {
++    return true;
++  }
++  if (!G()->use_message_database()) {
++    return false;
++  }
++  auto row = G()->td_db()->get_dialog_db_sync()->get_notification_group(group_id);
++  if (row.is_ok()) {
++    // Even an obsolete index row can refer to a group in an unloaded dialog.
++    return true;
++  }
++  if (row.error().message() == "Not found") {
++    return false;
++  }
++  return row.move_as_error();
++}
++
++MessagesManager::Dialog *MessagesManager::get_cached_notification_group_dialog(NotificationGroupId group_id) {
++  auto it = notification_group_id_to_dialog_id_.find(group_id);
++  if (it != notification_group_id_to_dialog_id_.end()) {
++    auto d = get_dialog(it->second);
++    if (is_dialog_notification_group_id(d, group_id)) {
++      return d;
++    }
++    notification_group_id_to_dialog_id_.erase(group_id);
++  }
++  return nullptr;
++}
++
++void MessagesManager::restore_notification_group_index(Dialog *d, NotificationGroupInfo &group_info) {
++  if (!have_stale_notification_group_index_ || !group_info.is_active() || !G()->use_message_database()) {
++    return;
++  }
++  auto row = G()->td_db()->get_dialog_db_sync()->get_notification_group(group_info.get_group_id());
++  if (row.is_error() || row.ok().dialog_id == d->dialog_id) {
++    return;
++  }
++  const auto indexed_id = row.ok().dialog_id;
++  if (indexed_id.is_valid()) {
++    auto indexed = get_dialog(indexed_id);
++    if (indexed == nullptr) {
++      auto persisted = G()->td_db()->get_dialog_db_sync()->get_dialog(indexed_id);
++      if (persisted.is_ok() || persisted.error().message() != "Not found") {
++        return;
++      }
++    } else if (is_dialog_notification_group_id(indexed, group_info.get_group_id())) {
++      return;
++    }
++  }
++  group_info.mark_key_changed();
++  on_dialog_updated(d->dialog_id, "restore_notification_group_index");
++}
++
++MessagesManager::Dialog *MessagesManager::get_indexed_notification_group_dialog(const NotificationGroupKey &key) {
++  auto d =
++      key.dialog_id.is_valid() ? get_dialog_force(key.dialog_id, "get_indexed_notification_group_dialog") : nullptr;
++  auto owner = get_cached_notification_group_dialog(key.group_id);
++  if (is_dialog_notification_group_id(d, key.group_id)) {
++    if (owner == nullptr) {
++      notification_group_id_to_dialog_id_.emplace(key.group_id, d->dialog_id);
++    } else if (owner != d) {
++      // Two loaded dialogs claim this ID. Never publish the other dialog through this index row.
++      return nullptr;
++    }
++    return d;
++  }
++  if (!have_stale_notification_group_index_) {
++    LOG(ERROR) << "Ignored stale notification group mapping";
++    have_stale_notification_group_index_ = true;
++  }
++  if (owner != nullptr) {
++    auto from_mentions = owner->notification_info->mention_notification_group_.has_group_id(key.group_id);
++    restore_notification_group_index(owner, get_notification_group_info(owner, from_mentions));
++  }
++  return owner;
++}
++
+ NotificationGroupFromDatabase MessagesManager::get_message_notification_group_force(NotificationGroupId group_id) {
+   CHECK(!td_->auth_manager_->is_bot());
+   CHECK(group_id.is_valid());
+-  Dialog *d = nullptr;
+-  auto it = notification_group_id_to_dialog_id_.find(group_id);
+-  if (it != notification_group_id_to_dialog_id_.end()) {
+-    d = get_dialog(it->second);
+-    CHECK(d != nullptr);
+-  } else if (G()->use_message_database()) {
++  auto d = get_cached_notification_group_dialog(group_id);
++  if (d == nullptr && G()->use_message_database()) {
+     auto *dialog_db = G()->td_db()->get_dialog_db_sync();
+     dialog_db->begin_read_transaction().ensure();
+-    auto r_value = dialog_db->get_notification_group(group_id);
+-    if (r_value.is_ok()) {
+-      VLOG(notifications) << "Loaded " << r_value.ok() << " from database by " << group_id;
+-      d = get_dialog_force(r_value.ok().dialog_id, "get_message_notification_group_force");
+-    } else {
+-      LOG_CHECK(r_value.error().message() == "Not found") << r_value.error();
+-      VLOG(notifications) << "Failed to load " << group_id << " from database";
++    auto row = dialog_db->get_notification_group(group_id);
++    if (row.is_ok()) {
++      d = get_indexed_notification_group_dialog(row.ok());
++    } else if (row.error().message() != "Not found") {
++      LOG(ERROR) << "Can't load notification group: " << row.error();
+     }
+     dialog_db->commit_transaction().ensure();
+   }
+-
+-  if (d == nullptr || d->notification_info == nullptr) {
+-    return NotificationGroupFromDatabase();
+-  }
+-  if (!is_dialog_notification_group_id(d, group_id)) {
+-    if (d->dialog_id.get_type() == DialogType::SecretChat &&
+-        !d->notification_info->message_notification_group_.is_valid() &&
+-        !d->notification_info->mention_notification_group_.is_valid()) {
+-      // the group was reused, but wasn't deleted from the database, trying to resave it
+-      auto &group_info = d->notification_info->message_notification_group_;
+-      group_info = NotificationGroupInfo(group_id);
+-      group_info.try_reuse();
+-      save_dialog_to_database(d->dialog_id);
+-      group_info = NotificationGroupInfo();
+-    }
+-    CHECK(is_dialog_notification_group_id(d, group_id));
++  if (d == nullptr || !split_shared_notification_group(d)) {
++    return {};
+   }
+ 
+   bool from_mentions = d->notification_info->mention_notification_group_.has_group_id(group_id);
+@@ -26080,7 +26211,7 @@ NotificationGroupFromDatabase MessagesManager::get_message_notification_group_fo
+                << pending_notification_count << " pending new notifications";
+     result.total_count = 0;
+   }
+-  if (d->notification_info->new_secret_chat_notification_id_.is_valid()) {
++  if (!from_mentions && d->notification_info->new_secret_chat_notification_id_.is_valid()) {
+     CHECK(d->dialog_id.get_type() == DialogType::SecretChat);
+     result.type = NotificationGroupType::SecretChat;
+     result.notifications.emplace_back(d->notification_info->new_secret_chat_notification_id_,
+@@ -26343,31 +26474,33 @@ vector<MessageDbDialogMessage> MessagesManager::do_get_message_notifications_fro
+ }
+ 
+ vector<NotificationGroupKey> MessagesManager::get_message_notification_group_keys_from_database(
+-    NotificationGroupKey from_group_key, int32 limit) {
++    NotificationGroupKey &from_group_key, int32 limit) {
+   if (!G()->use_message_database()) {
++    from_group_key = {};
+     return {};
+   }
+ 
+-  VLOG(notifications) << "Trying to load " << limit << " message notification groups from database from "
+-                      << from_group_key;
+-
+   auto *dialog_db = G()->td_db()->get_dialog_db_sync();
+   dialog_db->begin_read_transaction().ensure();
+-  auto group_keys = dialog_db->get_notification_groups_by_last_notification_date(from_group_key, limit);
+   vector<NotificationGroupKey> result;
+-  for (auto &group_key : group_keys) {
+-    CHECK(group_key.group_id.is_valid());
+-    CHECK(group_key.dialog_id.is_valid());
+-    const Dialog *d = get_dialog_force(group_key.dialog_id, "get_message_notification_group_keys_from_database");
+-    if (!is_dialog_notification_group_id(d, group_key.group_id)) {
+-      continue;
++  while (static_cast<int32>(result.size()) < limit) {
++    const auto remaining = limit - static_cast<int32>(result.size());
++    auto rows = dialog_db->get_notification_groups_by_last_notification_date(from_group_key, remaining);
++    for (const auto &key : rows) {
++      if (!key.group_id.is_valid()) {
++        continue;
++      }
++      auto d = get_indexed_notification_group_dialog(key);
++      if (d != nullptr) {
++        result.emplace_back(key.group_id, d->dialog_id, key.last_notification_date);
++      }
+     }
+-
+-    CHECK(d->dialog_id == group_key.dialog_id);
+-    CHECK(notification_group_id_to_dialog_id_[group_key.group_id] == d->dialog_id);
+-
+-    VLOG(notifications) << "Loaded " << group_key << " from database";
+-    result.push_back(group_key);
++    if (rows.size() < static_cast<size_t>(remaining)) {
++      from_group_key = {};
++      break;
++    }
++    // Drive pagination with the actual SQLite tuple, including filtered rows.
++    from_group_key = rows.back();
+   }
+   dialog_db->commit_transaction().ensure();
+   return result;
+@@ -26729,8 +26862,8 @@ void MessagesManager::update_dialog_mention_notification_count(const Dialog *d)
+                << d->notification_info->pending_new_mention_notifications_ << " pending new mention notifications";
+     total_count = 0;
+   }
+-  send_closure_later(G()->notification_manager(), &NotificationManager::set_notification_total_count,
+-                     d->notification_info->mention_notification_group_.get_group_id(), total_count);
++  send_message_group_action(d->dialog_id, true, &NotificationManager::set_notification_total_count,
++                            d->notification_info->mention_notification_group_.get_group_id(), total_count);
+ }
+ 
+ bool MessagesManager::is_message_notification_disabled(const Dialog *d, const Message *m) const {
+@@ -26836,14 +26969,14 @@ bool MessagesManager::add_new_message_notification(Dialog *d, Message *m, bool f
+ 
+   if (!force && d->notification_info != nullptr) {
+     if (d->notification_info->message_notification_group_.is_valid()) {
+-      send_closure_later(G()->notification_manager(), &NotificationManager::remove_temporary_notifications,
+-                         d->notification_info->message_notification_group_.get_group_id(),
+-                         "add_new_message_notification 1");
++      send_message_group_action(d->dialog_id, false, &NotificationManager::remove_temporary_notifications,
++                                d->notification_info->message_notification_group_.get_group_id(),
++                                "add_new_message_notification 1");
+     }
+     if (d->notification_info->mention_notification_group_.is_valid()) {
+-      send_closure_later(G()->notification_manager(), &NotificationManager::remove_temporary_notifications,
+-                         d->notification_info->mention_notification_group_.get_group_id(),
+-                         "add_new_message_notification 2");
++      send_message_group_action(d->dialog_id, true, &NotificationManager::remove_temporary_notifications,
++                                d->notification_info->mention_notification_group_.get_group_id(),
++                                "add_new_message_notification 2");
+     }
+   }
+ 
+@@ -26951,7 +27084,8 @@ bool MessagesManager::add_new_message_notification(Dialog *d, Message *m, bool f
+                                   << ", but forced to send notification about " << m->message_id << " in "
+                                   << d->dialog_id;
+   auto &group_info = get_notification_group_info(d, m);
+-  auto notification_group_id = get_dialog_notification_group_id(d->dialog_id, group_info);
++  auto notification_group_id = get_dialog_notification_group_id(
++      d, from_mentions ? NotificationGroupType::Mentions : NotificationGroupType::Messages);
+   if (!notification_group_id.is_valid()) {
+     return false;
+   }
+@@ -27051,8 +27185,8 @@ void MessagesManager::remove_all_dialog_notifications(Dialog *d, bool from_menti
+       flush_pending_new_message_notifications(d->dialog_id, from_mentions, DialogId(UserId(static_cast<int64>(2))));
+     }
+     // remove_message_notifications will be called by NotificationManager
+-    send_closure_later(G()->notification_manager(), &NotificationManager::remove_notification_group,
+-                       group_info.get_group_id(), last_notification_id, MessageId(), 0, true, Promise<Unit>());
++    send_message_group_action(d->dialog_id, from_mentions, &NotificationManager::remove_notification_group,
++                              group_info.get_group_id(), last_notification_id, MessageId(), 0, true, Promise<Unit>());
+     d->notification_info->new_secret_chat_notification_id_ = NotificationId();
+     set_dialog_last_notification(d->dialog_id, group_info, 0, NotificationId(), source);  // just in case
+   }
+@@ -27097,9 +27231,9 @@ void MessagesManager::remove_message_dialog_notifications(Dialog *d, MessageId m
+                << source;
+   }
+ 
+-  send_closure_later(G()->notification_manager(), &NotificationManager::remove_notification_group,
+-                     group_info.get_group_id(), NotificationId(), max_notification_message_id, 0, true,
+-                     Promise<Unit>());
++  send_message_group_action(d->dialog_id, from_mentions, &NotificationManager::remove_notification_group,
++                            group_info.get_group_id(), NotificationId(), max_notification_message_id, 0, true,
++                            Promise<Unit>());
+ }
+ 
+ void MessagesManager::send_update_message_send_succeeded(Dialog *d, MessageId old_message_id, const Message *m,
+@@ -31439,7 +31573,9 @@ MessagesManager::Message *MessagesManager::add_message_to_dialog(Dialog *d, uniq
+   if (*need_update && may_need_message_notification(d, message.get())) {
+     // notification group must be created here because it may force adding new messages from database
+     // in get_message_notification_group_force
+-    get_dialog_notification_group_id(d->dialog_id, get_notification_group_info(d, message.get()));
++    get_dialog_notification_group_id(d, is_from_mention_notification_group(message.get())
++                                            ? NotificationGroupType::Mentions
++                                            : NotificationGroupType::Messages);
+   }
+   if (*need_update || (!d->last_new_message_id.is_valid() && !message_id.is_yet_unsent() && from_update &&
+                        !message->is_failed_to_send)) {
+@@ -31585,9 +31721,9 @@ MessagesManager::Message *MessagesManager::add_message_to_dialog(Dialog *d, uniq
+           fix_dialog_last_notification_id(d, true, message_id);
+         }
+ 
+-        send_closure_later(G()->notification_manager(), &NotificationManager::remove_notification,
+-                           d->notification_info->mention_notification_group_.get_group_id(), notification_id, false,
+-                           false, Promise<Unit>(), "remove disabled mention notification");
++        send_message_group_action(d->dialog_id, true, &NotificationManager::remove_notification,
++                                  d->notification_info->mention_notification_group_.get_group_id(), notification_id,
++                                  false, false, Promise<Unit>(), "remove disabled mention notification");
+ 
+         on_message_changed(d, message.get(), false, "remove_mention_notification");
+       }
+@@ -31983,10 +32119,11 @@ void MessagesManager::on_message_notification_changed(Dialog *d, const Message *
+   if (m->notification_id.is_valid() && is_message_notification_active(d, m)) {
+     auto &group_info = get_notification_group_info(d, m);
+     if (group_info.is_valid()) {
+-      send_closure_later(G()->notification_manager(), &NotificationManager::edit_notification,
+-                         group_info.get_group_id(), m->notification_id,
+-                         create_new_message_notification(
+-                             m->message_id, is_message_preview_enabled(d, m, is_from_mention_notification_group(m))));
++      send_message_group_action(
++          d->dialog_id, is_from_mention_notification_group(m), &NotificationManager::edit_notification,
++          group_info.get_group_id(), m->notification_id,
++          create_new_message_notification(m->message_id,
++                                          is_message_preview_enabled(d, m, is_from_mention_notification_group(m))));
+     }
+   }
+   if (m->is_pinned && d->notification_info != nullptr &&
+@@ -31996,8 +32133,8 @@ void MessagesManager::on_message_notification_changed(Dialog *d, const Message *
+     if (pinned_message != nullptr && pinned_message->notification_id.is_valid() &&
+         is_message_notification_active(d, pinned_message) &&
+         get_message_content_pinned_message_id(pinned_message->content.get()) == m->message_id) {
+-      send_closure_later(
+-          G()->notification_manager(), &NotificationManager::edit_notification,
++      send_message_group_action(
++          d->dialog_id, true, &NotificationManager::edit_notification,
+           d->notification_info->mention_notification_group_.get_group_id(), pinned_message->notification_id,
+           create_new_message_notification(pinned_message->message_id, is_message_preview_enabled(d, m, true)));
+     }
+@@ -32266,18 +32403,18 @@ void MessagesManager::delete_message_from_database(Dialog *d, MessageId message_
+         fix_dialog_last_notification_id(d, from_mentions, m->message_id);
+       }
+       if (is_message_notification_active(d, m)) {
+-        send_closure_later(G()->notification_manager(), &NotificationManager::remove_notification,
+-                           group_info.get_group_id(), m->notification_id, true, false, Promise<Unit>(),
+-                           "delete_message_from_database");
++        send_message_group_action(d->dialog_id, from_mentions, &NotificationManager::remove_notification,
++                                  group_info.get_group_id(), m->notification_id, true, false, Promise<Unit>(),
++                                  "delete_message_from_database");
+       }
+     }
+   } else if (!message_id.is_scheduled() && message_id > d->last_new_message_id && d->notification_info != nullptr) {
+-    send_closure_later(G()->notification_manager(), &NotificationManager::remove_temporary_notification_by_object_id,
+-                       d->notification_info->message_notification_group_.get_group_id(), message_id, false,
+-                       "delete_message_from_database");
+-    send_closure_later(G()->notification_manager(), &NotificationManager::remove_temporary_notification_by_object_id,
+-                       d->notification_info->mention_notification_group_.get_group_id(), message_id, false,
+-                       "delete_message_from_database");
++    send_message_group_action(d->dialog_id, false, &NotificationManager::remove_temporary_notification_by_object_id,
++                              d->notification_info->message_notification_group_.get_group_id(), message_id, false,
++                              "delete_message_from_database");
++    send_message_group_action(d->dialog_id, true, &NotificationManager::remove_temporary_notification_by_object_id,
++                              d->notification_info->mention_notification_group_.get_group_id(), message_id, false,
++                              "delete_message_from_database");
+   }
+ 
+   auto need_delete_files = need_delete_message_files(d->dialog_id, m);
+@@ -33140,8 +33277,7 @@ void MessagesManager::force_create_dialog(DialogId dialog_id, const char *source
+       if (G()->use_message_database() && !td_->auth_manager_->is_bot() &&
+           !td_->user_manager_->get_secret_chat_is_outbound(secret_chat_id)) {
+         auto notification_info = add_dialog_notification_info(d);
+-        auto notification_group_id =
+-            get_dialog_notification_group_id(dialog_id, notification_info->message_notification_group_);
++        auto notification_group_id = get_dialog_notification_group_id(d, NotificationGroupType::SecretChat);
+         if (notification_group_id.is_valid()) {
+           if (notification_info->new_secret_chat_notification_id_.is_valid()) {
+             LOG(ERROR) << "Found previously created " << notification_info->new_secret_chat_notification_id_ << " in "
+@@ -33361,13 +33497,12 @@ MessagesManager::Dialog *MessagesManager::add_new_dialog(unique_ptr<Dialog> &&di
+   }
+ 
+   if (d->notification_info != nullptr) {
+-    if (d->notification_info->message_notification_group_.is_valid()) {
+-      notification_group_id_to_dialog_id_.emplace(d->notification_info->message_notification_group_.get_group_id(),
+-                                                  dialog_id);
+-    }
+-    if (d->notification_info->mention_notification_group_.is_valid()) {
+-      notification_group_id_to_dialog_id_.emplace(d->notification_info->mention_notification_group_.get_group_id(),
+-                                                  dialog_id);
++    for (auto group :
++         {&d->notification_info->message_notification_group_, &d->notification_info->mention_notification_group_}) {
++      if (group->is_valid() && get_cached_notification_group_dialog(group->get_group_id()) == nullptr) {
++        notification_group_id_to_dialog_id_.emplace(group->get_group_id(), dialog_id);
++        restore_notification_group_index(d, *group);
++      }
+     }
+   }
+   if (pending_dialog_group_call_updates_.count(dialog_id) > 0) {
+@@ -33508,9 +33643,9 @@ void MessagesManager::fix_new_dialog(Dialog *d, unique_ptr<DraftMessage> &&draft
+                d->notification_info->mention_notification_group_.is_removed_object_id(pinned_message_id)) {
+       VLOG(notifications) << "Remove disabled pinned message notification in " << pinned_message_id << " in "
+                           << dialog_id;
+-      send_closure_later(G()->notification_manager(), &NotificationManager::remove_temporary_notification_by_object_id,
+-                         d->notification_info->mention_notification_group_.get_group_id(), pinned_message_id, true,
+-                         "fix pinned message notification");
++      send_message_group_action(d->dialog_id, true, &NotificationManager::remove_temporary_notification_by_object_id,
++                                d->notification_info->mention_notification_group_.get_group_id(), pinned_message_id,
++                                true, "fix pinned message notification");
+       d->notification_info->pinned_message_notification_message_id_ = MessageId();
+       on_dialog_updated(dialog_id, "fix pinned message notification 2");
+     }
+@@ -35020,12 +35155,12 @@ void MessagesManager::do_get_channel_difference(DialogId dialog_id, int32 pts, b
+   const Dialog *d = get_dialog(dialog_id);
+   if (d != nullptr && d->notification_info != nullptr) {
+     if (d->notification_info->message_notification_group_.is_valid()) {
+-      send_closure_later(G()->notification_manager(), &NotificationManager::before_get_chat_difference,
+-                         d->notification_info->message_notification_group_.get_group_id());
++      send_message_group_action(d->dialog_id, false, &NotificationManager::before_get_chat_difference,
++                                d->notification_info->message_notification_group_.get_group_id());
+     }
+     if (d->notification_info->mention_notification_group_.is_valid()) {
+-      send_closure_later(G()->notification_manager(), &NotificationManager::before_get_chat_difference,
+-                         d->notification_info->mention_notification_group_.get_group_id());
++      send_message_group_action(d->dialog_id, true, &NotificationManager::before_get_chat_difference,
++                                d->notification_info->mention_notification_group_.get_group_id());
+     }
+   }
+ 
+@@ -35672,12 +35807,12 @@ void MessagesManager::after_get_channel_difference(DialogId dialog_id, bool succ
+ 
+     if (d->notification_info != nullptr) {
+       if (d->notification_info->message_notification_group_.is_valid()) {
+-        send_closure_later(G()->notification_manager(), &NotificationManager::after_get_chat_difference,
+-                           d->notification_info->message_notification_group_.get_group_id());
++        send_message_group_action(d->dialog_id, false, &NotificationManager::after_get_chat_difference,
++                                  d->notification_info->message_notification_group_.get_group_id());
+       }
+       if (d->notification_info->mention_notification_group_.is_valid()) {
+-        send_closure_later(G()->notification_manager(), &NotificationManager::after_get_chat_difference,
+-                           d->notification_info->mention_notification_group_.get_group_id());
++        send_message_group_action(d->dialog_id, true, &NotificationManager::after_get_chat_difference,
++                                  d->notification_info->mention_notification_group_.get_group_id());
+       }
+     }
+   } else {
+diff --git a/td/telegram/MessagesManager.h b/td/telegram/MessagesManager.h
+index c46530b6a..7e46d346c 100644
+--- a/td/telegram/MessagesManager.h
++++ b/td/telegram/MessagesManager.h
+@@ -1002,9 +1002,13 @@ class MessagesManager final : public Actor {
+                                                                          bool is_from_scheduled, bool contains_mention,
+                                                                          bool is_pinned, bool is_from_binlog);
+ 
++  bool is_cached_message_group_owner(NotificationGroupId group_id, DialogId dialog_id, bool from_mentions);
++
++  Result<bool> is_message_notification_group_id_reserved(NotificationGroupId group_id);
++
+   NotificationGroupFromDatabase get_message_notification_group_force(NotificationGroupId group_id);
+ 
+-  vector<NotificationGroupKey> get_message_notification_group_keys_from_database(NotificationGroupKey from_group_key,
++  vector<NotificationGroupKey> get_message_notification_group_keys_from_database(NotificationGroupKey &from_group_key,
+                                                                                  int32 limit);
+ 
+   void get_message_notifications_from_database(DialogId dialog_id, NotificationGroupId group_id,
+@@ -2281,7 +2285,7 @@ class MessagesManager final : public Actor {
+ 
+   void on_save_dialog_to_database(DialogId dialog_id, bool can_reuse_notification_group, bool success);
+ 
+-  void try_reuse_notification_group(NotificationGroupInfo &group_info);
++  void try_reuse_notification_group(DialogId dialog_id, NotificationGroupInfo &group_info);
+ 
+   void load_dialog_list(DialogList &list, int32 limit, Promise<Unit> &&promise);
+ 
+@@ -2370,6 +2374,12 @@ class MessagesManager final : public Actor {
+ 
+   static bool is_notification_info_group_id(const NotificationInfo *notification_info, NotificationGroupId group_id);
+ 
++  Dialog *get_cached_notification_group_dialog(NotificationGroupId group_id);
++
++  Dialog *get_indexed_notification_group_dialog(const NotificationGroupKey &key);
++
++  void restore_notification_group_index(Dialog *d, NotificationGroupInfo &group_info);
++
+   static bool is_dialog_notification_group_id(const Dialog *d, NotificationGroupId group_id);
+ 
+   void remove_message_notification_id(Dialog *d, Message *m, bool is_permanent, bool force_update,
+@@ -2429,7 +2439,9 @@ class MessagesManager final : public Actor {
+ 
+   static NotificationGroupInfo &get_notification_group_info(Dialog *d, const Message *m);
+ 
+-  NotificationGroupId get_dialog_notification_group_id(DialogId dialog_id, NotificationGroupInfo &group_info);
++  bool split_shared_notification_group(Dialog *d);
++
++  NotificationGroupId get_dialog_notification_group_id(Dialog *d, NotificationGroupType type);
+ 
+   NotificationId get_next_notification_id(NotificationInfo *notification_info,
+                                           NotificationGroupId notification_group_id, MessageId message_id);
+@@ -3427,6 +3439,7 @@ class MessagesManager final : public Actor {
+       story_to_replied_media_timestamp_messages_;
+ 
+   FlatHashMap<NotificationGroupId, DialogId, NotificationGroupIdHash> notification_group_id_to_dialog_id_;
++  bool have_stale_notification_group_index_ = false;
+ 
+   uint64 current_message_edit_generation_ = 0;
+ 
+diff --git a/td/telegram/NotificationGroupInfo.h b/td/telegram/NotificationGroupInfo.h
+index 15f5ddf93..8ffda3cd8 100644
+--- a/td/telegram/NotificationGroupInfo.h
++++ b/td/telegram/NotificationGroupInfo.h
+@@ -69,6 +69,16 @@ class NotificationGroupInfo {
+ 
+   bool is_used_notification_id(NotificationId notification_id) const;
+ 
++  void assign_group_id(NotificationGroupId group_id) {
++    group_id_ = group_id;
++    try_reuse_ = false;
++    is_key_changed_ = true;
++  }
++
++  void mark_key_changed() {
++    is_key_changed_ = true;
++  }
++
+   void try_reuse();
+ 
+   void add_group_key_if_changed(vector<NotificationGroupKey> &group_keys, DialogId dialog_id);
+diff --git a/td/telegram/NotificationManager.cpp b/td/telegram/NotificationManager.cpp
+index 80b66b524..6e27502a8 100644
+--- a/td/telegram/NotificationManager.cpp
++++ b/td/telegram/NotificationManager.cpp
+@@ -235,6 +235,29 @@ void NotificationManager::init() {
+   on_notification_cloud_delay_changed();
+   on_notification_default_delay_changed();
+ 
++  // A persisted message/mention collision may allocate a new group during the first page load.
++  // Advance past all saved call reservations before restoring any notification group.
++  vector<NotificationGroupId> saved_call_group_ids;
++  auto call_ids = G()->td_db()->get_binlog_pmc()->get("notification_call_group_ids");
++  if (!call_ids.empty()) {
++    auto highest_group_id = current_notification_group_id_;
++    for (auto value : full_split(call_ids, ',')) {
++      auto parsed = to_integer_safe<int32>(value);
++      if (parsed.is_error() || parsed.ok() <= 0) {
++        continue;
++      }
++      NotificationGroupId id(parsed.ok());
++      saved_call_group_ids.push_back(id);
++      if (id.get() > highest_group_id.get()) {
++        highest_group_id = id;
++      }
++    }
++    if (highest_group_id != current_notification_group_id_) {
++      current_notification_group_id_ = highest_group_id;
++      G()->td_db()->get_binlog_pmc()->set("notification_group_id_current", to_string(highest_group_id.get()));
++    }
++  }
++
+   last_loaded_notification_group_key_.last_notification_date = std::numeric_limits<int32>::max();
+   if (max_notification_group_count_ != 0) {
+     int32 loaded_groups = 0;
+@@ -244,30 +267,13 @@ void NotificationManager::init() {
+     } while (loaded_groups < needed_groups && last_loaded_notification_group_key_.last_notification_date != 0);
+   }
+ 
+-  auto call_notification_group_ids_string = G()->td_db()->get_binlog_pmc()->get("notification_call_group_ids");
+-  if (!call_notification_group_ids_string.empty()) {
+-    auto call_notification_group_ids = transform(full_split(call_notification_group_ids_string, ','), [](Slice str) {
+-      return NotificationGroupId{to_integer_safe<int32>(str).ok()};
+-    });
+-    VLOG(notifications) << "Load call_notification_group_ids = " << call_notification_group_ids;
+-    for (auto &group_id : call_notification_group_ids) {
+-      if (!group_id.is_valid()) {
+-        continue;
+-      }
+-      if (group_id.get() > current_notification_group_id_.get()) {
+-        LOG(ERROR) << "Fix current notification group identifier from " << current_notification_group_id_ << " to "
+-                   << group_id;
+-        current_notification_group_id_ = group_id;
+-        G()->td_db()->get_binlog_pmc()->set("notification_group_id_current",
+-                                            to_string(current_notification_group_id_.get()));
+-      }
+-      auto it = get_group_force(group_id);
+-      if (it != groups_.end()) {
+-        LOG(ERROR) << "Have " << it->first << " " << it->second << " as a call notification group";
+-      } else {
+-        call_notification_group_ids_.push_back(group_id);
+-        available_call_notification_group_ids_.insert(group_id);
+-      }
++  for (auto group_id : saved_call_group_ids) {
++    auto it = get_group_force(group_id);
++    if (it != groups_.end()) {
++      LOG(ERROR) << "Have " << it->first << " " << it->second << " as a call notification group";
++    } else {
++      call_notification_group_ids_.push_back(group_id);
++      available_call_notification_group_ids_.insert(group_id);
+     }
+   }
+ 
+@@ -391,21 +397,51 @@ NotificationManager::NotificationGroups::iterator NotificationManager::get_group
+   return groups_.end();
+ }
+ 
+-void NotificationManager::load_group_force(NotificationGroupId group_id) {
+-  if (is_disabled() || max_notification_group_count_ == 0) {
+-    return;
++bool NotificationManager::can_apply_message_group_update(NotificationGroupId group_id, DialogId dialog_id,
++                                                         bool from_mentions) {
++  if (!group_id.is_valid() || td::contains(call_notification_group_ids_, group_id)) {
++    return false;
+   }
+-
+-  auto group_it = get_group_force(group_id);
+-  CHECK(group_it != groups_.end());
++  auto it = get_group(group_id);
++  if (it == groups_.end()) {
++    return td_->messages_manager_->is_cached_message_group_owner(group_id, dialog_id, from_mentions);
++  }
++  auto type = it->second.type;
++  return it->first.dialog_id == dialog_id &&
++         (from_mentions ? type == NotificationGroupType::Mentions
++                        : (type == NotificationGroupType::Messages || type == NotificationGroupType::SecretChat));
+ }
+ 
+-bool NotificationManager::have_group_force(NotificationGroupId group_id) {
+-  if (is_disabled()) {
++bool NotificationManager::can_use_notification_group(NotificationGroupId group_id, DialogId dialog_id,
++                                                     NotificationGroupType type) {
++  if (td::contains(call_notification_group_ids_, group_id) != (type == NotificationGroupType::Calls)) {
+     return false;
+   }
++  auto it = get_group(group_id);
++  if (it == groups_.end()) {
++    return true;
++  }
++  if (it->first.dialog_id != dialog_id) {
++    return false;
++  }
++  if (it->second.type == type) {
++    return true;
++  }
++  // A new-secret-chat notification uses the message slot until the first message arrives.
++  return dialog_id.get_type() == DialogType::SecretChat && it->second.notifications.empty() &&
++         it->second.pending_notifications.empty() &&
++         ((it->second.type == NotificationGroupType::Messages && type == NotificationGroupType::SecretChat) ||
++          (it->second.type == NotificationGroupType::SecretChat && type == NotificationGroupType::Messages));
++}
+ 
+-  return td::contains(call_notification_group_ids_, group_id) || get_group_force(group_id) != groups_.end();
++bool NotificationManager::load_group_force(NotificationGroupId group_id, DialogId dialog_id,
++                                           NotificationGroupType type) {
++  if (is_disabled() || max_notification_group_count_ == 0) {
++    return true;
++  }
++
++  auto group_it = get_group_force(group_id);
++  return group_it != groups_.end() && can_use_notification_group(group_id, dialog_id, type);
+ }
+ 
+ NotificationManager::NotificationGroups::iterator NotificationManager::get_group_force(NotificationGroupId group_id,
+@@ -480,15 +516,13 @@ int32 NotificationManager::load_message_notification_groups_from_database(int32
+   VLOG(notifications) << "Trying to load up to " << limit << " notification groups from database";
+   vector<NotificationGroupKey> group_keys = td_->messages_manager_->get_message_notification_group_keys_from_database(
+       last_loaded_notification_group_key_, limit);
+-  last_loaded_notification_group_key_ =
+-      group_keys.size() == static_cast<size_t>(limit) ? group_keys.back() : NotificationGroupKey();
+ 
+   int32 result = 0;
+   for (auto &group_key : group_keys) {
+     auto group_it = get_group_force(group_key.group_id, send_update);
+-    LOG_CHECK(group_it != groups_.end()) << call_notification_group_ids_ << " " << group_keys << " "
+-                                         << current_notification_group_id_ << " " << limit;
+-    CHECK(group_it->first.dialog_id.is_valid());
++    if (group_it == groups_.end() || group_it->first.dialog_id != group_key.dialog_id) {
++      continue;
++    }
+     if (!(last_loaded_notification_group_key_ < group_it->first)) {
+       result++;
+     }
+@@ -775,52 +809,54 @@ NotificationGroupId NotificationManager::get_next_notification_group_id() {
+   if (is_disabled()) {
+     return NotificationGroupId();
+   }
+-  if (current_notification_group_id_.get() == std::numeric_limits<int32>::max()) {
+-    LOG(ERROR) << "Notification group identifier overflowed";
+-    return NotificationGroupId();
++  auto candidate = current_notification_group_id_;
++  while (true) {
++    if (candidate.get() == std::numeric_limits<int32>::max()) {
++      LOG(ERROR) << "Notification group identifier overflowed";
++      return {};
++    }
++    candidate = NotificationGroupId(candidate.get() + 1);
++    if (td::contains(call_notification_group_ids_, candidate) || get_group(candidate) != groups_.end()) {
++      continue;
++    }
++    auto reserved = td_->messages_manager_->is_message_notification_group_id_reserved(candidate);
++    if (reserved.is_error()) {
++      LOG(ERROR) << "Can't check notification group identifier: " << reserved.error();
++      return {};
++    }
++    if (!reserved.ok()) {
++      break;
++    }
+   }
+-
+-  current_notification_group_id_ = NotificationGroupId(current_notification_group_id_.get() + 1);
++  current_notification_group_id_ = candidate;
+   G()->td_db()->get_binlog_pmc()->set("notification_group_id_current", to_string(current_notification_group_id_.get()));
+   return current_notification_group_id_;
+ }
+ 
+-void NotificationManager::try_reuse_notification_group_id(NotificationGroupId group_id) {
+-  if (is_disabled()) {
++void NotificationManager::try_reuse_notification_group_id(NotificationGroupId group_id, DialogId dialog_id) {
++  if (is_disabled() || G()->close_flag() || !group_id.is_valid() || group_id != current_notification_group_id_ ||
++      td::contains(call_notification_group_ids_, group_id) || running_get_chat_difference_.count(group_id.get()) ||
++      pending_updates_.count(group_id.get()) || flush_pending_notifications_timeout_.has_timeout(-group_id.get())) {
+     return;
+   }
+-  if (!group_id.is_valid()) {
+-    return;
+-  }
+-
+-  VLOG(notifications) << "Trying to reuse " << group_id;
+-  if (group_id != current_notification_group_id_) {
+-    // may be implemented in the future
++  // The conditional DELETE may have retained a row owned by another dialog.
++  auto reserved = td_->messages_manager_->is_message_notification_group_id_reserved(group_id);
++  if (reserved.is_error() || reserved.ok()) {
+     return;
+   }
+-
+   auto group_it = get_group(group_id);
+   if (group_it != groups_.end()) {
+-    LOG_CHECK(group_it->first.last_notification_date == 0 && group_it->second.total_count == 0)
+-        << running_get_difference_ << " " << delayed_notification_update_count_ << " "
+-        << unreceived_notification_update_count_ << " " << pending_updates_[group_id.get()].size() << " "
+-        << group_it->first << " " << group_it->second;
+-    CHECK(group_it->second.notifications.empty());
+-    CHECK(group_it->second.pending_notifications.empty());
+-    CHECK(!group_it->second.is_being_loaded_from_database);
+-    delete_group(std::move(group_it));
+-
+-    CHECK(running_get_chat_difference_.count(group_id.get()) == 0);
+-
+-    if (!G()->close_flag()) {
+-      flush_pending_notifications_timeout_.cancel_timeout(group_id.get(), "try_reuse_notification_group_id");
+-      flush_pending_updates_timeout_.cancel_timeout(group_id.get());
+-    }
+-    if (pending_updates_.erase(group_id.get()) == 1) {
+-      on_delayed_notification_update_count_changed(-1, group_id.get(), "try_reuse_notification_group_id");
++    const auto &group = group_it->second;
++    if (group_it->first.dialog_id != dialog_id || group_it->first.last_notification_date != 0 ||
++        (group.type != NotificationGroupType::Messages && group.type != NotificationGroupType::SecretChat) ||
++        group.total_count != 0 || !group.notifications.empty() || !group.pending_notifications.empty() ||
++        group.is_being_loaded_from_database) {
++      return;
+     }
++    delete_group(std::move(group_it));
++    flush_pending_notifications_timeout_.cancel_timeout(group_id.get(), "try_reuse_notification_group_id");
++    flush_pending_updates_timeout_.cancel_timeout(group_id.get());
+   }
+-
+   current_notification_group_id_ = NotificationGroupId(current_notification_group_id_.get() - 1);
+   G()->td_db()->get_binlog_pmc()->set("notification_group_id_current", to_string(current_notification_group_id_.get()));
+ }
+@@ -896,11 +932,20 @@ void NotificationManager::add_notification(NotificationGroupId group_id, Notific
+                       << dialog_id << " with settings from " << notification_settings_dialog_id
+                       << (ringtone_id == 0 ? "   silently" : " with sound") << ": " << *type;
+ 
++  auto group_it = get_group_force(group_id);
++  if (!can_use_notification_group(group_id, dialog_id, group_type) ||
++      (group_it == groups_.end() && group_type != NotificationGroupType::Calls &&
++       !can_apply_message_group_update(group_id, dialog_id, group_type == NotificationGroupType::Mentions))) {
++    // An update queued before an ID was reassigned cannot mutate its new owner.
++    on_notification_removed(notification_id);
++    return;
++  }
++
+   if (!type->is_temporary()) {
+     remove_temporary_notifications(group_id, "add_notification");
++    group_it = get_group(group_id);
+   }
+ 
+-  auto group_it = get_group_force(group_id);
+   if (group_it == groups_.end()) {
+     group_it = add_group(NotificationGroupKey(group_id, dialog_id, 0), NotificationGroup(), "add_notification");
+   }
+diff --git a/td/telegram/NotificationManager.h b/td/telegram/NotificationManager.h
+index 8af7e8c53..232e539d6 100644
+--- a/td/telegram/NotificationManager.h
++++ b/td/telegram/NotificationManager.h
+@@ -65,11 +65,13 @@ class NotificationManager final : public Actor {
+ 
+   NotificationGroupId get_next_notification_group_id();
+ 
+-  void try_reuse_notification_group_id(NotificationGroupId group_id);
++  void try_reuse_notification_group_id(NotificationGroupId group_id, DialogId dialog_id);
+ 
+-  void load_group_force(NotificationGroupId group_id);
++  bool can_apply_message_group_update(NotificationGroupId group_id, DialogId dialog_id, bool from_mentions);
+ 
+-  bool have_group_force(NotificationGroupId group_id);
++  bool can_use_notification_group(NotificationGroupId group_id, DialogId dialog_id, NotificationGroupType type);
++
++  bool load_group_force(NotificationGroupId group_id, DialogId dialog_id, NotificationGroupType type);
+ 
+   void add_notification(NotificationGroupId group_id, NotificationGroupType group_type, DialogId dialog_id, int32 date,
+                         DialogId notification_settings_dialog_id, bool disable_notification, int64 ringtone_id,

@@ -6,12 +6,11 @@ import { DrawnMessageRow } from './DrawnMessageRow';
 import { MessageTextLayout } from '../../util/messageTextInput';
 import { StickerMessageBubble } from './StickerMessageBubble';
 import { AlbumGroup } from '../../util/collapseAlbums';
+import { ReactionInfo } from '../../store/MessageEntry';
 import { BubbleFocusChannel } from '../../util/bubbleFocusChannel';
 import { RowLeaveChannel } from '../../util/rowLeaveChannel';
 import { checkRenderedGroup } from '../../util/rowIdentityGuard';
-import {
-  messageRowPresentationFor, subscribeMessageRowPresentation
-} from '../../util/messageRowPresentationChannel';
+import { MessageRowPresentations } from '../../util/messageRowPresentationChannel';
 import { probeHit } from '../../util/panelProbe';
 import { TranslationPresentation, translationLanded } from '../../util/translationLanding';
 import { takeTranslationInstant } from '../../util/translationAnchor';
@@ -31,6 +30,7 @@ export interface MessageBubbleActions {
   playback?: PlaySlotChannel;
   onSwitchInlineCurrent?: (text: string) => void;
   onDocumentAnchor?: (windowY: number) => void;
+  rowPresentations: MessageRowPresentations;
   bubbleFocus: BubbleFocusChannel;
   // 删除动画：删之前通过旁路通道等待气泡消散。
   rowLeave: RowLeaveChannel;
@@ -85,7 +85,7 @@ export interface MessageBubbleActions {
   onEditMsg: (messageId: number) => void;
   onShowReactors: (messageId: number, emoji: string) => void;
   // 表情条末尾的「>」：在 anchorId 那颗胶囊旁边弹出按表情分组的回应人名单。
-  onShowReactorsList: (messageId: number, anchorId: string) => void;
+  onShowReactorsList: (messageId: number, anchorId: string, reactions?: ReactionInfo[]) => void;
   onTranslateMsg: (messageId: number) => void;
   onPinMsg: (messageId: number, unpin: boolean) => void;
   onStopPoll: (messageId: number) => void;
@@ -162,6 +162,7 @@ export interface MessageBubbleRenderData extends MessageTextLayout {
 }
 
 const EMPTY_ACTIONS: MessageBubbleActions = {
+  rowPresentations: new MessageRowPresentations(),
   bubbleFocus: new BubbleFocusChannel(),
   rowLeave: new RowLeaveChannel(),
   onStopLiveLocation: (): void => {},
@@ -269,7 +270,7 @@ export struct ReusableMessageBubble {
   // One average O(1) channel lookup, no cloning/traversal/subscription here.
   // attachPresentation still rereads and subscribes for later arrivals.
   @Local private liveGroup: AlbumGroup | null =
-    messageRowPresentationFor(this.data.chatId, this.group.head.rowId) ?? this.group;
+    this.actions.rowPresentations.snapshot(this.group.head.rowId) ?? this.group;
   @Local private jumpFocus: number = 0;
   @Local private leaving: number = 0;
   private unsubFocus: (() => void) | null = null;
@@ -296,7 +297,8 @@ export struct ReusableMessageBubble {
   // 生命周期与后续 @Param group 更新都可能调用 attach；同 key 时保留订阅，
   // 避免重复「退订 + 重订阅」。
   // 记下 key 同时也让「订阅挂在哪」成为可判定的事实，谁先到都不影响正确性。
-  private attachedKey: string = '';
+  private attachedRowId: number = 0;
+  private attachedChannel: MessageRowPresentations | null = null;
 
   // 同值不写：初始化/复用已经预填快照；attach 只在通道又有新值时补写。
   // 后续 @Monitor('group') 重投同一个对象也不产生额外通知。
@@ -309,23 +311,23 @@ export struct ReusableMessageBubble {
   private attachPresentation(group: AlbumGroup): void {
     const traced = drawnStageMetrics.begin(DrawnStage.PresentationAttach);
     try {
-      const key: string = `${this.data.chatId}:${group.head.rowId}`;
-      if (this.unsubPresentation !== null && this.attachedKey === key) {
+      const channel: MessageRowPresentations = this.actions.rowPresentations;
+      if (this.attachedChannel === channel && this.attachedRowId === group.head.rowId) {
         // 已挂在同一行上：保留订阅并读取现值，接住预填之后到达的新快照。
-        this.applyLiveGroup(messageRowPresentationFor(this.data.chatId, group.head.rowId) ?? group);
+        this.applyLiveGroup(channel.snapshot(group.head.rowId) ?? group);
         this.jumpFocus = this.actions.bubbleFocus.value(group.head.rowId);
         this.leaving = this.actions.rowLeave.value(group.head.rowId);
         return;
       }
       this.detachPresentation();
-      this.attachedKey = key;
+      this.attachedChannel = channel;
+      this.attachedRowId = group.head.rowId;
       this.unsubFocus = this.actions.bubbleFocus.subscribe(group.head.rowId,
         (strength: number): void => { this.jumpFocus = strength; });
       this.unsubLeave = this.actions.rowLeave.subscribe(group.head.rowId,
         (strength: number): void => { this.leaving = strength; });
-      this.applyLiveGroup(messageRowPresentationFor(this.data.chatId, group.head.rowId) ?? group);
-      this.unsubPresentation = subscribeMessageRowPresentation(
-        this.data.chatId,
+      this.applyLiveGroup(channel.snapshot(group.head.rowId) ?? group);
+      this.unsubPresentation = channel.subscribe(
         group.head.rowId,
         (next: AlbumGroup): void => { this.applyPresentation(next); }
       );
@@ -417,7 +419,7 @@ export struct ReusableMessageBubble {
       this.unsubPresentation();
       this.unsubPresentation = null;
     }
-    this.attachedKey = '';
+    this.attachedChannel = null;
   }
 
   // @Monitor 而不是 V1 的 @Watch。注意它**在复用时不会触发**，见 aboutToReuse。

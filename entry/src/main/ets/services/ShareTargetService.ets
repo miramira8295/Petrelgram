@@ -39,8 +39,23 @@ let permissionClient: TdClient | null = null;
 let donationContext: common.BaseContext | null = null;
 
 function currentTargets(): ShareTarget[] {
-  const chats: ChatEntry[] = getChatStore().getChats('main');
-  const targets = orderShareTargets(chats, recentOutgoingChats(), SHARE_TARGET_LIMIT);
+  const store = getChatStore();
+  const recentIds: number[] = recentOutgoingChats();
+  const chats: ChatEntry[] = store.getChats('main').slice();
+  const seen: Set<number> = new Set<number>(chats.map((chat: ChatEntry): number => chat.id));
+  // Recently messaged archived chats still belong in quick share targets without
+  // pulling unmessaged archived channels into the fallback tail.
+  for (let i = 0; i < recentIds.length; i++) {
+    const id: number = recentIds[i];
+    if (id !== 0 && !seen.has(id)) {
+      const entry = store.entryOf(id);
+      if (entry !== undefined && entry.id !== 0) {
+        seen.add(id);
+        chats.push(entry);
+      }
+    }
+  }
+  const targets = orderShareTargets(chats, recentIds, SHARE_TARGET_LIMIT);
   return pickerRows(targets.map((target: ShareTarget): ShareRow => ({
     chatId: target.chatId, title: target.title, subtitle: '', avatarPath: target.avatarPath,
     initials: target.initials, isSavedMessages: target.isSavedMessages

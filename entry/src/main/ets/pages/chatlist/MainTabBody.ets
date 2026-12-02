@@ -612,9 +612,10 @@ export struct MainTabBody {
     return this.contentTopInset + (this.continuousPanel ? 0 : EDGE_OVERLAY_VP);
   }
 
-  private archiveOffset(): number {
+  private archiveOffset(): number | undefined {
     // currentOffset is measured from content origin, including start inset.
-    return this.listScroller.currentOffset().yOffset + this.listStartInset();
+    const y = this.listScroller.currentOffset()?.yOffset;
+    return y === undefined ? undefined : y + this.listStartInset();
   }
 
   private listEndInset(): number {
@@ -671,7 +672,9 @@ export struct MainTabBody {
         this.archiveHintTimer = setTimeout((): void => {
           this.archiveHintTimer = -1;
           if (this.archiveGesture.touching) {
-            const nextReady = this.archiveGesture.ready(this.archiveOffset(), this.archiveExtent(), Date.now());
+            const y = this.archiveOffset();
+            if (y === undefined) { return; }
+            const nextReady = this.archiveGesture.ready(y, this.archiveExtent(), Date.now());
             if (!this.archiveReady && nextReady) {
               navigationHaptics.play('folder');
             }
@@ -693,7 +696,9 @@ export struct MainTabBody {
     this.clearArchiveHint();
     const wasRevealed: boolean = this.archiveRevealed;
     const wasReady: boolean = this.archiveReady;
-    const target = this.archiveGesture.release(this.archiveOffset(), this.archiveExtent(),
+    const extent = this.archiveExtent();
+    // Releasing after the list detached must end the touch without starting a snap.
+    const target = this.archiveGesture.release(this.archiveOffset() ?? extent, extent,
       Date.now(), this.archiveRowShown(), cancelled);
     if (this.archiveRevealed !== this.archiveGesture.revealed) { this.archiveRevealed = this.archiveGesture.revealed; }
     if (this.archivePulling) { this.archivePulling = false; }
@@ -921,12 +926,15 @@ export struct MainTabBody {
       if (this.archiveGesture.settling) {
         return { offsetRemain: source === ScrollSource.SCROLLER_ANIMATION || source === ScrollSource.SCROLLER ? offset : 0 };
       }
-      return { offsetRemain: this.archiveGesture.filter(offset, this.archiveOffset(), this.archiveExtent(),
+      const y = this.archiveOffset();
+      if (y === undefined) { return { offsetRemain: offset }; }
+      return { offsetRemain: this.archiveGesture.filter(offset, y, this.archiveExtent(),
         source === ScrollSource.DRAG, this.archiveRowShown()) };
     })
     .onDidScroll((offset: number, state: ScrollState): void => {
       this.updateScrollActivity(state);
-      const y: number = this.archiveOffset();
+      const y = this.archiveOffset();
+      if (y === undefined) { return; }
       this.updateImmersiveBars(offset, y <= this.archiveExtent());
       // 复用同一帧已经取到的 y，不再多调一次 currentOffset()（这个回调每帧都跑）。
       const report: ((delta: number, atTop: boolean) => void) | undefined = this.onScrollForFolderBar;
@@ -957,7 +965,8 @@ export struct MainTabBody {
       }
     })
     .onScrollStop((): void => {
-      if (this.archiveSnapTarget === null || Math.abs(this.archiveOffset() - this.archiveSnapTarget) < 1) {
+      const y = this.archiveOffset();
+      if (this.archiveSnapTarget === null || y === undefined || Math.abs(y - this.archiveSnapTarget) < 1) {
         this.archiveGesture.settling = false;
         this.archiveSnapTarget = null;
       }

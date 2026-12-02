@@ -1,19 +1,19 @@
 import { showToast } from '../../util/toast';
-import { promptAction, router } from '@kit.ArkUI';
+import { ComposerLayoutFrame } from '../chat/ComposerLayoutFrame';
+import { FolderDeletePrompt } from '../common/FolderDeletePrompt';
 import { TdError } from '../../tdkit/TdTypes';
-import { getFolderStore } from '../../tdkit/Globals';
+import { getActiveTdAccountSlot, getFolderStore, getTdClient } from '../../tdkit/Globals';
+import { TdClient } from '../../tdkit/TdClient';
 import { FolderInfo } from '../../store/FolderStore';
 import {
-  FolderChatSummary, FolderData, FolderLimits, RecommendedFolder,
-  deleteFolder, folderChatCount, getFolder, getFolderChatsToLeave,
-  getFolderChatSummaries, getFolderLimits, getRecommendedFolders,
+  FolderData, FolderLimits, RecommendedFolder,
+  folderChatCount, getFolder, getFolderLimits, getRecommendedFolders,
   reorderFolders, saveFolder, setFolderTagsEnabled
 } from '../../store/FolderApi';
 import { FolderEditParams } from './FolderEditPage';
 import { MAIN_LIST_ROW, combinedRows, minRowFor, moveRow, splitRows, FolderOrder } from '../../util/folderOrder';
 import { getBoolOption } from '../../store/PrivacyApi';
 import { OPT_IS_PREMIUM } from '../../store/PrivacyStore';
-import { AvatarView } from '../chatlist/AvatarView';
 import {
   KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration
 } from '../../store/AppSettings';
@@ -24,7 +24,7 @@ import {
 } from '../../util/theme';
 import { plural, str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
-import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
+import { overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { logE, logW } from '../../util/log';
 import { HdsSubDestination } from '../common/HdsSubDestination';
 import { BLUR_MAX_VP, EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
@@ -36,7 +36,6 @@ import {
 } from '../../util/edgeBlurSetting';
 
 const CARD_RADIUS: number = 14;
-const DANGER: string = '#E64646';
 const ROW_HEIGHT: number = 66;
 // 拖拽时一格的位移：行高 + 行间分隔线，否则累计几行后会错位。
 const ROW_STEP: number = ROW_HEIGHT + 0.5;
@@ -82,11 +81,14 @@ export struct ChatFoldersPage {
   @State recommendations: RecommendedFolder[] = [];
   @State recommendationState: string = 'loading';
   @State limits: FolderLimits = { folderCount: 10, chosenChatCount: 100 };
-  @State deleteSheetOpen: boolean = false;
-  @State deleteTargetId: number = 0;
-  @State deleteTargetTitle: string = '';
-  @State leaveChoices: FolderChatSummary[] = [];
-  @State leaveSelected: number[] = [];
+  @State private deleteTarget: FolderInfo | null = null;
+  @State private focusRow: number = 0;
+  private deleteSlot: string = '';
+  private ownerSlot: string = '';
+  private owner: TdClient | null = null;
+  private focusPending: boolean = false;
+  private focusScheduled: boolean = false;
+  private routeStack: NavPathStack | undefined = undefined;
   private unsubscribe: (() => void) | null = null;
   private active: boolean = false;
   private initialTimer: number = -1;
@@ -104,18 +106,24 @@ export struct ChatFoldersPage {
 
   aboutToAppear(): void {
     this.active = true;
+    this.owner = getTdClient();
+    this.ownerSlot = getActiveTdAccountSlot();
     if (this.unsubscribe !== null) { this.unsubscribe(); }
     const store = getFolderStore();
     this.folders = store.getFolders();
     this.mainPos = store.getMainChatListPosition();
     this.tagsEnabled = store.areTagsEnabled();
     this.loading = !store.isReady();
-    getBoolOption(OPT_IS_PREMIUM).then((value: boolean): void => {
-      if (this.active) { this.premium = value; }
+    getBoolOption(OPT_IS_PREMIUM, getTdClient()).then((value: boolean): void => {
+      if (this.active && this.sameAccount()) { this.premium = value; }
     }).catch((): void => {});
     this.loadError = false;
     this.unsubscribe = store.subscribe((folders: FolderInfo[]): void => {
-      if (!this.active) { return; }
+      if (!this.active || !this.sameAccount()) { return; }
+      if (this.draggingIndex >= 0) {
+        this.draggingIndex = -1;
+        this.dragOffsetY = 0;
+      }
       this.folders = folders;
       this.mainPos = store.getMainChatListPosition();
       this.tagsEnabled = store.areTagsEnabled();
@@ -124,6 +132,7 @@ export struct ChatFoldersPage {
         this.loadError = false;
         this.clearInitialTimer();
       }
+      this.revealFocus();
       this.refreshCounts(folders);
     });
     if (!store.isReady()) { this.armInitialTimer(); }
@@ -208,9 +217,40 @@ export struct ChatFoldersPage {
     return value === undefined ? str('counting') : plural('cf_about_chats', value, value);
   }
 
+  private sameAccount(): boolean {
+    return this.owner === getTdClient() && this.ownerSlot === getActiveTdAccountSlot();
+  }
+
+  private acceptFocus(param: Object | undefined): void {
+    const fields = param as Record<string, Object> | undefined;
+    if (!fields) { return; }
+    const id = fields['focusFolderId'];
+    if (typeof id !== 'number' || id < 0) { return; }
+    if (fields['folderSlot'] !== getActiveTdAccountSlot() || !this.sameAccount()) {
+      this.routeStack?.pop();
+      return;
+    }
+    this.focusRow = id === 0 ? MAIN_LIST_ROW : id;
+    this.focusPending = true;
+    this.revealFocus();
+  }
+
+  private revealFocus(): void {
+    if (this.focusScheduled || !this.active || !this.focusPending || this.blurViewH <= 0 || this.loading) { return; }
+    this.focusScheduled = true;
+    this.getUIContext().postFrameCallback(new ComposerLayoutFrame((): void => {
+      this.focusScheduled = false;
+      if (!this.active || this.loading || !this.focusPending || !this.sameAccount()) { return; }
+      const index = this.rows().indexOf(this.focusRow);
+      if (index < 0) { return; }
+      this.hdsScroller.scrollTo({ xOffset: 0, yOffset: index * ROW_STEP });
+      this.focusPending = false;
+    }));
+  }
+
   private openEditor(id: number): void {
-    if (this.operationKey !== '') { return; }
-    const params: FolderEditParams = { folderId: id };
+    if (this.operationKey !== '' || !this.sameAccount()) { return; }
+    const params: FolderEditParams = { folderId: id, folderSlot: getActiveTdAccountSlot() };
     this.getUIContext().getRouter().pushUrl({ url: 'pages/main/FolderEditPage', params });
   }
 
@@ -253,31 +293,33 @@ export struct ChatFoldersPage {
     }
   }
 
+  private nudgeFolder(rowId: number, step: number): void {
+    const from = this.rows().indexOf(rowId);
+    if (from >= 0) { this.moveFolder(from, from + step); }
+  }
+
   // from / to 是混合列表（rows()）的行号，「所有」那行也能挪。
   private moveFolder(from: number, to: number): void {
-    if (this.operationKey !== '') { return; }
+    if (this.operationKey !== '' || !this.sameAccount()) { return; }
     const current: number[] = this.rows();
     const nextRows: number[] = moveRow(current, from, to);
     if (nextRows === current) { return; }
     const order: FolderOrder = splitRows(nextRows);
     // Telegram 只许 Premium 把「所有」挪离第 0 位，普通账号发过去会被拒。
     if (!this.premium && order.mainPosition !== 0) { return; }
-    const previous = this.folders.slice();
-    const previousMain: number = this.mainPos;
+    const store = getFolderStore();
     const byId: Map<number, FolderInfo> = new Map<number, FolderInfo>();
-    previous.forEach((folder: FolderInfo): void => { byId.set(folder.id, folder); });
+    this.folders.forEach((folder: FolderInfo): void => { byId.set(folder.id, folder); });
     this.folders = order.folderIds.map((id: number): FolderInfo => byId.get(id) as FolderInfo);
     this.mainPos = order.mainPosition;
     this.operationKey = 'reorder';
     reorderFolders(order.folderIds, order.mainPosition).then((): void => {
-      if (this.active) { this.operationKey = ''; }
+      if (this.active && this.sameAccount()) { this.operationKey = ''; }
     }).catch((error: TdError): void => {
-      if (!this.active) { return; }
+      if (!this.active || !this.sameAccount()) { return; }
       this.operationKey = '';
-      this.folders = previous;
-      this.mainPos = previousMain;
-      getFolderStore().applyLocalOrder(previous.map((folder: FolderInfo): number => folder.id),
-        previousMain);
+      this.folders = store.getFolders();
+      this.mainPos = store.getMainChatListPosition();
       showToast($r('app.string.cf_reorder_failed'), 1800);
       logE(`ChatFoldersPage.reorder failed: ${error.message}`);
     });
@@ -300,66 +342,10 @@ export struct ChatFoldersPage {
   }
 
   private prepareDelete(folder: FolderInfo): void {
-    if (this.operationKey !== '') { return; }
-    this.operationKey = `delete_prepare_${folder.id}`;
-    getFolderChatsToLeave(folder.id).then((ids: number[]): Promise<FolderChatSummary[]> => {
-      if (ids.length === 0) { return Promise.resolve([]); }
-      return getFolderChatSummaries(ids);
-    }).then((rows: FolderChatSummary[]): void => {
-      if (!this.active) { return; }
-      this.operationKey = '';
-      if (rows.length === 0) {
-        this.confirmSimpleDelete(folder);
-      } else {
-        this.deleteTargetId = folder.id;
-        this.deleteTargetTitle = folder.title;
-        this.leaveChoices = rows;
-        this.leaveSelected = [];
-        this.deleteSheetOpen = true;
-      }
-    }).catch((error: TdError): void => {
-      if (!this.active) { return; }
-      this.operationKey = '';
-      // Failure to calculate optional leave choices must not make the folder
-      // impossible to remove; default to keeping all chats.
-      logW(`ChatFoldersPage.getChatsToLeave failed: ${error.message}`);
-      this.confirmSimpleDelete(folder);
-    });
-  }
-
-  private confirmSimpleDelete(folder: FolderInfo): void {
-    this.getUIContext().getPromptAction().showDialog({
-      title: $r('app.string.cf_delete'),
-      message: str('cf_delete_confirm', folder.title),
-      buttons: [
-        { text: $r('app.string.cancel'), color: COLOR_TEXT_SECONDARY as string },
-        { text: $r('app.string.delete'), color: DANGER }
-      ]
-    }).then((result: promptAction.ShowDialogSuccessResponse): void => {
-      if (result.index === 1) { this.deleteNow(folder.id, []); }
-    }).catch((): void => {});
-  }
-
-  private toggleLeave(id: number): void {
-    this.leaveSelected = this.leaveSelected.indexOf(id) >= 0
-      ? this.leaveSelected.filter((value: number): boolean => value !== id)
-      : [...this.leaveSelected, id];
-  }
-
-  private deleteNow(id: number, leaveIds: number[]): void {
-    if (this.operationKey !== '') { return; }
-    this.operationKey = `delete_${id}`;
-    deleteFolder(id, leaveIds).then((): void => {
-      if (!this.active) { return; }
-      this.operationKey = '';
-      this.deleteSheetOpen = false;
-      showToast($r('app.string.cf_deleted'), 1500);
-    }).catch((error: TdError): void => {
-      if (!this.active) { return; }
-      this.operationKey = '';
-      showToast($r('app.string.delete_failed_retry'), 1800);
-      logE(`ChatFoldersPage.delete failed: ${error.message}`);
-    });
+    if (this.operationKey !== '' || !this.sameAccount()) { return; }
+    this.operationKey = 'delete';
+    this.deleteSlot = getActiveTdAccountSlot();
+    this.deleteTarget = folder;
   }
 
   private addRecommendation(index: number): void {
@@ -435,9 +421,9 @@ export struct ChatFoldersPage {
     Menu() {
       MenuItem({ content: $r('app.string.cf_edit') }).onClick((): void => this.openEditor(folder.id));
       MenuItem({ content: $r('app.string.move_up') }).enabled(index > minRowFor(this.premium))
-        .onClick((): void => this.moveFolder(index, index - 1));
+        .onClick((): void => this.nudgeFolder(folder.id, -1));
       MenuItem({ content: $r('app.string.move_down') }).enabled(index < this.rows().length - 1)
-        .onClick((): void => this.moveFolder(index, index + 1));
+        .onClick((): void => this.nudgeFolder(folder.id, 1));
       MenuItem({ content: $r('app.string.cf_delete') }).onClick((): void => this.prepareDelete(folder));
     }
   }
@@ -447,9 +433,9 @@ export struct ChatFoldersPage {
   allChatsMenu(index: number) {
     Menu() {
       MenuItem({ content: $r('app.string.move_up') }).enabled(index > 0)
-        .onClick((): void => this.moveFolder(index, index - 1));
+        .onClick((): void => this.nudgeFolder(MAIN_LIST_ROW, -1));
       MenuItem({ content: $r('app.string.move_down') }).enabled(index < this.rows().length - 1)
-        .onClick((): void => this.moveFolder(index, index + 1));
+        .onClick((): void => this.nudgeFolder(MAIN_LIST_ROW, 1));
     }
   }
 
@@ -526,7 +512,7 @@ export struct ChatFoldersPage {
           ? { radius: 12, color: '#22000000', offsetX: 0, offsetY: 4 }
           : { radius: 0, color: Color.Transparent, offsetX: 0, offsetY: 0 })
         .backgroundColor(this.draggingIndex === index
-          ? $r('app.color.surface') : Color.Transparent)
+          ? $r('app.color.surface') : (this.focusRow === rowId ? $r('app.color.surface_alt') : Color.Transparent))
         // 让位动画只作用于没被拖的行，被拖那行必须跟手、不能有插值延迟。
         .animation(this.draggingIndex === index
           ? undefined
@@ -550,7 +536,8 @@ export struct ChatFoldersPage {
                 if (this.draggingIndex === index) { this.endDrag(); }
               })
               .onActionCancel((): void => {
-                if (this.draggingIndex === index) { this.endDrag(); }
+                this.draggingIndex = -1;
+                this.dragOffsetY = 0;
               })
           )
         );
@@ -647,59 +634,31 @@ export struct ChatFoldersPage {
         if (h > 0 && Math.abs(h - this.blurViewH) > 0.5) {
           this.blurViewH = h;
         }
+        this.revealFocus();
       });
-  }
-
-  @Builder
-  leaveSheet() {
-    Column() {
-      Text($r('app.string.cf_delete')).fontSize(19).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
-        .padding({ top: 14, bottom: 4 });
-      Text(str('cf_delete_note', this.deleteTargetTitle))
-        .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center)
-        .padding({ left: 24, right: 24, bottom: 8 });
-      List() {
-        ForEach(this.leaveChoices, (chat: FolderChatSummary) => {
-          ListItem() {
-            Row({ space: 12 }) {
-              AvatarView({ avatarPath: chat.avatarPath, initials: chat.initials, colorSeed: chat.id, avatarSize: 38 });
-              Text(chat.title).fontSize(16).fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1)
-                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-              Toggle({ type: ToggleType.Checkbox, isOn: this.leaveSelected.indexOf(chat.id) >= 0 })
-                .selectedColor(DANGER).onChange((): void => this.toggleLeave(chat.id));
-            }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 });
-          }
-        }, (chat: FolderChatSummary): string => `leave_${chat.id}`);
-      }.layoutWeight(1).width('100%').scrollBar(BarState.Off);
-      Text(this.leaveSelected.length > 0 ? plural('cf_delete_and_leave', this.leaveSelected.length, this.leaveSelected.length) : $r('app.string.cf_delete_only'))
-        .fontSize(16).fontWeight(FontWeight.Medium).fontColor(Color.White).textAlign(TextAlign.Center)
-        // width('100%') 不能和横向 margin 同时用：百分比宽先按父宽定值，margin 再叠在
-        // 外部，总宽 = 父宽 + left + right，右端会被裁掉。宽度改用 calc 扣掉左右 margin。
-        .width('calc(100% - 32vp)').padding({ top: 12, bottom: 12 }).backgroundColor(DANGER).borderRadius(12)
-        .margin({ left: 16, right: 16, top: 8, bottom: this.bottomSafe + 10 })
-        .onClick((): void => this.deleteNow(this.deleteTargetId, this.leaveSelected));
-    }.width('100%').height('100%');
   }
 
   build() {
     Column() {
-    // 三个状态分支一起包进来。滚动容器在 content() 里，控制器直接接到那边的
-    // Scroll 上（同一个 hdsScroller），标题栏才收缩得起来。
-    HdsSubDestination({
-      title: $r('app.string.settings_folders'),
-      pageBackground: COLOR_PAGE_BG,
-      scroller: this.hdsScroller
-    }) {
-      Column() {
-      if (this.loading) { this.skeleton(); }
-      else if (this.loadError) { this.errorState(); }
-      else { this.content(); }
-      }.width('100%').height('100%');
-    }
-    }.width('100%').height('100%')
-      // bindSheet 留在最外层：页面级浮层，不属于标题栏管辖的内容区。
-      .bindSheet($$this.deleteSheetOpen, this.leaveSheet(), {
-        height: '72%', backgroundColor: COLOR_SURFACE, dragBar: true, blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
-      });
+      HdsSubDestination({
+        title: $r('app.string.settings_folders'),
+        pageBackground: COLOR_PAGE_BG,
+        scroller: this.hdsScroller,
+        onNavStack: (stack: NavPathStack): void => { this.routeStack = stack; },
+        onRouteParams: (param: Object | undefined): void => this.acceptFocus(param)
+      }) {
+        Column() {
+          if (this.loading) { this.skeleton(); }
+          else if (this.loadError) { this.errorState(); }
+          else { this.content(); }
+        }.width('100%').height('100%');
+      }
+      if (this.deleteTarget !== null) {
+        FolderDeletePrompt({
+          folderId: this.deleteTarget.id, title: this.deleteTarget.title, folderSlot: this.deleteSlot,
+          onDone: (): void => { this.deleteTarget = null; this.operationKey = ''; }
+        });
+      }
+    }.width('100%').height('100%');
   }
 }

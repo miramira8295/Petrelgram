@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Ketik untuk kembangkan, kemudian pilih “%1$s”"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Susun semula"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Senyapkan semua"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Belum dibaca sahaja"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Tunjukkan semua"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Tiada sembang belum dibaca"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Senyapkan sembang dalam “%1$s”?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Sembang ini (%1$d) akan disenyapkan tanpa had masa dalam semua folder. Sembang yang ditambah kemudian mengekalkan tetapan pemberitahuannya."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Folder ini menyembunyikan sembang yang disenyapkan."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Tiada sembang untuk disenyapkan"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Senarai sembang penuh gagal dimuatkan. Cuba lagi."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Sembang disenyapkan · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Disenyapkan · %1$d   Belum selesai · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Cuba lagi untuk sembang yang berbaki"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Teks berformat"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Teks berformat"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Pratonton"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Mesej"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Siaran panjang"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Tebal"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Italik"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Garis bawah"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Garis potong"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Spoiler"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Kod sebaris"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Pautan"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Kosongkan format"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Alamat pautan"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Gunakan"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Teks ini tidak dapat ditukar"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Pilih teks dahulu"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Format tidak dapat digunakan. Semak pilihan dan pautan."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d aksara sumber"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Tulis mesej"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Tulis siaran"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Draf"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "Kepada · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Petikan"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Blok kod"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Tajuk"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Senarai"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Senarai tugas"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Buat semula"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Senarai bernombor"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Pemisah"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Jadual"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Lajur"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "URL pautan tidak sah. Masukkan URL penuh atau domain."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Sumber %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __condong__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · %1$d gaya teks dikekalkan"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Catatan panjang · *condong* · jadual & imej"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Draf catatan disimpan berasingan; draf mesej anda selamat"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Draf catatan disimpan — anda boleh kembali bila-bila masa"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Ketik teks spoiler untuk mendedahkan"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Spoiler didedahkan · Ketik untuk sembunyikan"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "Imej akan dimuat turun dan dilampirkan semasa menghantar"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Tanda semua telah dibaca"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Tanda sembang dalam “%1$s” sebagai dibaca?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Sembang belum dibaca ini (%1$d) akan ditandai dibaca dalam semua folder."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Folder ini menyembunyikan sembang yang telah dibaca."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Tiada sembang belum dibaca"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Senarai sembang penuh gagal dimuatkan. Cuba lagi."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Ditandai dibaca · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Ditandai dibaca · %1$d   Belum selesai · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Cuba semula sembang belum selesai"
     }
   ]
 }

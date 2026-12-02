@@ -72,17 +72,22 @@ const ctx=vm.createContext({ViewV2:View,ViewPU:View,probeHit(){},logW(){},thumbP
  Curve:{EaseOut:1,FastOutSlowIn:2},KEY_POWER_SMOOTH_TRANSITIONS:'smooth',powerAnimationDuration:(_k,v)=>v,
  TRANSLATION_FADE_IN_MS:100,TRANSLATION_FADE_OUT_MS:80,TRANSLATION_FADE_LOW:.3,
  takeTranslationInstant:()=>instant,pinForTranslationGrowth:()=>pins++,setTimeout,clearTimeout});
-for(const [f,n]of [['bubbleFocusChannel',['BubbleFocusChannel']],['rowLeaveChannel',['RowLeaveChannel']],['translationLanding',['translationLanded']],['rowIdentityGuard',['checkRenderedGroup']],['messageRowPresentationChannel',['messageRowPresentationFor','subscribeMessageRowPresentation','publishMessageRowPresentations']]])load(ctx,root+'util/'+f+'.ets',n);
-const getSnapshot=ctx.messageRowPresentationFor,subscribe=ctx.subscribeMessageRowPresentation;
-ctx.messageRowPresentationFor=(...a)=>{snapshotReads++;return getSnapshot(...a);};
-ctx.subscribeMessageRowPresentation=(...a)=>{subscriptions++;active++;const off=subscribe(...a);return()=>{active--;off();};};
+for(const [f,n]of [['bubbleFocusChannel',['BubbleFocusChannel']],['rowLeaveChannel',['RowLeaveChannel']],['translationLanding',['translationLanded']],['rowIdentityGuard',['checkRenderedGroup']],['messageRowPresentationChannel',['MessageRowPresentations']]])load(ctx,root+'util/'+f+'.ets',n);
+function trackedChannel(){
+ const channel=new ctx.MessageRowPresentations();
+ const snapshot=channel.snapshot.bind(channel),subscribe=channel.subscribe.bind(channel);
+ channel.snapshot=id=>{snapshotReads++;return snapshot(id);};
+ channel.subscribe=(id,cb)=>{subscriptions++;active++;const off=subscribe(id,cb);return()=>{active--;off();};};
+ return channel;
+}
+const aChannel=trackedChannel(),bChannel=trackedChannel();
 load(ctx,root+'util/drawnStageMetrics.ets',['drawnStageMetrics','DrawnStage','DrawnRowChangeSource']);
 load(ctx,compiled+'pages/chat/ReusableMessageBubble.ts',['ReusableMessageBubble']);
-const actions={bubbleFocus:new ctx.BubbleFocusChannel(),rowLeave:new ctx.RowLeaveChannel()};
+const actions={rowPresentations:aChannel,bubbleFocus:new ctx.BubbleFocusChannel(),rowLeave:new ctx.RowLeaveChannel()};
 function group(id,path=''){return{key:'k'+id,head:{id,rowId:id,contentType:'photo',photoPath:path,translatedText:'',translationHidden:false},photoPaths:[path],photoFailed:[false],memberIds:[id],photoFileIds:[id]};}
 const ga=group(10),gb=group(10),sa=group(10,'/a'),sb=group(10,'/b');
-ctx.publishMessageRowPresentations(1,[sa]);ctx.publishMessageRowPresentations(2,[sb]);
-const pa={group:ga,data:{chatId:1},actions},pb={group:gb,data:{chatId:2},actions};
+aChannel.publish([sa]);bChannel.publish([sb]);
+const pa={group:ga,data:{chatId:1},actions},pb={group:gb,data:{chatId:2},actions:{...actions,rowPresentations:bChannel}};
 const row=new ctx.ReusableMessageBubble(null,pa);assert.equal(row.shownGroup,sa);assert.equal(subscriptions,0);
 row.aboutToAppear();assert.equal(active,1);let writes=0,current=row.liveGroup;
 Object.defineProperty(row,'liveGroup',{get:()=>current,set(v){if(current!==v){writes++;current=v;}}});
@@ -96,18 +101,30 @@ for(let i=0;i<1000;i++){
 // Same-row reuse keeps its snapshot and subscription; late arrivals still win.
 const s0=subscriptions,w0=writes;row.resetStateVarsOnReuse(pa);row.aboutToReuse();assert.equal(subscriptions,s0);assert.equal(writes,w0);
 row.aboutToRecycle();row.resetStateVarsOnReuse(pb);
-const late=group(10,'/late');ctx.publishMessageRowPresentations(2,[late]);row.aboutToReuse();assert.equal(row.shownGroup,late);
-const live=group(10,'/live');ctx.publishMessageRowPresentations(2,[live]);assert.equal(row.shownGroup,live);
+const late=group(10,'/late');bChannel.publish([late]);row.aboutToReuse();assert.equal(row.shownGroup,late);
+const live=group(10,'/live');bChannel.publish([live]);assert.equal(row.shownGroup,live);
 actions.bubbleFocus.set(10,.5);actions.rowLeave.mark([10]);assert.equal(row.jumpFocus,.5);assert.equal(row.leaving,1);
+// Two stacked pages can have the same chat and row numbers. Reattach to the
+// new page's channels even when the compiled view receives no recycle first.
+const sameNumbers={...pa,actions:pb.actions};
+row.resetStateVarsOnReuse(pa);row.aboutToReuse();assert.equal(row.shownGroup,sa);
+row.resetStateVarsOnReuse(sameNumbers);row.aboutToReuse();assert.equal(row.shownGroup,live);
+const bOnly=group(10,'/other-account-only');bChannel.publish([bOnly]);assert.equal(row.shownGroup,bOnly);
+row.resetStateVarsOnReuse(pa);row.aboutToReuse();assert.equal(row.shownGroup,sa);
+bChannel.publish([live]);assert.equal(row.shownGroup,sa);
+row.resetStateVarsOnReuse(pb);row.aboutToReuse();assert.equal(row.shownGroup,live);
 // An already translated snapshot must not replay translation landing on mount.
-row.aboutToRecycle();const translated={...live,head:{...live.head,translatedText:'translated'}};ctx.publishMessageRowPresentations(2,[translated]);
+row.aboutToRecycle();const translated={...live,head:{...live.head,translatedText:'translated'}};bChannel.publish([translated]);
 row.resetStateVarsOnReuse(pb);row.aboutToReuse();assert.equal(animations,0);assert.equal(pins,0);
-const translated2={...translated,head:{...translated.head,translatedText:'new'}};ctx.publishMessageRowPresentations(2,[translated2]);assert.equal(row.shownGroup,translated2);assert.equal(animations,2);assert.equal(pins,1);
-instant=true;const hidden={...translated2,head:{...translated2.head,translationHidden:true}};ctx.publishMessageRowPresentations(2,[hidden]);assert.equal(row.shownGroup,hidden);assert.equal(animations,2);assert.equal(pins,2);
+const translated2={...translated,head:{...translated.head,translatedText:'new'}};bChannel.publish([translated2]);assert.equal(row.shownGroup,translated2);assert.equal(animations,2);assert.equal(pins,1);
+instant=true;const hidden={...translated2,head:{...translated2.head,translationHidden:true}};bChannel.publish([hidden]);assert.equal(row.shownGroup,hidden);assert.equal(animations,2);assert.equal(pins,2);
 row.aboutToRecycle();const missing={group:group(12345),data:{chatId:3},actions};row.resetStateVarsOnReuse(missing);assert.equal(row.firstGroup,missing.group);row.aboutToReuse();assert.equal(row.shownGroup,missing.group);row.aboutToDisappear();assert.equal(active,0);
 // Optional actual pre-change compiler output demonstrates the eliminated write,
 // without pretending this View double reproduces ArkUI frame scheduling.
 if(process.env.BEFORE_PRESENTATION_SEED){
+ const oldChannel=id=>id===1?aChannel:bChannel;
+ ctx.messageRowPresentationFor=(chat,id)=>oldChannel(chat).snapshot(id);
+ ctx.subscribeMessageRowPresentation=(chat,id,cb)=>oldChannel(chat).subscribe(id,cb);
  load(ctx,process.env.BEFORE_PRESENTATION_SEED,['BeforeReusableMessageBubble'],'BeforeReusableMessageBubble');
  const old=new ctx.BeforeReusableMessageBubble(null,pa);old.aboutToAppear();old.aboutToRecycle();let oldWrites=0,oldValue=old.liveGroup;
  Object.defineProperty(old,'liveGroup',{get:()=>oldValue,set(v){if(oldValue!==v){oldWrites++;oldValue=v;}}});

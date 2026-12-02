@@ -16,6 +16,7 @@ export interface DrawnBubbleStyle {
   replaceTranslation?: boolean;
   spoilersRevealed?: boolean;
   expandedBlocks?: ReadonlyArray<number>;
+  senderBadge?: string;
   radius: number; fontSize: number; environment: string; textEnvironment: string;
   role: string; views: string;
 }

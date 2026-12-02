@@ -16,6 +16,7 @@ import { isHandledDeepLinkUri } from '../util/deepLink';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { display, window, KeyboardAvoidMode, UIContext } from '@kit.ArkUI';
 import { bindUIContext, px2vpUI } from '../util/uiContext';
+import { showToast } from '../util/toast';
 import { applyDefaultOrientation } from '../util/appOrientation';
 import { KEY_APP_DARK, darkResourceMode } from '../util/theme';
 import { recomputeAppearance } from '../util/appearance';
@@ -80,6 +81,8 @@ export default class EntryAbility extends UIAbility {
   // loadContent 回调之前窗口还没有内容，setWindowBackgroundColor 必失败
   // （"This window state is abnormal"）——原来每次冷启动都在诊断日志里留一行。
   private contentLoaded: boolean = false;
+  private shareReadFailed: boolean = false;
+  private shareRequest: number = 0;
   private releaseKeepAlive: (() => void) | null = null;
   private downloadSubscriber: commonEventManager.CommonEventSubscriber | null = null;
   // 上一次跑缓存收缩的时间戳；配合 CACHE_TRIM_MIN_INTERVAL_MS 防止频繁切前台反复触发重操作。
@@ -162,6 +165,8 @@ export default class EntryAbility extends UIAbility {
   // 不会拿到半份数据。
   private stashShare(want: Want): void {
     if (this.stashHandoffShare(want)) {
+      this.shareRequest++;
+      this.shareReadFailed = false;
       return;
     }
     if (!isShareWant(want)) {
@@ -170,18 +175,33 @@ export default class EntryAbility extends UIAbility {
     // 用户可能是点了分享面板上那一排推荐头像中的一个（那一排由意图框架画，
     // 见 services/ShareContactDonation）。是的话 want 里带着我们捐献时写进去
     // 的 chatId，直接进那个会话；拿不到就是 0，进应用自己挑。
+    const request = ++this.shareRequest;
+    this.shareReadFailed = false;
     const target: Promise<number> = contactChatIdOf(want);
     parseShareWant(want, this.context.cacheDir).then(
       (payload: SharedPayload | null): void => {
+        if (request !== this.shareRequest) { return; }
         if (payload === null) {
+          this.shareReadFailed = true;
+          this.showShareReadFailure();
           return;
         }
         stashPendingShare(payload);
         // 意图框架推荐的联系人：用户在系统面板上直接点了某个头像，意图与
         // 面板里点头像一致，按记住的那一档走。
-        target.then((chatId: number): void =>
-          this.publishShare(chatId, chatId !== 0 && isAutoSend(readShareSendMode())));
+        target.then((chatId: number): void => {
+          if (request === this.shareRequest) {
+            this.publishShare(chatId, chatId !== 0 && isAutoSend(readShareSendMode()));
+          }
+        });
       });
+  }
+
+  private showShareReadFailure(): void {
+    if (this.contentLoaded && this.shareReadFailed) {
+      this.shareReadFailed = false;
+      showToast($r('app.string.share_failed'));
+    }
   }
 
   // 来路 B。返回 true 表示这个 want 是面板交接，不要再走解析那条路。
@@ -626,6 +646,7 @@ export default class EntryAbility extends UIAbility {
       }
       // 窗口底色要等内容加载完才设得上，见 contentLoaded。
       this.contentLoaded = true;
+      this.showShareReadFailure();
       try {
         this.applyWindowBackground(windowStage.getMainWindowSync(), darkResourceMode(this.context));
       } catch (e) {
@@ -636,6 +657,7 @@ export default class EntryAbility extends UIAbility {
   }
 
   onWindowStageDestroy(): void {
+    this.contentLoaded = false;
     // Main window is destroyed, release UI related resources
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onWindowStageDestroy');
     // 注销 onWindowStageCreate 里挂的窗口监听（官方《窗口监听》：防泄漏）。

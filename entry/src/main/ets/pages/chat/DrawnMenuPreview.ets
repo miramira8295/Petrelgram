@@ -2,6 +2,7 @@ import { CachedImage } from '../common/CachedImage';
 import { StaticMiniThumbnail } from '../common/StaticMiniThumbnail';
 import { CachedImageSpec, CachedImageSpecCache } from '../../util/cachedImageSpec';
 import { MessageEntry } from '../../store/MessageEntry';
+import { thumbPathFor } from '../../util/mediaThumbChannel';
 import { DrawnTileCorners } from './DrawnBubblePlan';
 import { DrawnBubblePainter, DrawnBubbleForeground } from './DrawnBubblePainter';
 import { DrawnCanvasAttributes } from './DrawnNativeAttributes';
@@ -56,7 +57,9 @@ export struct DrawnMenuSticker {
   private path(): string {
     // TGS/WebM are animation sources, not raster images. Their server thumbnail
     // is the static menu cover; only a static sticker may use its source file.
-    return this.msg.photoPath || (this.msg.stickerFormat !== 'tgs' && this.msg.stickerFormat !== 'webm'
+    const photoPath: string = this.msg.photoPath ||
+      (this.msg.photoFileId !== 0 ? thumbPathFor(this.msg.photoFileId) : '');
+    return photoPath || (this.msg.stickerFormat !== 'tgs' && this.msg.stickerFormat !== 'webm'
       ? this.msg.stickerPath : '');
   }
   build() {

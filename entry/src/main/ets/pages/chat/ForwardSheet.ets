@@ -2,15 +2,12 @@ import { showToast } from '../../util/toast';
 import { TargetSendFilter } from '../../services/TargetSendFilter';
 import { TargetFolderTabs } from '../common/TargetFolderTabs';
 import { sendWithChatPermissions, requireForwardPermissions, readForwardPermissionKeys } from '../../store/SendPermissionApi';
-import { TargetGrid } from '../common/TargetGrid';
+import { TargetGrid, TargetGridModel } from '../common/TargetGrid';
 import { ForwardSendTask } from '../../util/forwardSendTask';
 import { ShareRow } from '../../util/shareSearch';
 import { pickerChatRows, localShareRows, searchShareRows, ensureSavedTarget } from '../../services/ShareChatSearch';
 import { FolderInfo } from '../../store/FolderStore';
-import {
-  ALL_FOLDER_ID, forwardColumnsTemplate, forwardGridColumns, forwardListKey
-} from '../../util/forwardFolders';
-import { promptAction } from '@kit.ArkUI';
+import { ALL_FOLDER_ID, forwardListKey } from '../../util/forwardFolders';
 import { ChatEntry } from '../../store/ChatEntry';
 import { getChatStore, getFolderStore, getTdClient } from '../../tdkit/Globals';
 import { TdObject, TdRequest } from '../../tdkit/TdTypes';
@@ -21,7 +18,7 @@ import {
 } from '../../store/AppSettings';
 import { plural, str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
-import { selectionCount, targetSelected, toggleTarget } from '../../util/targetSelection';
+import { selectionCount, toggleTarget } from '../../util/targetSelection';
 import { FanoutResult, fanoutShare } from '../../util/shareFanout';
 
 // "Forward to…" chat picker, extracted from ChatPage.
@@ -34,6 +31,10 @@ import { FanoutResult, fanoutShare } from '../../util/shareFanout';
 // query box and in-flight send state reset per open without explicit teardown.
 // 面板顶边与标题栏（含置顶条/横幅）底边之间留的缝。
 const FORWARD_SHEET_TOP_GAP: number = 8;
+// 首屏与每次增量翻页的本地窗口大小（4 列 × 12 行 ≈ 3 屏）。避免一次性把
+// ChatStore 内存里几百上千个会话全部塞进权限检查与网格。
+const PICKER_WINDOW_SIZE: number = 48;
+const FILTER_NOTIFY_COALESCE_MS: number = 60;
 
 @Component
 export struct ForwardSheet {
@@ -67,16 +68,18 @@ export struct ForwardSheet {
   // The page leaves multi-select mode after a successful forward.
   onSent: () => void = (): void => {};
 
-  @State chats: ChatEntry[] = [];
+  // 静态快照池（打开面板/切文件夹时拍一次，不实时跟随消息重排）与当前窗口切片。
+  private snapshotPool: ChatEntry[] = [];
+  private snapshotIds: Set<number> = new Set<number>();
+  private visibleWindow: number = PICKER_WINDOW_SIZE;
+  private chats: ChatEntry[] = [];
   // 文件夹页签（issue #200）：0 = 全部；列表键随之在 'main' / folder:<id> 之间切。
   @State folderId: number = ALL_FOLDER_ID;
-  // 网格列数按面板可用宽度自适应（见 forwardGridColumns）。
-  @StorageProp('screenWidthVp') screenW: number = 360;
   @State folders: FolderInfo[] = [];
   private unsubFolders: (() => void) | null = null;
   @State query: string = '';
   @State loadState: string = 'ready'; // loading | ready | error
-  @State sendingChatId: number = 0;
+  private sendingChatId: number = 0;
   // 选中的目标会话。点击=切换，底部发送条一次发给全部（util/targetSelection）。
   @State selectedIds: number[] = [];
   // 扇出进行中：整条发送链跑完才落下，期间禁用重复点击。
@@ -91,16 +94,33 @@ export struct ForwardSheet {
   private sendSeq: number = 0;
   private searchSeq: number = 0;
   private searchTimer: number = -1;
-  @State private results: ShareRow[] = [];
+  private results: ShareRow[] = [];
+  @State private searching: boolean = false;
   @State private optionsLocked: boolean = false;
   private sendTask: ForwardSendTask | null = null;
-  private unsubChats: (() => void) | null = null;
+  private gridModel: TargetGridModel = new TargetGridModel();
+  private cachedRawRows: ShareRow[] = [];
+  @State private hasDisplayRows: boolean = false;
 
-  @State private allowedTargetIds: number[] = [];
+  private allowedTargetSet: Set<number> = new Set<number>();
   @State private checkingTargets: boolean = true;
+  @State private checkingVisible: boolean = true;
   @State private targetCheckFailed: boolean = false;
   private targetFilter: TargetSendFilter | null = null;
   private autoPageCount: number = -1;
+  private loadingMore: boolean = false;
+
+  private setAllowedTargetIds(ids: number[]): void {
+    this.allowedTargetSet = new Set<number>(ids);
+  }
+
+  private isTargetAllowed(chatId: number): boolean {
+    return this.allowedTargetSet.has(chatId);
+  }
+
+  private syncGridSelection(): void {
+    this.gridModel.setSelection(this.selectedIds, this.sendingChatId);
+  }
 
   private startTargetFilter(): void {
     this.targetFilter?.dispose();
@@ -111,30 +131,61 @@ export struct ForwardSheet {
         (request: TdRequest): Promise<TdObject> => client.send(request, 15000), this.sourceChatId, this.messageIds),
       (): void => {
         if (this.targetFilter !== filter) { return; }
-        this.allowedTargetIds = filter.allowedIds();
-        this.checkingTargets = filter.checking();
-        this.targetCheckFailed = filter.failed();
-        if (!this.sending && !this.checkingTargets && !this.targetCheckFailed) {
-          this.selectedIds = this.selectedIds.filter((id: number): boolean => this.allowedTargetIds.includes(id));
-          // A page containing only forbidden targets must not prevent reaching later chats.
+        this.allowedTargetSet = filter.allowedSet();
+        const nextChecking: boolean = filter.checking();
+        const nextFailed: boolean = filter.failed();
+        if (this.checkingTargets !== nextChecking) { this.checkingTargets = nextChecking; }
+        if (this.targetCheckFailed !== nextFailed) { this.targetCheckFailed = nextFailed; }
+        this.syncCheckingVisible();
+        this.rebuildDisplayRows();
+        if (!this.sending && !nextChecking && !nextFailed) {
+          const pruned: number[] = this.selectedIds.filter((id: number): boolean => this.allowedTargetSet.has(id));
+          if (pruned.length !== this.selectedIds.length) {
+            this.selectedIds = pruned;
+            this.syncGridSelection();
+          }
+          // A window containing only forbidden targets must not prevent reaching later chats.
           if (this.query.trim() === '' && this.chats.length > 0 &&
-            !this.chats.some((chat: ChatEntry): boolean => this.allowedTargetIds.includes(chat.id)) &&
+            !this.chats.some((chat: ChatEntry): boolean => this.allowedTargetSet.has(chat.id)) &&
             this.autoPageCount !== this.chats.length) {
             this.autoPageCount = this.chats.length;
-            getChatStore().loadMore(this.listKey());
+            this.loadMoreTargets();
           }
         }
-      }, (): boolean => client === getTdClient());
+      }, (): boolean => client === getTdClient(), FILTER_NOTIFY_COALESCE_MS);
     this.targetFilter = filter;
-    filter.bind(client);
+    // 静态面板不监听实时群权限广播，避免活跃账号 updateSupergroup 反复清空重查；
+    // 真正发送前 sendWithChatPermissions 会做最终权限校验。
+    filter.reload();
     this.refreshTargets();
   }
 
+  private syncCheckingVisible(): void {
+    const ids: number[] = this.cachedRawRows.map((row: ShareRow): number => row.chatId);
+    const next: boolean = this.targetFilter !== null && this.targetFilter.checkingIds(ids);
+    if (this.checkingVisible !== next) {
+      this.checkingVisible = next;
+    }
+  }
+
   private refreshTargets(): void {
-    const ids: number[] = this.chats.map((chat: ChatEntry): number => chat.id);
-    ids.push(...this.results.map((row: ShareRow): number => row.chatId));
-    ids.push(...this.selectedIds);
+    this.cachedRawRows = this.query.trim() === '' ? pickerChatRows(this.chats) : this.results;
+    const ids: number[] = this.cachedRawRows.map((row: ShareRow): number => row.chatId);
+    for (let i: number = 0; i < this.selectedIds.length; i++) {
+      ids.push(this.selectedIds[i]);
+    }
     this.targetFilter?.include(ids);
+    this.syncCheckingVisible();
+    this.rebuildDisplayRows();
+  }
+
+  private rebuildDisplayRows(): void {
+    const filtered: ShareRow[] = this.filteredChats();
+    this.gridModel.setRows(filtered);
+    const hasRows: boolean = filtered.length > 0;
+    if (this.hasDisplayRows !== hasRows) {
+      this.hasDisplayRows = hasRows;
+    }
   }
 
   aboutToAppear(): void {
@@ -147,7 +198,7 @@ export struct ForwardSheet {
         this.selectFolder(ALL_FOLDER_ID);
       }
     });
-    this.bindChats();
+    this.captureSnapshot();
     this.loadChats();
   }
 
@@ -156,30 +207,94 @@ export struct ForwardSheet {
     this.targetFilter = null;
     this.sendSeq++;
     this.searchSeq++;
-    if (this.searchTimer !== -1) { clearTimeout(this.searchTimer); }
+    this.searching = false;
+    if (this.searchTimer !== -1) { clearTimeout(this.searchTimer); this.searchTimer = -1; }
     this.seq++;
-    if (this.unsubChats !== null) {
-      this.unsubChats();
-      this.unsubChats = null;
-    }
     if (this.unsubFolders !== null) {
       this.unsubFolders();
       this.unsubFolders = null;
     }
   }
 
-  private listKey(): string {
-    return forwardListKey(this.folderId);
+  private listKeys(): string[] {
+    return this.folderId === ALL_FOLDER_ID ? ['main', 'archive'] : [forwardListKey(this.folderId)];
   }
 
-  // 订阅当前页签对应的那个分桶；切页签时换订阅。回调会立刻给一次缓存里的列表。
-  private bindChats(): void {
-    if (this.unsubChats !== null) {
-      this.unsubChats();
+  // 从 ChatStore 一次性拍下当前列表快照（静态不跳动），首屏只切前 PICKER_WINDOW_SIZE 条。
+  private captureSnapshot(): void {
+    const store = getChatStore();
+    const seen: Set<number> = new Set<number>();
+    const rows: ChatEntry[] = [];
+    for (const key of this.listKeys()) {
+      for (const chat of store.getChats(key)) {
+        if (chat.id !== 0 && !seen.has(chat.id)) {
+          seen.add(chat.id);
+          rows.push(chat);
+        }
+      }
     }
-    this.unsubChats = getChatStore().subscribe((list: ChatEntry[]): void => {
-      this.applyChats(list);
-    }, this.listKey());
+    this.snapshotPool = rows;
+    this.snapshotIds = seen;
+    this.visibleWindow = PICKER_WINDOW_SIZE;
+    this.applyVisibleSlice();
+  }
+
+  // 翻页/首次加载完成后，只把新出现的会话追加到快照末尾，保持已展示项顺序静止不变。
+  private appendNewFromStore(): boolean {
+    const store = getChatStore();
+    let added: boolean = false;
+    for (const key of this.listKeys()) {
+      for (const chat of store.getChats(key)) {
+        if (chat.id !== 0 && !this.snapshotIds.has(chat.id)) {
+          this.snapshotIds.add(chat.id);
+          this.snapshotPool.push(chat);
+          added = true;
+        }
+      }
+    }
+    return added;
+  }
+
+  private applyVisibleSlice(): void {
+    const slice: ChatEntry[] = this.snapshotPool.slice(0, this.visibleWindow);
+    this.chats = slice;
+    if (this.chats.length > 0 && this.loadState !== 'ready') {
+      this.loadState = 'ready';
+    }
+    this.refreshTargets();
+  }
+
+  private async loadListPages(more: boolean): Promise<boolean> {
+    const store = getChatStore();
+    const loaded = await Promise.all(this.listKeys().map((key: string): Promise<boolean> =>
+      more ? store.loadMore(key) : store.ensureLoaded(key)));
+    return loaded.some((ok: boolean): boolean => ok);
+  }
+
+  private loadMoreTargets(): void {
+    if (this.query.trim() !== '') {
+      return;
+    }
+    if (this.visibleWindow < this.snapshotPool.length) {
+      this.visibleWindow += PICKER_WINDOW_SIZE;
+      this.applyVisibleSlice();
+      return;
+    }
+    if (this.loadingMore) {
+      return;
+    }
+    this.loadingMore = true;
+    const seq: number = this.seq;
+    this.loadListPages(true).then((): void => {
+      this.loadingMore = false;
+      if (seq !== this.seq) { return; }
+      if (this.appendNewFromStore()) {
+        this.visibleWindow += PICKER_WINDOW_SIZE;
+        this.applyVisibleSlice();
+      }
+    }).catch((): void => {
+      this.loadingMore = false;
+    });
   }
 
   private selectFolder(id: number): void {
@@ -187,40 +302,35 @@ export struct ForwardSheet {
       return;
     }
     this.autoPageCount = -1;
+    this.loadingMore = false;
     this.folderId = id;
-    this.chats = [];
-    this.bindChats();
+    this.captureSnapshot();
     this.loadChats();
-    this.onQueryChanged(this.query);
+    if (this.query.trim() !== '') {
+      this.onQueryChanged(this.query);
+    }
   }
 
   private bottomInset(): number {
     return this.keyboardH > 0 ? Math.max(this.bottomSafe, 12) : this.bottomSafe;
   }
 
-  private applyChats(list: ChatEntry[]): void {
-    // 只排占位条目。**不能写 id > 0**：Telegram 的 chat id 只有私聊是正数，
-    // 普通群是负数、超级群和频道是 -100… 开头的负数，那样写等于把所有群组
-    // 和频道都过滤掉——现象就是转发时只列得出个人。
-    this.chats = list.filter((chat: ChatEntry): boolean => chat.id !== 0);
-    if (this.chats.length > 0) {
-      this.loadState = 'ready';
-    }
-    this.refreshTargets();
-  }
-
-  // The subscription above has already seeded `chats`; this only drives the
-  // loading/error state and asks the store to fill an empty cache.
   private loadChats(): void {
     this.loadState = this.chats.length > 0 ? 'ready' : 'loading';
     const seq: number = ++this.seq;
-    Promise.all([getChatStore().ensureLoaded(this.listKey()), ensureSavedTarget().then((): boolean => true).catch((): boolean => false)])
+    Promise.all([this.loadListPages(false), ensureSavedTarget().then((): boolean => true).catch((): boolean => false)])
       .then((loaded: boolean[]): void => {
       const success: boolean = loaded[0] || loaded[1];
       if (seq !== this.seq) {
         return;
       }
-      this.applyChats(getChatStore().getChats(this.listKey()));
+      const hadFullWindow: boolean = this.chats.length >= this.visibleWindow;
+      const appended: boolean = this.appendNewFromStore();
+      if (appended && !hadFullWindow) {
+        this.applyVisibleSlice();
+      } else if (this.chats.length === 0 && this.snapshotPool.length > 0) {
+        this.applyVisibleSlice();
+      }
       if (!success && this.chats.length === 0) {
         this.loadState = 'error';
       } else {
@@ -236,11 +346,11 @@ export struct ForwardSheet {
     }
     this.loadState = 'loading';
     const seq: number = ++this.seq;
-    getChatStore().loadMore(this.listKey()).then((): void => {
+    this.loadListPages(true).then((): void => {
       if (seq !== this.seq) {
         return;
       }
-      this.applyChats(getChatStore().getChats(this.listKey()));
+      this.captureSnapshot();
       this.loadState = this.chats.length > 0 ? 'ready' : 'error';
     });
   }
@@ -255,43 +365,52 @@ export struct ForwardSheet {
 
   private filteredChats(): ShareRow[] {
     const rows: ShareRow[] = this.query.trim() === '' ? pickerChatRows(this.chats) : this.results;
-    return rows.filter((row: ShareRow): boolean => this.allowedTargetIds.includes(row.chatId));
+    return rows.filter((row: ShareRow): boolean => this.isTargetAllowed(row.chatId));
   }
 
   private onQueryChanged(query: string): void {
     this.query = query;
     const seq: number = ++this.searchSeq;
     if (this.searchTimer !== -1) { clearTimeout(this.searchTimer); this.searchTimer = -1; }
-    if (query.trim() === '') { this.results = []; this.refreshTargets(); return; }
-    this.results = localShareRows(query, this.folderId);
+    if (query.trim() === '') { this.searching = false; this.results = []; this.refreshTargets(); return; }
+    this.searching = true;
+    this.results = localShareRows(query, this.folderId, true);
     this.refreshTargets();
     const folderId: number = this.folderId;
     this.searchTimer = setTimeout((): void => {
       this.searchTimer = -1;
-      searchShareRows(query, folderId).then((rows: ShareRow[]): void => {
-        if (seq === this.searchSeq) { this.results = rows; this.refreshTargets(); }
+      searchShareRows(query, folderId, true).then((rows: ShareRow[]): void => {
+        if (seq === this.searchSeq) { this.searching = false; this.results = rows; this.refreshTargets(); }
+      }).catch((): void => {
+        if (seq === this.searchSeq) { this.searching = false; }
       });
     }, 220);
   }
 
   private toggleTarget(chatId: number): void {
-    if (this.sending || !this.allowedTargetIds.includes(chatId)) {
+    if (this.sending || !this.isTargetAllowed(chatId)) {
       return;
     }
     this.selectedIds = toggleTarget(this.selectedIds, chatId);
+    this.syncGridSelection();
   }
 
   private titleOf(chatId: number): string {
-    const row: ShareRow | undefined = pickerChatRows(this.chats).find(
-      (candidate: ShareRow): boolean => candidate.chatId === chatId);
-    return row?.title ?? getChatStore().entryOf(chatId)?.title ?? '';
+    const fromGrid: string | undefined = this.gridModel.stateOf(chatId)?.row.title;
+    if (fromGrid !== undefined && fromGrid !== '') { return fromGrid; }
+    for (let i: number = 0; i < this.snapshotPool.length; i++) {
+      if (this.snapshotPool[i].id === chatId) {
+        return this.snapshotPool[i].isSavedMessages ? str('cl_saved_messages') : this.snapshotPool[i].title;
+      }
+    }
+    return getChatStore().entryOf(chatId)?.title ?? '';
   }
 
   // 发给选中的全部会话。串行（见 util/shareFanout 的说明），每个目标各自
   // 按 100 一批切开（buildForwardMessagesRequests 的既有契约）。
   private sendToSelected(): void {
     if (this.sending || this.selectedIds.length === 0 || this.messageIds.length === 0 ||
-      !this.selectedIds.every((id: number): boolean => this.allowedTargetIds.includes(id))) {
+      !this.selectedIds.every((id: number): boolean => this.isTargetAllowed(id))) {
       return;
     }
     const seq: number = ++this.sendSeq;
@@ -307,6 +426,7 @@ export struct ForwardSheet {
     fanoutShare(targets, (chatId: number): Promise<void> => {
       if (seq !== this.sendSeq) { return Promise.reject(new Error('forward closed')); }
       this.sendingChatId = chatId;
+      this.syncGridSelection();
       const client = getTdClient();
       return requireForwardPermissions((request: TdRequest): Promise<TdObject> => client.send(request, 15000),
         chatId, task.sourceChatId(), task.remainingMessageIds(chatId)).then((): Promise<void> =>
@@ -320,6 +440,7 @@ export struct ForwardSheet {
       this.selectedIds = result.failedIds;
       this.sending = false;
       this.sendingChatId = 0;
+      this.syncGridSelection();
       if (result.failed === 0) {
         this.close();
         this.onSent();
@@ -343,15 +464,17 @@ export struct ForwardSheet {
   @Styles
   rowNormalStyle() {
     .backgroundColor(Color.Transparent)
+    .borderRadius(17)
     .opacity(1)
     .scale({ x: 1, y: 1 })
   }
 
   @Styles
   rowPressedStyle() {
-    .backgroundColor($r('app.color.surface_alt'))
-    .opacity(0.76)
-    .scale({ x: 0.985, y: 0.96 })
+    .backgroundColor($r('app.color.press_overlay'))
+    .borderRadius(17)
+    .opacity(0.85)
+    .scale({ x: 0.92, y: 0.92 })
   }
 
   // 取消「隐藏来源」时连带取消「移除说明文字」：TDLib 的 remove_caption 只在
@@ -382,18 +505,21 @@ export struct ForwardSheet {
   // （出现/消失会把上面的网格顶一下，滚动位置跟着跳）。
   @Builder
   sendBar() {
-    Row({ space: 8 }) {
-      Text(this.selectedIds.length === 0
-        ? str('fw_pick_targets')
-        : str('fw_send_n', selectionCount(this.selectedIds)))
-        .fontSize(15).fontWeight(FontWeight.Medium)
-        .fontColor(this.selectedIds.length === 0 ? COLOR_TEXT_SECONDARY : Color.White)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-      if (this.sending) {
-        LoadingProgress().width(18).height(18).color(Color.White);
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Row({ space: 8 }) {
+        Text(this.selectedIds.length === 0
+          ? str('fw_pick_targets')
+          : str('fw_send_n', selectionCount(this.selectedIds)))
+          .fontSize(15).fontWeight(FontWeight.Medium)
+          .fontColor(this.selectedIds.length === 0 ? COLOR_TEXT_SECONDARY : Color.White)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+        if (this.sending) {
+          LoadingProgress().width(18).height(18).color(Color.White);
+        }
       }
+      .width('100%').justifyContent(FlexAlign.Center);
     }
-    .width('100%').height(44).justifyContent(FlexAlign.Center)
+    .width('100%').height(44)
     .borderRadius(12)
     .backgroundColor(this.selectedIds.length === 0 ? $r('app.color.surface_alt') : COLOR_PRIMARY)
     .enabled(this.selectedIds.length > 0 && !this.sending)
@@ -487,7 +613,8 @@ export struct ForwardSheet {
         }
         Column() { this.forwardOptionsRow(); }.enabled(!this.optionsLocked).opacity(this.optionsLocked ? 0.5 : 1);
         this.sendBar();
-        if (this.loadState === 'loading' || (this.checkingTargets && this.allowedTargetIds.length === 0)) {
+        if (!this.hasDisplayRows && (this.loadState === 'loading' || this.searching ||
+          this.checkingVisible || this.checkingTargets)) {
           Column({ space: 10 }) {
             LoadingProgress().width(26).height(26).color(COLOR_PRIMARY);
             Text($r('app.string.fw_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
@@ -505,7 +632,7 @@ export struct ForwardSheet {
               .onClick(() => { this.retryChats(); });
           }
           .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
-        } else if (this.filteredChats().length === 0) {
+        } else if (!this.hasDisplayRows) {
           Column({ space: 8 }) {
             SymbolGlyph($r('sys.symbol.magnifyingglass'))
               .fontSize(28).fontColor([COLOR_ICON_SECONDARY]);
@@ -514,14 +641,11 @@ export struct ForwardSheet {
           }
           .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
         } else {
-          // 头像网格（issue #200）：转发时用户找的是"人"，四列一屏能看 16 个。
-          // 昵称固定两行高，行与行对齐。
-          TargetGrid({ rows: this.filteredChats(), selectedIds: this.selectedIds,
-            busyId: this.sendingChatId,
+          // 头像网格（issue #200）：零拷贝 TargetGridModel + @Reusable 格子，点选 O(1)。
+          TargetGrid({
+            model: this.gridModel,
             onToggle: (id: number): void => { this.toggleTarget(id); },
-            onMore: (): void => {
-              if (this.query.trim() === '') { getChatStore().loadMore(this.listKey()); }
-            }
+            onMore: (): void => { this.loadMoreTargets(); }
           }).layoutWeight(1).width('100%');
         }
       }

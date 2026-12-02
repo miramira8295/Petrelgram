@@ -106,9 +106,11 @@ import { TranslationStatus, translationStatusFor } from '../../util/translationC
 import { sendStateFor } from '../../util/sendStateChannel';
 import { viewCountLabelFor } from '../../util/viewCountChannel';
 import { senderRoleFor, senderRoleKey } from '../../util/senderRoleChannel';
+import { senderStatusKindFor } from '../../util/senderStatusChannel';
+import { DrawnSenderEmojiBadge } from './DrawnSenderEmojiBadge';
 import { pinForTranslationGrowth } from '../../util/translationGrowthPin';
 import { senderHasAnimatedPhoto } from '../../services/PhotoAnimationFetch';
-import { animationDurationFor, scrollActiveNow, scrollPlaceholderState } from '../../util/scrollEffects';
+import { scrollPlaceholderState } from '../../util/scrollEffects';
 import { AlbumCornerRadiiCache } from '../../util/albumCornerRadii';
 import { ShatterDeleteOverlay } from '../common/ShatterDeleteOverlay';
 import { DrawnRowLeaveCapture } from './DrawnRowLeaveCapture';
@@ -165,6 +167,10 @@ export struct DrawnMessageRow {
   @Local private role: string = this.rowGroup.head.senderTag ||
     (this.rowData.isGroup && !this.rowGroup.head.isOutgoing && this.rowGroup.showSenderName
       ? senderRoleFor(senderRoleKey(this.rowData.chatId, this.rowGroup.head.senderId)) : '');
+  @Local private senderBadge: string = (chatEnv.emojiStatus !== false && this.rowData.isGroup &&
+    !this.rowGroup.head.isOutgoing && this.rowGroup.showSenderName &&
+    this.rowGroup.head.senderIsUser && this.rowGroup.head.senderId > 0)
+    ? senderStatusKindFor(this.rowGroup.head.senderId) : '';
   @Local private revealedSpoiler: DrawnSpoilerOwner | null = null;
   private rowSpoilersRevealed(): boolean {
     const owner = this.revealedSpoiler;
@@ -257,7 +263,7 @@ export struct DrawnMessageRow {
   @Local private metadataOwner: string = this.metadataKey();
   private metadataKey(): string {
     const m = this.rowGroup.head;
-    return `${this.rowData.chatId}:${m.rowId}:${m.id}:${m.senderId}:${m.senderTag}:${this.rowData.isGroup}:${m.isOutgoing}:${this.rowGroup.showSenderName}`;
+    return `${this.rowData.chatId}:${m.rowId}:${m.id}:${m.senderId}:${m.senderIsUser}:${m.senderTag}:${this.rowData.isGroup}:${m.isOutgoing}:${this.rowGroup.showSenderName}:${this.env?.emojiStatus !== false}`;
   }
   @Local private avatarAnimated: boolean = senderHasAnimatedPhoto(this.rowGroup.head.senderId, this.rowGroup.head.senderIsUser);
   // Ordinary, stable owner; each getter still reads an individual @Trace.
@@ -319,6 +325,7 @@ export struct DrawnMessageRow {
     send: (value: string): void => { if (this.sendState !== value) { this.sendState = value; } },
     views: (value: string): void => { if (this.views !== value) { this.views = value; } },
     role: (value: string): void => { if (this.role !== value) { this.role = value; } },
+    senderBadge: (value: string): void => { if (this.senderBadge !== value) { this.senderBadge = value; } },
     translation: (value: TranslationStatus | null): void => {
       if (this.translation !== value) { this.translation = value; pinForTranslationGrowth(this.rowData.chatId); }
     }
@@ -385,17 +392,22 @@ export struct DrawnMessageRow {
     // Before attach commits the new owner, use current channel snapshots;
     // do not mutate the prepared packet with stale views/role/translation.
     const currentOwner = this.metadataOwner === this.metadataKey();
-    const localViews = this.views, localRole = this.role, localTranslation = this.translation;
+    const localViews = this.views, localRole = this.role, localSenderBadge = this.senderBadge, localTranslation = this.translation;
     const views = currentOwner ? localViews : viewCountLabelFor(this.rowData.chatId, this.rowGroup.head.id);
     const role = currentOwner ? localRole : (this.rowGroup.head.senderTag ||
       (this.rowData.isGroup && !this.rowGroup.head.isOutgoing && this.rowGroup.showSenderName
         ? senderRoleFor(senderRoleKey(this.rowData.chatId, this.rowGroup.head.senderId)) : ''));
+    const emojiStatusOn = this.env.emojiStatus !== false;
+    const senderBadge = currentOwner ? localSenderBadge : (emojiStatusOn && this.rowData.isGroup &&
+      !this.rowGroup.head.isOutgoing && this.rowGroup.showSenderName &&
+      this.rowGroup.head.senderIsUser && this.rowGroup.head.senderId > 0
+      ? senderStatusKindFor(this.rowGroup.head.senderId) : '');
     const translation = currentOwner ? localTranslation : translationStatusFor(this.rowGroup.head.id);
     const m = this.rowGroup.head;
     if (this.kind === 'album' && this.rowPreparedAlbum?.sameInput(this.rowGroup, this.rowData) &&
       (this.presentationActive === false || this.rowPreparedAlbum.matches(this.rowGroup, this.rowData, {
       radius: this.env.bubbleRadius, fontSize: this.env.msgTextSize, environment, textEnvironment,
-      mathRevision: this.mathRevision, translationStatus: translation, replaceTranslation: this.env.translateReplaceOriginal, spoilersRevealed: this.rowSpoilersRevealed(), expandedBlocks: this.rowExpandedBlocks(), role: m.senderTag || role, views
+      mathRevision: this.mathRevision, translationStatus: translation, replaceTranslation: this.env.translateReplaceOriginal, spoilersRevealed: this.rowSpoilersRevealed(), expandedBlocks: this.rowExpandedBlocks(), role: m.senderTag || role, senderBadge, views
     }))) {
       drawnStageMetrics.markRoute(this.presentationActive === false ? 'PG/row-plan-held' : 'PG/row-plan-hit');
       drawnStageMetrics.skip(DrawnStage.Layout);
@@ -411,7 +423,7 @@ export struct DrawnMessageRow {
       if (this.kind === 'album' && this.rowPreparedAlbum?.sameInput(this.rowGroup, this.rowData) && this.rowPreparedAlbum.engine !== null) {
         drawnStageMetrics.markRoute('PG/row-plan-refresh');
         const p = this.rowPreparedAlbum.refresh({ radius: this.env.bubbleRadius, fontSize: this.env.msgTextSize,
-          environment, textEnvironment, mathRevision: this.mathRevision, translationStatus: translation, replaceTranslation: this.env.translateReplaceOriginal, spoilersRevealed: this.rowSpoilersRevealed(), expandedBlocks: this.rowExpandedBlocks(), role: m.senderTag || role, views });
+          environment, textEnvironment, mathRevision: this.mathRevision, translationStatus: translation, replaceTranslation: this.env.translateReplaceOriginal, spoilersRevealed: this.rowSpoilersRevealed(), expandedBlocks: this.rowExpandedBlocks(), role: m.senderTag || role, senderBadge, views });
         this.recordRoute(p === null ? this.rowPreparedAlbum.engine.failureReason : DrawnRouteReason.Drawn);
         return p;
       }
@@ -432,7 +444,7 @@ export struct DrawnMessageRow {
       if (layouts !== null) { this.layoutRetention.remember(this.rowGroup, this.rowData, this.kind, layouts); }
       const p = layouts?.prepare(ui, this.rowGroup, this.rowData, {
         radius: this.env.bubbleRadius, fontSize: this.env.msgTextSize, environment, textEnvironment,
-        pollExpired: this.pollGeometryExpired, mathRevision: this.mathRevision, translationStatus: translation, replaceTranslation: this.env.translateReplaceOriginal, spoilersRevealed: this.rowSpoilersRevealed(), expandedBlocks: this.rowExpandedBlocks(), role: m.senderTag || role, views
+        pollExpired: this.pollGeometryExpired, mathRevision: this.mathRevision, translationStatus: translation, replaceTranslation: this.env.translateReplaceOriginal, spoilersRevealed: this.rowSpoilersRevealed(), expandedBlocks: this.rowExpandedBlocks(), role: m.senderTag || role, senderBadge, views
       }) ?? null;
       this.recordRoute(p === null ? (layouts?.failureReason === undefined || layouts.failureReason === DrawnRouteReason.Drawn
         ? DrawnRouteReason.LayoutNull : layouts.failureReason) : DrawnRouteReason.Drawn);
@@ -488,7 +500,8 @@ export struct DrawnMessageRow {
       // The same sender can gain/lose an animated photo; identity-only memoization
       // would miss store updates. This is one O(1) lookup, with no network request.
       this.avatarAnimated = senderHasAnimatedPhoto(m.senderId, m.senderIsUser);
-      this.channels.attach(this.rowData.chatId, m, this.rowData.isGroup && !m.isOutgoing && this.rowGroup.showSenderName);
+      this.channels.attach(this.rowData.chatId, m, this.rowData.isGroup && !m.isOutgoing && this.rowGroup.showSenderName,
+        this.env.emojiStatus !== false);
       const metadataOwner = this.metadataKey();
       if (this.metadataOwner !== metadataOwner) { this.metadataOwner = metadataOwner; }
       // Commit only after successful attachment. Channels deliver later status,
@@ -531,7 +544,7 @@ export struct DrawnMessageRow {
   @Monitor('albumCanvasEnabled', 'mediaSending')
   private albumCanvasPolicyChanged(): void { this.syncMedia(); }
   @Computed
-  private get roleEnvironment(): string { return `${this.env.langEpoch}:${this.env.bubbleMaterialOn}`; }
+  private get roleEnvironment(): string { return `${this.env.langEpoch}:${this.env.bubbleMaterialOn}:${this.env.emojiStatus !== false}`; }
   @Monitor('roleEnvironment')
   private roleEnvironmentChanged(): void { this.attach(); }
   @Monitor('rowGroup', 'rowData')
@@ -670,7 +683,7 @@ export struct DrawnMessageRow {
       if (!semantic && event.source === SourceType.TouchScreen && (this.touchPlan !== p || this.touchReaction !== reaction)) { return; }
       this.foreground.press(null);
       if (reaction.reaction === null) {
-        this.actions.onShowReactorsList(m.id, `reactors_anchor_${this.rowData.chatId}_${m.id}`);
+        this.actions.onShowReactorsList(m.id, `reactors_anchor_${this.rowData.chatId}_${m.id}`, m.reactions);
       } else if (reaction.reaction.isPaid) { this.actions.onShowReactors(m.id, reaction.key); }
       else { this.actions.onSetReaction(m.id, reaction.key, reaction.reaction.isChosen); }
       return;
@@ -1223,6 +1236,14 @@ export struct DrawnMessageRow {
       Row().width(this.plan?.width ?? 0).height(this.plan?.height ?? 0)
         .drawModifier((preview ? this.menuPaint().foreground : this.foreground).bind(this.plan, this.sendState, this.footerPaintKey))
         .hitTestBehavior(HitTestMode.None);
+      if (this.plan?.header?.badgeKind === 'emoji') {
+        DrawnSenderEmojiBadge({ senderId: this.rowGroup.head.senderId, header: this.plan?.header ?? null })
+          .position({
+            x: (this.plan?.headerX ?? 0) + (this.plan?.header?.badgeX ?? 0) / (this.plan?.density ?? 1),
+            y: (this.plan?.headerY ?? 0) + (this.plan?.header?.badgeY ?? 0) / (this.plan?.density ?? 1)
+          })
+          .hitTestBehavior(HitTestMode.None);
+      }
       if (this.plan?.caption?.previewImage !== null && this.plan?.caption?.previewImage !== undefined) {
         Stack() { DrawnPreviewImage({ msg: this.rowGroup.head, plan: this.plan?.caption ?? null }); }
           .width(this.plan?.caption?.widthVp ?? 0).height(this.plan?.caption?.heightVp ?? 0)
@@ -1570,12 +1591,7 @@ export struct DrawnMessageRow {
       }.width('100%')
         .bindSheet($$this.noteShown, this.documentNote, { height: SheetSize.MEDIUM, dragBar: true, showClose: true })
         .onVisibleAreaApproximateChange({ ratios: [0], expectedUpdateInterval: 16 },
-          this.kind === 'album' ? this.mediaVisibility() : undefined)
-        .transition(this.rowData.animateIn
-        ? TransitionEffect.translate({ y: 16 }).combine(TransitionEffect.OPACITY)
-          .animation({ duration: animationDurationFor(this.env.chatEffects && this.env.messageEffects &&
-            !this.env.powerSaving, scrollActiveNow(), 220), curve: Curve.FastOutSlowIn })
-        : TransitionEffect.IDENTITY);
+          this.kind === 'album' ? this.mediaVisibility() : undefined);
     }
   }
 }

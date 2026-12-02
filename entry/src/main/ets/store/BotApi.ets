@@ -100,13 +100,14 @@ export async function getInlineResults(
 // 这个标记，用户报「热门发出来显示通过 @gif」。
 export async function sendInlineResult(
   chatId: number, queryId: string, resultId: string, replyToId: number,
-  hideViaBot: boolean = false, permission: string = 'sendMessages'
+  hideViaBot: boolean = false, permission: string = 'sendMessages', topic?: TdObject
 ): Promise<void> {
   const request: TdRequest = { '@type': 'sendInlineQueryResultMessage' };
   request['chat_id'] = chatId;
   request['query_id'] = queryId;
   request['result_id'] = resultId;
   request['hide_via_bot'] = hideViaBot;
+  if (topic !== undefined) { request['topic_id'] = topic; }
   if (replyToId !== 0) {
     const replyTo: TdObject = { '@type': 'inputMessageReplyToMessage' };
     replyTo['message_id'] = replyToId;

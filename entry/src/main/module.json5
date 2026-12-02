@@ -219,7 +219,7 @@
             //
             // utd 填的是中间类型：general.image 覆盖 jpeg/png/heif/…，
             // 分享方给的具体叶子类型会按 UTD 的继承关系匹配上来。
-            // general.object 是所有类型的根，兜底收下其它一切（当文件发）。
+            // general.object 覆盖逻辑内容，文件、目录和 openharmony.app 另属物理实体。
             "actions": [
               "ohos.want.action.sendData"
             ],
@@ -229,7 +229,9 @@
               { "scheme": "file", "utd": "general.audio", "maxFileSupported": 20 },
               { "scheme": "file", "utd": "general.plain-text", "maxFileSupported": 1 },
               { "scheme": "file", "utd": "general.hyperlink", "maxFileSupported": 1 },
-              { "scheme": "file", "utd": "general.object", "maxFileSupported": 20 }
+              { "scheme": "file", "utd": "general.object", "maxFileSupported": 20 },
+              { "scheme": "file", "utd": "general.file", "maxFileSupported": 20 },
+              { "scheme": "file", "utd": "general.directory", "maxFileSupported": 20 }
             ]
           }
         ]

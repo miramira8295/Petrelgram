@@ -33,7 +33,11 @@ function setup(tab = 0, depth = 0) {
   }
   vm.runInContext(compile(`class Probe { ${method} } globalThis.Probe = Probe;`), ctx);
   const page = new ctx.Probe();
-  Object.assign(page, { stage: 1, showShareSheet: false, isAddingAccount: () => false, returnToOriginalAccount() {} });
+  Object.assign(page, {
+    stage: 1, showShareSheet: false,
+    dismissShareSheet() { this.showShareSheet = false; },
+    isAddingAccount: () => false, returnToOriginalAccount() {}
+  });
   return { page, storage, pops, writes, setFloating: v => { floating = v; }, setForum: v => { forum = v; } };
 }
 
@@ -52,6 +56,7 @@ for (const blocker of ['floating', 'share', 'account', 'login']) {
   if (blocker === 'account') s.page.isAddingAccount = () => true;
   if (blocker === 'login') s.page.stage = 0;
   assert.equal(s.page.onBackPress(), blocker !== 'login');
+  if (blocker === 'share') assert.equal(s.page.showShareSheet, false);
   assert.deepEqual(s.pops, [], 'overlays/auth keep priority over root stack fallback');
 }
 for (const tab of [1, 2, 3]) {

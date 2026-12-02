@@ -149,7 +149,7 @@ run(fs.readFileSync(root + 'util/forwardMessagesRequest.ets', 'utf8'));
 run(fs.readFileSync(root + 'util/forwardSendTask.ets', 'utf8'));
 run(fs.readFileSync(root + 'util/shareFanout.ets', 'utf8'));
 compiledMethods('pages/chat/ForwardSheet.ts', 'ForwardSheet',
-  ['aboutToAppear', 'sendToSelected', 'toggleHideSource', 'toggleRemoveCaption']);
+  ['aboutToAppear', 'isTargetAllowed', 'sendToSelected', 'toggleHideSource', 'toggleRemoveCaption']);
 ctx.getFolderStore = () => ({ subscribe: () => () => {} });
 ctx.requireForwardPermissions = async () => {};
 ctx.showToast = () => {};
@@ -162,9 +162,9 @@ for (const mode of ['viewer', 'with-caption', 'normal', 'keep-caption', 'keep-so
   let finish;
   const finished = new Promise(resolve => { finish = resolve; });
   Object.assign(sheet, { defaultRemoveCaption: mode !== 'normal' && mode !== 'with-caption', canRemoveCaption: true,
-    startTargetFilter() {}, bindChats() {}, loadChats() {}, close() {}, resultMessage: () => '',
+    startTargetFilter() {}, captureSnapshot() {}, loadChats() {}, syncGridSelection() {}, close() {}, resultMessage: () => '',
     sourceChatId: -500, messageIds: [800], threadRootId: 0,
-    selectedIds: [123], allowedTargetIds: [123], sendSeq: 0, sendTask: null,
+    selectedIds: [123], allowedTargetSet: new Set([123]), sendSeq: 0, sendTask: null,
     sending: false, optionsLocked: false, onSent: finish });
   sheet.aboutToAppear();
   if (mode === 'keep-caption') sheet.toggleRemoveCaption();

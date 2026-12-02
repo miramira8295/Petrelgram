@@ -23,11 +23,6 @@ import { logE } from '../../util/log';
 // "分享面板里点了没反应"。和 FaultLogExtensionAbility 是同一条约束。
 
 const AVATAR_SIZE: number = 52;
-// 一行几个。系统给的这个扩展窗口是整块的、尺寸不归我们调（
-// UIExtensionContentSession 没有改窗口大小的接口），横排一行只占顶上一条，
-// 底下一大片是空的。改成网格把这片空间用起来，顺带一次能看见 12 个而不是 5 个。
-const GRID_COLUMNS: number = 4;
-
 // 首字母底色。扩展进程里不能 import 应用那套配色（会把 ArkUI 之外的依赖拖进
 // 这个进程，见 ShareTargetAbility 文件头），所以自带一份小调色板，按 chatId
 // 取——同一个会话每次打开颜色一致。
@@ -51,6 +46,7 @@ struct SharePanel {
   private session: UIExtensionContentSession | null = null;
   private ctx: common.UIExtensionContext | null = null;
   @State private sending: boolean = false;
+  @State private pendingChatId: number = 0;
   // 点头像之后干什么。用户选过就记住（落文件，见 util/shareSendMode）。
   @State private mode: ShareSendMode = 'send';
 
@@ -96,6 +92,7 @@ struct SharePanel {
       return;
     }
     this.sending = true;
+    this.pendingChatId = chatId;
     // chatId 为 0 是"在应用中选择…"，那条路本来就要进应用挑会话，不自动发。
     const ok: boolean = writeShareHandoff({
       chatId: chatId,
@@ -104,6 +101,7 @@ struct SharePanel {
     });
     if (!ok) {
       this.sending = false;
+      this.pendingChatId = 0;
       return;
     }
     const want: Want = {
@@ -115,27 +113,61 @@ struct SharePanel {
       this.session?.terminateSelf();
     }).catch((e: Object): void => {
       this.sending = false;
+      this.pendingChatId = 0;
       logE(`SharePanel.startAbility failed: ${e}`);
     });
   }
 
   private pickMode(next: ShareSendMode): void {
-    if (this.mode === next) {
+    if (this.sending || this.mode === next) {
       return;
     }
     this.mode = next;
     writeShareSendMode(next);
   }
 
+  @Styles
+  cellNormalStyle() {
+    .backgroundColor(Color.Transparent)
+    .scale({ x: 1, y: 1 })
+  }
+
+  @Styles
+  cellPressedStyle() {
+    .backgroundColor($r('app.color.press_overlay'))
+    .scale({ x: 0.94, y: 0.94 })
+  }
+
+  @Styles
+  chipNormalStyle() {
+    .scale({ x: 1, y: 1 })
+    .opacity(1)
+  }
+
+  @Styles
+  chipPressedStyle() {
+    .scale({ x: 0.95, y: 0.95 })
+    .opacity(0.8)
+  }
+
   @Builder
   modeChip(label: ResourceStr, value: ShareSendMode) {
-    Text(label)
-      .fontSize(12)
-      .fontColor(this.mode === value ? Color.White : '#5A5A5F')
-      .padding({ left: 12, right: 12, top: 6, bottom: 6 })
-      .borderRadius(14)
-      .backgroundColor(this.mode === value ? '#3478F6' : '#E3E3E8')
-      .onClick((): void => this.pickMode(value));
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Text(label)
+        .fontSize(12)
+        .fontWeight(this.mode === value ? FontWeight.Medium : FontWeight.Regular)
+        .fontColor(this.mode === value ? Color.White : $r('app.color.text_secondary'));
+    }
+    .padding({ left: 12, right: 12, top: 6, bottom: 6 })
+    .borderRadius(14)
+    .backgroundColor(this.mode === value ? $r('app.color.primary') : $r('app.color.surface_alt'))
+    .stateStyles({
+      normal: this.chipNormalStyle,
+      pressed: this.chipPressedStyle
+    })
+    .animation({ duration: 100, curve: Curve.EaseOut })
+    .enabled(!this.sending)
+    .onClick((): void => this.pickMode(value));
   }
 
   @Builder
@@ -147,27 +179,46 @@ struct SharePanel {
       // 那张图清掉，所以这一层不是可选的。
       Stack() {
         if (target.isSavedMessages) {
-          SymbolGlyph($r('sys.symbol.bookmark_fill')).fontSize(26).fontColor([Color.White])
-            .width(AVATAR_SIZE).height(AVATAR_SIZE).backgroundColor('#3478F6')
-            .borderRadius(AVATAR_SIZE / 2);
-        } else {
-        Text(target.initials)
-          .fontColor(Color.White)
-          .fontSize(AVATAR_SIZE * 0.4)
-          .fontWeight(FontWeight.Medium)
+          Row() {
+            SymbolGlyph($r('sys.symbol.bookmark_fill')).fontSize(26).fontColor([Color.White]);
+          }
           .width(AVATAR_SIZE).height(AVATAR_SIZE)
-          .align(Alignment.Center).textAlign(TextAlign.Center)
+          .backgroundColor($r('app.color.primary'))
           .borderRadius(AVATAR_SIZE / 2)
-          .backgroundColor(avatarTint(target.chatId));
-        if (target.avatarPath !== '') {
-          // **objectFit 必须显式给 Cover。** 头像图未必是方的，按默认那档
-          // 会上下留边——真机上看到的就是"灰黄分层的圆"，不是加载失败。
-          Image(`file://${target.avatarPath}`)
-            .objectFit(ImageFit.Cover)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(VerticalAlign.Center);
+        } else {
+          Text(target.initials)
+            .fontColor(Color.White)
+            .fontSize(AVATAR_SIZE * 0.4)
+            .fontWeight(FontWeight.Medium)
+            .width(AVATAR_SIZE).height(AVATAR_SIZE)
+            .align(Alignment.Center).textAlign(TextAlign.Center)
+            .borderRadius(AVATAR_SIZE / 2)
+            .backgroundColor(avatarTint(target.chatId));
+          if (target.avatarPath !== '') {
+            // **objectFit 必须显式给 Cover。** 头像图未必是方的，按默认那档
+            // 会上下留边——真机上看到的就是"灰黄分层的圆"，不是加载失败。
+            Image(`file://${target.avatarPath}`)
+              .objectFit(ImageFit.Cover)
+              .width(AVATAR_SIZE).height(AVATAR_SIZE)
+              .borderRadius(AVATAR_SIZE / 2)
+              .draggable(false);
+          }
+        }
+        Column()
+          .width(AVATAR_SIZE).height(AVATAR_SIZE)
+          .borderRadius(AVATAR_SIZE / 2)
+          .border({ width: 0.7, color: $r('app.color.divider') })
+          .hitTestBehavior(HitTestMode.None);
+        if (this.sending && this.pendingChatId === target.chatId) {
+          Column()
             .width(AVATAR_SIZE).height(AVATAR_SIZE)
             .borderRadius(AVATAR_SIZE / 2)
-            .draggable(false);
-        }
+            .backgroundColor('#66000000')
+            .hitTestBehavior(HitTestMode.None);
+          LoadingProgress().width(22).height(22).color(Color.White)
+            .hitTestBehavior(HitTestMode.None);
         }
       }
       .width(AVATAR_SIZE).height(AVATAR_SIZE);
@@ -175,12 +226,21 @@ struct SharePanel {
       // 根本认不出这是收藏（真机反馈）。判据在 ChatEntry.isSavedMessages。
       Text(target.isSavedMessages ? $r('app.string.cl_saved_messages') : target.title)
         .fontSize(11)
+        .fontColor($r('app.color.text_primary'))
         .maxLines(2)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .width('100%')
         .textAlign(TextAlign.Center)
     }
     .width('100%')
+    .padding({ top: 6, bottom: 4, left: 2, right: 2 })
+    .borderRadius(12)
+    .opacity(this.sending && this.pendingChatId !== target.chatId ? 0.5 : 1)
+    .stateStyles({
+      normal: this.cellNormalStyle,
+      pressed: this.cellPressedStyle
+    })
+    .animation({ duration: 100, curve: Curve.EaseOut })
     .onClick((): void => this.handOff(target.chatId));
   }
 
@@ -189,18 +249,36 @@ struct SharePanel {
       Row() {
         Text($r('app.string.share_to'))
           .fontSize(16).fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.text_primary'))
           .layoutWeight(1)
         Text(this.statusText())
-          .fontSize(12).fontColor('#8A8A8E')
+          .fontSize(12).fontColor($r('app.color.text_secondary'))
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: '55%' })
       }
       .width('100%')
 
-      if (this.availableTargets().length === 0) {
+      if (!this.ready) {
+        Column({ space: 10 }) {
+          LoadingProgress().width(28).height(28).color($r('app.color.primary'))
+          Text($r('app.string.share_preparing'))
+            .fontSize(13).fontColor($r('app.color.text_secondary'))
+            .width('100%').textAlign(TextAlign.Center)
+        }
+        .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center)
+      } else if (this.failed) {
+        Column({ space: 8 }) {
+          SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
+            .fontSize(26).fontColor([$r('app.color.text_secondary')])
+          Text($r('app.string.share_failed'))
+            .fontSize(13).fontColor($r('app.color.text_secondary'))
+            .width('100%').textAlign(TextAlign.Center)
+        }
+        .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center)
+      } else if (this.availableTargets().length === 0) {
         Column() {
           Text($r('app.string.share_no_targets'))
-            .fontSize(13).fontColor('#8A8A8E')
+            .fontSize(13).fontColor($r('app.color.text_secondary'))
             .width('100%').textAlign(TextAlign.Center)
         }
         .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center)
@@ -213,13 +291,13 @@ struct SharePanel {
           }, (target: ShareTarget): string => `${target.chatId}`)
         }
         .columnsTemplate('1fr 1fr 1fr 1fr')
-        .rowsGap(14)
-        .columnsGap(8)
+        .rowsGap(10)
+        .columnsGap(6)
         .layoutWeight(1)
         .width('100%')
         .scrollBar(BarState.Off)
         // 载荷还没解析完（文件还在复制）时不给点：点了也没东西可交接。
-        .enabled(this.usable())
+        .enabled(this.usable() && !this.sending)
         .opacity(this.usable() ? 1 : 0.4)
       }
 

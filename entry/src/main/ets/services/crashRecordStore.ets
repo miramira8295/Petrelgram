@@ -24,6 +24,7 @@ import { logE } from '../util/log';
 const MAX_RECORDS: number = 10;
 // 堆栈截断长度。够定位到我们自己的帧，又不至于把整个 so 的地址表存下来。
 const MAX_STACK_CHARS: number = 12000;
+const TD_SQLITE_FATAL_PREFIX: string = 'TDLib SQLite write transaction ';
 // 故障线程总在日志开头；限制读取前缀也从物理上保证不会碰到末尾的 HiLog。
 const MAX_EXTERNAL_PREFIX_BYTES: number = 256 * 1024;
 const FILE_NAME: string = 'crash-records.json';
@@ -112,6 +113,10 @@ export function structuralNativeCrashDetails(text: string): NativeCrashDetails {
   const frames: string[] = [];
   for (const raw of lines) {
     const line: string = raw.trim();
+    if (line.startsWith('Registers:') || line.startsWith('Other thread info:') ||
+      line.startsWith('Maps:') || line.startsWith('HiLog:')) {
+      break;
+    }
     if (line.startsWith('Reason:')) {
       reason = line.substring('Reason:'.length).trim();
       continue;
@@ -128,16 +133,17 @@ export function structuralNativeCrashDetails(text: string): NativeCrashDetails {
     if (!inFaultThread) {
       continue;
     }
-    if (line.startsWith('Registers:') || line.startsWith('Other thread info:') ||
-      line.startsWith('Maps:') || line.startsWith('HiLog:')) {
-      break;
-    }
     if (line.startsWith('Tid:') || line.startsWith('#')) {
       frames.push(line);
     }
   }
-  const message: string = fatal !== '' ? fatal : reason;
   const stack: string = frames.join('\n');
+  let message: string = fatal !== '' ? fatal : reason;
+  if (fatal.includes(TD_SQLITE_FATAL_PREFIX)) {
+    const marker = /TDLib SQLite write transaction (BUSY|LOCKED|FULL|IOERR|CORRUPT|NOTADB|READONLY|UNKNOWN)\b/.exec(fatal);
+    message = marker !== null && reason.includes('SIGABRT') && stack.includes('libtdjson.so(')
+      ? marker[0] : reason;
+  }
   return {
     message,
     stack: stack.length > MAX_STACK_CHARS ? stack.substring(0, MAX_STACK_CHARS) : stack
@@ -196,10 +202,16 @@ function recordOf(params: Record<string, Object>): CrashRecord {
   const crashType: string = textOf(params['crash_type']);
   let exceptionMessage: string = exception !== undefined ? textOf(exception['message']) : '';
   let stack: string = exception !== undefined ? textOf(exception['stack']) : '';
+  const tdAbort: boolean = stack.includes('libtdjson.so(') && exceptionMessage.includes('SIGABRT');
   const nativeDetails: NativeCrashDetails = consumeExternalLogs(
-    params, crashType === 'NativeCrash' && (exceptionMessage === '' || stack === '')
+    params, crashType === 'NativeCrash' && (exceptionMessage === '' || stack === '' || tdAbort)
   );
-  if (exceptionMessage === '') {
+  if (nativeDetails.message.startsWith(TD_SQLITE_FATAL_PREFIX)) {
+    if ((stack === '' || stack.includes('libtdjson.so(')) &&
+      (exceptionMessage === '' || exceptionMessage.includes('SIGABRT'))) {
+      exceptionMessage = nativeDetails.message;
+    }
+  } else if (exceptionMessage === '') {
     exceptionMessage = nativeDetails.message;
   }
   if (stack === '') {

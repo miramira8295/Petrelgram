@@ -11,6 +11,7 @@ import { cornerPx, senderLeadInset } from '../../util/bubbleCornerInset';
 import { chatEnv } from '../../util/chatEnvMirror';
 import { rememberLabelWidth, recallLabelWidth } from '../../util/labelWidthMemory';
 import { SenderRoleTag } from './SenderRoleTag';
+import { SenderStatusBadgeView } from './SenderStatusBadgeView';
 import { BUBBLE_AVATAR_GUTTER_VP, messageBubbleMaxWidth } from '../../util/mediaBox';
 import { formatClockTime } from '../../util/formatTime';
 import { reactionKeyFrom } from '../../util/reactions';
@@ -274,7 +275,7 @@ export struct BubbleContentLayout {
         .animation({ duration: this.reactionDuration(120), curve: Curve.EaseOut })
         .onClick(() => {
           if (this.context.gestureClaimed) { return; }
-          this.actions.onShowReactorsList(this.msg.id, this.reactorsAnchorId());
+          this.actions.onShowReactorsList(this.msg.id, this.reactorsAnchorId(), this.msg.reactions);
         });
       }
     }
@@ -647,6 +648,8 @@ export struct BubbleContentLayout {
             .fontWeight(FontWeight.Medium)
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
             .flexShrink(1);
+          SenderStatusBadgeView({ senderId: this.msg.senderId, senderIsUser: this.msg.senderIsUser,
+            color: this.senderColor() });
           SenderRoleTag({ chatId: this.data.chatId, senderId: this.msg.senderId,
             presetTag: this.msg.senderTag });
         }

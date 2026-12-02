@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "برای باز کردن ضربه بزنید، سپس «%1$s» را انتخاب کنید"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "تغییر ترتیب"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "بی‌صدا کردن همه"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "فقط خوانده‌نشده‌ها"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "نمایش همه"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "گفت‌وگوی خوانده‌نشده‌ای نیست"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "گفت‌وگوهای «%1$s» بی‌صدا شوند؟"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "این گفت‌وگوها (%1$d) در همهٔ پوشه‌ها برای همیشه بی‌صدا می‌شوند. گفت‌وگوهایی که بعداً اضافه می‌شوند تنظیمات اعلان خود را حفظ می‌کنند."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "این پوشه گفت‌وگوهای بی‌صدا را پنهان می‌کند."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "گفت‌وگویی برای بی‌صدا کردن نیست"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "فهرست کامل گفت‌وگوها بارگیری نشد. دوباره تلاش کنید."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "گفت‌وگوهای بی‌صداشده · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "بی‌صدا شده · %1$d   باقی‌مانده · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "تلاش دوباره برای موارد باقی‌مانده"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/متن قالب‌بندی‌شده"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "متن قالب‌بندی‌شده"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "پیش‌نمایش"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "پیام"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "پست بلند"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "پررنگ"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "مورب"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "زیرخط"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "خط‌خورده"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "اسپویلر"
+    },
+    {
+      "name": "md_format_code",
+      "value": "کد درون‌خطی"
+    },
+    {
+      "name": "md_format_link",
+      "value": "پیوند"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "پاک کردن قالب‌بندی"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "نشانی پیوند"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "اعمال"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "تبدیل این متن ممکن نشد"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "ابتدا متن را انتخاب کنید"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "قالب‌بندی اعمال نشد. انتخاب و پیوند را بررسی کنید."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d نویسه در متن منبع"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "نوشتن پیام"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "نوشتن پست"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "پیش‌نویس"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "به · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "نقل‌قول"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "بلوک کد"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "سرفصل"
+    },
+    {
+      "name": "md_format_list",
+      "value": "فهرست"
+    },
+    {
+      "name": "md_format_task",
+      "value": "فهرست کارها"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "انجام دوباره"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "فهرست شماره‌دار"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "خط جداکننده"
+    },
+    {
+      "name": "md_format_table",
+      "value": "جدول"
+    },
+    {
+      "name": "md_table_col",
+      "value": "ستون"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "نشانی پیوند نامعتبر است. نشانی کامل یا دامنه وارد کنید."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "متن خام %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "قالب تلگرام · کج __متن__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "قالب تلگرام · %1$d قالب غنی حفظ شد"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "نوشته بلند · *کج* · جدول و تصویر"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "پیش‌نویس نوشته بلند جدا ذخیره می‌شود؛ پیام قبلی حفظ شده است"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "پیش‌نویس نوشته بلند ذخیره شد؛ هر زمان می‌توانید برگردید"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "برای نمایش اسپویلر روی آن ضربه بزنید"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "اسپویلرها نمایش داده شدند · برای پنهان کردن ضربه بزنید"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "تصویر هنگام ارسال به‌طور خودکار بارگیری و پیوست می‌شود"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "علامت‌گذاری همه به‌عنوان خوانده‌شده"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "همه گفتگوهای «%1$s» خوانده‌شده شوند؟"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "این گفتگوهای خوانده‌نشده (%1$d) در همه پوشه‌ها به‌عنوان خوانده‌شده علامت‌گذاری می‌شوند."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "این پوشه گفتگوهای خوانده‌شده را پنهان می‌کند."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "هیچ گفتگوی خوانده‌نشده‌ای وجود ندارد"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "فهرست کامل گفتگوها بارگیری نشد. دوباره تلاش کنید."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "خوانده‌شده · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "خوانده‌شده · %1$d   ناتمام · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "تلاش مجدد برای گفتگوهای ناتمام"
     }
   ]
 }

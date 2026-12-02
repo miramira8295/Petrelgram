@@ -16,6 +16,7 @@ function methods(name,names){
 }
 let nodes=[],stack=[],lazyCalls=0;
 const ctx=vm.createContext({
+ navigationHaptics:{play(){}},
  CHAT_ROW_VERTICAL_GUTTER:4,ListItemAlign:{Center:0},CONTACT_LIST_CACHED_COUNT:4,
  Visibility:{Visible:0,Hidden:1},Alignment:{TopStart:0},Color:{Transparent:'transparent'},EdgeEffect:{Spring:0},BarState:{Off:0},
  GradientDirection:{Bottom:0},SafeAreaType:{SYSTEM:0},SafeAreaEdge:{BOTTOM:0},

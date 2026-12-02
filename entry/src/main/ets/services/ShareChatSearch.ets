@@ -18,26 +18,27 @@ import { logE } from '../util/log';
 //   1. ChatStore.allEntries()——本机已知的**全部**会话，不分桶、不受翻页影响；
 //   2. searchChats——TDLib 的本地索引，覆盖本机知道但还没建成 entry 的。
 //
-// 【候选集还要再筛一道】用户定的规则：**在任何文件夹里的都该搜得到，只躺在
-// 归档里、不属于任何文件夹的不该出现**。判据是 ChatStore.inNonArchiveList，
-// 不能写成 `!isArchived()`——文件夹可以收录归档会话，那样会把"归档 + 在文件夹
-// 里"的一起否掉。
-//
-// 也因此**不查 searchChatsOnServer**：它返回的是连本机都不认识的陌生人，
-// 而分享的目标只可能是已有的会话。
+// 转发与分享在「全部」下均允许搜索归档会话（显式传 includeArchived = true）；
+// 具体文件夹只搜该文件夹，且不会把无列表归属的陌生会话当成目的地。
+
+function inTargetList(chatId: number, folderId: number, includeArchived: boolean): boolean {
+  const store = getChatStore();
+  if (folderId !== 0) { return store.isInFolder(folderId, chatId); }
+  return includeArchived ? store.inAnyChatList(chatId) : store.inNonArchiveList(chatId);
+}
 
 // 每层各取多少。列表再长用户也不会翻，取多了只是白解析。
 const PER_SOURCE_LIMIT: number = 50;
 const RESULT_LIMIT: number = 60;
 // 远端查详情的并发上限。一次几十个 getChat 会把请求队列堵住，而用户只看得见
 // 前十几行。
-const MAX_DETAIL_LOOKUPS: number = 20;
+const DETAIL_BATCH_SIZE: number = 8;
 
 // 第 1 层。同步，输入的每一下都能立刻出结果。
-export function localShareRows(query: string, folderId: number = 0): ShareRow[] {
+export function localShareRows(query: string, folderId: number = 0, includeArchived: boolean = false): ShareRow[] {
   const store = getChatStore();
   const rows: ShareRow[] = localRows(store.allEntries(), query, PER_SOURCE_LIMIT,
-    (chatId: number): boolean => folderId === 0 ? store.inNonArchiveList(chatId) : store.isInFolder(folderId, chatId));
+    (chatId: number): boolean => inTargetList(chatId, folderId, includeArchived));
   return pickerRows(rows).filter((row: ShareRow): boolean => matchesQuery(row.title, query) ||
     (row.isSavedMessages && matchesQuery(store.entryOf(row.chatId)?.title ?? '', query)));
 }
@@ -51,15 +52,15 @@ function searchChatIds(query: string, type: string): Promise<number[]> {
   ).catch((): number[] => []);
 }
 
-// 这个 chat 至少在一个非归档列表里吗。ChatStore 还不认识它，所以只能读
-// chat 自己带的 positions（和 ChatStore.inNonArchiveList 同一条规则）。
-function chatInNonArchiveList(chat: TdObject, folderId: number): boolean {
+// Cold search results carry their own list positions before the store receives updates.
+function chatInTargetList(chat: TdObject, folderId: number, includeArchived: boolean): boolean {
   const positions = (chat['positions'] as TdObject[] | undefined) ?? [];
   for (let i = 0; i < positions.length; i++) {
     const list = positions[i]['list'] as TdObject | undefined;
-    if (list !== undefined && (folderId === 0
-      ? listKeyOf(list) !== 'archive' && listKeyOf(list) !== ''
-      : listKeyOf(list) === `folder:${folderId}`)) {
+    const key: string = list === undefined ? '' : listKeyOf(list);
+    const order = positions[i]['order'];
+    if (key !== '' && String(order ?? '') !== '0' &&
+      (folderId === 0 ? includeArchived || key !== 'archive' : key === `folder:${folderId}`)) {
       return true;
     }
   }
@@ -67,9 +68,9 @@ function chatInNonArchiveList(chat: TdObject, folderId: number): boolean {
 }
 
 // 裸 chat 对象 → 展示行。本机没有 entry 时只能从 chat 上取，副标题就空着。
-function rowFromChat(chat: TdObject, folderId: number): ShareRow | null {
+function rowFromChat(chat: TdObject, folderId: number, includeArchived: boolean): ShareRow | null {
   const id: number = (chat['id'] as number | undefined) ?? 0;
-  if (id === 0 || (id !== selfTargetId() && !chatInNonArchiveList(chat, folderId))) {
+  if (id === 0 || (id !== selfTargetId() && !chatInTargetList(chat, folderId, includeArchived))) {
     return null;
   }
   const title: string = (chat['title'] as string | undefined) ?? '';
@@ -86,13 +87,9 @@ function rowFromChat(chat: TdObject, folderId: number): ShareRow | null {
   };
 }
 
-function detailOf(chatId: number, folderId: number): Promise<ShareRow | null> {
+function detailOf(chatId: number, folderId: number, includeArchived: boolean): Promise<ShareRow | null> {
   const cached: ChatEntry | undefined = getChatStore().entryOf(chatId);
-  if (cached !== undefined) {
-    if (chatId !== selfTargetId() && !(folderId === 0
-      ? getChatStore().inNonArchiveList(chatId) : getChatStore().isInFolder(folderId, chatId))) {
-      return Promise.resolve(null);
-    }
+  if (cached !== undefined && (chatId === selfTargetId() || inTargetList(chatId, folderId, includeArchived))) {
     const row: ShareRow = {
       chatId: cached.id, title: cached.title, subtitle: cached.lastMessageText,
       avatarPath: cached.avatarPath, initials: cached.initials,
@@ -103,25 +100,29 @@ function detailOf(chatId: number, folderId: number): Promise<ShareRow | null> {
   const request: TdRequest = { '@type': 'getChat' };
   request['chat_id'] = chatId;
   return getTdClient().send(request)
-    .then((chat: TdObject): ShareRow | null => rowFromChat(chat, folderId))
+    .then((chat: TdObject): ShareRow | null => rowFromChat(chat, folderId, includeArchived))
     .catch((): ShareRow | null => null);
 }
 
 // 第 2 层，合并进第 1 层的结果。整条链任何一段失败都退回本机结果，
 // 不让一次网络抖动把搜索变成空白。
-export function searchShareRows(query: string, folderId: number = 0): Promise<ShareRow[]> {
+export function searchShareRows(query: string, folderId: number = 0, includeArchived: boolean = false): Promise<ShareRow[]> {
   const trimmed: string = query.trim();
-  const local: ShareRow[] = localShareRows(trimmed, folderId);
+  const local: ShareRow[] = localShareRows(trimmed, folderId, includeArchived);
   if (trimmed === '') {
     return Promise.resolve(local);
   }
   return searchChatIds(trimmed, 'searchChats')
-    .then((flat: number[]): Promise<(ShareRow | null)[]> => {
-    const known: Set<number> = new Set<number>(
-      local.map((row: ShareRow): number => row.chatId));
-    const missing: number[] = unknownIds(flat, (id: number): boolean => known.has(id))
-      .slice(0, MAX_DETAIL_LOOKUPS);
-    return Promise.all(missing.map((id: number): Promise<ShareRow | null> => detailOf(id, folderId)));
+    .then(async (flat: number[]): Promise<(ShareRow | null)[]> => {
+    const known = new Set<number>(local.map((row: ShareRow): number => row.chatId));
+    const missing = unknownIds(flat, (id: number): boolean => known.has(id));
+    const rows: (ShareRow | null)[] = [];
+    for (let i = 0; i < missing.length; i += DETAIL_BATCH_SIZE) {
+      const batch = missing.slice(i, i + DETAIL_BATCH_SIZE);
+      rows.push(...await Promise.all(batch.map((id: number): Promise<ShareRow | null> =>
+        detailOf(id, folderId, includeArchived))));
+    }
+    return rows;
   }).then((rows: (ShareRow | null)[]): ShareRow[] => {
     const remote: ShareRow[] = [];
     for (let i = 0; i < rows.length; i++) {
@@ -130,7 +131,7 @@ export function searchShareRows(query: string, folderId: number = 0): Promise<Sh
         remote.push(row);
       }
     }
-    return mergeRows(localShareRows(trimmed, folderId), remote.map((row: ShareRow): ShareRow =>
+    return mergeRows(localShareRows(trimmed, folderId, includeArchived), remote.map((row: ShareRow): ShareRow =>
       row.isSavedMessages ? withSavedTarget([], row.chatId, str('cl_saved_messages'))[0] : row), RESULT_LIMIT);
   }).catch((e: Object): ShareRow[] => {
     logE(`searchShareRows failed: ${e}`);

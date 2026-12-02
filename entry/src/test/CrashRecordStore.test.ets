@@ -33,5 +33,17 @@ export default function crashRecordStoreTest(): void {
       expect(details.message).assertEqual('Signal:SIGABRT');
       expect(details.stack.indexOf('#00 pc 1 libentry.so') >= 0).assertTrue();
     });
+
+    it('retains only the fixed database category from the matching native abort', 0, (): void => {
+      const reason = 'Signal:SIGABRT';
+      const marker = 'TDLib SQLite write transaction BUSY';
+      const header = 'Reason:' + reason + '\nLastFatalMessage:[TDLib] ' + marker + ' /data/private\n';
+      const frames = 'Fault thread info:\n#02 pc 1 /libs/libtdjson.so(build-id)\n';
+      expect(structuralNativeCrashDetails(header + frames).message).assertEqual(marker);
+      expect(structuralNativeCrashDetails(header + frames.replace('libtdjson', 'libentry')).message).assertEqual(reason);
+      expect(structuralNativeCrashDetails(header.replace('SIGABRT', 'SIGSEGV') + frames).message).assertEqual('Signal:SIGSEGV');
+      expect(structuralNativeCrashDetails(header.replace('BUSY', 'unrecognized') + frames).message).assertEqual(reason);
+      expect(structuralNativeCrashDetails('Reason:' + reason + '\nHiLog:\n' + header + frames).message).assertEqual(reason);
+    });
   });
 }

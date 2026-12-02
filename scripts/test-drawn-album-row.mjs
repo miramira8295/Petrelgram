@@ -182,6 +182,8 @@ ctx.subscribeSendState=(id,fn)=>{attaches++;channels.set(id,fn);return()=>channe
 ctx.subscribeViewCount=()=>()=>{};ctx.subscribeTranslationStatus=()=>()=>{};
 ctx.sendStateFor=()=>'';ctx.viewCountLabelFor=()=>'';ctx.translationStatusFor=()=>null;
 ctx.DrawnSenderRoleBinding=class {attach(){return '';}detach(){}};
+ctx.DrawnSenderStatusBinding=class {attach(){return '';}detach(){}};
+ctx.senderStatusKindFor=()=>'';
 load(root+'pages/chat/DrawnBubbleController.ets',['DrawnBubbleController']);
 const binding=new ctx.DrawnBubbleController({send:x=>deliveries.push(x),views(){},translation(){},role(){}});
 const ma=group().head,mb={...ma,id:11,rowId:11};binding.attach(1,ma,false);const stale=channels.get(ma.rowId);

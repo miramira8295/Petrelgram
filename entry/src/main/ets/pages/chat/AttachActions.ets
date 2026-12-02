@@ -130,6 +130,7 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { picker, fileIo as fs } from '@kit.CoreFileKit';
 import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { promptAction, UIContext } from '@kit.ArkUI';
+import { ComposerEditPayload, trimmedComposePayload } from './ComposerSession';
 import { MessageStore, MediaSendItem } from '../../store/MessageStore';
 import { MessageEntry } from '../../store/MessageEntry';
 import { cacheDestPath, cacheDestPathFlat, isVideoPath } from '../../util/mediaPick';
@@ -202,7 +203,9 @@ export interface AttachActionsHost {
   // 输入框当下的草稿文本（页面 `@Local draft`，42 处引用，留页面）。
   // pickAndSendAudio/pickAndSendFile 发送后拼 caption 要读它。
   draftText: () => string;
-  sendMarkdown: () => void;
+  composePayload?: () => ComposerEditPayload;
+  draftRevision?: () => number;
+  openRichEditor: () => void;
   // 发送后清空草稿（对应原 `this.draft = ''`）。与 `draftText()` 成对使用，
   // 不合并成一个"读并清空"的方法——原文本来就是先读 `.trim()` 传给
   // `store.sendXxx`，成功与否都紧接着清空，两步逐字保留。
@@ -264,7 +267,7 @@ export class AttachActions {
     pendingMediaCount: (): number => 0,
     appendPendingMedia: (_items: MediaSendItem[]): number => 0,
     composerSending: (): boolean => false,
-    sendMarkdown: (): void => {}, draftText: (): string => '',
+    openRichEditor: (): void => {}, draftText: (): string => '',
     clearDraft: (): void => {},
     setAtBottom: (_value: boolean): void => {},
     closeAttachPanel: (): void => {},
@@ -518,8 +521,11 @@ export class AttachActions {
       if (store !== null) {
         this.host.setAtBottom(true);
         const draft: string = this.host.draftText();
-        await store.sendAudioAsync(dest, draft.trim());
-        if (epoch === this.pickerEpoch && store === this.host.store() && this.host.draftText() === draft) {
+        const revision = this.host.draftRevision?.();
+        const payload = trimmedComposePayload(this.host.composePayload?.() ?? { text: draft, entities: [], parseMarkdown: true });
+        await store.sendAudioAsync(dest, payload.text, payload.entities, payload.parseMarkdown);
+        if (epoch === this.pickerEpoch && store === this.host.store() &&
+          this.host.draftRevision?.() === revision && this.host.draftText() === draft) {
           this.host.clearDraft();
         }
       }
@@ -663,8 +669,11 @@ export class AttachActions {
       if (store !== null) {
         this.host.setAtBottom(true);
         const draft: string = this.host.draftText();
-        await store.sendDocumentAsync(dest, draft.trim());
-        if (epoch === this.pickerEpoch && store === this.host.store() && this.host.draftText() === draft) {
+        const revision = this.host.draftRevision?.();
+        const payload = trimmedComposePayload(this.host.composePayload?.() ?? { text: draft, entities: [], parseMarkdown: true });
+        await store.sendDocumentAsync(dest, payload.text, payload.entities, payload.parseMarkdown);
+        if (epoch === this.pickerEpoch && store === this.host.store() &&
+          this.host.draftRevision?.() === revision && this.host.draftText() === draft) {
           this.host.clearDraft();
         }
       }
@@ -695,7 +704,7 @@ export class AttachActions {
     } else if (key === 'checklist') {
       this.host.setSheet('checklist', true);
     } else if (key === 'markdown') {
-      this.host.sendMarkdown();
+      this.host.openRichEditor();
     } else if (key === 'poll') {
       this.openPollComposer();
     } else if (key === 'dice') {

@@ -12,15 +12,34 @@ load('entry/src/main/ets/util/markdownRichInput.ets','\nglobalThis.api={parseMar
 const workerSource=fs.readFileSync('entry/src/main/ets/util/markdownRichWorker.ets','utf8');
 const workerAst=ts.createSourceFile('markdownRichWorker.ts',workerSource.replace(/^@Concurrent\s*$/gm,''),ts.ScriptTarget.Latest,true);
 assert.ok(workerAst.statements.every(n=>ts.isImportDeclaration(n)||ts.isFunctionDeclaration(n)), 'worker module has no captured module-level helpers or state');
-assert.equal(workerAst.statements.filter(n=>ts.isFunctionDeclaration(n)).length,1);
+assert.equal(workerAst.statements.filter(n=>ts.isFunctionDeclaration(n)).length,2);
 assert.match(workerSource, /@Concurrent\s+export function parseMarkdownRichWorker/);
 assert.match(workerSource, /return parseMarkdownRichDraft\(raw\);/);
-load('entry/src/main/ets/util/markdownRichWorker.ets','\nglobalThis.worker=parseMarkdownRichWorker;');
+load('entry/src/main/ets/util/richBlocks.ets');
+load('entry/src/main/ets/util/markdownPostPreview.ets');
+load('entry/src/main/ets/util/markdownRichWorker.ets','\nglobalThis.worker=parseMarkdownRichWorker; globalThis.preview=previewMarkdownPostWorker;');
 assert.equal(ctx.worker('# worker').content.message.source.blocks[0]['@type'],'inputPageBlockSectionHeading');
 const api=ctx.api,blocks=d=>d.content.message.source.blocks;
 function values(root){const out=[],stack=[root];while(stack.length){const n=stack.pop();if(n===null||typeof n!=='object')continue;if(n['@type']==='richTextPlain')out.push(n.text);const children=Array.isArray(n)?n:Object.values(n);for(let i=children.length-1;i>=0;i--)if(children[i]!==null&&typeof children[i]==='object')stack.push(children[i]);}return out;}
 function kinds(root){const out=[],stack=[root];while(stack.length){const n=stack.pop();if(n===null||typeof n!=='object')continue;if(n['@type'])out.push(n['@type']);const children=Array.isArray(n)?n:Object.values(n);for(let i=children.length-1;i>=0;i--)if(children[i]!==null&&typeof children[i]==='object')stack.push(children[i]);}return out;}
 const input='# Title\n\n## Heading 2\n\nhello **bold _italic_** ~~strike~~ ||spoiler|| [link](https://a.test/a_(b)) &amp; `**code**`\n\n> quote\n>\n> - [x] checked\n> - [ ] open\n\n3. third\n4. fourth\n\n```ts caption\nconst literal = "**not bold**";\n```\n\n---\n\n| **A** | B |\n| :--- | ---: |\n| [ref][r] | `a|b` |\n\n[r]: https://reference.test';
+const preview = ctx.preview(input);
+assert.deepEqual(Array.from(preview, block => block.kind),
+  ['heading', 'heading', 'paragraph', 'quote', 'item', 'item', 'pre', 'divider', 'table']);
+assert.equal(preview[0].level, 1);
+assert.equal(preview[1].level, 2);
+assert.ok(preview[2].spans.some(span => span.bold && span.italic));
+assert.equal(preview[3].children[1].checked, true);
+assert.equal(preview[4].marker, '3.');
+assert.equal(preview[6].language, 'ts');
+assert.equal(preview[8].rows[1][1].spans[0].text, 'a|b');
+assert.equal(preview[8].rows[0][1].align, 'right');
+const placeholders = ctx.preview('![cat](https://img.test/cat.png "credit")\n\n![](https://img.test/raw)');
+assert.equal(placeholders[0].spans.map(span => span.text).join(''), '🖼 cat (credit)');
+assert.equal(placeholders[1].spans.map(span => span.text).join(''), '🖼 https://img.test/raw');
+let quoted = ctx.preview('>'.repeat(10000) + ' deeply quoted')[0];
+while (quoted.kind === 'quote') quoted = quoted.children[0];
+assert.equal(quoted.spans[0].text, 'deeply quoted');
 const draft=api.parseMarkdownRichDraft(input);assert.equal(draft.content['@type'],'inputMessageRichMessage');assert.equal(draft.content.message.source['@type'],'richMessageSourceBlocks');assert.equal(draft.media.length,0);assert.equal(api.markdownRichInput(draft),draft.content);
 const list=blocks(draft),all=kinds(draft.content),text=values(draft.content).join('');
 assert.ok(all.includes('richTextBold'));assert.ok(all.includes('richTextItalic'));assert.ok(all.includes('richTextStrikethrough'));assert.ok(all.includes('richTextSpoiler'));assert.ok(all.includes('richTextFixed'));assert.ok(text.includes('**code**'));assert.ok(text.includes(' & '));

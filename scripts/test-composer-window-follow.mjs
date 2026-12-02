@@ -55,11 +55,12 @@ check('1000 resizes and invalid measurements keep bounded state, no history accu
  const h=v.fullHeight;v.resize(NaN);v.resize(-1);v.setWindow(0,0);v.setKeyboard(NaN);assert.equal(v.fullHeight,h);
 });
 check('real page publishes one viewport source and clamps existing open panel on resize',()=>{
- const p=new c.Page();Object.assign(p,{composerViewport:model(),emojiDrawer:new c.Drawer(),screenW:390,screenH:844,
+ const p=new c.Page();Object.assign(p,{composerViewport:model(),emojiDrawer:new c.Drawer(),timeline:{composerAtTail:true},screenW:390,screenH:844,
  keyboardH:0,showEmojiPanel:true,attachPanelOpen:false,bottomSlot:'emoji',bottomSafe:24,drawerAnimSeq:1,imeBridgeTimer:-1,
  headerChromeHeight:()=>100,clearImeBridge:()=>{},syncComposerBottomGap:()=>{}});
  p.publishComposerViewport();p.emojiDrawer.shellHeight=336;p.emojiDrawer.activeSlot='emoji';
  p.screenW=600;p.screenH=400;p.handleResizeAreaChange(844,400);
+ assert.equal(p.timeline.composerAtTail,false,'a window change discards the previous keyboard position');
  assert.equal(p.fullViewportH,400);assert.equal(p.emojiDrawer.viewport,400);assert.equal(p.knownImeH,0);
  assert.equal(p.emojiDrawer.shellHeight,216);assert.equal(p.currentImeOverlap(),0);assert.equal(p.drawerAnimSeq,2);
 });
@@ -121,7 +122,7 @@ check('1000 rapid switches never focus canceled requests',()=>{
 check('PR52 short IME/direct entry share settled shell and card, in both callback orders',()=>{
  for(const first of [true,false]){
   const v=model(),p=new c.Page();
-  Object.assign(p,{composerViewport:v,emojiDrawer:new c.Drawer(),screenW:390,screenH:844,
+  Object.assign(p,{composerViewport:v,emojiDrawer:new c.Drawer(),timeline:{composerAtTail:false},screenW:390,screenH:844,
    keyboardH:0,showEmojiPanel:true,attachPanelOpen:false,bottomSlot:'emoji',bottomSafe:28,drawerAnimSeq:0,
    drawerTargetHeight:0,imeBridgeTimer:-1,headerChromeHeight:()=>100,clearImeBridge:()=>{},syncComposerBottomGap:()=>{}});
   p.publishComposerViewport();p.syncOpenDrawerHeight();const direct=p.emojiDrawer.shellHeight;

@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "タップして展開し、「%1$s」を選択"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "並べ替え"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "すべてミュート"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "未読のみ表示"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "すべて表示"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "未読のチャットはありません"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "「%1$s」のチャットをミュートしますか？"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "対象の %1$d 件のチャットをすべてのフォルダで無期限にミュートします。後から追加するチャットの通知設定はそのままです。"
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "このフォルダではミュートしたチャットは非表示になります。"
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "ミュートが必要なチャットはありません"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "チャット一覧をすべて読み込めませんでした。もう一度お試しください。"
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "%1$d 件のチャットをミュートしました"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "ミュート済み %1$d 件、未完了 %2$d 件"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "未完了のチャットを再試行"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/リッチテキスト"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "リッチテキスト"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "プレビュー"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "メッセージ"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "長文投稿"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "太字"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "斜体"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "下線"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "取り消し線"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "ネタバレ"
+    },
+    {
+      "name": "md_format_code",
+      "value": "インラインコード"
+    },
+    {
+      "name": "md_format_link",
+      "value": "リンク"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "書式をクリア"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "リンク先の URL"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "適用"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "テキストを変換できませんでした"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "先にテキストを選択してください"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "書式を適用できません。選択範囲とリンクを確認してください。"
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "ソース %1$d 文字"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "メッセージを作成"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "投稿を作成"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "下書き"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "宛先 · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "引用"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "コードブロック"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "見出し"
+    },
+    {
+      "name": "md_format_list",
+      "value": "リスト"
+    },
+    {
+      "name": "md_format_task",
+      "value": "タスク"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "やり直し"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "番号付きリスト"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "区切り線"
+    },
+    {
+      "name": "md_format_table",
+      "value": "表"
+    },
+    {
+      "name": "md_table_col",
+      "value": "列"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "リンクURLが無効です。完全なURLまたはドメインを入力してください。"
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "ソース %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram構文 · 斜体 __文字__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram構文 · %1$d件の書式を保持"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "長文 · 斜体 *文字* · 表・画像対応"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "長文の下書きは通常メッセージと別に保存されます"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "長文の下書きを保存しました。いつでも戻って編集できます"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "スポイラーをタップすると表示されます"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "スポイラー表示中 · タップして隠す"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "送信時に自動で取得して添付されます"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "すべて既読にする"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "「%1$s」のチャットをすべて既読にしますか？"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "未読チャット（%1$d件）をすべてのフォルダで既読にします。"
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "このフォルダでは既読のチャットが非表示になります。"
+    },
+    {
+      "name": "folder_read_already",
+      "value": "未読のチャットはありません"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "チャット一覧をすべて読み込めませんでした。もう一度お試しください。"
+    },
+    {
+      "name": "folder_read_done",
+      "value": "既読にしました · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "既読 · %1$d   未完了 · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "未完了のチャットを再試行"
     }
   ]
 }

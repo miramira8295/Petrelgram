@@ -67,6 +67,8 @@ la compilation s'arrête** sur le message ninja
 bash scripts/fetch-libs.sh [tag]   # les deux bibliothèques, depuis les Releases
 ```
 
+Si la version choisie ne contient pas les correctifs SQLite et groupes de notifications, le script réutilise une bibliothèque TDLib locale vérifiée ou la compile à partir de la révision fixée avec les outils indiqués ci-dessous.
+
 Sans argument, le script résout la dernière release. N'utilisez pas le tag
 glissant `tdlib-latest` : son `libtdjson.so` reste à jour, mais son
 `libtgcalls_ohos.so` est en retard sur les releases versionnées.
@@ -83,7 +85,7 @@ bash scripts/build-tgcalls-ohos.sh
 `build-tdlib.sh` encapsule entièrement
 [`ErBWs/tdlib-ohos-build`](https://github.com/ErBWs/tdlib-ohos-build) :
 compilation croisée d'OpenSSL (statique, `1_1_1w`) et de TDLib (release
-**1.8.65**) pour arm64-v8a, génération préalable des sources du schéma TL sur la
+**1.8.71**) pour arm64-v8a, génération préalable des sources du schéma TL sur la
 machine hôte (indispensable en compilation croisée), puis normalisation du
 SONAME en `libtdjson.so` avec `patchelf` — sans cette dernière étape, le pont
 natif échoue à se charger **silencieusement**. Le script est idempotent : on

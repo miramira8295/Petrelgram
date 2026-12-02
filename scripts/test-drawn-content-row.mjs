@@ -45,6 +45,7 @@ console.log('PASS: 1000 unchanged paints build no additional paths; appearance/s
 context.DrawnVideoDecoration=class {};context.a11yRuntimeState={active:false};
 load(root+'pages/chat/DrawnVideoMeta.ets',['drawnVideoMetaCache']);
 load(root+'util/drawnStageMetrics.ets',['drawnStageMetrics','DrawnStage']);
+load(root+'util/recentValues.ets',['RecentValues']);
 load(root+'util/mediaThumbChannel.ets',['publishThumbPath','subscribeThumbPath','thumbPathFor']);
 load(root+'pages/chat/DrawnMediaPosition.ets',['DrawnMediaPosition']);
 load(root+'pages/chat/PlaySlotChannel.ets',['PlaySlotChannel','PlaySlotBinding','EMPTY_PLAY_SLOT']);

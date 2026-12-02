@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "탭하여 펼친 후 ‘%1$s’ 선택"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "순서 변경"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "모두 알림 끄기"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "읽지 않은 채팅만"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "모두 보기"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "읽지 않은 채팅이 없습니다"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "‘%1$s’의 채팅 알림을 끌까요?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "대상 채팅 %1$d개의 알림을 모든 폴더에서 무기한 끕니다. 나중에 추가하는 채팅은 기존 알림 설정을 유지합니다."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "이 폴더에서는 알림을 끈 채팅이 숨겨집니다."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "알림을 끌 채팅이 없습니다"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "전체 채팅 목록을 불러오지 못했습니다. 다시 시도하세요."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "채팅 %1$d개의 알림을 껐습니다"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "알림 끔 %1$d개 · 미완료 %2$d개"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "미완료 채팅 다시 시도"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/서식 있는 텍스트"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "서식 있는 텍스트"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "미리보기"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "메시지"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "긴 게시물"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "굵게"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "기울임꼴"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "밑줄"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "취소선"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "스포일러"
+    },
+    {
+      "name": "md_format_code",
+      "value": "인라인 코드"
+    },
+    {
+      "name": "md_format_link",
+      "value": "링크"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "서식 지우기"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "링크 주소"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "적용"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "텍스트를 변환할 수 없습니다"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "먼저 텍스트를 선택하세요"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "서식을 적용할 수 없습니다. 선택 영역과 링크를 확인하세요."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "원문 %1$d자"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "메시지 작성"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "게시물 작성"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "초안"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "받는 곳 · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "인용"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "코드 블록"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "제목"
+    },
+    {
+      "name": "md_format_list",
+      "value": "목록"
+    },
+    {
+      "name": "md_format_task",
+      "value": "할 일"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "다시 실행"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "번호 매기기 목록"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "구분선"
+    },
+    {
+      "name": "md_format_table",
+      "value": "표"
+    },
+    {
+      "name": "md_table_col",
+      "value": "열"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "유효하지 않은 링크 주소입니다. 전체 URL 또는 도메인을 입력하세요."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "소스 %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram 문법 · 기울임 __텍스트__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram 문법 · 서식 %1$d개 유지"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "긴 글 · *기울임* · 표 및 이미지 지원"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "긴 글 초안은 일반 메시지와 별도로 저장되며 기존 내용은 유지됩니다"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "긴 글 초안이 저장되었습니다. 언제든 돌아와 이어서 작성할 수 있습니다"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "스포일러를 탭하여 확인"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "스포일러 표시됨 · 탭하여 다시 숨기기"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "전송 시 이미지를 자동으로 불러와 첨부합니다"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "모두 읽음으로 표시"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "“%1$s”의 채팅을 모두 읽음으로 표시할까요?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "읽지 않은 채팅(%1$d개)이 모든 폴더에서 읽음으로 표시됩니다."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "이 폴더는 읽은 채팅을 숨깁니다."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "읽지 않은 채팅이 없습니다"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "전체 채팅 목록을 불러오지 못했습니다. 다시 시도해 주세요."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "읽음으로 표시됨 · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "읽음 표시됨 · %1$d   미완료 · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "미완료 채팅 다시 시도"
     }
   ]
 }

@@ -1,7 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { initTdKit, getAuthService, getTdClient } from '../tdkit/Globals';
 import { AuthStage } from '../tdkit/AuthService';
-import { TdRequest, TdError, TdObject } from '../tdkit/TdTypes';
+import { TdRequest, TdError } from '../tdkit/TdTypes';
 import { logE, logI } from '../util/log';
 
 // 延迟任务补收：主进程死亡时在扩展进程无头拉起 TDLib，等登录态就绪、
@@ -12,11 +12,17 @@ import { logE, logI } from '../util/log';
 const READY_TIMEOUT_MS: number = 20000;
 const COLLECT_WINDOW_MS: number = 15000;
 
-export function runHeadlessSync(context: common.Context): Promise<void> {
+export async function runHeadlessSync(context: common.Context): Promise<void> {
   // 扩展进程没有 UIAbility 维护前台标记；显式置后台，
   // NotificationService 的前台抑制才不会吞掉补收通知。
   AppStorage.setOrCreate('appIsForeground', false);
   initTdKit(context);
+  const client = getTdClient();
+  const auth = getAuthService();
+  if (client === undefined || auth === undefined) {
+    logI('[HeadlessSync] TDLib runtime unavailable');
+    return;
+  }
   return new Promise<void>((resolve: (v: void) => void) => {
     let settled = false;
     let offAuth: (() => void) | null = null;
@@ -30,17 +36,19 @@ export function runHeadlessSync(context: common.Context): Promise<void> {
         offAuth = null;
       }
       // 请求 TDLib 干净关闭（binlog 落盘）；不等回执，进程随任务结束。
-      const req: TdRequest = { '@type': 'close' };
-      getTdClient().send(req).catch((e: TdError): void => {
-        logE(`HeadlessSync.close failed: ${e.message}`);
-      });
+      if (getTdClient() === client) {
+        const req: TdRequest = { '@type': 'close' };
+        client.send(req).catch((e: TdError): void => {
+          logE(`HeadlessSync.close failed: ${e.message}`);
+        });
+      }
       resolve();
     };
     const timeout = setTimeout((): void => {
       logI('[HeadlessSync] ready timeout — main process likely alive, skip');
       finish();
     }, READY_TIMEOUT_MS);
-    offAuth = getAuthService().onStageChange((stage: AuthStage): void => {
+    offAuth = auth.onStageChange((stage: AuthStage): void => {
       if (stage !== AuthStage.Ready || settled) {
         return;
       }

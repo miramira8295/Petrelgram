@@ -33,7 +33,7 @@ import { isStartupStage } from '../util/startupStage';
 import { ShareTargetSheet } from './share/ShareTargetSheet';
 import { dismissAllSheets, pushSheetDismiss } from '../util/sheetDismissStack';
 import {
-  hasPendingShare, notifyShareTargeted, peekPendingShare
+  clearPendingShareIf, hasPendingShare, notifyShareTargeted, peekPendingShare
 } from '../services/ShareInbox';
 import { resetShareTargets } from '../services/ShareTargetService';
 import { clearRecentOutgoing } from '../util/recentOutgoing';
@@ -75,6 +75,8 @@ struct Index {
   @State @Watch('onShareSheetChanged') private showShareSheet: boolean = false;
   // 选择器在「返回键该关谁」那张表里的登记。开着时登记、关了注销。
   private shareSheetOff: (() => void) | null = null;
+  // 当前由分享选择器展示的那份载荷：取消关闭时只清它自己，避免误删紧接着到达的新分享。
+  private shareSheetPayload: SharedPayload | null = null;
   // 本进程里到达过 Ready。分享名单的清理要靠它区分"换账号"和"刚开机"。
   private hadReadySession: boolean = false;
   private switchingForNotice: boolean = false;
@@ -196,10 +198,19 @@ struct Index {
   // 登记/注销都挂在 showShareSheet 这一个状态上：不管是 ✕、点抽屉外面、
   // 还是返回键关的，最后都会走回这里，不会留下一条指向已关面板的登记
   // （那会让下一次返回键"按了没反应"）。
+  private dismissShareSheet(): void {
+    const payload: SharedPayload | null = this.shareSheetPayload;
+    this.shareSheetPayload = null;
+    this.showShareSheet = false;
+    if (payload !== null) {
+      clearPendingShareIf(payload);
+    }
+  }
+
   private onShareSheetChanged(): void {
     if (this.showShareSheet) {
       if (this.shareSheetOff === null) {
-        this.shareSheetOff = pushSheetDismiss((): void => { this.showShareSheet = false; });
+        this.shareSheetOff = pushSheetDismiss((): void => { this.dismissShareSheet(); });
       }
       return;
     }
@@ -234,6 +245,7 @@ struct Index {
       this.openShareTarget(chatId, autoSend);
       return;
     }
+    this.shareSheetPayload = peekPendingShare();
     this.showShareSheet = true;
   }
 
@@ -241,6 +253,7 @@ struct Index {
   // （见 util/shareStaging）——不走路由参数是因为里面有一串路径和长文本，
   // 而路由参数会被序列化进导航栈。
   private openShareTarget(chatId: number, autoSend: boolean = false): void {
+    this.shareSheetPayload = null;
     this.showShareSheet = false;
     // 先广播：目标会话可能已经开在栈顶，那时 navigateToChat 会 skip，
     // 路由参数不会被重新应用（见 ShareInbox 里那条旁路的说明）。
@@ -379,7 +392,7 @@ struct Index {
     // Navigation 的栈里——不拦的话返回键会去弹 Navigation 的目的地，
     // 抽屉留在原地不动（用户实测"不受返回键控制"）。
     if (this.showShareSheet) {
-      this.showShareSheet = false;
+      this.dismissShareSheet();
       return true;
     }
     if (this.isAddingAccount()) {
@@ -462,7 +475,7 @@ struct Index {
         ShareTargetSheet({
           preview: this.sharePreview(),
           onPick: (chatId: number): void => this.openShareTarget(chatId),
-          onCancel: (): void => { this.showShareSheet = false; }
+          onCancel: (): void => { this.dismissShareSheet(); }
         })
       }
 

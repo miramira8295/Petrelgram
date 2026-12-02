@@ -7,6 +7,8 @@ import { photoHasAnimation } from '../util/photoAnimation';
 import { BotTopicFlags, botTopicFlagsOf } from '../util/botTopicMode';
 import { senderChannelKey } from '../util/senderAvatarChannel';
 import { invalidateSenderAnimation } from '../util/senderAnimationChannel';
+import { customEmojiIdOfStatus, emojiStatusExpirationOf } from '../util/emojiStatus';
+import { publishSenderStatusMeta } from '../util/senderStatusChannel';
 
 // Names and profile-photo file ids for users, filled from updateUser pushes and,
 // for users TDLib never pushed, by asking for them once (see ensure).
@@ -19,6 +21,9 @@ export class UserStore {
   private usernames: Map<number, string[]> = new Map();
   private photos: Map<number, number> = new Map();
   private accents: Map<number, number> = new Map(); // accent_color_id per user
+  private premiumUsers: Set<number> = new Set();
+  private emojiStatusIds: Map<number, string> = new Map();
+  private emojiStatusExpiry: Map<number, number> = new Map();
   // profile_photo.has_animation：群聊气泡左侧要不要去取动态头像（issue #140）。
   private animated: Set<number> = new Set();
   // 开了话题模式的 Bot / 其中允许用户自己建话题的（issue #206）。
@@ -78,6 +83,25 @@ export class UserStore {
   // Telegram name accent color id (-1 when the user isn't known yet).
   accentColorId(userId: number): number {
     return this.accents.get(userId) ?? -1;
+  }
+
+  isPremium(userId: number): boolean {
+    return !this.deleted.has(userId) && this.premiumUsers.has(userId);
+  }
+
+  emojiStatusId(userId: number): string {
+    if (this.deleted.has(userId)) {
+      return '';
+    }
+    const id: string = this.emojiStatusIds.get(userId) ?? '';
+    if (id === '') {
+      return '';
+    }
+    const exp: number = this.emojiStatusExpiry.get(userId) ?? 0;
+    if (exp > 0 && exp <= Math.floor(Date.now() / 1000)) {
+      return '';
+    }
+    return id;
   }
 
   // TDLib only pushes updateUser for users it has surfaced to us. Senders in a
@@ -164,6 +188,28 @@ export class UserStore {
       invalidateSenderAnimation(senderChannelKey(id, true));
     }
     this.accents.set(id, (user['accent_color_id'] as number | undefined) ?? -1);
+    const isDeleted: boolean = this.deleted.has(id);
+    const isPremium: boolean = !isDeleted && user['is_premium'] === true;
+    const statusObj = isDeleted ? undefined : user['emoji_status'] as TdObject | undefined;
+    const statusEmojiId: string = customEmojiIdOfStatus(statusObj);
+    const statusExpiry: number = emojiStatusExpirationOf(statusObj);
+    if (isPremium) {
+      this.premiumUsers.add(id);
+    } else {
+      this.premiumUsers.delete(id);
+    }
+    if (statusEmojiId !== '') {
+      this.emojiStatusIds.set(id, statusEmojiId);
+      if (statusExpiry > 0) {
+        this.emojiStatusExpiry.set(id, statusExpiry);
+      } else {
+        this.emojiStatusExpiry.delete(id);
+      }
+    } else {
+      this.emojiStatusIds.delete(id);
+      this.emojiStatusExpiry.delete(id);
+    }
+    publishSenderStatusMeta(id, isDeleted, isPremium, statusEmojiId, statusExpiry);
     const topicFlags: BotTopicFlags = botTopicFlagsOf(user);
     if (topicFlags.hasTopics) {
       this.topicBots.add(id);

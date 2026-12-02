@@ -10,7 +10,7 @@ let now=0,frames=[];
 function run(s){vm.runInContext(ts.transpileModule(s.replace(/^import[^\n]*\n/gm,'').replace(/\bexport /g,'').replace(/@(ObservedV2|Trace|Computed|Monitor\([^\n]*\))\s*/g,''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);}
 function member(file,name){const a=ts.createSourceFile(file,fs.readFileSync(root+'pages/chat/'+file+'.ts','utf8'),ts.ScriptTarget.Latest,true);
  const c=a.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text===file);return c.members.find(n=>n.name?.getText(a)===name).getText(a);}
-for(const f of ['util/bottomSlot','util/drawerMetrics','pages/chat/EmojiDrawerState'])run(fs.readFileSync('entry/src/main/ets/'+f+'.ets','utf8'));
+for(const f of ['util/bottomFollow','util/bottomSlot','util/drawerMetrics','pages/chat/EmojiDrawerState'])run(fs.readFileSync('entry/src/main/ets/'+f+'.ets','utf8'));
 run('globalThis.Drawer=EmojiDrawerState;');
 run(`class Page {${['toggleBotMenu','openBottomDrawer','applyBottomSlot','targetDrawerTotalHeight','targetDrawerLiftHeight','animateDrawerTo','closeCommandDrawer','onBotCommandDrawerChanged','botCommandDrawerOpen','syncOpenDrawerHeight','bottomPanelOpen','closeBottomPanels','fillCommand'].map(n=>member('ChatPage',n)).join('\n')}}globalThis.Page=Page;`);
 ctx.commandLabel=x=>'/'+x.command;
@@ -18,11 +18,11 @@ function page(ime=0){
  const p=new ctx.Page(),command={commandMenuOpen:false,loads:0,filters:0,
  dismissPanel(){this.commandMenuOpen=false;},closePanel(){this.commandMenuOpen=false;},
  ensureCommandsLoaded(){this.loads++;},applyCommandFilter(){this.filters++;}};
- Object.assign(p,{command,emojiDrawer:new ctx.Drawer(),inputSwitch:{cancel(){},showKeyboard(){p.focusRequests++;}},mention:{clear(){}},
+ Object.assign(p,{setComposePayload(text,entities,source){assert.deepEqual([...entities],[]);assert.equal(source,true);this.draft=text;},command,emojiDrawer:new ctx.Drawer(),inputSwitch:{cancel(){},showKeyboard(){p.focusRequests++;}},mention:{clear(){}},
  bottomSlot:'none',showEmojiPanel:false,emojiPanelClosing:false,composerFocused:false,keyboardH:ime,bottomSafe:24,
  drawerAnimSeq:0,fullViewportH:800,focusRequests:0,viewportResizeSettleTimer:-1,
  composerViewport:{holdImeHeight(){p.held=true;}},timeline:{atBottom:false,driveVisibleWork(){}},
- composerController:{stopEditing(){}},currentImeOverlap:()=>ime,headerChromeHeight:()=>100,
+ beginComposerResizeIntent(){},captureImeTail:()=>false,composerController:{stopEditing(){}},currentImeOverlap:()=>ime,headerChromeHeight:()=>100,
  chatEffectDuration:(_k,n)=>n,armImeBridgeTimer(){},syncComposerBottomGap(){},viewerOpen:()=>false,
  clearImeBridge(){this.drawerClosingToIme=false;this.emojiDrawer.closingImeToDrawer=false;},
  startDrawerToImeBridge(slot){this.bridgeSlot=slot;this.drawerClosingToIme=true;this.emojiDrawer.closingToIme=true;},
@@ -92,27 +92,51 @@ console.log('PASS: typed vs explicit command presentation, no duplicate panel, i
 // Small deltas must accumulate, not disappear; settling must use the final inset.
 let timerId=0;const timers=new Map();
 ctx.setTimeout=fn=>{timers.set(++timerId,fn);return timerId;};ctx.clearTimeout=id=>timers.delete(id);
-run(`class Resize {${['handleViewportHeightChange','onViewportResizeFrame','clearViewportResizeSettleTimer'].map(n=>member('ChatPage',n)).join('\n')}}globalThis.Resize=Resize;`);
-function resized(atBottom=false){
- const r=new ctx.Resize();let offset=1000,glued=0;
- Object.assign(r,{viewportScrollRemainder:0,viewportResizeSettleTimer:-1,fullViewportH:800,
- keyboardH:0,drawerClosingToIme:false,imeTailPinned:false,viewerOpen:()=>false,
- emojiDrawer:{shellHeight:0,closingImeToDrawer:false},timeline:{atBottom,didInitialScroll:true,
- initialTimelineMasked:false,groups:[1],listTouchActive:false,pauseForViewportResize(){},resumeAfterViewportResize(){},driveVisibleWork(){},
- glueBottom(){glued++;},scroller:{scrollBy:(_x,y)=>{offset+=y;},isAtEnd:()=>true}}});
- return {r,offset:()=>offset,glued:()=>glued};
+run(`class Resize {${['handleViewportHeightChange', 'onViewportResizeFrame', 'clearViewportResizeSettleTimer',
+  'captureImeTail', 'beginComposerResizeIntent', 'canAdjustComposerViewport', 'imeFollowInterrupted', 'restoreComposerReading']
+  .map(n=>member('ChatPage',n)).join('\n')}}globalThis.Resize=Resize;`);
+run(`class ResizeTimeline {${['captureComposerResizeAnchor', 'composerResizeRemainder', 'anchorIndexFresh', 'rowBottomVp']
+  .map(n=>member('ChatTimelineSession',n)).join('\n')}}globalThis.ResizeTimeline=ResizeTimeline;`);
+function resized(atBottom=false) {
+  const r=new ctx.Resize(), timeline=new ctx.ResizeTimeline();
+  let offset=1000, glued=0;
+  Object.assign(r,{timeline, appIsForeground:true, viewportResizeSettleTimer:-1, fullViewportH:800, keyboardH:0,
+    imeTailPinned:false, composerResizeReading:false, composerResizeAnchor:null, imeFollowInterruptedUntil:0,
+    pendingJumpId:0, viewerOpen:()=>false, jumpLandingHolding:()=>false, emojiDrawer:{shellHeight:0}});
+  Object.assign(timeline,{atBottom, didInitialScroll:true, pageVisible:true, groups:[{head:{id:1}}],
+    curEndIdx:0, curStartIdx:0, indexGroupsLen:1, listViewportHeight:800, bindings:{bottomChromeH:()=>76},
+    followIntentEpoch:0, scrollActionSeq:0, canFollowTail:()=>true, nearBottomFollow:()=>atBottom,
+    pauseForViewportResize(){}, resumeAfterViewportResize(){}, driveVisibleWork(){}, glueBottom(){glued++;},
+    scroller:{getItemRect:()=>({y:1150-offset,height:300}),scrollBy:(_x,y)=>{offset+=y;}}});
+  function resize(height) {
+    const old=timeline.listViewportHeight;
+    r.handleViewportHeightChange(old,height);
+    timeline.listViewportHeight=height;
+  }
+  return {r,resize,offset:()=>offset,glued:()=>glued};
 }
-function settle(){const batch=[...timers.values()];timers.clear();for(const f of batch)f();}
+function settle(){
+  for(let step=0;timers.size && step<3;step++){
+    const batch=[...timers.values()]; timers.clear(); for(const f of batch)f();
+  }
+  assert.equal(timers.size,0,'settling terminates');
+}
 const mid=resized();
 for(let cycle=0;cycle<20;cycle++){
- // Open in one measurable step, close in sub-threshold steps.
- mid.r.handleViewportHeightChange(800,797);settle();
- for(let i=0;i<10;i++)mid.r.handleViewportHeightChange(797+i*.3,797+(i+1)*.3);
- settle();assert.ok(Math.abs(mid.offset()-1000)<1e-6,'open/close cannot accumulate fractional drift');
+  mid.r.beginComposerResizeIntent(); mid.resize(797); settle();
+  assert.ok(Math.abs(mid.offset()-1003)<1e-6,'a measured history row keeps its distance from the new composer');
+  mid.r.beginComposerResizeIntent();
+  for(let i=1;i<=10;i++)mid.resize(797+i*.3);
+  settle(); assert.ok(Math.abs(mid.offset()-1000)<1e-6,'open/close cannot accumulate fractional drift');
 }
-const tail=resized(true);tail.r.handleViewportHeightChange(500,800);
-assert.equal(tail.glued(),1,'a transient isAtEnd cannot skip close correction');settle();
-assert.equal(tail.glued(),2,'final composer inset settles before releasing tail pin');assert.equal(tail.r.imeTailPinned,false);
-const touch=resized();touch.r.handleViewportHeightChange(800,799.7);touch.r.timeline.listTouchActive=true;settle();assert.equal(touch.offset(),1000,'user drag owns scroll');
-const gone=resized();gone.r.handleViewportHeightChange(800,799.7);gone.r.clearViewportResizeSettleTimer();settle();assert.equal(gone.offset(),1000);assert.equal(gone.r.viewportScrollRemainder,0);
+const tail=resized(true); tail.r.timeline.listViewportHeight=500;
+tail.r.beginComposerResizeIntent(); tail.resize(800);
+assert.equal(tail.glued(),1,'a transient isAtEnd cannot skip close correction'); settle();
+assert.equal(tail.glued(),2,'a settled tail needs no extra scroll on final verification');
+assert.equal(tail.r.imeTailPinned,false);
+const touch=resized(); touch.r.beginComposerResizeIntent(); touch.resize(799.7);
+touch.r.timeline.listTouchActive=true; settle(); assert.equal(touch.offset(),1000,'user drag owns scroll');
+const gone=resized(); gone.r.beginComposerResizeIntent(); gone.resize(799.7);
+gone.r.clearViewportResizeSettleTimer(); settle(); assert.equal(gone.offset(),1000);
+assert.equal(gone.r.composerResizeAnchor,null);
 console.log('PASS: fractional viewport round trips, final tail/inset settlement, touch ownership and teardown.');

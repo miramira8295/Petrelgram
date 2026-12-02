@@ -1,6 +1,6 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  DraftCache, ParsedTdDraft, draftPreviewOf, parseTdDraftMessage, shouldAdoptServerDraft
+  DraftCache, ParsedTdDraft, UNOWNED_DRAFT_SCOPE, draftPreviewOf, parseTdDraftMessage, shouldAdoptServerDraft
 } from '../main/ets/util/draftCache';
 import { TdObject } from '../main/ets/tdkit/TdTypes';
 
@@ -28,6 +28,29 @@ export default function draftCacheTest(): void {
       restored.load(c.serialize());
       expect(restored.get(10)).assertEqual('a\nb');
       expect(restored.get(-100200)).assertEqual('带空格 的文本');
+    });
+    it('兼容旧草稿并按账号和话题恢复格式与编辑模式', 0, (): void => {
+      const cache = new DraftCache();
+      cache.load('{"7":"老草稿"}');
+      expect(cache.get(7)).assertEqual('老草稿');
+      expect(cache.get(7, 'other/chat')).assertEqual('');
+      const type: TdObject = { '@type': 'textEntityTypeBold' };
+      const entity: TdObject = { '@type': 'textEntity' };
+      entity['offset'] = 2;
+      entity['length'] = 1;
+      entity['type'] = type;
+      cache.put(7, '😀好', [entity], false, 10, 'other/forum:1');
+      const restored = new DraftCache();
+      restored.load(cache.serialize());
+      const record = restored.record(7, 'other/forum:1');
+      expect(record.entities[0]['offset'] as number).assertEqual(2);
+      expect(record.parseMarkdown).assertFalse();
+      expect(record.date).assertEqual(10);
+      expect(restored.get(7)).assertEqual('老草稿');
+      const ambiguous = new DraftCache();
+      ambiguous.load('{"7":"老草稿"}', UNOWNED_DRAFT_SCOPE);
+      expect(ambiguous.get(7)).assertEqual('');
+      expect(ambiguous.get(7, UNOWNED_DRAFT_SCOPE)).assertEqual('老草稿');
     });
     it('坏数据不炸：空串 / 非法 JSON / 非对象一律当空缓存', 0, (): void => {
       const c: DraftCache = new DraftCache();

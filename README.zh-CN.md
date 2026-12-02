@@ -58,6 +58,8 @@ scripts/             TDLib/tgcalls 拉取与编译脚本、本地测试门禁
 bash scripts/fetch-libs.sh [tag]   # 两个库一起从本仓库的 GitHub Releases 下载
 ```
 
+所选发布包缺少 SQLite 或通知组修复时，脚本会复用已验证的本地 TDLib，或按下方依赖从固定版本的源码构建。
+
 不带参数时脚本会自动解析最新的 Release。不要退回用滚动 tag `tdlib-latest`：
 它的 `libtdjson.so` 保持更新，但 `libtgcalls_ohos.so` 落后于各个版本化 Release。
 
@@ -72,7 +74,7 @@ bash scripts/build-tgcalls-ohos.sh
 
 `build-tdlib.sh` 端到端封装了
 [`ErBWs/tdlib-ohos-build`](https://github.com/ErBWs/tdlib-ohos-build)：用 DevEco
-NDK 为 arm64-v8a 交叉编译 OpenSSL（静态，`1_1_1w`）与 TDLib（release **1.8.65**），
+NDK 为 arm64-v8a 交叉编译 OpenSSL（静态，`1_1_1w`）与 TDLib（release **1.8.71**），
 在宿主机预先生成 TDLib 的 TL-schema 源码（交叉编译时必需），用 `patchelf` 把
 SONAME 规范化为 `libtdjson.so` —— 不做这一步，原生桥会**静默**加载失败。脚本是
 幂等的，可以放心重复执行。

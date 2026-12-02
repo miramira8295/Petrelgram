@@ -12,16 +12,22 @@ function method(source,name){
 }
 const session=read('pages/chat/ChatTimelineSession'),page=read('pages/chat/ChatPage');
 let now=10000,id=0;const timers=new Map();
-const c=vm.createContext({Date:{now:()=>now},Number,Math,Edge:{Bottom:1},TouchType:{Down:0,Up:1,Cancel:2},
+const c=vm.createContext({Date:{now:()=>now},Number,Math,Edge:{Bottom:1},ScrollAlign:{START:0,CENTER:1,END:2},TouchType:{Down:0,Up:1,Cancel:2},
  ScrollState:{Idle:0,Scroll:1},ScrollSource:{DRAG:0,FLING:1,EDGE_EFFECT:2,OTHER_USER_INPUT:3,SCROLL_BAR:4,SCROLL_BAR_FLING:5,SCROLLER:6,SCROLLER_ANIMATION:7},logW:()=>{},
+ KEY_POWER_EFFECT_MESSAGE:'powerEffectMessage',
+ createLiveMessageEntranceModifier:(durationMs,delayMs,onFinish)=>({active:durationMs>0,durationMs,delayMs,onFinish}),
  setTimeout(fn,delay){timers.set(++id,{fn,delay});return id;},clearTimeout:id=>timers.delete(id),
  drawnStageMetrics:{begin:()=>0,end:()=>{}},DrawnStage:new Proxy({}, {get:()=>0}),
  setScrollActive:()=>{},setStickerDecodePaused:()=>{},noteScrollPlaceholderMotion:()=>{},
- isResumeFragment:()=>false,publishMessageRowPresentations:()=>{}});
+ isResumeFragment:()=>false});
 function run(s){vm.runInContext(ts.transpileModule(s.replace(/^import[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,c);}
-run(read('util/bottomFollow'));
+run(read('util/bottomFollow') + '\nglobalThis.AT_BOTTOM_TOLERANCE_VP = AT_BOTTOM_TOLERANCE_VP;');
+run(read('util/stackFromEnd'));
+run(read('util/liveMessageEntrance'));
 run(`class Timeline {${['nearBottomFollow','canFollowTail','shouldFollowNewTail','armSelfSendFollow','selfSendFollowActive',
- 'clearSelfSendFollow','glueBottom','rowBottomVp','invalidateScrollWork','handleTimelineTouch','handleTimelineWillScroll',
+ 'clearSelfSendFollow','glueBottom','smoothFollowBottom','canSmoothFollowTail','prepareLiveTailEntrance','markLiveIncomingRows',
+ 'beginProgrammaticTailScroll','endProgrammaticTailScroll','isProgrammaticTailScrollActive','stackFromEndWanted',
+ 'rowBottomVp','invalidateScrollWork','handleTimelineTouch','handleTimelineWillScroll',
  'handleTimelineDidScroll','handleTimelineScrollStop'].map(n=>method(session,n)).join('\n')}} globalThis.Timeline=Timeline;`);
 run(`class Page {${['shareHost','captureSendFollow','followNewTailIfAtBottom','scheduleBottomAfterLayout','onMessagesSnapshot','applyInitialOrFollowLanding']
  .map(n=>method(page,n)).join('\n')}} globalThis.Page=Page;`);
@@ -29,23 +35,25 @@ function setup(){
  timers.clear();const t=new c.Timeline(),p=new c.Page();
  const state={bottom:698,end:false,viewer:false,more:false,jump:false,pendingJump:0,reads:0,scrolls:0,refreshes:0,store:null};
  const store={getHasMoreNewer:()=>state.more,getInitialHistoryState:()=> 'ready',getOlderLoadState:()=>'',
- getNewerLoadState:()=>'',getInitialHistoryError:()=>'',isInitialFillPending:()=>false,prefetchOlder:()=>{},flushScrollDeferredUpdate:()=>{}};
+ isFilterFillCapped:()=>false,getNewerLoadState:()=>'',getInitialHistoryError:()=>'',isInitialFillPending:()=>false,prefetchOlder:()=>{},flushScrollDeferredUpdate:()=>{}};
  state.store=store;
  Object.assign(t,{bindings:{screenH:()=>800,bottomChromeH:()=>100,store:()=>state.store,viewerOpen:()=>state.viewer,
  pendingJumpId:()=>state.pendingJump,jumpLandingHolding:()=>state.jump,onUserTimelineInput:()=>{},
+ threadRootId:()=>0,
  topCard:{onPinnedUserScroll:()=>{}},cancelImeFollow:()=>{},keyboardVisible:()=>false,
- flash:{cancelFlash:()=>{},syncFlashRect:()=>{}},closeBottomPanels:()=>{},imeTailPinned:()=>false,
+ flash:{cancelFlash:()=>{},syncFlashRect:()=>{}},captureDrawerDismissTap:()=>undefined,closeBottomPanels:()=>{},imeTailPinned:()=>false,
  translation:{onListSettled:()=>{}},playSlot:{setScrolling:()=>{},armSettle:()=>{}},capMessageReuseBuckets:()=>{}},
- scroller:{isAtEnd:()=>state.end,getItemRect:()=>{state.reads++;return {width:100,height:100,y:state.bottom-100};},scrollEdge:()=>state.scrolls++},
- groups:[{head:{id:1}}],indexGroupsLen:1,curStartIdx:0,curEndIdx:0,atBottom:false,bottomFollowPending:false,
+ scroller:{isAtEnd:()=>state.end,getItemRect:()=>{state.reads++;return {width:100,height:100,y:state.bottom-100};},scrollEdge:()=>state.scrolls++,scrollToIndex:()=>state.scrolls++},
+ groups:[{head:{id:1}}],listViewportHeight:800,indexGroupsLen:1,curStartIdx:0,curEndIdx:0,atBottom:false,bottomFollowPending:false,
  pageVisible:true,didInitialScroll:true,stayAtUnread:false,listTouchActive:false,timelineScrollActive:false,
+ programmaticTailScrollActive:false,programmaticTailScrollUntil:0,programmaticTailScrollTimer:-1,pendingAppendAnimateMs:0,liveIncomingModifiers:new Map(),
  scrollActionSeq:1,userTouchSeq:1,followIntentEpoch:0,bottomLayoutFollowSeq:0,selfSendFollowUntil:0,selfSendFollowToken:0,
  selfSendFollowActionSeq:0,selfSendFollowTouchSeq:0,scrollWorkEpoch:0,scrollWorkTimers:new Set(),
  refreshAtBottom:()=>state.refreshes++,finishInitialMessageStageForInteraction:()=>{},scheduleScrollWork:()=>{},
  userScrollOffsetTotal:0,accumulateNewerDrag:()=>{},updateFloatDate:()=>{},maybeTrimWindow:()=>{},
  resumeChatTgsAfterScroll:()=>{},driveVisibleWork:()=>{},flushQueuedOlderLoad:()=>{}});
- Object.assign(p,{timeline:t,store,routeResumeWaiting:false,pendingScrollBottom:false,lastMaxId:1,freshClearSeq:0,
- pendingJumpId:0,viewerOpen:()=>state.viewer,jumpLandingHolding:()=>state.jump,chatId:9,isChannel:false,
+ Object.assign(p,{timeline:t,store,rowPresentations:{publish(){}},routeResumeWaiting:false,pendingScrollBottom:false,lastMaxId:1,freshClearSeq:0,
+ pendingJumpId:0,viewerOpen:()=>state.viewer,jumpLandingHolding:()=>state.jump,chatId:9,isChannel:false,chatEffectDuration:()=>0,
  isGroup:false,syncComposerSlot:()=>{},groupsWithClientJoinNotice:list=>list.map(head=>({head})),resolveResumeLandingChoice:()=>false,
  capturePrependAnchorSample:()=>({id:0}),captureAppendAnchorSample:()=>({id:0}),restoreCapturedAnchors:()=>{},
  publishSnapshotAndChrome:(_store,_list,groups)=>{t.groups=groups;state.bottom=Number.NaN;t.atBottom=false;},
@@ -56,8 +64,9 @@ function setup(){
 function fire(delay){const entries=[...timers].filter(([_id,x])=>x.delay===delay);for(const [id,x]of entries){timers.delete(id);x.fn();}}
 let tests=0;function check(name,fn){try{fn();tests++;}catch(e){e.message=`${name}: ${e.message}`;throw e;}}
 check('near-bottom band and short underfilled list',()=>{
- const {t,state}=setup();for(const bottom of [538,698,858]){state.bottom=bottom;assert.equal(t.nearBottomFollow(),true);}
- for(const bottom of [537,859,3000]){state.bottom=bottom;assert.equal(t.nearBottomFollow(),false);}
+ const {t,state}=setup();const tol=c.AT_BOTTOM_TOLERANCE_VP;assert.equal(tol,90);
+ for(const bottom of [698-tol,698,698+tol]){state.bottom=bottom;assert.equal(t.nearBottomFollow(),true);}
+ for(const bottom of [698-tol-1,698+tol+1,3000]){state.bottom=bottom;assert.equal(t.nearBottomFollow(),false);}
  state.bottom=100;state.end=true;assert.equal(t.nearBottomFollow(),true);
 });
 check('long partial final message never follows, even with stale atEnd',()=>{
@@ -90,7 +99,7 @@ check('missing geometry is not interpreted as zero height or near-bottom',()=>{
 });
 check('unread landing and unavailable viewport preserve position',()=>{
  const {t}=setup();t.stayAtUnread=true;assert.equal(t.shouldFollowNewTail(),false);
- t.stayAtUnread=false;t.bindings.screenH=()=>0;assert.equal(t.nearBottomFollow(),false);
+ t.stayAtUnread=false;t.listViewportHeight=0;assert.equal(t.nearBottomFollow(),false);
 });
 check('stronger intentions suppress near-bottom and explicit send follow',()=>{
  for(const name of ['viewer','more','jump','pendingJump','touch','scroll','hidden','initial','closed']){

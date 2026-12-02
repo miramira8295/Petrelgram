@@ -149,20 +149,8 @@ struct ChatPageChrome {
 // 低版本上这个 struct 只是一个从不被 new 出来的类：ChatPageBuilder 那条 if
 // 永远走 else，池配置一次也不会被触碰，行为与 P4 完全一致（回退到默认复用池）。
 //
-// ── shared 的生命周期与页面隔离 ──
-//
-// 本应用的聊天详情页**可以同时存在多个实例**：
-//   - 平板分栏（docs 2026-08-21-tablet-split-view-design）左右两栏各一页；
-//   - Navigation 栈里从搜索结果进会话、再返回，栈上会先后压着两份；
-//   - 会话 → 资料页 → 共同群组 → 另一个会话，栈里两份会话页同时活着。
-// shared 让导航栈中的页面返回时仍能取回自己回收的行，但不能让两个活着的
-// ChatPage 直接互借节点。真机日志证明那会触发 changing parent / unsafe
-// operation，返回上一聊天时整片气泡重挂。ChatPage 因此把页面实例作用域加进
-// reuseId：池仍共享生命周期和统一封顶，每个桶却只服务一个具体页面。
-//
-// shared 的代价官方也点了名：「只要拥有组件类的任何实例存在，池就会持续存在
-// ……回收的组件可能会累积。使用 maxCount 来控制内存使用」——这正是 ChatPage
-// 里 capMessageReuseBuckets() 存在的理由。
+// 每个池的宿主是一份导航页面。分栏或堆叠时每页仍可回收自己的气泡，弹出其中一页
+// 就丢弃该页的池。气泡 reuseId 一直按页面隔离，其他页面也不能复用已退出页的节点。
 //
 // freezeWhenInactive 必须显式给（官方使用限制：「配置 reusePool 和 poolAccepts
 // 启用全局复用的同时，需要额外配置 freezeWhenInactive 参数」）。给 false 是
@@ -194,11 +182,11 @@ struct ChatPageChrome {
 // 3. preRender 吃的是 WrappedBuilder<[]>（零参 @Builder），意味着要在里面凭空
 //    造一个 AlbumGroup / MessageEntry 喂给 ReusableMessageBubble。而这棵子树
 //    挂载时是有副作用的：ReusableMessageBubble.aboutToAppear 会按
-//    (chatId, rowId) 去 messageRowPresentationChannel 订阅，更深的 MessageBubble
+//    rowId 向当前页面的 MessageRowPresentations 订阅，更深的 MessageBubble
 //    会按内容发起缩略图/媒体的取数。拿一条**不存在的消息**去跑这些，副作用是
 //    真的会发出去的。
 //
-// preRender 想给的那份收益，页面返回时由自己留在 shared 池里的作用域桶提供；
+// 导航栈里保留的页面返回时可以继续使用自己池中的气泡；
 // 不需要伪造数据，也不会让另一个聊天页接走这些节点。
 //
 // 什么时候可以回头再看这条：如果上机数据显示首屏的瓶颈不在**建树**而在别处，
@@ -206,7 +194,7 @@ struct ChatPageChrome {
 // aboutToAppear（官方示例就在那里），拿 UIUtils.getCustomComponentContext(this)
 // .getReusePool() 取池。在那之前，这里刻意什么都不做。
 @ComponentV2({
-  reusePool: 'shared',
+  reusePool: 'perInstance',
   poolAccepts: [ReusableMessageBubble],
   freezeWhenInactive: false
 })

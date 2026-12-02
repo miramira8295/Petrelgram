@@ -1,7 +1,8 @@
 import { showToast } from '../../util/toast';
 import { promptAction, router } from '@kit.ArkUI';
 import { TdError } from '../../tdkit/TdTypes';
-import { getFolderStore } from '../../tdkit/Globals';
+import { TdClient } from '../../tdkit/TdClient';
+import { getActiveTdAccountSlot, getTdClient, getFolderStore } from '../../tdkit/Globals';
 import {
   FolderChatSummary, FolderData, FolderLimits, chatIdsNotInChatList, derivedFolderIconName,
   emptyFolder, folderChatCount, getFolder, getFolderChatSummaries, getFolderLimits,
@@ -41,6 +42,7 @@ const NAME_MAX: number = 12;
 
 export interface FolderEditParams {
   folderId: number;
+  folderSlot?: string;
 }
 
 @Entry
@@ -92,6 +94,8 @@ struct FolderEditPage {
   @State limits: FolderLimits = { folderCount: 10, chosenChatCount: 100 };
   private base: FolderData = emptyFolder();
   private originalSignature: string = '';
+  private ownerSlot: string = '';
+  private owner: TdClient | null = null;
   private active: boolean = false;
   private loadSequence: number = 0;
   private pickerSequence: number = 0;
@@ -113,6 +117,12 @@ struct FolderEditPage {
   aboutToAppear(): void {
     this.active = true;
     const params = this.getUIContext().getRouter().getParams() as FolderEditParams | undefined;
+    this.owner = getTdClient();
+    this.ownerSlot = params?.folderSlot ?? getActiveTdAccountSlot();
+    if (!this.sameAccount()) {
+      this.getUIContext().getRouter().back();
+      return;
+    }
     this.folderId = params?.folderId ?? 0;
     getFolderLimits().then((limits: FolderLimits): void => {
       if (this.active) { this.limits = limits; }
@@ -137,6 +147,10 @@ struct FolderEditPage {
     return false;
   }
 
+  private sameAccount(): boolean {
+    return this.owner === getTdClient() && this.ownerSlot === getActiveTdAccountSlot();
+  }
+
   private loadFolder(): void {
     const sequence = ++this.loadSequence;
     this.loadState = 'loading';
@@ -144,13 +158,13 @@ struct FolderEditPage {
     const task: Promise<FolderData> = this.folderId === 0
       ? Promise.resolve(emptyFolder()) : getFolder(this.folderId);
     task.then((folder: FolderData): Promise<FolderChatSummary[]> => {
-      if (!this.active || sequence !== this.loadSequence) { return Promise.resolve([]); }
+      if (!this.active || !this.sameAccount() || sequence !== this.loadSequence) { return Promise.resolve([]); }
       this.base = folder;
       this.applyFolder(folder);
       const ids = [...folder.includedChatIds, ...folder.excludedChatIds, ...folder.pinnedChatIds];
       return getFolderChatSummaries(ids);
     }).then((summaries: FolderChatSummary[]): void => {
-      if (!this.active || sequence !== this.loadSequence) { return; }
+      if (!this.active || !this.sameAccount() || sequence !== this.loadSequence) { return; }
       const map = new Map<number, FolderChatSummary>();
       for (const summary of summaries) { map.set(summary.id, summary); }
       this.chatSummaries = map;
@@ -159,7 +173,7 @@ struct FolderEditPage {
       this.refreshDefaultIcon();
       this.schedulePreview();
     }).catch((error: TdError): void => {
-      if (!this.active || sequence !== this.loadSequence) { return; }
+      if (!this.active || !this.sameAccount() || sequence !== this.loadSequence) { return; }
       this.loadState = 'error';
       this.warning = str('fe_load_failed');
       logE(`FolderEditPage.load failed: ${error.message}`);
@@ -258,7 +272,7 @@ struct FolderEditPage {
   }
 
   private save(): void {
-    if (this.saving || this.loadState !== 'ready') { return; }
+    if (!this.sameAccount() || this.saving || this.loadState !== 'ready') { return; }
     const issue = this.validate();
     if (issue !== '') { this.warning = issue; showToast(issue, 2200); return; }
     this.saving = true;
@@ -268,6 +282,7 @@ struct FolderEditPage {
       [...folder.pinnedChatIds, ...folder.includedChatIds, ...folder.excludedChatIds]
     );
     chatIdsNotInChatList(chosen).then((invalid: number[]): Promise<number> => {
+      if (!this.active || !this.sameAccount()) { throw new Error('Folder account changed'); }
       if (invalid.length > 0) {
         // A chat picked earlier can have left the chat list since (left
         // channel, deleted chat, pre-fix search results). TDLib rejects the
@@ -287,7 +302,7 @@ struct FolderEditPage {
       }
       return saveFolder(folder);
     }).then((id: number): void => {
-      if (!this.active) { return; }
+      if (!this.active || !this.sameAccount()) { return; }
       this.saving = false;
       this.folderId = id;
       this.base = {
@@ -307,6 +322,7 @@ struct FolderEditPage {
     }).catch((error: TdError): void => {
       if (!this.active) { return; }
       this.saving = false;
+      if (!this.sameAccount()) { return; }
       this.warning = this.folderErrorMessage(error);
       logE(`FolderEditPage.save failed: ${error.message}`);
     });

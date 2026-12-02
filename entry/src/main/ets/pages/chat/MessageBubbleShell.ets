@@ -35,6 +35,7 @@ import { BubbleGlassGeometry } from './BubbleGlassGeometry';
 import { ChatEnvMirror, chatEnv } from '../../util/chatEnvMirror';
 import { rememberLabelWidth, recallLabelWidth } from '../../util/labelWidthMemory';
 import { SenderRoleTag } from './SenderRoleTag';
+import { SenderStatusBadgeView } from './SenderStatusBadgeView';
 import { BUBBLE_AVATAR_GAP_VP, BUBBLE_AVATAR_GUTTER_VP, BUBBLE_ROW_SIDE_VP, messageBubbleMaxWidth, hitSenderAvatarColumn } from '../../util/mediaBox';
 import { formatClockTime } from '../../util/formatTime';
 import { isUnformattedPlainText, messageUrls, parseFormattedText } from '../../util/richText';
@@ -931,7 +932,7 @@ export struct MessageBubbleShell {
         .animation({ duration: this.reactionDuration(120), curve: Curve.EaseOut })
         .onClick(() => {
           if (this.context.gestureClaimed) { return; }
-          this.actions.onShowReactorsList(this.msg.id, this.reactorsAnchorId());
+          this.actions.onShowReactorsList(this.msg.id, this.reactorsAnchorId(), this.msg.reactions);
         });
       }
     }
@@ -1759,6 +1760,8 @@ export struct MessageBubbleShell {
             .fontWeight(FontWeight.Medium)
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
             .flexShrink(1);
+          SenderStatusBadgeView({ senderId: this.msg.senderId, senderIsUser: this.msg.senderIsUser,
+            color: this.senderColor() });
           SenderRoleTag({ chatId: this.data.chatId, senderId: this.msg.senderId,
             presetTag: this.msg.senderTag });
         }
@@ -1968,7 +1971,7 @@ export struct MessageBubbleShell {
           })
           .gesture(LongPressGesture().onAction((event: GestureEvent) => {
             if (this.msg.senderIsUser && this.msg.senderId > 0) {
-              const y: number | undefined = event.fingerList.length > 0 ? event.fingerList[0].globalY : undefined;
+              const y: number | undefined = firstFinger(event.fingerList)?.globalY;
               this.actions.onAvatarLongPress(this.msg.senderId, this.msg.senderName, y);
             }
           }));
@@ -2151,12 +2154,12 @@ export struct MessageBubbleShell {
         LongPressGesture({ fingers: 1, repeat: false, duration: MESSAGE_HOLD_MENU_MS })
           .onAction((event: GestureEvent): void => {
             if (this.context.gestureClaimed) { return; }
-            const fingers = event.fingerList;
-            const localX: number = fingers.length > 0 ? fingers[0].localX : 0;
+            const finger = firstFinger(event.fingerList);
+            const localX: number = finger?.localX ?? 0;
             // 这一下按在发送者头像上：整手归头像（长按 = @ 对方），满宽行不再
             // 弹菜单、也不进多选。头像自己的 gesture 拦不住这里的 parallelGesture
             // （parent 与 child 并行触发），只能在这一层按落点让路。
-            if (fingers.length > 0 && hitSenderAvatarColumn(localX, this.data.isGroup,
+            if (finger !== undefined && hitSenderAvatarColumn(localX, this.data.isGroup,
               this.msg.isOutgoing, this.group.showAvatar)) {
               return;
             }
@@ -2176,9 +2179,9 @@ export struct MessageBubbleShell {
           // 按下这一刻判一次落点是否在边缘死区里，整个手势期间沿用。
           // 用 windowX 而不是 displayX：分栏/自由窗口下要的是**窗口**边缘，
           // 而 screenWidthVp 存的正是 windowRect.width（见 EntryAbility）。
-          const touches: TouchObject[] = event.touches;
-          this.swipeFromEdge = touches.length > 0
-            && isEdgeSwipeStart(touches[0].windowX, this.env.screenWidthVp);
+          const touch = firstFinger(event.touches) ?? firstFinger(event.changedTouches);
+          this.swipeFromEdge = touch !== undefined
+            && isEdgeSwipeStart(touch.windowX, this.env.screenWidthVp);
         }
       });
       // 认领之后，消息表面上的每个 onClick 都会自己早退（搜 gestureClaimed）。
@@ -2190,14 +2193,7 @@ export struct MessageBubbleShell {
       if (this.msg.inlineButtons.length > 0) {
         this.inlineKeyboard();
       }
-    }.width('100%')
-    // A restrained message entrance: a short rise and fade feels responsive
-    // without detaching the bubble from its final position.
-    .transition(this.data.animateIn
-      ? TransitionEffect.translate({ y: 16 })
-        .combine(TransitionEffect.OPACITY)
-        .animation({ duration: this.effectDuration(220), curve: Curve.FastOutSlowIn })
-      : TransitionEffect.IDENTITY);
+    }.width('100%');
     }
   }
 

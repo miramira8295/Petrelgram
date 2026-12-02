@@ -5,17 +5,15 @@ import {
 } from '../../util/composerText';
 import { chromeOutline } from '../../util/chromeOutline';
 import { showToast } from '../../util/toast';
-import { ComposerFullscreenSheet } from './ComposerFullscreenSheet';
 import { composerLineProbe } from '../../util/composerLineProbe';
 import { ComposerLayoutFrame } from './ComposerLayoutFrame';
 import { shouldOfferFullscreenEdit } from '../../util/composerExpand';
-import { pushSheetDismiss } from '../../util/sheetDismissStack';
 import { promptAction } from '@kit.ArkUI';
 import { str } from '../../util/strings';
 import { ReplyKeyboard } from '../../store/ReplyKeyboard';
 import { PendingMediaItem, hasPendingMedia } from '../../util/pendingMedia';
-import { COLOR_ICON_SECONDARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
-import { containerBlur, immersiveMaterialAvailable, overlayMaterial, plainBackdropBlur } from '../../util/overlayMaterial';
+import { COLOR_ICON_SECONDARY, COLOR_TAB_PILL_BG, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import { immersiveMaterialAvailable, plainBackdropBlur } from '../../util/overlayMaterial';
 import { hdsVisualEffect } from '../../util/hdsPointLight';
 import { EditStrip, ReplyStrip } from './ComposerStrip';
 import { MediaStrip } from './MediaStrip';
@@ -42,9 +40,9 @@ export const COMPOSER_EDITOR_PADDING: number = 9;
 export const COMPOSER_MAX_LINES: number = 7;
 // 输入条那一行自己的上下内边距。进 minHeight/maxHeight 的推导，别再手算。
 export const COMPOSER_ROW_PADDING: number = 4;
-// 胶囊内右侧那排尾部按钮（回复键盘/全屏/命令/表情）的点击区边长。多行时用它把
-// 按钮中心对齐到最后一行文字的中线，见 trailingInset()。
-const COMPOSER_TAIL_SIZE: number = 34;
+// 胶囊内入口的点击区与图标分开定尺寸，最后一行的对齐偏移也使用这个点击区高度。
+const COMPOSER_TAIL_SIZE: number = 32;
+const COMPOSER_ICON_SIZE: number = 20;
 
 // Input-area presentation. ChatPage remains the owner of all state machines,
 // store actions, and keyboard/IME coordination; this component only renders
@@ -100,14 +98,6 @@ export struct ChatComposerInput {
   @Param composerController: TextAreaController = new TextAreaController();
   // 全屏编辑入口保留最近行数；其出现会改变宽度，不能随几何快照失效而反复收起。
   @Local private editorLines: number = 0;
-  // 全屏编辑面板。挂在本组件而不是页面：它编辑的就是这里的草稿，页面只通过
-  // 已有的 onDraftChange / onSend 收结果。
-  // ⚠️ **不要加 private**（issue #210）。`bindSheet($$this.fullscreenOpen, ...)`
-  // 的双向绑定要在组件上生成一对读写访问器；带 private 时"我们自己置 false"这条
-  // 路传不到面板上——系统右上角那个 × 走的是 sheet 内部的关闭流程所以照常好使，
-  // 于是现象正好是"× 能关、我们的按钮都关不掉"。
-  // 判据：同仓库另外三个 bindSheet（ChatPage.diceSheetOpen /
-  // stickerSetSheetOpen、ProxyPage.sheetOpen）都不带 private，都正常。
   // 玻璃画布的尺寸：跟随输入胶囊的实测大小（回复条/媒体条出现时高度会变）。
   @Local private glassSurfaceW: number = 260;
   @Local private glassSurfaceH: number = 46;
@@ -125,7 +115,10 @@ export struct ChatComposerInput {
   // 开始录音。现在单独记一份，按钮据此切纸飞机，点发送时把它并进正文一起发。
   @Local private previewValue: string = '';
   private previewOffset: number = 0;
-  @Local fullscreenOpen: boolean = false;
+  private selectionEnd: number = 0;
+  private cachedEditMenu?: EditMenuOptions;
+  private lastEditMenuAt: number = 0;
+  private emptyLongPressTimer: number = -1;
   private layoutRefreshPending: boolean = false;
   private layoutGeneration: number = 0;
   private layoutActive: boolean = false;
@@ -151,6 +144,7 @@ export struct ChatComposerInput {
   @Event onFinishRecording: () => void = (): void => {};
   @Event onToggleBotMenu: () => void = (): void => {};
   @Event onEmojiButtonTap: () => void = (): void => {};
+  @Event onOpenRichEditor: (start: number, end: number) => void = (): void => {};
   @Event onDraftChange: (value: string) => void = (): void => {};
   @Event onSubmit: () => void = (): void => {};
   @Event onEditorFocus: () => void = (): void => {};
@@ -300,18 +294,7 @@ export struct ChatComposerInput {
       COMPOSER_EDITOR_PADDING * 2 + COMPOSER_ROW_PADDING * 2;
   }
 
-  // 【尾部按钮钉在哪一行】(2026-11-19 用户纠正)
-  // 只靠 Row 的 alignItems(VerticalAlign.Bottom)，按钮落在 Row 内容盒的下沿，
-  // 比最后一行文字的底还低 COMPOSER_EDITOR_PADDING(9vp)——那是"贴着玻璃下沿"，
-  // 不是"钉在最后一行"。多行时把按钮往上抬 9 + (按钮高 − 行高)/2，让它的中心
-  // 落在最后一行文字的中线上；单行不抬：单行胶囊高度 = 行高 + 9×2 + 4×2 ≈ 46，
-  // 抬 15vp 会把 34vp 的按钮顶出内容盒，Row 跟着长到 51，和左右两颗 46 的圆钮错位。
-  // 【抬多少】(2026-11-19 用户第二次纠正)
-  // 按钮贴 Row 内容盒下沿时，底边比最后一行文字低 COMPOSER_EDITOR_PADDING(9vp)；
-  // 要让 34vp 按钮的中线落在最后一行文字的中线上，只需上抬 9 − (34 − 行高)/2
-  // （行高 22 → 3vp）。重点是**这一档和行数无关**：单行、七行都抬同一个值，
-  // 这样输入框长高时按钮不会往回跳一下（上一版给多行额外加 9+6=15，看着就是
-  // 「字一多按钮就往上蹿」）。行高比按钮还高时（超大字号）退回 0。
+  // 把 32vp 点击区的中线对齐最后一行文字，单行和多行共用同一偏移。
   private trailingInset(): number {
     const lineVp: number = this.lineHeightVp();
     const rise: number = (COMPOSER_TAIL_SIZE - lineVp) / 2;
@@ -330,6 +313,10 @@ export struct ChatComposerInput {
     this.layoutActive = false;
     this.layoutGeneration++;
     this.layoutRefreshPending = false;
+    if (this.emptyLongPressTimer >= 0) {
+      clearTimeout(this.emptyLongPressTimer);
+      this.emptyLongPressTimer = -1;
+    }
   }
 
   // 隔一帧再问一次真实行数。
@@ -376,6 +363,7 @@ export struct ChatComposerInput {
     const next: number = caretAfterExternalEdit(this.editorText, this.draft, this.caretSeen);
     this.editorText = this.draft;
     this.caretSeen = next;
+    this.selectionEnd = next;
     this.scheduleLinesRefresh();
     // 等这一帧的文本落地再挪光标，否则挪的是旧内容上的位置。
     setTimeout((): void => { this.composerController.caretPosition(next); }, 0);
@@ -466,8 +454,14 @@ export struct ChatComposerInput {
       if (this.grabSlot !== slot || event.touches.length === 0) {
         return;
       }
-      const dx: number = (event.touches[0].x - this.grabStartX) * 0.18;
-      const dy: number = (event.touches[0].y - this.grabStartY) * 0.18;
+      const rawDX: number = event.touches[0].x - this.grabStartX;
+      const rawDY: number = event.touches[0].y - this.grabStartY;
+      // Keep the text input stationary under minor finger tremor during long-press selection.
+      if (slot === 1 && Math.abs(rawDX) < 6 && Math.abs(rawDY) < 6 && this.grabDX === 0 && this.grabDY === 0) {
+        return;
+      }
+      const dx: number = rawDX * 0.18;
+      const dy: number = rawDY * 0.18;
       this.grabDX = dx > 3 ? 3 : (dx < -3 ? -3 : dx);
       this.grabDY = dy > 3 ? 3 : (dy < -3 ? -3 : dy);
       return;
@@ -511,7 +505,7 @@ export struct ChatComposerInput {
 
   // 点发送：预上屏还没提交时要先自己并进草稿。否则 doSend() 读到的是空草稿，
   // 直接静默 return —— 变成「按钮亮着但点了没反应」，比现在更糟。
-  private onSendPressed(): void {
+  private commitPreview(): void {
     if (this.previewValue !== '') {
       const full: string = this.visibleText();
       this.previewValue = '';
@@ -520,7 +514,74 @@ export struct ChatComposerInput {
       this.onDraftChange(full);
       this.scheduleLinesRefresh();
     }
+  }
+
+  private onSendPressed(): void {
+    this.commitPreview();
     this.onSend();
+  }
+
+  private openRichEditor(start: number, end: number): void {
+    this.commitPreview();
+    this.onOpenRichEditor(start, end);
+  }
+
+  private onEmptyComposerLongPress(): void {
+    if (this.editorText !== '' || this.previewValue !== '' || this.recording.isRecording) { return; }
+    if (this.emptyLongPressTimer >= 0) { clearTimeout(this.emptyLongPressTimer); }
+    const triggeredAt: number = Date.now();
+    // Give TextArea a short window to show its native Paste + MD/Rich menu when
+    // clipboard has text; if no native menu opens, launch the rich editor directly.
+    this.emptyLongPressTimer = setTimeout((): void => {
+      this.emptyLongPressTimer = -1;
+      if (!this.layoutActive || this.editorText !== '' || this.previewValue !== '' || this.recording.isRecording) {
+        return;
+      }
+      if (this.lastEditMenuAt >= triggeredAt - 600) { return; }
+      this.openRichEditor(0, 0);
+    }, 140);
+  }
+
+  private getEditMenu(): EditMenuOptions {
+    if (this.cachedEditMenu === undefined) {
+      this.cachedEditMenu = this.editorMenu();
+    }
+    return this.cachedEditMenu;
+  }
+
+  private editorMenu(): EditMenuOptions {
+    const formatId = TextMenuItemId.of('petrelgram.richEditor');
+    const cutId: TextMenuItemId | undefined = TextMenuItemId.CUT;
+    const copyId: TextMenuItemId | undefined = TextMenuItemId.COPY;
+    const pasteId: TextMenuItemId | undefined = TextMenuItemId.PASTE;
+    const mergeMenu = (items: TextMenuItem[]): TextMenuItem[] => {
+      this.lastEditMenuAt = Date.now();
+      const filtered: TextMenuItem[] = items.filter((item: TextMenuItem): boolean => !item.id.equals(formatId));
+      let insertAt = 0;
+      for (let i = 0; i < filtered.length; i++) {
+        const id = filtered[i].id;
+        const isCore = (cutId !== undefined && id.equals(cutId)) ||
+          (copyId !== undefined && id.equals(copyId)) ||
+          (pasteId !== undefined && id.equals(pasteId));
+        if (isCore) { insertAt = i + 1; }
+      }
+      if (insertAt === 0 && filtered.length > 0 && filtered.length <= 2) {
+        insertAt = filtered.length;
+      }
+      if (insertAt > 2) { insertAt = 2; }
+      const entry: TextMenuItem = { id: formatId, content: $r('app.string.compose_markdown_rich') };
+      filtered.splice(insertAt, 0, entry);
+      return filtered;
+    };
+    return {
+      onCreateMenu: (items: TextMenuItem[]): TextMenuItem[] => mergeMenu(items),
+      onPrepareMenu: (items: TextMenuItem[]): TextMenuItem[] => mergeMenu(items),
+      onMenuItemClick: (item: TextMenuItem, range: TextRange): boolean => {
+        if (!item.id.equals(formatId)) { return false; }
+        this.openRichEditor(range.start ?? this.caretSeen, range.end ?? this.selectionEnd);
+        return true;
+      }
+    };
   }
 
   build() {
@@ -651,14 +712,14 @@ export struct ChatComposerInput {
                     .backgroundColor(this.accentColor);
                   // 描边后画：圆角外沿干净；内侧实心条与描边同色，看上去是整片填充。
                   Row()
-                    .width(20).height(20).borderRadius(5.5)
+                    .width(COMPOSER_ICON_SIZE).height(COMPOSER_ICON_SIZE).borderRadius(5.5)
                     .border({ width: 1.4, color: this.accentColor });
                 }
-                .width(20).height(20)
+                .width(COMPOSER_ICON_SIZE).height(COMPOSER_ICON_SIZE)
                 .borderRadius(5.5)
                 .clip(true);
               }
-              .width(32).height(32).borderRadius(16)
+              .width(COMPOSER_TAIL_SIZE).height(COMPOSER_TAIL_SIZE).borderRadius(COMPOSER_TAIL_SIZE / 2)
               .justifyContent(FlexAlign.Center)
               .stateStyles({
                 normal: this.composerIconNormalStyle,
@@ -685,7 +746,7 @@ export struct ChatComposerInput {
                 // to the content"），四行的闸门由 constraintSize + 外层 Row 的 maxHeight
                 // 一起兜。自定义字体、彩色 emoji 的 fallback 行盒因此都不会被切。
                 .constraintSize({ maxHeight: this.rowMaxHeight() })
-                .maxLength(COMPOSER_MAX_LENGTH)
+                .maxLength(Math.max(COMPOSER_MAX_LENGTH, this.draft.length))
                 .fontSize(15)
                 // 【不规定行高】(2026-09-11 真机截图定位)
                 // 原来这里写死 .lineHeight(22)。系统换成手写体之后，a/g/p/q/y
@@ -723,8 +784,14 @@ export struct ChatComposerInput {
                     this.scheduleLinesRefresh();
                   }
                 })
-                .onTextSelectionChange((start: number, _end: number): void => {
+                .editMenuOptions(this.getEditMenu())
+                .parallelGesture(
+                  LongPressGesture({ repeat: false, duration: 500 })
+                    .onAction((): void => { this.onEmptyComposerLongPress(); })
+                )
+                .onTextSelectionChange((start: number, end: number): void => {
                   this.caretSeen = start;
+                  this.selectionEnd = end;
                 })
                 .onPaste((content: string, event: PasteEvent): void => {
                   this.onComposerPaste(content, event);
@@ -773,6 +840,10 @@ export struct ChatComposerInput {
                 .key('chat_composer_placeholder')
                 .accessibilityText(this.composerPlaceholder)
                 .onClick((): void => { this.onActivateEditor(); })
+                .gesture(
+                  LongPressGesture({ repeat: false, duration: 500 })
+                    .onAction((): void => { this.openRichEditor(this.draft.length, this.draft.length); })
+                )
                 .onAppear((): void => { this.onScheduleEditorMount(); });
             }
             // 命令入口：Telegram Android 那颗「方框里一道斜杠」的机器人键，
@@ -787,18 +858,8 @@ export struct ChatComposerInput {
             // 两端离内框各约 2.6vp，既不超出也不会连到边框上。
             // 只在空输入时露出来：一旦开始打字就让位给文字（用户 2026-11-19 明确）。
             // canSendText 把输入法的预上屏也算进去，语音转文字时说一半就藏。
-            // 【表情与命令键为什么收进一个子 Row】(2026-11-19 用户：两键之间的空隙太大)
-            // 输入行是 Row({ space: 6 })，两键各 34 宽、图标只有 24 / 18，
-            // 6 的盒间距再叠上两个盒子里的居中留白，视觉空隙约 19，
-            // 比包盒子之前（表情还是裸字形，约 14）明显变宽。
-            // 收进 space:0 的子 Row 后点击区直接贴在一起，视觉空隙回到 13 左右；
-            // 子 Row 仍是输入行最后一个孩子，表情键右沿仍在「胶囊宽 − 6」。
+            // 尾部三个操作共用一个几何基准，靠近编辑框最后一行。
             Row({ space: 0 }) {
-              // 【面板键换形象】(2026-11-20 用户要求)
-              // Bot 回复键盘的开关原来是系统键盘符号，看着像「收起键盘」，容易误导。
-              // 改成「圆角大方框里四个小方块」，与命令键、表情键同一个 34×34 盒子、
-              // 同一条 space:0 的子 Row，三颗键的视觉间距因此一致（约 13~15vp），
-              // 既不会挤在一起，也不像单独摆开那样占地方。
               if (this.replyKeyboard !== null && !this.canSendText()) {
                 Row() {
                   Column({ space: 2.6 }) {
@@ -815,12 +876,12 @@ export struct ChatComposerInput {
                         .border({ width: 1.3, color: this.replyKbCollapsed ? COLOR_ICON_SECONDARY : this.accentColor });
                     }
                   }
-                  .width(20).height(20).borderRadius(5.5)
+                  .width(COMPOSER_ICON_SIZE).height(COMPOSER_ICON_SIZE).borderRadius(5.5)
                   .border({ width: 1.4, color: this.replyKbCollapsed ? COLOR_ICON_SECONDARY : this.accentColor })
                   .justifyContent(FlexAlign.Center)
                   .alignItems(HorizontalAlign.Center);
                 }
-                .width(32).height(32).borderRadius(16)
+                .width(COMPOSER_TAIL_SIZE).height(COMPOSER_TAIL_SIZE).borderRadius(COMPOSER_TAIL_SIZE / 2)
                 .justifyContent(FlexAlign.Center)
                 .stateStyles({
                   normal: this.composerIconNormalStyle,
@@ -840,7 +901,7 @@ export struct ChatComposerInput {
                       .backgroundColor(this.commandSuggestion.commandMenuOpen ? this.accentColor : this.chromeIconColor)
                       .rotate({ angle: 20 })
                   }
-                  .width(20).height(20).borderRadius(5.5)
+                  .width(COMPOSER_ICON_SIZE).height(COMPOSER_ICON_SIZE).borderRadius(5.5)
                   .border({
                     width: 1.4,
                     color: this.commandSuggestion.commandMenuOpen ? this.accentColor : this.chromeIconColor,
@@ -848,7 +909,7 @@ export struct ChatComposerInput {
                   .justifyContent(FlexAlign.Center)
                   .alignItems(VerticalAlign.Center)
                 }
-                .width(32).height(32).borderRadius(16)
+                .width(COMPOSER_TAIL_SIZE).height(COMPOSER_TAIL_SIZE).borderRadius(COMPOSER_TAIL_SIZE / 2)
                 .justifyContent(FlexAlign.Center)
                 .stateStyles({
                   normal: this.composerIconNormalStyle,
@@ -861,16 +922,39 @@ export struct ChatComposerInput {
                 .onTouch((event: TouchEvent): void => { this.trackGrab(event, 4); })
                 .onClick((): void => { this.onToggleBotMenu(); });
               }
-              // 表情钮：胶囊内最右，和命令键同一个 34×34 的盒子。
-              // 【为什么要包一层】(2026-11-19 用户：表情键要和命令键平齐) 原来这里直接
-              // 是裸字形，字形盒比 34 小，底边对齐后中线就和 34 的命令键差几 vp，
-              // 看着一高一低。包成同尺寸盒子、内容居中，两键中线天然对齐。
-              Row() {
-                SymbolGlyph($r(this.showEmojiPanel ? 'sys.symbol.keyboard' : 'sys.symbol.face_smiling'))
-                  .fontSize(21)
-                  .fontColor([this.showEmojiPanel ? this.accentColor : this.chromeIconColor]);
+              if (this.composer.hasRichFormat && this.canSendText() && !this.fullscreenShown()) {
+                Row() {
+                  Row() {
+                    SymbolGlyph($r('sys.symbol.pencil_line'))
+                      .fontSize(15).fontColor([this.accentColor]);
+                  }
+                  .width(26).height(26).borderRadius(13)
+                  .backgroundColor(COLOR_TAB_PILL_BG)
+                  .justifyContent(FlexAlign.Center)
+                  .alignItems(VerticalAlign.Center);
+                }
+                .width(COMPOSER_TAIL_SIZE).height(COMPOSER_TAIL_SIZE).borderRadius(COMPOSER_TAIL_SIZE / 2)
+                .justifyContent(FlexAlign.Center)
+                .stateStyles({
+                  normal: this.composerIconNormalStyle,
+                  pressed: this.composerIconPressedStyle
+                })
+                .accessibilityText($r('app.string.md_editor_visual'))
+                .margin({ bottom: this.trailingInset() })
+                .onClick((): void => {
+                  this.openRichEditor(this.caretSeen, this.selectionEnd);
+                });
               }
-              .width(32).height(32).borderRadius(16)
+              Row() {
+                if (this.showEmojiPanel) {
+                  SymbolGlyph($r('sys.symbol.keyboard')).fontSize('20vp').fontColor([this.accentColor]);
+                } else {
+                  Image($r('app.media.ic_composer_emoji'))
+                    .width(COMPOSER_ICON_SIZE).height(COMPOSER_ICON_SIZE)
+                    .fillColor(this.chromeIconColor);
+                }
+              }
+              .width(COMPOSER_TAIL_SIZE).height(COMPOSER_TAIL_SIZE).borderRadius(COMPOSER_TAIL_SIZE / 2)
               .justifyContent(FlexAlign.Center)
               .stateStyles({
                 normal: this.composerIconNormalStyle,
@@ -894,9 +978,6 @@ export struct ChatComposerInput {
         // 尾部按键靠 trailingInset() 贴内容盒下沿，缺了这条 Row 默认垂直居中，
         // 行数一变按钮就跟着浮到中间。Bottom 是这套「贴最后一行」算法的前提。
         .alignItems(VerticalAlign.Bottom)
-        // 按钮一律贴 Row 内容盒下沿；多行时再由各按钮自己的 trailingInset()
-        // 抬到「最后一行文字」的中线上（单行不抬，见 trailingInset 注释）。
-        // 文字仍从左上排版。
         // 【扩展键的落点】(2026-11-19 用户两次纠正)
         // ① 原本是输入行尾部的一颗按钮，后来要求搬到胶囊右上角浮着；
         // ② 浮在「整张卡」右上角会和编辑条/回复条的 ✕ 重叠，所以现在它挂在
@@ -911,8 +992,15 @@ export struct ChatComposerInput {
         if (this.fullscreenShown()) {
           Row() {
             Row() {
-              SymbolGlyph($r('sys.symbol.arrow_up_left_and_arrow_down_right'))
-                .fontSize(19).fontColor([COLOR_ICON_SECONDARY]);
+              Row() {
+                SymbolGlyph($r('sys.symbol.arrow_up_left_and_arrow_down_right'))
+                  .fontSize(this.composer.hasRichFormat ? 16 : 19)
+                  .fontColor([this.composer.hasRichFormat ? this.accentColor : COLOR_ICON_SECONDARY]);
+              }
+              .width(26).height(26).borderRadius(13)
+              .backgroundColor(this.composer.hasRichFormat ? COLOR_TAB_PILL_BG : Color.Transparent)
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center);
             }
             .width(32).height(32).borderRadius(16)
             .justifyContent(FlexAlign.Center)
@@ -922,11 +1010,7 @@ export struct ChatComposerInput {
             })
             .accessibilityText($r('app.string.cp_fullscreen_edit'))
             .onClick((): void => {
-              this.fullscreenOpen = true;
-              // 返回键先收面板，而不是退出会话页（见 util/sheetDismissStack）。
-              this.fullscreenOff = pushSheetDismiss((): void => {
-                this.fullscreenOpen = false;
-              });
+              this.openRichEditor(this.caretSeen, this.selectionEnd);
             });
           }
           .width('100%')
@@ -1003,44 +1087,6 @@ export struct ChatComposerInput {
       top: 6,
       bottom: this.replyKeyboardVisible ? 8 : this.bottomGap
     })
-    .alignItems(VerticalAlign.Center)
-    .bindSheet($$this.fullscreenOpen, this.fullscreenEditor(), {
-      height: SheetSize.LARGE,
-      // 显式写出来：面板里已经没有自己的关闭按钮了，右上角这个系统 × 是**唯一**
-      // 的关闭入口（issue #210 用户定的形态）。默认就是 true，但这里不能默认——
-      // 谁哪天顺手关掉它，面板就再也收不起来了。
-      showClose: true,
-      backgroundColor: Color.Transparent,
-      dragBar: false,
-      blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog'),
-      onDisappear: (): void => {
-        if (this.fullscreenOff !== null) {
-          this.fullscreenOff();
-          this.fullscreenOff = null;
-        }
-      }
-    });
-  }
-
-  private fullscreenOff: (() => void) | null = null;
-
-  @Builder
-  private fullscreenEditor() {
-    // 每次打开都重建：面板内部持有编辑中的文本，重建才能拿到当前草稿。
-    if (this.fullscreenOpen) {
-      ComposerFullscreenSheet({
-        initialText: this.draft,
-        placeholder: this.composerPlaceholder,
-        maxLength: COMPOSER_MAX_LENGTH,
-        accentColor: this.accentColor,
-        onCommit: (text: string): void => {
-          this.onDraftChange(text);
-        },
-        onSend: (): void => {
-          this.fullscreenOpen = false;
-          this.onSend();
-        }
-      });
-    }
+    .alignItems(VerticalAlign.Center);
   }
 }

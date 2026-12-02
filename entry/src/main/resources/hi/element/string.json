@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "खोलने के लिए टैप करें, फिर “%1$s” चुनें"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "क्रम बदलें"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "सभी म्यूट करें"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "सिर्फ़ अपठित"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "सभी दिखाएँ"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "कोई अपठित चैट नहीं"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "“%1$s” की चैट म्यूट करें?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "इन चैट (%1$d) की सूचनाएँ सभी फ़ोल्डर में अनिश्चित काल के लिए म्यूट रहेंगी। बाद में जोड़ी गई चैट की सेटिंग बनी रहेगी।"
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "इस फ़ोल्डर में म्यूट की गई चैट छिपी रहती हैं।"
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "म्यूट करने के लिए कोई चैट नहीं है"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "पूरी चैट सूची लोड नहीं हो सकी। फिर कोशिश करें।"
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "म्यूट की गई चैट · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "म्यूट · %1$d   बाकी · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "बाकी चैट के लिए फिर कोशिश करें"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/रिच टेक्स्ट"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "रिच टेक्स्ट"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "पूर्वावलोकन"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "संदेश"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "लंबी पोस्ट"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "बोल्ड"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "इटैलिक"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "रेखांकित"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "स्ट्राइकथ्रू"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "स्पॉइलर"
+    },
+    {
+      "name": "md_format_code",
+      "value": "इनलाइन कोड"
+    },
+    {
+      "name": "md_format_link",
+      "value": "लिंक"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "फ़ॉर्मैटिंग हटाएँ"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "लिंक का पता"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "लागू करें"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "इस टेक्स्ट को बदला नहीं जा सका"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "पहले टेक्स्ट चुनें"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "फ़ॉर्मैट लागू नहीं हो सका। चयन और लिंक जाँचें।"
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "स्रोत में %1$d वर्ण"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "संदेश लिखें"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "पोस्ट लिखें"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "ड्राफ़्ट"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "प्रति · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "उद्धरण"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "कोड ब्लॉक"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "शीर्षक"
+    },
+    {
+      "name": "md_format_list",
+      "value": "सूची"
+    },
+    {
+      "name": "md_format_task",
+      "value": "कार्य सूची"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "फिर से करें"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "क्रमांकित सूची"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "विभाजक"
+    },
+    {
+      "name": "md_format_table",
+      "value": "तालिका"
+    },
+    {
+      "name": "md_table_col",
+      "value": "स्तंभ"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "अमान्य लिंक URL। पूरा URL या डोमेन दर्ज करें।"
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "स्रोत %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __इटैलिक__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · %1$d रिच स्टाइल सुरक्षित"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "लंबी पोस्ट · *इटैलिक* · तालिका और चित्र"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "लंबी पोस्ट का ड्राफ्ट अलग से सहेजा जाता है; आपका संदेश सुरक्षित है"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "पोस्ट ड्राफ्ट सहेजा गया — कभी भी वापस आकर संपादित करें"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "स्पॉइलर देखने के लिए टैप करें"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "स्पॉइलर दिख रहे हैं · छिपाने के लिए टैप करें"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "भेजने पर चित्र स्वतः डाउनलोड और संलग्न हो जाएगा"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "सभी को पढ़ा हुआ चिह्नित करें"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "“%1$s” की चैट को पढ़ा हुआ चिह्नित करें?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "ये अपठित चैट (%1$d) सभी फ़ोल्डरों में पढ़ी हुई चिह्नित की जाएँगी।"
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "यह फ़ोल्डर पढ़ी हुई चैट छिपाता है।"
+    },
+    {
+      "name": "folder_read_already",
+      "value": "कोई अपठित चैट नहीं है"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "पूरी चैट सूची लोड नहीं हो सकी। पुनः प्रयास करें।"
+    },
+    {
+      "name": "folder_read_done",
+      "value": "पढ़ा हुआ चिह्नित · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "पढ़ा हुआ चिह्नित · %1$d   अपूर्ण · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "अपूर्ण चैट पुनः प्रयास करें"
     }
   ]
 }

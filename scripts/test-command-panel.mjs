@@ -8,12 +8,12 @@ function methods(file,name,names){const a=ast(file),c=a.statements.find(n=>ts.is
  return names.map(k=>c.members.find(n=>ts.isMethodDeclaration(n)&&n.name.getText(a)===k).getText(a)).join('\n');}
 const paint=[],glass=[],clicks=[];
 const transition={combine(){return this;},animation(){return this;}};
-const ctx=vm.createContext({systemMaterialState:{chatEnabled:false},immersiveMaterialAvailable:()=>true,
+const ctx=vm.createContext({chatPlainFill:()=>({type:10001}),systemMaterialState:{chatEnabled:false},immersiveMaterialAvailable:()=>true,
  Color:{Transparent:'transparent'},Alignment:{TopStart:0},HitTestMode:{Default:0,Block:1},Curve:{EaseOut:0},
  TransitionEffect:{OPACITY:transition,translate:()=>transition},KEY_POWER_SMOOTH_TRANSITIONS:'smooth',
  powerAnimationDuration:(_k,n)=>n,hdsVisualEffect:()=>undefined,chromeOutline:()=>({width:1}),
  NativeGlassHost:class{constructor(_parent,p){glass.push(p);}},ViewV2:{create(){}},
- dismissTopSheet:()=>false,slotIsDrawer:()=>false});
+ SLOT_COMMANDS:'commands',dismissTopSheet:()=>false,slotIsDrawer:()=>false});
 for(const name of ['Stack','Column','If','__Common__','Row'])ctx[name]=new Proxy({}, {get:(_t,k)=>(...args)=>{
  if(k==='backgroundColor'||k==='hitTestBehavior')paint.push([name,k,args[0]]);
  if(k==='onClick')clicks.push(args[0]);
@@ -56,10 +56,11 @@ assert.equal(surface.floatingActionsAllowed(),false);clicks[0]();
 assert.equal(replyDismissed,1);assert.equal(dismissed,1,'reply close must not dispatch a command action');
 // Real system-back dispatcher closes commands before navigation/search/selection.
 run(`class Page {${methods('ChatPage.ts','ChatPage',['handleBackPressed'])}} globalThis.Page=Page;`);
-const page=new ctx.Page();Object.assign(page,{overlayState:{},viewer:{},viewerOpen:()=>false,
+let captures=0;
+const page=new ctx.Page();Object.assign(page,{beginComposerResizeIntent(){captures++;},bottomSlot:'commands',overlayState:{},viewer:{},viewerOpen:()=>false,
  command:surface.command,membershipState:'writable',showEmojiPanel:false,replyKbVisible:()=>false,
  selection:{active:false},search:{mode:false}});
-active=true;assert.equal(page.handleBackPressed(),true);assert.equal(dismissed,2);
+active=true;assert.equal(page.handleBackPressed(),true);assert.equal(dismissed,2);assert.equal(captures,1);
 assert.equal(page.handleBackPressed(),false);
 // A higher sheet must retain priority over the command popup.
 active=true;ctx.dismissTopSheet=()=>true;assert.equal(page.handleBackPressed(),true);assert.equal(active,true);
@@ -71,14 +72,14 @@ assert.equal(page.handleBackPressed(),true);assert.equal(replyDismissed,2);
 run(`class ReplyClose {${methods('ChatPage.ts','ChatPage',['dismissReplyKeyboard'])}} globalThis.ReplyClose=ReplyClose;`);
 ctx.closeSlot=(current,target)=>current===target?'none':current;ctx.SLOT_REPLY_KB='replyKeyboard';
 let stops=0,focusClears=0,commandCloses=0;
-const close=new ctx.ReplyClose();Object.assign(close,{bottomSlot:'replyKeyboard',composerFocused:true,
+const close=new ctx.ReplyClose();Object.assign(close,{bottomSlot:'replyKeyboard',composerFocused:true,beginComposerResizeIntent(){captures++;},
  replyKeyboardSendingKey:'pending',replyKbVisible:()=>close.bottomSlot==='replyKeyboard',
  command:{dismissPanel:()=>commandCloses++},applyBottomSlot:next=>{close.bottomSlot=next;},
  composerController:{stopEditing:()=>stops++},getUIContext:()=>({getFocusController:()=>({clearFocus:()=>focusClears++})})});
 close.dismissReplyKeyboard();close.dismissReplyKeyboard();
 assert.equal(close.bottomSlot,'none');assert.equal(close.composerFocused,false);
 assert.equal(close.replyKeyboardSendingKey,'pending','dismiss must preserve in-flight sending state');
-assert.equal(stops,1);assert.equal(focusClears,1);assert.equal(commandCloses,1);
+assert.equal(stops,1);assert.equal(focusClears,1);assert.equal(commandCloses,1);assert.equal(captures,2);
 // Actual compiled reply-panel material props and child hit testing.
 const replyProps=[];ctx.SystemGlassSurface=class{constructor(_parent,p){replyProps.push(p);}};
 ctx.PUV2ViewBase={contextStack:[]};ctx.Scroll=ctx.Column;ctx.BarState={Auto:0};

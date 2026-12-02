@@ -14,9 +14,18 @@ import {
 import { UnreadBadgeCounts } from '../../util/unreadBadgeRule';
 import { chatListSyncState } from '../../util/syncState';
 import { flushPendingNavs } from '../../util/pendingNavFlush';
-import { getSessionSecurityStore, getFolderStore, getUnreadCountStore, getChatStore, getConnectionState, getTdClient } from '../../tdkit/Globals';
+import { getActiveTdAccountSlot, getActiveTdUserId, getSessionSecurityStore, getFolderStore, getUnreadCountStore, getChatStore, getConnectionState, getTdClient } from '../../tdkit/Globals';
+import { TD_ACCOUNT_REGISTRY_EPOCH } from '../../tdkit/AccountRegistry';
+import { readUnreadFolders, saveUnreadFolders } from '../../store/FolderUnreadSettings';
 import { TdObject, TdRequest } from '../../tdkit/TdTypes';
 import { FolderInfo } from '../../store/FolderStore';
+import { TdClient } from '../../tdkit/TdClient';
+import { getBoolOption } from '../../store/PrivacyApi';
+import { OPT_IS_PREMIUM } from '../../store/PrivacyStore';
+import { FolderTabButton, FolderTabAction } from './FolderTabButton';
+import { FolderDeletePrompt } from '../common/FolderDeletePrompt';
+import { openFolderMute } from './FolderMuteAction';
+import { openFolderMarkRead } from './FolderReadAction';
 import { getFolderNewChatsStore } from '../../store/FolderNewChatsStore';
 import { isSubscribedShareableFolder } from '../../util/folderNewChats';
 import { FolderNewChatsBanner } from './FolderNewChatsBanner';
@@ -33,7 +42,7 @@ import {
 } from '../../util/forumDrawerState';
 import { CHAT_LIST_NOW } from './ChatListFreeze';
 import { ComponentContent, FrameCallback, LengthMetrics } from '@kit.ArkUI';
-import { HdsNavigation } from '@kit.UIDesignKit';
+import { HdsNavigation, HdsNavigationAttribute } from '@kit.UIDesignKit';
 import { HomeConversationPanel } from './HomeConversationPanel';
 import { KEY_SURFACE_GLASS_ON, SURFACE_GLASS_ON_DEFAULT, SURFACE_GLASS_EPOCH, surfaceGlassFill } from '../../util/surfaceGlass';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
@@ -239,6 +248,14 @@ export struct ChatListPage {
   @StorageProp(KEY_STATUS_FOLLOW_TITLE) private statusFollowTitle: boolean = false;
   @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
   @State folders: FolderInfo[] = [];
+  @State private unreadFolderKeys: string[] = [];
+  @StorageProp(TD_ACCOUNT_REGISTRY_EPOCH) @Watch('restoreUnreadFolders') private unreadAccountEpoch: number = 0;
+  private unreadFolderUserId: number = -1;
+  private folderPageOwner?: TdClient;
+  @State private folderPremium: boolean = false;
+  private folderPageSlot: string = '';
+  private folderDeleteSlot: string = '';
+  @State private deleteFolderTarget: FolderInfo | null = null;
   // 镜像到 AppStorage：返回键递退要在非"所有"页签时先切回第 0 个文件夹。
   // 外部写入由 @Watch 落到 TabsController；内部每次写入前先记 appliedFolder，
   // 避免自己触发自己。
@@ -546,23 +563,30 @@ export struct ChatListPage {
   private unsubSessionSecurity: (() => void) | null = null;
 
   aboutToAppear(): void {
+    const folderOwner = getTdClient();
+    this.folderPageOwner = folderOwner;
+    this.folderPageSlot = getActiveTdAccountSlot();
+    this.unreadFolderUserId = -1;
+    this.restoreUnreadFolders();
     this.unsubSessionSecurity = getSessionSecurityStore().subscribe((count: number): void => {
       this.newSessionCount = count;
     });
     this.pageActive = true;
+    this.folderPremium = false;
+    getBoolOption(OPT_IS_PREMIUM, folderOwner).then((premium: boolean): void => {
+      if (this.pageActive && this.folderPageSlot === getActiveTdAccountSlot() && getTdClient() === folderOwner) { this.folderPremium = premium; }
+    }).catch((): void => {});
     // 深链、通知点击、账号切换都在页面之外触发跳转，拿不到组件上下文，
     // 只能靠全局注册表取栈。见 util/navStacks.ets 的说明。
     registerStack('chat', this.chatStack as NavStackLike);
     this.chatStack.setInterception({
       didShow: (_from: NavDestinationContext | NavBar, to: NavDestinationContext | NavBar): void => {
         let chatId: number = 0;
-        if (typeof to !== 'string') {
-          const path = to.pathInfo;
-          if (path.name === CHAT_DEST_NAME || path.name === FORUM_TOPICS_DEST_NAME ||
-            path.name === DIRECT_MESSAGES_TOPICS_DEST_NAME) {
-            const params = path.param as Record<string, Object> | undefined;
-            chatId = (params?.['chatId'] as number | undefined) ?? 0;
-          }
+        const path = typeof to === 'string' ? undefined : to?.pathInfo;
+        if (path?.name === CHAT_DEST_NAME || path?.name === FORUM_TOPICS_DEST_NAME ||
+          path?.name === DIRECT_MESSAGES_TOPICS_DEST_NAME) {
+          const params = path.param as Record<string, Object> | undefined;
+          chatId = (params?.['chatId'] as number | undefined) ?? 0;
         }
         this.openChatId = chatId;
       }
@@ -628,6 +652,16 @@ export struct ChatListPage {
     this.mainListPosition = nextMainListPosition;
     getFolderNewChatsStore().pruneToFolders(f);
     if (foldersChanged) {
+      if (this.unreadFolderKeys.length > 0 && this.ownsUnreadFolderSettings()) {
+        const current: Set<string> = new Set<string>(this.tabs().map((spec: TabSpec): string => spec.key));
+        const removed: Set<string> = new Set<string>(previousTabs.filter((spec: TabSpec): boolean =>
+          !current.has(spec.key)).map((spec: TabSpec): string => spec.key));
+        const remaining: string[] = this.unreadFolderKeys.filter((key: string): boolean => !removed.has(key));
+        if (remaining.length !== this.unreadFolderKeys.length) {
+          this.unreadFolderKeys = remaining;
+          saveUnreadFolders(this.getUIContext().getHostContext(), this.unreadFolderUserId, remaining);
+        }
+      }
       this.reconcileSelectedFolder(selectedKey, previousTabs);
       this.reloadFolderLists(f);
       // 页签集合变了，当前页签的邻居可能换人（或首次出现），重排一次预载。
@@ -920,6 +954,7 @@ export struct ChatListPage {
     this.unsubSessionSecurity = null;
     this.qrScanner.cancel();
     this.pageActive = false;
+    this.deleteFolderTarget = null;
     this.cancelListRenderResume();
     this.cancelTabPreload();
     if (this.unsubFolders !== null) { this.unsubFolders(); this.unsubFolders = null; }
@@ -962,6 +997,35 @@ export struct ChatListPage {
       iconName: 'All'
     });
     return specs;
+  }
+
+  private ownsUnreadFolderSettings(): boolean {
+    return this.folderPageSlot === getActiveTdAccountSlot() && this.folderPageOwner === getTdClient() &&
+      (this.unreadFolderUserId <= 0 || this.unreadFolderUserId === getActiveTdUserId());
+  }
+
+  private restoreUnreadFolders(): void {
+    if (!this.ownsUnreadFolderSettings()) { return; }
+    const userId: number = getActiveTdUserId();
+    if (userId !== this.unreadFolderUserId) {
+      this.unreadFolderUserId = userId;
+      this.unreadFolderKeys = readUnreadFolders(this.getUIContext().getHostContext(), userId);
+    }
+  }
+
+  private folderUnreadActive(key: string): boolean {
+    return this.unreadFolderKeys.indexOf(key) >= 0;
+  }
+
+  private toggleFolderUnread(key: string): void {
+    const index: number = this.tabs().findIndex((spec: TabSpec): boolean => spec.key === key);
+    if (index < 0 || !this.ownsUnreadFolderSettings()) { return; }
+    this.restoreUnreadFolders();
+    this.unreadFolderKeys = this.folderUnreadActive(key)
+      ? this.unreadFolderKeys.filter((item: string): boolean => item !== key)
+      : this.unreadFolderKeys.concat([key]);
+    saveUnreadFolders(this.getUIContext().getHostContext(), this.unreadFolderUserId, this.unreadFolderKeys);
+    this.selectFolder(index);
   }
 
   private tabEffectsActive(key: string): boolean {
@@ -1194,53 +1258,105 @@ export struct ChatListPage {
 
   @Builder
   pill(spec: TabSpec, index: number) {
-    Row({ space: 5 }) {
-      Text(spec.title).fontSize(14)
-        .fontWeight(this.selectedIndex === index ? FontWeight.Medium : FontWeight.Normal)
-        .fontColor(this.selectedIndex === index ? this.tabSelectedColor() : COLOR_TAB_UNSELECTED)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        .constraintSize({ maxWidth: this.folderTitleMaxWidth() });
-      FolderChipBadge({
-        badge: folderBadge(spec.key),
-        selected: this.selectedIndex === index,
-        plainTitle: spec.plainTitle,
-        accent: this.tabSelectedColor()
-      });
-    }
-    .height(FOLDER_CHIP_HEIGHT)
-    .padding({ left: 7, right: 7 })
-    .borderRadius(FOLDER_CHIP_HEIGHT / 2)
-    // 未选项只铺一层轻量 tint，不再各自叠模糊/材质；选中态由下层滑动胶囊表达。
-    // 2026-10-30 试过摘掉这层底、让未选项直接压在玻璃条上：观感发空、可读性也差，
-    // 用户当场让改回来。别再摘。
-    // 2026-11-16 23:56：整排已经是一条轨道了，未选项不再各铺一层 25% 白底
-    // （那层底正是"塑料感"的来源）。只留选中态由下层滑动胶囊表达。
-    .backgroundColor(Color.Transparent)
-    .stateStyles({
-      normal: this.tabNormalStyle,
-      pressed: this.tabPressedStyle
-    })
-    .onAreaChange((_old: Area, area: Area) => {
-      // Record each pill's frame for the sliding indicator + keep-visible math.
-      this.tabXs[index] = area.position.x as number;
-      this.tabWs[index] = area.width as number;
-      if (index === this.selectedIndex) {
-        if (this.folderLayoutPending) {
-          // 首次布点不滑：胶囊从 pillX=0 出发，动画的话会当着一屏人横穿过去。
-          // 靠 pillAnimate 默认 false 保持不滑，这里什么也不用做（见
-          // FOLDER_PILL_ANIMATE）。
-          this.folderLayoutPending = false;
-          this.moveIndicatorTo(index);
-          this.keepOrRevealStrip();
-        } else {
-          this.moveIndicatorTo(index);
-        }
+    FolderTabButton({
+      folderId: spec.folderId, onFrame: (area: Area): void => this.folderTabFrame(spec.key, area),
+      canReorder: this.folders.length > (this.folderPremium ? 0 : 1), unreadOnly: this.folderUnreadActive(spec.key),
+      onSelect: (): void => this.selectFolderKey(spec.key),
+      onAction: (action: FolderTabAction, owner: TdClient): void => this.folderTabAction(spec, action, owner)
+    }) {
+      Row({ space: 5 }) {
+        Text(spec.title).fontSize(14)
+          .fontWeight(this.selectedIndex === index ? FontWeight.Medium : FontWeight.Normal)
+          .fontColor(this.selectedIndex === index ? this.tabSelectedColor() : COLOR_TAB_UNSELECTED)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .constraintSize({ maxWidth: this.folderTitleMaxWidth() });
+        FolderChipBadge({
+          badge: folderBadge(spec.key),
+          selected: this.selectedIndex === index,
+          plainTitle: spec.plainTitle,
+          accent: this.tabSelectedColor()
+        });
       }
-    })
-    // 未读部分的读屏文案跟着角标子组件走（FolderChipBadge）：计数在旁路模型
-    // 里，chip 这层的绑定读不到它的变化。
-    .accessibilityText(spec.plainTitle)
-    .onClick((): void => { this.selectFolder(index); });
+      .height(FOLDER_CHIP_HEIGHT)
+      .padding({ left: 7, right: 7 })
+      .borderRadius(FOLDER_CHIP_HEIGHT / 2)
+      // 未选项只铺一层轻量 tint，不再各自叠模糊/材质；选中态由下层滑动胶囊表达。
+      // 2026-10-30 试过摘掉这层底、让未选项直接压在玻璃条上：观感发空、可读性也差，
+      // 用户当场让改回来。别再摘。
+      // 2026-11-16 23:56：整排已经是一条轨道了，未选项不再各铺一层 25% 白底
+      // （那层底正是"塑料感"的来源）。只留选中态由下层滑动胶囊表达。
+      .backgroundColor(Color.Transparent)
+      .stateStyles({
+        normal: this.tabNormalStyle,
+        pressed: this.tabPressedStyle
+      })
+      .accessibilityText(spec.plainTitle);
+    }
+  }
+
+  private folderTabFrame(key: string, area: Area): void {
+    const index = this.tabs().findIndex((tab: TabSpec): boolean => tab.key === key);
+    if (index < 0) { return; }
+    // Record each pill's frame for the sliding indicator + keep-visible math.
+    this.tabXs[index] = area.position.x as number;
+    this.tabWs[index] = area.width as number;
+    if (index === this.selectedIndex) {
+      if (this.folderLayoutPending) {
+        // 首次布点不滑：胶囊从 pillX=0 出发，动画的话会当着一屏人横穿过去。
+        // 靠 pillAnimate 默认 false 保持不滑，这里什么也不用做（见
+        // FOLDER_PILL_ANIMATE）。
+        this.folderLayoutPending = false;
+        this.moveIndicatorTo(index);
+        this.keepOrRevealStrip();
+      } else {
+        this.moveIndicatorTo(index);
+      }
+    }
+  }
+
+  private selectFolderKey(key: string): void {
+    if (this.folderPageSlot !== getActiveTdAccountSlot()) { return; }
+    const at = this.tabs().findIndex((tab: TabSpec): boolean => tab.key === key);
+    if (at >= 0) { this.selectFolder(at); }
+  }
+
+  private folderTabAction(spec: TabSpec, action: FolderTabAction, owner: TdClient): void {
+    const id = spec.folderId;
+    const slot = this.folderPageSlot;
+    const current = (): boolean => this.pageActive && getTdClient() === owner && getActiveTdAccountSlot() === slot &&
+      (id === 0 || getFolderStore().getFolders().some((folder: FolderInfo): boolean => folder.id === id));
+    if (!current()) { return; }
+    if (action === 'unread') {
+      this.toggleFolderUnread(spec.key);
+    } else if (action === 'markRead') {
+      if (id === 0) {
+        openFolderMarkRead(0, str('cl_all'), current);
+      } else {
+        const folder = getFolderStore().getFolders().find((item: FolderInfo): boolean => item.id === id);
+        if (folder !== undefined) { openFolderMarkRead(id, folder.title, current); }
+      }
+    } else if (action === 'reorder') {
+      if (getFolderStore().getFolders().length <= (this.folderPremium ? 0 : 1)) { return; }
+      const params: Record<string, Object> = { 'focusFolderId': id, 'folderSlot': slot };
+      const paths = this.chatStack.getAllPathName();
+      if (paths.length > 0 && paths[paths.length - 1] === 'ChatFoldersPage') {
+        this.chatStack.replacePath({ name: 'ChatFoldersPage', param: params }, false);
+      } else {
+        navigateToSetting('ChatFoldersPage', params, 'content');
+      }
+    } else if (id > 0 && action === 'edit') {
+      const params: Record<string, Object> = { 'folderId': id, 'folderSlot': slot };
+      this.getUIContext().getRouter().pushUrl({ url: 'pages/main/FolderEditPage', params })
+        .catch((error: Error): void => { logE(`Folder editor: ${error.message}`); });
+    } else if (id > 0) {
+      const folder = getFolderStore().getFolders().find((item: FolderInfo): boolean => item.id === id);
+      if (folder === undefined) { return; }
+      if (action === 'mute') { openFolderMute(id, folder.title, current); }
+      if (action === 'delete') {
+        this.folderDeleteSlot = slot;
+        this.deleteFolderTarget = folder;
+      }
+    }
   }
 
   private selectFolder(index: number): void {
@@ -1261,25 +1377,31 @@ export struct ChatListPage {
     List({ scroller: this.folderRailScroller, initialIndex: this.selectedIndex, space: 4 }) {
       ForEach(this.tabs(), (spec: TabSpec, index: number) => {
         ListItem() {
-          Column({ space: 2 }) {
-            Stack({ alignContent: Alignment.TopEnd }) {
-              Row() {
-                SymbolGlyph(folderSymbol(spec.iconName)).fontSize(22)
-                  .fontColor([this.selectedIndex === index ? this.tabSelectedColor() : COLOR_ICON_SECONDARY]);
-              }.width('100%').height(30).justifyContent(FlexAlign.Center);
-              FolderChipBadge({ badge: folderBadge(spec.key), selected: this.selectedIndex === index,
-                plainTitle: spec.plainTitle, accent: this.tabSelectedColor() });
-            }.width('100%').height(30);
-            Text(spec.title).fontSize(11).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-              .textAlign(TextAlign.Center).fontColor(this.selectedIndex === index ? this.tabSelectedColor() : COLOR_TAB_UNSELECTED);
+          FolderTabButton({
+            folderId: spec.folderId, rail: true,
+            canReorder: this.folders.length > (this.folderPremium ? 0 : 1), unreadOnly: this.folderUnreadActive(spec.key),
+            onSelect: (): void => this.selectFolderKey(spec.key),
+            onAction: (action: FolderTabAction, owner: TdClient): void => this.folderTabAction(spec, action, owner)
+          }) {
+            Column({ space: 2 }) {
+              Stack({ alignContent: Alignment.TopEnd }) {
+                Row() {
+                  SymbolGlyph(folderSymbol(spec.iconName)).fontSize(22)
+                    .fontColor([this.selectedIndex === index ? this.tabSelectedColor() : COLOR_ICON_SECONDARY]);
+                }.width('100%').height(30).justifyContent(FlexAlign.Center);
+                FolderChipBadge({ badge: folderBadge(spec.key), selected: this.selectedIndex === index,
+                  plainTitle: spec.plainTitle, accent: this.tabSelectedColor() });
+              }.width('100%').height(30);
+              Text(spec.title).fontSize(11).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+                .textAlign(TextAlign.Center).fontColor(this.selectedIndex === index ? this.tabSelectedColor() : COLOR_TAB_UNSELECTED);
+            }
+            .width('100%').height(66).justifyContent(FlexAlign.Center)
+            .backgroundColor(this.selectedIndex === index ? COLOR_TAB_PILL_BG : Color.Transparent)
+            .borderRadius(12)
+            .id(`homeFolderRailItem-${spec.key}`)
+            .accessibilityText(spec.plainTitle)
+            .accessibilitySelected(this.selectedIndex === index);
           }
-          .width('100%').height(66).justifyContent(FlexAlign.Center)
-          .backgroundColor(this.selectedIndex === index ? COLOR_TAB_PILL_BG : Color.Transparent)
-          .borderRadius(12)
-          .id(`homeFolderRailItem-${spec.key}`)
-          .accessibilityText(spec.plainTitle)
-          .accessibilitySelected(this.selectedIndex === index)
-          .onClick((): void => { this.selectFolder(index); });
         }
       }, (spec: TabSpec): string => JSON.stringify([spec.key, spec.iconName, spec.plainTitle]));
     }
@@ -1393,7 +1515,7 @@ export struct ChatListPage {
             Row({ space: 6 }) {
               ForEach(this.tabs(), (spec: TabSpec, index: number) => {
                 this.pill(spec, index);
-              }, (spec: TabSpec) => spec.key);
+              }, (spec: TabSpec): string => JSON.stringify([spec.key, spec.plainTitle]));
             }.padding({ left: 0, right: 0 }).height(FOLDER_BAR_HEIGHT);
           }
         }
@@ -1477,6 +1599,18 @@ export struct ChatListPage {
   }
 
   @Builder
+  unreadFilterBar(key: string, userId: number) {
+    Row() {
+      Text($r('app.string.folder_unread_only')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY).layoutWeight(1);
+      Button($r('app.string.folder_show_all'), { type: ButtonType.Normal })
+        .fontSize(14).fontColor(COLOR_PRIMARY).backgroundColor(Color.Transparent)
+        .height(40).onClick((): void => {
+          if (userId === getActiveTdUserId() && this.folderUnreadActive(key)) { this.toggleFolderUnread(key); }
+        });
+    }.padding({ left: 16, right: 4 }).width('100%');
+  }
+
+  @Builder
   conversationTabs() {
     Stack({ alignContent: Alignment.TopStart }) {
       Tabs({ controller: this.controller }) {
@@ -1487,7 +1621,19 @@ export struct ChatListPage {
             // A definite full-height Column pins the list to the top and lets
             // the body's layoutWeight(1) actually stretch.
             Column() {
-              if (spec.key === 'main') {
+              if (spec.isSubscribedShareable) {
+                FolderNewChatsBanner({ folderId: spec.folderId, folderTitle: spec.plainTitle });
+              }
+              if (this.folderUnreadActive(spec.key) && !(spec.key === 'main' && this.archivePaneOpen)) {
+                this.unreadFilterBar(spec.key, this.unreadFolderUserId);
+                ChatListView({
+                  listKey: spec.key, unreadOnly: true, continuousPanel: true, openChatId: this.splitOpenChatId(),
+                  listScroller: this.scrollerFor(spec.key),
+                  effectsActive: !this.leftPaneActive() && this.tabEffectsActive(spec.key),
+                  imagesActive: !this.leftPaneActive() && this.tabVisualsActive(spec.key),
+                  updatesActive: !this.leftPaneActive() && this.tabUpdatesActive(spec.key)
+                }).layoutWeight(1);
+              } else if (spec.key === 'main') {
                 MainTabBody({
                   onOpenArchive: (): void => { this.openArchive(); },
                   openChatId: this.splitOpenChatId(),
@@ -1506,9 +1652,6 @@ export struct ChatListPage {
                   }).layoutWeight(1);
                 }
               } else {
-                if (spec.isSubscribedShareable) {
-                  FolderNewChatsBanner({ folderId: spec.folderId, folderTitle: spec.plainTitle });
-                }
                 ChatListView({
                   openChatId: this.splitOpenChatId(),
                   listKey: spec.key,
@@ -1710,6 +1853,12 @@ export struct ChatListPage {
       // 壁纸生效时整页底必须透明，否则壁纸被这一层盖死（见 util/theme.mainPageFill）。
       .backgroundColor(mainPageFill(this.appWallpaperOn));
 
+      if (this.deleteFolderTarget !== null) {
+        FolderDeletePrompt({
+          folderId: this.deleteFolderTarget.id, title: this.deleteFolderTarget.title, folderSlot: this.folderDeleteSlot,
+          onDone: (): void => { this.deleteFolderTarget = null; }
+        });
+      }
       // ⋮ 菜单的锚点：零尺寸，只为让菜单弹在右上角。HDS 的菜单项给不了
       // bindMenu，只能这样把两者接起来。
       Row()

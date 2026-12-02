@@ -1,4 +1,6 @@
-import { getChatStore, getFolderStore, getTdClient } from '../tdkit/Globals';
+import { getActiveTdAccountSlot, getChatStore, getFolderStore, getTdClient } from '../tdkit/Globals';
+import { FolderStore } from './FolderStore';
+import { TdClient } from '../tdkit/TdClient';
 import { TdObject, TdRequest } from '../tdkit/TdTypes';
 import { ChatEntry, chatKindOf, computeInitials } from './ChatEntry';
 
@@ -140,36 +142,48 @@ export async function getFolder(id: number): Promise<FolderData> {
   return folderDataFromTd(await getTdClient().send(request), id);
 }
 
-async function performSave(folder: FolderData): Promise<number> {
-  const request: TdRequest = { '@type': folder.id === 0 ? 'createChatFolder' : 'editChatFolder' };
-  if (folder.id !== 0) { request['chat_folder_id'] = folder.id; }
-  request['folder'] = toTdFolder(folder);
-  const info = await getTdClient().send(request);
-  getFolderStore().applyServerFolderInfo(info);
-  return (info['id'] as number | undefined) ?? folder.id;
+// A queued write and its completion both belong to the account that initiated it.
+function mutateCurrentFolder<T>(operation: (owner: TdClient, store: FolderStore, current: () => boolean) => Promise<T>): Promise<T> {
+  const owner = getTdClient();
+  const store = getFolderStore();
+  const slot = getActiveTdAccountSlot();
+  const current = (): boolean => owner === getTdClient() && slot === getActiveTdAccountSlot() && store === getFolderStore();
+  return serializeFolderMutation((): Promise<T> => {
+    if (!current()) {
+      return Promise.reject(new Error('Folder account changed'));
+    }
+    return operation(owner, store, current);
+  });
 }
 
 export function saveFolder(folder: FolderData): Promise<number> {
-  return serializeFolderMutation((): Promise<number> => performSave(folder));
+  return mutateCurrentFolder(async (owner: TdClient, store: FolderStore, current: () => boolean): Promise<number> => {
+    const request: TdRequest = { '@type': folder.id === 0 ? 'createChatFolder' : 'editChatFolder' };
+    if (folder.id !== 0) { request['chat_folder_id'] = folder.id; }
+    request['folder'] = toTdFolder(folder);
+    const info = await owner.send(request);
+    if (current()) { store.applyServerFolderInfo(info); }
+    return (info['id'] as number | undefined) ?? folder.id;
+  });
 }
 
 export function deleteFolder(id: number, leaveChatIds: number[] = []): Promise<void> {
-  return serializeFolderMutation(async (): Promise<void> => {
+  return mutateCurrentFolder(async (owner: TdClient, store: FolderStore, current: () => boolean): Promise<void> => {
     const request: TdRequest = { '@type': 'deleteChatFolder' };
     request['chat_folder_id'] = id;
     request['leave_chat_ids'] = leaveChatIds;
-    await getTdClient().send(request);
-    getFolderStore().removeFolder(id);
+    await owner.send(request);
+    if (current()) { store.removeFolder(id); }
   });
 }
 
 export function reorderFolders(ids: number[], mainPosition: number = 0): Promise<void> {
-  return serializeFolderMutation(async (): Promise<void> => {
+  return mutateCurrentFolder(async (owner: TdClient, store: FolderStore, current: () => boolean): Promise<void> => {
     const request: TdRequest = { '@type': 'reorderChatFolders' };
     request['chat_folder_ids'] = ids;
     request['main_chat_list_position'] = mainPosition;
-    await getTdClient().send(request);
-    getFolderStore().applyLocalOrder(ids, mainPosition);
+    await owner.send(request);
+    if (current()) { store.applyLocalOrder(ids, mainPosition); }
   });
 }
 

@@ -1,17 +1,16 @@
 import { Want } from '@kit.AbilityKit';
-import { fileIo as fs } from '@kit.CoreFileKit';
+import { fileIo as fs, fileUri } from '@kit.CoreFileKit';
+import { BusinessError, zlib } from '@kit.BasicServicesKit';
 import { uniformTypeDescriptor as utd } from '@kit.ArkData';
 import { systemShare } from '@kit.ShareKit';
 import { fileNameFromUri } from '../util/mediaPick';
-import {
-  SHARE_STAGING_DIR, flatStagedPath, stagedFilePath
-} from '../util/sendStaging';
-import { ensureStagingDir, sweepStaging } from '../util/sendStagingFs';
+import { SHARE_STAGING_DIR } from '../util/sendStaging';
+import { sweepStaging } from '../util/sendStagingFs';
 import {
   SharedItem, SharedPayload, SharedRecordLike,
   ancestorCandidates, itemOf, splitPayload
 } from '../util/sharedContent';
-import { logE, logI } from '../util/log';
+import { logE } from '../util/log';
 
 // 别的应用分享进来的东西，从 want 一路到"可以发送的载荷"。
 //
@@ -114,90 +113,122 @@ function ancestorOf(typeId: string): string {
   return '';
 }
 
-// 目的地路径。带上一个序号防止同一毫秒内多条撞名——序号进**目录**，文件名原样
-// 保留：分享进来的文件还要再发出去，而 TDLib 用本地 basename 当 file_name，
-// 名字里带 `share_<毫秒>_` 就等于发给对方（用户 2026-09-16 报）。见 util/sendStaging。
-function inboxDest(cacheDir: string, uri: string, seq: number, nowMs: number): string {
-  const name: string = fileNameFromUri(uri);
-  const dir: string = ensureStagingDir(cacheDir, SHARE_STAGING_DIR, nowMs, seq);
-  return dir !== ''
-    ? stagedFilePath(cacheDir, SHARE_STAGING_DIR, nowMs, seq, name)
-    : flatStagedPath(cacheDir, SHARE_STAGING_DIR, nowMs, seq, name);
+function shareFileName(uri: string): string {
+  const name = fileNameFromUri(uri.split(/[?#]/)[0].replace(/\/+$/, ''));
+  if (name === '' || name === '.' || name === '..' || /[\/\\\x00]/.test(name)) {
+    throw new Error('Invalid shared filename');
+  }
+  return name;
 }
 
-// 把一个 URI 复制进沙箱，返回新路径；失败返回空串（调用方丢弃这一条，
-// 不让一条读不了的文件毁掉整次分享）。
-function copyIntoSandbox(cacheDir: string, uri: string, seq: number): string {
-  let src: fs.File | null = null;
-  try {
-    const nowMs: number = Date.now();
-    sweepStaging(cacheDir, SHARE_STAGING_DIR, nowMs);
-    const dest: string = inboxDest(cacheDir, uri, seq, nowMs);
-    src = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-    fs.copyFileSync(src.fd, dest);
-    return dest;
-  } catch (e) {
-    logE(`ShareInbox.copy failed for ${uri}: ${e}`);
-    return '';
-  } finally {
-    if (src !== null) {
-      fs.closeSync(src);
+// Enumerate the authorized directory explicitly. A denied child or unsupported
+// link aborts the share before a partial archive can enter the send queue.
+async function copyShareDirectory(source: string, dest: string): Promise<number> {
+  await fs.mkdir(dest);
+  let bytes = 0;
+  for (const name of await fs.listFile(source)) {
+    const from = `${source}/${name}`;
+    const to = `${dest}/${name}`;
+    const stat = await fs.lstat(from);
+    if (stat.isDirectory()) {
+      bytes += await copyShareDirectory(from, to);
+    } else if (stat.isFile()) {
+      await fs.copyFile(from, to);
+      bytes += stat.size;
+    } else {
+      throw new Error('Shared folder contains an unsupported entry');
     }
+  }
+  return bytes;
+}
+
+async function archiveDirectory(source: string, outputDir: string, name: string): Promise<string> {
+  const root = source.replace(/\/+$/, '');
+  if (outputDir === root || outputDir.startsWith(root + '/')) {
+    throw new Error('Share staging is inside the selected directory');
+  }
+  // A wrapper makes even an empty selected folder a named ZIP entry on API 20+.
+  const wrapper = `${outputDir}/source`;
+  await fs.mkdir(wrapper);
+  const bytes = await copyShareDirectory(source, `${wrapper}/${name}`);
+  const archive = `${outputDir}/${name}.zip`;
+  await zlib.compressFile(wrapper, archive, {});
+  if (await zlib.getOriginalSize(archive) !== bytes) { throw new Error('Incomplete shared archive'); }
+  await fs.rmdir(wrapper);
+  return archive;
+}
+
+async function stageShareItem(item: SharedItem, outputDir: string): Promise<SharedItem> {
+  const name = shareFileName(item.uri);
+  await fs.mkdir(outputDir);
+  let src: fs.File;
+  try {
+    src = await fs.open(item.uri, fs.OpenMode.READ_ONLY);
+  } catch (error) {
+    // Some providers grant directory traversal without opening a directory fd.
+    const path = new fileUri.FileUri(item.uri).path;
+    if (!(await fs.lstat(path)).isDirectory()) { throw error as Error; }
+    const archive = await archiveDirectory(path, outputDir, name);
+    return { kind: 'file', uri: archive, text: '', title: name + '.zip', sourceUri: '' };
+  }
+  try {
+    const stat = await fs.stat(src.fd);
+    if (stat.isDirectory()) {
+      const archive = await archiveDirectory(src.path, outputDir, name);
+      return { kind: 'file', uri: archive, text: '', title: name + '.zip', sourceUri: '' };
+    }
+    if (!stat.isFile()) { throw new Error('Unreadable shared file'); }
+    const dest = `${outputDir}/${name}`;
+    await fs.copyFile(src.fd, dest);
+    return { kind: item.kind, uri: dest, text: '', title: item.title, sourceUri: item.sourceUri };
+  } finally {
+    await fs.close(src);
   }
 }
 
 // SharedData → 我们的载荷。文件在这一步就复制进沙箱。
-function payloadOf(data: systemShare.SharedData, cacheDir: string): SharedPayload {
-  const records: systemShare.SharedRecord[] = data.getRecords();
+async function payloadOf(data: systemShare.SharedData, cacheDir: string): Promise<SharedPayload> {
+  const records = data.getRecords();
+  if (records.length > MAX_RECORDS) { throw new Error('Too many shared records'); }
   const items: SharedItem[] = [];
-  const limit: number = Math.min(records.length, MAX_RECORDS);
-  for (let i = 0; i < limit; i++) {
-    const record: systemShare.SharedRecord = records[i];
-    const like: SharedRecordLike = {
-      utd: record.utd ?? '',
-      uri: record.uri,
-      content: record.content,
-      title: record.title
-    };
-    logI(`[Share] record ${i}: utd=${like.utd} hasUri=${(like.uri ?? '') !== ''}`);
-    const item: SharedItem | null = itemOf(like, ancestorOf(like.utd));
-    if (item === null) {
-      continue;
+  let batch = '';
+  try {
+    for (const record of records) {
+      const like: SharedRecordLike = { utd: record.utd ?? '', uri: record.uri,
+        content: record.content, title: record.title };
+      const item = itemOf(like, ancestorOf(like.utd));
+      if (item === null) { throw new Error('Missing shared record content'); }
+      if (item.uri === '') { items.push(item); continue; }
+      if (batch === '') {
+        const root = `${cacheDir}/${SHARE_STAGING_DIR}`;
+        sweepStaging(cacheDir, SHARE_STAGING_DIR, Date.now());
+        try {
+          await fs.mkdir(root);
+        } catch (error) {
+          // HarmonyOS returns EEXIST even when mkdir uses its recursive overload.
+          if ((error as BusinessError).code !== 13900015) { throw error as Error; }
+        }
+        batch = await fs.mkdtemp(`${root}/${Date.now()}_XXXXXX`);
+      }
+      items.push(await stageShareItem(item, `${batch}/${items.length}`));
     }
-    if (item.uri === '') {
-      items.push(item);
-      continue;
+    return splitPayload(items);
+  } catch (error) {
+    if (batch !== '') {
+      await fs.rmdir(batch).catch((): void => { logE('Failed to remove incomplete share'); });
     }
-    const local: string = copyIntoSandbox(cacheDir, item.uri, i);
-    if (local === '') {
-      continue;
-    }
-    // sourceUri 保留分享方给的原始 URI：实况照片要靠它去媒体库取动态部分
-    // （见 util/shareLivePhoto）。
-    items.push({
-      kind: item.kind, uri: local, text: '', title: item.title, sourceUri: item.sourceUri
-    });
+    throw error as Error;
   }
-  if (records.length > limit) {
-    logI(`[Share] ${records.length} records, taking first ${limit}`);
-  }
-  return splitPayload(items);
 }
 
-// 从 want 解析出载荷。解析失败/为空时返回 null——调用方据此当作"不是分享"。
-export function parseShareWant(want: Want, cacheDir: string): Promise<SharedPayload | null> {
-  return systemShare.getSharedData(want).then(
-    (data: systemShare.SharedData): SharedPayload | null => {
-      const payload: SharedPayload = payloadOf(data, cacheDir);
-      if (payload.caption === '' && payload.media.length === 0) {
-        return null;
-      }
-      logI(`[Share] received caption=${payload.caption.length}ch media=${payload.media.length}`);
-      return payload;
-    }).catch((e: Object): SharedPayload | null => {
-      logE(`ShareInbox.parseShareWant failed: ${e}`);
-      return null;
-    });
+export async function parseShareWant(want: Want, cacheDir: string): Promise<SharedPayload | null> {
+  try {
+    const payload = await payloadOf(await systemShare.getSharedData(want), cacheDir);
+    return payload.caption !== '' || payload.media.length > 0 ? payload : null;
+  } catch (error) {
+    logE(`ShareInbox.parseShareWant failed: ${(error as BusinessError).code ?? 'invalid share'}`);
+    return null;
+  }
 }
 
 // 意图框架推荐的联系人。用户从分享面板上直接点某个头像时，系统会把那个

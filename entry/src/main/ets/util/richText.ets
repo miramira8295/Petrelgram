@@ -499,6 +499,12 @@ export function parseFormattedText(text: string, entities: TdObject[]): RichSegm
   return segments;
 }
 
+// An editor needs original UTF-16 offsets, including newlines around block
+// entities. Message layout trims those separators for its separate block cards.
+export function composerInlineRuns(text: string, entities: TdObject[]): RichRun[] {
+  return new InlineRunCursor(text, readEntities(text, entities)).runs(0, text.length);
+}
+
 function parseFormattedTextUncached(text: string, entities: TdObject[]): RichSegment[] {
   const ents = readEntities(text, entities);
   const blocks: Ent[] = [];

@@ -82,6 +82,77 @@ export function validateFilterPattern(field: FilterMatchField, mode: FilterMatch
   return true;
 }
 
+export type RuleUpdateStatus = 'ok' | 'not_found' | 'invalid' | 'duplicate';
+
+export interface RuleUpdateResult {
+  status: RuleUpdateStatus;
+  rules: MessageFilterRule[];
+}
+
+export function applyRuleUpdate(
+  rules: MessageFilterRule[],
+  id: string,
+  field: FilterMatchField,
+  mode: FilterMatchMode,
+  rawPattern: string,
+  note?: string
+): RuleUpdateResult {
+  const idx: number = rules.findIndex((r: MessageFilterRule): boolean => r.id === id);
+  if (idx < 0) {
+    return { status: 'not_found', rules };
+  }
+  const target: MessageFilterRule = rules[idx];
+  const effectiveMode: FilterMatchMode = field === 'user' ? 'exact' : mode;
+  const cleanedPattern: string = field === 'user' ? normalizeUsernamePattern(rawPattern) : rawPattern.trim();
+
+  // 仅当规则保持为「用户名」且用户名本身未改动时保留快捷拦截绑定的 userId；
+  // 一旦切换字段或改为其他用户名，就解绑原 userId，避免继续静默拦截原发送者。
+  const hadBoundUserId: boolean = target.field === 'user' && target.userId !== undefined && target.userId > 0;
+  const keepBoundUserId: boolean = hadBoundUserId && field === 'user' &&
+    cleanedPattern.toLowerCase() === target.pattern.toLowerCase();
+  const nextUserId: number = keepBoundUserId ? (target.userId ?? 0) : 0;
+
+  if (cleanedPattern === '' && !(field === 'user' && nextUserId > 0)) {
+    return { status: 'invalid', rules };
+  }
+  if (cleanedPattern !== '' && !validateFilterPattern(field, effectiveMode, cleanedPattern)) {
+    return { status: 'invalid', rules };
+  }
+
+  for (const other of rules) {
+    if (other.id === id) {
+      continue;
+    }
+    if (other.chatId === target.chatId && other.field === field && other.mode === effectiveMode &&
+      other.pattern.toLowerCase() === cleanedPattern.toLowerCase() &&
+      (other.userId ?? 0) === nextUserId) {
+      return { status: 'duplicate', rules };
+    }
+  }
+
+  const updated: MessageFilterRule = {
+    id: target.id,
+    enabled: target.enabled,
+    chatId: target.chatId,
+    field,
+    mode: effectiveMode,
+    pattern: cleanedPattern
+  };
+  if (nextUserId > 0) {
+    updated.userId = nextUserId;
+  }
+  const nextNote: string = note !== undefined
+    ? note.trim()
+    : (hadBoundUserId && !keepBoundUserId ? '' : (target.note ?? ''));
+  if (nextNote !== '') {
+    updated.note = nextNote;
+  }
+
+  const nextRules: MessageFilterRule[] = rules.slice();
+  nextRules[idx] = updated;
+  return { status: 'ok', rules: nextRules };
+}
+
 export function serializeMessageFilterConfig(config: MessageFilterConfig): string {
   return JSON.stringify(config);
 }

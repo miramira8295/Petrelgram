@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+import { test } from 'node:test';
+
+const ts = (await import(process.env.TYPESCRIPT_MODULE || 'typescript')).default;
+const source = name => readFileSync(new URL('../entry/src/main/ets/' + name + '.ets', import.meta.url), 'utf8');
+const withoutImports = code => code.replace(/^import [\s\S]*?;\n/gm, '').replace(/\bexport /g, '');
+const gridModelSrc = withoutImports(source('pages/common/TargetGrid').split('@Reusable')[0])
+  .replace(/@Observed\b/g, '');
+const page = withoutImports(source('pages/chat/ForwardSheet').split('  @Styles')[0] + '\n}')
+  .replace(/@Component\b/g, '').replace(/\bstruct ForwardSheet/, 'class ForwardSheet')
+  .replace(/@StorageProp\([^)]*\)|@State\b|@Prop\b/g, '');
+const code = ['store/ListKey', 'util/shareSearch', 'util/forwardFolders', 'util/targetSelection', 'services/ShareChatSearch']
+  .map(path => withoutImports(source(path)))
+  .concat(gridModelSrc, page, '({ForwardSheet, TargetGridModel, searchShareRows, localShareRows})').join('\n');
+const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
+const row = (id, title = 'Bird') => ({id, title, lastMessageDate: 1, avatarPath: '', initials: title.slice(0, 1), lastMessageText: '', isSavedMessages: false});
+const main = row(1), archived = row(-10001), overlap = row(-10002), archOnly = row(-10003);
+const cold = -10005;
+function environment(seedMain = [main, overlap], seedArchive = [overlap, archived]) {
+  const lists = new Map([['main', seedMain.slice()], ['archive', seedArchive.slice()], ['folder:5', [archOnly]]]);
+  const entries = new Map([...seedMain, ...seedArchive, archOnly].map(chat => [chat.id, chat]));
+  const listeners = new Map(), loads = [], gets = [], gridUpdates = [];
+  let onLoadMore = null;
+  class FakeDataSource {
+    items = [];
+    update(items, ids) { this.items = items; gridUpdates.push(ids.slice()); }
+    totalCount() { return this.items.length; }
+  }
+  const store = {
+    selfUserId: () => 0, allEntries: () => [...entries.values()], entryOf: id => entries.get(id),
+    inAnyChatList: id => [...lists.values()].some(chats => chats.some(chat => chat.id === id)),
+    inNonArchiveList: id => [...lists].some(([key,chats]) => key !== 'archive' && chats.some(chat => chat.id === id)),
+    isInFolder: (folder,id) => (lists.get('folder:' + folder) || []).some(chat => chat.id === id),
+    getChats: key => lists.get(key) || [],
+    subscribe: (callback,key) => { listeners.set(key,callback); callback(); return () => listeners.delete(key); },
+    ensureLoaded: async key => { loads.push(['ensure',key]); return true; },
+    loadMore: async key => { loads.push(['more',key]); if (onLoadMore) onLoadMore(key); return true; }
+  };
+  const outsiders = Array.from({length: 27}, (_, i) => 100 + i);
+  const client = {send: async request => {
+    if (request['@type'] === 'searchChats') return {chat_ids: [...outsiders, cold, archived.id, archOnly.id, 44]};
+    gets.push(request.chat_id);
+    let positions = [];
+    if ([archived.id, cold].includes(request.chat_id)) positions = [{order:'12',list:{'@type':'chatListArchive'}}];
+    if (request.chat_id === archOnly.id) positions = [{order:'10',list:{'@type':'chatListFolder',chat_folder_id:5}}];
+    if (request.chat_id === 44) positions = [{order:'0',list:{'@type':'chatListArchive'}}];
+    return {id:request.chat_id, title:'Bird', positions};
+  }};
+  const api = vm.runInNewContext(compiled, {getChatStore:()=>store, getTdClient:()=>client, getActiveTdUserId:()=>0,
+    KeyedListDataSource: FakeDataSource, computeInitials:()=>'', str:s=>s, logE:()=>{}, setTimeout, clearTimeout, console });
+  return {api,lists,listeners,loads,gets,gridUpdates,setOnLoadMore: fn => { onLoadMore = fn; }};
+}
+
+test('forward lists use static snapshots without live ChatStore subscriptions, deduplicate main+archive, and re-snapshot on folder changes', async () => {
+  const {api,lists,listeners,loads,gridUpdates} = environment();
+  const sheet = new api.ForwardSheet();
+  sheet.captureSnapshot();
+  assert.equal(listeners.size, 0, 'static snapshot does not subscribe to live ChatStore updates');
+  assert.deepEqual(Array.from(sheet.chats, chat => chat.id), [main.id, overlap.id, archived.id]);
+  sheet.setAllowedTargetIds([main.id, archived.id]);
+  sheet.rebuildDisplayRows();
+  assert.deepEqual(Array.from(sheet.filteredChats(), r => r.chatId), [main.id, archived.id]);
+  assert.equal(sheet.gridModel.count(), 2);
+
+  // Tapping an avatar toggles TargetRowState in O(1) without rebuilding LazyForEach.
+  const updatesBeforeTap = gridUpdates.length;
+  sheet.toggleTarget(archived.id);
+  assert.equal(sheet.gridModel.stateOf(archived.id).selected, true);
+  assert.equal(sheet.gridModel.stateOf(main.id).selected, false);
+  assert.equal(gridUpdates.length, updatesBeforeTap, 'tap selection must not rebuild LazyForEach dataset');
+
+  // Background ChatStore reordering does not jump the open static list.
+  lists.set('main', [row(999, 'New Top'), main, overlap, archived]);
+  assert.deepEqual(Array.from(sheet.chats, chat => chat.id), [main.id, overlap.id, archived.id]);
+
+  await sheet.loadListPages(false); await sheet.loadListPages(true);
+  assert.deepEqual(loads, [['ensure','main'],['ensure','archive'],['more','main'],['more','archive']]);
+
+  sheet.selectFolder(5);
+  assert.equal(listeners.size, 0);
+  assert.deepEqual(Array.from(sheet.chats, c => c.id), [archOnly.id]);
+  sheet.selectFolder(0);
+  assert.equal(listeners.size, 0);
+  assert.equal(sheet.chats.filter(c => c.id === archived.id).length, 1);
+  sheet.aboutToDisappear();
+  assert.equal(listeners.size, 0);
+});
+
+test('forward picker windows initial snapshot to 48 chats and pages locally before calling store.loadMore', async () => {
+  const manyMain = Array.from({ length: 70 }, (_, i) => row(i + 1, `Chat ${i + 1}`));
+  const manyArchive = Array.from({ length: 5 }, (_, i) => row(-20000 - i, `Arch ${i + 1}`));
+  const { api, lists, loads, setOnLoadMore } = environment(manyMain, manyArchive);
+  const sheet = new api.ForwardSheet();
+  const includedBatches = [];
+  sheet.targetFilter = {
+    include: ids => includedBatches.push(ids.slice()),
+    checkingIds: () => false,
+    dispose() {}
+  };
+  sheet.captureSnapshot();
+  assert.equal(sheet.chats.length, 48, 'initial visible slice is bounded to 48 chats');
+  assert.equal(includedBatches[0].length, 48, 'permission filter only receives the first window');
+
+  // First loadMoreTargets expands local window without calling TDLib loadMore.
+  sheet.loadMoreTargets();
+  assert.equal(loads.length, 0, 'local snapshot paging avoids unnecessary store.loadMore');
+  assert.equal(sheet.chats.length, 75);
+
+  // Next loadMoreTargets exhausts local pool and appends newly fetched chats at the end.
+  const lateChat = row(5000, 'Late Chat');
+  setOnLoadMore(key => {
+    if (key === 'main') { lists.set('main', [lateChat, ...lists.get('main')]); }
+  });
+  sheet.loadMoreTargets();
+  await new Promise(done => setTimeout(done, 10));
+  assert.deepEqual(loads, [['more', 'main'], ['more', 'archive']]);
+  assert.equal(sheet.chats.length, 76);
+  assert.equal(sheet.chats[0].id, 1, 'earlier visible items stay in their static positions');
+  assert.equal(sheet.chats[75].id, lateChat.id, 'newly fetched chats append at the tail');
+});
+
+test('search covers local and late TDLib archive matches, keeps external sharing and custom folders scoped, handles cleared positions', async () => {
+  const {api,gets} = environment();
+  const ids = rows => Array.from(rows, item => item.chatId);
+  assert.ok(ids(api.localShareRows('Bir',0,true)).includes(archived.id));
+  assert.ok(!ids(api.localShareRows('Bir',0)).includes(archived.id));
+  const all = ids(await api.searchShareRows('Bir',0,true));
+  assert.ok(all.includes(cold) && all.includes(archived.id));
+  assert.ok(!all.includes(44) && !all.includes(100));
+  assert.ok(gets.length > 20);
+  const external = ids(await api.searchShareRows('Bir'));
+  assert.ok(!external.includes(cold) && !external.includes(archived.id));
+  assert.deepEqual(ids(await api.searchShareRows('Bir',5,true)), [archOnly.id]);
+});
+
+test('the forward search box propagates archive scope through immediate and debounced results and rejects stale folder replies', async () => {
+  const {api} = environment();
+  const sheet = new api.ForwardSheet();
+  sheet.onQueryChanged('Bird');
+  assert.ok(sheet.results.some(r => r.chatId === archived.id));
+  await new Promise(done => setTimeout(done, 250));
+  assert.ok(sheet.results.some(r => r.chatId === cold));
+  sheet.selectFolder(5);
+  sheet.onQueryChanged('no match');
+  sheet.onQueryChanged('');
+  await new Promise(done => setTimeout(done, 250));
+  assert.equal(sheet.results.length,0);
+  sheet.aboutToDisappear();
+});

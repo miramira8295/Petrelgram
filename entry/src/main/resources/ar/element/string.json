@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "اضغط للتوسيع، ثم اختر «%1$s»"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "إعادة الترتيب"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "كتم الكل"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "غير المقروءة فقط"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "عرض الكل"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "لا توجد محادثات غير مقروءة"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "كتم محادثات «%1$s»؟"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "سيتم كتم المحادثات المعنية (%1$d) إلى أجل غير مسمى في جميع المجلدات. ستحتفظ المحادثات المضافة لاحقًا بإعدادات إشعاراتها."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "يخفي هذا المجلد المحادثات المكتومة."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "لا توجد محادثات تحتاج إلى كتم"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "تعذّر تحميل قائمة المحادثات كاملة. حاول مجددًا."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "المحادثات التي تم كتمها · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "تم الكتم · %1$d   لم يكتمل · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "إعادة المحاولة للمحادثات المتبقية"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/نص منسّق"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "نص منسّق"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "معاينة"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "رسالة"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "منشور طويل"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "عريض"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "مائل"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "تسطير"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "يتوسطه خط"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "إخفاء المحتوى"
+    },
+    {
+      "name": "md_format_code",
+      "value": "شفرة مضمنة"
+    },
+    {
+      "name": "md_format_link",
+      "value": "رابط"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "مسح التنسيق"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "عنوان الرابط"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "تطبيق"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "تعذّر تحويل هذا النص"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "حدّد النص أولاً"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "تعذّر تطبيق التنسيق. تحقّق من النص المحدد والرابط."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "أحرف المصدر: %1$d"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "كتابة رسالة"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "كتابة منشور"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "مسودة"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "إلى · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "اقتباس"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "كتلة برمجية"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "عنوان"
+    },
+    {
+      "name": "md_format_list",
+      "value": "قائمة"
+    },
+    {
+      "name": "md_format_task",
+      "value": "قائمة مهام"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "إعادة"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "قائمة مرقمة"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "فاصل"
+    },
+    {
+      "name": "md_format_table",
+      "value": "جدول"
+    },
+    {
+      "name": "md_table_col",
+      "value": "عمود"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "رابط غير صالح. أدخل رابطاً كاملاً أو نطاقاً."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "المصدر %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "صيغة تيليغرام · مائل __نص__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "صيغة تيليغرام · تم حفظ %1$d تنسيق"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "منشور طويل · *مائل* · جداول وصور"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "تُحفظ مسودة المنشور بشكل منفصل، ومحتوى رسالتك محفوظ"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "تم حفظ مسودة المنشور، يمكنك العودة إليها في أي وقت"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "اضغط على النص المخفي لإظهاره"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "تم إظهار النصوص المخفية · اضغط للإخفاء"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "سيتم جلب الصورة وإرفاقها عند الإرسال"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "تمييز الكل كمقروء"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "تمييز المحادثات في «%1$s» كمقروءة؟"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "سيتم تمييز هذه المحادثات غير المقروءة (%1$d) كمقروءة في جميع المجلدات."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "يخفي هذا المجلد المحادثات المقروءة."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "لا توجد محادثات غير مقروءة"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "تعذر تحميل قائمة المحادثات الكاملة. حاول مرة أخرى."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "تم التمييز كمقروء · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "تم التمييز كمقروء · %1$d   غير مكتمل · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "إعادة محاولة المحادثات غير المكتملة"
     }
   ]
 }

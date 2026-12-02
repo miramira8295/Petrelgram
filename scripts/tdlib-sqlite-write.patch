@@ -1,0 +1,1187 @@
+diff --git a/td/telegram/ChatManager.cpp b/td/telegram/ChatManager.cpp
+index f4d09af25..5ab8c15a4 100644
+--- a/td/telegram/ChatManager.cpp
++++ b/td/telegram/ChatManager.cpp
+@@ -4595,6 +4595,8 @@ void ChatManager::on_save_chat_to_database(ChatId chat_id, bool success) {
+   if (!success) {
+     LOG(ERROR) << "Failed to save " << chat_id << " to database";
+     c->is_saved = false;
++    // Leave the dirty state and its binlog event for the next update or startup replay.
++    return;
+   } else {
+     LOG(INFO) << "Successfully saved " << chat_id << " to database";
+   }
+@@ -4623,19 +4625,26 @@ void ChatManager::load_chat_from_database_impl(ChatId chat_id, Promise<Unit> pro
+   auto &load_chat_queries = load_chat_from_database_queries_[chat_id];
+   load_chat_queries.push_back(std::move(promise));
+   if (load_chat_queries.size() == 1u) {
+-    G()->td_db()->get_sqlite_pmc()->get(get_chat_database_key(chat_id), PromiseCreator::lambda([chat_id](string value) {
++    G()->td_db()->get_sqlite_pmc()->get(get_chat_database_key(chat_id), PromiseCreator::lambda([chat_id](Result<string> value) {
+                                           send_closure(G()->chat_manager(), &ChatManager::on_load_chat_from_database,
+                                                        chat_id, std::move(value), false);
+                                         }));
+   }
+ }
+ 
+-void ChatManager::on_load_chat_from_database(ChatId chat_id, string value, bool force) {
++void ChatManager::on_load_chat_from_database(ChatId chat_id, Result<string> r_value, bool force) {
+   if (G()->close_flag() && !force) {
+     // the chat is in Binlog and will be saved after restart
+     return;
+   }
+ 
++  if (r_value.is_error()) {
++    if (!force) {
++      fail_sqlite_key_load(load_chat_from_database_queries_, chat_id, r_value.move_as_error());
++    }
++    return;
++  }
++  auto value = r_value.move_as_ok();
+   CHECK(chat_id.is_valid());
+   if (!loaded_from_database_chats_.insert(chat_id).second) {
+     return;
+@@ -4711,7 +4720,7 @@ ChatManager::Chat *ChatManager::get_chat_force(ChatId chat_id, const char *sourc
+   }
+ 
+   LOG(INFO) << "Trying to load " << chat_id << " from database from " << source;
+-  on_load_chat_from_database(chat_id, G()->td_db()->get_sqlite_sync_pmc()->get(get_chat_database_key(chat_id)), true);
++  on_load_chat_from_database(chat_id, G()->td_db()->get_sqlite_sync_pmc()->try_get(get_chat_database_key(chat_id)), true);
+   return get_chat(chat_id);
+ }
+ 
+@@ -4841,6 +4850,8 @@ void ChatManager::on_save_channel_to_database(ChannelId channel_id, bool success
+   if (!success) {
+     LOG(ERROR) << "Failed to save " << channel_id << " to database";
+     c->is_saved = false;
++    // Leave the dirty state and its binlog event for the next update or startup replay.
++    return;
+   } else {
+     LOG(INFO) << "Successfully saved " << channel_id << " to database";
+   }
+@@ -4870,19 +4881,26 @@ void ChatManager::load_channel_from_database_impl(ChannelId channel_id, bool is_
+   load_channel_queries.push_back(std::move(promise));
+   if (load_channel_queries.size() == 1u) {
+     G()->td_db()->get_sqlite_pmc()->get(get_channel_database_key(channel_id),
+-                                        PromiseCreator::lambda([channel_id, is_recursive](string value) {
++                                        PromiseCreator::lambda([channel_id, is_recursive](Result<string> value) {
+                                           send_closure(G()->chat_manager(), &ChatManager::on_load_channel_from_database,
+                                                        channel_id, std::move(value), false, is_recursive);
+                                         }));
+   }
+ }
+ 
+-void ChatManager::on_load_channel_from_database(ChannelId channel_id, string value, bool force, bool is_recursive) {
++void ChatManager::on_load_channel_from_database(ChannelId channel_id, Result<string> r_value, bool force, bool is_recursive) {
+   if (G()->close_flag() && !force) {
+     // the channel is in Binlog and will be saved after restart
+     return;
+   }
+ 
++  if (r_value.is_error()) {
++    if (!force) {
++      fail_sqlite_key_load(load_channel_from_database_queries_, channel_id, r_value.move_as_error());
++    }
++    return;
++  }
++  auto value = r_value.move_as_ok();
+   CHECK(channel_id.is_valid());
+   if (!loaded_from_database_channels_.insert(channel_id).second) {
+     return;
+@@ -5004,7 +5022,7 @@ ChatManager::Channel *ChatManager::get_channel_force(ChannelId channel_id, const
+ 
+   LOG(INFO) << "Trying to load " << channel_id << " from database from " << source;
+   on_load_channel_from_database(
+-      channel_id, G()->td_db()->get_sqlite_sync_pmc()->get(get_channel_database_key(channel_id)), true, is_recursive);
++      channel_id, G()->td_db()->get_sqlite_sync_pmc()->try_get(get_channel_database_key(channel_id)), true, is_recursive);
+   return get_channel(channel_id);
+ }
+ 
+@@ -5111,8 +5129,13 @@ ChatManager::ChatFull *ChatManager::get_chat_full_force(ChatId chat_id, const ch
+   }
+ 
+   LOG(INFO) << "Trying to load full " << chat_id << " from database from " << source;
++  auto stored = G()->td_db()->get_sqlite_sync_pmc()->try_get(get_chat_full_database_key(chat_id));
++  if (stored.is_error()) {
++    unavailable_chat_fulls_.erase(chat_id);  // A failed read is not a cached miss.
++    return nullptr;
++  }
+   on_load_chat_full_from_database(chat_id,
+-                                  G()->td_db()->get_sqlite_sync_pmc()->get(get_chat_full_database_key(chat_id)));
++                                  stored.move_as_ok());
+   return get_chat_full(chat_id);
+ }
+ 
+@@ -5274,8 +5297,13 @@ ChatManager::ChannelFull *ChatManager::get_channel_full_force(ChannelId channel_
+   }
+ 
+   LOG(INFO) << "Trying to load full " << channel_id << " from database from " << source;
++  auto stored = G()->td_db()->get_sqlite_sync_pmc()->try_get(get_channel_full_database_key(channel_id));
++  if (stored.is_error()) {
++    unavailable_channel_fulls_.erase(channel_id);  // A failed read is not a cached miss.
++    return nullptr;
++  }
+   on_load_channel_full_from_database(
+-      channel_id, G()->td_db()->get_sqlite_sync_pmc()->get(get_channel_full_database_key(channel_id)), source,
++      channel_id, stored.move_as_ok(), source,
+       is_recursive);
+   return get_channel_full(channel_id, only_local, source);
+ }
+diff --git a/td/telegram/ChatManager.h b/td/telegram/ChatManager.h
+index 4bbbbadfb..c77d3f051 100644
+--- a/td/telegram/ChatManager.h
++++ b/td/telegram/ChatManager.h
+@@ -843,7 +843,7 @@ class ChatManager final : public Actor {
+   void on_save_chat_to_database(ChatId chat_id, bool success);
+   void load_chat_from_database(Chat *c, ChatId chat_id, Promise<Unit> promise);
+   void load_chat_from_database_impl(ChatId chat_id, Promise<Unit> promise);
+-  void on_load_chat_from_database(ChatId chat_id, string value, bool force);
++  void on_load_chat_from_database(ChatId chat_id, Result<string> r_value, bool force);
+ 
+   void save_channel(Channel *c, ChannelId channel_id, bool from_binlog);
+   static string get_channel_database_key(ChannelId channel_id);
+@@ -853,7 +853,7 @@ class ChatManager final : public Actor {
+   void on_save_channel_to_database(ChannelId channel_id, bool success);
+   void load_channel_from_database(Channel *c, ChannelId channel_id, Promise<Unit> promise);
+   void load_channel_from_database_impl(ChannelId channel_id, bool is_recursive, Promise<Unit> promise);
+-  void on_load_channel_from_database(ChannelId channel_id, string value, bool force, bool is_recursive);
++  void on_load_channel_from_database(ChannelId channel_id, Result<string> r_value, bool force, bool is_recursive);
+ 
+   static void save_chat_full(const ChatFull *chat_full, ChatId chat_id);
+   static string get_chat_full_database_key(ChatId chat_id);
+diff --git a/td/telegram/CommunityManager.cpp b/td/telegram/CommunityManager.cpp
+index 3b2462486..817540505 100644
+--- a/td/telegram/CommunityManager.cpp
++++ b/td/telegram/CommunityManager.cpp
+@@ -982,6 +982,8 @@ void CommunityManager::on_save_community_to_database(CommunityId community_id, b
+   if (!success) {
+     LOG(ERROR) << "Failed to save " << community_id << " to database";
+     c->is_saved = false;
++    // Leave the dirty state and its binlog event for the next update or startup replay.
++    return;
+   } else {
+     LOG(INFO) << "Successfully saved " << community_id << " to database";
+   }
+@@ -1011,19 +1013,26 @@ void CommunityManager::load_community_from_database_impl(CommunityId community_i
+   load_community_queries.push_back(std::move(promise));
+   if (load_community_queries.size() == 1u) {
+     G()->td_db()->get_sqlite_pmc()->get(
+-        get_community_database_key(community_id), PromiseCreator::lambda([community_id](string value) {
++        get_community_database_key(community_id), PromiseCreator::lambda([community_id](Result<string> value) {
+           send_closure(G()->community_manager(), &CommunityManager::on_load_community_from_database, community_id,
+                        std::move(value), false);
+         }));
+   }
+ }
+ 
+-void CommunityManager::on_load_community_from_database(CommunityId community_id, string value, bool force) {
++void CommunityManager::on_load_community_from_database(CommunityId community_id, Result<string> r_value, bool force) {
+   if (G()->close_flag() && !force) {
+     // the community is in Binlog and will be saved after restart
+     return;
+   }
+ 
++  if (r_value.is_error()) {
++    if (!force) {
++      fail_sqlite_key_load(load_community_from_database_queries_, community_id, r_value.move_as_error());
++    }
++    return;
++  }
++  auto value = r_value.move_as_ok();
+   CHECK(community_id.is_valid());
+   if (!loaded_from_database_communities_.insert(community_id).second) {
+     return;
+@@ -1180,7 +1189,7 @@ CommunityManager::Community *CommunityManager::get_community_force(CommunityId c
+ 
+   LOG(INFO) << "Trying to load " << community_id << " from database from " << source;
+   on_load_community_from_database(
+-      community_id, G()->td_db()->get_sqlite_sync_pmc()->get(get_community_database_key(community_id)), true);
++      community_id, G()->td_db()->get_sqlite_sync_pmc()->try_get(get_community_database_key(community_id)), true);
+   return get_community(community_id);
+ }
+ 
+@@ -1448,8 +1457,13 @@ CommunityManager::CommunityFull *CommunityManager::get_community_full_force(Comm
+   }
+ 
+   LOG(INFO) << "Trying to load full " << community_id << " from database from " << source;
++  auto stored = G()->td_db()->get_sqlite_sync_pmc()->try_get(get_community_full_database_key(community_id));
++  if (stored.is_error()) {
++    unavailable_community_fulls_.erase(community_id);  // A failed read is not a cached miss.
++    return nullptr;
++  }
+   on_load_community_full_from_database(
+-      community_id, G()->td_db()->get_sqlite_sync_pmc()->get(get_community_full_database_key(community_id)), source);
++      community_id, stored.move_as_ok(), source);
+   return get_community_full(community_id, only_local, source);
+ }
+ 
+diff --git a/td/telegram/CommunityManager.h b/td/telegram/CommunityManager.h
+index 45721a185..525e6486c 100644
+--- a/td/telegram/CommunityManager.h
++++ b/td/telegram/CommunityManager.h
+@@ -245,7 +245,7 @@ class CommunityManager final : public Actor {
+ 
+   void load_community_from_database_impl(CommunityId community_id, Promise<Unit> promise);
+ 
+-  void on_load_community_from_database(CommunityId community_id, string value, bool force);
++  void on_load_community_from_database(CommunityId community_id, Result<string> r_value, bool force);
+ 
+   void return_community_full(CommunityId community_id,
+                              Promise<td_api::object_ptr<td_api::communityFullInfo>> &&promise);
+diff --git a/td/telegram/MessagesManager.cpp b/td/telegram/MessagesManager.cpp
+index ceb9a9d2a..aec321bfe 100644
+--- a/td/telegram/MessagesManager.cpp
++++ b/td/telegram/MessagesManager.cpp
+@@ -18688,14 +18688,18 @@ void MessagesManager::load_active_live_location_messages(Promise<Unit> &&promise
+   if (load_active_live_location_messages_queries_.size() == 1u) {
+     LOG(INFO) << "Trying to load active live location messages from database";
+     G()->td_db()->get_sqlite_pmc()->get(
+-        "di_active_live_location_messages", PromiseCreator::lambda([](string value) {
++        "di_active_live_location_messages", PromiseCreator::lambda([](Result<string> value) {
+           send_closure(G()->messages_manager(),
+                        &MessagesManager::on_load_active_live_location_message_full_ids_from_database, std::move(value));
+         }));
+   }
+ }
+ 
+-void MessagesManager::on_load_active_live_location_message_full_ids_from_database(string value) {
++void MessagesManager::on_load_active_live_location_message_full_ids_from_database(Result<string> r_value) {
++  if (r_value.is_error()) {
++    return fail_promises(load_active_live_location_messages_queries_, r_value.move_as_error());
++  }
++  auto value = r_value.move_as_ok();
+   if (G()->close_flag()) {
+     return;
+   }
+diff --git a/td/telegram/MessagesManager.h b/td/telegram/MessagesManager.h
+index c46530b6a..75ed226f6 100644
+--- a/td/telegram/MessagesManager.h
++++ b/td/telegram/MessagesManager.h
+@@ -3004,7 +3004,7 @@ class MessagesManager final : public Actor {
+ 
+   void process_viewed_message(Dialog *d, const vector<MessageId> &viewed_message_ids, bool is_first);
+ 
+-  void on_load_active_live_location_message_full_ids_from_database(string value);
++  void on_load_active_live_location_message_full_ids_from_database(Result<string> r_value);
+ 
+   bool try_add_active_live_location(DialogId dialog_id, const Message *m);
+ 
+diff --git a/td/telegram/Td.cpp b/td/telegram/Td.cpp
+index e2c0e1b78..ffebdfa99 100644
+--- a/td/telegram/Td.cpp
++++ b/td/telegram/Td.cpp
+@@ -597,8 +597,12 @@ void Td::dec_actor_refcnt() {
+       option_manager_.reset();
+       LOG(DEBUG) << "OptionManager was cleared" << timer;
+ 
+-      G()->close_all(destroy_flag_,
+-                     PromiseCreator::lambda([actor_id = create_reference()](Unit) mutable { actor_id.reset(); }));
++      G()->close_all(destroy_flag_, PromiseCreator::lambda([actor_id = create_reference()](Result<> result) mutable {
++        if (result.is_error()) {
++          LOG(ERROR) << "Database closed with an unsaved write, code " << result.error().code();
++        }
++        actor_id.reset();
++      }));
+ 
+       // NetQueryDispatcher will be closed automatically
+       close_flag_ = 4;
+diff --git a/td/telegram/TdDb.cpp b/td/telegram/TdDb.cpp
+index 323606e84..092cd1733 100644
+--- a/td/telegram/TdDb.cpp
++++ b/td/telegram/TdDb.cpp
+@@ -298,7 +298,7 @@ void TdDb::do_close(bool destroy_flag, Promise<Unit> on_finished) {
+   }
+   MultiPromiseActorSafe mpas{"TdDbCloseMultiPromiseActor"};
+   mpas.add_promise(PromiseCreator::lambda(
+-      [promise = std::move(on_finished), sql_connection = std::move(sql_connection_), destroy_flag](Unit) mutable {
++      [promise = std::move(on_finished), sql_connection = std::move(sql_connection_), destroy_flag](Result<> result) mutable {
+         if (sql_connection) {
+           if (destroy_flag) {
+             sql_connection->close_and_destroy();
+@@ -307,7 +307,7 @@ void TdDb::do_close(bool destroy_flag, Promise<Unit> on_finished) {
+           }
+           sql_connection.reset();
+         }
+-        promise.set_value(Unit());
++        promise.set_result(std::move(result));
+       }));
+   auto lock = mpas.get_promise();
+ 
+diff --git a/td/telegram/UserManager.cpp b/td/telegram/UserManager.cpp
+index 6a6cc29f7..af8a3e397 100644
+--- a/td/telegram/UserManager.cpp
++++ b/td/telegram/UserManager.cpp
+@@ -5009,6 +5009,8 @@ void UserManager::on_save_user_to_database(UserId user_id, bool success) {
+     LOG(ERROR) << "Failed to save " << user_id << " to database";
+     u->is_saved = false;
+     u->is_status_saved = false;
++    // Leave the dirty state and its binlog event for the next update or startup replay.
++    return;
+   } else {
+     LOG(INFO) << "Successfully saved " << user_id << " to database";
+   }
+@@ -5037,19 +5039,26 @@ void UserManager::load_user_from_database_impl(UserId user_id, Promise<Unit> pro
+   auto &load_user_queries = load_user_from_database_queries_[user_id];
+   load_user_queries.push_back(std::move(promise));
+   if (load_user_queries.size() == 1u) {
+-    G()->td_db()->get_sqlite_pmc()->get(get_user_database_key(user_id), PromiseCreator::lambda([user_id](string value) {
++    G()->td_db()->get_sqlite_pmc()->get(get_user_database_key(user_id), PromiseCreator::lambda([user_id](Result<string> value) {
+                                           send_closure(G()->user_manager(), &UserManager::on_load_user_from_database,
+                                                        user_id, std::move(value), false);
+                                         }));
+   }
+ }
+ 
+-void UserManager::on_load_user_from_database(UserId user_id, string value, bool force) {
++void UserManager::on_load_user_from_database(UserId user_id, Result<string> r_value, bool force) {
+   if (G()->close_flag() && !force) {
+     // the user is in Binlog and will be saved after restart
+     return;
+   }
+ 
++  if (r_value.is_error()) {
++    if (!force) {
++      fail_sqlite_key_load(load_user_from_database_queries_, user_id, r_value.move_as_error());
++    }
++    return;
++  }
++  auto value = r_value.move_as_ok();
+   CHECK(user_id.is_valid());
+   if (!loaded_from_database_users_.insert(user_id).second) {
+     return;
+@@ -5221,7 +5230,7 @@ UserManager::User *UserManager::get_user_force_impl(UserId user_id, const char *
+   }
+ 
+   LOG(INFO) << "Trying to load " << user_id << " from database from " << source;
+-  on_load_user_from_database(user_id, G()->td_db()->get_sqlite_sync_pmc()->get(get_user_database_key(user_id)), true);
++  on_load_user_from_database(user_id, G()->td_db()->get_sqlite_sync_pmc()->try_get(get_user_database_key(user_id)), true);
+   return get_user(user_id);
+ }
+ 
+@@ -7935,7 +7944,7 @@ void UserManager::load_contacts(Promise<Unit> &&promise) {
+     if (G()->use_chat_info_database() && next_contacts_sync_date_ > 0 && saved_contact_count_ != -1) {
+       LOG(INFO) << "Load contacts from database";
+       G()->td_db()->get_sqlite_pmc()->get(
+-          "user_contacts", PromiseCreator::lambda([](string value) {
++          "user_contacts", PromiseCreator::lambda([](Result<string> value) {
+             send_closure(G()->user_manager(), &UserManager::on_load_contacts_from_database, std::move(value));
+           }));
+     } else {
+@@ -8073,7 +8082,11 @@ void UserManager::on_get_contacts_failed(Status error) {
+   fail_promises(load_contacts_queries_, std::move(error));
+ }
+ 
+-void UserManager::on_load_contacts_from_database(string value) {
++void UserManager::on_load_contacts_from_database(Result<string> r_value) {
++  if (r_value.is_error()) {
++    return fail_promises(load_contacts_queries_, r_value.move_as_error());
++  }
++  auto value = r_value.move_as_ok();
+   if (G()->close_flag()) {
+     return;
+   }
+@@ -8430,7 +8443,7 @@ void UserManager::load_imported_contacts(Promise<Unit> &&promise) {
+   if (load_imported_contacts_queries_.size() == 1u) {
+     if (G()->use_chat_info_database()) {
+       LOG(INFO) << "Load imported contacts from database";
+-      G()->td_db()->get_sqlite_pmc()->get("user_imported_contacts", PromiseCreator::lambda([](string value) {
++      G()->td_db()->get_sqlite_pmc()->get("user_imported_contacts", PromiseCreator::lambda([](Result<string> value) {
+                                             send_closure_later(G()->user_manager(),
+                                                                &UserManager::on_load_imported_contacts_from_database,
+                                                                std::move(value));
+@@ -8444,7 +8457,11 @@ void UserManager::load_imported_contacts(Promise<Unit> &&promise) {
+   }
+ }
+ 
+-void UserManager::on_load_imported_contacts_from_database(string value) {
++void UserManager::on_load_imported_contacts_from_database(Result<string> r_value) {
++  if (r_value.is_error()) {
++    return fail_promises(load_imported_contacts_queries_, r_value.move_as_error());
++  }
++  auto value = r_value.move_as_ok();
+   if (G()->close_flag()) {
+     return;
+   }
+@@ -8936,8 +8953,13 @@ UserManager::UserFull *UserManager::get_user_full_force(UserId user_id, const ch
+   }
+ 
+   LOG(INFO) << "Trying to load full " << user_id << " from database from " << source;
++  auto stored = G()->td_db()->get_sqlite_sync_pmc()->try_get(get_user_full_database_key(user_id));
++  if (stored.is_error()) {
++    unavailable_user_fulls_.erase(user_id);  // A failed read is not a cached miss.
++    return nullptr;
++  }
+   on_load_user_full_from_database(user_id,
+-                                  G()->td_db()->get_sqlite_sync_pmc()->get(get_user_full_database_key(user_id)));
++                                  stored.move_as_ok());
+   return get_user_full(user_id);
+ }
+ 
+@@ -9686,7 +9708,7 @@ UserManager::SecretChat *UserManager::get_secret_chat_force(SecretChatId secret_
+ 
+   LOG(INFO) << "Trying to load " << secret_chat_id << " from database from " << source;
+   on_load_secret_chat_from_database(
+-      secret_chat_id, G()->td_db()->get_sqlite_sync_pmc()->get(get_secret_chat_database_key(secret_chat_id)), true);
++      secret_chat_id, G()->td_db()->get_sqlite_sync_pmc()->try_get(get_secret_chat_database_key(secret_chat_id)), true);
+   return get_secret_chat(secret_chat_id);
+ }
+ 
+@@ -9784,6 +9806,8 @@ void UserManager::on_save_secret_chat_to_database(SecretChatId secret_chat_id, b
+   if (!success) {
+     LOG(ERROR) << "Failed to save " << secret_chat_id << " to database";
+     c->is_saved = false;
++    // Leave the dirty state and its binlog event for the next update or startup replay.
++    return;
+   } else {
+     LOG(INFO) << "Successfully saved " << secret_chat_id << " to database";
+   }
+@@ -9813,19 +9837,26 @@ void UserManager::load_secret_chat_from_database_impl(SecretChatId secret_chat_i
+   load_secret_chat_queries.push_back(std::move(promise));
+   if (load_secret_chat_queries.size() == 1u) {
+     G()->td_db()->get_sqlite_pmc()->get(
+-        get_secret_chat_database_key(secret_chat_id), PromiseCreator::lambda([secret_chat_id](string value) {
++        get_secret_chat_database_key(secret_chat_id), PromiseCreator::lambda([secret_chat_id](Result<string> value) {
+           send_closure(G()->user_manager(), &UserManager::on_load_secret_chat_from_database, secret_chat_id,
+                        std::move(value), false);
+         }));
+   }
+ }
+ 
+-void UserManager::on_load_secret_chat_from_database(SecretChatId secret_chat_id, string value, bool force) {
++void UserManager::on_load_secret_chat_from_database(SecretChatId secret_chat_id, Result<string> r_value, bool force) {
+   if (G()->close_flag() && !force) {
+     // the secret chat is in Binlog and will be saved after restart
+     return;
+   }
+ 
++  if (r_value.is_error()) {
++    if (!force) {
++      fail_sqlite_key_load(load_secret_chat_from_database_queries_, secret_chat_id, r_value.move_as_error());
++    }
++    return;
++  }
++  auto value = r_value.move_as_ok();
+   CHECK(secret_chat_id.is_valid());
+   if (!loaded_from_database_secret_chats_.insert(secret_chat_id).second) {
+     return;
+diff --git a/td/telegram/UserManager.h b/td/telegram/UserManager.h
+index 97370588c..c6802caaa 100644
+--- a/td/telegram/UserManager.h
++++ b/td/telegram/UserManager.h
+@@ -944,7 +944,7 @@ class UserManager final : public Actor {
+ 
+   void load_user_from_database_impl(UserId user_id, Promise<Unit> promise);
+ 
+-  void on_load_user_from_database(UserId user_id, string value, bool force);
++  void on_load_user_from_database(UserId user_id, Result<string> r_value, bool force);
+ 
+   User *get_user_force(UserId user_id, const char *source);
+ 
+@@ -1145,7 +1145,7 @@ class UserManager final : public Actor {
+ 
+   void save_contacts_to_database();
+ 
+-  void on_load_contacts_from_database(string value);
++  void on_load_contacts_from_database(Result<string> r_value);
+ 
+   void on_get_contacts_finished(size_t expected_contact_count);
+ 
+@@ -1156,7 +1156,7 @@ class UserManager final : public Actor {
+ 
+   void load_imported_contacts(Promise<Unit> &&promise);
+ 
+-  void on_load_imported_contacts_from_database(string value);
++  void on_load_imported_contacts_from_database(Result<string> r_value);
+ 
+   void on_load_imported_contacts_finished();
+ 
+@@ -1218,7 +1218,7 @@ class UserManager final : public Actor {
+ 
+   void load_secret_chat_from_database_impl(SecretChatId secret_chat_id, Promise<Unit> promise);
+ 
+-  void on_load_secret_chat_from_database(SecretChatId secret_chat_id, string value, bool force);
++  void on_load_secret_chat_from_database(SecretChatId secret_chat_id, Result<string> r_value, bool force);
+ 
+   void on_create_new_secret_chat(SecretChatId secret_chat_id, Promise<td_api::object_ptr<td_api::chat>> &&promise);
+ 
+diff --git a/td/telegram/WebPagesManager.cpp b/td/telegram/WebPagesManager.cpp
+index 81447df2d..bd08e6a0f 100644
+--- a/td/telegram/WebPagesManager.cpp
++++ b/td/telegram/WebPagesManager.cpp
+@@ -275,6 +275,7 @@ class WebPagesManager::WebPage {
+   FileSourceId file_source_id_;
+ 
+   mutable uint64 log_event_id_ = 0;
++  mutable uint64 save_generation_ = 0;
+ 
+   template <class StorerT>
+   void store(StorerT &storer) const {
+@@ -867,6 +868,7 @@ void WebPagesManager::update_web_page(unique_ptr<WebPage> web_page, WebPageId we
+ 
+     old_instant_view = std::move(page->instant_view_);
+     web_page->log_event_id_ = page->log_event_id_;
++    web_page->save_generation_ = page->save_generation_;
+   } else {
+     auto it = url_to_file_source_id_.find(web_page->url_);
+     if (it != url_to_file_source_id_.end()) {
+@@ -1310,7 +1312,7 @@ void WebPagesManager::load_web_page_instant_view(WebPageId web_page_id, bool onl
+         LOG(INFO) << "Load " << web_page_id << " instant view from database";
+         G()->td_db()->get_sqlite_pmc()->get(
+             get_web_page_instant_view_database_key(web_page_id),
+-            PromiseCreator::lambda([actor_id = actor_id(this), web_page_id](string value) {
++            PromiseCreator::lambda([actor_id = actor_id(this), web_page_id](Result<string> value) {
+               send_closure(actor_id, &WebPagesManager::on_load_web_page_instant_view_from_database, web_page_id,
+                            std::move(value));
+             }));
+@@ -1335,7 +1337,11 @@ void WebPagesManager::load_web_page_instant_view(WebPageId web_page_id, bool onl
+   }
+ }
+ 
+-void WebPagesManager::on_load_web_page_instant_view_from_database(WebPageId web_page_id, string value) {
++void WebPagesManager::on_load_web_page_instant_view_from_database(WebPageId web_page_id, Result<string> r_value) {
++  if (r_value.is_error()) {
++    return fail_sqlite_key_load(load_local_web_page_instant_view_queries_, web_page_id, r_value.move_as_error());
++  }
++  auto value = r_value.move_as_ok();
+   if (G()->close_flag()) {
+     return;
+   }
+@@ -1486,9 +1492,12 @@ void WebPagesManager::load_web_page_by_url(string url, bool only_local, Promise<
+   auto key = get_web_page_url_database_key(url);
+   G()->td_db()->get_sqlite_pmc()->get(
+       key, PromiseCreator::lambda([actor_id = actor_id(this), url = std::move(url), only_local,
+-                                   promise = std::move(promise)](string value) mutable {
++                                   promise = std::move(promise)](Result<string> value) mutable {
++        if (value.is_error()) {
++          return promise.set_error(value.move_as_error());
++        }
+         send_closure(actor_id, &WebPagesManager::on_load_web_page_id_by_url_from_database, std::move(url), only_local,
+-                     std::move(value), std::move(promise));
++                     value.move_as_ok(), std::move(promise));
+       }));
+ }
+ 
+@@ -2590,11 +2599,13 @@ void WebPagesManager::save_web_page(const WebPage *web_page, WebPageId web_page_
+     }
+   }
+ 
++  const auto generation = ++last_save_generation_;
++  web_page->save_generation_ = generation;
+   LOG(INFO) << "Save " << web_page_id << " to database";
+   G()->td_db()->get_sqlite_pmc()->set(
+       get_web_page_database_key(web_page_id), log_event_store(*web_page).as_slice().str(),
+-      PromiseCreator::lambda([actor_id = actor_id(this), web_page_id](Result<> result) {
+-        send_closure(actor_id, &WebPagesManager::on_save_web_page_to_database, web_page_id, result.is_ok());
++      PromiseCreator::lambda([actor_id = actor_id(this), web_page_id, generation](Result<> result) {
++        send_closure(actor_id, &WebPagesManager::on_save_web_page_to_database, web_page_id, generation, result.is_ok());
+       }));
+ }
+ 
+@@ -2629,7 +2640,7 @@ string WebPagesManager::get_web_page_database_key(WebPageId web_page_id) {
+   return PSTRING() << "wp" << web_page_id.get();
+ }
+ 
+-void WebPagesManager::on_save_web_page_to_database(WebPageId web_page_id, bool success) {
++void WebPagesManager::on_save_web_page_to_database(WebPageId web_page_id, uint64 generation, bool success) {
+   if (G()->close_flag()) {
+     return;
+   }
+@@ -2639,9 +2650,13 @@ void WebPagesManager::on_save_web_page_to_database(WebPageId web_page_id, bool s
+     return;
+   }
+ 
++  if (web_page->save_generation_ != generation) {
++    return;  // A later write or a replacement page owns the current binlog entry.
++  }
++
+   if (!success) {
+     LOG(ERROR) << "Failed to save " << web_page_id << " to database";
+-    save_web_page(web_page, web_page_id, web_page->log_event_id_ != 0);
++    // The binlog retains this page. An immediate save here spins while storage is unavailable.
+   } else {
+     LOG(INFO) << "Successfully saved " << web_page_id << " to database";
+     if (web_page->log_event_id_ != 0) {
+@@ -2663,17 +2678,22 @@ void WebPagesManager::load_web_page_from_database(WebPageId web_page_id, Promise
+   load_web_page_queries.push_back(std::move(promise));
+   if (load_web_page_queries.size() == 1u) {
+     G()->td_db()->get_sqlite_pmc()->get(get_web_page_database_key(web_page_id),
+-                                        PromiseCreator::lambda([actor_id = actor_id(this), web_page_id](string value) {
++                                        PromiseCreator::lambda([actor_id = actor_id(this), web_page_id](Result<string> value) {
+                                           send_closure(actor_id, &WebPagesManager::on_load_web_page_from_database,
+                                                        web_page_id, std::move(value));
+                                         }));
+   }
+ }
+ 
+-void WebPagesManager::on_load_web_page_from_database(WebPageId web_page_id, string value) {
++void WebPagesManager::on_load_web_page_from_database(WebPageId web_page_id, Result<string> r_value) {
+   if (G()->close_flag()) {
+     return;
+   }
++  if (r_value.is_error()) {
++    fail_sqlite_key_load(load_web_page_from_database_queries_, web_page_id, r_value.move_as_error());
++    return;
++  }
++  auto value = r_value.move_as_ok();
+   CHECK(web_page_id.is_valid());
+   if (!loaded_from_database_web_pages_.insert(web_page_id).second) {
+     return;
+@@ -2705,9 +2725,11 @@ void WebPagesManager::on_load_web_page_from_database(WebPageId web_page_id, stri
+         if (web_page != nullptr && can_web_page_be_album(web_page) && !web_page->instant_view_.is_empty_ &&
+             !web_page->instant_view_.is_loaded_) {
+           LOG(INFO) << "Forcibly load instant view of " << web_page_id;
+-          on_load_web_page_instant_view_from_database(
+-              web_page_id,
+-              G()->td_db()->get_sqlite_sync_pmc()->get(get_web_page_instant_view_database_key(web_page_id)));
++          auto stored_view =
++              G()->td_db()->get_sqlite_sync_pmc()->try_get(get_web_page_instant_view_database_key(web_page_id));
++          if (stored_view.is_ok()) {
++            on_load_web_page_instant_view_from_database(web_page_id, std::move(stored_view));
++          }
+         }
+       }
+     }
+@@ -2735,8 +2757,10 @@ const WebPagesManager::WebPage *WebPagesManager::get_web_page_force(WebPageId we
+   }
+ 
+   LOG(INFO) << "Trying to load " << web_page_id << " from database";
+-  on_load_web_page_from_database(web_page_id,
+-                                 G()->td_db()->get_sqlite_sync_pmc()->get(get_web_page_database_key(web_page_id)));
++  auto stored_page = G()->td_db()->get_sqlite_sync_pmc()->try_get(get_web_page_database_key(web_page_id));
++  if (stored_page.is_ok()) {
++    on_load_web_page_from_database(web_page_id, std::move(stored_page));
++  }
+   return get_web_page(web_page_id);
+ }
+ 
+diff --git a/td/telegram/WebPagesManager.h b/td/telegram/WebPagesManager.h
+index e7f31de2b..94fb57d2f 100644
+--- a/td/telegram/WebPagesManager.h
++++ b/td/telegram/WebPagesManager.h
+@@ -173,11 +173,11 @@ class WebPagesManager final : public Actor {
+ 
+   static string get_web_page_database_key(WebPageId web_page_id);
+ 
+-  void on_save_web_page_to_database(WebPageId web_page_id, bool success);
++  void on_save_web_page_to_database(WebPageId web_page_id, uint64 generation, bool success);
+ 
+   void load_web_page_from_database(WebPageId web_page_id, Promise<Unit> promise);
+ 
+-  void on_load_web_page_from_database(WebPageId web_page_id, string value);
++  void on_load_web_page_from_database(WebPageId web_page_id, Result<string> r_value);
+ 
+   const WebPage *get_web_page_force(WebPageId web_page_id);
+ 
+@@ -188,7 +188,7 @@ class WebPagesManager final : public Actor {
+   void update_web_page_instant_view_load_requests(WebPageId web_page_id, WebPageId new_web_page_id,
+                                                   vector<Promise<WebPageId>> &&promises) const;
+ 
+-  void on_load_web_page_instant_view_from_database(WebPageId web_page_id, string value);
++  void on_load_web_page_instant_view_from_database(WebPageId web_page_id, Result<string> r_value);
+ 
+   void on_load_web_page_instant_view(WebPageId web_page_id, WebPageId new_web_page_id);
+ 
+@@ -222,6 +222,7 @@ class WebPagesManager final : public Actor {
+ 
+   Td *td_;
+   ActorShared<> parent_;
++  uint64 last_save_generation_ = 0;
+   WaitFreeHashMap<WebPageId, unique_ptr<WebPage>, WebPageIdHash> web_pages_;
+ 
+   FlatHashMap<WebPageId, string, WebPageIdHash> pending_web_page_urls_;
+diff --git a/tddb/td/db/SqliteDb.cpp b/tddb/td/db/SqliteDb.cpp
+index 34e25a30d..9b4175993 100644
+--- a/tddb/td/db/SqliteDb.cpp
++++ b/tddb/td/db/SqliteDb.cpp
+@@ -126,11 +126,12 @@ Status SqliteDb::exec(CSlice cmd) {
+   }
+   auto rc = tdsqlite3_exec(raw_->db(), cmd.c_str(), nullptr, nullptr, &msg);
+   if (rc != SQLITE_OK) {
+-    CHECK(msg != nullptr);
++    SCOPE_EXIT { tdsqlite3_free(msg); };
++    const char *reason = msg == nullptr ? tdsqlite3_errstr(rc) : msg;
+     if (enable_logging_) {
+-      VLOG(sqlite) << "Finish exec with error " << msg;
++      VLOG(sqlite) << "Finish exec with error " << reason;
+     }
+-    return Status::Error(PSLICE() << tag("query", cmd) << " to database \"" << raw_->path() << "\" failed: " << msg);
++    return Status::Error(PSLICE() << tag("query", cmd) << " to database \"" << raw_->path() << "\" failed: " << reason);
+   }
+   CHECK(msg == nullptr);
+   if (enable_logging_) {
+@@ -181,28 +182,68 @@ Status SqliteDb::set_user_version(int32 version) {
+   return exec(PSLICE() << "PRAGMA user_version = " << version);
+ }
+ 
+-Status SqliteDb::begin_read_transaction() {
+-  if (raw_->on_begin()) {
+-    return exec("BEGIN");
++Status SqliteDb::begin_transaction(CSlice cmd) {
++  if (raw_->transaction_depth() == 0) {
++    TRY_STATUS(exec(cmd));
+   }
++  raw_->on_begin();
+   return Status::OK();
+ }
+ 
++Status SqliteDb::begin_read_transaction() {
++  return begin_transaction("BEGIN");
++}
++
+ Status SqliteDb::begin_write_transaction() {
+-  if (raw_->on_begin()) {
+-    return exec("BEGIN IMMEDIATE");
+-  }
+-  return Status::OK();
++  return begin_transaction("BEGIN IMMEDIATE");
+ }
+ 
+ Status SqliteDb::commit_transaction() {
+-  TRY_RESULT(need_commit, raw_->on_commit());
+-  if (need_commit) {
+-    return exec("COMMIT");
++  if (raw_->transaction_depth() == 0) {
++    return Status::Error("No matching begin for commit");
++  }
++  if (raw_->transaction_depth() == 1) {
++    auto status = exec("COMMIT");
++    if (status.is_error()) {
++      if (tdsqlite3_get_autocommit(raw_->db())) {
++        raw_->on_commit();  // SQLite already rolled back the outer transaction.
++      }
++      return status;
++    }
+   }
++  raw_->on_commit();
+   return Status::OK();
+ }
+ 
++Status SqliteDb::run_write_transaction(const std::function<Status()> &write) {
++  // An actor batch must not acknowledge writes before their own COMMIT, or roll
++  // back a transaction belonging to another synchronous user of this connection.
++  if (raw_->transaction_depth() != 0 || !tdsqlite3_get_autocommit(raw_->db())) {
++    return Status::Error(SQLITE_BUSY, "Another SQLite transaction is active");
++  }
++  auto status = exec("BEGIN IMMEDIATE");
++  if (status.is_error()) {
++    return Status::Error(tdsqlite3_errcode(raw_->db()), "SQLite KV write transaction failed");
++  }
++  status = write();  // Checked statements capture their result code before resetting.
++  if (status.is_ok()) {
++    status = exec("COMMIT");
++    if (status.is_ok()) {
++      return status;
++    }
++    status = Status::Error(tdsqlite3_errcode(raw_->db()), "SQLite KV write transaction failed");
++  }
++  // FULL and IOERR may roll back automatically. A failed COMMIT can leave a
++  // live transaction, for example when another reader prevents COMMIT.
++  if (!tdsqlite3_get_autocommit(raw_->db())) {
++    auto rollback = exec("ROLLBACK");
++    if (rollback.is_error()) {
++      return Status::Error(tdsqlite3_errcode(raw_->db()), "SQLite KV rollback failed");
++    }
++  }
++  return status;
++}
++
+ Status SqliteDb::check_encryption() {
+   auto status = exec("SELECT count(*) FROM sqlite_master");
+   if (status.is_ok()) {
+diff --git a/tddb/td/db/SqliteDb.h b/tddb/td/db/SqliteDb.h
+index d6e510985..6b19878c5 100644
+--- a/tddb/td/db/SqliteDb.h
++++ b/tddb/td/db/SqliteDb.h
+@@ -16,6 +16,7 @@
+ #include "td/utils/Slice.h"
+ #include "td/utils/Status.h"
+ 
++#include <functional>
+ #include <memory>
+ 
+ struct tdsqlite3;
+@@ -51,6 +52,8 @@ class SqliteDb {
+   Status begin_read_transaction() TD_WARN_UNUSED_RESULT;
+   Status begin_write_transaction() TD_WARN_UNUSED_RESULT;
+   Status commit_transaction() TD_WARN_UNUSED_RESULT;
++  // Actor batches may acknowledge a write only after their own top-level COMMIT.
++  Status run_write_transaction(const std::function<Status()> &write) TD_WARN_UNUSED_RESULT;
+ 
+   Result<int32> user_version();
+   Status set_user_version(int32 version) TD_WARN_UNUSED_RESULT;
+@@ -87,6 +90,7 @@ class SqliteDb {
+   Status init(CSlice path, bool allow_creation) TD_WARN_UNUSED_RESULT;
+ 
+   Status check_encryption();
++  Status begin_transaction(CSlice cmd);
+   static Result<SqliteDb> do_open_with_key(CSlice path, bool allow_creation, const DbKey &db_key, int32 cipher_version);
+   void set_cipher_version(int32 cipher_version);
+ };
+diff --git a/tddb/td/db/SqliteKeyValue.cpp b/tddb/td/db/SqliteKeyValue.cpp
+index f93c2ef2a..fff064e5a 100644
+--- a/tddb/td/db/SqliteKeyValue.cpp
++++ b/tddb/td/db/SqliteKeyValue.cpp
+@@ -51,13 +51,17 @@ Status SqliteKeyValue::drop() {
+ }
+ 
+ void SqliteKeyValue::set(Slice key, Slice value) {
+-  set_stmt_.bind_blob(1, key).ensure();
+-  set_stmt_.bind_blob(2, value).ensure();
+-  auto status = set_stmt_.step();
++  auto status = try_set(key, value);
+   if (status.is_error()) {
+     LOG(FATAL) << "Failed to set \"" << base64_encode(key) << "\": " << status;
+   }
+-  set_stmt_.reset();
++}
++
++Status SqliteKeyValue::try_set(Slice key, Slice value) {
++  auto guard = set_stmt_.guard();
++  TRY_STATUS(set_stmt_.bind_blob(1, key, false));
++  TRY_STATUS(set_stmt_.bind_blob(2, value, false));
++  return set_stmt_.step(false);
+ }
+ 
+ void SqliteKeyValue::set_all(const FlatHashMap<string, string> &key_values) {
+@@ -82,10 +86,26 @@ string SqliteKeyValue::get(Slice key) {
+   return data;
+ }
+ 
++Result<string> SqliteKeyValue::try_get(Slice key) {
++  auto guard = get_stmt_.guard();
++  TRY_STATUS(get_stmt_.bind_blob(1, key, false));
++  TRY_STATUS(get_stmt_.step(false));
++  if (!get_stmt_.has_row()) {
++    return string();
++  }
++  auto value = get_stmt_.view_blob(0).str();
++  TRY_STATUS(get_stmt_.step(false));
++  return value;
++}
++
+ void SqliteKeyValue::erase(Slice key) {
+-  erase_stmt_.bind_blob(1, key).ensure();
+-  erase_stmt_.step().ensure();
+-  erase_stmt_.reset();
++  try_erase(key).ensure();
++}
++
++Status SqliteKeyValue::try_erase(Slice key) {
++  auto guard = erase_stmt_.guard();
++  TRY_STATUS(erase_stmt_.bind_blob(1, key, false));
++  return erase_stmt_.step(false);
+ }
+ 
+ void SqliteKeyValue::erase_batch(vector<string> keys) {
+@@ -95,21 +115,18 @@ void SqliteKeyValue::erase_batch(vector<string> keys) {
+ }
+ 
+ void SqliteKeyValue::erase_by_prefix(Slice prefix) {
++  try_erase_by_prefix(prefix).ensure();
++}
++
++Status SqliteKeyValue::try_erase_by_prefix(Slice prefix) {
+   auto next = next_prefix(prefix);
+-  if (next.empty()) {
+-    SCOPE_EXIT {
+-      erase_by_prefix_rare_stmt_.reset();
+-    };
+-    erase_by_prefix_rare_stmt_.bind_blob(1, prefix).ensure();
+-    erase_by_prefix_rare_stmt_.step().ensure();
+-  } else {
+-    SCOPE_EXIT {
+-      erase_by_prefix_stmt_.reset();
+-    };
+-    erase_by_prefix_stmt_.bind_blob(1, prefix).ensure();
+-    erase_by_prefix_stmt_.bind_blob(2, next).ensure();
+-    erase_by_prefix_stmt_.step().ensure();
++  auto &stmt = next.empty() ? erase_by_prefix_rare_stmt_ : erase_by_prefix_stmt_;
++  auto guard = stmt.guard();
++  TRY_STATUS(stmt.bind_blob(1, prefix, false));
++  if (!next.empty()) {
++    TRY_STATUS(stmt.bind_blob(2, next, false));
+   }
++  return stmt.step(false);
+ }
+ 
+ string SqliteKeyValue::next_prefix(Slice prefix) {
+diff --git a/tddb/td/db/SqliteKeyValue.h b/tddb/td/db/SqliteKeyValue.h
+index 4e1b9b58a..2eab8962c 100644
+--- a/tddb/td/db/SqliteKeyValue.h
++++ b/tddb/td/db/SqliteKeyValue.h
+@@ -41,6 +41,14 @@ class SqliteKeyValue {
+ 
+   void set(Slice key, Slice value);
+ 
++  Status try_set(Slice key, Slice value) TD_WARN_UNUSED_RESULT;
++  Result<string> try_get(Slice key) TD_WARN_UNUSED_RESULT;
++  Status try_erase(Slice key) TD_WARN_UNUSED_RESULT;
++  Status try_erase_by_prefix(Slice prefix) TD_WARN_UNUSED_RESULT;
++  Status run_write_transaction(const std::function<Status()> &write) {
++    return db_.run_write_transaction(write);
++  }
++
+   void set_all(const FlatHashMap<string, string> &key_values);
+ 
+   string get(Slice key);
+diff --git a/tddb/td/db/SqliteKeyValueAsync.cpp b/tddb/td/db/SqliteKeyValueAsync.cpp
+index 00180de00..3f51b633c 100644
+--- a/tddb/td/db/SqliteKeyValueAsync.cpp
++++ b/tddb/td/db/SqliteKeyValueAsync.cpp
+@@ -8,6 +8,8 @@
+ 
+ #include "td/db/SqliteKeyValue.h"
+ 
++#include "sqlite/sqlite3.h"
++
+ #include "td/actor/actor.h"
+ 
+ #include "td/utils/common.h"
+@@ -58,13 +60,21 @@ class SqliteKeyValueAsync final : public SqliteKeyValueAsyncInterface {
+         buffer_promises_.push_back(std::move(promise));
+       }
+       cnt_++;
+-      do_flush(false /*force*/);
++      do_flush(false /*force*/).ignore();
+     }
+ 
+     void set_all(FlatHashMap<string, string> key_values, Promise<Unit> promise) {
+-      do_flush(true /*force*/);
+-      kv_->set_all(key_values);
+-      promise.set_value(Unit());
++      auto status = do_flush(true);
++      if (status.is_ok()) {
++        status = kv_->run_write_transaction([&]() -> Status {
++          for (auto &it : key_values) {
++            TRY_STATUS(kv_->try_set(it.first, it.second));
++          }
++          return Status::OK();
++        });
++        remember_error(status);
++      }
++      promise.set_result(std::move(status));
+     }
+ 
+     void erase(string key, Promise<Unit> promise) {
+@@ -79,13 +89,16 @@ class SqliteKeyValueAsync final : public SqliteKeyValueAsyncInterface {
+         buffer_promises_.push_back(std::move(promise));
+       }
+       cnt_++;
+-      do_flush(false /*force*/);
++      do_flush(false /*force*/).ignore();
+     }
+ 
+     void erase_by_prefix(string key_prefix, Promise<Unit> promise) {
+-      do_flush(true /*force*/);
+-      kv_->erase_by_prefix(key_prefix);
+-      promise.set_value(Unit());
++      auto status = do_flush(true);
++      if (status.is_ok()) {
++        status = kv_->run_write_transaction([&] { return kv_->try_erase_by_prefix(key_prefix); });
++        remember_error(status);
++      }
++      promise.set_result(std::move(status));
+     }
+ 
+     void get(const string &key, Promise<string> promise) {
+@@ -93,15 +106,15 @@ class SqliteKeyValueAsync final : public SqliteKeyValueAsyncInterface {
+       if (it != buffer_.end()) {
+         return promise.set_value(it->second ? it->second.value() : "");
+       }
+-      promise.set_value(kv_->get(key));
++      promise.set_result(kv_->try_get(key));
+     }
+ 
+     void close(Promise<Unit> promise) {
+-      do_flush(true /*force*/);
++      do_flush(true).ignore();  // first_error_ also covers writes with no promise
+       kv_safe_.reset();
+       kv_ = nullptr;
+       stop();
+-      promise.set_value(Unit());
++      promise.set_result(std::move(first_error_));
+     }
+ 
+    private:
+@@ -115,9 +128,20 @@ class SqliteKeyValueAsync final : public SqliteKeyValueAsyncInterface {
+     size_t cnt_ = 0;
+ 
+     double wakeup_at_ = 0;
+-    void do_flush(bool force) {
++    bool retry_pending_ = false;
++    Status first_error_;
++
++    void remember_error(const Status &status) {
++      if (status.is_error() && first_error_.is_ok()) {
++        first_error_ = status.clone();
++        // A write with no waiting caller must still be visible at close. Don't log keys or paths.
++        LOG(ERROR) << "SQLite KV write transaction failed, code " << status.code();
++      }
++    }
++
++    Status do_flush(bool force) {
+       if (buffer_.empty()) {
+-        return;
++        return Status::OK();
+       }
+ 
+       if (!force) {
+@@ -127,28 +151,40 @@ class SqliteKeyValueAsync final : public SqliteKeyValueAsyncInterface {
+         }
+         if (now < wakeup_at_ && cnt_ < MAX_PENDING_QUERY_COUNT) {
+           set_timeout_at(wakeup_at_);
+-          return;
++          return Status::OK();
+         }
+       }
+ 
+-      wakeup_at_ = 0;
+-      cnt_ = 0;
+-
+-      kv_->begin_write_transaction().ensure();
+-      for (auto &it : buffer_) {
+-        if (it.second) {
+-          kv_->set(it.first, it.second.value());
+-        } else {
+-          kv_->erase(it.first);
++      auto status = kv_->run_write_transaction([&]() -> Status {
++        for (auto &it : buffer_) {
++          TRY_STATUS(it.second ? kv_->try_set(it.first, it.second.value()) : kv_->try_erase(it.first));
+         }
++        return Status::OK();
++      });
++      if (status.is_error() && (status.code() == SQLITE_BUSY || status.code() == SQLITE_LOCKED) &&
++          !force && !retry_pending_ && cnt_ < MAX_PENDING_QUERY_COUNT) {
++        // SQLite already waited for its busy timeout. Defer one more attempt without blocking
++        // the scheduler or retaining more than the ordinary batch limit. A barrier flushes now.
++        retry_pending_ = true;
++        wakeup_at_ = Time::now() + 0.25;
++        set_timeout_at(wakeup_at_);
++        return Status::OK();
+       }
+-      kv_->commit_transaction().ensure();
++      retry_pending_ = false;
++      wakeup_at_ = 0;
++      cnt_ = 0;
+       buffer_.clear();
+-      set_promises(buffer_promises_);
++      if (status.is_error()) {
++        remember_error(status);
++        fail_promises(buffer_promises_, status.clone());
++      } else {
++        set_promises(buffer_promises_);
++      }
++      return status;
+     }
+ 
+     void timeout_expired() final {
+-      do_flush(false /*force*/);
++      do_flush(false /*force*/).ignore();
+     }
+ 
+     void start_up() final {
+diff --git a/tddb/td/db/SqliteKeyValueAsync.h b/tddb/td/db/SqliteKeyValueAsync.h
+index 0a540c261..615617977 100644
+--- a/tddb/td/db/SqliteKeyValueAsync.h
++++ b/tddb/td/db/SqliteKeyValueAsync.h
+@@ -16,6 +16,17 @@
+ 
+ namespace td {
+ 
++// Release the in-flight slot before invoking callbacks; an error handler may retry immediately.
++template <class Map, class Key>
++void fail_sqlite_key_load(Map &queries, const Key &key, Status error) {
++  auto it = queries.find(key);
++  if (it != queries.end()) {
++    auto promises = std::move(it->second);
++    queries.erase(it);
++    fail_promises(promises, std::move(error));
++  }
++}
++
+ class SqliteKeyValueAsyncInterface {
+  public:
+   virtual ~SqliteKeyValueAsyncInterface() = default;
+diff --git a/tddb/td/db/SqliteStatement.cpp b/tddb/td/db/SqliteStatement.cpp
+index ae15954e8..dcce6852e 100644
+--- a/tddb/td/db/SqliteStatement.cpp
++++ b/tddb/td/db/SqliteStatement.cpp
+@@ -72,9 +72,12 @@ Result<string> SqliteStatement::explain() {
+   return sb.as_cslice().str();
+ }
+ Status SqliteStatement::bind_blob(int id, Slice blob) {
++  return bind_blob(id, blob, true);
++}
++Status SqliteStatement::bind_blob(int id, Slice blob, bool allow_corruption_cleanup) {
+   auto rc = tdsqlite3_bind_blob(stmt_.get(), id, blob.data(), static_cast<int>(blob.size()), nullptr);
+   if (rc != SQLITE_OK) {
+-    return last_error();
++    return allow_corruption_cleanup ? last_error() : Status::Error(rc, Slice(tdsqlite3_errstr(rc)));
+   }
+   return Status::OK();
+ }
+@@ -175,6 +178,10 @@ void SqliteStatement::reset() {
+ }
+ 
+ Status SqliteStatement::step() {
++  return step(true);
++}
++
++Status SqliteStatement::step(bool allow_corruption_cleanup) {
+   if (state_ == State::Finish) {
+     return Status::Error("One has to reset statement");
+   }
+@@ -191,7 +198,7 @@ Status SqliteStatement::step() {
+   if (rc == SQLITE_DONE) {
+     return Status::OK();
+   }
+-  return last_error();
++  return allow_corruption_cleanup ? last_error() : Status::Error(rc, Slice(tdsqlite3_errstr(rc)));
+ }
+ 
+ void SqliteStatement::StmtDeleter::operator()(tdsqlite3_stmt *stmt) {
+diff --git a/tddb/td/db/SqliteStatement.h b/tddb/td/db/SqliteStatement.h
+index 75d2b5ad2..f09e24fb5 100644
+--- a/tddb/td/db/SqliteStatement.h
++++ b/tddb/td/db/SqliteStatement.h
+@@ -33,11 +33,13 @@ class SqliteStatement {
+   ~SqliteStatement();
+ 
+   Status bind_blob(int id, Slice blob) TD_WARN_UNUSED_RESULT;
++  Status bind_blob(int id, Slice blob, bool allow_corruption_cleanup) TD_WARN_UNUSED_RESULT;
+   Status bind_string(int id, Slice str) TD_WARN_UNUSED_RESULT;
+   Status bind_int32(int id, int32 value) TD_WARN_UNUSED_RESULT;
+   Status bind_int64(int id, int64 value) TD_WARN_UNUSED_RESULT;
+   Status bind_null(int id) TD_WARN_UNUSED_RESULT;
+   Status step() TD_WARN_UNUSED_RESULT;
++  Status step(bool allow_corruption_cleanup) TD_WARN_UNUSED_RESULT;
+   Slice view_string(int id) TD_WARN_UNUSED_RESULT;
+   Slice view_blob(int id) TD_WARN_UNUSED_RESULT;
+   int32 view_int32(int id) TD_WARN_UNUSED_RESULT;
+diff --git a/tddb/td/db/detail/RawSqliteDb.h b/tddb/td/db/detail/RawSqliteDb.h
+index d4597fe5d..498a9fcfd 100644
+--- a/tddb/td/db/detail/RawSqliteDb.h
++++ b/tddb/td/db/detail/RawSqliteDb.h
+@@ -48,16 +48,14 @@ class RawSqliteDb {
+ 
+   static bool was_any_database_destroyed();
+ 
+-  bool on_begin() {
+-    begin_cnt_++;
+-    return begin_cnt_ == 1;
++  size_t transaction_depth() const {
++    return begin_cnt_;
+   }
+-  Result<bool> on_commit() {
+-    if (begin_cnt_ == 0) {
+-      return Status::Error("No matching begin for commit");
+-    }
+-    begin_cnt_--;
+-    return begin_cnt_ == 0;
++  void on_begin() {
++    ++begin_cnt_;
++  }
++  void on_commit() {
++    --begin_cnt_;
+   }
+ 
+   void set_cipher_version(int32 cipher_version) {

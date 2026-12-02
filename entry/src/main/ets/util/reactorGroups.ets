@@ -13,6 +13,7 @@ export interface ReactorRow {
   userId: number;       // 用户发的回应；频道/群身份发的为 0
   chatId: number;       // 以频道/群身份回应时的会话 id；用户为 0
   name: string;
+  date?: number;        // TDLib addedReaction.date，Unix 秒；本地预览尚无时间
 }
 
 export interface ReactorGroup {

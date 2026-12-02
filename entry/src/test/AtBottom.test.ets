@@ -39,7 +39,10 @@ export default function atBottomTest() {
 
     it('还有更新的历史没拉时，窗口边缘不算会话末尾', 0, () => {
       // loadAround 取出来的窗口末尾不是真正的最新消息，「↓」得留着。
-      expect(atBottomVerdict(at(true, 41, 42, 42, true))).assertEqual(AT_BOTTOM_NO);
+      const input = at(true, 41, 42, 42, true);
+      expect(atBottomVerdict(input)).assertEqual(AT_BOTTOM_NO);
+      input.imeTailPinned = true;
+      expect(atBottomVerdict(input)).assertEqual(AT_BOTTOM_NO);
     });
 
     it('行号新鲜且指向中间 → 否决 isAtEnd', 0, () => {
@@ -74,6 +77,28 @@ export default function atBottomTest() {
       // groupsLen=0 时 groupsLen-1 = -1，endIdx>=-1 恒真；
       // 但此时 indexGroupsLen 若也是 0 就算新鲜，仍应放行。
       expect(atBottomVerdict(at(true, 0, 0, 0, false))).assertEqual(AT_BOTTOM_YES);
+    });
+
+    it('末行实测落在一个两行文本气泡容差内时，即使 isAtEnd 为假也默认算在底部', 0, () => {
+      const input: AtBottomInput = at(false, 41, 42, 42, false);
+      input.measuredNearBottom = true;
+      expect(atBottomVerdict(input)).assertEqual(AT_BOTTOM_YES);
+    });
+
+    it('容差判定仍受 hasMoreNewer 与新鲜中段行号约束', 0, () => {
+      const withNewer: AtBottomInput = at(false, 41, 42, 42, true);
+      withNewer.measuredNearBottom = true;
+      expect(atBottomVerdict(withNewer)).assertEqual(AT_BOTTOM_NO);
+
+      const midList: AtBottomInput = at(false, 11, 42, 42, false);
+      midList.measuredNearBottom = true;
+      expect(atBottomVerdict(midList)).assertEqual(AT_BOTTOM_NO);
+    });
+
+    it('实测末行远超容差时否决陈旧的 scrollerAtEnd 误报', 0, () => {
+      const tallBubble: AtBottomInput = at(true, 41, 42, 42, false);
+      tallBubble.measuredNearBottom = false;
+      expect(atBottomVerdict(tallBubble)).assertEqual(AT_BOTTOM_NO);
     });
   });
 }

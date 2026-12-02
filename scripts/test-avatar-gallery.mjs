@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import vm from 'node:vm';
 import assert from 'node:assert/strict';
 const ts=(await import(process.env.TYPESCRIPT_MODULE||'typescript')).default;
-const ctx=vm.createContext({Map,Set,Math,Number,String,DataOperationType:{ADD:'add'}});
+const ctx=vm.createContext({FlexAlign:{Center:1},HorizontalAlign:{Center:1},Map,Set,Math,Number,String,DataOperationType:{ADD:'add'}});
 function run(code){vm.runInContext(ts.transpileModule(code.replace(/^import[^\n]*\n/gm,'').replace(/\bexport /g,'').replace(/@Observed\s*/g,''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);}
 run(fs.readFileSync('entry/src/main/ets/pages/common/AvatarGallerySession.ets','utf8')+'\nglobalThis.Session=AvatarGallerySession;globalThis.Photo=AvatarPhoto;');
 const tick=()=>new Promise(r=>setImmediate(r));

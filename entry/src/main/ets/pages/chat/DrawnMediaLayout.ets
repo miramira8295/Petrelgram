@@ -103,7 +103,7 @@ export class DrawnMediaLayouts implements DrawnRowLayoutEngine {
     const playing = !this.single && drawnLiveSurface(group, data);
     const key = `${d}:${this.units.fp2px(11)}:${this.units.fp2px(style.fontSize)}:${data.contentWidth}:${data.splitLayout === true}:${data.isGroup}:${data.isChannel}:${data.themeBubbleOut}:` +
       `${data.chatId}:${data.selectionActive}:${playing ? data.playSlotKey : ''}:${playing && data.autoplayMuted}:` +
-      `${playing ? data.playSlotStartMs : 0}:${style.radius}:${style.fontSize}:${style.environment}:${style.textEnvironment}:${style.role}`;
+      `${playing ? data.playSlotStartMs : 0}:${style.radius}:${style.fontSize}:${style.environment}:${style.textEnvironment}:${style.role}:${style.senderBadge ?? ''}`;
     if (this.cached !== null && this.cachedUi === ui && this.cachedGroup === group && this.cachedSelection === data.selectedMemberIds &&
       this.cachedTranslation === (style.translationStatus ?? null) && this.cachedReplace === (style.replaceTranslation === true) && this.cachedKey === key && this.cachedViews === style.views && this.cachedMathRevision === style.mathRevision && this.cachedExpanded === style.expandedBlocks && (this.cachedSpoilers === true) === (style.spoilersRevealed === true)) { return this.cached; }
     const avatarSpace = data.isGroup && !m.isOutgoing ? BUBBLE_AVATAR_GUTTER_VP : 0;
@@ -132,7 +132,7 @@ export class DrawnMediaLayouts implements DrawnRowLayoutEngine {
       this.quoteFill = accentSoft(); this.paletteEnvironment = style.environment;
     }
     const header = shownName ? this.headers.prepare(ui, m.senderName, style.role, (maxWidth - 16) * d,
-      senderColor, this.tagText, this.tagFill, style.textEnvironment, style.environment) : null;
+      senderColor, this.tagText, this.tagFill, style.textEnvironment, style.environment, style.senderBadge ?? '') : null;
     const quote = m.replyToMessageId !== 0 ? this.quotes.prepare(ui, m.replySenderName, m.replyText, (maxWidth - 16) * d,
       COLOR_PRIMARY, this.quoteText, this.quoteFill, style.textEnvironment, style.environment, m.replyThumbPath !== '' || m.replyDiceLayers.length > 0) : null;
     const caption = source !== null ? this.captions.prepare(ui, { source, mathRevision: style.mathRevision, maxWidthVp: maxWidth - 16, minWidthVp: 0,

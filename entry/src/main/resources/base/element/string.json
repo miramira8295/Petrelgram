@@ -13818,7 +13818,71 @@
     },
     {
       "name": "compose_markdown_rich",
-      "value": "发送 Markdown 长帖"
+      "value": "MD/富文本"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "富文本"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "预览"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "普通消息"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "长帖"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "粗体"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "斜体"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "下划线"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "删除线"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "剧透"
+    },
+    {
+      "name": "md_format_code",
+      "value": "行内代码"
+    },
+    {
+      "name": "md_format_link",
+      "value": "链接"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "清除格式"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "链接地址"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "应用"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "无法转换当前内容"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "请先选中文字"
     },
     {
       "name": "compose_markdown_empty",
@@ -14073,12 +14137,24 @@
       "value": "添加规则"
     },
     {
+      "name": "mf_edit_rule",
+      "value": "编辑规则"
+    },
+    {
       "name": "mf_add_confirm",
       "value": "添加"
     },
     {
+      "name": "mf_save_confirm",
+      "value": "保存"
+    },
+    {
       "name": "mf_rule_added",
       "value": "已添加拦截规则"
+    },
+    {
+      "name": "mf_rule_updated",
+      "value": "已更新拦截规则"
     },
     {
       "name": "mf_field_user",
@@ -14117,12 +14193,32 @@
       "value": "输入要拦截的关键字或正则"
     },
     {
+      "name": "mf_placeholder_note",
+      "value": "备注（可选）"
+    },
+    {
       "name": "mf_err_empty_pattern",
       "value": "请输入拦截内容"
     },
     {
       "name": "mf_err_invalid_regex",
       "value": "正则表达式格式无效"
+    },
+    {
+      "name": "mf_err_duplicate_rule",
+      "value": "已存在相同的拦截规则"
+    },
+    {
+      "name": "mf_edit_global_hint",
+      "value": "此规则为全局规则，修改后将对所有群组与频道生效"
+    },
+    {
+      "name": "mf_bound_user_id_hint",
+      "value": "已关联用户 ID %s"
+    },
+    {
+      "name": "mf_bound_user_id_unbind_hint",
+      "value": "修改用户名后将按新用户名拦截（不再关联原 ID %s）"
     },
     {
       "name": "mf_per_chat_section",
@@ -14215,6 +14311,198 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "点按展开，选择「%1$s」"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "重新排序"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "全部静音"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "只看未读"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "显示全部"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "暂无未读会话"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "静音“%1$s”中的会话？"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "将长期静音当前的 %1$d 个会话，在其他文件夹也会生效。以后加入的会话保留原通知设置。"
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "这个文件夹会隐藏已静音的会话。"
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "当前没有需要静音的会话"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "未能获取完整的文件夹名单，请重试"
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "已静音 %1$d 个会话"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "已静音 %1$d 个，%2$d 个未完成"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "重试未完成的会话"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "无法应用此格式，请检查选区和链接"
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "源码 %1$d 字符"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "写消息"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "写长帖"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "草稿"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "发送至 · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "引用"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "代码块"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "标题"
+    },
+    {
+      "name": "md_format_list",
+      "value": "列表"
+    },
+    {
+      "name": "md_format_task",
+      "value": "待办"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "重做"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "有序列表"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "分隔线"
+    },
+    {
+      "name": "md_format_table",
+      "value": "表格"
+    },
+    {
+      "name": "md_table_col",
+      "value": "列"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "链接地址无效，请输入完整网址或域名"
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "源码 %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram 语法 · 斜体 __文字__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram 语法 · 保留 %1$d 项富文本样式"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "长帖 · 斜体 *文字* · 支持标题/表格/图片"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "长帖草稿与普通消息分开保存，原消息内容未丢失"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "长帖草稿已暂存，可随时切回继续编辑"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "点击剧透内容可展开预览"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "已展开剧透 · 点击重新隐藏"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "发送时自动下载并附带图片"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "全部标记已读"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "将“%1$s”中的会话全部标记已读？"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "将当前的 %1$d 个未读会话标记为已读，在其他文件夹也会同步生效。"
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "这个文件夹会隐藏已读的会话。"
+    },
+    {
+      "name": "folder_read_already",
+      "value": "当前没有未读会话"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "未能获取完整的文件夹名单，请重试"
+    },
+    {
+      "name": "folder_read_done",
+      "value": "已将 %1$d 个会话标记为已读"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "已标记 %1$d 个，%2$d 个未完成"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "重试未完成的会话"
     }
   ]
 }

@@ -204,7 +204,7 @@ class FakeHost implements AttachActionsHost {
     this.callOrder.push('draftText');
     return this.draftTextValue;
   };
-  sendMarkdown: () => void = (): void => { this.callOrder.push('sendMarkdown'); };
+  openRichEditor: () => void = (): void => { this.callOrder.push('openRichEditor'); };
   clearDraft: () => void = (): void => { this.callOrder.push('clearDraft'); };
   setAtBottom: (value: boolean) => void = (value: boolean): void => {
     this.callOrder.push(`setAtBottom:${value}`);
@@ -295,10 +295,10 @@ export function attachActionsControllerTest(): void {
       controllerOn(host).runAttachAction('checklist');
       expect(host.callOrder).assertDeepEquals(['closeAttachPanel', 'setSheet:checklist:true']);
     });
-    it('routes explicit Markdown sending independently of normal text', 0, (): void => {
+    it('opens the rich editor when tapping the Markdown attachment', 0, (): void => {
       const host: FakeHost = new FakeHost();
       controllerOn(host).runAttachAction('markdown');
-      expect(host.callOrder).assertDeepEquals(['closeAttachPanel', 'sendMarkdown']);
+      expect(host.callOrder).assertDeepEquals(['closeAttachPanel', 'openRichEditor']);
     });
 
     it("runAttachAction('contact')：只经 host.setSheet('contact', true)，不串台", 0, (): void => {

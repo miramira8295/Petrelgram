@@ -1,3 +1,5 @@
+import { RecentValues } from './recentValues';
+
 // 媒体下载进度的旁路通道。
 //
 // 缩略图路径已经旁路化了（见 mediaThumbChannel），但进度当时留在了行 key
@@ -11,7 +13,7 @@
 // 变 13 次，notify 每秒 10 次。这条通道就是要把那 13 次从 key 里摘出去。
 //
 // 与 mediaThumbChannel 同构，进程级全局：同一个文件在任何聊天里都是同一份。
-const percents: Map<number, number> = new Map();
+const percents: RecentValues<number> = new RecentValues<number>();
 const subs: Map<number, Set<(percent: number) => void>> = new Map();
 
 // 进度没变就不通知——否则每次 applyFile 都会把订阅者叫醒一遍。
@@ -43,6 +45,7 @@ export function subscribeProgress(fileId: number, cb: (percent: number) => void)
   if (listeners === undefined) {
     listeners = new Set<(percent: number) => void>();
     subs.set(fileId, listeners);
+    percents.watch(fileId);
   }
   listeners.add(cb);
   return (): void => {
@@ -51,6 +54,7 @@ export function subscribeProgress(fileId: number, cb: (percent: number) => void)
       current.delete(cb);
       if (current.size === 0) {
         subs.delete(fileId);
+        percents.unwatch(fileId);
       }
     }
   };

@@ -249,7 +249,9 @@ export struct ChatTimelineHost {
       this.session.handleTimelineDidScroll(offset, state);
     })
     .onScrollStart((): void => {
-      this.fastScroll = true;
+      if (!this.session.isProgrammaticTailScrollActive()) {
+        this.fastScroll = true;
+      }
       this.session.handleTimelineScrollStart();
     })
     .onScrollStop((): void => {
@@ -358,8 +360,8 @@ export struct ChatTimelineHost {
     }
     .visibility(this.session.initialTimelineMasked || ri.item.initialDeferred === true
       ? Visibility.Hidden : Visibility.Visible)
-    .transition(this.session.initialRowFadeTransition(
-      ri.index, ri.item.initialDeferred === true))
+    .attributeModifier(this.session.timelineRowTransitionModifier(
+      ri.index, ri.item))
     // 【为什么是 onSizeChange 不是 onAreaChange】(2026-09-11 帧 trace)
     // onAreaChange 的「area」含**位置**：滚动中每一行每一帧位置都在变，于是每行
     // 每帧都回调一次。trace 实测 HandleOnAreaChangeEvent 每帧派发 ~48 次 JS 回

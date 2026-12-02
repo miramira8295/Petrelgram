@@ -15,57 +15,9 @@ import { MessageEntry } from '../store/MessageEntry';
 //
 // This channel carries the second class directly to the mounted row wrapper.
 // The latest snapshot is retained so an off-screen cached row receives current
-// data when it materializes later. Keys include chatId because Telegram message
-// ids are only unique inside a chat.
-// 【为什么按会话嵌套而不是一张 `${chatId}:${rowId}` 的扁平表】
-// 发布是热路径：2026-09-10 真机实测，1368 行的会话里这一趟要 7ms（三段中最贵
-// 的一段），平均每行 5µs——对"一次 map 查找 + 十几个字段比较"来说贵得离谱，
-// 大头是**每行拼一个字符串 key** 带来的分配与 GC。数字键的嵌套表把这笔开销
-// 整个去掉。
-//
-// 淘汰改成两层：会话数有上限（只留最近用过的几个），每个会话内的行数各自有
-// 上限。语义和原来的全局 2048 一致——保住"离屏行稍后上屏时能拿到最新快照"。
-interface ChatRows {
-  rows: Map<number, AlbumGroup>;
-  subs: Map<number, Set<(group: AlbumGroup) => void>>;
-}
-
+// data when it materializes later. Its owning page supplies one channel through
+// the stable bubble actions, isolating simultaneous chats, topics and accounts.
 const ROW_PRESENTATION_CACHE_LIMIT: number = 2048;
-const CHAT_CACHE_LIMIT: number = 6;
-const chats: Map<number, ChatRows> = new Map<number, ChatRows>();
-
-function chatRows(chatId: number, create: boolean): ChatRows | undefined {
-  const existing: ChatRows | undefined = chats.get(chatId);
-  if (existing !== undefined) {
-    // 刷新 LRU 次序：最近用过的会话排到末尾。
-    chats.delete(chatId);
-    chats.set(chatId, existing);
-    return existing;
-  }
-  if (!create) {
-    return undefined;
-  }
-  const fresh: ChatRows = {
-    rows: new Map<number, AlbumGroup>(),
-    subs: new Map<number, Set<(group: AlbumGroup) => void>>()
-  };
-  chats.set(chatId, fresh);
-  while (chats.size > CHAT_CACHE_LIMIT) {
-    const oldest: number | undefined = chats.keys().next().value as number | undefined;
-    if (oldest === undefined || oldest === chatId) {
-      break;
-    }
-    // 还有人订阅的会话不能丢：那些行还挂在屏幕上。
-    const victim: ChatRows | undefined = chats.get(oldest);
-    if (victim !== undefined && victim.subs.size > 0) {
-      chats.delete(oldest);
-      chats.set(oldest, victim);
-      break;
-    }
-    chats.delete(oldest);
-  }
-  return fresh;
-}
 
 function sameStrings(a: string[], b: string[]): boolean {
   if (a.length !== b.length) {
@@ -157,79 +109,101 @@ function sameContentIdentity(x: MessageEntry, y: MessageEntry): boolean {
   return x.id === y.id && x.contentType === y.contentType && x.stickerFormat === y.stickerFormat;
 }
 
-function remember(owner: ChatRows, rowId: number, group: AlbumGroup): void {
-  if (owner.rows.has(rowId)) {
-    owner.rows.delete(rowId); // refresh insertion order for bounded LRU eviction
-  }
-  owner.rows.set(rowId, group);
-  if (owner.rows.size > ROW_PRESENTATION_CACHE_LIMIT) {
-    const oldest: number | undefined = owner.rows.keys().next().value as number | undefined;
-    if (oldest !== undefined) {
-      owner.rows.delete(oldest);
-    }
-  }
-}
+export class MessageRowPresentations {
+  private rows: Map<number, AlbumGroup> = new Map();
+  private subs: Map<number, Set<(group: AlbumGroup) => void>> = new Map();
+  private closed: boolean = false;
 
-export function publishMessageRowPresentations(chatId: number, groups: AlbumGroup[]): void {
-  const owner: ChatRows = chatRows(chatId, true) as ChatRows;
-  for (const group of groups) {
-    const rowId: number = group.head.rowId;
-    const previous: AlbumGroup | undefined = owner.rows.get(rowId);
-    if (previous === undefined) {
-      remember(owner, rowId, group);
-      continue;
+  private remember(rowId: number, group: AlbumGroup): void {
+    if (this.rows.has(rowId)) {
+      this.rows.delete(rowId); // refresh insertion order for bounded LRU eviction
     }
-    // 最便宜的一刀：整个行对象就是上次那个（reuseUnchangedRows 之外也可能
-    // 发生），什么都不用比。
-    if (previous === group) {
-      continue;
-    }
-    // 同一行换了消息身份：必须换掉快照并通知挂着的气泡，否则 ReusableMessageBubble.shownGroup 会一直优先画
-    // 旧快照（2026-09-15：刚发出去的贴纸不会动；[RowGuard] param=真实 id rendered=临时 id）。
-    const sameIdentity: boolean = sameContentIdentity(previous.head, group.head);
-    if (sameIdentity && previous.key !== group.key) {
-      remember(owner, rowId, group);
-      continue;
-    }
-    if (sameIdentity && samePresentation(previous, group)) {
-      // The usual download tick lands here: no map churn and, crucially, no
-      // whole-bubble wake-up. The tiny progress view owns that update.
-      continue;
-    }
-    if (sameIdentity && previous.key === group.key && albumThumbsAlreadyDelivered(previous, group)) {
-      remember(owner, rowId, group);
-      continue;
-    }
-    remember(owner, rowId, group);
-    const listeners: Set<(group: AlbumGroup) => void> | undefined = owner.subs.get(rowId);
-    if (listeners !== undefined) {
-      drawnStageMetrics.rowChanged(DrawnRowChangeSource.Presentation, previous, group);
-      listeners.forEach((cb: (group: AlbumGroup) => void): void => cb(group));
-    }
-  }
-}
-
-export function messageRowPresentationFor(chatId: number, rowId: number): AlbumGroup | null {
-  return chatRows(chatId, false)?.rows.get(rowId) ?? null;
-}
-
-export function subscribeMessageRowPresentation(
-  chatId: number, rowId: number, cb: (group: AlbumGroup) => void
-): () => void {
-  const owner: ChatRows = chatRows(chatId, true) as ChatRows;
-  let listeners: Set<(group: AlbumGroup) => void> | undefined = owner.subs.get(rowId);
-  if (listeners === undefined) {
-    listeners = new Set<(group: AlbumGroup) => void>();
-    owner.subs.set(rowId, listeners);
-  }
-  listeners.add(cb);
-  return (): void => {
-    const current: Set<(group: AlbumGroup) => void> | undefined = owner.subs.get(rowId);
-    if (current !== undefined) {
-      current.delete(cb);
-      if (current.size === 0) {
-        owner.subs.delete(rowId);
+    this.rows.set(rowId, group);
+    if (this.rows.size > ROW_PRESENTATION_CACHE_LIMIT) {
+      const oldest: number | undefined = this.rows.keys().next().value as number | undefined;
+      if (oldest !== undefined) {
+        this.rows.delete(oldest);
       }
     }
-  };
+  }
+
+  publish(groups: AlbumGroup[]): void {
+    if (this.closed) { return; }
+    for (const group of groups) {
+      const rowId: number = group.head.rowId;
+      const previous: AlbumGroup | undefined = this.rows.get(rowId);
+      if (previous === undefined) {
+        this.remember(rowId, group);
+        continue;
+      }
+      // 最便宜的一刀：整个行对象就是上次那个（reuseUnchangedRows 之外也可能
+      // 发生），什么都不用比。
+      if (previous === group) {
+        continue;
+      }
+      // 同一行换了消息身份：必须换掉快照并通知挂着的气泡，否则 ReusableMessageBubble.shownGroup 会一直优先画
+      // 旧快照（2026-09-15：刚发出去的贴纸不会动；[RowGuard] param=真实 id rendered=临时 id）。
+      const sameIdentity: boolean = sameContentIdentity(previous.head, group.head);
+      if (sameIdentity && previous.key !== group.key) {
+        this.remember(rowId, group);
+        continue;
+      }
+      if (sameIdentity && samePresentation(previous, group)) {
+        // The usual download tick lands here: no map churn and, crucially, no
+        // whole-bubble wake-up. The tiny progress view owns that update.
+        continue;
+      }
+      if (sameIdentity && previous.key === group.key && albumThumbsAlreadyDelivered(previous, group)) {
+        this.remember(rowId, group);
+        continue;
+      }
+      this.remember(rowId, group);
+      const listeners: Set<(group: AlbumGroup) => void> | undefined = this.subs.get(rowId);
+      if (listeners !== undefined) {
+        drawnStageMetrics.rowChanged(DrawnRowChangeSource.Presentation, previous, group);
+        listeners.forEach((cb: (group: AlbumGroup) => void): void => cb(group));
+      }
+    }
+    // Publications contain the complete window. Release rows left behind by a
+    // jump or trim, including their message text, media and reaction arrays.
+    if (this.rows.size > groups.length + this.subs.size) {
+      const visibleIds: Set<number> = new Set(groups.map((g: AlbumGroup): number => g.head.rowId));
+      this.rows.forEach((_g: AlbumGroup, id: number): void => {
+        if (!visibleIds.has(id) && !this.subs.has(id)) { this.rows.delete(id); }
+      });
+    }
+  }
+
+  snapshot(rowId: number): AlbumGroup | null {
+    return this.rows.get(rowId) ?? null;
+  }
+
+  subscribe(rowId: number, cb: (group: AlbumGroup) => void): () => void {
+    if (this.closed) { return (): void => {}; }
+    let listeners: Set<(group: AlbumGroup) => void> | undefined = this.subs.get(rowId);
+    if (listeners === undefined) {
+      listeners = new Set<(group: AlbumGroup) => void>();
+      this.subs.set(rowId, listeners);
+    }
+    listeners.add(cb);
+    return (): void => {
+      const current: Set<(group: AlbumGroup) => void> | undefined = this.subs.get(rowId);
+      if (current !== undefined) {
+        current.delete(cb);
+        if (current.size === 0) {
+          this.subs.delete(rowId);
+        }
+      }
+    };
+  }
+
+  isClosed(): boolean {
+    return this.closed;
+  }
+
+  close(): void {
+    this.closed = true;
+    this.rows.clear();
+    this.subs.clear();
+  }
 }

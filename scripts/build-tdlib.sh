@@ -13,7 +13,7 @@ set -eu
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 PROJECT_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
-DEST_LIB_DIR="$PROJECT_ROOT/entry/libs/arm64-v8a"
+DEST_LIB_DIR="${TDLIB_OUTPUT_DIR:-$PROJECT_ROOT/entry/libs/arm64-v8a}"
 
 # Pin versions this script was validated against
 # (must match tdlib-ohos-build/download/deps-version.sh)
@@ -182,6 +182,25 @@ else
   log "td-add-ohos-platform.patch already applied, skipping"
 fi
 
+for patch in tdlib-sqlite-write.patch tdlib-notification-group.patch tdlib-build-revision.patch; do
+  saved_patch="$WORK_DIR/.petrelgram-$patch"
+  if git -C "$WORK_DIR/td" apply --reverse --check "$SCRIPT_DIR/$patch" 2>/dev/null; then
+    log "$patch already applied"
+  elif git -C "$WORK_DIR/td" apply --check "$SCRIPT_DIR/$patch" 2>/dev/null; then
+    git -C "$WORK_DIR/td" apply "$SCRIPT_DIR/$patch"
+  elif [ -f "$saved_patch" ] && git -C "$WORK_DIR/td" apply --reverse --check "$saved_patch"; then
+    git -C "$WORK_DIR/td" apply --reverse "$saved_patch"
+    if ! git -C "$WORK_DIR/td" apply "$SCRIPT_DIR/$patch"; then
+      git -C "$WORK_DIR/td" apply "$saved_patch"
+      die "Could not update $patch on TDLib $PIN_TDLIB"
+    fi
+  else
+    die "Cannot apply $patch to TDLib $PIN_TDLIB"
+  fi
+  cp "$SCRIPT_DIR/$patch" "$saved_patch"
+done
+cmake "-DTDJSON_REVISION_HEADER=$WORK_DIR/td/td/telegram/petrelgram_storage_revision.h" -P "$SCRIPT_DIR/verify-tdlib.cmake"
+
 # ---------------------------------------------------------------------------
 # Step 3: cross-compile OpenSSL (FIX #4: bash, not zsh)
 # ---------------------------------------------------------------------------
@@ -246,7 +265,9 @@ file "$BUILT_LIB"
   || die "td_json_client_* symbols missing from libtdjson.so"
 
 mkdir -p "$DEST_LIB_DIR"
-cp -p "$BUILT_LIB" "$DEST_LIB_DIR/"
+STAGED_LIB="$(mktemp "$DEST_LIB_DIR/.libtdjson.XXXXXX")"
+trap 'rm -f "$STAGED_LIB"' EXIT
+cp -p "$BUILT_LIB" "$STAGED_LIB"
 
 # ---------------------------------------------------------------------------
 # CRITICAL: normalize the SONAME to match the packaged filename.
@@ -261,8 +282,8 @@ cp -p "$BUILT_LIB" "$DEST_LIB_DIR/"
 # ---------------------------------------------------------------------------
 command -v patchelf >/dev/null 2>&1 \
   || die "patchelf is required to normalize the SONAME. Install it: brew install patchelf (macOS) / apt-get install patchelf (Linux)"
-patchelf --set-soname libtdjson.so "$DEST_LIB_DIR/libtdjson.so"
-ACTUAL_SONAME="$(patchelf --print-soname "$DEST_LIB_DIR/libtdjson.so")"
+patchelf --set-soname libtdjson.so "$STAGED_LIB"
+ACTUAL_SONAME="$(patchelf --print-soname "$STAGED_LIB")"
 [ "$ACTUAL_SONAME" = "libtdjson.so" ] \
   || die "SONAME normalization failed: expected libtdjson.so, got $ACTUAL_SONAME"
 log "SONAME normalized to libtdjson.so"
@@ -270,13 +291,17 @@ log "SONAME normalized to libtdjson.so"
 # The linker records the build machine's library search path as RUNPATH. It is
 # useless at runtime (the HAP's libs directory is what matters) and leaks the
 # build tree's absolute path into a published binary — drop it.
-patchelf --remove-rpath "$DEST_LIB_DIR/libtdjson.so" 2>/dev/null || true
+patchelf --remove-rpath "$STAGED_LIB"
+# Use the same strip mode as HAP packaging so we verify the shipped bytes.
+"$OHOS_NDK_HOME/native/llvm/bin/llvm-strip" --strip-all "$STAGED_LIB"
 
 # A released .so must not carry any trace of the machine that built it.
-if strings "$DEST_LIB_DIR/libtdjson.so" | grep -qE "/Users/|/Volumes/|/home/"; then
-  strings "$DEST_LIB_DIR/libtdjson.so" | grep -E "/Users/|/Volumes/|/home/" | sort -u | head
+if strings "$STAGED_LIB" | grep -qE "/Users/|/Volumes/|/home/"; then
+  strings "$STAGED_LIB" | grep -E "/Users/|/Volumes/|/home/" | sort -u | head
   die "libtdjson.so embeds absolute build paths (see above). Build under a neutral WORK_DIR."
 fi
 log "No absolute build paths embedded in libtdjson.so"
 
+cmake "-DTDJSON_LIBRARY=$STAGED_LIB" -P "$SCRIPT_DIR/verify-tdlib.cmake"
+mv -f "$STAGED_LIB" "$DEST_LIB_DIR/libtdjson.so"
 log "Done: $DEST_LIB_DIR/libtdjson.so"

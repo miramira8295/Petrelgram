@@ -1,5 +1,4 @@
 import { AvatarView } from '../chatlist/AvatarView';
-import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../../util/theme';
 
 // 转发 / 分享选择器里的一格：头像 + 最多两行名字，可多选。
@@ -40,49 +39,68 @@ export struct TargetAvatarCell {
     return this.avatarSize + SELECTED_RING_WIDTH * 2;
   }
 
+  @Styles
+  pressNormalStyle() {
+    .backgroundColor(Color.Transparent)
+    .scale({ x: 1, y: 1 })
+  }
+
+  @Styles
+  pressActiveStyle() {
+    .backgroundColor($r('app.color.press_overlay'))
+    .scale({ x: 0.94, y: 0.94 })
+  }
+
   build() {
-    Column({ space: 6 }) {
-      Stack() {
-        AvatarView({
-          avatarPath: this.avatarPath,
-          initials: this.initials,
-          colorSeed: this.colorSeed,
-          savedMessages: this.savedMessages,
-          avatarSize: this.avatarSize
-        });
-        // 细边：贴着头像边缘。
-        Column()
-          .width(this.avatarSize).height(this.avatarSize).borderRadius(this.avatarSize / 2)
-          .border({ width: this.selected ? 0 : HAIRLINE_WIDTH, color: $r('app.color.divider') })
-          .hitTestBehavior(HitTestMode.None);
-        // 选中圈：头像外面一圈。
-        Column()
-          .width(this.ringBox()).height(this.ringBox()).borderRadius(this.ringBox() / 2)
-          .border({ width: this.selected ? SELECTED_RING_WIDTH : 0, color: COLOR_PRIMARY })
-          .hitTestBehavior(HitTestMode.None);
-        if (this.busy) {
-          Column().width(this.avatarSize).height(this.avatarSize)
-            .borderRadius(this.avatarSize / 2).backgroundColor('#66000000');
-          LoadingProgress().width(24).height(24).color(Color.White);
-        } else if (this.selected) {
-          // 勾选圈压在头像右下角。
-          SymbolGlyph($r('sys.symbol.checkmark_circle_fill'))
-            .fontSize(CHECK_BADGE_SIZE).fontColor([COLOR_PRIMARY, Color.White])
-            .offset({ x: (this.avatarSize - CHECK_BADGE_SIZE) / 2 + 2, y: (this.avatarSize - CHECK_BADGE_SIZE) / 2 + 2 });
+    Column() {
+      Column({ space: 6 }) {
+        Stack() {
+          AvatarView({
+            avatarPath: this.avatarPath,
+            initials: this.initials,
+            colorSeed: this.colorSeed,
+            savedMessages: this.savedMessages,
+            avatarSize: this.avatarSize
+          });
+          // 细边：贴着头像边缘。
+          Column()
+            .width(this.avatarSize).height(this.avatarSize).borderRadius(this.avatarSize / 2)
+            .border({ width: this.selected ? 0 : HAIRLINE_WIDTH, color: $r('app.color.divider') })
+            .hitTestBehavior(HitTestMode.None);
+          // 选中圈：头像外面一圈。
+          Column()
+            .width(this.ringBox()).height(this.ringBox()).borderRadius(this.ringBox() / 2)
+            .border({ width: this.selected ? SELECTED_RING_WIDTH : 0, color: COLOR_PRIMARY })
+            .hitTestBehavior(HitTestMode.None);
+          if (this.busy) {
+            Column().width(this.avatarSize).height(this.avatarSize)
+              .borderRadius(this.avatarSize / 2).backgroundColor('#66000000')
+              .hitTestBehavior(HitTestMode.None);
+            LoadingProgress().width(24).height(24).color(Color.White)
+              .hitTestBehavior(HitTestMode.None);
+          } else if (this.selected) {
+            // 勾选圈压在头像右下角。
+            SymbolGlyph($r('sys.symbol.checkmark_circle_fill'))
+              .fontSize(CHECK_BADGE_SIZE).fontColor([COLOR_PRIMARY, Color.White])
+              .offset({ x: (this.avatarSize - CHECK_BADGE_SIZE) / 2 + 2, y: (this.avatarSize - CHECK_BADGE_SIZE) / 2 + 2 })
+              .hitTestBehavior(HitTestMode.None);
+          }
         }
+        .width(this.ringBox()).height(this.ringBox());
+        Text(this.title)
+          .fontSize(12).lineHeight(NAME_LINE_HEIGHT).fontColor(COLOR_TEXT_PRIMARY)
+          .maxLines(this.titleLines).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .textAlign(TextAlign.Center).width('100%').height(NAME_LINE_HEIGHT * this.titleLines);
       }
-      .width(this.ringBox()).height(this.ringBox());
-      Text(this.title)
-        .fontSize(12).lineHeight(NAME_LINE_HEIGHT).fontColor(COLOR_TEXT_PRIMARY)
-        .maxLines(this.titleLines).textOverflow({ overflow: TextOverflow.Ellipsis })
-        .textAlign(TextAlign.Center).width('100%').height(NAME_LINE_HEIGHT * this.titleLines);
+      .width('100%').padding({ top: 6, bottom: 4, left: 2, right: 2 })
+      .borderRadius(12)
+      .stateStyles({
+        normal: this.pressNormalStyle,
+        pressed: this.pressActiveStyle
+      });
     }
-    .width('100%').padding({ top: 6, bottom: 4, left: 2, right: 2 })
+    .width('100%')
     .borderRadius(12)
-    .backgroundColor(this.selected ? '#14007DFF' : Color.Transparent)
-    .animation({
-      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 120),
-      curve: Curve.EaseOut
-    });
+    .backgroundColor(this.selected ? $r('app.color.selected_pill') : Color.Transparent);
   }
 }

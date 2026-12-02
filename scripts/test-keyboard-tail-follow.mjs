@@ -1,0 +1,563 @@
+// Replay the compiled page's viewport events and the actual bindings consumed by its timeline.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { test } from 'node:test';
+const ts = (await import(process.env.TYPESCRIPT_MODULE || 'typescript')).default;
+const root = process.env.KEYBOARD_FOLLOW_BUILD || 'entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/entry/src/main/ets';
+const read = rel => fs.readFileSync(path.join(root, rel + '.ts'), 'utf8');
+const sources = {};
+for (const name of ['ChatPage', 'ChatTimelineSession']) {
+  const source = read('pages/chat/' + name);
+  sources[name] = ts.createSourceFile(name, source, ts.ScriptTarget.Latest, true);
+}
+function find(node, predicate) {
+  if (predicate(node)) return node;
+  return ts.forEachChild(node, child => find(child, predicate));
+}
+function harnessClass(name, methods) {
+  const ast = sources[name];
+  const cls = find(ast, n => ts.isClassDeclaration(n) && n.name?.text === name);
+  const members = new Map(cls.members.filter(ts.isMethodDeclaration).map(m => [m.name.getText(ast), m]));
+  let extras = '';
+  if (name === 'ChatPage') {
+    const binding = find(ast, n => ts.isVariableDeclaration(n) && n.name.getText(ast) === 'timelineBindings');
+    extras = 'bindForTest() {return ' + binding.initializer.getText(ast) + ';}';
+    const surface = find(ast, n => ts.isNewExpression(n) && n.expression.getText(ast) === 'ChatPageSurface');
+    const props = surface.arguments.find(ts.isObjectLiteralExpression);
+    const callbacks = props.properties.filter(p => ['onViewportAreaChange','onResizeAreaChange'].includes(p.name.getText(ast)));
+    extras += '\n surfaceBindingsForTest() {return {' + callbacks.map(p => p.getText(ast)).join(',') + '};}';
+  }
+  const pending = [...methods, ...Array.from(extras.matchAll(/\bthis\.(\w+)\(/g), m => m[1])], included = new Map();
+  for (const key of pending) {
+    if (!members.has(key) || included.has(key)) continue;
+    const method = members.get(key);
+    const src = method.getText(ast).replace(/^\s*@[^\n]+\n/gm, '');
+    included.set(key, src);
+    // New guard/helper methods must come from the same artifact as their callers.
+    for (const call of src.matchAll(/\bthis\.(\w+)\(/g)) {
+      if (members.has(call[1])) pending.push(call[1]);
+    }
+  }
+  // Use production defaults for counters, ownership flags and newly introduced viewport state.
+  const fields = [];
+  for (const member of cls.members) {
+    if (ts.isPropertyDeclaration(member) && member.initializer &&
+        /^(?:-?[\d.]+|true|false|null)$/.test(member.initializer.getText(ast))) {
+      fields.push(member.name.getText(ast) + '=' + member.initializer.getText(ast) + ';');
+    }
+    if (ts.isConstructorDeclaration(member)) {
+      for (const stmt of member.body.statements) {
+        const assignment = stmt.getText(ast).match(/^this\.(\w+) = (-?[\d.]+|true|false|null);$/);
+        if (assignment) fields.push(assignment[1] + '=' + assignment[2] + ';');
+      }
+    }
+  }
+  return 'class ' + name + '{' + fields.join('\n') + [...included.values()].join('\n') + extras + '}globalThis.' + name + '=' + name + ';';
+}
+const input = harnessClass('ChatPage', ['onKeyboardHeightChanged','animateDrawerTo','handleViewportHeightChange',
+  'handleResizeAreaChange','updateBottomChromeHeight','beginComposerResizeIntent','onMessagesSnapshot','onUserTimelineInput']);
+const timeline = harnessClass('ChatTimelineSession', ['shouldFollowNewTail','refreshAtBottom','glueBottom',
+  'prepareLiveTailEntrance','smoothFollowBottom','canSmoothFollowTail',
+  'handleTimelineTouch','handleTimelineWillScroll','handleTimelineDidScroll','handleTimelineScrollStart',
+  'handleTimelineScrollStop','handleTimelineAreaChange','invalidateScrollWork',
+  'captureComposerResizeAnchor','composerResizeRemainder']);
+const library = ['util/bottomFollow','util/atBottom','util/drawerMetrics','util/stackFromEnd','util/liveMessageEntrance','pages/chat/ComposerViewportState','pages/chat/EmojiDrawerState']
+  .map(rel => read(rel).replace(/^import .*;\s*$/gm,'').replace(/^\s*@(?:Trace|ObservedV2)\s*$/gm,'').replace(/\bexport /g,''))
+  .join('\n') + '\nglobalThis.Viewport=ComposerViewportState;globalThis.Drawer=EmojiDrawerState;';
+const js = ts.transpileModule(library + '\n' + input + '\n' + timeline,
+  { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
+const noop = () => {};
+function fixture() {
+  let time = 10000, next = 0;
+  const jobs = new Map();
+  function schedule(fn, delay = 0) { const id = ++next; jobs.set(id, { fn, at: time + delay }); return id; }
+  function advance(ms) {
+    const until = time + ms;
+    for (let count = 0; count < 1000; count++) {
+      const first = [...jobs.entries()].sort((a,b) => a[1].at-b[1].at || a[0]-b[0])[0];
+      if (!first || first[1].at > until) { time = until; return; }
+      jobs.delete(first[0]); time = first[1].at; first[1].fn();
+    }
+    assert.fail('unbounded correction loop');
+  }
+  const runtime = vm.createContext({
+    Date:{now:()=>time}, setTimeout:schedule, clearTimeout:id=>jobs.delete(id), holdPlayerJobs:noop,
+    logW:noop, isResumeFragment:()=>false, Edge:{Bottom:1}, ScrollAlign:{START:0,CENTER:1,END:2}, KEYBOARD_SETTLE_MS:250, KEY_POWER_EFFECT_MENU:'menu', KEY_POWER_EFFECT_MESSAGE:'message', SLOT_EMOJI:'emoji',SLOT_ATTACH:'attach',SLOT_COMMANDS:'commands',SLOT_NONE:'none',slotIsDrawer:s=>['emoji','attach','commands'].includes(s),
+    chatEffectDurationOf:(_reduce,_key,duration)=>duration,
+    createLiveMessageEntranceModifier:(durationMs,delayMs,onFinish)=>({active:durationMs>0,durationMs,delayMs,onFinish}),
+    NO_JUMP_LANDING:0,TouchType:{Down:0,Up:1,Cancel:2}, ScrollState:{Idle:0,Scroll:1},
+    ScrollSource:{DRAG:0,FLING:1,EDGE_EFFECT:2,OTHER_USER_INPUT:3,SCROLL_BAR:4,SCROLL_BAR_FLING:5,SCROLLER:6,SCROLLER_ANIMATION:7},
+    ChatPageFrameCallback:class{constructor(fn){this.onFrame=fn;}},
+    setScrollActive:noop, setStickerDecodePaused:noop, noteScrollPlaceholderMotion:noop,
+    drawnStageMetrics:{begin:()=>0,end:noop},DrawnStage:{}
+  });
+  vm.runInContext(js,runtime);
+  const state = { height:800, chrome:76, bottom:722, end:true, more:false, viewer:false, jump:false,
+    rect:true, rectHeight:80, edgeCalls:0, id:1 };
+  const target = () => state.height-state.chrome-2;
+  const p = new runtime.ChatPage(), t = new runtime.ChatTimelineSession();
+  const store = {getHasMoreNewer:()=>state.more,getInitialHistoryState:()=>'ready',getInitialHistoryError:()=>'',
+    isFilterFillCapped:()=>false,getOlderLoadState:()=>'',getNewerLoadState:()=>'',isInitialFillPending:()=>false,
+    prefetchOlder:noop,flushScrollDeferredUpdate:noop};
+  Object.assign(p,{timeline:t,store,screenH:800,screenW:400,fullViewportH:800,curViewportH:800,
+    keyboardH:0,lastKeyboardH:0,composerFocused:true,surfaceActive:true,appIsForeground:true,chatId:10,bottomChromeH:76,bottomChromeMeasured:true,
+    bottomChromeLayoutSeq:0,lastComposerBottomGap:0,viewportResizeSettleTimer:-1,viewportScrollRemainder:0,
+    imeTailPinned:false,imeLayoutSeq:0,drawerClosingToIme:false,imeClosingToDrawer:false,
+    drawerAnimSeq:0,drawerTargetHeight:0,imeBridgeTimer:-1,pendingJumpId:0,freshClearSeq:0,lastMaxId:1,
+    rowPresentations:{publish:noop},routeResumeWaiting:false,pendingScrollBottom:false,syncComposerSlot:noop,
+    groupsWithClientJoinNotice:list=>list.map(head=>({head})),resolveResumeLandingChoice:()=>false,
+    capturePrependAnchorSample:()=>({id:0}),captureAppendAnchorSample:()=>({id:0}),restoreCapturedAnchors:noop,
+    applyResumeLanding:()=>false,consumeLiveIncomingMediaAndCommands:noop,consumeJumpToLatestIntent:noop,
+    scheduleNewerTailRefresh:noop,landPendingJump:noop,mediaSave:{onSnapshot:noop},scheduleComposerEditorMount:noop,
+    publishSnapshotAndChrome(_store,_list,groups){t.groups=groups;state.bottom+=65;state.end=false;},
+    viewerOpen:()=>state.viewer,jumpLandingHolding:()=>state.jump,
+    syncOpenDrawerHeight:noop,syncComposerBottomGap:noop,composerBottomGap:()=>0,
+    composerViewport:new runtime.Viewport(),emojiDrawer:new runtime.Drawer(),
+    clearImeBridge:noop,syncReturnState:noop,closeBottomPanels:noop,capMessageReuseBuckets:noop,
+    getUIContext:()=>({postFrameCallback:frame=>schedule(()=>frame.onFrame(time),16),
+      postDelayedFrameCallback:(frame,delay)=>schedule(()=>frame.onFrame(time),delay)})});
+  Object.assign(t,{groups:[{head:{id:1,rowId:1}}],bindings:p.bindForTest(),pageVisible:true,didInitialScroll:true,
+    initialTimelineMasked:false,atBottom:true,bottomFollowPending:false,stayAtUnread:false,indexGroupsLen:1,
+    curEndIdx:0,curStartIdx:0,listTouchActive:false,listUserScrollActive:false,timelineScrollActive:false,
+    scrollActionSeq:0,followIntentEpoch:0,userTouchSeq:0,bottomLayoutFollowSeq:0,
+    selfSendFollowUntil:0,selfSendFollowToken:0,scrollWorkEpoch:0,scrollWorkTimers:new Set(),
+    programmaticTailScrollActive:false,programmaticTailScrollUntil:0,programmaticTailScrollTimer:-1,
+    pendingAppendAnimateMs:0,liveIncomingModifiers:new Map(),
+    scroller:{isAtEnd:()=>state.end,getItemRect:()=>state.rect?
+      {x:0,y:state.bottom-state.rectHeight,width:400,height:state.rectHeight}:{x:0,y:0,width:0,height:0},
+      scrollEdge:()=>{state.edgeCalls++;state.bottom=target();state.end=true;},
+      scrollToIndex:()=>{state.edgeCalls++;state.bottom=target();state.end=true;},
+      scrollBy:(_x,dy)=>{state.bottom-=dy;}},
+    pauseForViewportResize:noop,resumeAfterViewportResize:noop,driveVisibleWork:noop,scheduleScrollWork:noop,
+    newerGate:{armed:true},maybeTrimWindow:noop,updateFloatDate:noop,pauseChatTgsForScroll:noop,resumeChatTgsAfterScroll:noop,
+    finishInitialMessageStageForInteraction:noop,clearSelfSendFollow:noop});
+  Object.assign(t.bindings,{topCard:{onPinnedUserScroll:noop},flash:{cancelFlash:noop,syncFlashRect:noop},
+    playSlot:{setViewportCenter:noop,setScrolling:noop,armSettle:noop},translation:{onListSettled:noop}});
+  const surface = p.surfaceBindingsForTest();
+  function viewport(height) {
+    const old = state.height; state.height=height; surface.onViewportAreaChange?.(old,height);
+    t.handleTimelineAreaChange({globalPosition:{y:0},height});
+  }
+  function keyboard(height) {
+    p.keyboardH=height;p.onKeyboardHeightChanged();p.handleResizeAreaChange(p.curViewportH,800-height);
+    viewport(800-height);
+  }
+  function drawer(height, duration=0) {
+    p.bottomSlot=height>0?'emoji':'none';p.showEmojiPanel=height>0;
+    p.animateDrawerTo('emoji',height,duration,p.emojiDrawer.shellHeight,0,0,1,1,false);
+    advance(duration+16); viewport(800-height);
+  }
+  function incoming() {
+    const before=state.edgeCalls;
+    p.onMessagesSnapshot(store,[...t.groups.map(group=>group.head),{id:++state.id}],'update');
+    advance(100);
+    return state.edgeCalls>before;
+  }
+  p.composerViewport.setWindow(400,800);p.composerViewport.resize(800);p.publishComposerViewport();
+  viewport(800);
+  return {p,t,surface,state,advance,viewport,keyboard,drawer,incoming,target};
+}
+for (const kind of ['keyboard','drawer']) {
+  test(kind+' open: an incoming message follows at the measured List bottom when native end is briefly false',()=>{
+    const f=fixture();f[kind](310);f.advance(450);
+    f.state.end=false; f.t.refreshAtBottom();
+    assert.equal(f.state.bottom,f.target());
+    assert.ok(f.incoming(),'message rejected at the actual viewport bottom');
+    assert.equal(f.state.bottom,f.target());
+  });
+}
+for (const duration of [0,160]) {
+  test('drawer '+duration+'ms close preserves a previously proven tail through a late viewport notification',()=>{
+    const f=fixture();f.drawer(310,duration);f.advance(500);
+    // The final animation callback runs first; native end and the viewport area can arrive later.
+    f.p.animateDrawerTo('emoji',0,duration,310,0,0,1,1,false);
+    f.advance(duration+16);
+    // Native anchoring has already moved the old last row through part of the expansion.
+    // Applying the entire height difference as a history offset would count that movement twice.
+    f.state.bottom+=180;f.state.end=false;f.t.refreshAtBottom();
+    f.viewport(800);f.advance(550);
+    assert.equal(f.state.bottom,f.target(),'last bubble and composer remain separated after settling');
+    assert.ok(f.incoming());assert.equal(f.state.bottom,f.target());
+  });
+}
+for (const guard of ['history','unread','jump','viewer','hidden','drag','long-last-message']) {
+  test('resize respects '+guard+' while stale native end can still be true',()=>{
+    const f=fixture();
+    if (guard==='history') f.state.more=true;
+    if (guard==='unread') f.t.stayAtUnread=true;
+    if (guard==='jump') f.p.pendingJumpId=17;
+    if (guard==='viewer') f.state.viewer=true;
+    if (guard==='hidden') f.t.pageVisible=false;
+    if (guard==='drag') f.t.listTouchActive=true;
+    if (guard==='long-last-message') { f.state.bottom=2300;f.state.rectHeight=2400; }
+    f.keyboard(310);f.advance(300);f.keyboard(0);f.advance(500);
+    assert.equal(f.state.edgeCalls,0,'viewport correction took over the reading position');
+    assert.equal(f.incoming(),false);
+  });
+}
+
+test('system IME close can finish before ArkUI commits its final List height',()=>{
+  const f=fixture();f.keyboard(310);f.advance(400);
+  f.p.keyboardH=0;f.p.onKeyboardHeightChanged();f.advance(190);
+  f.state.bottom+=180;f.state.end=false;f.t.refreshAtBottom();
+  f.p.handleResizeAreaChange(490,800);f.viewport(800);f.advance(500);
+  assert.equal(f.state.bottom,f.target());assert.ok(f.incoming());
+});
+
+function settledKeyboard(wasAtEnd = true) {
+  const f = fixture();
+  // The first row extends outside the List even after the keyboard closes.
+  f.state.rectHeight = 1900;
+  if (!wasAtEnd) {
+    f.state.bottom += 400;
+    f.state.end = false;
+    f.t.refreshAtBottom();
+  }
+  f.keyboard(310);
+  f.advance(3000);
+  assert.equal(f.state.bottom - f.target(), wasAtEnd ? 0 : 400);
+  return f;
+}
+
+function notifySystemBack(f) {
+  f.p.keyboardH = 0;
+  f.p.onKeyboardHeightChanged();
+}
+
+function notifyParentExpansion(f) {
+  f.surface.onResizeAreaChange(490, 800);
+  f.surface.onViewportAreaChange?.(490, 800);
+}
+
+function notifyListExpansion(f) {
+  f.state.height = 800;
+  f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: 800 });
+}
+
+// Native geometry can change before any JS callback, so rereading either oldH
+// or newH after the fact cannot reconstruct whether this user was at the end.
+for (const order of [
+  ['keyboard', 'parent', 'list'],
+  ['list', 'parent', 'keyboard'],
+  ['parent', 'list', 'keyboard']
+]) {
+  test('a settled IME remembers the live tail when native row geometry changes first: ' + order.join(', '), () => {
+    const f = settledKeyboard();
+    f.state.height = 800;
+    f.state.bottom += 125;
+    f.state.end = false;
+    f.t.refreshAtBottom();
+    const callbacks = { keyboard: notifySystemBack, parent: notifyParentExpansion, list: notifyListExpansion };
+    for (const key of order) {
+      callbacks[key](f);
+      f.advance(16);
+    }
+    f.advance(900);
+    assert.equal(f.state.bottom, f.target(), 'the last bubble stays attached after 3s with the keyboard open');
+    f.state.end = false;
+    f.t.refreshAtBottom();
+    assert.ok(f.incoming(), 'the next incoming message follows the previously attached conversation');
+  });
+}
+
+test('a late child List expansion can finish after the parent and keyboard have both settled', () => {
+  const f = settledKeyboard();
+  notifySystemBack(f);
+  notifyParentExpansion(f);
+  // scrollEdge against the still-small native List only reaches 412vp.
+  f.advance(1200);
+  assert.equal(f.state.bottom, 412);
+  f.state.bottom += 125;
+  f.state.end = false;
+  f.t.refreshAtBottom();
+  notifyListExpansion(f);
+  f.advance(900);
+  assert.equal(f.state.bottom, f.target(), 'actual List resize completes the pending return to bottom');
+  assert.ok(f.incoming());
+});
+
+test('a late native scroll after the List has its final height can still restore the attached tail', () => {
+  const f = settledKeyboard();
+  f.keyboard(0);
+  f.advance(1600);
+  const calls = f.state.edgeCalls;
+  f.state.bottom -= 185;
+  f.state.end = false;
+  f.t.handleTimelineWillScroll(185, 1, 6);
+  f.t.handleTimelineDidScroll(185, 1);
+  f.advance(1000);
+  assert.equal(f.state.bottom, f.target(), 'the gap remains even though no more height events will arrive');
+  const finished = f.state.edgeCalls;
+  assert.ok(finished > calls);
+  f.advance(5000);
+  assert.equal(f.state.edgeCalls, finished, 'a settled List does not poll or repeatedly scroll');
+});
+
+for (const originalPosition of ['already reading', 'drag away', 'drag away and return', 'return before native end updates']) {
+  test('a close with stale geometry respects the last user position: ' + originalPosition, () => {
+    const f = settledKeyboard(originalPosition !== 'already reading');
+    function scroll(offset) {
+      f.t.handleTimelineScrollStart();
+      f.t.handleTimelineWillScroll(offset, 1, 3);
+      f.state.bottom -= offset;
+      f.state.end = f.state.bottom === f.target() && originalPosition !== 'return before native end updates';
+      f.t.handleTimelineDidScroll(offset, 1);
+      f.t.handleTimelineScrollStop();
+    }
+    if (originalPosition !== 'already reading') {
+      scroll(-240);
+      if (originalPosition === 'drag away and return' || originalPosition === 'return before native end updates') scroll(240);
+      f.advance(1700);
+    }
+    const calls = f.state.edgeCalls;
+    f.state.height = 800;
+    f.state.bottom += 125;
+    f.state.end = false;
+    f.t.refreshAtBottom();
+    notifyListExpansion(f);
+    notifySystemBack(f);
+    notifyParentExpansion(f);
+    f.advance(900);
+    if (originalPosition === 'drag away and return' || originalPosition === 'return before native end updates') {
+      assert.equal(f.state.bottom, f.target(), 'returning to the actual end rearms the remembered position');
+    } else {
+      assert.equal(f.state.edgeCalls, calls, 'closing the keyboard cannot turn a reading position into a tail jump');
+    }
+  });
+}
+test('touch or wheel supersedes pending IME corrections even after the finger is lifted',()=>{
+  for (const source of ['touch','wheel']) {
+    const f=fixture();f.keyboard(310);
+    if (source==='touch') {
+      f.t.handleTimelineTouch({type:0});
+      f.t.handleTimelineTouch({type:1});
+    } else { f.t.handleTimelineWillScroll(90,1,3); }
+    f.state.bottom=1100;f.state.end=false;f.t.refreshAtBottom();
+    const calls=f.state.edgeCalls;
+    f.advance(450);f.keyboard(0);f.advance(500);
+    assert.equal(f.state.edgeCalls,calls,source);assert.equal(f.incoming(),false);
+  }
+});
+test('an explicit fast return-to-latest is not created just by opening an input panel near the tail',()=>{
+  const f=fixture();f.state.bottom=f.target()+95;f.state.end=false;f.t.atBottom=false;
+  f.keyboard(280);f.advance(400);f.keyboard(0);f.advance(500);
+  assert.equal(f.state.edgeCalls,0);
+});
+
+for (const returnToEnd of [true,false]) {
+  test('system Back closes the IME after the wheel stopped '+(returnToEnd?'at the live tail':'120vp from the tail'),()=>{
+    const f=fixture();
+    f.keyboard(310);f.advance(700);
+    function wheel(offset) {
+      f.t.handleTimelineScrollStart();
+      f.t.handleTimelineWillScroll(offset,1,3);
+      f.state.bottom-=offset;
+      f.state.end=f.state.bottom===f.target();
+      f.t.handleTimelineDidScroll(offset,1);
+      f.t.handleTimelineScrollStop();
+    }
+    // A wheel can scroll within one tall bubble without a Touch.Down or an index change.
+    f.state.rectHeight=600;
+    wheel(-120);
+    if (returnToEnd) wheel(120);
+    assert.equal(f.state.bottom-f.target(),returnToEnd?0:120);
+    const before=f.state.edgeCalls;
+    f.p.keyboardH=0;f.p.onKeyboardHeightChanged();
+    f.advance(190);
+    f.p.handleResizeAreaChange(490,800);f.viewport(800);f.advance(700);
+    if (returnToEnd) {
+      assert.equal(f.state.bottom,f.target(),'returning to the end must rearm the next IME transition');
+      f.state.end=false;f.t.refreshAtBottom();
+      assert.ok(f.incoming(),'incoming messages continue to follow without a new composer focus');
+    } else {
+      assert.equal(f.state.edgeCalls,before,'system Back cannot take over the reading position');
+    }
+  });
+}
+
+for (const [gap, nativeShift] of [[310,310],[400,310],[400,125],[400,0]]) {
+  test('a tall final bubble retains its '+gap+'vp reading offset after ArkUI moved it '+nativeShift+'vp',()=>{
+    const f=fixture();
+    f.state.rectHeight=1900;
+    f.state.bottom=f.target()+gap;f.state.end=false;f.t.refreshAtBottom();
+    // The keyboard notification arrives while the previous layout is still measurable.
+    f.p.keyboardH=310;f.p.onKeyboardHeightChanged();
+    f.p.handleResizeAreaChange(800,490);
+    f.state.bottom-=nativeShift;
+    f.viewport(490);f.advance(700);
+    assert.equal(f.state.bottom-f.target(),gap,'only the remaining native movement needs compensating');
+    assert.equal(f.state.edgeCalls,0,'the last row is visible while its bottom is still offscreen');
+  });
+}
+test('a different message at the saved row index invalidates the keyboard reading anchor',()=>{
+  const f=fixture();
+  f.state.rectHeight=1900;f.state.bottom=f.target()+400;f.state.end=false;f.t.refreshAtBottom();
+  f.p.keyboardH=310;f.p.onKeyboardHeightChanged();f.p.handleResizeAreaChange(800,490);
+  f.t.groups=[{head:{id:2,rowId:2}}];
+  f.state.bottom-=125;
+  const nativeBottom=f.state.bottom;
+  f.viewport(490);f.advance(700);
+  assert.equal(f.state.bottom,nativeBottom,'a replacement row cannot restore the previous reading position');
+  assert.equal(f.state.edgeCalls,0);
+});
+
+for (const content of ['clipped window','clipped first bubble','short conversation']) {
+  test('a late 170vp gap after the keyboard closes is checked against the visible content: '+content,()=>{
+    const f=fixture();
+    if (content==='clipped window') {
+      f.t.groups=Array.from({length:10},(_,index)=>({head:{id:index+1,rowId:index+1}}));
+      f.t.curStartIdx=6;f.t.curEndIdx=9;f.t.indexGroupsLen=10;
+    } else if (content==='clipped first bubble') {
+      f.state.rectHeight=1900;
+    }
+    f.keyboard(310);f.advance(700);
+    f.keyboard(0);f.advance(200);
+    const before=f.state.edgeCalls;
+    f.state.bottom=f.target()-170;f.state.end=true;f.t.refreshAtBottom();
+    f.advance(500);
+    if (content==='short conversation') {
+      assert.equal(f.state.edgeCalls,before,'all visible content already fits in the List');
+    } else {
+      assert.equal(f.state.bottom,f.target(),'late native movement left space below a scrollable conversation');
+    }
+  });
+}
+
+for (const action of ['tap','tap after prior scroll','tap during native layout scroll','drag','cancel']) {
+  test('dismiss open emoji drawer from list: '+action,()=>{
+    const f=fixture();
+    if (action==='tap after prior scroll') {
+      f.t.handleTimelineTouch({type:0});f.t.handleTimelineScrollStart();
+      f.t.handleTimelineWillScroll(8,1,0);f.t.handleTimelineDidScroll(8,1);
+      f.t.handleTimelineTouch({type:1});f.t.handleTimelineScrollStop();
+      assert.ok(f.t.listUserScrollActive,'the previous gesture still owns the floating date display');
+    }
+    f.drawer(310);f.advance(500);
+    const before=f.state.edgeCalls;
+    f.p.closeBottomPanels=()=>{
+      f.p.bottomSlot='none';f.p.showEmojiPanel=false;
+      f.p.animateDrawerTo('emoji',0,0,310,0,0,1,1,false);
+    };
+    f.t.handleTimelineTouch({type:0});
+    if (action==='drag') f.t.handleTimelineWillScroll(100,1,0);
+    if (action==='tap during native layout scroll') {
+      f.t.handleTimelineWillScroll(5,1,6);f.t.handleTimelineDidScroll(5,1);
+      assert.ok(f.t.listUserScrollActive,'the List delivered a programmatic scroll during the tap');
+    }
+    f.state.bottom+=180;f.state.end=false;
+    f.viewport(800);f.advance(50);
+    assert.equal(f.state.edgeCalls,before,'active finger retains ownership');
+    f.t.handleTimelineTouch({type:action==='cancel'?2:1});f.advance(550);
+    if (action.startsWith('tap')) {
+      assert.equal(f.state.bottom,f.target(),'a stationary tap can complete the drawer close');
+      assert.ok(f.incoming());
+    } else {
+      assert.equal(f.state.edgeCalls,before,'drag/cancel cannot reacquire the old position');
+    }
+  });
+}
+test('an IME-to-emoji handoff keeps the live tail through both height callbacks and the next incoming message',()=>{
+  const f=fixture();f.keyboard(310);f.advance(40);
+  f.p.bottomSlot='emoji';f.p.showEmojiPanel=true;f.p.emojiDrawer.closingImeToDrawer=true;
+  f.p.animateDrawerTo('emoji',310,120,310,12,0,0.9,1,false);
+  f.p.keyboardH=0;f.p.onKeyboardHeightChanged();
+  f.p.handleResizeAreaChange(490,800);f.advance(140);
+  f.state.end=false;f.t.refreshAtBottom();
+  assert.ok(f.incoming());assert.equal(f.state.bottom,f.target());
+  f.drawer(0,120);f.advance(500);
+  assert.equal(f.state.bottom,f.target());assert.ok(f.incoming());
+});
+test('a new message can arrive while the native last item has no measured rect after a resize',()=>{
+  const f=fixture();f.keyboard(305);
+  f.state.rect=false;f.state.end=false;f.t.refreshAtBottom();
+  assert.ok(f.incoming());
+  f.state.rect=true;f.advance(450);
+  assert.equal(f.state.bottom,f.target());
+});
+
+test('atBottom counts a two-line text bubble offset (<=90vp) as already at bottom and rejects >90vp or history/tall bubbles',()=>{
+  const f=fixture();
+  for (const offset of [0, 60, 80, 90]) {
+    f.state.bottom=f.target()+offset;f.state.end=false;f.t.refreshAtBottom();
+    assert.equal(f.t.atBottom,true,'offset '+offset+'vp should count as atBottom');
+  }
+  f.state.bottom=f.target()+95;f.state.end=false;f.t.refreshAtBottom();
+  assert.equal(f.t.atBottom,false,'95vp exceeds the unified two-line bubble tolerance');
+  // Stale isAtEnd on a tall bubble far below the composer must not report atBottom.
+  f.state.rectHeight=1900;f.state.bottom=f.target()+400;f.state.end=true;f.t.refreshAtBottom();
+  assert.equal(f.t.atBottom,false);
+  // Unloaded newer pages are never the live bottom even within 80vp.
+  f.state.rectHeight=80;f.state.bottom=f.target()+80;f.state.more=true;f.state.end=false;f.t.refreshAtBottom();
+  assert.equal(f.t.atBottom,false);
+});
+
+for (const offset of [60, 90]) {
+  test('within two-line bubble tolerance ('+offset+'vp): keyboard, drawer, reply/composer chrome, and incoming message all push up to bottom',()=>{
+    // 1. Keyboard open/close push-up
+    const fk=fixture();fk.state.bottom=fk.target()+offset;fk.state.end=false;fk.t.refreshAtBottom();
+    assert.equal(fk.t.atBottom,true);
+    fk.keyboard(280);fk.advance(550);
+    assert.equal(fk.state.bottom,fk.target(),'keyboard push-up at '+offset+'vp');
+    fk.keyboard(0);fk.advance(550);
+    assert.equal(fk.state.bottom,fk.target(),'keyboard close settle at '+offset+'vp');
+
+    // 2. Emoji drawer push-up
+    const fd=fixture();fd.state.bottom=fd.target()+offset;fd.state.end=false;fd.t.refreshAtBottom();
+    fd.drawer(310);fd.advance(550);
+    assert.equal(fd.state.bottom,fd.target(),'drawer push-up at '+offset+'vp');
+
+    // 3. Reply/quote bar composer chrome growth push-up
+    const fr=fixture();fr.state.bottom=fr.target()+offset;fr.state.end=false;fr.t.refreshAtBottom();
+    fr.state.chrome=124;fr.p.updateBottomChromeHeight(124);fr.advance(550);
+    assert.equal(fr.state.bottom,fr.target(),'reply bar chrome push-up at '+offset+'vp');
+
+    // 4. Incoming message push-up
+    const fm=fixture();fm.state.bottom=fm.target()+offset;fm.state.end=false;fm.t.refreshAtBottom();
+    assert.ok(fm.incoming(),'incoming message push-up at '+offset+'vp');
+    assert.equal(fm.state.bottom,fm.target());
+  });
+}
+
+test('reply bar push-up beyond tolerance (120vp) preserves reading position without jumping to bottom',()=>{
+  const f=fixture();f.state.bottom=f.target()+120;f.state.end=false;f.t.refreshAtBottom();
+  assert.equal(f.t.atBottom,false);
+  f.state.chrome=124;f.p.updateBottomChromeHeight(124);f.advance(550);
+  assert.equal(f.state.edgeCalls,0,'reply strip beyond 90vp must not yank reader to bottom');
+});
+
+test('swipe/tap reply while keyboard is open still pushes list up when within two-line bubble tolerance',()=>{
+  const f=fixture();f.keyboard(310);f.advance(500);
+  // Touching a bubble to swipe/tap reply interrupts IME follow and nudges list up 50vp.
+  f.t.handleTimelineTouch({type:0});
+  f.state.bottom=f.target()+50;f.state.end=false;
+  f.t.handleTimelineTouch({type:1});
+  f.t.refreshAtBottom();
+  assert.equal(f.t.atBottom,true);
+  // onReplyTo clears the touch-down interruption and begins a composer resize intent.
+  f.p.imeFollowInterruptedUntil=0;
+  f.p.beginComposerResizeIntent();
+  f.state.chrome=124;f.p.updateBottomChromeHeight(124);f.advance(550);
+  assert.equal(f.state.bottom,f.target(),'reply strip pushes list cleanly above composer even with keyboard already open');
+});
+
+test('returning within two-line bubble tolerance (75vp) while keyboard is open rearms tail close',()=>{
+  const f=fixture();f.keyboard(310);f.advance(700);
+  f.state.rectHeight=600;
+  function wheel(offset) {
+    f.t.handleTimelineScrollStart();
+    f.t.handleTimelineWillScroll(offset,1,3);
+    f.state.bottom-=offset;
+    f.state.end=f.state.bottom===f.target();
+    f.t.handleTimelineDidScroll(offset,1);
+    f.t.handleTimelineScrollStop();
+  }
+  wheel(-160);
+  wheel(85);
+  assert.equal(f.state.bottom-f.target(),75);
+  assert.equal(f.t.atBottom,true);
+  f.p.keyboardH=0;f.p.onKeyboardHeightChanged();f.advance(190);
+  f.p.handleResizeAreaChange(490,800);f.viewport(800);f.advance(700);
+  assert.equal(f.state.bottom,f.target(),'closing keyboard after returning within 75vp settles flush at bottom');
+});

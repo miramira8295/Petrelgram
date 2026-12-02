@@ -32,6 +32,7 @@ interface TdWorkerEvent {
 
 interface TdWorkerCommand {
   kind: string;
+  extra?: string;
   json?: string;
   request?: TdObject;
   labels?: Record<string, string>;
@@ -117,6 +118,10 @@ export class TdWorkerBridge implements TdBridge {
   // TdWorker 里、tdSend 之前完成。
   sendObject(request: TdObject): void {
     this.post({ kind: 'send', request: request });
+  }
+
+  flushChatListSnapshot(extra: string): void {
+    this.post({ kind: 'flushChatListSnapshot', extra: extra });
   }
 
   // 销毁也走同一条队列（见 TdTypes.TdBridge.destroy 的说明）。post 失败时

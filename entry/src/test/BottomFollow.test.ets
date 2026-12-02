@@ -1,6 +1,7 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  BottomFollowFireInput, bottomFollowShouldApply, bottomFollowShouldSchedule
+  AT_BOTTOM_TOLERANCE_VP, BottomFollowFireInput, NearBottomFollowGeometry,
+  bottomFollowShouldApply, bottomFollowShouldSchedule, nearBottomFollowGeometry
 } from '../main/ets/util/bottomFollow';
 
 function fire(over: Partial<BottomFollowFireInput>): BottomFollowFireInput {
@@ -62,6 +63,23 @@ export default function bottomFollowTest() {
 
     it('never_schedules_under_the_viewer', 0, () => {
       expect(bottomFollowShouldSchedule(true, true, true)).assertFalse();
+    });
+
+    it('uses_unified_two_line_bubble_tolerance_for_near_bottom_geometry', 0, () => {
+      const geo = (bottom: number, wholeListFits: boolean = false, scrollerAtEnd: boolean = false): NearBottomFollowGeometry => ({
+        bottom: bottom,
+        target: 700,
+        wholeListFits: wholeListFits,
+        scrollerAtEnd: scrollerAtEnd,
+        indexAtTail: true,
+        atBottom: false
+      });
+      expect(nearBottomFollowGeometry(geo(700))).assertTrue();
+      expect(nearBottomFollowGeometry(geo(700 + AT_BOTTOM_TOLERANCE_VP))).assertTrue();
+      expect(nearBottomFollowGeometry(geo(700 - AT_BOTTOM_TOLERANCE_VP))).assertTrue();
+      expect(nearBottomFollowGeometry(geo(700 + AT_BOTTOM_TOLERANCE_VP + 1))).assertFalse();
+      expect(nearBottomFollowGeometry(geo(700 - AT_BOTTOM_TOLERANCE_VP - 1))).assertFalse();
+      expect(nearBottomFollowGeometry(geo(120, true, true))).assertTrue();
     });
   });
 }

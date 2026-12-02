@@ -9,6 +9,7 @@ const sourceOf = path => fs.readFileSync(new URL(path, import.meta.url), 'utf8')
 function compile(source) {
   return ts.transpileModule(source.replace(/^import[\s\S]*?;\n/gm, '')
     .replace(/@(?:ComponentV2|ObservedV2)\s*/g, '')
+    .replace(/^  @Builder$/gm, '')
     .replace(/@Monitor\([^\n]*\)\s*/g, '')
     .replace(/@(?:Require|Param|Event|Local|Trace|BuilderParam)\s*/g, '')
     .replace(/\bexport /g, '').replace(/\bstruct /g, 'class '),
@@ -18,13 +19,15 @@ const componentSource = sourceOf('../entry/src/main/ets/pages/common/CachedImage
 const componentJs = compile(componentSource.slice(0, componentSource.indexOf('  build() {')) +
   '}\nglobalThis.ImageComponent = CachedImage;');
 const liveSource = sourceOf('../entry/src/main/ets/pages/chat/LiveThumbImage.ets');
-const liveJs = compile(liveSource.slice(0, liveSource.indexOf('  @Builder\n')) +
+const liveJs = compile(liveSource.slice(0, liveSource.indexOf('  @Builder\n  imageContent')) +
   '}\nglobalThis.ThumbComponent = LiveThumbImage;');
 const helpersJs = compile(sourceOf('../entry/src/main/ets/util/imageSwap.ets') + '\n' +
   sourceOf('../entry/src/main/ets/util/cachedImageSpec.ets') + '\n' +
   sourceOf('../entry/src/main/ets/util/CachedImageSession.ets') + '\n' +
   sourceOf('../entry/src/main/ets/util/liveThumbPath.ets') + '\n' +
+  sourceOf('../entry/src/main/ets/util/liveThumbDisplayState.ets') + '\n' +
   sourceOf('../entry/src/main/ets/util/liveThumbAttach.ets') + '\n' +
+  sourceOf('../entry/src/main/ets/util/recentValues.ets') + '\n' +
   sourceOf('../entry/src/main/ets/util/mediaThumbChannel.ets') + '\n' +
   sourceOf('../entry/src/main/ets/util/messageRowPresentationChannel.ets'));
 const scrollJs = compile(sourceOf('../entry/src/main/ets/util/scrollEffects.ets'));
@@ -37,7 +40,7 @@ function setup(initial = spec(), thumbnail = false) {
   let nextTimer = 1, ready = 0, synchronous = 0, now = 0, density = 3;
   const key = r => [r.path, r.width, r.height, r.opaque === true].join('|');
   const context = vm.createContext({
-    ImageFit: { Cover: 0 }, warnStaleThumbAttach() {}, vp2px: n => n * density, Date: { now: () => now },
+    DrawnImageReceiver: class { setPixels() {} }, mirrorChatEnvKey() {}, ImageFit: { Cover: 0 }, warnStaleThumbAttach() {}, vp2pxUI: n => n * density, Date: { now: () => now },
     AppStorage: { get: k => storage.get(k), setOrCreate: (k, v) => storage.set(k, v) },
     setTimeout: (f, ms) => { const id = nextTimer++; timers.set(id, { run: f, at: now + ms }); return id; },
     clearTimeout: id => timers.delete(id),
@@ -82,7 +85,7 @@ function setup(initial = spec(), thumbnail = false) {
       }
     },
     update(next) { assign(next); if (thumbnail) image.onSpecChanged(); else image.onSourceChanged(); },
-    reuse(next) { assign(next); image.pixelMap = undefined; if (thumbnail) image.path = ''; image.aboutToReuse(); }
+    reuse(next) { assign(next); if (thumbnail) { image.displayState = {hasPath:false, pixels:undefined}; image.path = ''; } else { image.pixelMap = undefined; } image.aboutToReuse(); }
   };
 }
 let count = 0;
@@ -95,15 +98,16 @@ await check('album file delivery draws the bitmap with no row callback and retai
   const group = path => ({key:'album-1', head:{id:1,rowId:1,contentType:'photo',photoFileId:1,photoPath:path},
     memberIds:[1,2],photoFileIds:[1,2],photoPaths:[path,''],photoFailed:[false,false],photoIsVideo:[false,false]});
   const first = group('');
-  s.context.publishMessageRowPresentations(123, [first]);
+  const channel = vm.runInContext('new MessageRowPresentations()', s.context);
+  channel.publish([first]);
   let rows = 0;
-  const unsub = s.context.subscribeMessageRowPresentation(123, 1, () => rows++);
+  const unsub = channel.subscribe(1, () => rows++);
   const input = s.image.spec;
   s.publish(1, '/downloaded');
   const next = group('/downloaded');
-  s.context.publishMessageRowPresentations(123, [next]);
+  channel.publish([next]);
   assert.equal(rows, 0); assert.equal(s.image.spec, input);
-  assert.equal(s.context.messageRowPresentationFor(123, 1), next);
+  assert.equal(channel.snapshot(1), next);
   assert.equal(s.requests.length, 1);
   const bitmap = s.handle('downloaded'); s.requests[0].resolve(bitmap); await flush();
   assert.equal(s.image.pixelMap, bitmap.pixelMap);
@@ -154,6 +158,8 @@ await check('equal path under a different source identity cannot keep old owners
   s.image.aboutToRecycle(); s.reuse(spec({sourceKey:'f2'}));
   assert.deepEqual(s.released, [h]); assert.equal(s.retained.length, 2);
   assert.equal(s.image.pixelMap, h.pixelMap); assert.equal(s.ready, 2);
+  s.update(spec({sourceKey:'f2',path:'/f2-better'}));
+  assert.equal(s.image.pixelMap, h.pixelMap); assert.deepEqual(s.released, [h]);
 });
 await check('new source clears old image and releases it while awaiting decode', async () => {
   const s = setup(); const a = s.handle('a'); s.put(a); s.image.aboutToAppear();
@@ -319,8 +325,10 @@ await check('live recycled nodes release listeners and reject late decode while 
 });
 await check('live thumbnail mini obeys scrolling and never replaces decoded pixels', async () => {
   const s=setup(spec(),true);s.image.aboutToAppear();assert.equal(s.image.showMiniPlaceholder(),true);
-  s.scroll(true);assert.equal(s.image.showMiniPlaceholder(),false);s.scroll(false);assert.equal(s.image.showMiniPlaceholder(),true);
-  const h=s.handle('a');s.requests[0].resolve(h);await flush();
+  s.scroll(true);assert.equal(s.image.showMiniPlaceholder(),true);
+  s.image.aboutToRecycle();s.reuse(spec({sourceKey:'f2',path:'/b'}));
+  assert.equal(s.image.showMiniPlaceholder(),false);s.scroll(false);assert.equal(s.image.showMiniPlaceholder(),true);
+  const h=s.handle('b');s.requests.at(-1).resolve(h);await flush();
   s.image.scrollState={get active(){throw Error('decoded live image observed scroll');}};
   assert.equal(s.image.showMiniPlaceholder(),false);assert.equal(s.image.pixelMap,h.pixelMap);
 });

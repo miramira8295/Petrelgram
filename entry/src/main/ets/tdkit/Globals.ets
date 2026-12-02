@@ -14,6 +14,8 @@ import { configureTdLogging } from './TdLogPolicy';
 import { AuthService, AuthStage } from './AuthService';
 import { readTdDeviceParams } from '../util/tdDeviceParamsReader';
 import { UserStore } from '../store/UserStore';
+import { resetSenderStatusChannel } from '../util/senderStatusChannel';
+import { resetSenderStatusFetch } from '../services/SenderStatusFetch';
 import { ChatStore } from '../store/ChatStore';
 import { OrderSnapshot } from '../store/chatListOrder';
 import { ChatEntry } from '../store/ChatEntry';
@@ -209,6 +211,8 @@ function createRuntime(slotId: string): void {
   auth = new AuthService(client, directories.databaseDirectory, directories.filesDirectory,
     readTdDeviceParams());
   sessionSecurity = new SessionSecurityStore(client);
+  resetSenderStatusChannel();
+  resetSenderStatusFetch();
   users = new UserStore(client);
   chats = new ChatStore(client, users);
   // 第二层 B2：worker 侧影子排序对账（没有 worker 桥就什么都不做）。

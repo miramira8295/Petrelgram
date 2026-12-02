@@ -38,7 +38,8 @@ export class DrawnPreparedAlbum {
     return (old.translationStatus ?? null) === (style.translationStatus ?? null) &&
       (old.replaceTranslation === true) === (style.replaceTranslation === true) && (old.spoilersRevealed === true) === (style.spoilersRevealed === true) && old.expandedBlocks === style.expandedBlocks && old.radius === style.radius &&
       old.mathRevision === style.mathRevision && old.fontSize === style.fontSize && old.environment === style.environment &&
-      old.textEnvironment === style.textEnvironment && old.role === style.role && old.views === style.views;
+      old.textEnvironment === style.textEnvironment && old.role === style.role &&
+      (old.senderBadge ?? '') === (style.senderBadge ?? '') && old.views === style.views;
   }
   height(): number {
     return this.plan.height + (this.group.showSenderName ? 3 : 1) + (this.group.showAvatar ? 3 : 1);

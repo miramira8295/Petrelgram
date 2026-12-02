@@ -2,10 +2,12 @@ import { showToast } from '../util/toast';
 import { executeChatListDelete } from '../services/ChatListDeletion';
 import { promptAction, UIContext } from '@kit.ArkUI';
 import { getActiveTdUserId, getChatStore, getFolderStore, getTdClient } from '../tdkit/Globals';
+import { TdClient } from '../tdkit/TdClient';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { chatListOf } from './ListKey';
 import { serializeFolderMutation } from './FolderApi';
 import { ChatKind } from './ChatEntry';
+import { effectiveUnread, messageIdOf } from './chatEntryFactory';
 import { deleteChatRevoke } from './ClearHistoryOptions';
 import { str } from '../util/strings';
 import { logE } from '../util/log';
@@ -75,28 +77,32 @@ export function togglePin(listKey: string, chatId: number, pinned: boolean): voi
 // 所以必须先读回当前设置，只覆盖要改的字段，再把完整对象发回去。
 // getChat 同时解决了另一个问题：TDLib 只认当前运行期加载过的会话，
 // 冷会话直接调用会被拒为 Wrong chat identifier specified。
+export async function changeChatNotificationSettings(client: TdClient, chatId: number,
+  change: (settings: TdObject, chat: TdObject) => boolean): Promise<boolean> {
+  const load: TdRequest = { '@type': 'getChat' };
+  load['chat_id'] = chatId;
+  const chat = await client.send(load);
+  const current = chat['notification_settings'] as TdObject | undefined;
+  if (current === undefined) { throw new Error('Missing chat notification settings'); }
+  const settings: TdObject = { '@type': 'chatNotificationSettings' };
+  for (const key of Object.keys(current)) { settings[key] = current[key]; }
+  if (getTdClient() !== client || !change(settings, chat)) { return false; }
+  const req: TdRequest = { '@type': 'setChatNotificationSettings' };
+  req['chat_id'] = chatId;
+  req['notification_settings'] = settings;
+  await client.send(req);
+  return true;
+}
+
 function updateChatNotificationSettings(
   chatId: number, mutate: (settings: TdObject) => void, what: string
 ): Promise<boolean> {
-  const load: TdRequest = { '@type': 'getChat' };
-  load['chat_id'] = chatId;
-  return getTdClient().send(load).then((chat: TdObject): Promise<TdObject> => {
-    const current = chat['notification_settings'] as TdObject | undefined;
-    // 复制而不是原地改 TDLib 回给我们的对象。
-    const settings: TdObject = { '@type': 'chatNotificationSettings' };
-    if (current !== undefined) {
-      for (const key of Object.keys(current)) {
-        settings[key] = current[key];
-      }
-      settings['@type'] = 'chatNotificationSettings';
-    }
+  const client = getTdClient();
+  return changeChatNotificationSettings(client, chatId, (settings: TdObject): boolean => {
     mutate(settings);
-    const req: TdRequest = { '@type': 'setChatNotificationSettings' };
-    req['chat_id'] = chatId;
-    req['notification_settings'] = settings;
-    return getTdClient().send(req);
-  }).then((): boolean => true).catch((e: TdError): boolean => {
-    fail(what, e);
+    return true;
+  }).catch((e: TdError): boolean => {
+    if (getTdClient() === client) { fail(what, e); }
     return false;
   });
 }
@@ -129,6 +135,90 @@ export function markAsRead(chatId: number, lastMessageId: number): void {
     client.send(view).catch((e: TdError) => { fail('markAsRead', e); });
   }
   markUnread(chatId, false);
+}
+
+export interface ChatReadState {
+  lastMessageId: number;
+  unreadMessages: boolean;
+  markedUnread: boolean;
+  unreadMentions: boolean;
+  unreadReactions: boolean;
+  unreadPollVotes: boolean;
+}
+
+export function chatReadStateOf(chat: TdObject): ChatReadState {
+  const rawLast = chat['last_message'];
+  const lastMsg: TdObject | null = rawLast !== undefined && rawLast !== null ? rawLast as TdObject : null;
+  const lastMessageId: number = messageIdOf(lastMsg);
+  const rawUnread: number = (chat['unread_count'] as number | undefined) ?? 0;
+  const lastReadInboxId: number = (chat['last_read_inbox_message_id'] as number | undefined) ?? 0;
+  return {
+    lastMessageId,
+    unreadMessages: effectiveUnread(rawUnread, lastReadInboxId, lastMessageId) > 0 && lastMessageId > 0,
+    markedUnread: (chat['is_marked_as_unread'] as boolean | undefined) === true,
+    unreadMentions: ((chat['unread_mention_count'] as number | undefined) ?? 0) > 0,
+    unreadReactions: ((chat['unread_reaction_count'] as number | undefined) ?? 0) > 0,
+    unreadPollVotes: ((chat['unread_poll_vote_count'] as number | undefined) ?? 0) > 0
+  };
+}
+
+export function chatNeedsMarkRead(state: ChatReadState): boolean {
+  return state.unreadMessages || state.markedUnread || state.unreadMentions ||
+    state.unreadReactions || state.unreadPollVotes;
+}
+
+// Loads the current TDLib chat record (cold chats cannot be marked read before
+// getChat), verifies it still has unread state, and clears unread messages,
+// manual unread flag, mentions, reactions and poll votes for this client only.
+export async function markChatRead(client: TdClient, chatId: number,
+  shouldContinue?: () => boolean): Promise<boolean> {
+  const stillActive = (): boolean => getTdClient() === client && (shouldContinue === undefined || shouldContinue());
+  const load: TdRequest = { '@type': 'getChat' };
+  load['chat_id'] = chatId;
+  const chat = await client.send(load);
+  if (!stillActive()) { return false; }
+  const state = chatReadStateOf(chat);
+  if (!chatNeedsMarkRead(state)) { return false; }
+  let changed = false;
+  if (state.unreadMessages) {
+    if (!stillActive()) { return changed; }
+    const view: TdRequest = { '@type': 'viewMessages' };
+    view['chat_id'] = chatId;
+    view['message_ids'] = [state.lastMessageId];
+    view['force_read'] = true;
+    await client.send(view);
+    changed = true;
+  }
+  if (state.markedUnread) {
+    if (!stillActive()) { return changed; }
+    const req: TdRequest = { '@type': 'toggleChatIsMarkedAsUnread' };
+    req['chat_id'] = chatId;
+    req['is_marked_as_unread'] = false;
+    await client.send(req);
+    changed = true;
+  }
+  if (state.unreadMentions) {
+    if (!stillActive()) { return changed; }
+    const req: TdRequest = { '@type': 'readAllChatMentions' };
+    req['chat_id'] = chatId;
+    await client.send(req);
+    changed = true;
+  }
+  if (state.unreadReactions) {
+    if (!stillActive()) { return changed; }
+    const req: TdRequest = { '@type': 'readAllChatReactions' };
+    req['chat_id'] = chatId;
+    await client.send(req);
+    changed = true;
+  }
+  if (state.unreadPollVotes) {
+    if (!stillActive()) { return changed; }
+    const req: TdRequest = { '@type': 'readAllChatPollVotes' };
+    req['chat_id'] = chatId;
+    await client.send(req);
+    changed = true;
+  }
+  return changed;
 }
 
 export function markUnread(chatId: number, unread: boolean): void {

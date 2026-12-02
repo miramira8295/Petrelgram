@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Торкніться, щоб розгорнути, а потім виберіть «%1$s»"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Змінити порядок"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Вимкнути всі сповіщення"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Лише непрочитані"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Показати всі"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Немає непрочитаних чатів"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Вимкнути сповіщення в чатах папки «%1$s»?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Сповіщення у вибраних чатах (%1$d) буде вимкнено безстроково в усіх папках. Чати, додані пізніше, збережуть свої налаштування."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Ця папка приховує чати з вимкненими сповіщеннями."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Немає чатів для вимкнення сповіщень"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Не вдалося завантажити повний список чатів. Спробуйте ще раз."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Чатів із вимкненими сповіщеннями · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Готово · %1$d   Залишилося · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Повторити для решти чатів"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Форматування"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Форматування"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Попередній перегляд"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Повідомлення"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Довгий допис"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Жирний"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Курсив"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Підкреслений"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Закреслений"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Спойлер"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Вбудований код"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Посилання"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Очистити форматування"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Адреса посилання"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Застосувати"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Не вдалося перетворити текст"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Спершу виділіть текст"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Не вдалося застосувати формат. Перевірте виділення та посилання."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "Символів у вихідному тексті: %1$d"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Написати повідомлення"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Написати допис"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Чернетка"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "Кому · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Цитата"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Блок коду"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Заголовок"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Список"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Список завдань"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Повторити"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Нумерований список"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Роздільник"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Таблиця"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Стовп."
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "Недійсна адреса посилання. Введіть повний URL або домен."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Вихідний %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __курсив__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · збережено стилів: %1$d"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Стаття · *курсив* · таблиці й фото"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Чернетка статті зберігається окремо, текст повідомлення збережено"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Чернетку статті збережено — можна повернутися будь-коли"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Натисніть на спойлер, щоб відкрити"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Спойлери відкрито · Натисніть, щоб сховати"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "Зображення завантажиться й прикріпиться під час надсилання"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Позначити все прочитаним"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Позначити чати в «%1$s» прочитаними?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Ці непрочитані чати (%1$d) буде позначено прочитаними в усіх теках."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Ця тека приховує прочитані чати."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Немає непрочитаних чатів"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Не вдалося завантажити повний список чатів. Спробуйте ще раз."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Позначено прочитаними · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Прочитано · %1$d   Не завершено · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Повторити для незавершених чатів"
     }
   ]
 }

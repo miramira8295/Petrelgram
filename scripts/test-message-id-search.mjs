@@ -46,7 +46,7 @@ requested.length=0;store.resolveReplies();assert.equal(requested.length,400);ass
 console.log('PASS: compiled logarithmic ID lookup, 53-bit/first-match/missing IDs, sorted real upserts, local/cached/deduplicated replies and bounded unresolved lookup work.');
 
 const fetcher=new ctx.Store();let fetchCalls=0;
-Object.assign(fetcher,{repliedFetched:new Set(),chatId:1,client:{send(){fetchCalls++;return new Promise(()=>{});}}});
+Object.assign(fetcher,{pendingReplies:new Set(),repliedPreview:new Map(),chatId:1,client:{send(){fetchCalls++;return new Promise(()=>{});}}});
 for(let i=0;i<1000;i++)fetcher.fetchRepliedMessage(99);
 assert.equal(fetchCalls,1);fetcher.fetchRepliedMessage(100);assert.equal(fetchCalls,2);
-console.log('PASS: fetched-reply Set preserves one request per ID across 1000 repeated checks.');
+console.log('PASS: in-flight replies preserve one request per ID across 1000 repeated checks.');

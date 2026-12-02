@@ -1,4 +1,5 @@
 import { TdObject } from '../tdkit/TdTypes';
+import { checkedComposeFormattedText, composeFormattedText } from './composeMarkdown';
 
 // 本地草稿缓存（用户报：输入一堆文字后返回再进来被清空）。
 //
@@ -11,54 +12,83 @@ import { TdObject } from '../tdkit/TdTypes';
 //
 // 【做法】离开时同步写本地，进来先读本地；setChatDraftMessage 照发（跨端同步要它），
 // 服务端回来的草稿只在本地没有时才采用。顺带给会话列表提供「草稿:」预览。
+export interface DraftRecord {
+  text: string;
+  entities: TdObject[];
+  parseMarkdown: boolean;
+  date: number;
+}
+
+export const PRIMARY_DRAFT_SCOPE: string = 'primary/chat';
+export const UNOWNED_DRAFT_SCOPE: string = 'legacy-unassigned';
+
+function draftEntitiesOf(text: string, entities: TdObject[] | undefined): TdObject[] {
+  if (!Array.isArray(entities) || entities.length === 0) { return []; }
+  try {
+    checkedComposeFormattedText(composeFormattedText(text, entities));
+    return entities;
+  } catch (_) {
+    return [];
+  }
+}
+
 export class DraftCache {
-  private drafts: Map<number, string> = new Map<number, string>();
+  private drafts: Map<string, DraftRecord> = new Map<string, DraftRecord>();
 
-  get(chatId: number): string {
-    return this.drafts.get(chatId) ?? '';
+  record(chatId: number, scope: string = PRIMARY_DRAFT_SCOPE): DraftRecord {
+    return this.drafts.get(`${scope}/${chatId}`) ?? { text: '', entities: [], parseMarkdown: true, date: 0 };
   }
 
-  put(chatId: number, text: string): void {
+  get(chatId: number, scope: string = PRIMARY_DRAFT_SCOPE): string {
+    return this.record(chatId, scope).text;
+  }
+
+  put(chatId: number, text: string, entities: TdObject[] = [], parseMarkdown: boolean = true,
+    date: number = 0, scope: string = PRIMARY_DRAFT_SCOPE): void {
+    const key = `${scope}/${chatId}`;
     if (text === '') {
-      this.drafts.delete(chatId);
-      return;
+      this.drafts.delete(key);
+    } else {
+      this.drafts.set(key, { text, entities, parseMarkdown, date });
     }
-    this.drafts.set(chatId, text);
   }
 
-  chatIds(): number[] {
-    return Array.from(this.drafts.keys());
+  chatIds(scope: string = PRIMARY_DRAFT_SCOPE): number[] {
+    const ids: number[] = [];
+    this.drafts.forEach((_record: DraftRecord, key: string): void => {
+      const at = key.lastIndexOf('/');
+      if (key.substring(0, at) === scope) { ids.push(Number(key.substring(at + 1))); }
+    });
+    return ids;
   }
 
   serialize(): string {
-    const out: Record<string, string> = {};
-    this.drafts.forEach((text: string, chatId: number): void => {
-      out[`${chatId}`] = text;
-    });
+    const out: Record<string, DraftRecord> = {};
+    this.drafts.forEach((record: DraftRecord, key: string): void => { out[key] = record; });
     return JSON.stringify(out);
   }
 
-  // 坏数据一律当空缓存：草稿丢了只是回到改动前的行为，绝不能让它把启动搞崩。
-  load(raw: string): void {
+  load(raw: string, legacyScope: string = PRIMARY_DRAFT_SCOPE): void {
     this.drafts.clear();
-    if (raw === '') {
-      return;
-    }
+    if (raw === '') { return; }
     try {
-      const parsed: object = JSON.parse(raw) as object;
-      if (parsed === null || Array.isArray(parsed)) {
-        return;
-      }
-      const map: Record<string, string> = parsed as Record<string, string>;
-      for (const key of Object.keys(map)) {
-        const id: number = Number.parseInt(key, 10);
-        const text: string = map[key];
-        if (Number.isFinite(id) && typeof text === 'string' && text !== '') {
-          this.drafts.set(id, text);
+      const parsed = JSON.parse(raw) as Record<string, Object>;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) { return; }
+      for (const key of Object.keys(parsed)) {
+        const value = parsed[key];
+        if (/^-?\d+$/.test(key) && typeof value === 'string') {
+          this.put(Number(key), value, [], true, 0, legacyScope);
+          continue;
         }
+        const at = key.lastIndexOf('/');
+        if (at <= 0 || !/^-?\d+$/.test(key.substring(at + 1)) || !value || typeof value !== 'object') { continue; }
+        const record = value as DraftRecord;
+        if (typeof record.text !== 'string' || record.text === '') { continue; }
+        this.put(Number(key.substring(at + 1)), record.text, draftEntitiesOf(record.text, record.entities),
+          record.parseMarkdown !== false, Number.isFinite(record.date) ? record.date : 0, key.substring(0, at));
       }
-    } catch (e) {
-      // 解析失败就是空缓存。
+    } catch (_) {
+      // Older or damaged preferences must never prevent opening a chat.
     }
   }
 }
@@ -74,28 +104,30 @@ export function draftPreviewOf(text: string, maxChars: number): string {
 
 export interface ParsedTdDraft {
   text: string;
+  entities: TdObject[];
   date: number;
   replyToId: number;
 }
 
 // 解析 TDLib 1.8.71 的 draftMessage 对象（兼容旧版 input_message_content / input_message_text 字段）。
 export function parseTdDraftMessage(draft: TdObject | undefined): ParsedTdDraft {
-  if (draft === undefined) {
-    return { text: '', date: 0, replyToId: 0 };
+  if (!draft || typeof draft !== 'object') {
+    return { text: '', entities: [], date: 0, replyToId: 0 };
   }
   const date: number = (draft['date'] as number | undefined) ?? 0;
   const content = (draft['content'] ?? draft['input_message_content'] ?? draft['input_message_text']) as TdObject | undefined;
-  const contentType: string = content !== undefined ? ((content['@type'] as string | undefined) ?? '') : '';
+  const contentType: string = content ? ((content['@type'] as string | undefined) ?? '') : '';
   const ft = (contentType === 'draftMessageContentText' || contentType === 'inputMessageText')
     ? (content?.['text'] as TdObject | undefined) : undefined;
-  const text: string = ft !== undefined ? ((ft['text'] as string | undefined) ?? '') : '';
+  const text = ft && typeof ft['text'] === 'string' ? ft['text'] as string : '';
   let replyToId: number = 0;
   const replyTo = draft['reply_to'] as TdObject | undefined;
-  if (replyTo !== undefined && (replyTo['@type'] as string | undefined) === 'inputMessageReplyToMessage') {
+  if (replyTo && (replyTo['@type'] as string | undefined) === 'inputMessageReplyToMessage') {
     replyToId = (replyTo['message_id'] as number | undefined) ?? 0;
   }
   return {
     text,
+    entities: draftEntitiesOf(text, ft?.['entities'] as TdObject[] | undefined),
     date: Number.isFinite(date) && date > 0 ? Math.floor(date) : 0,
     replyToId: Number.isFinite(replyToId) && replyToId > 0 ? replyToId : 0
   };

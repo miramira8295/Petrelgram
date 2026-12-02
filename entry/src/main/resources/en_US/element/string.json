@@ -13742,7 +13742,7 @@
     },
     {
       "name": "compose_markdown_rich",
-      "value": "Send Markdown post"
+      "value": "MD/Rich Text"
     },
     {
       "name": "compose_markdown_empty",
@@ -14013,12 +14013,24 @@
       "value": "Add Rule"
     },
     {
+      "name": "mf_edit_rule",
+      "value": "Edit Rule"
+    },
+    {
       "name": "mf_add_confirm",
       "value": "Add"
     },
     {
+      "name": "mf_save_confirm",
+      "value": "Save"
+    },
+    {
       "name": "mf_rule_added",
       "value": "Filter rule added"
+    },
+    {
+      "name": "mf_rule_updated",
+      "value": "Filter rule updated"
     },
     {
       "name": "mf_field_user",
@@ -14057,12 +14069,32 @@
       "value": "Enter keyword or regex"
     },
     {
+      "name": "mf_placeholder_note",
+      "value": "Note (optional)"
+    },
+    {
       "name": "mf_err_empty_pattern",
       "value": "Please enter a pattern"
     },
     {
       "name": "mf_err_invalid_regex",
       "value": "Invalid regular expression"
+    },
+    {
+      "name": "mf_err_duplicate_rule",
+      "value": "An identical filter rule already exists"
+    },
+    {
+      "name": "mf_edit_global_hint",
+      "value": "This is a global rule; changes apply to all groups and channels"
+    },
+    {
+      "name": "mf_bound_user_id_hint",
+      "value": "Linked to user ID %s"
+    },
+    {
+      "name": "mf_bound_user_id_unbind_hint",
+      "value": "Changing the username will match the new username only (unlinks ID %s)"
     },
     {
       "name": "mf_per_chat_section",
@@ -14155,6 +14187,262 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Tap to expand, then choose “%1$s”"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Reorder"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Mute all"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Show unread"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Show all"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "No unread chats"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Mute chats in “%1$s”?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "These chats (%1$d) will be muted indefinitely in every folder. Chats added later keep their notification settings."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "This folder hides muted chats."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "No chats need to be muted"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "The full chat list could not be loaded. Try again."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Chats muted · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Muted · %1$d   Unfinished · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Retry unfinished chats"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Rich text"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Preview"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Message"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Long post"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Bold"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Italic"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Underline"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Strikethrough"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Spoiler"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Inline code"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Link"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Clear formatting"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Link URL"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Apply"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Couldn’t convert this text"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Select text first"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Can’t apply this format. Check the selection and link."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d source characters"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Write message"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Write post"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Draft"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "To · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Quote"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Code block"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Heading"
+    },
+    {
+      "name": "md_format_list",
+      "value": "List"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Task list"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Redo"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Numbered list"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Divider"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Table"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Col"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "Invalid link URL. Enter a full URL or domain."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Source %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __italic__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · %1$d rich style(s) kept"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Long post · *italic* · tables & images"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Long post drafts are saved separately; your message draft is safe"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Post draft saved — switch back anytime"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Tap spoiler text to reveal"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Spoilers revealed · Tap to hide"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "Image will be fetched and attached on send"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Mark all as read"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Mark chats in “%1$s” as read?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "These unread chats (%1$d) will be marked as read in every folder."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "This folder hides read chats."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "No unread chats"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "The full chat list could not be loaded. Try again."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Marked as read · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Marked as read · %1$d   Unfinished · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Retry unfinished chats"
     }
   ]
 }

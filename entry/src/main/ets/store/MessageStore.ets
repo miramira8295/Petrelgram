@@ -38,6 +38,7 @@ import {
 import { formatPreview } from '../util/formatPreview';
 import { PinnedEntry, pinnedEntryOf, PINNED_FETCH_LIMIT } from '../util/pinnedEntry';
 import { unpinAllRequest } from '../util/unpinAllRequest';
+import { RecentValues } from '../util/recentValues';
 import { historyPageDetached, windowHasUnsent } from '../util/historyWindowJoin';
 import { resumeBeatsUnread } from '../util/chatResume';
 import { formatMemberCount } from '../util/formatMemberCount';
@@ -202,6 +203,16 @@ export interface MediaSendItem {
   durationSec?: number;
 }
 
+interface ResolvedCustomEmojiSticker {
+  format: string;
+  stickerSetId: string;
+  stickerUniqueId: string;
+  srcId: number;
+  thumbId: number;
+  sourceLocalPath: string;
+  thumbLocalPath: string;
+}
+
 export class MessageStore {
   private checklistOps: ChecklistOperations | null = null;
   private checklistClosed: boolean = false;
@@ -256,6 +267,9 @@ export class MessageStore {
   // 诊断：临时消息 id -> 点发送的时刻。sendMessage 的应答只说明 TDLib 本地
   // 接下了（实测 8ms），真正走网络的是到 updateMessageSendSucceeded 那一段。
   private sendStartedAt: Map<number, number> = new Map();
+  // TDLib may deliver the replacement before a pending send response reaches
+  // its promise callback. That retired local ID must never create a second row.
+  private retiredOutgoingIds: RecentValues<boolean> = new RecentValues<boolean>();
   // Live incoming media is the only automatic-download/autosave candidate.
   // Initial history never starts a burst of full-resolution downloads.
   // Consumed by ChatPage's autosave-to-gallery flow (consumeLiveIncomingMediaIds).
@@ -266,7 +280,7 @@ export class MessageStore {
   // Telegram reuses the same thumbnail/source file ids whenever the same
   // sticker is sent again. Keep completed paths independently from a message
   // id so a newly-created outgoing bubble can render immediately.
-  private completedFilePaths: Map<number, string> = new Map();
+  private completedFilePaths: RecentValues<string> = new RecentValues<string>();
   // 自己发出去的视频的**本地封面**，按 videoFileId 记。
   //
   // 为什么要单独一张表：发送时 rememberLocalMedia 往 entry 上填的 photoPath，
@@ -299,10 +313,8 @@ export class MessageStore {
   private historyPending: boolean = false;
   private historyPendingKind: string = 'history';
   private isGroupFlag: boolean = false;
-  private repliedFetched: Set<number> = new Set();
-  // Reply previews already fetched, kept so a window replacement can restore
-  // them without a second request (repliedFetched would refuse one anyway).
-  private repliedPreview: Map<number, RepliedPreview> = new Map();
+  private pendingReplies: Set<number> = new Set();
+  private repliedPreview: RecentValues<RepliedPreview> = new RecentValues<RepliedPreview>();
   private isChannel: boolean = false;
   private chatPhotoFileId: number = 0;
   private chatPhotoPath: string = '';
@@ -1427,6 +1439,12 @@ export class MessageStore {
     return true;
   }
 
+  private clearMessageWindow(): void {
+    this.messages = [];
+    this.liveArrivals.clear();
+    this.filterCache.clear();
+  }
+
   // ── 窗口裁剪 ────────────────────────────────────────────────────
   //
   // 【为什么必须有】消息窗口原本没有任何上限。真机实测（2026-09-10）：一路
@@ -1453,15 +1471,17 @@ export class MessageStore {
     const msgs: MessageEntry[] = this.messages;
     // 门槛交给调用方（ChatPage 有滞后策略，还知道视口在哪）；这里只挡住
     // 空区间这种明显错误的请求。
-    if (firstKeepId > lastKeepId) {
+    if (msgs.length === 0 || firstKeepId > lastKeepId) {
       return false;
     }
     let from: number = 0;
-    while (from < msgs.length && msgs[from].id < firstKeepId) {
+    while (from < msgs.length && msgs[from].id < firstKeepId &&
+      msgs[from].sendState !== 'sending' && msgs[from].sendState !== 'failed') {
       from++;
     }
     let to: number = msgs.length - 1;
-    while (to >= 0 && msgs[to].id > lastKeepId) {
+    while (to >= 0 && msgs[to].id > lastKeepId &&
+      msgs[to].sendState !== 'sending' && msgs[to].sendState !== 'failed') {
       to--;
     }
     // 保留区必须非空，而且真有东西可砍。
@@ -1474,6 +1494,11 @@ export class MessageStore {
     }
     const cutOlder: number = from;
     const cutNewer: number = msgs.length - 1 - to;
+    for (let i: number = 0; i < msgs.length; i++) {
+      if (i >= from && i <= to) { continue; }
+      this.liveArrivals.delete(msgs[i].id);
+      this.filterCache.delete(msgs[i].id);
+    }
     this.messages = msgs.slice(from, to + 1);
     // 窗口整体换掉：任何没走 noteCustomEmoji 的路径由这次兜底扫一遍。
     this.customEmojiFullScanPending = true;
@@ -1729,7 +1754,7 @@ export class MessageStore {
       this.olderEmptyRetries = OLDER_EMPTY_RETRIES;
       this.newerLoadState = 'end';
       this.olderLoadState = 'idle';
-      this.messages = [];
+      this.clearMessageWindow();
       this.oldestId = 0;
       this.onHistory(res, 'latest');
       this.deferOutgoingUntilLatest = false;
@@ -1765,8 +1790,8 @@ export class MessageStore {
     }
   }
 
-  // Recovery path for a failed/aborted latest jump. The message must remain
-  // visible even when the network cannot replace the window right now.
+  // Release staged sends after a jump settles. If the old window is still
+  // active, TDLib history will supply these rows when paging reaches them.
   flushDeferredOutgoing(): void {
     if (this.deferredOutgoing.length === 0) {
       this.deferOutgoingUntilLatest = false;
@@ -1776,28 +1801,30 @@ export class MessageStore {
     this.deferredOutgoing = [];
     this.deferOutgoingUntilLatest = false;
     for (const entry of pending) {
-      this.upsert(entry);
+      this.publishOutgoing(entry);
     }
     this.resolveReplies();
     this.requestPhotos();
     this.notifySoon();
   }
 
-  private publishOutgoing(entry: MessageEntry): void {
-    if (this.deferOutgoingUntilLatest && this.hasMoreNewer && entry.isOutgoing) {
-      const index: number = this.deferredOutgoing.findIndex((e: MessageEntry): boolean => e.id === entry.id);
-      if (index >= 0) {
-        this.deferredOutgoing[index] = entry;
-      } else {
-        this.deferredOutgoing.push(entry);
+  // A send response, updateNewMessage and the final acknowledgement may arrive
+  // in any order. Only history can extend a window that still has newer pages.
+  private publishOutgoing(entry: MessageEntry): boolean {
+    if (this.retiredOutgoingIds.get(entry.id)) { return false; }
+    if (this.hasMoreNewer && this.indexOf(entry.id) < 0) {
+      if (this.deferOutgoingUntilLatest) {
+        const index: number = this.deferredOutgoing.findIndex((e: MessageEntry): boolean => e.id === entry.id);
+        if (index >= 0) {
+          this.deferredOutgoing[index] = entry;
+        } else {
+          this.deferredOutgoing.push(entry);
+        }
       }
-      return;
-    }
-    if (this.deferOutgoingUntilLatest && this.hasMoreNewer && entry.isOutgoing) {
-      this.publishOutgoing(entry);
-      return;
+      return false;
     }
     this.upsert(entry);
+    return true;
   }
 
   // Anchor of the one allowed cache-warm retry — see the comment in loadNewer.
@@ -2123,7 +2150,7 @@ export class MessageStore {
       const message = await sendWithChatPermissions(this.client, req, undefined, undefined, beforeSend);
       if (immediate) {
         const pendingId = (message['id'] as number | undefined) ?? 0;
-        if (pendingId !== 0) { this.sendStartedAt.set(pendingId, sentAt); }
+        if (pendingId !== 0 && !this.retiredOutgoingIds.get(pendingId)) { this.sendStartedAt.set(pendingId, sentAt); }
         this.publishOutgoing(buildMessageEntry(message, this.users));
         this.resolveReplies();
         this.notifySoon();
@@ -2191,7 +2218,7 @@ export class MessageStore {
 
   // Sync this composer edit to other devices. A newer edit takes precedence
   // over an earlier text send that is still parsing Markdown or checking permission.
-  saveDraft(text: string, replyToId: number): void {
+  saveDraft(text: string, replyToId: number, entities: TdObject[] = []): void {
     if (this.forumTopicId < 0) { return; }
     // [Draft] 探针：真机上「退出后草稿没保存」，保存/恢复两步原本都没留痕。
     logW(`[Draft] save chat=${this.chatId} len=${text.trim().length} reply=${replyToId}`);
@@ -2204,10 +2231,8 @@ export class MessageStore {
       const draft: TdObject = { '@type': 'draftMessage' };
       draft['date'] = Math.floor(Date.now() / 1000);
       if (text.trim() !== '') {
-        const ft: TdObject = { '@type': 'formattedText' };
-        ft['text'] = text;
         const content: TdObject = { '@type': 'draftMessageContentText' };
-        content['text'] = ft;
+        content['text'] = composeFormattedText(text, entities);
         draft['content'] = content;
       }
       if (replyToId !== 0) {
@@ -2427,7 +2452,7 @@ export class MessageStore {
     });
   }
 
-  async sendDocumentAsync(path: string, caption: string): Promise<void> {
+  async sendDocumentAsync(path: string, caption: string, entities: TdObject[] = [], parseMarkdown: boolean = false): Promise<void> {
     const pendingTopic = this.pendingTopicForSend(caption);
     if (pendingTopic !== null && !(await pendingTopic)) {
       throw new TdError(-1, 'failed to create bot topic');
@@ -2436,9 +2461,7 @@ export class MessageStore {
     content['document'] = MessageStore.wrapInputFile(
       'inputDocument', 'document', MessageStore.localFile(path));
     if (caption !== '') {
-      const ft: TdObject = { '@type': 'formattedText' };
-      ft['text'] = caption;
-      content['caption'] = ft;
+      content['caption'] = parseMarkdown ? await parseComposeMarkdown(this.client, caption, entities) : composeFormattedText(caption, entities);
     }
     const req: TdRequest = { '@type': 'sendMessage' };
     req['chat_id'] = this.chatId;
@@ -2446,7 +2469,7 @@ export class MessageStore {
     this.applyTopicScope(req);
     noteOutgoingChat(this.chatId);
     return sendWithChatPermissions(this.client, req).then((m: TdObject) => {
-      this.upsert(buildMessageEntry(m, this.users));
+      this.publishOutgoing(buildMessageEntry(m, this.users));
       // Media returned by sendMessage still needs the same local-file
       // resolution as history/new-message entries. Omitting this left a newly
       // sent sticker on its loading ring until the chat was reopened.
@@ -2476,7 +2499,7 @@ export class MessageStore {
     }
     this.applyTopicScope(req);
     return sendWithChatPermissions(this.client, req).then((m: TdObject): number => {
-      this.upsert(buildMessageEntry(m, this.users));
+      this.publishOutgoing(buildMessageEntry(m, this.users));
       this.requestPhotos();
       this.notifySoon();
       return (m['id'] as number | undefined) ?? 0;
@@ -2708,14 +2731,12 @@ export class MessageStore {
     });
   }
 
-  sendAudioAsync(path: string, caption: string): Promise<void> {
+  async sendAudioAsync(path: string, caption: string, entities: TdObject[] = [], parseMarkdown: boolean = false): Promise<void> {
     const content: TdObject = { '@type': 'inputMessageAudio' };
     content['audio'] = MessageStore.wrapInputFile(
       'inputAudio', 'audio', MessageStore.localFile(path));
     if (caption !== '') {
-      const ft: TdObject = { '@type': 'formattedText' };
-      ft['text'] = caption;
-      content['caption'] = ft;
+      content['caption'] = parseMarkdown ? await parseComposeMarkdown(this.client, caption, entities) : composeFormattedText(caption, entities);
     }
     return this.sendContent(content, 'sendAudio', 0, true).then((): void => {});
   }
@@ -2761,20 +2782,18 @@ export class MessageStore {
   // 裸的，服务端一律回 "InputFile is not specified"，GIF 直接发不出去（issue #105
   // 的回归）。这套 libtdjson 是半新半旧的 schema，所以不单押一边：先发包装的，
   // 真遇到不认识这个类的库再退回裸的，见 sendAnimations。
-  private animationInputContent(item: MediaSendItem, caption: string, wrapped: boolean): TdObject {
+  private animationInputContent(item: MediaSendItem, caption: string, wrapped: boolean, entities: TdObject[]): TdObject {
     const content: TdObject = { '@type': 'inputMessageAnimation' };
     const file: TdObject = MessageStore.localFile(item.path);
     content['animation'] = wrapped
       ? MessageStore.wrapInputFile('inputAnimation', 'animation', file) : file;
     if (caption !== '') {
-      const ft: TdObject = { '@type': 'formattedText' };
-      ft['text'] = caption;
-      content['caption'] = ft;
+      content['caption'] = composeFormattedText(caption, entities);
     }
     return content;
   }
 
-  private mediaInputContent(item: MediaSendItem, caption: string): TdObject {
+  private mediaInputContent(item: MediaSendItem, caption: string, entities: TdObject[]): TdObject {
     const inputFile: TdObject = MessageStore.localFile(item.path);
     const content: TdObject = {
       '@type': item.isVideo ? 'inputMessageVideo' : 'inputMessagePhoto'
@@ -2843,9 +2862,7 @@ export class MessageStore {
       }
     }
     if (caption !== '') {
-      const ft: TdObject = { '@type': 'formattedText' };
-      ft['text'] = caption;
-      content['caption'] = ft;
+      content['caption'] = composeFormattedText(caption, entities);
     }
     return content;
   }
@@ -2926,7 +2943,8 @@ export class MessageStore {
   // The picker may return up to nine mixed photos/videos. Two or more items
   // must use sendMessageAlbum; sending them one-by-one loses media_album_id and
   // the receiver can never render a real Telegram album.
-  async sendMedia(items: MediaSendItem[], caption: string, replyToId: number = 0): Promise<void> {
+  async sendMedia(items: MediaSendItem[], caption: string, replyToId: number = 0,
+    entities: TdObject[] = [], parseMarkdown: boolean = false): Promise<void> {
     if (items.length === 0) { return; }
     // Check the entire mixed selection before sending its first GIF/photo/video.
     try {
@@ -2937,10 +2955,11 @@ export class MessageStore {
       showSendPermissionError(error as Error);
       throw error as Error;
     }
-    return this.sendMediaChecked(items, caption, replyToId);
+    const formatted = parseMarkdown ? await parseComposeMarkdown(this.client, caption, entities) : composeFormattedText(caption, entities);
+    return this.sendMediaChecked(items, formatted['text'] as string, replyToId, formatted['entities'] as TdObject[]);
   }
 
-  private async sendMediaChecked(items: MediaSendItem[], caption: string, replyToId: number): Promise<void> {
+  private async sendMediaChecked(items: MediaSendItem[], caption: string, replyToId: number, entities: TdObject[]): Promise<void> {
     if (items.length === 0) {
       return Promise.resolve();
     }
@@ -2955,13 +2974,13 @@ export class MessageStore {
       const rest: MediaSendItem[] = items.filter(
         (item: MediaSendItem): boolean => animations.indexOf(item) < 0);
       // 配文跟着第一条走：先发的那一条带上它，与全是照片时的行为一致。
-      return this.sendAnimations(animations, rest.length === 0 ? caption : '', replyToId)
+      return this.sendAnimations(animations, rest.length === 0 ? caption : '', replyToId, entities)
         .then((): Promise<void> =>
-          rest.length === 0 ? Promise.resolve() : this.sendMediaChecked(rest, caption, replyToId));
+          rest.length === 0 ? Promise.resolve() : this.sendMediaChecked(rest, caption, replyToId, entities));
     }
     const contents: TdObject[] = [];
     for (let i = 0; i < items.length; i++) {
-      contents.push(this.mediaInputContent(items[i], i === 0 ? caption : ''));
+      contents.push(this.mediaInputContent(items[i], i === 0 ? caption : '', entities));
     }
     const req: TdRequest = {
       '@type': items.length > 1 ? 'sendMessageAlbum' : 'sendMessage'
@@ -3009,12 +3028,12 @@ export class MessageStore {
   // 逐条发出本地 GIF。相册装不下它们，只能一条一条来（Telegram 官方客户端
   // 在混选时也是这么做的：GIF 单独成条，其余合成相册）。
   private sendAnimations(items: MediaSendItem[], caption: string,
-      replyToId: number): Promise<void> {
+      replyToId: number, entities: TdObject[]): Promise<void> {
     let chain: Promise<void> = Promise.resolve();
     for (let i = 0; i < items.length; i++) {
       const item: MediaSendItem = items[i];
       const own: string = i === 0 ? caption : '';
-      chain = chain.then((): Promise<void> => this.sendOneAnimation(item, own, replyToId, true));
+      chain = chain.then((): Promise<void> => this.sendOneAnimation(item, own, replyToId, true, entities));
     }
     return chain.catch((e: TdError): Promise<void> => {
       logE(`MessageStore.sendAnimations failed: ${e.message}`);
@@ -3024,7 +3043,7 @@ export class MessageStore {
 
   // wrapped=true 发包装形状，被库拒了（旧 schema 不认 inputAnimation）再裸发一次。
   private async sendOneAnimation(item: MediaSendItem, caption: string, replyToId: number,
-    wrapped: boolean): Promise<void> {
+    wrapped: boolean, entities: TdObject[]): Promise<void> {
     const pendingTopic = this.pendingTopicForSend(caption);
     if (pendingTopic !== null && !(await pendingTopic)) {
       throw new TdError(-1, 'failed to create bot topic');
@@ -3033,7 +3052,7 @@ export class MessageStore {
     noteOutgoingChat(this.chatId);
     const req: TdRequest = { '@type': 'sendMessage' };
     req['chat_id'] = this.chatId;
-    req['input_message_content'] = this.animationInputContent(item, caption, wrapped);
+    req['input_message_content'] = this.animationInputContent(item, caption, wrapped, entities);
     if (replyToId > 0) {
       const replyTo: TdObject = { '@type': 'inputMessageReplyToMessage' };
       replyTo['message_id'] = replyToId;
@@ -3047,7 +3066,7 @@ export class MessageStore {
     }).catch((e: TdError): Promise<void> => {
       if (wrapped && animationShapeRejected(e.message)) {
         logW(`MessageStore.sendAnimation wrapped rejected (${e.message}), retrying bare`);
-        return this.sendOneAnimation(item, caption, replyToId, false);
+        return this.sendOneAnimation(item, caption, replyToId, false, entities);
       }
       return Promise.reject(e);
     });
@@ -3056,7 +3075,7 @@ export class MessageStore {
   // Send a sticker the user picked from an installed set (already on Telegram
   // servers — reference it by TDLib file id).
   // TDLib 1.8.71+ 将 sticker/width/height/thumbnail 收进 inputSticker 包装对象。
-  sendSticker(fileId: number, width: number, height: number): Promise<boolean> {
+  sendSticker(fileId: number, width: number, height: number, replyToId: number = 0): Promise<boolean> {
     const inputFile: TdObject = { '@type': 'inputFileId' };
     inputFile['id'] = fileId;
     const wrapper: TdObject = { '@type': 'inputSticker' };
@@ -3065,7 +3084,7 @@ export class MessageStore {
     wrapper['height'] = height;
     const content: TdObject = { '@type': 'inputMessageSticker' };
     content['sticker'] = wrapper;
-    return this.sendContent(content, 'sendSticker').then((id: number): boolean => id !== 0);
+    return this.sendContent(content, 'sendSticker', replyToId).then((id: number): boolean => id !== 0);
   }
 
   // Send a saved GIF (server-side file, referenced by id).
@@ -3078,16 +3097,13 @@ export class MessageStore {
   // 界面上就是"点了没反应"。
   //
   // 同样保留裸的回退：这套 libtdjson 是半新半旧的 schema，不单押一边。
-  sendAnimation(fileId: number, width: number, height: number, durationSec: number): void {
-    this.sendSavedAnimation(fileId, width, height, durationSec, true);
+  sendAnimation(fileId: number, width: number, height: number, durationSec: number,
+    replyToId: number = 0): Promise<boolean> {
+    return this.sendSavedAnimation(fileId, width, height, durationSec, replyToId, true);
   }
 
   private async sendSavedAnimation(fileId: number, width: number, height: number,
-    durationSec: number, wrapped: boolean): Promise<void> {
-    const pendingTopic = this.pendingTopicForSend('');
-    if (pendingTopic !== null && !(await pendingTopic)) {
-      return;
-    }
+    durationSec: number, replyToId: number, wrapped: boolean): Promise<boolean> {
     const inputFile: TdObject = { '@type': 'inputFileId' };
     inputFile['id'] = fileId;
     const content: TdObject = { '@type': 'inputMessageAnimation' };
@@ -3096,22 +3112,14 @@ export class MessageStore {
     content['width'] = width;
     content['height'] = height;
     content['duration'] = durationSec;
-    const req: TdRequest = { '@type': 'sendMessage' };
-    req['chat_id'] = this.chatId;
-    req['input_message_content'] = content;
-    this.applyTopicScope(req);
-    sendWithChatPermissions(this.client, req).then((m: TdObject): void => {
-      this.upsert(buildMessageEntry(m, this.users));
-      this.requestPhotos();
-      this.notifySoon();
-    }).catch((e: TdError): void => {
-      if (wrapped && animationShapeRejected(e.message)) {
-        logW(`MessageStore.sendAnimation wrapped rejected (${e.message}), retrying bare`);
-        this.sendSavedAnimation(fileId, width, height, durationSec, false);
-        return;
+    try {
+      return (await this.sendContent(content, 'sendAnimation', replyToId, true)) !== 0;
+    } catch (err) {
+      if (wrapped && animationShapeRejected((err as TdError).message)) {
+        return this.sendSavedAnimation(fileId, width, height, durationSec, replyToId, false);
       }
-      logE(`MessageStore.sendAnimation failed: ${e.message}`);
-    });
+      return false;
+    }
   }
 
   // 「添加到 GIF」：把一条动图消息里的文件存进账号的 saved animations。
@@ -3306,7 +3314,7 @@ export class MessageStore {
         ` windowLen=${this.messages.length} replaced=${replaced}`);
       if (replaced) {
         this.invalidateWindowPages();
-        this.messages = [];
+        this.clearMessageWindow();
         this.hasMoreOlder = true;
         this.olderLoadState = 'idle';
       }
@@ -3340,7 +3348,7 @@ export class MessageStore {
         ` detached=${detached} unsent=${unsent}`);
       if (detached && !unsent) {
         this.invalidateWindowPages();
-        this.messages = [];
+        this.clearMessageWindow();
         this.hasMoreOlder = true;
         this.olderLoadState = 'idle';
         // 最新页跟着窗口一起没了，所以向下一定还有东西可取。**这一句不能省**：
@@ -3635,7 +3643,6 @@ export class MessageStore {
     // 不收也不会丢：用户往下翻时由分页把它连同中间那段一起取回来。
     // injectLastMessageAtTail 早就有同样的门槛（见那边的注释），这里一直漏着。
     //
-    // 自己发出去的消息例外——那是用户刚做的动作，必须立刻可见。
     if (this.hasMoreNewer && !entry.isOutgoing) {
       const windowNewest: number =
         this.messages.length > 0 ? this.messages[this.messages.length - 1].id : 0;
@@ -3654,11 +3661,11 @@ export class MessageStore {
         return;
       }
     }
-    if (this.deferOutgoingUntilLatest && this.hasMoreNewer && entry.isOutgoing) {
-      this.publishOutgoing(entry);
-      return;
+    if (entry.isOutgoing) {
+      if (!this.publishOutgoing(entry)) { return; }
+    } else {
+      this.upsert(entry);
     }
-    this.upsert(entry);
     // 实时到达（不是翻历史翻出来的）。整段媒体的可见窗口对这些消息放行：
     // 它们一次就一条，用户多半正看着尾部，等滚动事件才下会明显发愣。
     this.liveArrivals.add(entry.id);
@@ -3690,6 +3697,7 @@ export class MessageStore {
     }
     // 行身份必须跨过这次替换：临时 id 那条的 rowId 传给真实 id 那条，
     // 列表才不会把它当成新行销毁重建（发完消息"闪一下"的来源）。
+    if (oldId !== m['id']) { this.retiredOutgoingIds.set(oldId, true); }
     const startedAt: number = this.sendStartedAt.get(oldId) ?? 0;
     if (startedAt !== 0) {
       this.sendStartedAt.delete(oldId);
@@ -4511,6 +4519,9 @@ export class MessageStore {
   // in mixed text use a static WEBP/thumbnail through ArkUI ImageSpan.
   private customEmojiRequested: Set<string> = new Set();
   private customEmojiFailed: Set<string> = new Set();
+  // 已解析过的自定义表情贴纸元信息：同一会话内再次收到相同独立自定义表情时直接套用，
+  // 避免被 customEmojiRequested.has(ceId) 短路后永久停在加载圈（退出重进才恢复）。
+  private resolvedCustomEmojiStickers: Map<string, ResolvedCustomEmojiSticker> = new Map();
   // 见 scheduleCustomEmojiHydrate。
   private hydrateTimer: number = -1;
   // 滚动中被冻结的 update 发布是否待冲刷（快照语义：pending 只是一位布尔，
@@ -4628,6 +4639,7 @@ export class MessageStore {
       return {
         emoji: r.emoji, count: r.count, isChosen: r.isChosen,
         customEmojiId: r.customEmojiId, customEmojiPath: path,
+        canGetAddedReactions: r.canGetAddedReactions,
         recentSenders: r.recentSenders, recentSenderKey: r.recentSenderKey, areTags: r.areTags, isPaid: r.isPaid
       };
     });
@@ -4696,9 +4708,65 @@ export class MessageStore {
     return (local['path'] as string | undefined) ?? '';
   }
 
+  private applyResolvedCustomEmoji(ceId: string, resolved: ResolvedCustomEmojiSticker): void {
+    let changed = false;
+    this.messages = this.messages.map((m: MessageEntry): MessageEntry => {
+      if (m.contentType !== 'customEmoji' || m.customEmojiId !== ceId) {
+        return m;
+      }
+      changed = true;
+      const c = cloneMessage(m);
+      c.contentType = 'sticker';
+      c.stickerFormat = resolved.format;
+      // 自定义表情解析回来也带合集（长按能看"这个表情属于哪一包"）。
+      c.stickerSetId = resolved.stickerSetId;
+      c.stickerUniqueId = resolved.stickerUniqueId;
+      c.isEmojiSticker = true;
+      c.photoWidth = 100;
+      c.photoHeight = 100;
+      c.photoFailed = false;
+      c.stickerFailed = false;
+      if (resolved.format === 'webp') {
+        c.photoFileId = resolved.srcId;
+        c.photoPath = resolved.sourceLocalPath !== '' ? resolved.sourceLocalPath
+          : (this.completedFilePaths.get(resolved.srcId) ?? '');
+        c.photoProgress = c.photoPath !== '' ? 100 : 0;
+        c.stickerFileId = 0;
+        c.stickerPath = '';
+        c.stickerProgress = 0;
+        c.stickerDownloadActive = false;
+      } else {
+        c.photoFileId = resolved.thumbId;
+        c.photoPath = resolved.thumbLocalPath !== '' ? resolved.thumbLocalPath
+          : (this.completedFilePaths.get(resolved.thumbId) ?? '');
+        c.photoProgress = c.photoPath !== '' ? 100 : 0;
+        c.stickerFileId = resolved.srcId;
+        c.stickerPath = resolved.sourceLocalPath !== '' ? resolved.sourceLocalPath
+          : (this.completedFilePaths.get(resolved.srcId) ?? '');
+        c.stickerProgress = c.stickerPath !== '' ? 100 : 0;
+        c.stickerDownloadActive = c.stickerPath === '' && resolved.srcId !== 0;
+      }
+      return c;
+    });
+    if (changed) {
+      this.requestPhotos(); // kick thumbnail + animated source downloads
+      this.notifySoon();
+    }
+  }
+
   private resolveCustomEmojiId(ceId: string, messageId: number, forceRetry: boolean = false): void {
-    if (ceId === '' || this.customEmojiRequested.has(ceId) ||
-      (!forceRetry && this.customEmojiFailed.has(ceId))) {
+    if (ceId === '') {
+      return;
+    }
+    const cached: ResolvedCustomEmojiSticker | undefined = this.resolvedCustomEmojiStickers.get(ceId);
+    if (cached !== undefined && !forceRetry) {
+      this.applyResolvedCustomEmoji(ceId, cached);
+      if (this.inlineCustomEmojiPathById.has(ceId)) {
+        this.scheduleCustomEmojiHydrate();
+      }
+      return;
+    }
+    if (this.customEmojiRequested.has(ceId) || (!forceRetry && this.customEmojiFailed.has(ceId))) {
       return;
     }
     if (forceRetry) {
@@ -4709,6 +4777,9 @@ export class MessageStore {
     const req: TdRequest = { '@type': 'getCustomEmojiStickers' };
     req['custom_emoji_ids'] = [ceId];
     this.client.send(req).then((res: TdObject) => {
+      if (this.closed) {
+        return;
+      }
       const stickers = (res['stickers'] as TdObject[] | undefined) ?? [];
       if (stickers.length === 0) {
         this.markCustomEmojiResolveFailed(ceId);
@@ -4728,6 +4799,8 @@ export class MessageStore {
           : (fmtName === 'stickerFormatWebm' ? 'webm' : ''));
       const file = st['sticker'] as TdObject | undefined;
       const srcId = file !== undefined ? ((file['id'] as number | undefined) ?? 0) : 0;
+      const fileRemote = file !== undefined ? (file['remote'] as TdObject | undefined) : undefined;
+      const stickerUniqueId = fileRemote !== undefined ? ((fileRemote['unique_id'] as string | undefined) ?? '') : '';
       const thumb = st['thumbnail'] as TdObject | undefined;
       const thumbFile = thumb !== undefined ? (thumb['file'] as TdObject | undefined) : undefined;
       const thumbId = thumbFile !== undefined ? ((thumbFile['id'] as number | undefined) ?? 0) : 0;
@@ -4739,7 +4812,9 @@ export class MessageStore {
       const thumbLocalPath = this.completedPathOf(thumbFile);
       if (sourceLocalPath !== '' && srcId !== 0) {
         this.completedFilePaths.set(srcId, sourceLocalPath);
-        publishThumbPath(srcId, sourceLocalPath);
+        if (!isVideoPath(sourceLocalPath)) {
+          publishThumbPath(srcId, sourceLocalPath);
+        }
       }
       if (thumbLocalPath !== '' && thumbId !== 0) {
         this.completedFilePaths.set(thumbId, thumbLocalPath);
@@ -4764,49 +4839,18 @@ export class MessageStore {
         }
       }
 
-      let changed = false;
-      this.messages = this.messages.map((m: MessageEntry): MessageEntry => {
-        if (m.contentType !== 'customEmoji' || m.customEmojiId !== ceId) {
-          return m;
-        }
-        changed = true;
-        const c = cloneMessage(m);
-        c.contentType = 'sticker';
-        c.stickerFormat = format;
-        // 自定义表情解析回来也带合集（长按能看"这个表情属于哪一包"）。
-        c.stickerSetId = stickerSetIdOf(st);
-        c.isEmojiSticker = true;
-        c.photoWidth = 100;
-        c.photoHeight = 100;
-        c.photoFailed = false;
-        c.stickerFailed = false;
-        if (format === 'webp') {
-          c.photoFileId = srcId;
-          c.photoPath = sourceLocalPath !== '' ? sourceLocalPath
-            : (this.completedFilePaths.get(srcId) ?? '');
-          c.photoProgress = c.photoPath !== '' ? 100 : 0;
-          c.stickerFileId = 0;
-          c.stickerPath = '';
-          c.stickerProgress = 0;
-          c.stickerDownloadActive = false;
-        } else {
-          c.photoFileId = thumbId;
-          c.photoPath = thumbLocalPath !== '' ? thumbLocalPath
-            : (this.completedFilePaths.get(thumbId) ?? '');
-          c.photoProgress = c.photoPath !== '' ? 100 : 0;
-          c.stickerFileId = srcId;
-          c.stickerPath = sourceLocalPath !== '' ? sourceLocalPath
-            : (this.completedFilePaths.get(srcId) ?? '');
-          c.stickerProgress = c.stickerPath !== '' ? 100 : 0;
-          c.stickerDownloadActive = c.stickerPath === '' && srcId !== 0;
-        }
-        return c;
-      });
+      const resolved: ResolvedCustomEmojiSticker = {
+        format: format,
+        stickerSetId: stickerSetIdOf(st),
+        stickerUniqueId: stickerUniqueId,
+        srcId: srcId,
+        thumbId: thumbId,
+        sourceLocalPath: sourceLocalPath,
+        thumbLocalPath: thumbLocalPath
+      };
+      this.resolvedCustomEmojiStickers.set(ceId, resolved);
       this.customEmojiFailed.delete(ceId);
-      if (changed) {
-        this.requestPhotos(); // kick thumbnail + animated source downloads
-        this.notifySoon();
-      }
+      this.applyResolvedCustomEmoji(ceId, resolved);
     }).catch((err: TdError) => {
       logE(`MessageStore.getCustomEmojiStickers(${ceId}) failed: ${err.message}`);
       this.markCustomEmojiResolveFailed(ceId);
@@ -4815,7 +4859,7 @@ export class MessageStore {
 
   // Send one custom emoji as its own message (formattedText + custom-emoji
   // entity — the receiver renders the animated emoji).
-  sendCustomEmoji(emoji: string, customEmojiId: string): void {
+  sendCustomEmoji(emoji: string, customEmojiId: string, replyToId: number = 0): Promise<boolean> {
     const ent: TdObject = { '@type': 'textEntity' };
     ent['offset'] = 0;
     ent['length'] = emoji.length; // UTF-16 units — matches TDLib's convention
@@ -4827,7 +4871,7 @@ export class MessageStore {
     ft['entities'] = [ent];
     const content: TdObject = { '@type': 'inputMessageText' };
     content['text'] = ft;
-    this.sendContent(content, 'sendCustomEmoji');
+    return this.sendContent(content, 'sendCustomEmoji', replyToId).then((id: number): boolean => id !== 0);
   }
 
   // 媒体自动下载的可见窗口，由 ChatPage 的 onScrollIndex 推进（消息 id 区间）。
@@ -6745,7 +6789,7 @@ export class MessageStore {
       this.newerLoadState = 'end';
       this.initialHistoryState = 'ready';
       this.initialHistoryError = '';
-      this.messages = [];
+      this.clearMessageWindow();
       this.notifySoon();
       return;
     }
@@ -7141,9 +7185,7 @@ export class MessageStore {
         const target = targetIndex >= 0 ? this.messages[targetIndex] : undefined;
         if (target === undefined) {
           // 之前拉过的先用缓存补上。loadAround 会整体替换窗口、条目重建，
-          // replyText 又变空——而 repliedFetched 记着"已经拉过"，于是请求被挡、
-          // 引用块永远空着（点引用跳过去再划回来就必现）。缓存让重建后的条目
-          // 不用重新请求就能恢复。
+          // 回到这段历史时 replyText 会再次为空，优先采用已取回的预览。
           const cached = this.repliedPreview.get(e.replyToMessageId);
           if (cached !== undefined) {
             const restored = cloneMessage(e);
@@ -7188,13 +7230,13 @@ export class MessageStore {
     } finally { drawnStageMetrics.end(traced); }
   }
 
-  // 按需拉取被回复的原消息。只拉一次：请求过的记在 repliedFetched 里，
-  // 失败（原消息已删除等）同样不再重试，否则每次 notify 都会再发一轮。
+  // Coalesce in-flight lookups. Both resolved and unavailable previews can be
+  // reused across history jumps until they age out of the recent cache.
   private fetchRepliedMessage(messageId: number): void {
-    if (this.repliedFetched.has(messageId)) {
+    if (this.pendingReplies.has(messageId) || this.repliedPreview.get(messageId) !== undefined) {
       return;
     }
-    this.repliedFetched.add(messageId);
+    this.pendingReplies.add(messageId);
     const req: TdRequest = { '@type': 'getMessage' };
     req['chat_id'] = this.chatId;
     req['message_id'] = messageId;
@@ -7220,8 +7262,7 @@ export class MessageStore {
         this.markReplyUnavailable(messageId);
         return;
       }
-      // Remember it: the window can be replaced (loadAround) any number of
-      // times, and the fetch guard would refuse to ask again.
+      // Preserve the preview across nearby history-window replacements.
       // 窗口外拉回来的这条**多半还没下载**，photoPath 是空的——引用块就只有
       // 两行字。不为它补一次下载：那是为了一张 30vp 的小图去排一个下载任务，
       // 而用户正等着看的是别的东西（见 issue「点全屏加载很久」那轮的优先级账）。
@@ -7252,7 +7293,7 @@ export class MessageStore {
     }).catch((e: TdError): void => {
       logE(`MessageStore.getMessage(reply ${messageId}) failed: ${e.message}`);
       this.markReplyUnavailable(messageId);
-    });
+    }).finally((): void => { this.pendingReplies.delete(messageId); });
   }
 
   // 拉不到原消息（已删除、无权限）时也得落一个结果。气泡现在只要

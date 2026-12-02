@@ -32,6 +32,7 @@ function postSafe(event: object): void {
 
 interface TdWorkerCommand {
   kind: string;
+  extra?: string;
   json?: string;
   request?: object;
   // init 时带上来的本地化文案（预览里的"照片""语音"等）。
@@ -459,6 +460,17 @@ function handleCommand(msg: TdWorkerCommand): void {
       }
       deliver(obj);
     });
+  } else if (msg.kind === 'flushChatListSnapshot' && msg.extra !== undefined) {
+    // Visible unread pagination needs the entries/positions before deciding
+    // to load another page or publish an empty list. FIFO puts both snapshots
+    // before the acknowledgement, including when loadChats was already cached.
+    flushCoalesced();
+    batch.flush();
+    flushEntries();
+    flushOrder();
+    const response: TdObject = { '@type': 'ok', '@extra': msg.extra };
+    const ack: TdWorkerEvent = { kind: 'recv', payload: response };
+    postSafe(ack);
   } else if (msg.kind === 'send') {
     // 请求以对象跨线程（A 批 1 的发送侧）：序列化在**本线程**、tdSend 之前。
     // json 分支留给 TdBridge.send 的直通形态，两条路互斥。

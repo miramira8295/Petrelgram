@@ -10,8 +10,16 @@
 # which is why this replaces the old libtdjson-only fetch script.
 set -eu
 REPO="miramira8295/TelegramForHarmony"
-DEST="$(dirname "$0")/../entry/libs/arm64-v8a"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
+DEST="$SCRIPT_DIR/../entry/libs/arm64-v8a"
 LIBS="libtdjson.so libtgcalls_ohos.so"
+
+if [ -z "${OHOS_NDK_HOME:-}" ] && [ -d /Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/native ]; then
+  export OHOS_NDK_HOME=/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony
+fi
+if ! command -v cmake >/dev/null && [ -n "${OHOS_NDK_HOME:-}" ]; then
+  export PATH="$OHOS_NDK_HOME/native/build-tools/cmake/bin:$PATH"
+fi
 
 TAG="${1:-}"
 if [ -z "$TAG" ]; then
@@ -30,18 +38,30 @@ if [ -z "$TAG" ]; then
 fi
 
 mkdir -p "$DEST"
+STAGE="$(mktemp -d "$DEST/.fetch-libs.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+verify_tdlib() {
+  cmake "-DTDJSON_LIBRARY=$1" -P "$SCRIPT_DIR/verify-tdlib.cmake" >/dev/null 2>&1
+}
 for lib in $LIBS; do
   URL="https://github.com/$REPO/releases/download/$TAG/$lib"
   echo "Downloading $URL ..."
-  if ! curl -fL "$URL" -o "$DEST/$lib"; then
-    echo ""
-    echo "ERROR: download of $lib failed at tag $TAG. Either that release does not"
-    echo "carry this asset, or you are offline. Build from source instead:"
-    echo "  scripts/build-tdlib.sh        (libtdjson.so)"
-    echo "  scripts/build-tgcalls-ohos.sh (libtgcalls_ohos.so)"
+  if curl -fL "$URL" -o "$STAGE/$lib"; then
+    if [ "$lib" != libtdjson.so ] || verify_tdlib "$STAGE/$lib"; then
+      continue
+    fi
+    echo "Release $TAG predates the TDLib storage fixes."
+  fi
+  if [ "$lib" != libtdjson.so ]; then
+    echo "Could not fetch $lib at $TAG. Use scripts/build-tgcalls-ohos.sh to build it."
     exit 1
   fi
-  file "$DEST/$lib"
+  if verify_tdlib "$DEST/$lib"; then
+    cp -p "$DEST/$lib" "$STAGE/$lib"
+  else
+    echo "Building the pinned TDLib with this checkout's fixes."
+    TDLIB_OUTPUT_DIR="$STAGE" bash "$SCRIPT_DIR/build-tdlib.sh"
+  fi
 done
 
 # Each artifact must advertise a SONAME equal to its packaged filename so it
@@ -50,10 +70,10 @@ done
 # absent (see build-tdlib.sh). Verify, and self-heal when patchelf is present.
 if command -v patchelf >/dev/null 2>&1; then
   for lib in $LIBS; do
-    SONAME="$(patchelf --print-soname "$DEST/$lib" 2>/dev/null || echo '')"
+    SONAME="$(patchelf --print-soname "$STAGE/$lib" 2>/dev/null || echo '')"
     if [ "$SONAME" != "$lib" ]; then
       echo "WARN: $lib advertises SONAME '$SONAME', normalizing to $lib"
-      patchelf --set-soname "$lib" "$DEST/$lib"
+      patchelf --set-soname "$lib" "$STAGE/$lib"
     fi
   done
 else
@@ -65,6 +85,10 @@ else
   echo "        patchelf --set-soname <lib> \"$DEST/<lib>\""
 fi
 
+for lib in $LIBS; do
+  mv -f "$STAGE/$lib" "$DEST/$lib"
+  file "$DEST/$lib"
+done
 echo ""
 echo "Done. $DEST now contains:"
 for lib in $LIBS; do

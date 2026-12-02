@@ -195,7 +195,7 @@ function computeMutableSig(m: MessageEntry): string {
   }
   for (const r of m.reactions) {
     // 自定义 emoji 的位图路径要进指纹，否则下载完成后气泡不会重建。
-    s += `|${r.emoji}${r.customEmojiId}${r.customEmojiPath}${r.count}${r.isChosen ? 'c' : ''}:${r.recentSenderKey ?? ''}:${r.areTags === true}:${r.isPaid === true}`;
+    s += `|${r.emoji}${r.customEmojiId}${r.customEmojiPath}${r.count}${r.isChosen ? 'c' : ''}:${r.recentSenderKey ?? ''}:${r.areTags === true}:${r.isPaid === true}:${r.canGetAddedReactions ?? ''}`;
   }
   for (const row of m.inlineButtons) {
     for (const b of row) {

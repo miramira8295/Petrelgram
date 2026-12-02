@@ -1,3 +1,5 @@
+import { RecentValues } from './recentValues';
+
 // 媒体缩略图路径的旁路通道。
 //
 // 路径原本写在 MessageEntry 里、并进了 collapseAlbums 的行 key：一张缩略图
@@ -10,7 +12,7 @@
 //
 // 进程级全局：同一个文件在任何聊天里都是同一份，解析一次全局可用，也能
 // 跨页面存活。
-const paths: Map<number, string> = new Map();
+const paths: RecentValues<string> = new RecentValues<string>();
 const subs: Map<number, Set<(path: string) => void>> = new Map();
 
 // 空路径不发布：那代表"还没下好"，不是一次内容更新。同理，路径没变也不
@@ -35,6 +37,7 @@ export function subscribeThumbPath(fileId: number, cb: (path: string) => void): 
   if (listeners === undefined) {
     listeners = new Set<(path: string) => void>();
     subs.set(fileId, listeners);
+    paths.watch(fileId);
   }
   listeners.add(cb);
   return (): void => {
@@ -43,6 +46,7 @@ export function subscribeThumbPath(fileId: number, cb: (path: string) => void): 
       current.delete(cb);
       if (current.size === 0) {
         subs.delete(fileId);
+        paths.unwatch(fileId);
       }
     }
   };

@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Ketuk untuk membuka, lalu pilih “%1$s”"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Urutkan ulang"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Bisukan semua"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Hanya yang belum dibaca"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Tampilkan semua"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Tidak ada obrolan yang belum dibaca"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "Bisukan obrolan di “%1$s”?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Obrolan ini (%1$d) akan dibisukan tanpa batas waktu di semua folder. Obrolan yang ditambahkan nanti tetap memakai pengaturan notifikasinya."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Folder ini menyembunyikan obrolan yang dibisukan."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Tidak ada obrolan yang perlu dibisukan"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Daftar obrolan lengkap tidak dapat dimuat. Coba lagi."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Obrolan dibisukan · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Dibisukan · %1$d   Belum selesai · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Coba lagi untuk obrolan yang tersisa"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Teks berformat"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Teks berformat"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Pratinjau"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Pesan"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Postingan panjang"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Tebal"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "Miring"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Garis bawah"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Coret"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Spoiler"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Kode sebaris"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Tautan"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Hapus format"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Alamat tautan"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Terapkan"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Teks ini tidak dapat dikonversi"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Pilih teks terlebih dahulu"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Format tidak dapat diterapkan. Periksa pilihan dan tautan."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "%1$d karakter sumber"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Tulis pesan"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Tulis postingan"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Draf"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "Kepada · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Kutipan"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Blok kode"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Judul"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Daftar"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Daftar tugas"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Ulangi"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Daftar bernomor"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Pemisah"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Tabel"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Kolom"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "URL tautan tidak valid. Masukkan URL lengkap atau domain."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Sumber %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __miring__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · %1$d gaya teks tersimpan"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Post panjang · *miring* · tabel & gambar"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Draf post disimpan terpisah; draf pesan Anda tetap aman"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Draf post tersimpan — Anda bisa kembali kapan saja"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Ketuk teks spoiler untuk membuka"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Spoiler terbuka · Ketuk untuk sembunyikan"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "Gambar akan diunduh dan dilampirkan saat mengirim"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Tandai semua sudah dibaca"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "Tandai chat di “%1$s” sebagai sudah dibaca?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Chat belum dibaca ini (%1$d) akan ditandai sudah dibaca di semua folder."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Folder ini menyembunyikan chat yang sudah dibaca."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Tidak ada chat belum dibaca"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Daftar chat lengkap gagal dimuat. Coba lagi."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Ditandai sudah dibaca · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Ditandai dibaca · %1$d   Belum selesai · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Coba lagi chat yang belum selesai"
     }
   ]
 }

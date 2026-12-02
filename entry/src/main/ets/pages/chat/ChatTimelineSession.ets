@@ -27,13 +27,22 @@ import { FloatingDateState } from './FloatingDateOverlay';
 import { firstRowBelowChrome, floatDateNeedsRescan, floatDateScrollMovedEnough } from '../../util/floatDateGate';
 import { isInteriorRowRemoval } from '../../util/rowRemoval';
 import { AT_BOTTOM_KEEP, AT_BOTTOM_YES, atBottomVerdict } from '../../util/atBottom';
-import { bottomFollowShouldApply, nearBottomFollowGeometry } from '../../util/bottomFollow';
+import { AT_BOTTOM_TOLERANCE_VP, bottomFollowShouldApply, nearBottomFollowGeometry } from '../../util/bottomFollow';
 import { stackFromEndWanted } from '../../util/stackFromEnd';
 import { messageSelectionContentWidth } from '../../util/messageSelection';
 import { groupIndexOf, AlbumGroup, RunHeadHints } from '../../util/collapseAlbums';
 import { planEdgeSpliceRows, EdgeSplicePlan, patchIndicesAfterPrepend, SPLICE_PUBLISH_ENABLED, SPLICE_PATCH_PUBLISH_ENABLED, PUBLISH_DUPLICATE_SCAN, DuplicateRowReport, findDuplicateIdentities } from '../../util/splicePublish';
 import { PrependChunker, PREPEND_CHUNK_ENABLED } from '../../util/prependChunker';
 import { RowFadeTransition, initialRowRevealDelay, rowFadeAnimationActive, rowFadeTransition } from '../../util/rowFadeGate';
+import {
+  LIVE_MESSAGE_BURST_ANIM_LIMIT, LIVE_MESSAGE_ENTRANCE_TTL_MS, LIVE_MESSAGE_SMOOTH_MAX_DISTANCE_ROWS,
+  LiveTailPushMode, LiveTailPushPlan, PROGRAMMATIC_TAIL_SCROLL_GUARD_MS, liveTailAppendRowIds,
+  planLiveTailPush, shouldSuppressScrollSideEffects
+} from '../../util/liveMessageEntrance';
+import {
+  NOOP_TIMELINE_ROW_TRANSITION_MODIFIER, TimelineRowTransitionModifier,
+  createInitialRowFadeModifier, createLiveMessageEntranceModifier
+} from '../../util/timelineRowTransitionModifier';
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
 import { LiveTopCardController } from './LiveTopCardController';
 import { SelectionSession } from './SelectionSession';
@@ -51,6 +60,12 @@ import { ChatTimelineSnapshot, coalesceChatTimelineSnapshot, emptyChatTimelineSn
 import { ChatViewportGeometry } from '../../util/chatViewportGeometry';
 import { INITIAL_TIMELINE_REVEAL_ROW_LIMIT, INITIAL_TIMELINE_ROW_FADE_MS, INITIAL_TIMELINE_ROW_STAGGER_MS, PREPARED_MESSAGE_CACHE_LIMIT, INITIAL_BOTTOM_PRESENT_MIN_MS, INITIAL_MESSAGE_RELEASE_DELAY_MS, INITIAL_MESSAGE_TRANSITION_SETTLE_MS, INITIAL_TIMELINE_PRESENT_MIN_MS } from '../../util/chatPageTuning';
 import { OLDER_TRIGGER_ROWS, olderTriggerHit } from '../../util/olderPaging';
+
+export interface ComposerResizeAnchor {
+  index: number;
+  rowId: number;
+  distanceFromEnd: number;
+}
 
 export interface ChatTimelineBindings {
   scheduleComposerEditorMount: () => void;
@@ -89,10 +104,13 @@ export interface ChatTimelineBindings {
   syncReturnState: () => void;
   markVisibleRead: (end: number) => void;
   closeBottomPanels: () => void;
+  captureDrawerDismissTap: () => (() => void) | undefined;
   dismissKeyboardOnUserScroll: () => void;
   keyboardVisible: () => boolean;
   capMessageReuseBuckets: () => void;
   cancelImeFollow: () => void;
+  onListViewportHeightChange: (oldHeight: number, height: number) => void;
+  onComposerListScroll: (stopped: boolean) => void;
 }
 
 export interface PreparedMessageBubble {
@@ -137,11 +155,30 @@ interface InitialMessageStageTarget {
 
 type InitialMessageReleaseResult = 'released' | 'waiting' | 'finished';
 
+interface LiveIncomingRowEntry {
+  expiresAt: number;
+  modifier: TimelineRowTransitionModifier;
+}
+
 @ObservedV2
 export class ChatTimelineSession {
   private bindings: ChatTimelineBindings | null = null;
   private scrollWorkTimers: Set<number> = new Set<number>();
   private scrollWorkEpoch: number = 0;
+  private idleTrimQueued: boolean = false;
+  private viewportFirstRowId: number = 0;
+  private viewportLastRowId: number = 0;
+  private liveIncomingModifiers: Map<number, LiveIncomingRowEntry> = new Map<number, LiveIncomingRowEntry>();
+  private pendingAppendAnimateMs: number = 0;
+  private programmaticTailScrollActive: boolean = false;
+  private programmaticTailScrollUntil: number = 0;
+  private programmaticTailScrollTimer: number = -1;
+  // getItemRect() uses List-local coordinates, including while an IME or drawer is open.
+  listViewportHeight: number = 0;
+  // A proven reading intention survives native relayouts during an entire IME session.
+  // atBottom is the latest geometry verdict and can legitimately flip during that session.
+  composerAtTail: boolean = false;
+  private finishDrawerDismissTap?: () => void;
 
   jumpLandingHolding(): boolean { return this.bindings!.jumpLandingHolding(); }
 
@@ -149,10 +186,19 @@ export class ChatTimelineSession {
 
   invalidateScrollWork(): void {
     this.followIntentEpoch++;
+    this.composerAtTail = false;
+    this.finishDrawerDismissTap = undefined;
+    this.bindings?.cancelImeFollow();
     this.clearSelfSendFollow();
+    this.endProgrammaticTailScroll();
+    this.pendingAppendAnimateMs = 0;
+    this.liveIncomingModifiers.clear();
     this.bottomLayoutFollowSeq++;
     this.bottomFollowPending = false;
     this.scrollWorkEpoch++;
+    this.idleTrimQueued = false;
+    this.viewportFirstRowId = 0;
+    this.viewportLastRowId = 0;
     this.scrollWorkTimers.forEach((timer: number): void => { clearTimeout(timer); });
     this.scrollWorkTimers.clear();
   }
@@ -612,6 +658,9 @@ export class ChatTimelineSession {
   // collapseAlbums 每次都产出全新对象，而 Repeat 按 item 引用判断要不要刷新，
   // 不还原没变过的行就等于每次发布都刷新整个可见窗口。
   publishGroupsNow(target: AlbumGroup[]): void {
+    const previousCount: number = this.groups.length;
+    const appendAnimateMs: number = this.pendingAppendAnimateMs;
+    this.pendingAppendAnimateMs = 0;
     const traced = drawnStageMetrics.begin(DrawnStage.GroupsPublish);
     try {
       // 头插超过 List.cachedCount 行时只放出紧贴已显示内容的那一批，其余到点续发
@@ -677,13 +726,36 @@ export class ChatTimelineSession {
           if (plan !== null && plan.kind === 'prepend') {
             this.splicePrependGroups(next, plan.count);
           } else if (patchShape && SPLICE_PATCH_PUBLISH_ENABLED) {
-            this.spliceAppendGroups(next, plan!.count);
+            if (appendAnimateMs > 0 && plan!.kind === 'append') {
+              animateToUI({
+                duration: appendAnimateMs,
+                curve: Curve.FastOutSlowIn
+              }, (): void => {
+                this.spliceAppendGroups(next, plan!.count);
+                this.commitTimelineSnapshot();
+              });
+            } else {
+              this.spliceAppendGroups(next, plan!.count);
+            }
           } else if (plan !== null && !patchShape) {
             this.spliceDropGroups(next, plan.kind, plan.count);
           } else {
-            this.replaceTimelineGroups(next);
+            if (appendAnimateMs > 0 && next.length > previousCount) {
+              animateToUI({
+                duration: appendAnimateMs,
+                curve: Curve.FastOutSlowIn
+              }, (): void => {
+                this.replaceTimelineGroups(next);
+                this.commitTimelineSnapshot();
+              });
+            } else {
+              this.replaceTimelineGroups(next);
+            }
           }
         }
+      }
+      if (next.length > previousCount && next.length >= TRIM_TRIGGER_ROWS) {
+        this.queueIdleWindowTrim();
       }
       if (!this.pageVisible && changed) {
         this.hiddenListDirty = true;
@@ -876,6 +948,118 @@ export class ChatTimelineSession {
   //
   // 出场一律 IDENTITY：虚拟滚动每帧都在拆行，给出场挂效果等于把节点的销毁往后
   // 拖，那是纯粹的负收益。
+  // 在发布新快照之前登记实时尾部新增行（按稳定 rowId，非响应式 Map，零全屏重算），
+  // 并决定协同顶起策略：短列表用一次性 animateTo，长列表用 B1 scrollToIndex(..., true, END)。
+  prepareLiveTailEntrance(nextGroups: AlbumGroup[], durationMs: number): LiveTailPushMode {
+    if (durationMs <= 0) {
+      return 'none';
+    }
+    const prevLen: number = this.groups.length;
+    const nextLen: number = nextGroups.length;
+    const added: number = nextLen - prevLen;
+    if (added <= 0 || added > LIVE_MESSAGE_BURST_ANIM_LIMIT) {
+      return 'none';
+    }
+    const prevAnchor: number[] = prevLen > 0
+      ? [this.groups[prevLen - 1].head.rowId || this.groups[prevLen - 1].head.id]
+      : [];
+    const tailRowIds: number[] = [];
+    if (prevLen > 0) {
+      tailRowIds.push(nextGroups[prevLen - 1].head.rowId || nextGroups[prevLen - 1].head.id);
+    }
+    for (let i = prevLen; i < nextLen; i++) {
+      tailRowIds.push(nextGroups[i].head.rowId || nextGroups[i].head.id);
+    }
+    const appendedRowIds: number[] = liveTailAppendRowIds(prevAnchor, tailRowIds);
+    if (appendedRowIds.length === 0) {
+      return 'none';
+    }
+    const distanceFromTailRows: number = this.curEndIdx >= 0 && this.indexGroupsLen === prevLen
+      ? Math.max(0, nextLen - 1 - this.curEndIdx)
+      : added;
+    const plan: LiveTailPushPlan = planLiveTailPush({
+      durationMs: durationMs,
+      appendedCount: appendedRowIds.length,
+      stackFromEnd: this.stackFromEndWanted(),
+      userScrolling: this.listTouchActive || this.timelineScrollActive,
+      distanceFromTailRows: distanceFromTailRows
+    });
+    if (plan.mode === 'none') {
+      return 'none';
+    }
+    this.markLiveIncomingRows(appendedRowIds, plan.enterDurationMs, plan.enterDelayMs);
+    if (plan.mode === 'short_animate_to') {
+      this.pendingAppendAnimateMs = plan.enterDurationMs;
+    }
+    return plan.mode;
+  }
+
+  private markLiveIncomingRows(rowIds: number[], durationMs: number, delayMs: number): void {
+    const now: number = Date.now();
+    if (this.liveIncomingModifiers.size > 0) {
+      const expired: number[] = [];
+      this.liveIncomingModifiers.forEach((entry: LiveIncomingRowEntry, key: number): void => {
+        if (now > entry.expiresAt) {
+          expired.push(key);
+        }
+      });
+      for (let i = 0; i < expired.length; i++) {
+        this.liveIncomingModifiers.delete(expired[i]);
+      }
+    }
+    for (let i = 0; i < rowIds.length; i++) {
+      const rowId: number = rowIds[i];
+      if (rowId <= 0 || this.liveIncomingModifiers.has(rowId)) {
+        continue;
+      }
+      const modifier: TimelineRowTransitionModifier = createLiveMessageEntranceModifier(
+        durationMs,
+        delayMs,
+        (): void => {
+          this.liveIncomingModifiers.delete(rowId);
+        }
+      );
+      if (modifier.active) {
+        this.liveIncomingModifiers.set(rowId, {
+          expiresAt: now + LIVE_MESSAGE_ENTRANCE_TTL_MS,
+          modifier: modifier
+        });
+      }
+    }
+  }
+
+  // ListItem 外壳层的按需转场修饰器：
+  //   · 首屏揭示窗内：沿用既有逐条微淡入；
+  //   · 实时尾部新消息：克制轻滑（淡入 + 18vp 上浮，非对称出场 IDENTITY）；
+  //   · 其余 99.9% 滚动/历史行：返回静态 NOOP 单例，根本不调用 instance.transition()。
+  timelineRowTransitionModifier(index: number, item: AlbumGroup): TimelineRowTransitionModifier {
+    const rowDeferred: boolean = item.initialDeferred === true;
+    const armed: boolean = this.initialRowFadeArmed(rowDeferred);
+    const delay: number = this.initialTimelineRowRevealDelay(index);
+    const plan: RowFadeTransition = rowFadeTransition(
+      this.chatTgsScrollActive,
+      armed && delay >= 0,
+      powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, INITIAL_TIMELINE_ROW_FADE_MS),
+      Math.max(0, delay)
+    );
+    if (plan.enabled) {
+      return createInitialRowFadeModifier(plan.duration, plan.delay);
+    }
+    if (rowDeferred || this.liveIncomingModifiers.size === 0) {
+      return NOOP_TIMELINE_ROW_TRANSITION_MODIFIER;
+    }
+    const rowId: number = item.head.rowId || item.head.id;
+    const entry: LiveIncomingRowEntry | undefined = this.liveIncomingModifiers.get(rowId);
+    if (entry === undefined) {
+      return NOOP_TIMELINE_ROW_TRANSITION_MODIFIER;
+    }
+    if (Date.now() > entry.expiresAt) {
+      this.liveIncomingModifiers.delete(rowId);
+      return NOOP_TIMELINE_ROW_TRANSITION_MODIFIER;
+    }
+    return entry.modifier;
+  }
+
   initialRowFadeTransition(index: number, rowDeferred: boolean): TransitionEffect {
     // 先求闩（会续期 armedAt，有副作用，每行都得走），再看这一行在不在揭示窗口里：窗口外的行
     // 不做入场动画（见 util/rowFadeGate.ROW_OUTSIDE_REVEAL_WINDOW）。
@@ -935,6 +1119,7 @@ export class ChatTimelineSession {
 
   handleTimelineTouch(e: TouchEvent): void {
     if (e.type === TouchType.Down) {
+      this.finishDrawerDismissTap = this.bindings!.captureDrawerDismissTap();
       this.userTouchSeq++;
       this.scrollActionSeq++;
       this.bindings!.onUserTimelineInput();
@@ -946,7 +1131,8 @@ export class ChatTimelineSession {
       this.finishInitialMessageStageForInteraction();
       this.bindings!.cancelImeFollow();
       this.listTouchActive = true;
-      // 手指按到列表上＝位置归用户所有，撤掉刚发送时那条强制贴底窗口。
+      // 手指按到列表上＝位置归用户所有，撤掉刚发送时那条强制贴底窗口和程序化平滑贴底。
+      this.endProgrammaticTailScroll();
       this.clearSelfSendFollow();
       this.keyboardUpAtTouchDown = this.bindings!.keyboardVisible();
       this.olderArmed = true;
@@ -955,6 +1141,11 @@ export class ChatTimelineSession {
     } else if (e.type === TouchType.Up || e.type === TouchType.Cancel) {
       this.listTouchActive = false;
       this.keyboardUpAtTouchDown = false;
+      const finishTap = this.finishDrawerDismissTap;
+      this.finishDrawerDismissTap = undefined;
+      // A real drag clears this tap in onWillScroll. listUserScrollActive can
+      // still describe the previous gesture or a drawer-induced layout callback.
+      if (e.type === TouchType.Up) { finishTap?.(); }
       // 按下又抬起、中间根本没滑（listUserScrollActive 没翻真）：不会有
       // onFloatDateHidden，按住那一会儿被翻译滑动闸攒下的状态得在这里放出。
       if (!this.listUserScrollActive) {
@@ -976,6 +1167,8 @@ export class ChatTimelineSession {
       this.curStartIdx = start;
       this.curEndIdx = end;
       this.indexGroupsLen = this.groups.length;
+      this.viewportFirstRowId = this.groups[start]?.head.rowId ?? 0;
+      this.viewportLastRowId = this.groups[end]?.head.rowId ?? 0;
       if (this.bindings!.imeTailPinned()) {
         return;
       }
@@ -1020,6 +1213,7 @@ export class ChatTimelineSession {
     // edge spring does not cancel a send explicitly requested during that motion.
     if (_offset !== 0 && (source === ScrollSource.DRAG || source === ScrollSource.OTHER_USER_INPUT ||
       source === ScrollSource.SCROLL_BAR)) {
+      this.finishDrawerDismissTap = undefined;
       this.bindings!.topCard.onPinnedUserScroll();
       if (!this.listTouchActive) {
         // Wheel and scrollbar input can take over without a preceding Touch.Down.
@@ -1028,6 +1222,8 @@ export class ChatTimelineSession {
       }
       this.followIntentEpoch++;
       this.clearSelfSendFollow();
+      this.endProgrammaticTailScroll();
+      this.bindings!.cancelImeFollow();
       this.bottomLayoutFollowSeq++;
       this.bottomFollowPending = false;
     }
@@ -1041,14 +1237,18 @@ export class ChatTimelineSession {
       if (this.bindings!.imeTailPinned() && !this.listTouchActive) {
         return;
       }
-      if (state !== ScrollState.Idle && offset !== 0) {
+      if (state !== ScrollState.Idle && offset !== 0 && !this.isProgrammaticTailScrollActive()) {
         noteScrollPlaceholderMotion();
       }
       if (this.nextDidScrollIsUserDriven && state !== ScrollState.Idle) {
         this.userScrollOffsetTotal += offset;
       }
       this.nextDidScrollIsUserDriven = false;
+      const prevAtBottom: boolean = this.atBottom;
       this.refreshAtBottom();
+      if (this.atBottom && !prevAtBottom) {
+        this.bindings!.syncReturnState?.();
+      }
       this.bindings!.flash.syncFlashRect();
       if (state === ScrollState.Scroll) {
         this.accumulateNewerDrag(offset);
@@ -1064,10 +1264,19 @@ export class ChatTimelineSession {
       if (this.listUserScrollActive) {
         this.updateFloatDate(this.curStartIdx);
       }
+      if (!this.timelineScrollActive && !this.listTouchActive && this.composerAtTail) {
+        this.bindings!.onComposerListScroll(false);
+      }
     } finally { drawnStageMetrics.end(traced); }
   }
 
   handleTimelineScrollStart(): void {
+    // 实时新消息触发的程序化平滑贴底（B1）不是用户手动滑屏：
+    // 绝不能开启 fastScroll、setScrollActive(true)（否则 MessageStore 会冻结后续
+    // update 通知且占位/动画降级）或暂停贴纸解码。用户一旦按住或拖拽会立即取消此标记。
+    if (this.isProgrammaticTailScrollActive()) {
+      return;
+    }
     this.timelineScrollActive = true;
     this.bindings!.playSlot.setScrolling(true);
     setScrollActive(true);
@@ -1078,10 +1287,25 @@ export class ChatTimelineSession {
     this.bindings!.dismissKeyboardOnUserScroll();
   }
 
-  // 窗口裁剪：**只在这里调**。停稳 + 手指抬起是唯一允许改行数的时刻，
+  // Live arrivals also grow a stationary timeline, without a touch-up or scroll-stop.
+  // Run outside publication and use only the viewport that ArkUI actually reported.
+  private queueIdleWindowTrim(): void {
+    if (this.idleTrimQueued || this.listTouchActive || this.timelineScrollActive) { return; }
+    this.idleTrimQueued = true;
+    this.scheduleScrollWork((): void => {
+      this.idleTrimQueued = false;
+      if (!this.pageVisible || !this.didInitialScroll || this.bindings!.pendingJumpId() !== 0 ||
+        this.viewportFirstRowId === 0 || this.viewportLastRowId === 0 ||
+        this.groups[this.curStartIdx]?.head.rowId !== this.viewportFirstRowId ||
+        this.groups[this.curEndIdx]?.head.rowId !== this.viewportLastRowId) { return; }
+      this.maybeTrimWindow(this.atBottom || this.bottomFollowPending);
+    });
+  }
+
+  // 窗口裁剪：停稳 + 手指抬起时执行，
   // 滑动热路径里动行数等于在用户手底下抽地板。判据与实现见
   // MessageStore.trimWindowTo。
-  maybeTrimWindow(): void {
+  maybeTrimWindow(keepLiveTail: boolean = false): void {
     const store: MessageStore | null = this.bindings!.store();
     if (store === null || this.listTouchActive || this.timelineScrollActive) {
       return;
@@ -1108,7 +1332,7 @@ export class ChatTimelineSession {
     // 优先砍余量大的那一侧——它离视口更远，也更不容易马上被翻回来。
     let excess: number = groups.length - MESSAGE_WINDOW_CAP;
     const spareAbove: number = Math.max(0, start - TRIM_MIN_MARGIN_ROWS);
-    const spareBelow: number = Math.max(0, (groups.length - 1 - end) - TRIM_MIN_MARGIN_ROWS);
+    const spareBelow: number = keepLiveTail ? 0 : Math.max(0, (groups.length - 1 - end) - TRIM_MIN_MARGIN_ROWS);
     let cutAbove: number = 0;
     let cutBelow: number = 0;
     if (spareAbove >= spareBelow) {
@@ -1137,6 +1361,16 @@ export class ChatTimelineSession {
   }
 
   handleTimelineScrollStop(): void {
+    // 程序化平滑贴底自然结束：从未进入过滑动态（未停贴纸/未设 scrollActive），
+    // 只需清标记、刷新贴底判定与底栏状态即可，避免无意义的 ScrollStop 重清扫。
+    if (this.programmaticTailScrollActive && !this.timelineScrollActive && !this.listUserScrollActive) {
+      this.endProgrammaticTailScroll();
+      this.refreshAtBottom();
+      this.bindings!.syncReturnState?.();
+      this.bindings!.onComposerListScroll?.(true);
+      return;
+    }
+    this.endProgrammaticTailScroll();
     // Diagnose the synchronous callback without changing its order, scheduling
     // or exception propagation. Fixed stages; disabled tracing performs no IO,
     // timing reads, allocations or history/member traversal.
@@ -1194,13 +1428,19 @@ export class ChatTimelineSession {
       if (this.selfSendFollowActive() && this.canFollowTail()) {
         this.glueBottom('L_selfSend');
       }
+      this.bindings!.onComposerListScroll?.(true);
     } finally { drawnStageMetrics.end(stop); }
   }
 
   handleTimelineAreaChange(area: Area): void {
     const y: number = area.globalPosition.y as number;
-    const height: number = area.height as number;
+    const height: number = Number(area.height);
+    const oldHeight = this.listViewportHeight;
+    this.listViewportHeight = Number.isFinite(height) && height > 0 ? height : 0;
     this.bindings!.playSlot.setViewportCenter(y + height / 2);
+    if (this.listViewportHeight > 0 && this.listViewportHeight !== oldHeight) {
+      this.bindings!.onListViewportHeightChange?.(oldHeight, this.listViewportHeight);
+    }
   }
 
   // Refresh the floating date chip from the topmost visible row and (re)arm
@@ -1298,6 +1538,39 @@ export class ChatTimelineSession {
     this.bindings!.translation.onListSettled();
   }
 
+  measuredAtBottom(scrollerAtEnd: boolean): boolean | undefined {
+    const last: number = this.groups.length - 1;
+    if (last < 0 || this.curEndIdx < last || this.indexGroupsLen !== this.groups.length ||
+      !(this.listViewportHeight > 0) || this.bindings === null) {
+      return undefined;
+    }
+    const target: number = this.listViewportHeight - this.bindings.bottomChromeH() - 2;
+    if (!(target > 0)) {
+      return undefined;
+    }
+    const bottom: number = this.rowBottomVp(last);
+    if (!Number.isFinite(bottom)) {
+      return undefined;
+    }
+    let wholeListFits: boolean = false;
+    if (bottom < target - AT_BOTTOM_TOLERANCE_VP && scrollerAtEnd && this.curStartIdx === 0) {
+      try {
+        const first = this.scroller.getItemRect(0);
+        wholeListFits = first.height > 0 && first.y >= -2;
+      } catch (_e) {
+        wholeListFits = false;
+      }
+    }
+    return nearBottomFollowGeometry({
+      bottom: bottom,
+      target: target,
+      wholeListFits: wholeListFits,
+      scrollerAtEnd: scrollerAtEnd,
+      indexAtTail: true,
+      atBottom: this.atBottom
+    }, AT_BOTTOM_TOLERANCE_VP);
+  }
+
   // 判定本身在 util/atBottom（10 条测）：那里记着两条上线过的 bug——
   // isAtEnd() 瞬时误报导致把用户从中间拽到最新，以及拿陈旧行号否决导致的自锁死。
   refreshAtBottom(): void {
@@ -1306,10 +1579,14 @@ export class ChatTimelineSession {
     const imeTailPinned: boolean = this.bindings!.imeTailPinned();
     const scrollerAtEnd: boolean = (viewerOpen || imeTailPinned) ? false : this.scroller.isAtEnd();
     const hasMoreNewer: boolean = timelineStore !== null && timelineStore.getHasMoreNewer();
+    if (hasMoreNewer || this.stayAtUnread || viewerOpen) { this.composerAtTail = false; }
+    const measuredNearBottom: boolean | undefined = (viewerOpen || imeTailPinned || hasMoreNewer)
+      ? undefined : this.measuredAtBottom(scrollerAtEnd);
     const verdict: string = atBottomVerdict({
       viewerOpen: viewerOpen,
       imeTailPinned: imeTailPinned,
       scrollerAtEnd: scrollerAtEnd,
+      measuredNearBottom: measuredNearBottom,
       visibleEndIdx: this.curEndIdx,
       indexGroupsLen: this.indexGroupsLen,
       groupsLen: this.groups.length,
@@ -1434,6 +1711,33 @@ export class ChatTimelineSession {
     } catch (e) {
       return Number.NaN;
     }
+  }
+
+  // Keep the same visible row at the same distance from the usable list bottom.
+  // ArkUI may already have applied all or part of the resize before onAreaChange.
+  captureComposerResizeAnchor(viewportHeight: number): ComposerResizeAnchor | null {
+    if (!(viewportHeight > 0) || !this.bindings || !this.anchorIndexFresh()) { return null; }
+    const end = viewportHeight - this.bindings.bottomChromeH() - 2;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const index = attempt === 0 ? this.curEndIdx : this.curStartIdx;
+      if (attempt === 1 && index === this.curEndIdx) { break; }
+      const head = this.groups[index]?.head;
+      if (!head) { continue; }
+      const rowId = head.rowId || head.id;
+      const distance = this.rowBottomVp(index) - end;
+      if (rowId && Number.isFinite(distance)) {
+        return { index: index, rowId: rowId, distanceFromEnd: distance };
+      }
+    }
+    return null;
+  }
+
+  composerResizeRemainder(anchor: ComposerResizeAnchor, viewportHeight: number): number {
+    if (!(viewportHeight > 0) || !this.bindings) { return Number.NaN; }
+    const head = this.groups[anchor.index]?.head;
+    if (!head || (head.rowId || head.id) !== anchor.rowId) { return Number.NaN; }
+    const end = viewportHeight - this.bindings.bottomChromeH() - 2;
+    return this.rowBottomVp(anchor.index) - end - anchor.distanceFromEnd;
   }
 
   // First row whose bottom edge is actually visible below the floating top
@@ -2363,10 +2667,81 @@ export class ChatTimelineSession {
     }
   }
 
+  isProgrammaticTailScrollActive(): boolean {
+    return shouldSuppressScrollSideEffects(
+      this.programmaticTailScrollActive,
+      this.listTouchActive,
+      Date.now(),
+      this.programmaticTailScrollUntil
+    );
+  }
+
+  private beginProgrammaticTailScroll(): void {
+    if (this.programmaticTailScrollTimer !== -1) {
+      clearTimeout(this.programmaticTailScrollTimer);
+      this.programmaticTailScrollTimer = -1;
+    }
+    this.programmaticTailScrollActive = true;
+    this.programmaticTailScrollUntil = Date.now() + PROGRAMMATIC_TAIL_SCROLL_GUARD_MS;
+    this.programmaticTailScrollTimer = setTimeout((): void => {
+      this.programmaticTailScrollTimer = -1;
+      this.programmaticTailScrollActive = false;
+      this.programmaticTailScrollUntil = 0;
+    }, PROGRAMMATIC_TAIL_SCROLL_GUARD_MS);
+  }
+
+  endProgrammaticTailScroll(): void {
+    if (this.programmaticTailScrollTimer !== -1) {
+      clearTimeout(this.programmaticTailScrollTimer);
+      this.programmaticTailScrollTimer = -1;
+    }
+    this.programmaticTailScrollActive = false;
+    this.programmaticTailScrollUntil = 0;
+  }
+
+  canSmoothFollowTail(durationMs: number): boolean {
+    if (durationMs <= 0 || this.groups.length === 0 || this.listTouchActive || this.timelineScrollActive) {
+      return false;
+    }
+    if (this.stackFromEndWanted()) {
+      return false;
+    }
+    const distanceFromTailRows: number = this.curEndIdx >= 0 && this.indexGroupsLen === this.groups.length
+      ? Math.max(0, this.groups.length - 1 - this.curEndIdx)
+      : 0;
+    return distanceFromTailRows <= LIVE_MESSAGE_SMOOTH_MAX_DISTANCE_ROWS;
+  }
+
+  // B1 实时尾部平滑顶起：仅在靠近实时末尾时用 scrollToIndex(last, true, END)
+  // 原生弹簧平滑滚动，并打上程序化贴底标记避免触发手动滑动的降级逻辑；
+  // 距离过远或短列表未溢出时自动降级/短路，确保零长距离加载卡顿。
+  smoothFollowBottom(tag: string): boolean {
+    if (this.groups.length === 0 || this.listTouchActive || this.timelineScrollActive) {
+      return false;
+    }
+    if (this.stackFromEndWanted()) {
+      let alreadyAtEnd: boolean = false;
+      try { alreadyAtEnd = this.scroller.isAtEnd(); } catch (_) { alreadyAtEnd = false; }
+      if (alreadyAtEnd) {
+        this.clearSelfSendFollow();
+        return true;
+      }
+    }
+    if (this.curEndIdx >= 0 && this.groups.length - 1 - this.curEndIdx > LIVE_MESSAGE_SMOOTH_MAX_DISTANCE_ROWS) {
+      this.glueBottom(tag);
+      return false;
+    }
+    this.beginProgrammaticTailScroll();
+    this.scroller.scrollToIndex(this.groups.length - 1, true, ScrollAlign.END);
+    this.clearSelfSendFollow();
+    return true;
+  }
+
   // 诊断：视口明明停在中段却触发了"贴底"。正常贴底不打——那是每次新消息
   // 到达都会走的路，逐次记会把环形缓冲刷满，导出日志时最该看的那段反而被
   // 挤掉。只在自相矛盾时打：说自己在底部，可见的最后一行却离末尾很远。
   glueBottom(tag: string): void {
+    this.endProgrammaticTailScroll();
     if (this.curEndIdx >= 0 && this.groups.length - this.curEndIdx > 3) {
       logW(`glueBottom ${tag} atBottom=${this.atBottom} endIdx=${this.curEndIdx}` +
         ` rows=${this.groups.length} stayUnread=${this.stayAtUnread}`);
@@ -2406,24 +2781,33 @@ export class ChatTimelineSession {
   }
 
   // Called BEFORE rows are published: the old last row still has valid geometry.
-  // One native rect read, no tail scan or text-length/line-height heuristics.
-  nearBottomFollow(): boolean {
+  // Read the last rect, checking the first only to distinguish a short list from a late gap.
+  nearBottomFollow(toleranceVp: number = AT_BOTTOM_TOLERANCE_VP, viewportHeight: number = this.listViewportHeight): boolean {
     if (!this.canFollowTail() || this.groups.length === 0 || this.stayAtUnread) { return false; }
     const last = this.groups.length - 1;
     try {
+      const atEnd = this.scroller.isAtEnd();
+      const indexAtTail = this.curEndIdx >= last && this.indexGroupsLen === this.groups.length;
+      if (!(viewportHeight > 0)) { return atEnd && indexAtTail && this.atBottom; }
+      const target = viewportHeight - this.bindings!.bottomChromeH() - 2;
+      const bottom = this.rowBottomVp(last);
+      let wholeListFits = false;
+      if (bottom < target - toleranceVp && atEnd && indexAtTail && this.curStartIdx === 0) {
+        const first = this.scroller.getItemRect(0);
+        wholeListFits = first.height > 0 && first.y >= -2;
+      }
       return nearBottomFollowGeometry({
-        bottom: this.rowBottomVp(last),
-        target: this.bindings!.screenH() - this.bindings!.bottomChromeH() - 2,
-        scrollerAtEnd: this.scroller.isAtEnd(),
-        indexAtTail: this.curEndIdx >= last && this.indexGroupsLen === this.groups.length,
+        bottom: bottom, target: target, wholeListFits: wholeListFits,
+        scrollerAtEnd: atEnd,
+        indexAtTail: indexAtTail,
         atBottom: this.atBottom
-      });
+      }, toleranceVp);
     } catch (_) { return false; }
   }
 
   shouldFollowNewTail(): boolean {
-    return this.canFollowTail() && (this.selfSendFollowActive() ||
-      this.bottomFollowPending || this.nearBottomFollow());
+    return !this.stayAtUnread && this.canFollowTail() && (this.selfSendFollowActive() ||
+      this.bottomFollowPending || this.composerAtTail || this.bindings!.imeTailPinned() || this.nearBottomFollow());
   }
 
   cancelInitialMessageTransitionSettle(): void {

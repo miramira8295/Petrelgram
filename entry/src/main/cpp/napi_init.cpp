@@ -6,6 +6,7 @@
 #include <atomic>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <thread>
 
@@ -65,9 +66,37 @@ void tgcalls_call_destroy(void *call);
 }
 
 namespace {
+// Only a fixed category goes into HarmonyOS's LastFatalMessage. The native
+// Status text also contains the database path and SQL and stays out of it.
+const char *SqliteWriteFailure(std::string_view message) {
+    const std::string_view prefix = "\" failed: ";
+    const auto status = message.find("Unexpected Status [Error : ");
+    const auto begin = message.find("BEGIN IMMEDIATE", status);
+    const auto at = message.find(prefix, begin);
+    const auto origin = message.find("] in file ", at);
+    if (message.find("/SqliteKeyValueAsync.cpp at line ", origin) == std::string_view::npos) { return nullptr; }
+    const auto reason = message.substr(at + prefix.size(), origin - (at + prefix.size()));
+    const struct { std::string_view text; const char *category; } errors[] = {
+        {"database is locked", "BUSY"}, {"database table is locked", "LOCKED"},
+        {"database or disk is full", "FULL"}, {"disk I/O error", "IOERR"},
+        {"database disk image is malformed", "CORRUPT"}, {"file is not a database", "NOTADB"},
+        {"attempt to write a readonly database", "READONLY"}
+    };
+    for (const auto &error : errors) {
+        if (reason.substr(0, error.text.size()) == error.text) { return error.category; }
+    }
+    return "UNKNOWN";
+}
+
 // TDLib's own internal log, surfaced to hilog with a [TDLib] prefix so its
 // diagnostics (flood waits, delivery decisions, network state) are visible.
 void TdLogCallback(int verbosity_level, const char *message) {
+    if (verbosity_level == 0 && message != nullptr) {
+        if (const char *category = SqliteWriteFailure(message)) {
+            OH_LOG_Print(LOG_APP, LOG_FATAL, 0x0000, "TDLib", "TDLib SQLite write transaction %{public}s", category);
+            return;
+        }
+    }
     OH_LOG_Print(LOG_APP, LOG_INFO, 0x0000, "TDLib", "[TDLib][v%{public}d] %{public}s",
                  verbosity_level, message == nullptr ? "" : message);
 }

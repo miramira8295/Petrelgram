@@ -13467,6 +13467,266 @@
     {
       "name": "dc_notify_tap_for_controls",
       "value": "Genişletmek için dokunun, ardından “%1$s” seçeneğini seçin"
+    },
+    {
+      "name": "folder_menu_reorder",
+      "value": "Yeniden sırala"
+    },
+    {
+      "name": "folder_menu_mute",
+      "value": "Tümünü sessize al"
+    },
+    {
+      "name": "folder_unread_only",
+      "value": "Yalnızca okunmamışlar"
+    },
+    {
+      "name": "folder_show_all",
+      "value": "Tümünü göster"
+    },
+    {
+      "name": "folder_no_unread",
+      "value": "Okunmamış sohbet yok"
+    },
+    {
+      "name": "folder_mute_confirm_title",
+      "value": "“%1$s” içindeki sohbetler sessize alınsın mı?"
+    },
+    {
+      "name": "folder_mute_confirm_message",
+      "value": "Bu sohbetler (%1$d) tüm klasörlerde süresiz olarak sessize alınır. Daha sonra eklenen sohbetlerin bildirim ayarları korunur."
+    },
+    {
+      "name": "folder_mute_exclude_note",
+      "value": "Bu klasör sessize alınan sohbetleri gizler."
+    },
+    {
+      "name": "folder_mute_already",
+      "value": "Sessize alınacak sohbet yok"
+    },
+    {
+      "name": "folder_mute_load_failed",
+      "value": "Sohbet listesinin tamamı yüklenemedi. Tekrar deneyin."
+    },
+    {
+      "name": "folder_mute_done",
+      "value": "Sessize alınan sohbet · %1$d"
+    },
+    {
+      "name": "folder_mute_partial",
+      "value": "Sessize alındı · %1$d   Tamamlanmadı · %2$d"
+    },
+    {
+      "name": "folder_mute_retry_failed",
+      "value": "Kalan sohbetleri yeniden dene"
+    },
+    {
+      "name": "compose_markdown_rich",
+      "value": "MD/Zengin metin"
+    },
+    {
+      "name": "md_editor_visual",
+      "value": "Zengin metin"
+    },
+    {
+      "name": "md_editor_preview",
+      "value": "Önizleme"
+    },
+    {
+      "name": "md_editor_message",
+      "value": "Mesaj"
+    },
+    {
+      "name": "md_editor_post",
+      "value": "Uzun gönderi"
+    },
+    {
+      "name": "md_format_bold",
+      "value": "Kalın"
+    },
+    {
+      "name": "md_format_italic",
+      "value": "İtalik"
+    },
+    {
+      "name": "md_format_underline",
+      "value": "Altı çizili"
+    },
+    {
+      "name": "md_format_strike",
+      "value": "Üstü çizili"
+    },
+    {
+      "name": "md_format_spoiler",
+      "value": "Spoiler"
+    },
+    {
+      "name": "md_format_code",
+      "value": "Satır içi kod"
+    },
+    {
+      "name": "md_format_link",
+      "value": "Bağlantı"
+    },
+    {
+      "name": "md_format_clear",
+      "value": "Biçimlendirmeyi temizle"
+    },
+    {
+      "name": "md_editor_link_url",
+      "value": "Bağlantı adresi"
+    },
+    {
+      "name": "md_editor_apply",
+      "value": "Uygula"
+    },
+    {
+      "name": "md_editor_convert_failed",
+      "value": "Metin dönüştürülemedi"
+    },
+    {
+      "name": "md_editor_select_text",
+      "value": "Önce metni seçin"
+    },
+    {
+      "name": "md_editor_format_failed",
+      "value": "Biçim uygulanamadı. Seçimi ve bağlantıyı kontrol edin."
+    },
+    {
+      "name": "md_editor_source_length",
+      "value": "Kaynakta %1$d karakter"
+    },
+    {
+      "name": "md_editor_write_message",
+      "value": "Mesaj yaz"
+    },
+    {
+      "name": "md_editor_write_post",
+      "value": "Gönderi yaz"
+    },
+    {
+      "name": "md_editor_draft",
+      "value": "Taslak"
+    },
+    {
+      "name": "md_editor_recipient",
+      "value": "Alıcı · %1$s"
+    },
+    {
+      "name": "md_format_quote",
+      "value": "Alıntı"
+    },
+    {
+      "name": "md_format_code_block",
+      "value": "Kod bloğu"
+    },
+    {
+      "name": "md_format_heading",
+      "value": "Başlık"
+    },
+    {
+      "name": "md_format_list",
+      "value": "Liste"
+    },
+    {
+      "name": "md_format_task",
+      "value": "Görev listesi"
+    },
+    {
+      "name": "md_format_redo",
+      "value": "Yinele"
+    },
+    {
+      "name": "md_format_ordered_list",
+      "value": "Numaralı liste"
+    },
+    {
+      "name": "md_format_divider",
+      "value": "Ayırıcı"
+    },
+    {
+      "name": "md_format_table",
+      "value": "Tablo"
+    },
+    {
+      "name": "md_table_col",
+      "value": "Sütun"
+    },
+    {
+      "name": "md_editor_invalid_link",
+      "value": "Geçersiz bağlantı URL'si. Tam bir URL veya alan adı girin."
+    },
+    {
+      "name": "md_editor_source_limit",
+      "value": "Kaynak %1$d / %2$d"
+    },
+    {
+      "name": "md_editor_hint_telegram",
+      "value": "Telegram MD · __italik__"
+    },
+    {
+      "name": "md_editor_hint_telegram_entities",
+      "value": "Telegram MD · %1$d zengin stil korundu"
+    },
+    {
+      "name": "md_editor_hint_post",
+      "value": "Uzun gönderi · *italik* · tablo ve görsel"
+    },
+    {
+      "name": "md_editor_post_draft_separate",
+      "value": "Uzun gönderi taslağı ayrı kaydedilir; mesaj taslağınız güvende"
+    },
+    {
+      "name": "md_editor_post_draft_saved",
+      "value": "Gönderi taslağı kaydedildi — dilediğiniz zaman dönebilirsiniz"
+    },
+    {
+      "name": "md_editor_preview_spoiler_show",
+      "value": "Görmek için spoiler metnine dokunun"
+    },
+    {
+      "name": "md_editor_preview_spoiler_hide",
+      "value": "Spoilerlar açık · Gizlemek için dokunun"
+    },
+    {
+      "name": "md_editor_image_preview_hint",
+      "value": "Gönderirken görsel otomatik indirilir ve eklenir"
+    },
+    {
+      "name": "folder_menu_mark_read",
+      "value": "Tümünü okundu işaretle"
+    },
+    {
+      "name": "folder_read_confirm_title",
+      "value": "“%1$s” içindeki sohbetler okundu işaretlensin mi?"
+    },
+    {
+      "name": "folder_read_confirm_message",
+      "value": "Bu okunmamış sohbetler (%1$d) tüm klasörlerde okundu olarak işaretlenecek."
+    },
+    {
+      "name": "folder_read_exclude_note",
+      "value": "Bu klasör okunmuş sohbetleri gizler."
+    },
+    {
+      "name": "folder_read_already",
+      "value": "Okunmamış sohbet yok"
+    },
+    {
+      "name": "folder_read_load_failed",
+      "value": "Tam sohbet listesi yüklenemedi. Tekrar deneyin."
+    },
+    {
+      "name": "folder_read_done",
+      "value": "Okundu işaretlendi · %1$d"
+    },
+    {
+      "name": "folder_read_partial",
+      "value": "Okundu işaretlendi · %1$d   Tamamlanmadı · %2$d"
+    },
+    {
+      "name": "folder_read_retry_failed",
+      "value": "Tamamlanmayan sohbetleri yeniden dene"
     }
   ]
 }

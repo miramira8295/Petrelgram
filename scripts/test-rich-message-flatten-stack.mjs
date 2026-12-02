@@ -30,6 +30,7 @@ load('entry/src/main/ets/util/formatMsgContent.ets',['formatMsgContent']);const 
 // Exercise the actual history/push row constructor as well. This catches
 // regressions hidden by testing only richMessage or drawn source preparation.
 Object.assign(ctx,{SERVICE_LABEL_KEYS:{},webAppUrlOf:()=>'',buttonStyleOf:()=>'',monthDayTime:()=>'',linkNamesInLabel:()=>[]});
+load('entry/src/main/ets/util/avatarInitial.ets',['avatarInitialOf']);
 load('entry/src/main/ets/store/MessageEntry.ets',['buildMessageEntry']);
 const users={displayName:()=>''};
 for(const [input,expected,count] of [[deepInput,'leaf',50000],[blockInput,'last',0],[spoiler,'before 👨‍👩‍👧‍👦 tail',3]]){

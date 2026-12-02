@@ -85,10 +85,12 @@ getter.call(host).onDisappear();assert.equal(host.menuPaintState,null,'dismiss r
 
 // Static preview source fallback and native component isolation.
 ctx.DrawnBubblePainter=class{};ctx.DrawnBubbleForeground=class{};ctx.DrawnCanvasAttributes=class{};
+const menuThumbPaths=new Map();ctx.thumbPathFor=id=>menuThumbPaths.get(id)||'';
 load(root+'util/cachedImageSpec.ets',['CachedImageSpecCache']);
 load(compiled+'pages/chat/DrawnMenuPreview.ts',['DrawnMenuMedia','DrawnMenuSticker']);
 const sticker=Object.assign(Object.create(ctx.DrawnMenuSticker.prototype),{msg:{...g.head,photoPath:'',stickerPath:'/animation',stickerFormat:'tgs'}});
 assert.equal(sticker.path(),'');sticker.msg.stickerFormat='webm';assert.equal(sticker.path(),'');
+menuThumbPaths.set(sticker.msg.photoFileId,'/live-thumb.webp');assert.equal(sticker.path(),'/live-thumb.webp');menuThumbPaths.clear();
 sticker.msg.photoPath='/thumbnail';assert.equal(sticker.path(),'/thumbnail');sticker.msg.photoPath='';sticker.msg.stickerFormat='webp';assert.equal(sticker.path(),'/animation');
 const media=Object.assign(Object.create(ctx.DrawnMenuMedia.prototype),{path:'/thumbnail',sourceKey:'A',boxWidth:160,boxHeight:80,contain:true,specs:new ctx.CachedImageSpecCache()});
 ctx.ImageFit={Contain:1,Cover:0};const spec=media.spec();for(let i=0;i<1000;i++)assert.equal(media.spec(),spec);

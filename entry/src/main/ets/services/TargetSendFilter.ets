@@ -10,16 +10,23 @@ export class TargetSendFilter {
   private permissions: Map<number, GroupPermissions | null> = new Map();
   private pending: Set<number> = new Set();
   private groupRefs: Map<number, string> = new Map();
+  private refToChats: Map<string, Set<number>> = new Map();
+  private chatGenerations: Map<number, number> = new Map();
   private keys: string[] | null = null;
   private sourceFailed: boolean = false;
   private generation: number = 0;
   private running: number = 0;
   private disposed: boolean = false;
   private off: (() => void)[] = [];
+  private notifyDelayMs: number = 0;
+  private notifyTimer: number = -1;
+  private notifyPending: boolean = false;
+  private hadAllowed: boolean = false;
 
   constructor(privatePort: SendPermissionPort, privateLoad: () => Promise<string[]>,
-    privateChanged: () => void, privateActive: () => boolean) {
-    this.port = privatePort; this.load = privateLoad; this.changed = privateChanged; this.active = privateActive;
+    privateChanged: () => void, privateActive: () => boolean, notifyDelayMs: number = 0) {
+    this.port = privatePort; this.load = privateLoad; this.changed = privateChanged;
+    this.active = privateActive; this.notifyDelayMs = notifyDelayMs;
   }
   private port: SendPermissionPort;
   private load: () => Promise<string[]>;
@@ -30,54 +37,87 @@ export class TargetSendFilter {
     this.off = ['updateChatPermissions', 'updateSupergroup', 'updateBasicGroup'].map((type: string): (() => void) =>
       client.onUpdate(type, (update: TdObject): void => {
         if (type === 'updateChatPermissions') {
-          if (this.candidates.has(update['chat_id'] as number)) { this.invalidate(); }
+          const chatId: number = (update['chat_id'] as number | undefined) ?? 0;
+          if (this.candidates.has(chatId)) { this.invalidateChat(chatId); }
           return;
         }
         const group = update[type === 'updateSupergroup' ? 'supergroup' : 'basic_group'] as TdObject | undefined;
         const ref: string = `${type}:${group?.['id']}`;
-        if (Array.from(this.groupRefs.values()).includes(ref)) { this.invalidate(); }
+        const affected = this.refToChats.get(ref);
+        if (affected !== undefined && affected.size > 0) {
+          Array.from(affected).forEach((chatId: number): void => this.invalidateChat(chatId));
+        }
       }));
     this.reload();
   }
   reload(): void {
     const generation = ++this.generation;
     this.keys = null; this.sourceFailed = false; this.permissions.clear(); this.pending.clear();
-    this.notify();
+    this.chatGenerations.clear(); this.hadAllowed = false;
+    this.clearNotifyTimer();
+    this.notifyNow();
     this.load().then((keys: string[]): void => {
       if (!this.current(generation)) { return; }
-      this.keys = keys; this.pump(); this.notify();
+      this.keys = keys; this.pump(); this.notifyNow();
     }).catch((): void => {
       if (!this.current(generation)) { return; }
-      this.sourceFailed = true; this.notify();
+      this.sourceFailed = true; this.notifyNow();
     });
   }
   invalidate(): void {
     if (this.disposed) { return; }
     if (this.keys === null) { this.reload(); return; }
     this.generation++; this.permissions.clear(); this.pending.clear();
-    this.pump(); this.notify();
+    this.chatGenerations.clear(); this.hadAllowed = false;
+    this.clearNotifyTimer();
+    this.pump(); this.notifyNow();
+  }
+  invalidateChat(chatId: number): void {
+    if (this.disposed || !this.candidates.has(chatId)) { return; }
+    if (this.keys === null) { this.reload(); return; }
+    const nextGen: number = (this.chatGenerations.get(chatId) ?? 0) + 1;
+    this.chatGenerations.set(chatId, nextGen);
+    this.permissions.delete(chatId);
+    this.pending.delete(chatId);
+    this.pump();
+    this.scheduleNotify(false);
   }
   include(ids: number[]): void {
     let added: boolean = false;
     for (const id of ids) {
       if (id !== 0 && !this.candidates.has(id)) { this.candidates.add(id); added = true; }
     }
-    if (added) { this.pump(); this.notify(); }
+    if (added) { this.pump(); this.notifyNow(); }
   }
   // The long-lived snapshot publisher only needs the current shortlist.
   retain(ids: number[]): void {
     const keep: Set<number> = new Set(ids);
     for (const id of this.candidates) {
-      if (!keep.has(id)) { this.candidates.delete(id); this.permissions.delete(id); this.groupRefs.delete(id); }
+      if (!keep.has(id)) {
+        this.candidates.delete(id); this.permissions.delete(id); this.pending.delete(id);
+        this.chatGenerations.delete(id);
+        this.unbindGroupRef(id);
+      }
     }
     this.include(ids);
   }
-  allowedIds(): number[] {
-    if (this.keys === null) { return []; }
-    return Array.from(this.permissions.keys()).filter((id: number): boolean => {
-      const permissions = this.permissions.get(id);
-      return permissions !== undefined && permissions !== null && firstDeniedPermission(permissions, this.keys!) === '';
+  isAllowed(chatId: number): boolean {
+    if (this.keys === null) { return false; }
+    const permissions = this.permissions.get(chatId);
+    return permissions !== undefined && permissions !== null && firstDeniedPermission(permissions, this.keys) === '';
+  }
+  allowedSet(): Set<number> {
+    const out: Set<number> = new Set<number>();
+    if (this.keys === null) { return out; }
+    this.permissions.forEach((permissions: GroupPermissions | null, id: number): void => {
+      if (permissions !== null && firstDeniedPermission(permissions, this.keys!) === '') {
+        out.add(id);
+      }
     });
+    return out;
+  }
+  allowedIds(): number[] {
+    return Array.from(this.allowedSet());
   }
   permissionKeys(id: number): string[] | null {
     const value = this.permissions.get(id);
@@ -85,41 +125,107 @@ export class TargetSendFilter {
       SEND_PERMISSION_KEYS.filter((key: string): boolean => permissionValue(value, key));
   }
   checking(): boolean {
-    return !this.sourceFailed && (this.keys === null || Array.from(this.candidates).some((id: number): boolean =>
-      !this.permissions.has(id)));
+    if (this.sourceFailed) { return false; }
+    if (this.keys === null) { return true; }
+    for (const id of this.candidates) {
+      if (!this.permissions.has(id)) { return true; }
+    }
+    return false;
+  }
+  checkingIds(ids: number[]): boolean {
+    return !this.sourceFailed && (this.keys === null || ids.some((id: number): boolean =>
+      id !== 0 && !this.permissions.has(id)));
   }
   failed(): boolean { return this.sourceFailed; }
   dispose(): void {
-    this.disposed = true; this.generation++; this.off.forEach((off: () => void): void => off()); this.off = [];
+    this.disposed = true; this.generation++;
+    this.clearNotifyTimer();
+    this.off.forEach((off: () => void): void => off()); this.off = [];
+  }
+  private bindGroupRef(chatId: number, ref: string): void {
+    const prev: string | undefined = this.groupRefs.get(chatId);
+    if (prev === ref) { return; }
+    this.unbindGroupRef(chatId);
+    this.groupRefs.set(chatId, ref);
+    let bucket = this.refToChats.get(ref);
+    if (bucket === undefined) {
+      bucket = new Set<number>();
+      this.refToChats.set(ref, bucket);
+    }
+    bucket.add(chatId);
+  }
+  private unbindGroupRef(chatId: number): void {
+    const prev: string | undefined = this.groupRefs.get(chatId);
+    if (prev === undefined) { return; }
+    this.groupRefs.delete(chatId);
+    const bucket = this.refToChats.get(prev);
+    if (bucket !== undefined) {
+      bucket.delete(chatId);
+      if (bucket.size === 0) { this.refToChats.delete(prev); }
+    }
+  }
+  private clearNotifyTimer(): void {
+    if (this.notifyTimer !== -1) {
+      clearTimeout(this.notifyTimer);
+      this.notifyTimer = -1;
+    }
+    this.notifyPending = false;
   }
   private current(generation: number): boolean { return !this.disposed && this.active() && generation === this.generation; }
-  private notify(): void { if (!this.disposed && this.active()) { this.changed(); } }
+  private currentChat(generation: number, chatId: number, chatGen: number): boolean {
+    return this.current(generation) && this.candidates.has(chatId) && (this.chatGenerations.get(chatId) ?? 0) === chatGen;
+  }
+  private notifyNow(): void {
+    this.clearNotifyTimer();
+    if (!this.disposed && this.active()) { this.changed(); }
+  }
+  private scheduleNotify(forceFlush: boolean): void {
+    if (this.disposed || !this.active()) { return; }
+    if (this.notifyDelayMs <= 0 || forceFlush) {
+      this.notifyNow();
+      return;
+    }
+    this.notifyPending = true;
+    if (this.notifyTimer !== -1) { return; }
+    this.notifyTimer = setTimeout((): void => {
+      this.notifyTimer = -1;
+      if (this.notifyPending && !this.disposed && this.active()) {
+        this.notifyPending = false;
+        this.changed();
+      }
+    }, this.notifyDelayMs);
+  }
   private pump(): void {
     if (this.disposed || !this.active() || this.keys === null) { return; }
     for (const id of this.candidates) {
       if (this.running >= 6) { break; }
       if (this.permissions.has(id) || this.pending.has(id)) { continue; }
       const generation = this.generation;
+      const chatGen: number = this.chatGenerations.get(id) ?? 0;
       this.pending.add(id); this.running++;
       readSendPermissions(async (request: TdRequest): Promise<TdObject> => {
         const response = await this.port(request);
-        if (request['@type'] === 'getChat' && this.current(generation) && this.candidates.has(id)) {
+        if (request['@type'] === 'getChat' && this.currentChat(generation, id, chatGen)) {
           const type = response['type'] as TdObject | undefined;
           if (type?.['@type'] === 'chatTypeSupergroup') {
-            this.groupRefs.set(id, `updateSupergroup:${type['supergroup_id']}`);
+            this.bindGroupRef(id, `updateSupergroup:${type['supergroup_id']}`);
           } else if (type?.['@type'] === 'chatTypeBasicGroup') {
-            this.groupRefs.set(id, `updateBasicGroup:${type['basic_group_id']}`);
+            this.bindGroupRef(id, `updateBasicGroup:${type['basic_group_id']}`);
           }
         }
         return response;
       }, id).then((value: GroupPermissions): void => {
-        if (this.current(generation) && this.candidates.has(id)) { this.permissions.set(id, value); }
+        if (this.currentChat(generation, id, chatGen)) { this.permissions.set(id, value); }
       }).catch((): void => {
-        if (this.current(generation) && this.candidates.has(id)) { this.permissions.set(id, null); }
+        if (this.currentChat(generation, id, chatGen)) { this.permissions.set(id, null); }
       }).finally((): void => {
         this.running--;
-        if (this.current(generation)) { this.pending.delete(id); }
-        this.pump(); this.notify();
+        if (this.currentChat(generation, id, chatGen)) { this.pending.delete(id); }
+        this.pump();
+        const firstVisibleReady: boolean = !this.hadAllowed && this.isAllowed(id);
+        if (firstVisibleReady) { this.hadAllowed = true; }
+        const finishedBatch: boolean = this.running === 0 && !this.checking();
+        this.scheduleNotify(firstVisibleReady || finishedBatch);
       });
     }
   }

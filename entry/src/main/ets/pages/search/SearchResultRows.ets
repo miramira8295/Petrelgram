@@ -14,6 +14,11 @@ import { str } from '../../util/strings';
 //
 // 按压态留在行里：原来就是行自己的 stateStyles 叠在卡片 / ListItem 的底色之上，保持同样的叠法。
 
+function membershipLabel(joined: boolean | undefined): string {
+  if (joined === undefined) { return ''; }
+  return str(joined ? 'gs_member_joined' : 'gs_member_not_joined');
+}
+
 // 会话 / 频道结果的一行。
 @Reusable
 @Component
@@ -61,15 +66,15 @@ export struct SearchChatRow {
       });
       Column({ space: 3 }) {
         SearchHitText({ text: this.title !== '' ? this.title : '…', query: this.query, textSize: 16, lines: 1 });
-        if (this.identity !== undefined && this.identity.usernames.length > 0 && (this.query ?? '').trim() !== '') {
-          SearchHitText({ text: this.identity.usernames.map((name: string): string => '@' + name).join(' · '),
+        if ((this.identity?.usernames.length ?? 0) > 0 && (this.query ?? '').trim() !== '') {
+          SearchHitText({ text: this.identity?.usernames.map((name: string): string => '@' + name).join(' · ') ?? '',
             query: this.query, textSize: 12, lines: 2, color: COLOR_TEXT_SECONDARY });
         }
         if (this.matchLabel() !== '') {
           Text(this.matchLabel()).fontSize(11).fontColor(COLOR_PRIMARY);
         }
         if (this.identity?.joined !== undefined && (this.query ?? '').trim() !== '') {
-          Text(this.identity!.joined ? str('gs_member_joined') : str('gs_member_not_joined'))
+          Text(membershipLabel(this.identity?.joined))
             .fontSize(11).fontColor(COLOR_TEXT_SECONDARY);
         }
         if (this.subtitle !== '') {
@@ -241,15 +246,15 @@ export struct SearchAppRow {
       AvatarView({ avatarPath: this.avatarPath, initials: this.initials, colorSeed: this.userId, avatarSize: 48 });
       Column({ space: 3 }) {
         SearchHitText({ text: this.title !== '' ? this.title : '…', query: this.query, textSize: 16, lines: 1 });
-        if (this.identity !== undefined && this.identity.usernames.length > 0 && (this.query ?? '').trim() !== '') {
-          SearchHitText({ text: this.identity.usernames.map((name: string): string => '@' + name).join(' · '),
+        if ((this.identity?.usernames.length ?? 0) > 0 && (this.query ?? '').trim() !== '') {
+          SearchHitText({ text: this.identity?.usernames.map((name: string): string => '@' + name).join(' · ') ?? '',
             query: this.query, textSize: 12, lines: 2, color: COLOR_TEXT_SECONDARY });
         }
         if (this.matchLabel() !== '') {
           Text(this.matchLabel()).fontSize(11).fontColor(COLOR_PRIMARY);
         }
         if (this.identity?.joined !== undefined && (this.query ?? '').trim() !== '') {
-          Text(this.identity!.joined ? str('gs_member_joined') : str('gs_member_not_joined'))
+          Text(membershipLabel(this.identity?.joined))
             .fontSize(11).fontColor(COLOR_TEXT_SECONDARY);
         }
         if (this.subtitle !== '') {

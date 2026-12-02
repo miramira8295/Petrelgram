@@ -1,3 +1,4 @@
+import { firstFinger } from '../../util/firstFinger';
 import { COLOR_TEXT_PRIMARY } from '../../util/theme';
 
 // 分段刻度胶囊滑杆（HarmonyOS 风格）：
@@ -168,16 +169,14 @@ export struct SteppedCapsuleSlider {
           PanGesture({ direction: PanDirection.Horizontal, distance: 2 })
             .onActionStart((event: GestureEvent): void => {
               this.dragging = true;
-              const startX: number = event.fingerList.length > 0
-                ? event.fingerList[0].localX : this.dotCenterX(this.activeIndex());
+              const startX: number = firstFinger(event.fingerList)?.localX ?? this.dotCenterX(this.activeIndex());
               this.panStartX = startX;
               const idx: number = this.indexFromX(startX);
               this.dragIndex = idx;
               this.commitIndex(idx);
             })
             .onActionUpdate((event: GestureEvent): void => {
-              const x: number = event.fingerList.length > 0
-                ? event.fingerList[0].localX : (this.panStartX + event.offsetX);
+              const x: number = firstFinger(event.fingerList)?.localX ?? (this.panStartX + event.offsetX);
               const idx: number = this.indexFromX(x);
               if (idx !== this.dragIndex) {
                 this.dragIndex = idx;
@@ -194,8 +193,9 @@ export struct SteppedCapsuleSlider {
             }),
           TapGesture()
             .onAction((event: GestureEvent): void => {
-              if (event.fingerList.length > 0) {
-                const idx: number = this.indexFromX(event.fingerList[0].localX);
+              const finger: FingerInfo | undefined = firstFinger(event.fingerList);
+              if (finger !== undefined) {
+                const idx: number = this.indexFromX(finger.localX);
                 this.commitIndex(idx);
               }
             })

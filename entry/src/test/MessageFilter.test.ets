@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
   CompiledChatFilter, FilterableMessage, MAX_FILTER_AUTO_BACKFILL, MessageFilterConfig,
+  MessageFilterRule, RuleUpdateResult, applyRuleUpdate,
   compileFilterForChat, messageMatchesFilter, normalizeUsernamePattern,
   parseMessageFilterConfig, serializeMessageFilterConfig, shouldAutoBackfillFilteredPage,
   validateFilterPattern
@@ -98,6 +99,88 @@ export default function messageFilterTest(): void {
       expect(shouldAutoBackfillFilteredPage(false, 30, 12, 2, true, 1)).assertFalse();
       expect(shouldAutoBackfillFilteredPage(false, 30, 12, 0, true, MAX_FILTER_AUTO_BACKFILL)).assertFalse();
       expect(shouldAutoBackfillFilteredPage(false, 30, 12, 0, false, 0)).assertFalse();
+    });
+
+    it('编辑规则：原地更新、保留开关与顺序、重编译生效', 0, (): void => {
+      const initial: MessageFilterRule[] = [
+        { id: 'r1', enabled: true, chatId: 0, field: 'keyword', mode: 'contains', pattern: '广告' },
+        { id: 'r2', enabled: false, chatId: -1001, field: 'nickname', mode: 'exact', pattern: '刷屏号', note: '旧备注' }
+      ];
+      const res: RuleUpdateResult = applyRuleUpdate(initial, 'r1', 'keyword', 'regex', '优惠\\d+元', '促销正则');
+      expect(res.status).assertEqual('ok');
+      expect(res.rules.length).assertEqual(2);
+      expect(res.rules[0].id).assertEqual('r1');
+      expect(res.rules[0].enabled).assertTrue();
+      expect(res.rules[0].chatId).assertEqual(0);
+      expect(res.rules[0].mode).assertEqual('regex');
+      expect(res.rules[0].pattern).assertEqual('优惠\\d+元');
+      expect(res.rules[0].note).assertEqual('促销正则');
+
+      // 修改已关闭规则时保留 enabled=false 与顺序
+      const res2: RuleUpdateResult = applyRuleUpdate(res.rules, 'r2', 'user', 'contains', ' @Spam_Bot ', '');
+      expect(res2.status).assertEqual('ok');
+      expect(res2.rules[1].id).assertEqual('r2');
+      expect(res2.rules[1].enabled).assertFalse();
+      expect(res2.rules[1].field).assertEqual('user');
+      expect(res2.rules[1].mode).assertEqual('exact');
+      expect(res2.rules[1].pattern).assertEqual('spam_bot');
+      expect(res2.rules[1].note === undefined).assertTrue();
+
+      const compiled: CompiledChatFilter | null = compileFilterForChat(
+        { enabled: true, disabledGlobalChatIds: [], rules: res2.rules }, -1001);
+      expect(compiled !== null).assertTrue();
+      expect(messageMatchesFilter(sampleMsg(1, '路人', [], '今日优惠50元'), compiled)).assertTrue();
+      expect(messageMatchesFilter(sampleMsg(1, '路人', [], '普通广告词'), compiled)).assertFalse();
+    });
+
+    it('编辑规则：非法输入、重复规则与不存在 ID 校验', 0, (): void => {
+      const rules: MessageFilterRule[] = [
+        { id: 'r1', enabled: true, chatId: 0, field: 'keyword', mode: 'contains', pattern: '广告' },
+        { id: 'r2', enabled: true, chatId: 0, field: 'keyword', mode: 'contains', pattern: '刷屏' },
+        { id: 'r3', enabled: true, chatId: -1001, field: 'keyword', mode: 'contains', pattern: '刷屏' }
+      ];
+      expect(applyRuleUpdate(rules, 'missing', 'keyword', 'contains', '测试').status).assertEqual('not_found');
+      expect(applyRuleUpdate(rules, 'r1', 'keyword', 'contains', '   ').status).assertEqual('invalid');
+      expect(applyRuleUpdate(rules, 'r1', 'keyword', 'regex', '[未闭合').status).assertEqual('invalid');
+      // 同作用域改为与另一条完全相同 -> duplicate
+      expect(applyRuleUpdate(rules, 'r1', 'keyword', 'contains', '刷屏').status).assertEqual('duplicate');
+      // 同条自身更新备注或大小写不判重复；不同模式或不同作用域也不判重复
+      expect(applyRuleUpdate(rules, 'r1', 'keyword', 'contains', '广告', '备注').status).assertEqual('ok');
+      expect(applyRuleUpdate(rules, 'r1', 'keyword', 'exact', '刷屏').status).assertEqual('ok');
+      expect(applyRuleUpdate(rules, 'r3', 'keyword', 'contains', '广告').status).assertEqual('ok');
+    });
+
+    it('编辑规则：快捷拦截 userId 规则的保留与解绑语义', 0, (): void => {
+      const rules: MessageFilterRule[] = [
+        { id: 'u1', enabled: true, chatId: -1001, field: 'user', mode: 'exact', pattern: '', userId: 9001, note: '张三' },
+        { id: 'u2', enabled: true, chatId: -1001, field: 'user', mode: 'exact', pattern: 'oldbot', userId: 9002, note: '旧机器人' }
+      ];
+      // 纯 userId 规则仅改备注：允许 pattern 为空并保留 userId
+      const keepRes: RuleUpdateResult = applyRuleUpdate(rules, 'u1', 'user', 'exact', '', '刷屏小号');
+      expect(keepRes.status).assertEqual('ok');
+      expect(keepRes.rules[0].userId).assertEqual(9001);
+      expect(keepRes.rules[0].note).assertEqual('刷屏小号');
+
+      // 改了用户名：解绑原 userId，不再静默拦截旧发送者
+      const rebindRes: RuleUpdateResult = applyRuleUpdate(keepRes.rules, 'u2', 'user', 'exact', '@NewBot');
+      expect(rebindRes.status).assertEqual('ok');
+      expect(rebindRes.rules[1].pattern).assertEqual('newbot');
+      expect(rebindRes.rules[1].userId === undefined).assertTrue();
+      expect(rebindRes.rules[1].note === undefined).assertTrue();
+
+      const compiled: CompiledChatFilter | null = compileFilterForChat(
+        { enabled: true, disabledGlobalChatIds: [], rules: rebindRes.rules }, -1001);
+      expect(compiled !== null).assertTrue();
+      expect(messageMatchesFilter(sampleMsg(9001, '改名了', [], 'hi'), compiled)).assertTrue();
+      expect(messageMatchesFilter(sampleMsg(9002, '旧号', ['someone'], 'hi'), compiled)).assertFalse();
+      expect(messageMatchesFilter(sampleMsg(9999, '新号', ['NewBot'], 'hi'), compiled)).assertTrue();
+
+      // 切换为关键字字段同样解绑 userId
+      const switchRes: RuleUpdateResult = applyRuleUpdate(rebindRes.rules, 'u1', 'keyword', 'contains', '代购');
+      expect(switchRes.status).assertEqual('ok');
+      expect(switchRes.rules[0].field).assertEqual('keyword');
+      expect(switchRes.rules[0].userId === undefined).assertTrue();
+      expect(switchRes.rules[0].note === undefined).assertTrue();
     });
   });
 }

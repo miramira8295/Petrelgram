@@ -33,7 +33,6 @@ export struct ChatPageSurface {
   @Param screenH: number = 0;
   @Param chatBgPattern: number = 0;
   @Param chatBgDim: number = 0;
-  @Event onViewportAreaChange: (oldH: number, newH: number) => void = (_oldH: number, _newH: number): void => {};
   @Event onResizeAreaChange: (oldH: number, newH: number) => void = (_oldH: number, _newH: number): void => {};
   @BuilderParam timelineContent: () => void;
   @BuilderParam bottomContent: () => void;
@@ -181,15 +180,7 @@ export struct ChatPageSurface {
         }
         .width('100%')
         .height(this.emojiDrawer.topViewportHeight())
-        .alignContent(Alignment.TopStart)
-        // RESIZE changes this viewport in step with the system keyboard. The
-        // area callback runs after the new List height is known, so pinning
-        // here keeps message and composer motion visually locked together.
-        .onAreaChange((oldArea: Area, newArea: Area) => {
-          const oldH: number = typeof oldArea.height === 'number' ? oldArea.height : 0;
-          const newH: number = typeof newArea.height === 'number' ? newArea.height : 0;
-          this.onViewportAreaChange(oldH, newH);
-        });
+        .alignContent(Alignment.TopStart);
         this.drawerContent();
       }
       .width('100%').height('100%')

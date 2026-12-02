@@ -7,7 +7,7 @@ const ts=(await import(process.env.TYPESCRIPT_MODULE||'typescript')).default;
 const root='entry/src/main/ets/',compiled='entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/'+root;
 const trace=[],work=[],queue=[];let fail='',nativeAllowed=false;
 const action=name=>()=>{work.push(name);if(fail===name)throw Error(name);};
-const ctx=vm.createContext({hiTraceMeter:{HiTraceOutputLevel:{COMMERCIAL:1},
+const ctx=vm.createContext({clearTimeout:()=>{},hiTraceMeter:{HiTraceOutputLevel:{COMMERCIAL:1},
  startSyncTrace(_level,name){assert.ok(nativeAllowed,'disabled mode must not enter NAPI');trace.push(['begin',name]);},
  finishSyncTrace(){assert.ok(nativeAllowed);trace.push(['end']);}},setScrollActive:action('effects'),setStickerDecodePaused:action('decode')});
 const run=s=>vm.runInContext(ts.transpileModule(s,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
@@ -16,7 +16,8 @@ const source=fs.readFileSync(compiled+'pages/chat/ChatTimelineSession.ts','utf8'
 const ast=ts.createSourceFile('session',source,ts.ScriptTarget.Latest,true),cls=ast.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text==='ChatTimelineSession');
 const handler=cls.members.find(n=>n.name?.getText(ast)==='handleTimelineScrollStop').getText(ast);
 const sendActive=cls.members.find(n=>n.name?.getText(ast)==='selfSendFollowActive').getText(ast);
-run(`class Session {selfSendFollowUntil=0; ${sendActive} ${handler}} globalThis.Session=Session;`);
+const endProg=cls.members.find(n=>n.name?.getText(ast)==='endProgrammaticTailScroll').getText(ast);
+run(`class Session {selfSendFollowUntil=0; programmaticTailScrollActive=false; programmaticTailScrollUntil=0; programmaticTailScrollTimer=-1; ${sendActive} ${endProg} ${handler}} globalThis.Session=Session;`);
 const session=new ctx.Session();
 Object.defineProperty(session,'timelineScrollActive',{set:action('active')});
 Object.defineProperty(session,'nextDidScrollIsUserDriven',{set:action('user')});

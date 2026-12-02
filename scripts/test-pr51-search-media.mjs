@@ -32,7 +32,7 @@ const callbacks=[];let enabled,clicked,surfaces=0;
 const noop=new Proxy({},{get:()=>()=>{}});
 Object.assign(nav,{Stack:noop,If:noop,SymbolGlyph:noop,ButtonType:{Circle:1},Color:{Transparent:0},
  COLOR_TEXT_PRIMARY:'text',BOTTOM_PILL_HEIGHT:48,bottomPillRadius:()=>24,
- SystemGlassSurface:class{constructor(_owner,p){surfaces++;assert.equal(p.effectsEnabled,false);}},ViewV2:{create:()=>{}},
+ SystemGlassSurface:class{constructor(_owner,p){surfaces++;assert.equal(p.surface,'control');assert.equal(p.plainOutline,true);assert.notEqual(p.effectsEnabled,false);assert.equal(p.fixedWidth,48);}},ViewV2:{create:()=>{}},
  Button:new Proxy({enabled:v=>{enabled=v;},onClick:f=>{clicked=f;}},{get:(t,k)=>t[k]||(()=>{})})});
 run(`class Bar {${method(fs.readFileSync(compiled+'pages/chat/ChatSearchBars.ts','utf8'),'stepButton')}}globalThis.Bar=Bar;`);
 const bar=new nav.Bar();let olderCalls=0,newerCalls=0;
