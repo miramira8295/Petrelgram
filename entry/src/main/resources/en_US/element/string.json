@@ -13201,6 +13201,14 @@
       "value": "Unsaved changes may be lost."
     },
     {
+      "name": "miniapp_write_access_title",
+      "value": "Allow bot to message you?"
+    },
+    {
+      "name": "miniapp_write_access_message",
+      "value": "If you allow this, the bot will be able to send you notifications and messages."
+    },
+    {
       "name": "cp_unread_mentions",
       "value": "Unread mentions"
     },

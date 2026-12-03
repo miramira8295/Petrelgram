@@ -38,6 +38,7 @@ import { KEY_HOLD_SPEED_LIMIT, KEY_BG_PLAY_VIDEO, KEY_CURRENT_NETWORK_TYPE } fro
 import { VideoRangeServer } from '../../services/VideoRangeServer';
 import { VideoTdSource } from '../../services/VideoTdSource';
 import { VideoStreamSession } from '../../services/VideoStreamSession';
+import { beginVideoStreaming, endVideoStreaming } from '../../services/BackgroundCache';
 import { plural, str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { logE, logI, logW } from '../../util/log';
@@ -164,6 +165,7 @@ export struct StreamingVideoPlayer {
   onFailed: () => void = (): void => {};
   private player: IjkMediaPlayer | null = null;
   private session: VideoStreamSession | null = null;
+  private streamingFileId: number = 0;
   private rangeServer: VideoRangeServer | null = null;
   private tdSource: VideoTdSource | null = null;
   private pendingRelease: Promise<void> = Promise.resolve();
@@ -509,10 +511,15 @@ export struct StreamingVideoPlayer {
     const rangeServer = this.rangeServer;
     const tdSource = this.tdSource;
     const session = this.session;
+    const streamFileId: number = this.streamingFileId;
     this.player = null;
     this.rangeServer = null;
     this.tdSource = null;
     this.session = null;
+    this.streamingFileId = 0;
+    if (streamFileId > 0) {
+      endVideoStreaming(streamFileId);
+    }
     if (player !== null) {
       this.onStatsSource(null);
     }
@@ -592,6 +599,8 @@ export struct StreamingVideoPlayer {
       if (sourceUrl === '') {
         session = new VideoStreamSession(getTdClient(), this.fileId, this.fileSize);
         this.session = session;
+        this.streamingFileId = this.fileId;
+        beginVideoStreaming(this.fileId);
         this.progressUnsub = session.subscribeProgress((_buffered: number, total: number): void => {
           const ranges = session !== null ? session.bufferedRangesFlat() : [];
           let totalDownloaded = 0;

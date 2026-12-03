@@ -561,3 +561,122 @@ test('returning within two-line bubble tolerance (75vp) while keyboard is open r
   f.p.handleResizeAreaChange(490,800);f.viewport(800);f.advance(700);
   assert.equal(f.state.bottom,f.target(),'closing keyboard after returning within 75vp settles flush at bottom');
 });
+
+function multiRowReadingFixture() {
+  const f = fixture();
+  const rowH = 120;
+  const count = 20;
+  let scrollOffset = 360;
+  f.t.groups = Array.from({ length: count }, (_, i) => ({ head: { id: i + 1, rowId: i + 1 } }));
+  f.state.height = 898;
+  f.state.chrome = 88;
+  f.p.bottomChromeH = 88;
+  f.p.screenH = 898;
+  f.p.fullViewportH = 898;
+  f.p.curViewportH = 898;
+  f.p.composerViewport.setWindow(400, 898);
+  f.p.composerViewport.resize(898);
+  f.p.publishComposerViewport();
+  f.t.listViewportHeight = 898;
+  f.t.atBottom = false;
+  f.state.end = false;
+  // Realistic ArkUI List.getItemRect: returns {0,0,0,0} whenever an item lies completely
+  // outside the current List viewport [0, state.height].
+  function syncVisibleRange() {
+    let start = -1, end = -1;
+    for (let i = 0; i < f.t.groups.length; i++) {
+      const y = i * rowH - scrollOffset;
+      const b = y + rowH;
+      if (b > 0 && y < f.state.height) {
+        if (start < 0) start = i;
+        end = i;
+      }
+    }
+    f.t.curStartIdx = start;
+    f.t.curEndIdx = end;
+    f.t.indexGroupsLen = f.t.groups.length;
+    f.t.viewportFirstRowId = start >= 0 ? f.t.groups[start].head.rowId : 0;
+    f.t.viewportLastRowId = end >= 0 ? f.t.groups[end].head.rowId : 0;
+  }
+  f.t.scroller = {
+    isAtEnd: () => false,
+    getItemRect: (index) => {
+      const y = index * rowH - scrollOffset;
+      const b = y + rowH;
+      if (index < 0 || index >= f.t.groups.length || b <= 0 || y >= f.state.height) {
+        return { x: 0, y: 0, width: 0, height: 0 };
+      }
+      return { x: 0, y, width: 400, height: rowH };
+    },
+    scrollEdge: () => { f.state.edgeCalls++; },
+    scrollToIndex: () => { f.state.edgeCalls++; },
+    scrollBy: (_x, dy) => {
+      const maxScroll = Math.max(0, f.t.groups.length * rowH + f.state.chrome + 2 - f.state.height);
+      scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset + dy));
+      syncVisibleRange();
+    }
+  };
+  f.p.syncComposerBottomGap = () => {
+    const nextChrome = f.p.keyboardH > 0 ? 64 : 88;
+    f.state.chrome = nextChrome;
+    f.p.bottomChromeH = nextChrome;
+  };
+  syncVisibleRange();
+  function openIme(imeH = 366) {
+    f.p.beginComposerResizeIntent();
+    f.p.keyboardH = imeH;
+    f.p.onKeyboardHeightChanged();
+    const newH = 898 - imeH;
+    f.p.handleResizeAreaChange(f.state.height, newH);
+    f.state.height = newH;
+    syncVisibleRange();
+    f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: newH });
+    f.advance(600);
+  }
+  function closeIme() {
+    f.p.keyboardH = 0;
+    f.p.onKeyboardHeightChanged();
+    f.p.handleResizeAreaChange(f.state.height, 898);
+    f.state.height = 898;
+    syncVisibleRange();
+    f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: 898 });
+    f.advance(600);
+  }
+  return { f, openIme, closeIme, scrollOffset: () => scrollOffset, syncVisibleRange };
+}
+
+test('reading mid-thread or comment history does not sink after repeated keyboard open/close cycles when bottom rows clip off-screen', () => {
+  const m = multiRowReadingFixture();
+  const initialOffset = m.scrollOffset();
+  for (let cycle = 0; cycle < 5; cycle++) {
+    m.openIme(366);
+    // Net composer lift is 366 (List shrink) - 24 (bottomChromeH gap shrink) = 342vp.
+    assert.equal(m.scrollOffset(), initialOffset + 342, 'cycle ' + cycle + ' open must lift rows above keyboard');
+    m.closeIme();
+    assert.equal(m.scrollOffset(), initialOffset, 'cycle ' + cycle + ' close must return rows to exact starting position without sinking');
+  }
+  assert.equal(m.f.state.edgeCalls, 0);
+});
+
+test('a tail message arriving while scrolled up keeps the reading anchor valid on keyboard open/close, while a prepend still invalidates it', () => {
+  const m = multiRowReadingFixture();
+  const initialOffset = m.scrollOffset();
+  // Live comment arrives at tail: groups grows without triggering onScrollIndex.
+  m.f.t.groups = [...m.f.t.groups, { head: { id: 21, rowId: 21 } }];
+  assert.notEqual(m.f.t.indexGroupsLen, m.f.t.groups.length);
+  m.openIme(366);
+  assert.equal(m.scrollOffset(), initialOffset + 342, 'tail append must not drop keyboard open anchor');
+  m.closeIme();
+  assert.equal(m.scrollOffset(), initialOffset, 'closing keyboard returns to exact pre-keyboard reading offset');
+
+  // Prepend shifts every row index: viewportFirstRowId/LastRowId no longer match, so capture rejects stale indices.
+  m.f.t.groups = [{ head: { id: 999, rowId: 999 } }, ...m.f.t.groups];
+  assert.equal(m.f.t.captureComposerResizeAnchor(898), null, 'prepended stale indices must not capture a mismatched anchor');
+});
+
+test('comment thread stackFromEndWanted stays false even if imeTailPinned is true before preImeStackFromEnd updates', () => {
+  const f = fixture();
+  f.p.threadRootId = 12345;
+  f.p.imeTailPinned = true;
+  assert.equal(f.t.stackFromEndWanted(), false);
+});

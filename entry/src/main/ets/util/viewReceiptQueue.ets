@@ -9,6 +9,7 @@ export interface ViewReceiptHost {
 export class ViewReceiptQueue {
   private wanted: number = 0;
   private confirmed: number = 0;
+  private sent: number = 0;
   private running: boolean = false;
   private closed: boolean = false;
   private retries: number = 0;
@@ -27,6 +28,7 @@ export class ViewReceiptQueue {
   private send(): void {
     if (this.closed || this.running || this.wanted <= this.confirmed) { return; }
     const id: number = this.wanted;
+    this.sent = Math.max(this.sent, id);
     this.running = true;
     this.host.send(id).then((): void => {
       this.running = false;
@@ -37,6 +39,7 @@ export class ViewReceiptQueue {
       this.send();
     }, (error: Error): void => {
       this.running = false;
+      this.sent = this.confirmed;
       if (this.closed) { return; }
       this.host.failed(error);
       if (this.retries++ === 0) {
@@ -46,7 +49,13 @@ export class ViewReceiptQueue {
   }
 
   close(): void {
+    const finalId: number = !this.closed && this.wanted > this.sent && this.wanted > this.confirmed
+      ? this.wanted : 0;
     this.closed = true;
     if (this.timer !== -1) { clearTimeout(this.timer); this.timer = -1; }
+    if (finalId > 0) {
+      this.sent = finalId;
+      this.host.send(finalId).catch((): void => {});
+    }
   }
 }

@@ -34,6 +34,7 @@ import { migrateLegacyAppWallpaperStates } from '../store/ChatBackgroundStore';
 import { CACHE_LIMIT_DEFAULT, shouldTrimNow } from '../store/CacheLimit';
 import { applyCacheLimit } from '../store/StorageApi';
 import { beginNetworkMonitoring, refreshNetworkState, republishNetworkTypeToTd } from '../services/NetworkStateService';
+import { applyPreferIpv6 } from '../services/PreferIpv6Option';
 import { proxyAutoSwitchService } from '../services/ProxyAutoSwitchService';
 import { updateChecker } from '../services/UpdateChecker';
 import { syncWebBridgeFromTd } from '../services/WebProxyBridge';
@@ -111,6 +112,11 @@ export default class EntryAbility extends UIAbility {
     settingsReady.then((): void => {
       migrateLegacyAppWallpaperStates();
       proxyAutoSwitchService.settingsChanged();
+      // initTdKit 早于 initSettings 落盘完成，冷启动首次 applyPreferIpv6 可能读到
+      // 未水合的默认值 false；设置就绪后按用户持久化偏好补发一次（issue #240 / #221）。
+      applyPreferIpv6().catch((caught: Error): void => {
+        logE(`EntryAbility.applyPreferIpv6 failed: ${caught.message}`);
+      });
     }).catch((error: Error): void => {
       // initSettings 自己已经装好默认值；这里防住未来实现改成向外抛错时的未处理
       // Promise，启动不能因为一次设置迁移失败而中断。

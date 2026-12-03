@@ -61,10 +61,18 @@ import { ChatViewportGeometry } from '../../util/chatViewportGeometry';
 import { INITIAL_TIMELINE_REVEAL_ROW_LIMIT, INITIAL_TIMELINE_ROW_FADE_MS, INITIAL_TIMELINE_ROW_STAGGER_MS, PREPARED_MESSAGE_CACHE_LIMIT, INITIAL_BOTTOM_PRESENT_MIN_MS, INITIAL_MESSAGE_RELEASE_DELAY_MS, INITIAL_MESSAGE_TRANSITION_SETTLE_MS, INITIAL_TIMELINE_PRESENT_MIN_MS } from '../../util/chatPageTuning';
 import { OLDER_TRIGGER_ROWS, olderTriggerHit } from '../../util/olderPaging';
 
+export interface ComposerResizeAnchorEntry {
+  index: number;
+  rowId: number;
+  distanceFromEnd: number;
+  interior: boolean;
+}
+
 export interface ComposerResizeAnchor {
   index: number;
   rowId: number;
   distanceFromEnd: number;
+  samples: ComposerResizeAnchorEntry[];
 }
 
 export interface ChatTimelineBindings {
@@ -111,6 +119,7 @@ export interface ChatTimelineBindings {
   cancelImeFollow: () => void;
   onListViewportHeightChange: (oldHeight: number, height: number) => void;
   onComposerListScroll: (stopped: boolean) => void;
+  onPinnedTimelineScroll?: (delta: number) => void;
 }
 
 export interface PreparedMessageBubble {
@@ -349,6 +358,7 @@ export class ChatTimelineSession {
   userScrollOffsetTotal: number = 0;
 
   nextDidScrollIsUserDriven: boolean = false;
+  nextDidScrollForPinnedCollapse: boolean = false;
 
   // A pending anchor correction yields while the list is still moving. This
   // keeps an in-flight page response from racing the active drag/fling.
@@ -1221,6 +1231,7 @@ export class ChatTimelineSession {
         this.bindings!.onUserTimelineInput();
       }
       this.followIntentEpoch++;
+      this.initialJumpTargetId = 0;
       this.clearSelfSendFollow();
       this.endProgrammaticTailScroll();
       this.bindings!.cancelImeFollow();
@@ -1229,11 +1240,16 @@ export class ChatTimelineSession {
     }
     this.nextDidScrollIsUserDriven = source !== ScrollSource.SCROLLER &&
       source !== ScrollSource.SCROLLER_ANIMATION;
+    this.nextDidScrollForPinnedCollapse = source === ScrollSource.DRAG ||
+      source === ScrollSource.FLING || source === ScrollSource.OTHER_USER_INPUT ||
+      source === ScrollSource.SCROLL_BAR || source === ScrollSource.SCROLL_BAR_FLING;
   }
 
   handleTimelineDidScroll(offset: number, state: ScrollState): void {
     const traced = drawnStageMetrics.begin(DrawnStage.ScrollDid);
     try {
+      const pinnedScrollUserDriven: boolean = this.nextDidScrollForPinnedCollapse;
+      this.nextDidScrollForPinnedCollapse = false;
       if (this.bindings!.imeTailPinned() && !this.listTouchActive) {
         return;
       }
@@ -1244,6 +1260,12 @@ export class ChatTimelineSession {
         this.userScrollOffsetTotal += offset;
       }
       this.nextDidScrollIsUserDriven = false;
+      if (pinnedScrollUserDriven && state !== ScrollState.Idle && offset !== 0 &&
+        !this.isProgrammaticTailScrollActive() &&
+        !this.bindings!.jumpLandingHolding() &&
+        this.bindings!.pendingJumpId() === 0) {
+        this.bindings!.onPinnedTimelineScroll?.(offset);
+      }
       const prevAtBottom: boolean = this.atBottom;
       this.refreshAtBottom();
       if (this.atBottom && !prevAtBottom) {
@@ -1380,6 +1402,7 @@ export class ChatTimelineSession {
       try {
         this.timelineScrollActive = false;
         this.nextDidScrollIsUserDriven = false;
+        this.nextDidScrollForPinnedCollapse = false;
       } finally { drawnStageMetrics.end(state); }
       const effects = drawnStageMetrics.begin(DrawnStage.ScrollStopEffects);
       try {
@@ -1713,31 +1736,105 @@ export class ChatTimelineSession {
     }
   }
 
-  // Keep the same visible row at the same distance from the usable list bottom.
+  // Keep the same visible rows at the same distance from the usable list bottom.
   // ArkUI may already have applied all or part of the resize before onAreaChange.
+  // Sample the full visible range [curEndIdx..curStartIdx] rather than only curEndIdx:
+  // when the keyboard shrinks a top-anchored list (stackFromEnd=false), curEndIdx is
+  // pushed off-screen and getItemRect() returns {0,0,0,0}, which previously dropped
+  // the open compensation while close compensation still ran, sinking the timeline by
+  // a full keyboard height on each open/close cycle.
   captureComposerResizeAnchor(viewportHeight: number): ComposerResizeAnchor | null {
-    if (!(viewportHeight > 0) || !this.bindings || !this.anchorIndexFresh()) { return null; }
-    const end = viewportHeight - this.bindings.bottomChromeH() - 2;
-    for (let attempt = 0; attempt < 2; attempt++) {
-      const index = attempt === 0 ? this.curEndIdx : this.curStartIdx;
-      if (attempt === 1 && index === this.curEndIdx) { break; }
-      const head = this.groups[index]?.head;
-      if (!head) { continue; }
-      const rowId = head.rowId || head.id;
-      const distance = this.rowBottomVp(index) - end;
-      if (rowId && Number.isFinite(distance)) {
-        return { index: index, rowId: rowId, distanceFromEnd: distance };
+    if (!(viewportHeight > 0) || !this.bindings) { return null; }
+    const indicesValid: boolean = this.anchorIndexFresh() || (
+      this.curStartIdx >= 0 && this.curEndIdx >= this.curStartIdx &&
+      this.curEndIdx < this.groups.length &&
+      this.viewportFirstRowId > 0 && this.viewportLastRowId > 0 &&
+      (this.groups[this.curStartIdx]?.head.rowId ?? 0) === this.viewportFirstRowId &&
+      (this.groups[this.curEndIdx]?.head.rowId ?? 0) === this.viewportLastRowId
+    );
+    if (!indicesValid) { return null; }
+    const end: number = viewportHeight - this.bindings.bottomChromeH() - 2;
+    const samples: ComposerResizeAnchorEntry[] = [];
+    const startIdx: number = Math.max(0, this.curStartIdx);
+    const endIdx: number = Math.min(this.groups.length - 1, this.curEndIdx);
+    if (this.curStartIdx >= 0 && this.curEndIdx >= 0 && startIdx <= endIdx) {
+      for (let index = endIdx; index >= startIdx; index--) {
+        const head = this.groups[index]?.head;
+        if (!head) { continue; }
+        const rowId: number = head.rowId || head.id;
+        if (!rowId) { continue; }
+        let rect: RectResult;
+        try {
+          rect = this.scroller.getItemRect(index);
+        } catch (_e) {
+          continue;
+        }
+        if (!(rect.height > 0)) { continue; }
+        const bottom: number = rect.y + rect.height;
+        const distance: number = bottom - end;
+        if (Number.isFinite(distance)) {
+          samples.push({
+            index: index,
+            rowId: rowId,
+            distanceFromEnd: distance,
+            interior: rect.y >= -1 && bottom <= viewportHeight + 1
+          });
+        }
       }
     }
-    return null;
+    if (samples.length === 0) {
+      for (let attempt = 0; attempt < 2; attempt++) {
+        const index = attempt === 0 ? this.curEndIdx : this.curStartIdx;
+        if (attempt === 1 && index === this.curEndIdx) { break; }
+        const head = this.groups[index]?.head;
+        if (!head) { continue; }
+        const rowId: number = head.rowId || head.id;
+        const distance: number = this.rowBottomVp(index) - end;
+        if (rowId && Number.isFinite(distance)) {
+          samples.push({ index: index, rowId: rowId, distanceFromEnd: distance, interior: false });
+        }
+      }
+    }
+    if (samples.length === 0) { return null; }
+    const primary: ComposerResizeAnchorEntry = samples[0];
+    return {
+      index: primary.index,
+      rowId: primary.rowId,
+      distanceFromEnd: primary.distanceFromEnd,
+      samples: samples
+    };
   }
 
   composerResizeRemainder(anchor: ComposerResizeAnchor, viewportHeight: number): number {
     if (!(viewportHeight > 0) || !this.bindings) { return Number.NaN; }
-    const head = this.groups[anchor.index]?.head;
-    if (!head || (head.rowId || head.id) !== anchor.rowId) { return Number.NaN; }
-    const end = viewportHeight - this.bindings.bottomChromeH() - 2;
-    return this.rowBottomVp(anchor.index) - end - anchor.distanceFromEnd;
+    const end: number = viewportHeight - this.bindings.bottomChromeH() - 2;
+    const samples: ComposerResizeAnchorEntry[] = anchor.samples !== undefined && anchor.samples.length > 0
+      ? anchor.samples
+      : [{ index: anchor.index, rowId: anchor.rowId, distanceFromEnd: anchor.distanceFromEnd, interior: false }];
+    let fallbackRemainder: number = Number.NaN;
+    for (let i = 0; i < samples.length; i++) {
+      const sample: ComposerResizeAnchorEntry = samples[i];
+      const head = this.groups[sample.index]?.head;
+      if (!head || (head.rowId || head.id) !== sample.rowId) { continue; }
+      let rect: RectResult;
+      try {
+        rect = this.scroller.getItemRect(sample.index);
+      } catch (_e) {
+        continue;
+      }
+      if (!(rect.height > 0)) { continue; }
+      const bottom: number = rect.y + rect.height;
+      if (!Number.isFinite(bottom)) { continue; }
+      const remainder: number = bottom - end - sample.distanceFromEnd;
+      if (!Number.isFinite(remainder)) { continue; }
+      if (sample.interior && rect.y >= -1 && bottom <= viewportHeight + 1) {
+        return remainder;
+      }
+      if (!Number.isFinite(fallbackRemainder)) {
+        fallbackRemainder = remainder;
+      }
+    }
+    return fallbackRemainder;
   }
 
   // First row whose bottom edge is actually visible below the floating top
@@ -1757,13 +1854,20 @@ export class ChatTimelineSession {
 
   stackFromEndWanted(): boolean {
     const timelineStore: MessageStore | null = this.bindings!.store();
+    const isThread: boolean = this.bindings!.threadRootId() > 0;
+    const isJumpAnchored: boolean = this.initialJumpTargetId > 0 || this.bindings!.pendingJumpId() !== 0;
+    const forceTopAnchored: boolean = isThread || isJumpAnchored;
     const wanted: boolean = stackFromEndWanted(
       timelineStore !== null && timelineStore.getHasMoreNewer(),
       this.curStartIdx,
       this.curEndIdx,
       this.indexGroupsLen,
-      this.bindings!.threadRootId() > 0
+      forceTopAnchored
     );
+    if (forceTopAnchored) {
+      this.preImeStackFromEnd = false;
+      return false;
+    }
     if (this.bindings!.imeTailPinned()) {
       return this.preImeStackFromEnd || wanted;
     }
@@ -2753,6 +2857,7 @@ export class ChatTimelineSession {
   // Explicit send intent is bounded in time and belongs to this position epoch.
   // Any subsequent touch, wheel movement, jump or page exit relinquishes it.
   armSelfSendFollow(windowMs: number = 1500): number {
+    this.initialJumpTargetId = 0;
     this.selfSendFollowUntil = Date.now() + windowMs;
     this.selfSendFollowActionSeq = this.scrollActionSeq;
     this.selfSendFollowTouchSeq = this.userTouchSeq;

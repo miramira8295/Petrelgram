@@ -5,6 +5,9 @@ export const KEY_HIDE_PINNED_DEFAULT: string = 'hidePinnedByDefault';
 @ObservedV2
 export class PinnedVisibilityDefaults {
   @Trace hidden: boolean = false;
+  // 每次手动改全局开关（设置页/顶栏箭头/菜单）递增一次，让已打开或缓存的聊天页
+  // 立即作废旧的「滑动自动收起」临时态。
+  @Trace manualEpoch: number = 0;
 }
 
 export const pinnedVisibilityDefaults: PinnedVisibilityDefaults = new PinnedVisibilityDefaults();
@@ -24,5 +27,9 @@ export const pinnedVisibilityDefaults: PinnedVisibilityDefaults = new PinnedVisi
 export class PinnedVisibility {
   get hidden(): boolean {
     return pinnedVisibilityDefaults.hidden;
+  }
+
+  get manualEpoch(): number {
+    return pinnedVisibilityDefaults.manualEpoch;
   }
 }

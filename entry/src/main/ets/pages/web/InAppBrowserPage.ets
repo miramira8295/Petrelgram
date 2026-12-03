@@ -18,7 +18,12 @@ import { logE } from '../../util/log';
 
 interface BrowserParams {
   url?: string;
+  gameMode?: boolean;
+  title?: string;
 }
+
+const GAME_PROXY_BOOTSTRAP: string =
+  'window.TelegramGameProxy=window.TelegramGameProxy||{shareScore:function(){}};';
 
 function hostOf(url: string): string {
   let rest = url;
@@ -43,6 +48,7 @@ struct InAppBrowserPage {
   @State currentUrl: string = '';
   @State progress: number = 0;
   @State loadFailed: boolean = false;
+  @State gameMode: boolean = false;
   private controller: webview.WebviewController = new webview.WebviewController();
   private initialUrl: string = '';
 
@@ -52,6 +58,8 @@ struct InAppBrowserPage {
     const params = this.getUIContext().getRouter().getParams() as BrowserParams | undefined;
     this.initialUrl = webBrowserTarget(params?.url ?? '');
     this.currentUrl = this.initialUrl;
+    this.gameMode = params?.gameMode === true;
+    this.pageTitle = (params?.title ?? '').trim();
   }
 
   onBackPress(): boolean {
@@ -171,9 +179,10 @@ struct InAppBrowserPage {
           // 对没写深色样式的网页做反色，已声明 color-scheme: dark 的网页不会被改。
           // 背景色跟着切，旋转/改尺寸时漏出来的底不再是白的。
           .darkMode(this.appDark ? WebDarkMode.On : WebDarkMode.Off)
-          .forceDarkAccess(true)
+          .forceDarkAccess(!this.gameMode)
           .backgroundColor(COLOR_PAGE_BG)
           .domStorageAccess(true)
+          .javaScriptOnDocumentStart(this.gameMode ? [{ script: GAME_PROXY_BOOTSTRAP, scriptRules: ['*'] }] : [])
           // 百度系站点按 UA 分流，认不出的 UA 直接给错误页/白页。ArkWeb 默认
           // UA 带着 ArkWeb 标识，不在它们的白名单里——去掉自有标识、对齐主流
           // 移动端 Chrome 的形状，站点才走正常的移动版路径。
@@ -202,7 +211,7 @@ struct InAppBrowserPage {
             }
           })
           .onTitleReceive((event): void => {
-            if (event) { this.pageTitle = event.title; }
+            if (event && event.title.trim() !== '') { this.pageTitle = event.title; }
           })
           .onProgressChange((event): void => {
             if (event) { this.progress = event.newProgress; }

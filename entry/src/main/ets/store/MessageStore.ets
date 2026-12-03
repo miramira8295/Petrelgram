@@ -19,6 +19,7 @@ import { isBackgroundCaching } from './CacheRegistry';
 import { stickerSetIdOf } from '../util/stickerSetItems';
 import { viewMessageSourceType } from '../util/viewMessageSource';
 import { ViewReceiptQueue } from '../util/viewReceiptQueue';
+import { noteForumTopicRead } from '../util/forumReadWatermark';
 import { beginPendingDraftClear, commitPendingDraftClear, endPendingDraftClear, supersedePendingDraftClears } from '../util/pendingDraftClear';
 import { ScopedUnreadState } from './ScopedUnreadState';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
@@ -213,6 +214,12 @@ interface ResolvedCustomEmojiSticker {
   thumbLocalPath: string;
 }
 
+interface PendingVideoRefresh {
+  manage: boolean;
+  exempt: boolean;
+  notify: boolean;
+}
+
 export class MessageStore {
   private checklistOps: ChecklistOperations | null = null;
   private checklistClosed: boolean = false;
@@ -297,6 +304,7 @@ export class MessageStore {
   // 大图下载失败后正在等待 getMessage 刷新新 fileId 的消息（messageId -> priority）。
   // 刷新期间不把 entry 标成 photoFullFailed，等新 id 拿到后自动按原优先级重发起下载。
   private fullPhotoPendingRefresh: Map<number, number> = new Map();
+  private videoPendingRefresh: Map<number, PendingVideoRefresh> = new Map();
   private thumbLastKick: Map<number, number> = new Map();
   private peerUserId: number = 0;
   private peerUserStatus: TdObject | undefined = undefined;
@@ -344,6 +352,9 @@ export class MessageStore {
   // A remembered browsing position is weaker than a newly arrived unread
   // boundary. Explicit links/thread targets are not: they must always win.
   private requestedAroundIsResume: boolean = false;
+  // One-shot getMessage warm-up guard for cold channels whose initial
+  // getChatHistory around a message link returns only neighboring local rows.
+  private initialJumpRetryId: number = 0;
   private initialLoadStarted: boolean = false;
   private initialHistoryState: string = 'loading'; // loading | ready | error
   private initialHistoryError: string = '';
@@ -451,6 +462,7 @@ export class MessageStore {
   // < 0（PENDING_BOT_TOPIC_ID）表示 Bot 私聊本地新建占位：发首条消息时才按
   // is_name_implicit=true 创建真实话题并回填 forumTopicId。
   private forumTopicId: number = 0;
+  private forumTopicResolving: boolean = false;
   private pendingTopicCreator: ((hint: string) => Promise<number>) | null = null;
   private pendingTopicPromise: Promise<boolean> | null = null;
   // 管理员侧频道私信按来信者拆成独立 topic。这个 id 只属于
@@ -674,6 +686,7 @@ export class MessageStore {
     }));
     this.requestedAroundMessageId = aroundMessageId !== undefined ? aroundMessageId : 0;
     this.requestedAroundIsResume = aroundIsResume && this.requestedAroundMessageId > 0;
+    this.initialJumpRetryId = 0;
     this.scopedUnread?.open();
     this.resolveChat();
     this.resolvePinned();
@@ -701,8 +714,10 @@ export class MessageStore {
 
   close(): void {
     this.closed = true;
+    this.initialJumpRetryId = 0;
     this.invalidatePendingHistoryJump();
     this.invalidateWindowPages();
+    this.forumTopicResolving = false;
     this.viewReceiptQueue?.close();
     this.scopedUnread?.close();
     for (const timer of this.retryTimers) {
@@ -4271,6 +4286,7 @@ export class MessageStore {
   private refreshMessageForFile(fileId: number, messageId: number): void {
     if (fileId === 0 || messageId <= 0 || this.refreshedFiles.has(fileId)) {
       this.fullPhotoPendingRefresh.delete(messageId);
+      this.videoPendingRefresh.delete(messageId);
       return;
     }
     this.refreshedFiles.add(fileId);
@@ -4322,14 +4338,35 @@ export class MessageStore {
           c.stickerDownloadActive = false;
           changed = true;
         }
+        if (rebuilt.videoFileId !== 0 && rebuilt.videoFileId !== c.videoFileId) {
+          c.videoFileId = rebuilt.videoFileId;
+          c.videoFileSize = rebuilt.videoFileSize > 0 ? rebuilt.videoFileSize : c.videoFileSize;
+          c.videoVariants = rebuilt.videoVariants;
+          c.videoFailed = false;
+          c.videoProgress = 0;
+          c.mediaDownloadActive = false;
+          changed = true;
+        }
+        if (rebuilt.videoPath !== '' && c.videoPath === '') {
+          c.videoPath = rebuilt.videoPath;
+          c.videoFailed = false;
+          c.videoProgress = 100;
+          c.mediaDownloadActive = false;
+          changed = true;
+        }
       });
       const pendingFullPriority: number | undefined = this.fullPhotoPendingRefresh.get(messageId);
       this.fullPhotoPendingRefresh.delete(messageId);
+      const pendingVideo: PendingVideoRefresh | undefined = this.videoPendingRefresh.get(messageId);
+      this.videoPendingRefresh.delete(messageId);
       logW(`[StoreDiag] refresh message ${messageId} for file ${fileId}: ` +
-        `photo ${rebuilt.photoFileId} full ${rebuilt.photoFullFileId} sticker ${rebuilt.stickerFileId} changed=${changed}`);
+        `photo ${rebuilt.photoFileId} full ${rebuilt.photoFullFileId} video ${rebuilt.videoFileId} sticker ${rebuilt.stickerFileId} changed=${changed}`);
       if (changed) {
         this.requestPhotos();
         this.notifySoon();
+      }
+      if (pendingVideo !== undefined) {
+        this.startVideoDownload(messageId, pendingVideo.manage, pendingVideo.exempt, true, pendingVideo.notify);
       }
       if (pendingFullPriority !== undefined) {
         if (fullChanged) {
@@ -4356,10 +4393,19 @@ export class MessageStore {
     }).catch((e: TdError): void => {
       const pendingFullPriority: number | undefined = this.fullPhotoPendingRefresh.get(messageId);
       this.fullPhotoPendingRefresh.delete(messageId);
+      const pendingVideo: PendingVideoRefresh | undefined = this.videoPendingRefresh.get(messageId);
+      this.videoPendingRefresh.delete(messageId);
       if (pendingFullPriority !== undefined) {
         this.patch(messageId, (c: MessageEntry): void => {
           c.photoFullFailed = true;
           c.photoFullProgress = 0;
+        });
+      }
+      if (pendingVideo !== undefined) {
+        this.patch(messageId, (c: MessageEntry): void => {
+          c.videoFailed = true;
+          c.videoProgress = 0;
+          c.mediaDownloadActive = false;
         });
       }
       logE(`MessageStore.getMessage(refresh ${messageId} for file ${fileId}) failed: ${e.message}`);
@@ -5593,12 +5639,16 @@ export class MessageStore {
         manualDownloadNotifications.control(this.client, e.videoFileId, false).catch((err: Error): void => {
           logW(`MessageStore.requestManualDownload: ${err.message}`);
         });
+        return;
       }
-      return;
+      if (!forceRetry && manualDownloadNotifications.isActive(this.client, e.videoFileId)) {
+        return;
+      }
     }
     // Scrolling and playback prefetch must respect a pause from the notification.
     if (!manage && !exempt && paused === true) { return; }
-    if (forceRetry) { this.videoFileToMsg.delete(e.videoFileId); }
+    if (forceRetry) { this.refreshedFiles.delete(e.videoFileId); }
+    if (forceRetry || !e.mediaDownloadActive) { this.videoFileToMsg.delete(e.videoFileId); }
     // 已经在下了（自动预取，或另一处先触发了）。意图仍然要记下来：不记的话
     // 关播放器时 releaseVideoPlayback 找不到该取消谁，视频就一直下下去。
     // manage 是例外 —— 光记标记不等于真进了下载管理器，得把请求发出去。
@@ -5650,6 +5700,12 @@ export class MessageStore {
     }).catch((err: TdError) => {
       if (attempt) { manualDownloadNotifications.failed(this.client, e.videoFileId, attempt); }
       this.videoFileToMsg.delete(e.videoFileId);
+      if (err.code === 400 && !this.refreshedFiles.has(e.videoFileId) && messageId > 0) {
+        this.videoPendingRefresh.set(messageId, { manage: manage, exempt: exempt, notify: notify });
+        this.refreshMessageForFile(e.videoFileId, messageId);
+        logW(`MessageStore video ${e.videoFileId} failed (400), refreshing message ${messageId}: ${err.message}`);
+        return;
+      }
       this.patchVideoEntries(e.videoFileId, (c: MessageEntry): void => {
         c.videoFailed = true;
         c.videoProgress = 0;
@@ -5861,17 +5917,20 @@ export class MessageStore {
     if (videoTracked || (done && path !== '' &&
       this.messages.some((m: MessageEntry): boolean => m.videoFileId === id))) {
       const percent = done && path !== '' ? 100 : this.downloadPercent(file, local);
+      const rawActive = local['is_downloading_active'];
+      const active: boolean = done && path !== '' ? false
+        : (typeof rawActive === 'boolean' ? (rawActive as boolean) : true);
       this.patchVideoEntries(id, (c: MessageEntry): void => {
         if (done && path !== '') {
           c.videoPath = path;
           c.videoFailed = false;
           c.mediaDownloadActive = false;
         } else {
-          c.mediaDownloadActive = true;
+          c.mediaDownloadActive = active;
         }
         c.videoProgress = percent;
       });
-      if (done && path !== '') {
+      if ((done && path !== '') || !active) {
         this.videoFileToMsg.delete(id);
       }
       return;
@@ -6445,6 +6504,31 @@ export class MessageStore {
         if (seq === this.historyJumpSeq && this.initialHistoryState === 'loading') { this.loadHistory(0); }
         return;
       }
+      if (initial && onComplete === undefined && !this.requestedAroundIsResume &&
+        this.requestedAroundMessageId > 0 && messageId === this.requestedAroundMessageId &&
+        this.initialJumpRetryId !== messageId &&
+        !rows.some((row: TdObject): boolean => row['id'] === messageId)) {
+        // Cold channel link jump: TDLib can answer the first getChatHistory from
+        // local cache with neighboring posts (e.g. M+1) while omitting target M.
+        // Pull M into TDLib's local DB once via getMessage and retry loadAround
+        // before publishing the first snapshot so landing never settles on M+1.
+        this.initialJumpRetryId = messageId;
+        this.pendingAround = { targetId: messageId, explicit: false };
+        const msgReq: TdRequest = { '@type': 'getMessage' };
+        msgReq['chat_id'] = this.chatId;
+        msgReq['message_id'] = messageId;
+        const retryAround = (): void => {
+          if (seq === this.historyJumpSeq && !this.closed && this.initialHistoryState === 'loading') {
+            this.loadAround(messageId, undefined, initialAlignFromStart);
+          }
+        };
+        this.client.send(msgReq).then((): void => {
+          retryAround();
+        }).catch((): void => {
+          retryAround();
+        });
+        return;
+      }
       this.hasMoreNewer = !reachedLiveTail(messageId, this.chatLastMessageId);
       this.newerLoadState = this.hasMoreNewer ? 'idle' : 'end';
       this.onHistory(res, 'around');
@@ -6468,8 +6552,20 @@ export class MessageStore {
       // 但未读锚点打开的会话如果只回来十来条，用户看到的就是一屏就没了、还得
       // 自己往上滚才长出来——999+ 未读的群实测就是这样。
       //
+      // 对于居中的首屏消息链接跳转（offset=-7, limit=30），靠近尾部时自然只会有
+      // 不足 7 条更新消息，导致 got < wanted 但目标上方已有十几二十条旧消息；
+      // 此时不必立刻触发 loadOlder() 在落地阶段前插干扰视口，仅在目标上方不足 8 条
+      // 时才补拉更旧历史。
+      //
       // 只在首屏补：会话中途的跳转本来就是整页，且用户已有明确的目标位置。
-      if (initial && got > 0 && got < wanted) {
+      const isCenteredInitialJump: boolean = initial && !initialAlignFromStart &&
+        !this.requestedAroundIsResume && this.requestedAroundMessageId > 0 &&
+        messageId === this.requestedAroundMessageId;
+      const targetIndex: number = isCenteredInitialJump ? this.indexOf(messageId) : -1;
+      const needsOlderFill: boolean = isCenteredInitialJump
+        ? (targetIndex >= 0 ? targetIndex < 8 : got < wanted)
+        : (got < wanted);
+      if (initial && got > 0 && needsOlderFill) {
         this.initialFillTries = INITIAL_FILL_TRIES;
         this.loadOlder();
       }
@@ -6612,10 +6708,15 @@ export class MessageStore {
 
   // 取本话题自己的尾巴与未读。startAfter=true 时兼做首屏加载的前置。
   private resolveForumTopic(startAfter: boolean): void {
+    this.forumTopicResolving = true;
     const request: TdRequest = { '@type': 'getForumTopic' };
     request['chat_id'] = this.chatId;
     request['forum_topic_id'] = this.forumTopicId;
     this.client.send(request).then((topic: TdObject): void => {
+      this.forumTopicResolving = false;
+      if (this.closed) {
+        return;
+      }
       if (this.applyForumTopic(topic)) {
         this.syncTailFromChatLast();
         this.notifySoon();
@@ -6625,6 +6726,10 @@ export class MessageStore {
         this.flushInitial();
       }
     }).catch((error: TdError): void => {
+      this.forumTopicResolving = false;
+      if (this.closed) {
+        return;
+      }
       // 查不到也必须把首屏放出去：宁可退回会话级的旧行为，也不能让页面空着。
       logE(`MessageStore.getForumTopic failed: ${error.message}`);
       if (startAfter) {
@@ -6634,16 +6739,42 @@ export class MessageStore {
     });
   }
 
-  // updateForumTopic 是**扁平推送**（只带 chat_id / forum_topic_id / is_pinned 这类），
-  // 不含完整 topic 对象——与私信话题那条带 u['topic'] 的推送**不对称**，不能照抄
-  // apply，只能重查一次。
+  // updateForumTopic 是扁平推送（只带 chat_id / forum_topic_id / is_pinned /
+  // last_read_inbox_message_id / last_read_outbox_message_id 等，不含 unread_count），
+  // 且 TDLib 在返回 getForumTopic 之前会无条件先推一条 updateForumTopic。
+  // 直接推进本地水位并在读到底时清零未读；只在已读水位实际前进且仍未读到末尾（部分已读）
+  // 且当前没有在途查询时才补查 getForumTopic，彻底避免自激循环。
   private onForumTopic(update: TdObject): void {
     if (this.forumTopicId <= 0 ||
       ((update['chat_id'] as number | undefined) ?? 0) !== this.chatId ||
       ((update['forum_topic_id'] as number | undefined) ?? 0) !== this.forumTopicId) {
       return;
     }
-    this.resolveForumTopic(false);
+    const prevReadInbox: number = this.lastReadInboxId;
+    const prevReadOutbox: number = this.lastReadOutboxId;
+    const readInbox: number = (update['last_read_inbox_message_id'] as number | undefined) ?? 0;
+    const readOutbox: number = (update['last_read_outbox_message_id'] as number | undefined) ?? 0;
+    let changed: boolean = false;
+    if (readOutbox > this.lastReadOutboxId) {
+      this.lastReadOutboxId = readOutbox;
+      changed = true;
+    }
+    if (readInbox > this.lastReadInboxId) {
+      this.lastReadInboxId = readInbox;
+      noteForumTopicRead(this.chatId, this.forumTopicId, readInbox);
+      if (this.unreadCount > 0 && this.chatLastMessageId > 0 &&
+        this.lastReadInboxId >= this.chatLastMessageId) {
+        this.unreadCount = 0;
+      }
+      changed = true;
+    }
+    if (changed) {
+      this.notifySoon();
+    }
+    if (!this.forumTopicResolving && readInbox > prevReadInbox &&
+      (this.chatLastMessageId === 0 || readInbox < this.chatLastMessageId)) {
+      this.resolveForumTopic(false);
+    }
   }
 
   private applyForumTopic(topic: TdObject): boolean {
@@ -6657,11 +6788,14 @@ export class MessageStore {
     this.pendingLastMessage = last ?? null;
     this.chatLastMessageId = last !== undefined
       ? ((last['id'] as number | undefined) ?? 0) : 0;
-    // 字段缺失时保留原值而不是清零：宁可沿用会话级的旧值，也不要把已读位置抹掉。
-    this.lastReadInboxId =
-      (topic['last_read_inbox_message_id'] as number | undefined) ?? this.lastReadInboxId;
-    this.lastReadOutboxId =
-      (topic['last_read_outbox_message_id'] as number | undefined) ?? this.lastReadOutboxId;
+    // 字段缺失时保留原值而不是清零，且单调推进已读水位，不被滞后的服务端回包倒退。
+    const topicReadInbox: number = (topic['last_read_inbox_message_id'] as number | undefined) ?? 0;
+    this.lastReadInboxId = Math.max(this.lastReadInboxId, topicReadInbox);
+    if (this.lastReadInboxId > 0) {
+      noteForumTopicRead(this.chatId, this.forumTopicId, this.lastReadInboxId);
+    }
+    const topicReadOutbox: number = (topic['last_read_outbox_message_id'] as number | undefined) ?? 0;
+    this.lastReadOutboxId = Math.max(this.lastReadOutboxId, topicReadOutbox);
     this.unreadCount = (topic['unread_count'] as number | undefined) ?? this.unreadCount;
     if (this.unreadCount > 0 && this.chatLastMessageId > 0 &&
       this.lastReadInboxId >= this.chatLastMessageId) {
@@ -6803,8 +6937,10 @@ export class MessageStore {
       ` requestedAround=${this.requestedAroundMessageId} threadRoot=${this.threadRootId}`);
     if (this.requestedAroundMessageId > 0 &&
       !(this.requestedAroundIsResume && this.unreadCount > 0)) {
-      logW(`[InitialPage] route=around-requested anchor=${this.requestedAroundMessageId}`);
-      this.loadAround(this.requestedAroundMessageId, undefined, true);
+      const alignFromStart: boolean = this.requestedAroundIsResume || this.threadRootId > 0;
+      logW(`[InitialPage] route=around-requested anchor=${this.requestedAroundMessageId}` +
+        ` alignFromStart=${alignFromStart}`);
+      this.loadAround(this.requestedAroundMessageId, undefined, alignFromStart);
       return;
     }
     // getFirstUnreadId() only scans the loaded window, so with a large unread
@@ -7026,7 +7162,11 @@ export class MessageStore {
             req['message_ids'] = [id];
             req['source'] = this.viewSource();
             req['force_read'] = true;
-            return this.client.send(req).then((): void => {});
+            return this.client.send(req).then((): void => {
+              if (this.forumTopicId > 0) {
+                noteForumTopicRead(this.chatId, this.forumTopicId, id);
+              }
+            });
           },
           confirmed: (id: number): void => {
             this.viewedUpTo = Math.max(this.viewedUpTo, id);

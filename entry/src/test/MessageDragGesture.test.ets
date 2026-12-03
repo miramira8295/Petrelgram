@@ -92,5 +92,17 @@ export default function messageDragGestureTest() {
       expect(state.shouldStartTouchDrag(120, 50, 1700)).assertFalse();
       expect(state.canStartDrag()).assertFalse();
     });
+    it('short_tap_delayed_by_main_thread_stall_never_triggers_long_press', 0, (): void => {
+      const state = new MessageDragGesture();
+      // 硬件事件间隔仅 80ms，但主线程卡顿导致 TouchUp 回调 600ms 后才到达 JS。
+      state.begin(50, 50, 1000, true, 500_000_000_000);
+      expect(state.end(1600, false, 500_080_000_000)).assertFalse();
+    });
+    it('genuine_hold_using_hardware_timestamps_still_triggers_long_press', 0, (): void => {
+      const state = new MessageDragGesture();
+      state.begin(50, 50, 1000, true, 500_000_000_000);
+      state.move(52, 51, 1450, 500_450_000_000);
+      expect(state.end(1500, false, 500_500_000_000)).assertTrue();
+    });
   });
 }

@@ -1,6 +1,8 @@
 import { connection } from '@kit.NetworkKit';
 import { KEY_PREFER_IPV6 } from '../store/AppSettings';
-import { hasIpv4Among, shouldPreferIpv6 } from '../util/ipFamily';
+import {
+  hasIpv4Among, NET_FAMILY_IPV4, NET_FAMILY_IPV6, netFamilyOf, shouldPreferIpv6
+} from '../util/ipFamily';
 import { logW } from '../util/log';
 
 // 本机当前这条默认网络有没有 IPv4 地址。拿不到就返回 true（维持默认行为）。
@@ -15,8 +17,11 @@ async function deviceHasIpv4(): Promise<boolean> {
       return true;
     }
     const props: connection.ConnectionProperties = await connection.getConnectionProperties(handle);
-    const families: number[] = props.linkAddresses.map(
-      (link: connection.LinkAddress): number => link.address.family ?? 0);
+    const families: number[] = props.linkAddresses.map((link: connection.LinkAddress): number => {
+      const f: number = link.address.family ?? 0;
+      if (f === NET_FAMILY_IPV4 || f === NET_FAMILY_IPV6) { return f; }
+      return link.address.address !== '' ? netFamilyOf(link.address.address) : 0;
+    });
     if (families.length === 0) {
       return true;
     }

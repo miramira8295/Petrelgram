@@ -388,14 +388,43 @@ console.log('PASS: plain/rich switches skip cold allocation and 1000 warm prepar
   gate.group = { ...quoted, showAvatar: !quoted.showAvatar };
   assert.equal(gate.plan.caption, original.caption);
   assert.notEqual(gate.plan.captionX, original.captionX, 'tail gutter moves the caption origin');
+  gate.menuShown = false;
   assert.deepEqual(release(first), [], 'a moved caption invalidates the tap even if the same link lies under it');
+  assert.equal(gate.menuShown, false, 'invalidated link tap must not fall back to bubble menu');
 
   gate.group = quoted;
   down(first);
   const editedEntities = [{ ...entities[0], type: { ...entities[0].type, url: secondUrl } }, entities[1]];
   gate.group = { ...quoted, head: { ...quoted.head, textEntities: editedEntities } };
   assert.notEqual(gate.plan.caption, original.caption);
+  gate.menuShown = false;
   assert.deepEqual(release(first), [], 'an edited link under the finger cannot replace the pressed target');
+  assert.equal(gate.menuShown, false, 'edited link tap must not open bubble menu');
+
+  gate.group = quoted;
+  // 按下在链接上但抬手漂到空白区：轻微偏移仍开链接，大幅偏移只取消点击、绝不弹菜单。
+  const offRight = { x: first.x + 28, y: first.y };
+  gate.menuShown = false;
+  down(first);
+  sendTouch(ctx.TouchType.Move, offRight);
+  assert.deepEqual(release(offRight), [], 'rolling far off a pressed link cancels the tap');
+  assert.equal(gate.menuShown, false, 'rolling off a pressed link never opens bubble menu');
+
+  // 硬件触摸间隔仅 80ms、但主线程卡顿 600ms 才分发 TouchUp 时，不误判长按弹菜单，仍正常打开链接。
+  gate.menuShown = false;
+  actions.length = 0;
+  ctx.Date.now = () => 5000;
+  const downPt = { ...first, id: 0, windowX: 100 + first.x, windowY: 100 + first.y };
+  const downEv = { type: ctx.TouchType.Down, source: ctx.SourceType.TouchScreen, timestamp: 500_000_000_000,
+    changedTouches: [downPt], touches: [downPt] };
+  gate.touch(downEv); gate.rowTouch(downEv);
+  ctx.Date.now = () => 5600;
+  const upEv = { type: ctx.TouchType.Up, source: ctx.SourceType.TouchScreen, timestamp: 500_080_000_000,
+    changedTouches: [downPt], touches: [] };
+  gate.touch(upEv); gate.rowTouch(upEv);
+  assert.equal(gate.menuShown, false, 'main-thread stall during short tap must not open long-press menu');
+  gate.click({ ...first, source: ctx.SourceType.TouchScreen });
+  assert.deepEqual(actions, openedFirst, 'delayed short tap on link still activates the link');
 
   gate.group = quoted;
   down(first);

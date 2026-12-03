@@ -1,19 +1,19 @@
 import { TdObject } from '../tdkit/TdTypes';
+import { miniAppUrlOf } from '../util/webAppUrl';
 
 // Bot custom reply keyboard (TDLib replyMarkupShowKeyboard) — the button rows
 // that sit under the input bar. This is CHAT-level state, not message-level:
 // chat.reply_markup_message_id names the message carrying the active markup
 // (0 = none), and updateChatReplyMarkup moves it.
 
-// The only button type we can honour today: tapping it sends its label as an
-// ordinary text message. Every other type needs a capability we don't have
-// (location/contact/poll/web app), so those are shown but rejected on tap.
 export const KB_TEXT: string = 'keyboardButtonTypeText';
+export const KB_WEB_APP: string = 'keyboardButtonTypeWebApp';
 
 export interface KeyboardBtn {
   text: string;
   type: string;  // keyboardButtonType* ('' when TDLib sent no type)
   style: string; // 'primary' | 'success' | 'danger' | '' (default look)
+  url?: string;  // keyboardButtonTypeWebApp url
 }
 
 // Bot-chosen button color (TDLib buttonStyle*, Bot API 9.x). '' = default.
@@ -67,10 +67,12 @@ export function parseReplyKeyboard(msg: TdObject): ReplyKeyboard | null {
       if (text === '') {
         continue;
       }
+      const type = t !== undefined ? ((t['@type'] as string | undefined) ?? '') : '';
       row.push({
         text,
-        type: t !== undefined ? ((t['@type'] as string | undefined) ?? '') : '',
-        style: buttonStyleOf(b)
+        type,
+        style: buttonStyleOf(b),
+        url: type === KB_WEB_APP && t !== undefined ? miniAppUrlOf(t['url']) : ''
       });
     }
     if (row.length > 0) {

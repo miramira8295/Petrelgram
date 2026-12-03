@@ -13,12 +13,18 @@ export interface SenderStatusBadge {
   readonly kind: SenderBadgeKind;
   readonly customEmojiId: string;
   readonly path: string;
+  readonly animPath: string;
+  readonly animFormat: string;
+  readonly animUid: string;
   readonly repaint: boolean;
   readonly fallbackEmoji: string;
 }
 
 export interface CustomEmojiStatusAsset {
   readonly path: string;
+  readonly animPath: string;
+  readonly animFormat: string;
+  readonly animUid: string;
   readonly repaint: boolean;
   readonly fallbackEmoji: string;
 }
@@ -32,6 +38,9 @@ export const EMPTY_SENDER_STATUS_BADGE: SenderStatusBadge = {
   kind: '',
   customEmojiId: '',
   path: '',
+  animPath: '',
+  animFormat: '',
+  animUid: '',
   repaint: false,
   fallbackEmoji: ''
 };
@@ -40,6 +49,9 @@ export const STAR_SENDER_STATUS_BADGE: SenderStatusBadge = {
   kind: 'star',
   customEmojiId: '',
   path: '',
+  animPath: '',
+  animFormat: '',
+  animUid: '',
   repaint: true,
   fallbackEmoji: ''
 };
@@ -67,7 +79,8 @@ export function resolveSenderStatusMeta(
 
 export function sameSenderStatusBadge(a: SenderStatusBadge, b: SenderStatusBadge): boolean {
   return a.kind === b.kind && a.customEmojiId === b.customEmojiId &&
-    a.path === b.path && a.repaint === b.repaint && a.fallbackEmoji === b.fallbackEmoji;
+    a.path === b.path && a.animPath === b.animPath && a.animFormat === b.animFormat &&
+    a.animUid === b.animUid && a.repaint === b.repaint && a.fallbackEmoji === b.fallbackEmoji;
 }
 
 const userMeta: Map<number, ResolvedSenderStatusMeta> = new Map();
@@ -88,6 +101,9 @@ function composeBadge(meta: ResolvedSenderStatusMeta): SenderStatusBadge {
     kind: 'emoji',
     customEmojiId: meta.customEmojiId,
     path: asset?.path ?? '',
+    animPath: asset?.animPath ?? '',
+    animFormat: asset?.animFormat ?? '',
+    animUid: asset?.animUid ?? '',
     repaint: asset?.repaint ?? false,
     fallbackEmoji: asset?.fallbackEmoji ?? ''
   };
@@ -171,17 +187,23 @@ export function publishCustomEmojiStatusAsset(
   customEmojiId: string,
   path: string,
   repaint: boolean,
-  fallbackEmoji: string = ''
+  fallbackEmoji: string = '',
+  animPath: string = '',
+  animFormat: string = '',
+  animUid: string = ''
 ): void {
   if (customEmojiId === '' || customEmojiId === '0') {
     return;
   }
   const prev: CustomEmojiStatusAsset | undefined = emojiAssets.get(customEmojiId);
-  if (prev !== undefined && prev.path === path && prev.repaint === repaint &&
-    prev.fallbackEmoji === fallbackEmoji) {
+  if (prev !== undefined && prev.path === path && prev.animPath === animPath &&
+    prev.animFormat === animFormat && prev.animUid === animUid &&
+    prev.repaint === repaint && prev.fallbackEmoji === fallbackEmoji) {
     return;
   }
-  const next: CustomEmojiStatusAsset = { path, repaint, fallbackEmoji };
+  const next: CustomEmojiStatusAsset = {
+    path, animPath, animFormat, animUid, repaint, fallbackEmoji
+  };
   emojiAssets.set(customEmojiId, next);
   const affected = emojiUsers.get(customEmojiId);
   if (affected === undefined) {

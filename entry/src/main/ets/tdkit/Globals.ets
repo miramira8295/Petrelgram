@@ -15,7 +15,9 @@ import { AuthService, AuthStage } from './AuthService';
 import { readTdDeviceParams } from '../util/tdDeviceParamsReader';
 import { UserStore } from '../store/UserStore';
 import { resetSenderStatusChannel } from '../util/senderStatusChannel';
+import { clearForumReadWatermarks } from '../util/forumReadWatermark';
 import { resetSenderStatusFetch } from '../services/SenderStatusFetch';
+import { resetSenderStatusAnimator } from '../services/SenderStatusAnimator';
 import { ChatStore } from '../store/ChatStore';
 import { OrderSnapshot } from '../store/chatListOrder';
 import { ChatEntry } from '../store/ChatEntry';
@@ -211,6 +213,7 @@ function createRuntime(slotId: string): void {
   auth = new AuthService(client, directories.databaseDirectory, directories.filesDirectory,
     readTdDeviceParams());
   sessionSecurity = new SessionSecurityStore(client);
+  resetSenderStatusAnimator();
   resetSenderStatusChannel();
   resetSenderStatusFetch();
   users = new UserStore(client);
@@ -459,6 +462,7 @@ export function resetDownloadSession(): void {
 //             （见 util/authError.ets 的 needsAuthorizationReset）。
 async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
   resetDownloadSession();
+  clearForumReadWatermarks();
   closeFloatingVideo();
   sessionSecurity?.close();
   sessionSecurity = undefined;

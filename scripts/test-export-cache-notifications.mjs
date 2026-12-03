@@ -320,4 +320,47 @@ const sample = percent => ({ title: 'background', waiting: '', downloaded: perce
   assert.deepEqual(f.pushes.map(r => r.content.normal.text), ['transfer_saving 10', 'transfer_saved_to public']);
   await f.advance(5000); assert.equal(f.tray.size, 0, 'terminal cleanup starts once the last snapshot reaches the OS');
 }
-console.log('PASS: export and cache notification lifetime, removal, controls, gallery and system dismissal.');
+// Interrupted or paused remote save can be restarted by tapping Save again or on TDLib reconnect,
+// and refreshes source message once on a 400 file reference error.
+{
+  let staleOnce = true;
+  const f = fixture({
+    intercept: req => {
+      if (req['@type'] === 'addFileToDownloads' && req.file_id === 71 && staleOnce) {
+        staleOnce = false;
+        return Promise.reject(Object.assign(new Error('FILE_REFERENCE_EXPIRED'), { code: 400 }));
+      }
+      if (req['@type'] === 'getMessage') {
+        return { content: { '@type': 'messageVideo', video: { video: { '@type': 'file', id: 71 } } } };
+      }
+    }
+  });
+  f.service.saveRemoteFile(app, 71, -1, 30, 'clip.mp4');
+  await turn();
+  assert.deepEqual(f.commands.filter(c => ['addFileToDownloads', 'getMessage'].includes(c['@type'])).map(c => c['@type']),
+    ['addFileToDownloads', 'getMessage', 'addFileToDownloads'], 'refreshes expired file reference on initial save');
+  // Simulate interruption (is_downloading_active=false) while still tracked in DownloadSaveService.
+  f.emit('updateFile', { file: { id: 71, size: 100, local: { downloaded_size: 40, is_downloading_active: false, is_downloading_completed: false, path: '' } } });
+  await turn();
+  // Tapping Save again must re-kick addFileToDownloads instead of returning no-op.
+  f.service.saveRemoteFile(app, 71, -1, 30, 'clip.mp4');
+  await turn();
+  assert.equal(f.commands.filter(c => c['@type'] === 'addFileToDownloads').length, 3,
+    're-tapping Save after interruption restarts download');
+  // Interruption followed by TDLib connectionStateReady automatically re-kicks.
+  f.emit('updateFile', { file: { id: 71, size: 100, local: { downloaded_size: 40, is_downloading_active: false, is_downloading_completed: false, path: '' } } });
+  f.emit('updateConnectionState', { state: { '@type': 'connectionStateReady' } });
+  await turn();
+  assert.equal(f.commands.filter(c => c['@type'] === 'addFileToDownloads').length, 4,
+    'TDLib reconnect restarts stalled remote save');
+  // Pausing then tapping Save again unpauses and re-kicks.
+  f.emit('updateFileDownload', { file_id: 71, is_paused: true });
+  await turn();
+  assert.equal(f.lease(), 0);
+  f.service.saveRemoteFile(app, 71, -1, 30, 'clip.mp4');
+  await turn();
+  assert.equal(f.lease(), 1);
+  assert.equal(f.commands.filter(c => c['@type'] === 'addFileToDownloads').length, 5,
+    'tapping Save on a paused export resumes and re-kicks it');
+}
+console.log('PASS: export and cache notification lifetime, removal, controls, interruption recovery, gallery and system dismissal.');

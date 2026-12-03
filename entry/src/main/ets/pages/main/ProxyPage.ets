@@ -424,7 +424,11 @@ export struct ProxyPage {
   // 的用户第一次启动就连不上、也就看不到这个开关（issue #133）。
   private setPreferIpv6(value: boolean): void {
     setBoolean(KEY_PREFER_IPV6, value);
-    applyPreferIpv6().catch((caught: Error): void => {
+    applyPreferIpv6().then((): void => {
+      if (this.active && !this.loading) {
+        this.startPingQueue(this.proxies);
+      }
+    }).catch((caught: Error): void => {
       logE(`ProxyPage.setPreferIpv6 failed: ${caught.message}`);
     });
   }

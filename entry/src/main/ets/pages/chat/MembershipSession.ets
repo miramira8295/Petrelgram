@@ -191,6 +191,7 @@ export interface MembershipSessionHost {
   setSendPermissions?: (value: GroupPermissions) => void;
   onContextReset?: () => void;
   onSupergroup?: (group: TdObject) => void;
+  threadRootId?: () => number;
 }
 
 export class MembershipSession {
@@ -219,6 +220,7 @@ export class MembershipSession {
   private contextClient: TdClient | null = null;
   private disposed: boolean = false;
   private directMessagesWithoutJoin: boolean = false;
+  private discussionWithoutJoin: boolean = false;
 
   // 未 bind 时的空宿主：字段类型非空，且控制器在 aboutToAppear 之前就已经
   // 被构造出来（页面的字段初始化器 new）。取值器返回的都是「什么都还没有」
@@ -261,6 +263,7 @@ export class MembershipSession {
     this.permissionsRevision = 0;
     this.statusRevision = 0;
     this.directMessagesWithoutJoin = false;
+    this.discussionWithoutJoin = false;
     this.lastStatus = undefined;
     this.chatCanSendBasic = true;
     this.chatPermissions = undefined;
@@ -462,9 +465,9 @@ export class MembershipSession {
     if ((next === 'restricted' || next === 'groupReadonly') && anySendPermission(capabilities)) {
       next = 'writable';
     }
-    // Channel DMs do not have a subscriber join operation. TDLib may report
-    // Left before the first message; only this explicit chat kind skips joining.
-    if (type === 'chatMemberStatusLeft' && this.directMessagesWithoutJoin) {
+    // Channel DMs and channel comment threads whose linked supergroup sets
+    // join_to_send_messages = false allow sending while status is Left.
+    if (type === 'chatMemberStatusLeft' && this.canSendWithoutJoining()) {
       next = anySendPermission(capabilities) ? 'writable' : 'groupReadonly';
     }
     // 截止时间是秒级时间戳；0 表示永久。每次状态推送都刷新，解除限制时清零。
@@ -472,7 +475,8 @@ export class MembershipSession {
     this.host.setRestrictedUntil?.(next === 'restricted' && Number.isFinite(until) && until > 0 ? until : 0);
     const chatId: number = this.host.chatId();
     this.blockedId = next === 'blocked' ? chatId : 0;
-    if (next === 'writable' || next === 'readonly' || next === 'restricted' || next === 'groupReadonly') {
+    const isMemberStatus: boolean = type !== 'chatMemberStatusLeft';
+    if (isMemberStatus && (next === 'writable' || next === 'readonly' || next === 'restricted' || next === 'groupReadonly')) {
       this.confirmedMemberId = chatId;
       if (this.requestedId !== 0 && this.requestedId === chatId) {
         this.requestedId = 0;
@@ -495,6 +499,11 @@ export class MembershipSession {
     this.host.closeComposerSurfaces();
   }
 
+  private canSendWithoutJoining(): boolean {
+    return this.directMessagesWithoutJoin ||
+      (this.discussionWithoutJoin && (this.host.threadRootId?.() ?? 0) > 0);
+  }
+
   // subscribeMembershipUpdates（未随本批迁移，仍留在 ChatPage）的
   // updateSupergroup 推送监听器用它比对 `supergroup['id']` 是否等于当前
   // 正在跟踪的这个超级群——原文 `this.membershipSupergroupId` 的直接读点，
@@ -503,6 +512,8 @@ export class MembershipSession {
     if (this.disposed) { return; }
     this.directMessagesWithoutJoin = supergroup['is_direct_messages_group'] === true &&
       supergroup['is_administered_direct_messages_group'] !== true &&
+      supergroup['join_to_send_messages'] === false;
+    this.discussionWithoutJoin = supergroup['is_channel'] !== true &&
       supergroup['join_to_send_messages'] === false;
     // Reconcile authoritative group metadata before evaluating permissions.
     const isChannel = supergroup['is_channel'] as boolean | undefined;
@@ -559,6 +570,11 @@ export class MembershipSession {
   // `this.membershipBasicGroupId` 的读点。
   basicGroupId(): number {
     return this.membershipBasicGroupId;
+  }
+
+  canLeaveChat(): boolean {
+    const type: string = (this.lastStatus?.['@type'] as string | undefined) ?? '';
+    return type !== 'chatMemberStatusLeft' && type !== 'chatMemberStatusBanned';
   }
 
   // 在退订前拒绝迟到更新并清掉权限上下文；切话题重新 refresh 时恢复接收。

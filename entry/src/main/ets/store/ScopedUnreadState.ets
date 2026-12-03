@@ -11,6 +11,7 @@ export interface ScopedUnreadHost {
 export class ScopedUnreadState {
   private count: number = 0;
   private confirmedRead: number = 0;
+  private forumReadInboxId: number = 0;
   private lastMessageId: number = 0;
   private revision: number = 0;
   private running: boolean = false;
@@ -60,7 +61,31 @@ export class ScopedUnreadState {
       return this.directId > 0 && t !== undefined && t['chat_id'] === this.chatId && t['id'] === this.directId;
     }
     if (update['chat_id'] !== this.chatId) { return false; }
-    if (type === 'updateForumTopic') { return this.forumId > 0 && update['forum_topic_id'] === this.forumId; }
+    if (type === 'updateForumTopic') {
+      if (this.forumId <= 0 || update['forum_topic_id'] !== this.forumId) {
+        return false;
+      }
+      const readInbox = update['last_read_inbox_message_id'] as number | undefined;
+      if (readInbox !== undefined && readInbox > this.forumReadInboxId) {
+        this.forumReadInboxId = readInbox;
+        this.confirmedRead = Math.max(this.confirmedRead, readInbox);
+        if (this.lastMessageId > 0 && this.confirmedRead >= this.lastMessageId) {
+          this.publish(0);
+          return false;
+        }
+        // TDLib 的 on_get_forum_topic_impl 在返回 getForumTopic 之前会无条件先推一条
+        // updateForumTopic（首次查询时 forumReadInboxId 仍为 0 也会命中 readInbox > 0）。
+        // 查询在途时不递增 revision，防止把紧随其后的 getForumTopic 结果作废并陷入循环。
+        if (this.running) {
+          return false;
+        }
+        return true;
+      }
+      if (this.running || readInbox !== undefined) {
+        return false;
+      }
+      return true;
+    }
     if (type === 'updateMessageInteractionInfo') {
       return this.threadId > 0 && update['message_id'] === this.threadId;
     }
@@ -70,6 +95,9 @@ export class ScopedUnreadState {
   readConfirmed(messageId: number): void {
     if (this.closed) { return; }
     this.confirmedRead = Math.max(this.confirmedRead, messageId);
+    if (this.forumId > 0) {
+      this.forumReadInboxId = Math.max(this.forumReadInboxId, messageId);
+    }
     if (this.lastMessageId > 0 && this.confirmedRead >= this.lastMessageId) { this.publish(0); }
     this.refresh();
   }
@@ -115,12 +143,17 @@ export class ScopedUnreadState {
       const message = result['last_message'] as TdObject | undefined;
       last = (message?.['id'] as number | undefined) ?? 0;
       count = (result['unread_count'] as number | undefined) ?? 0;
+      const readInbox = (result['last_read_inbox_message_id'] as number | undefined) ?? 0;
+      this.confirmedRead = Math.max(this.confirmedRead, readInbox);
     } else if (this.forumId > 0) {
       const info = result['info'] as TdObject | undefined;
       if (info?.['chat_id'] !== this.chatId || info?.['forum_topic_id'] !== this.forumId) { return; }
       const message = result['last_message'] as TdObject | undefined;
       last = (message?.['id'] as number | undefined) ?? 0;
       count = (result['unread_count'] as number | undefined) ?? 0;
+      const readInbox = (result['last_read_inbox_message_id'] as number | undefined) ?? 0;
+      this.forumReadInboxId = Math.max(this.forumReadInboxId, readInbox);
+      this.confirmedRead = Math.max(this.confirmedRead, readInbox);
     } else {
       if (result['chat_id'] !== this.chatId || result['message_thread_id'] !== this.threadId) { return; }
       const replies = result['reply_info'] as TdObject | undefined;

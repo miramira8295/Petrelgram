@@ -489,6 +489,14 @@ function handleInternalLinkType(context: common.UIAbilityContext, type: TdObject
       allowBrowser);
     return;
   }
+  if (typeName === 'internalLinkTypeAttachmentMenuBot') {
+    openAttachmentMenuBotLink(context, type, original, allowBrowser);
+    return;
+  }
+  if (typeName === 'internalLinkTypeGame') {
+    openGameLink(context, type, original, allowBrowser);
+    return;
+  }
   if (typeName === 'internalLinkTypeVideoChat') {
     // The chat page owns live-state resolution and presents its existing entry
     // banner once TDLib has refreshed the chat's current group call.
@@ -530,6 +538,70 @@ function openMiniAppLink(context: common.UIAbilityContext, type: TdObject, isMai
   }).catch((error: TdError): void => {
     logE(`openMiniAppLink failed: ${error.message}`);
     showToast(str('tglink_cannot_open_miniapp'), 1700);
+  });
+}
+
+// Attachment-menu Mini App links (t.me/<bot>?startattach=<param>): TDLib hands
+// back bot_username and url ("start://<param>" or ""); open via openWebApp.
+function openAttachmentMenuBotLink(context: common.UIAbilityContext, type: TdObject,
+    original: string, allowBrowser: boolean): void {
+  const username = (type['bot_username'] as string | undefined) ?? '';
+  if (username === '') {
+    onLinkUnresolved(context, original, allowBrowser);
+    return;
+  }
+  const req: TdRequest = { '@type': 'searchPublicChat' };
+  req['username'] = username;
+  getTdClient().send(req).then((chat: TdObject): void => {
+    const chatType = chat['type'] as TdObject | undefined;
+    const botId = chatType !== undefined ? ((chatType['user_id'] as number | undefined) ?? 0) : 0;
+    const chatId = (chat['id'] as number | undefined) ?? 0;
+    if (botId <= 0 || chatId === 0) { throw new TdError(404, 'not a bot'); }
+    openMiniAppPage({
+      kind: 'attach', chatId, botUserId: botId,
+      title: (chat['title'] as string | undefined) ?? username,
+      url: (type['url'] as string | undefined) ?? ''
+    });
+  }).catch((error: TdError): void => {
+    logE(`openAttachmentMenuBotLink failed: ${error.message}`);
+    showToast(str('tglink_cannot_open_miniapp'), 1700);
+  });
+}
+
+// Game deep links (t.me/<bot>?game=<short_name>): enter the bot chat and send
+// an inputMessageGame card so the user can launch the HTML5 game immediately.
+function openGameLink(context: common.UIAbilityContext, type: TdObject, original: string,
+    allowBrowser: boolean): void {
+  const username = (type['bot_username'] as string | undefined) ?? '';
+  const shortName = (type['game_short_name'] as string | undefined) ?? '';
+  if (username === '') {
+    onLinkUnresolved(context, original, allowBrowser);
+    return;
+  }
+  const req: TdRequest = { '@type': 'searchPublicChat' };
+  req['username'] = username;
+  getTdClient().send(req).then((chat: TdObject): void => {
+    const chatId = (chat['id'] as number | undefined) ?? 0;
+    const chatType = chat['type'] as TdObject | undefined;
+    const botId = chatType !== undefined ? ((chatType['user_id'] as number | undefined) ?? 0) : 0;
+    if (chatId === 0 || botId <= 0) {
+      onLinkUnresolved(context, original, allowBrowser);
+      return;
+    }
+    openChatPage(chatId);
+    if (shortName === '') { return; }
+    const content: TdRequest = { '@type': 'inputMessageGame' };
+    content['bot_user_id'] = botId;
+    content['game_short_name'] = shortName;
+    const sendReq: TdRequest = { '@type': 'sendMessage' };
+    sendReq['chat_id'] = chatId;
+    sendReq['input_message_content'] = content;
+    getTdClient().send(sendReq).catch((e: TdError): void => {
+      logW(`openGameLink.sendMessage(${username}/${shortName}) failed: ${e.message}`);
+    });
+  }).catch((error: TdError): void => {
+    logE(`openGameLink.searchPublicChat(${username}) failed: ${error.message}`);
+    onLinkUnresolved(context, original, allowBrowser);
   });
 }
 

@@ -534,9 +534,14 @@ export struct ChatHeader {
             // 子节点消费掉就到此为止。
             if (this.pinnedAvailable) {
               Row() {
-                SymbolGlyph($r(this.pinnedBarShown ? 'sys.symbol.chevron_up' : 'sys.symbol.chevron_down'))
+                SymbolGlyph($r('sys.symbol.chevron_down'))
                   .fontSize(18)
-                  .fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)]);
+                  .fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)])
+                  .rotate({ angle: this.pinnedBarShown ? 180 : 0 })
+                  .animation({
+                    duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 280),
+                    curve: Curve.FastOutSlowIn
+                  });
               }
               .width(30)
               .height('100%')

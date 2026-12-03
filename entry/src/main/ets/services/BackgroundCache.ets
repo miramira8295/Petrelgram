@@ -1,10 +1,10 @@
 import { common } from '@kit.AbilityKit';
 import { getTdClient } from '../tdkit/Globals';
 import { TdObject, TdRequest } from '../tdkit/TdTypes';
-import { CacheRecord } from '../util/cacheRegistryModel';
+import { CacheRecord, copyCacheRecord } from '../util/cacheRegistryModel';
 import {
-  cachedMediaRecords, cacheRecordFor, currentCacheSlot, ensureCacheRegistry, isBackgroundCaching, markCachedMediaComplete, noteCachedMedia,
-  setBackgroundCaching, setCacheAllowCellular, setCachePaused
+  cachedMediaRecords, cacheRecordFor, currentCacheSlot, ensureCacheRegistry, forgetCachedMedia, isBackgroundCaching,
+  markCachedMediaComplete, noteCachedMedia, setBackgroundCaching, setCacheAllowCellular, setCachePaused
 } from '../store/CacheRegistry';
 import { KEY_BG_CACHE_WIFI_ONLY, KEY_CURRENT_NETWORK_TYPE } from '../store/AppSettings';
 import { subscribeNetworkType } from './NetworkStateService';
@@ -14,7 +14,8 @@ import { publishProgress } from '../util/mediaProgressChannel';
 import { progressPercent } from '../util/downloadCenterModel';
 import { dcKindLabel } from '../util/downloadCenterLabels';
 import {
-  BG_WAIT_NONE, BG_WAIT_WIFI, cacheWaitReason, MAX_IDLE_REARMS, messageHasFile, resumableCacheRecords
+  BG_WAIT_NETWORK, BG_WAIT_NONE, BG_WAIT_WIFI, cacheWaitReason, isRefreshableFileError, MAX_IDLE_REARMS,
+  messageHasFile, primaryMessageFileId, resumableCacheRecords
 } from '../util/backgroundCacheModel';
 import { logE, logI, logW } from '../util/log';
 
@@ -56,16 +57,54 @@ interface CacheTask {
   size: number;
   waiting: string;
   armed: boolean;
+  active: boolean;
   clearTerminal?: () => void;
 }
 
 let session: number = 0;
 let unsubFile: (() => void) | null = null;
+let unsubConnection: (() => void) | null = null;
 let unsubNetwork: (() => void) | null = null;
 const resumedSlots: Set<string> = new Set<string>();
 const lastArmedAt: Map<number, number> = new Map<number, number>();
 const tasks: Map<number, CacheTask> = new Map<number, CacheTask>();
+const streamingCounts: Map<number, number> = new Map<number, number>();
 const listeners: Set<() => void> = new Set<() => void>();
+
+function isStreaming(fileId: number): boolean {
+  return (streamingCounts.get(fileId) ?? 0) > 0;
+}
+
+// 播放器正在对该文件做流式分段下载时，暂缓后台缓存的整份重发，避免两路
+// 互相覆盖 TDLib 唯一的一组 offset/limit；播放器关闭后立刻补发整份。
+export function beginVideoStreaming(fileId: number): void {
+  if (fileId <= 0) {
+    return;
+  }
+  streamingCounts.set(fileId, (streamingCounts.get(fileId) ?? 0) + 1);
+  const task: CacheTask | undefined = tasks.get(fileId);
+  if (task !== undefined) {
+    clearRearm(task);
+  }
+}
+
+export function endVideoStreaming(fileId: number): void {
+  if (fileId <= 0) {
+    return;
+  }
+  const next: number = (streamingCounts.get(fileId) ?? 0) - 1;
+  if (next > 0) {
+    streamingCounts.set(fileId, next);
+    return;
+  }
+  streamingCounts.delete(fileId);
+  const task: CacheTask | undefined = tasks.get(fileId);
+  if (task !== undefined && isBackgroundCaching(fileId) && task.waiting === BG_WAIT_NONE && !task.active) {
+    applyGate(fileId, true).catch((e: Object): void => {
+      logW(`BackgroundCache resume after stream(${fileId}) failed: ${JSON.stringify(e)}`);
+    });
+  }
+}
 
 // 下载中心订阅：等待原因、任务增减一变就刷新。
 export function subscribeBackgroundCache(listener: () => void): () => void {
@@ -115,7 +154,7 @@ export async function registerMediaCache(context: common.UIAbilityContext, rec: 
   ensureTask(context, rec);
   watchFiles();
   watchNetwork();
-  await applyGate(rec.fileId);
+  await applyGate(rec.fileId, true);
 }
 
 // 下载中心「用流量继续」：这一条不再受「只在 Wi‑Fi 下后台缓存」限制（落盘，重启后仍有效）。
@@ -172,6 +211,7 @@ export function afterBackgroundCacheRemoval(fileId: number): () => void {
 export function resetBackgroundCacheSession(): void {
   session++;
   for (const id of Array.from(tasks.keys())) { endBackgroundCache(id, true); }
+  streamingCounts.clear();
   resumedSlots.clear();
   backgroundCacheNotifier.reset();
 }
@@ -206,6 +246,10 @@ function dropTasksOfOtherAccounts(slot: string): void {
   if (unsubFile !== null) {
     unsubFile();
     unsubFile = null;
+  }
+  if (unsubConnection !== null) {
+    unsubConnection();
+    unsubConnection = null;
   }
 }
 
@@ -268,17 +312,18 @@ function ensureTask(context: common.UIAbilityContext, rec: CacheRecord): void {
   tasks.set(rec.fileId, {
     slot: currentCacheSlot(), title: title, chatId: rec.chatId, messageId: rec.messageId,
     keepAliveToken: acquireTransferKeepAlive(context), rearmTimer: -1, idleRearms: 0, lastBytes: -1,
-    downloaded: 0, size: rec.size, waiting: BG_WAIT_NONE, armed: false
+    downloaded: 0, size: rec.size, waiting: BG_WAIT_NONE, armed: false, active: false
   });
   reportTask(rec.fileId);
 }
 
 // 按当前网络决定这一条是发起下载还是等着。蜂窝下被挡住的真的让 TDLib 停下；断网照样发起——TDLib 自己会等网络回来。
-async function applyGate(fileId: number): Promise<void> {
+async function applyGate(fileId: number, forceRearm: boolean = false): Promise<void> {
   const task: CacheTask | undefined = tasks.get(fileId);
   if (task === undefined) {
     return;
   }
+  const prevWaiting: string = task.waiting;
   const rec: CacheRecord | undefined = cacheRecordFor(fileId);
   const reason: string = cacheWaitReason(AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? 'other',
     AppStorage.get<boolean>(KEY_BG_CACHE_WIFI_ONLY) ?? true, rec !== undefined && rec.allowCellular === true);
@@ -288,13 +333,18 @@ async function applyGate(fileId: number): Promise<void> {
   if (reason === BG_WAIT_WIFI) {
     if (task.armed) {
       task.armed = false;
+      task.active = false;
       clearRearm(task);
       lastArmedAt.delete(fileId);
       await cancelDownload(fileId);
     }
     return;
   }
-  if (!task.armed) {
+  const recoveredFromOffline: boolean = prevWaiting === BG_WAIT_NETWORK && reason === BG_WAIT_NONE;
+  const shouldArm: boolean = !task.armed ||
+    (reason === BG_WAIT_NONE && (recoveredFromOffline || (forceRearm && !task.active)) && !isStreaming(fileId));
+  if (shouldArm) {
+    clearRearm(task);
     task.armed = true;
     task.idleRearms = 0;
     try {
@@ -336,9 +386,7 @@ function endBackgroundCache(fileId: number, stopped: boolean, paused: boolean = 
   notifyListeners();
 }
 
-function armDownload(fileId: number): Promise<void> {
-  const client = getTdClient();
-  const task: CacheTask | undefined = tasks.get(fileId);
+function sendDownloadFile(fileId: number): Promise<TdObject> {
   lastArmedAt.set(fileId, Date.now());
   const req: TdRequest = { '@type': 'downloadFile' };
   req['file_id'] = fileId;
@@ -346,9 +394,69 @@ function armDownload(fileId: number): Promise<void> {
   req['offset'] = 0;
   req['limit'] = 0;
   req['synchronous'] = false;
-  return client.send(req).then((f: TdObject): void => {
+  return getTdClient().send(req);
+}
+
+async function refreshFileIdForTask(task: CacheTask, fileId: number): Promise<number> {
+  if (task.chatId === 0 || task.messageId <= 0) {
+    return 0;
+  }
+  const req: TdRequest = { '@type': 'getMessage' };
+  req['chat_id'] = task.chatId;
+  req['message_id'] = task.messageId;
+  const msg: TdObject = await getTdClient().send(req);
+  const content = msg['content'] as Object | undefined;
+  if (messageHasFile(content, fileId)) {
+    return fileId;
+  }
+  return primaryMessageFileId(content);
+}
+
+function migrateTaskFileId(oldId: number, newId: number, task: CacheTask): void {
+  const existing: CacheRecord | undefined = cacheRecordFor(oldId);
+  if (existing !== undefined) {
+    const nextRec: CacheRecord = copyCacheRecord(existing);
+    nextRec.fileId = newId;
+    nextRec.addedAt = Date.now();
+    noteCachedMedia(nextRec);
+    forgetCachedMedia(oldId);
+  }
+  setBackgroundCaching(oldId, false);
+  setBackgroundCaching(newId, true);
+  lastArmedAt.delete(oldId);
+  tasks.delete(oldId);
+  tasks.set(newId, task);
+  backgroundCacheNotifier.remove(oldId);
+  reportTask(newId);
+  notifyListeners();
+}
+
+async function armDownload(fileId: number): Promise<void> {
+  const client = getTdClient();
+  const task: CacheTask | undefined = tasks.get(fileId);
+  try {
+    const f: TdObject = await sendDownloadFile(fileId);
     if (client === getTdClient() && task !== undefined && tasks.get(fileId) === task) { onFile(f); }
-  });
+  } catch (e) {
+    if (client !== getTdClient() || task === undefined || tasks.get(fileId) !== task ||
+      !isRefreshableFileError(e as Object) || task.chatId === 0 || task.messageId <= 0) {
+      throw e as Error;
+    }
+    let refreshedId: number = 0;
+    try {
+      refreshedId = await refreshFileIdForTask(task, fileId);
+    } catch (_refreshErr) {
+      throw e as Error;
+    }
+    if (client !== getTdClient() || tasks.get(fileId) !== task || refreshedId <= 0) {
+      throw e as Error;
+    }
+    if (refreshedId !== fileId) {
+      migrateTaskFileId(fileId, refreshedId, task);
+    }
+    const retried: TdObject = await sendDownloadFile(refreshedId);
+    if (client === getTdClient() && tasks.get(refreshedId) === task) { onFile(retried); }
+  }
 }
 
 function cancelDownload(fileId: number): Promise<void> {
@@ -359,17 +467,31 @@ function cancelDownload(fileId: number): Promise<void> {
 }
 
 function watchFiles(): void {
-  if (unsubFile !== null) {
-    return;
-  }
   const client = getTdClient();
-  unsubFile = client.onUpdate('updateFile', (u: TdObject): void => {
-    if (client !== getTdClient()) { return; }
-    const f = u['file'] as TdObject | undefined;
-    if (f !== undefined) {
-      onFile(f);
-    }
-  });
+  if (unsubFile === null) {
+    unsubFile = client.onUpdate('updateFile', (u: TdObject): void => {
+      if (client !== getTdClient()) { return; }
+      const f = u['file'] as TdObject | undefined;
+      if (f !== undefined) {
+        onFile(f);
+      }
+    });
+  }
+  if (unsubConnection === null) {
+    unsubConnection = client.onUpdate('updateConnectionState', (u: TdObject): void => {
+      if (client !== getTdClient()) { return; }
+      const state = u['state'] as TdObject | undefined;
+      if (state?.['@type'] !== 'connectionStateReady') { return; }
+      for (const id of Array.from(tasks.keys())) {
+        const task: CacheTask | undefined = tasks.get(id);
+        if (task !== undefined && task.waiting === BG_WAIT_NONE && !task.active && !isStreaming(id)) {
+          applyGate(id, true).catch((e: Object): void => {
+            logW(`BackgroundCache reconnect(${id}) failed: ${JSON.stringify(e)}`);
+          });
+        }
+      }
+    });
+  }
 }
 
 function watchNetwork(): void {
@@ -410,12 +532,13 @@ function onFile(file: TdObject): void {
     notifyListeners();
     return;
   }
+  task.active = active && !done;
   if (got > task.lastBytes) {
     task.idleRearms = 0;
     task.lastBytes = got;
   }
   reportTask(id);
-  if (!active && task.armed && task.waiting === BG_WAIT_NONE) {
+  if (!active && task.armed && task.waiting === BG_WAIT_NONE && !isStreaming(id)) {
     scheduleRearm(id);
   }
 }
@@ -430,7 +553,7 @@ function scheduleRearm(fileId: number): void {
   const wait: number = Math.max(0, REARM_MIN_INTERVAL_MS - (Date.now() - (lastArmedAt.get(fileId) ?? 0)));
   task.rearmTimer = setTimeout((): void => {
     task.rearmTimer = -1;
-    if (!isBackgroundCaching(fileId) || tasks.get(fileId) !== task || task.waiting !== BG_WAIT_NONE) {
+    if (!isBackgroundCaching(fileId) || tasks.get(fileId) !== task || task.waiting !== BG_WAIT_NONE || isStreaming(fileId)) {
       return;
     }
     task.idleRearms++;
@@ -439,8 +562,22 @@ function scheduleRearm(fileId: number): void {
       endBackgroundCache(fileId, false);
       return;
     }
+    task.armed = true;
     armDownload(fileId).catch((e: Object): void => {
       logE(`BackgroundCache rearm(${fileId}) failed: ${JSON.stringify(e)}`);
+      if (!isBackgroundCaching(fileId) || tasks.get(fileId) !== task) {
+        return;
+      }
+      task.armed = false;
+      task.active = false;
+      if (task.waiting !== BG_WAIT_NONE || isStreaming(fileId)) {
+        return;
+      }
+      if (task.idleRearms >= MAX_IDLE_REARMS) {
+        endBackgroundCache(fileId, false);
+        return;
+      }
+      scheduleRearm(fileId);
     });
   }, wait);
 }
@@ -479,6 +616,10 @@ function stopWatchingIfIdle(): void {
   if (unsubFile !== null) {
     unsubFile();
     unsubFile = null;
+  }
+  if (unsubConnection !== null) {
+    unsubConnection();
+    unsubConnection = null;
   }
   if (unsubNetwork !== null) {
     unsubNetwork();

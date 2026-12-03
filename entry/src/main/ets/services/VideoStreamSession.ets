@@ -419,9 +419,6 @@ export class VideoStreamSession {
       if (this.closed || seq !== this.requestSeq) {
         return;
       }
-      this.pendingStarts.delete(offset);
-      this.requestLengths.delete(offset);
-      this.requestAttempts.delete(offset);
       // **不再盲目 addRange(offset, offset+length)**：请求被 seek 取代时它照样
       // 会结束，那时窗口里多半只下了一部分，标满就是骗自己。真实到手的字节由
       // applyFile 从 downloaded_prefix_size 增量推进（起播就绪判据本来也只看它）。
@@ -431,6 +428,14 @@ export class VideoStreamSession {
       }
       this.activeStart = -1;
       this.activeEnd = -1;
+      const needed: number = Math.min(chunkLength, this.limitEnd(offset + chunkLength) - offset);
+      if (needed > 0 && this.bufferedFrom(offset) <= 0) {
+        this.retryChunkAfterInterruption(offset, length, seq, 'interrupted before data arrived');
+        return;
+      }
+      this.pendingStarts.delete(offset);
+      this.requestLengths.delete(offset);
+      this.requestAttempts.delete(offset);
       this.pumpQueue();
     }).catch((e: TdError) => {
       if (this.closed || seq !== this.requestSeq) {
@@ -438,27 +443,31 @@ export class VideoStreamSession {
       }
       this.activeStart = -1;
       this.activeEnd = -1;
-      const attempt = (this.requestAttempts.get(offset) ?? 0) + 1;
-      if (attempt <= MAX_REQUEST_RETRIES) {
-        this.requestAttempts.set(offset, attempt);
-        const delayMs = Math.min(4000, 300 * Math.pow(2, attempt - 1));
-        logW(`VideoStreamSession.download ${this.fileId}@${offset}+${length} retry ${attempt}: ${e.message}`);
-        setTimeout(() => {
-          if (this.closed || seq !== this.requestSeq) {
-            return;
-          }
-          this.requestQueue.unshift(offset);
-          this.pumpQueue();
-        }, delayMs);
-        this.pumpQueue();
-        return;
-      }
-      this.pendingStarts.delete(offset);
-      this.requestLengths.delete(offset);
-      this.requestAttempts.delete(offset);
-      logE(`VideoStreamSession.download ${this.fileId}@${offset}+${length} failed after retries: ${e.message}`);
-      this.pumpQueue();
+      this.retryChunkAfterInterruption(offset, length, seq, e.message);
     });
+  }
+
+  private retryChunkAfterInterruption(offset: number, length: number, seq: number, reason: string): void {
+    const attempt = (this.requestAttempts.get(offset) ?? 0) + 1;
+    if (attempt <= MAX_REQUEST_RETRIES) {
+      this.requestAttempts.set(offset, attempt);
+      const delayMs = Math.min(4000, 300 * Math.pow(2, attempt - 1));
+      logW(`VideoStreamSession.download ${this.fileId}@${offset}+${length} retry ${attempt}: ${reason}`);
+      setTimeout(() => {
+        if (this.closed || seq !== this.requestSeq) {
+          return;
+        }
+        this.requestQueue.unshift(offset);
+        this.pumpQueue();
+      }, delayMs);
+      this.pumpQueue();
+      return;
+    }
+    this.pendingStarts.delete(offset);
+    this.requestLengths.delete(offset);
+    this.requestAttempts.delete(offset);
+    logE(`VideoStreamSession.download ${this.fileId}@${offset}+${length} failed after retries: ${reason}`);
+    this.pumpQueue();
   }
 
   private onFileUpdate(update: TdObject): void {

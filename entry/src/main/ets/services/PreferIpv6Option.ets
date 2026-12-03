@@ -23,6 +23,9 @@ import { logI, logW } from '../util/log';
 // 上次真正下发过的值。TDLib 的 setOption 不贵，但网络回调会密集触发，
 // 没必要每次都发一遍；也让日志只在真的改变时出现一行。
 let lastApplied: boolean | null = null;
+// 并发代次守卫：冷启动时 Globals.createRuntime() 与 settingsReady/切网可能并行触发
+// applyPreferIpv6()，先发后回的旧探测绝不能把新偏好盖回 false。
+let applySeq: number = 0;
 
 function sendPreferIpv6(value: boolean): Promise<void> {
   const request: TdRequest = { '@type': 'setOption' };
@@ -40,14 +43,17 @@ export async function applyPreferIpv6(): Promise<void> {
   if (!isReady()) {
     return;
   }
+  const seq: number = ++applySeq;
   const want: boolean = await resolvePreferIpv6();
-  if (lastApplied === want) {
+  if (seq !== applySeq || !isReady() || lastApplied === want) {
     return;
   }
   try {
     await sendPreferIpv6(want);
-    lastApplied = want;
-    logI(`[ipv6] prefer_ipv6=${want}`);
+    if (seq === applySeq) {
+      lastApplied = want;
+      logI(`[ipv6] prefer_ipv6=${want}`);
+    }
   } catch (e) {
     const err = e as Error;
     logW(`[ipv6] setOption prefer_ipv6 failed: ${err.message}`);
@@ -57,5 +63,6 @@ export async function applyPreferIpv6(): Promise<void> {
 // 切账号 / 重建客户端之后，下一次判定必须真的发出去——新的 TDLib 实例上
 // 这个选项是默认值，而我们这边还记着上一个实例的状态。
 export function resetPreferIpv6Cache(): void {
+  applySeq++;
   lastApplied = null;
 }

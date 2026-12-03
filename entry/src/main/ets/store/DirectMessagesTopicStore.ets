@@ -82,6 +82,7 @@ export class DirectMessagesTopicStore {
   private client: TdClient;
   private chatId: number = 0;
   private rows: Map<number, DirectMessagesTopicRow> = new Map();
+  private knownReadInbox: Map<number, number> = new Map();
   private listeners: TopicListener[] = [];
   private unsubs: Array<() => void> = [];
   private identityRequested: Set<string> = new Set();
@@ -194,6 +195,7 @@ export class DirectMessagesTopicStore {
     this.close();
     this.chatId = chatId;
     this.rows.clear();
+    this.knownReadInbox.clear();
     this.identityRequested.clear();
     this.avatarRequested.clear();
     this.avatarTargets.clear();
@@ -263,6 +265,17 @@ export class DirectMessagesTopicStore {
       : ((sender?.['user_id'] as number | undefined) ?? 0);
     const previous = this.rows.get(id);
     const lastMessage = topic['last_message'] as TdObject | undefined;
+    const lastMessageId: number = lastMessage !== undefined
+      ? ((lastMessage['id'] as number | undefined) ?? 0) : 0;
+    const reportedReadInbox: number = (topic['last_read_inbox_message_id'] as number | undefined) ?? 0;
+    const prevReadInbox: number = this.knownReadInbox.get(id) ?? 0;
+    const effectiveReadInbox: number = Math.max(prevReadInbox, reportedReadInbox);
+    if (effectiveReadInbox > prevReadInbox) {
+      this.knownReadInbox.set(id, effectiveReadInbox);
+    }
+    const rawUnread: number = (topic['unread_count'] as number | undefined) ?? 0;
+    const effectiveUnreadCount: number = (lastMessageId > 0 && effectiveReadInbox >= lastMessageId)
+      ? 0 : Math.max(0, rawUnread);
     const fallbackTitle = senderType === 'chat'
       ? str('chat_header_kind_channel') : str('chat_header_kind_user');
     const row: DirectMessagesTopicRow = {
@@ -279,7 +292,7 @@ export class DirectMessagesTopicStore {
       avatarFileId: previous !== undefined && previous.senderId === senderId
         ? previous.avatarFileId : 0,
       order: order,
-      unreadCount: (topic['unread_count'] as number | undefined) ?? 0,
+      unreadCount: effectiveUnreadCount,
       isMarkedUnread: (topic['is_marked_as_unread'] as boolean | undefined) ?? false,
       lastMessageText: formatPreview(lastMessage ?? null),
       lastMessageDate: lastMessage !== undefined

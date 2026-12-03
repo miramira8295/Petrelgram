@@ -1,8 +1,8 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { CacheRecord } from '../main/ets/util/cacheRegistryModel';
 import {
-  aggregateCachePercent, BG_WAIT_NETWORK, BG_WAIT_NONE, BG_WAIT_WIFI, cacheWaitReason, messageHasFile,
-  resumableCacheRecords
+  aggregateCachePercent, BG_WAIT_NETWORK, BG_WAIT_NONE, BG_WAIT_WIFI, cacheWaitReason, isRefreshableFileError,
+  messageHasFile, primaryMessageFileId, resumableCacheRecords
 } from '../main/ets/util/backgroundCacheModel';
 
 // 后台缓存：重启后续上哪几条、来源消息里还是不是那个文件、网络门控、通知栏汇总进度（2026-09-15）。
@@ -49,6 +49,20 @@ export default function backgroundCacheModelTest() {
       expect(aggregateCachePercent([{ downloaded: 10, size: 0 }])).assertEqual(0);
       expect(aggregateCachePercent([{ downloaded: 100, size: 100 }])).assertEqual(99);
       expect(aggregateCachePercent([])).assertEqual(0);
+    });
+
+    it('从消息内容提取主媒体 file_id 并识别可刷新文件错误', 0, () => {
+      const video = JSON.parse('{"@type":"messageVideo","video":{"video":{"@type":"file","id":77}}}') as Object;
+      const doc = JSON.parse('{"@type":"messageDocument","document":{"document":{"@type":"file","id":88}}}') as Object;
+      const photo = JSON.parse('{"@type":"messagePhoto","photo":{"sizes":[{"photo":{"id":10}},{"photo":{"id":99}}]}}') as Object;
+      expect(primaryMessageFileId(video)).assertEqual(77);
+      expect(primaryMessageFileId(doc)).assertEqual(88);
+      expect(primaryMessageFileId(photo)).assertEqual(99);
+      expect(primaryMessageFileId(undefined)).assertEqual(0);
+      expect(isRefreshableFileError(JSON.parse('{"code":400,"message":"Bad Request"}') as Object)).assertTrue();
+      expect(isRefreshableFileError(JSON.parse('{"code":500,"message":"FILE_REFERENCE_EXPIRED"}') as Object)).assertTrue();
+      expect(isRefreshableFileError(JSON.parse('{"code":500,"message":"File is not being downloaded"}') as Object)).assertTrue();
+      expect(isRefreshableFileError(JSON.parse('{"code":-1,"message":"request timeout"}') as Object)).assertFalse();
     });
   });
 }

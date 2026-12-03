@@ -9,6 +9,8 @@ export type BeginMessagePreview = (ids: number[]) => (commit: boolean) => void;
 
 export class MessageDragGesture {
   private started: number = -1;
+  private eventStartedMs: number = 0;
+  private useEventClock: boolean = false;
   private x: number = 0;
   private y: number = 0;
   private maxDistance: number = 0;
@@ -22,8 +24,17 @@ export class MessageDragGesture {
   private finishPreview?: (commit: boolean) => void;
   private cancelPreflight?: () => void;
 
+  private resolvedNow(now: number, eventTimestampNs?: number): number {
+    if (this.useEventClock && eventTimestampNs !== undefined &&
+      Number.isFinite(eventTimestampNs) && eventTimestampNs > 0) {
+      return this.started + Math.max(0, eventTimestampNs / 1_000_000 - this.eventStartedMs);
+    }
+    return now;
+  }
+
   reset(): void {
-    this.started = -1; this.x = 0; this.y = 0; this.maxDistance = 0;
+    this.started = -1; this.eventStartedMs = 0; this.useEventClock = false;
+    this.x = 0; this.y = 0; this.maxDistance = 0;
     this.touch = false; this.moved = false; this.earlyMove = false;
     this.claimed = false; this.finished = false; this.held = false;
     this.menuOpened = false; this.resolvePreview(false); this.releasePreflight();
@@ -33,8 +44,16 @@ export class MessageDragGesture {
   // contact so a new press in row whitespace can select or swipe as usual.
   resetIfFinished(): void { if (this.finished) { this.reset(); } }
 
-  begin(x: number, y: number, now: number, touch: boolean = false): void {
-    this.started = now; this.x = x; this.y = y; this.maxDistance = 0;
+  begin(x: number, y: number, now: number, touch: boolean = false, eventTimestampNs?: number): void {
+    this.started = now;
+    if (eventTimestampNs !== undefined && Number.isFinite(eventTimestampNs) && eventTimestampNs > 0) {
+      this.useEventClock = true;
+      this.eventStartedMs = eventTimestampNs / 1_000_000;
+    } else {
+      this.useEventClock = false;
+      this.eventStartedMs = 0;
+    }
+    this.x = x; this.y = y; this.maxDistance = 0;
     this.touch = touch; this.moved = false; this.earlyMove = false;
     this.claimed = false; this.finished = false; this.held = false;
     this.menuOpened = false; this.resolvePreview(false); this.releasePreflight();
@@ -45,9 +64,10 @@ export class MessageDragGesture {
       !this.earlyMove && now - this.started >= MESSAGE_DRAG_HOLD_MS);
   }
 
-  move(x: number, y: number, now: number): void {
+  move(x: number, y: number, now: number, eventTimestampNs?: number): void {
     if (this.finished || this.started < 0) { return; }
-    if (this.prefersDrag(now)) { this.held = true; }
+    const effectiveNow: number = this.resolvedNow(now, eventTimestampNs);
+    if (this.prefersDrag(effectiveNow)) { this.held = true; }
     const dist: number = Math.hypot(x - this.x, y - this.y);
     if (dist > this.maxDistance) { this.maxDistance = dist; }
     if (dist > MESSAGE_HOLD_SLOP_VP) {
@@ -111,14 +131,15 @@ export class MessageDragGesture {
 
   // Proactive touch drag handoff once travel crosses the large drag threshold,
   // even if the native ~10vp drag callback already canceled earlier in the hold.
-  shouldStartTouchDrag(x: number, y: number, now: number): boolean {
-    this.move(x, y, now);
+  shouldStartTouchDrag(x: number, y: number, now: number, eventTimestampNs?: number): boolean {
+    this.move(x, y, now, eventTimestampNs);
     return this.touch && this.canStartDrag();
   }
 
-  end(now: number, canceled: boolean): boolean {
+  end(now: number, canceled: boolean, eventTimestampNs?: number): boolean {
+    const effectiveNow: number = this.resolvedNow(now, eventTimestampNs);
     const held: boolean = this.claimed || this.held || this.menuOpened || (!this.finished &&
-      this.started >= 0 && !this.earlyMove && now - this.started >= MESSAGE_HOLD_MENU_MS);
+      this.started >= 0 && !this.earlyMove && effectiveNow - this.started >= MESSAGE_HOLD_MENU_MS);
     const invoke: boolean = !this.finished && !this.menuOpened && held &&
       !canceled && !this.claimed && !this.moved;
     const select: boolean = !this.finished && !canceled && !this.claimed &&

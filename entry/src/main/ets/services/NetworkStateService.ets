@@ -11,15 +11,29 @@ import {
 
 let monitor: connection.NetConnection | null = null;
 let lastPublished: string = '';
+let lastVpnActive: boolean = false;
 let refreshSequence: number = 0;
 // 网络类型变化的进程内订阅（services/BackgroundCache 据此在 Wi‑Fi / 蜂窝 / 断网之间切换）。
 // AppStorage 在 UI 之外订阅不了，所以在发布点直接回调。
 const networkListeners: Set<(network: string) => void> = new Set<(network: string) => void>();
+const routeListeners: Set<(network: string, vpnActive?: boolean) => void> =
+  new Set<(network: string, vpnActive?: boolean) => void>();
 
 export function subscribeNetworkType(listener: (network: string) => void): () => void {
   networkListeners.add(listener);
   return (): void => {
     networkListeners.delete(listener);
+  };
+}
+
+// 代理自动切换专用路由订阅：除物理承载变化外，Wi-Fi/蜂窝下开/关系统 VPN 也会触发，
+// 让已耗尽上一轮的自动切直连立即在新路由上重新评估（issue #240）。
+export function subscribeNetworkRoute(
+  listener: (network: string, vpnActive?: boolean) => void
+): () => void {
+  routeListeners.add(listener);
+  return (): void => {
+    routeListeners.delete(listener);
   };
 }
 
@@ -31,13 +45,21 @@ function tdNetworkTypeOf(network: string): TdObject {
   return { '@type': 'networkTypeOther' };
 }
 
-function publish(network: string, forceTd: boolean = false): void {
+interface ClassifiedNetwork {
+  network: string;
+  vpnActive: boolean;
+}
+
+function publish(network: string, forceTd: boolean = false, vpnActive: boolean = lastVpnActive): void {
   // 'vpn' = 默认网络是 VPN、且底下的物理承载没找到。留着这个值而不是并进 'other'：
   // 预取策略要区分"未知网络"和"VPN 之下不知是 Wi-Fi 还是蜂窝"（后者放行）。
   const normalized = network === 'wifi' || network === 'mobile' || network === 'roaming' ||
     network === 'none' || network === 'vpn' ? network : 'other';
+  const effectiveVpn: boolean = normalized !== 'none' && vpnActive;
   const changed = normalized !== lastPublished;
+  const vpnChanged = effectiveVpn !== lastVpnActive;
   lastPublished = normalized;
+  lastVpnActive = effectiveVpn;
   AppStorage.setOrCreate(KEY_CURRENT_NETWORK_TYPE, normalized);
   if (changed) {
     networkListeners.forEach((listener: (network: string) => void): void => {
@@ -48,13 +70,22 @@ function publish(network: string, forceTd: boolean = false): void {
       }
     });
   }
-  if ((!changed && !forceTd) || !isReady()) { return; }
+  if (changed || vpnChanged) {
+    routeListeners.forEach((listener: (network: string, vpn?: boolean) => void): void => {
+      try {
+        listener(normalized, effectiveVpn);
+      } catch (e) {
+        logW(`NetworkStateService route listener failed: ${e}`);
+      }
+    });
+  }
+  if ((!changed && !vpnChanged && !forceTd) || !isReady()) { return; }
   const request: TdRequest = { '@type': 'setNetworkType' };
   request['type'] = tdNetworkTypeOf(normalized);
   getTdClient().send(request).catch((caught: Error): void => {
     logW(`NetworkStateService.setNetworkType(${normalized}) failed: ${caught.message}`);
   });
-  // 换了网络就重判一次 prefer_ipv6：同一台设备在 Wi-Fi 上是双栈、切到某些
+  // 换了网络或开关 VPN 就重判一次 prefer_ipv6：同一台设备在 Wi-Fi 上是双栈、切到某些
   // 蜂窝 APN 就只有 IPv6（issue #133）。自己吞掉所有异常，不影响上面这条。
   applyPreferIpv6().catch((caught: Error): void => {
     logW(`NetworkStateService.applyPreferIpv6 failed: ${caught.message}`);
@@ -114,14 +145,15 @@ async function physicalKindUnderVpn(): Promise<string> {
   }
 }
 
-async function classify(capabilities: connection.NetCapabilities): Promise<string> {
+async function classify(capabilities: connection.NetCapabilities): Promise<ClassifiedNetwork> {
   let kind: string = kindOfCapabilities(capabilities);
-  if (kind === NET_KIND_VPN) {
+  const vpnActive: boolean = kind === NET_KIND_VPN;
+  if (vpnActive) {
     kind = await physicalKindUnderVpn();
   }
-  if (kind === NET_KIND_WIFI) { return 'wifi'; }
-  if (kind === NET_KIND_CELLULAR) { return cellularType(); }
-  return kind; // 'vpn' | 'other' | 'none'
+  if (kind === NET_KIND_WIFI) { return { network: 'wifi', vpnActive: vpnActive }; }
+  if (kind === NET_KIND_CELLULAR) { return { network: await cellularType(), vpnActive: vpnActive }; }
+  return { network: kind, vpnActive: vpnActive }; // 'vpn' | 'other' | 'none'
 }
 
 export function refreshNetworkState(forceTd: boolean = false): void {
@@ -132,15 +164,18 @@ export function refreshNetworkState(forceTd: boolean = false): void {
   }).then((handle: connection.NetHandle | null): Promise<connection.NetCapabilities | null> => {
     if (handle === null || handle.netId === 0) { return Promise.resolve(null); }
     return connection.getNetCapabilities(handle);
-  }).then((capabilities: connection.NetCapabilities | null): Promise<string> => {
-    if (capabilities === null) { return Promise.resolve('none'); }
+  }).then((capabilities: connection.NetCapabilities | null): Promise<ClassifiedNetwork> => {
+    if (capabilities === null) {
+      const none: ClassifiedNetwork = { network: 'none', vpnActive: false };
+      return Promise.resolve(none);
+    }
     return classify(capabilities);
-  }).then((network: string): void => {
-    if (sequence === refreshSequence) { publish(network, forceTd); }
+  }).then((classified: ClassifiedNetwork): void => {
+    if (sequence === refreshSequence) { publish(classified.network, forceTd, classified.vpnActive); }
   }).catch((caught: Error): void => {
     if (sequence === refreshSequence) {
       logW(`NetworkStateService.refresh failed: ${caught.message}`);
-      publish('other', forceTd);
+      publish('other', forceTd, false);
     }
   });
 }
@@ -156,14 +191,14 @@ export function beginNetworkMonitoring(): void {
   next.on('netAvailable', (): void => refreshNetworkState());
   next.on('netCapabilitiesChange', (info: connection.NetCapabilityInfo): void => {
     const sequence = ++refreshSequence;
-    classify(info.netCap).then((network: string): void => {
-      if (sequence === refreshSequence) { publish(network); }
+    classify(info.netCap).then((classified: ClassifiedNetwork): void => {
+      if (sequence === refreshSequence) { publish(classified.network, false, classified.vpnActive); }
     });
   });
   next.on('netLost', (): void => refreshNetworkState());
   next.on('netUnavailable', (): void => {
     refreshSequence++;
-    publish('none');
+    publish('none', false, false);
   });
   next.register((error): void => {
     if (error !== undefined && error !== null && error.code !== 0) {

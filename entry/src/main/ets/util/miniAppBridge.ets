@@ -48,7 +48,7 @@ export function miniAppBridgePermission(url: string): string {
 // Telegram's official SDK. No initData is constructed or changed here.
 export function miniAppBootstrap(): string {
   return `(function(){
-    if(window.top!==window)return;
+    if(window.top!==window||window.location.protocol!=='https:')return;
     window.TelegramWebviewProxy={postEvent:function(name,data){
       window.PetrelMiniApp.postEvent(name,typeof data==='string'?data:JSON.stringify(data||{}));
     }};
@@ -59,6 +59,21 @@ export function miniAppReceiveScript(event: string, data: Record<string, Object>
   const name = JSON.stringify(event);
   const payload = JSON.stringify(data).replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
   return `if(window.Telegram&&window.Telegram.WebView){window.Telegram.WebView.receiveEvent(${name},${payload});}`;
+}
+
+// TDLib sendWebAppCustomRequest 的 result 是已序列化 JSON 文本（CloudStorage 等），
+// 还原成 JSON 值再回传给 Telegram.WebView.receiveEvent('custom_method_invoked', ...)。
+export function miniAppCustomMethodResultScript(reqId: string, rawResult: string): string {
+  let resultJson: string;
+  try {
+    const parsed: Object | null = JSON.parse(rawResult === '' ? 'null' : rawResult);
+    resultJson = JSON.stringify(parsed);
+  } catch (_) {
+    resultJson = JSON.stringify(rawResult);
+  }
+  const payload = `{"req_id":${JSON.stringify(reqId)},"result":${resultJson}}`
+    .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+  return `if(window.Telegram&&window.Telegram.WebView){window.Telegram.WebView.receiveEvent("custom_method_invoked",${payload});}`;
 }
 
 // Bot API 8.0 才支持 requestFullscreen。小程序（例如 nmBot）读 hash 里的

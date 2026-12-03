@@ -922,18 +922,18 @@ export struct LightweightPlainTextBubble {
     const touch = event.touches[0] ?? event.changedTouches[0];
     const now = Date.now();
     if (event.type === TouchType.Cancel || event.touches.length > 1) {
-      this.dragGesture.end(now, true);
+      this.dragGesture.end(now, true, event.timestamp);
     } else if (event.type === TouchType.Down && touch !== undefined) {
       const draggable = this.canDragMessage();
       if (!draggable && !messageGesturePolicy(this.env.gestureScheme).longPressSelects) { return; }
       const touchScreen = event.source === SourceType.TouchScreen;
-      this.dragGesture.begin(touch.windowX, touch.windowY, now, touchScreen);
+      this.dragGesture.begin(touch.windowX, touch.windowY, now, touchScreen, event.timestamp);
       if (draggable) {
         this.dragGesture.trackPreflight(preflightMessageDrag(this.chatId, this.msg.id, !touchScreen));
       }
       this.recordMenuOffset(touch.x, Number(event.target.area.width));
     } else if (event.type === TouchType.Move && touch !== undefined) {
-      if (this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now) && this.canDragMessage() &&
+      if (this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now, event.timestamp) && this.canDragMessage() &&
         (!this.gestureClaimed || this.dragGesture.hasOpenedMenu())) {
         const started = startMessageTouchDrag(this.getUIContext(), touch.id ?? 0, this.chatId, this.msg.id,
           messageDragType(this.msg.contentType), `dissolve-delete-message-${this.chatId}-${this.msg.rowId}`,
@@ -946,8 +946,8 @@ export struct LightweightPlainTextBubble {
         }
       }
     } else if (event.type === TouchType.Up) {
-      if (touch !== undefined) { this.dragGesture.move(touch.windowX, touch.windowY, now); }
-      if (this.dragGesture.end(now, false)) { this.onLongPress(); }
+      if (touch !== undefined) { this.dragGesture.move(touch.windowX, touch.windowY, now, event.timestamp); }
+      if (this.dragGesture.end(now, false, event.timestamp)) { this.onLongPress(); }
     }
   }
 
@@ -1112,6 +1112,7 @@ export struct LightweightPlainTextBubble {
               .decoration({ type: TextDecorationType.Underline, color: this.accent() })
               .onClick((): void => {
                 if (!this.gestureClaimed) {
+                  this.gestureClaimed = true;
                   this.actions.onLinkTap(run.url, linkTextHidesUrl(run.text, run.url));
                 }
               });

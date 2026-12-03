@@ -59,9 +59,9 @@ load('util/chatPermissions.ets',['allPermissions']);
 load('util/sendPermissions.ets',['effectiveSendPermissions','anySendPermission']);
 load('util/membershipState.ets',['membershipStateOf']);
 load('pages/chat/MembershipSession.ets',['MembershipSession']);
-let channel=false,state='',targetGroups=0;
+let channel=false,state='',targetGroups=0,threadRoot=0;
 const membership=new ctx.MembershipSession();
-const host={chatId:()=>-100,isChannel:()=>channel,client:()=>current,
+const host={chatId:()=>-100,threadRootId:()=>threadRoot,isChannel:()=>channel,client:()=>current,
  setIsChannel:v=>channel=v,setIsGroup:()=>{},commitTimelineSnapshot:()=>{},
  setMembershipState:v=>state=v,setJoiningChat:()=>{},closeComposerSurfaces:()=>{},
  onSupergroup:()=>targetGroups++};
@@ -75,6 +75,11 @@ membership.applySupergroup({id:100,is_channel:false,is_direct_messages_group:tru
 assert.equal(state,'writable');
 membership.applySupergroup({id:100,is_channel:false,join_to_send_messages:false,status:{'@type':'chatMemberStatusLeft'}});
 assert.equal(state,'joinable','ordinary groups retain join semantics');
+threadRoot=888;
+membership.applySupergroup({id:100,is_channel:false,join_to_send_messages:false,status:{'@type':'chatMemberStatusLeft'}});
+assert.equal(state,'writable','comment threads allow sending without joining when join_to_send_messages is false');
+assert.equal(membership.canLeaveChat(),false,'non-member commenter is not offered Leave Group');
+threadRoot=0;
 membership.applySupergroup({id:100,is_channel:false,is_direct_messages_group:true,
  join_to_send_messages:false,status:{'@type':'chatMemberStatusBanned'}});assert.equal(state,'blocked');
 membership.dispose();

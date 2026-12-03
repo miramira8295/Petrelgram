@@ -1,20 +1,28 @@
 import { DrawContext, UIContext } from '@kit.ArkUI';
 import { common2D, drawing } from '@kit.ArkGraphics2D';
 import { image } from '@kit.ImageKit';
+import {
+  refreshSenderStatusAnimationPower, subscribeSenderStatusAnimation
+} from '../../services/SenderStatusAnimator';
 import { ensureSenderStatusAsset } from '../../services/SenderStatusFetch';
 import { CachedImageSession } from '../../util/CachedImageSession';
 import { CachedImageSpec } from '../../util/cachedImageSpec';
+import { ChatEnvMirror, chatEnv } from '../../util/chatEnvMirror';
 import {
   EMPTY_SENDER_STATUS_BADGE, SenderStatusBadge, senderStatusBadgeFor, subscribeSenderStatus
 } from '../../util/senderStatusChannel';
+import { senderStatusAnimationKey } from '../../util/senderStatusAnimationPolicy';
+import { tgsPowerSuspended } from '../../util/tgsPowerGate';
 import { DrawnImageReceiver } from '../common/DrawnImageReceiver';
 import { DrawnSenderHeader, SENDER_BADGE_SIZE_VP } from './DrawnSenderHeader';
 import { DrawnTextLine, DrawnTextLineCache } from './DrawnTextLine';
 
-// 自绘气泡昵称旁的自定义表情静态位图画笔：
-// 仅对真正有 emoji_status 的发送者挂载；位图到达后只 invalidate 自己这 16×16
-// 的 DrawModifier，绝不写 @Local 状态，不触发布局重算或列表重建。
-class DrawnSenderEmojiPainter extends DrawModifier {
+// 自绘 / 回退气泡共用的昵称旁自定义表情 DrawModifier 画笔：
+// - 双像素槽位：静态缩略图（CachedImageSession）立即可见；动态帧（SenderStatusAnimator）
+//   到位后无缝覆盖，省电或退出动画预算时自动回落静态图；
+// - 每拍只替换 PixelMap 引用并 invalidate 自身 16×16 节点，零 @Local 写入、零布局重算；
+// - 静态图与动态帧统一支持 needs_repainting 随昵称色着色（SRC_IN）。
+export class DrawnSenderEmojiPainter extends DrawModifier {
   private receiver: DrawnImageReceiver = new DrawnImageReceiver();
   private session: CachedImageSession;
   private tintBrush: drawing.Brush = new drawing.Brush();
@@ -29,6 +37,12 @@ class DrawnSenderEmojiPainter extends DrawModifier {
   private disposed: boolean = false;
   private boundPath: string = '';
   private boundEmojiId: string = '';
+  private staticPixels: image.PixelMap | undefined = undefined;
+  private staticW: number = 0;
+  private staticH: number = 0;
+  private animPixels: image.PixelMap | undefined = undefined;
+  private animW: number = 0;
+  private animH: number = 0;
 
   constructor() {
     super();
@@ -36,10 +50,31 @@ class DrawnSenderEmojiPainter extends DrawModifier {
     this.session = new CachedImageSession((pixels: image.PixelMap | undefined, _ready: boolean,
       width?: number, height?: number): void => {
       if (this.disposed) { return; }
-      this.receiver.setPixels(pixels, width, height);
-      this.ready = pixels !== undefined && this.receiver.canDraw(pixels, ImageFit.Contain);
-      this.invalidate();
+      this.staticPixels = pixels;
+      this.staticW = width ?? 0;
+      this.staticH = height ?? 0;
+      this.syncReceiverPixels();
     });
+  }
+
+  private syncReceiverPixels(): void {
+    const activePixels: image.PixelMap | undefined = this.animPixels ?? this.staticPixels;
+    const w: number = this.animPixels !== undefined ? this.animW : this.staticW;
+    const h: number = this.animPixels !== undefined ? this.animH : this.staticH;
+    this.receiver.setPixels(activePixels, w, h);
+    this.ready = activePixels !== undefined && this.receiver.canDraw(activePixels, ImageFit.Contain);
+    this.invalidate();
+  }
+
+  setAnimatedFrame(pixels: image.PixelMap | undefined, width: number, height: number): void {
+    if (this.disposed) { return; }
+    if (this.animPixels === pixels && this.animW === width && this.animH === height) {
+      return;
+    }
+    this.animPixels = pixels;
+    this.animW = width;
+    this.animH = height;
+    this.syncReceiverPixels();
   }
 
   bind(ui: UIContext, header: DrawnSenderHeader | null, badge: SenderStatusBadge): void {
@@ -47,10 +82,36 @@ class DrawnSenderEmojiPainter extends DrawModifier {
       this.clearVisual();
       return;
     }
-    this.boxPx = header.badgeSizePx;
+    this.bindCore(ui, header.badgeSizePx, header.density, header.nameColor, header.textEnvironment, badge);
+  }
+
+  bindDirect(ui: UIContext, color: common2D.Color, badge: SenderStatusBadge, envKey: string = 'direct'): void {
+    if (badge.kind !== 'emoji') {
+      this.clearVisual();
+      return;
+    }
+    const density: number = ui.vp2px(1);
+    const boxPx: number = Math.max(1, Math.round(SENDER_BADGE_SIZE_VP * density));
+    this.bindCore(ui, boxPx, density, color, envKey, badge);
+  }
+
+  private bindCore(
+    ui: UIContext,
+    boxPx: number,
+    density: number,
+    color: common2D.Color,
+    textEnvironment: string,
+    badge: SenderStatusBadge
+  ): void {
+    if (badge.customEmojiId !== this.boundEmojiId) {
+      this.animPixels = undefined;
+      this.animW = 0;
+      this.animH = 0;
+    }
+    this.boxPx = boxPx;
     this.repaint = badge.repaint;
-    this.updateTint(header.nameColor);
-    this.receiver.bind(ui, SENDER_BADGE_SIZE_VP, SENDER_BADGE_SIZE_VP, ImageFit.Contain, true, header.density);
+    this.updateTint(color);
+    this.receiver.bind(ui, SENDER_BADGE_SIZE_VP, SENDER_BADGE_SIZE_VP, ImageFit.Contain, true, density);
     const local: string = badge.path.startsWith('file://') ? badge.path.substring(7) : badge.path;
     if (local !== this.boundPath || badge.customEmojiId !== this.boundEmojiId || !this.active) {
       this.boundPath = local;
@@ -73,18 +134,18 @@ class DrawnSenderEmojiPainter extends DrawModifier {
       }
     }
     if (local === '' && badge.fallbackEmoji !== '') {
-      const fKey: string = `${badge.fallbackEmoji}:${header.badgeSizePx}:${header.textEnvironment}`;
+      const fKey: string = `${badge.fallbackEmoji}:${boxPx}:${textEnvironment}`;
       if (this.fallbackKey !== fKey || this.fallbackLine === null) {
         this.fallbackKey = fKey;
-        const size: number = Math.max(1, header.badgeSizePx * 0.85);
-        this.fallbackLine = this.fallbackLines.prepare(badge.fallbackEmoji, header.badgeSizePx,
-          size, header.nameColor, header.textEnvironment, false, header.badgeSizePx);
+        const size: number = Math.max(1, boxPx * 0.85);
+        this.fallbackLine = this.fallbackLines.prepare(badge.fallbackEmoji, boxPx,
+          size, color, textEnvironment, false, boxPx);
       }
     } else {
       this.fallbackLine = null;
       this.fallbackKey = '';
     }
-    this.invalidate();
+    this.syncReceiverPixels();
   }
 
   private updateTint(color: common2D.Color): void {
@@ -102,6 +163,12 @@ class DrawnSenderEmojiPainter extends DrawModifier {
     this.boundEmojiId = '';
     this.fallbackLine = null;
     this.fallbackKey = '';
+    this.staticPixels = undefined;
+    this.staticW = 0;
+    this.staticH = 0;
+    this.animPixels = undefined;
+    this.animW = 0;
+    this.animH = 0;
     this.receiver.setPixels(undefined);
     if (this.active) {
       this.active = false;
@@ -120,6 +187,8 @@ class DrawnSenderEmojiPainter extends DrawModifier {
     this.ready = false;
     this.fallbackLine = null;
     this.fallbackKey = '';
+    this.staticPixels = undefined;
+    this.animPixels = undefined;
     this.receiver.setPixels(undefined);
     this.session.dispose();
   }
@@ -147,13 +216,26 @@ class DrawnSenderEmojiPainter extends DrawModifier {
 export struct DrawnSenderEmojiBadge {
   @Param senderId: number = 0;
   @Param header: DrawnSenderHeader | null = null;
+  private env: ChatEnvMirror = chatEnv;
   private painter: DrawnSenderEmojiPainter = new DrawnSenderEmojiPainter();
   private attached: boolean = false;
   private boundUserId: number = 0;
   private unsub: (() => void) | null = null;
+  private unsubAnim: (() => void) | null = null;
+  private boundAnimKey: string = '';
   private currentBadge: SenderStatusBadge = EMPTY_SENDER_STATUS_BADGE;
 
+  private detachAnim(): void {
+    if (this.unsubAnim !== null) {
+      this.unsubAnim();
+      this.unsubAnim = null;
+    }
+    this.boundAnimKey = '';
+    this.painter.setAnimatedFrame(undefined, 0, 0);
+  }
+
   private detach(): void {
+    this.detachAnim();
     if (this.unsub !== null) {
       this.unsub();
       this.unsub = null;
@@ -162,13 +244,49 @@ export struct DrawnSenderEmojiBadge {
     this.currentBadge = EMPTY_SENDER_STATUS_BADGE;
   }
 
+  private syncAnimation(): void {
+    if (!this.attached || !this.animAllowed || this.header === null || this.header.badgeKind !== 'emoji' ||
+      this.currentBadge.kind !== 'emoji') {
+      this.detachAnim();
+      return;
+    }
+    const key: string = senderStatusAnimationKey(
+      this.currentBadge.customEmojiId,
+      this.currentBadge.animFormat,
+      this.currentBadge.animPath,
+      this.currentBadge.animUid
+    );
+    if (key === '') {
+      this.detachAnim();
+      return;
+    }
+    if (key === this.boundAnimKey && this.unsubAnim !== null) {
+      return;
+    }
+    this.detachAnim();
+    this.boundAnimKey = key;
+    this.unsubAnim = subscribeSenderStatusAnimation(
+      this.getUIContext(),
+      this.currentBadge.customEmojiId,
+      this.currentBadge.animFormat,
+      this.currentBadge.animPath,
+      this.currentBadge.animUid,
+      (frame: image.PixelMap | undefined, width: number, height: number): void => {
+        if (this.attached && this.boundAnimKey === key) {
+          this.painter.setAnimatedFrame(frame, width, height);
+        }
+      }
+    );
+  }
+
   private applyBadge(badge: SenderStatusBadge): void {
     this.currentBadge = badge;
-    if (badge.kind === 'emoji' && badge.path === '' && badge.fallbackEmoji === '') {
+    if (badge.kind === 'emoji') {
       ensureSenderStatusAsset(badge.customEmojiId);
     }
     if (this.attached) {
       this.painter.bind(this.getUIContext(), this.header, badge);
+      this.syncAnimation();
     }
   }
 
@@ -192,9 +310,20 @@ export struct DrawnSenderEmojiBadge {
     this.applyBadge(senderStatusBadgeFor(uid));
   }
 
+  @Computed
+  private get animAllowed(): boolean {
+    return this.env.appIsForeground && !tgsPowerSuspended(this.env, 'emojiStatus');
+  }
+
   @Monitor('senderId', 'header')
   onInputChanged(): void {
     this.sync();
+  }
+
+  @Monitor('animAllowed')
+  onAnimAllowedChanged(): void {
+    refreshSenderStatusAnimationPower();
+    this.syncAnimation();
   }
 
   aboutToAppear(): void {

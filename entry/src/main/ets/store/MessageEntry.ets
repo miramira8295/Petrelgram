@@ -2,7 +2,7 @@ import { ReactionSender, parseReactionSenders } from '../util/reactionSenders';
 import { avatarInitialOf } from '../util/avatarInitial';
 import { ChecklistModel } from '../util/checklistModel';
 import { GiveawayAudience } from '../util/giveawayAudience';
-import { webAppUrlOf } from '../util/webAppUrl';
+import { miniAppUrlOf } from '../util/webAppUrl';
 import { linkNamesInLabel, NamedUser, SystemPillLink } from '../util/systemPillLinks';
 import { TdObject } from '../tdkit/TdTypes';
 import { UserStore } from './UserStore';
@@ -33,6 +33,7 @@ export interface MessageEntry {
   senderTag: string;
   senderId: number;
   senderIsUser: boolean;
+  viaBotUserId?: number; // TDLib message.via_bot_user_id (inline @bot messages)
   senderInitials: string;
   senderAvatarPath: string;
   date: number;
@@ -288,7 +289,7 @@ export function parseInlineKeyboard(replyMarkup: TdObject | undefined): InlineBt
       btns.push({
         text: (b['text'] as string | undefined) ?? '',
         url: tt === 'inlineKeyboardButtonTypeUrl' ? ((t!['url'] as string | undefined) ?? '') : '',
-        webAppUrl: tt === 'inlineKeyboardButtonTypeWebApp' ? webAppUrlOf(t!['url']) : '',
+        webAppUrl: tt === 'inlineKeyboardButtonTypeWebApp' ? miniAppUrlOf(t!['url']) : '',
         callbackData: tt === 'inlineKeyboardButtonTypeCallback' ? ((t!['data'] as string | undefined) ?? '') : '',
         isGame: tt === 'inlineKeyboardButtonTypeCallbackGame',
         disabled: tt === 'inlineKeyboardButtonTypeDisabled',
@@ -307,7 +308,7 @@ export function cloneMessage(m: MessageEntry): MessageEntry {
     id: m.id, rowId: m.rowId, isOutgoing: m.isOutgoing, senderName: m.senderName,
     containsUnreadMention: m.containsUnreadMention,
     senderTag: m.senderTag,
-    senderId: m.senderId, senderIsUser: m.senderIsUser,
+    senderId: m.senderId, senderIsUser: m.senderIsUser, viaBotUserId: m.viaBotUserId,
     senderInitials: m.senderInitials, senderAvatarPath: m.senderAvatarPath, date: m.date,
     editDate: m.editDate,
     contentType: m.contentType, text: m.text, photoFileId: m.photoFileId, photoPath: m.photoPath,
@@ -1122,6 +1123,7 @@ export function buildMessageEntry(message: TdObject, users: UserStore, publishVi
     senderTag: (message['sender_tag'] as string | undefined) ?? '',
     senderId: senderIdOf(message),
     senderIsUser: senderIsUserOf(message),
+    viaBotUserId: (message['via_bot_user_id'] as number | undefined) ?? 0,
     senderInitials: avatarInitialOf(name),
     senderAvatarPath: '',
     date: (message['date'] as number | undefined) ?? 0,

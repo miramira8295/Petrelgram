@@ -10,10 +10,12 @@ import {
 } from '../util/proxyAutoSwitch';
 import { ProxyHealthSource } from '../util/proxyHealth';
 import { logI, logW } from '../util/log';
-import { subscribeNetworkType } from './NetworkStateService';
+import { subscribeNetworkRoute } from './NetworkStateService';
 import { proxyHealthMonitor } from './ProxyHealthMonitor';
+import { stopWebBridge, syncWebBridgeFromTd } from './WebProxyBridge';
 
-export type ProxyNetworkSubscription = (listener: (network: string) => void) => () => void;
+export type ProxyNetworkSubscription = (listener: (network: string, vpnActive?: boolean) => void) => () => void;
+export type ProxyRouteSelectedCallback = (target: TdClient, proxyId: number) => void;
 
 export interface ProxyAutoSwitchEntry extends ProxySwitchCandidate {
   isEnabled: boolean;
@@ -39,6 +41,7 @@ export class ProxyAutoSwitchService {
   private unsubscribeNetwork: (() => void) | null = null;
   private hadNetwork: boolean = true;
   private networkType: string = '';
+  private vpnActive: boolean | undefined = undefined;
   private timer: number = -1;
   private generation: number = 0;
   private listSequence: number = 0;
@@ -49,6 +52,10 @@ export class ProxyAutoSwitchService {
   private proxyCount: number = 0;
   private activeProxyId: number = 0;
   private lastAttemptedProxyId: number = -1;
+  // 本轮故障中已经试过的路线（含超时触发切换的当前路线）：tcping 巡检可能跨轮调整
+  // 代理 RTT 顺序，优先试本轮未试过的候选，避免在两个 TCP 可达但连不上 Telegram 的
+  // 代理之间来回乒乓把次数耗尽、始终切不到直连（id=0）（issue #240）。
+  private triedRoutes: Set<number> = new Set<number>();
   // 本轮（自上次连上/换网/手动选择以来）已经切过几次。绕完一圈还连不上就停手：
   // 每 10 秒重连一次代理，用户看到的就是"一直连接中"，那正是这个功能当初被关掉
   // 的原因。停下来等 Ready 或换网再重新开始，比无休止重拨强。
@@ -64,18 +71,20 @@ export class ProxyAutoSwitchService {
   private available: () => boolean;
   // 候选的顺序和"值不值得试"都来自这里。单测注入假表，生产是 tcping 巡检。
   private health: ProxyHealthSource;
+  private onRouteSelected?: ProxyRouteSelectedCallback;
   private foreground: boolean = true;
 
   constructor(clock?: TimerFns, subscribeNetwork?: ProxyNetworkSubscription, probe?: ProxyCandidateProbe,
     available: () => boolean = (): boolean => PROXY_AUTO_SWITCH_AVAILABLE,
-    health?: ProxyHealthSource) {
+    health?: ProxyHealthSource, onRouteSelected?: ProxyRouteSelectedCallback) {
     this.clock = clock ?? {
       setTimeout: (callback: () => void, ms: number): number => setTimeout(callback, ms),
       clearTimeout: (id: number): void => clearTimeout(id)
     };
     this.available = available;
     this.health = health ?? proxyHealthMonitor;
-    this.subscribeNetwork = subscribeNetwork ?? subscribeNetworkType;
+    this.onRouteSelected = onRouteSelected;
+    this.subscribeNetwork = subscribeNetwork ?? subscribeNetworkRoute;
     // 候选的判据换成本机 tcping 的结果，不再发 pingProxy。
     //
     // pingProxy 验的是"经这个代理到 Telegram DC"的端到端路径，比 tcping 真，但
@@ -93,8 +102,9 @@ export class ProxyAutoSwitchService {
     this.syncHealthMonitor();
     this.hadNetwork = this.networkAvailable();
     this.networkType = AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? 'other';
-    this.unsubscribeNetwork = this.subscribeNetwork((network: string): void => {
-      if (this.client === target) { this.onNetworkState(network); }
+    this.vpnActive = undefined;
+    this.unsubscribeNetwork = this.subscribeNetwork((network: string, vpnActive?: boolean): void => {
+      if (this.client === target) { this.onNetworkState(network, vpnActive); }
     });
     this.unsubscribe = target.onUpdate('updateConnectionState', (update: TdObject): void => {
       const state = update['state'] as TdObject | undefined;
@@ -119,12 +129,18 @@ export class ProxyAutoSwitchService {
     this.listKnown = false;
     this.proxyCount = 0;
     this.activeProxyId = 0;
-    this.lastAttemptedProxyId = -1;
-    this.switchAttempts = 0;
+    this.vpnActive = undefined;
+    this.resetFailoverCycle();
     this.listSequence++;
     this.invalidateSelection();
     this.selectionListeners.clear();
     this.syncHealthMonitor();
+  }
+
+  private resetFailoverCycle(): void {
+    this.lastAttemptedProxyId = -1;
+    this.switchAttempts = 0;
+    this.triedRoutes.clear();
   }
 
   runtimeReady(target: TdClient): void {
@@ -133,8 +149,7 @@ export class ProxyAutoSwitchService {
 
   settingsChanged(): void {
     if (!this.autoSwitchOn()) {
-      this.lastAttemptedProxyId = -1;
-      this.switchAttempts = 0;
+      this.resetFailoverCycle();
     }
     this.syncHealthMonitor();
     this.cancelWork();
@@ -197,8 +212,7 @@ export class ProxyAutoSwitchService {
     this.listSequence++;
     this.invalidateSelection();
     this.activeProxyId = proxyId;
-    this.lastAttemptedProxyId = -1;
-    this.switchAttempts = 0;
+    this.resetFailoverCycle();
     // Selection is intent, not proof that TDLib is still connecting. Add/edit
     // acknowledgements can arrive after Ready/Updating; canArm checks the
     // actual connection state before starting another failover timer.
@@ -218,8 +232,7 @@ export class ProxyAutoSwitchService {
       state === 'connectionStateWaitingForNetwork') {
       this.proxyConnectPending = false;
       if (state !== 'connectionStateWaitingForNetwork') {
-        this.lastAttemptedProxyId = -1;
-        this.switchAttempts = 0;
+        this.resetFailoverCycle();
       }
       this.cancelWork();
       if (state === 'connectionStateReady' && previous !== state) {
@@ -240,20 +253,31 @@ export class ProxyAutoSwitchService {
     this.armIfNeeded();
   }
 
-  private onNetworkState(network: string): void {
+  private onNetworkState(network: string, vpnActive?: boolean): void {
     const available = network !== 'none';
     const recovered = !this.hadNetwork && available;
-    const changed = this.networkType !== network;
+    const vpnChanged = vpnActive !== undefined && this.vpnActive !== undefined && this.vpnActive !== vpnActive;
+    const changed = this.networkType !== network || vpnChanged;
     this.networkType = network;
+    if (vpnActive !== undefined) {
+      this.vpnActive = vpnActive;
+    } else if (!available) {
+      this.vpnActive = false;
+    }
     this.hadNetwork = available;
     if (!available) {
       // Invalidate old list reads too: their replies must not switch proxies after
       // the network comes back. Recovery starts a fresh, full delay.
       this.cancelWork();
     } else if (recovered || (changed && this.switchingToken !== -1)) {
-      // 换了网络就是换了一批"哪条通"的事实，上一轮试过的那些不算数了。
-      this.switchAttempts = 0;
+      // 换了网络或开关 VPN 就是换了一批"哪条通"的事实，上一轮试过的那些不算数了。
+      this.resetFailoverCycle();
       this.cancelWork();
+      this.resumeConnecting();
+    } else if (changed) {
+      // 上一轮可能已耗尽配额停手（switchingToken=-1, timer=-1）。换网或开关 VPN 后
+      // 重置配额并重新挂起；若已有倒计时在跑则不打断原延迟，避免抖动反复重置。
+      this.resetFailoverCycle();
       this.resumeConnecting();
     }
   }
@@ -338,7 +362,7 @@ export class ProxyAutoSwitchService {
       (entry: ProxyAutoSwitchEntry): boolean => entry.isEnabled
     )?.id ?? 0;
     const activeChanged = this.listKnown && nextActive !== this.activeProxyId;
-    if (manual || activeChanged) { this.lastAttemptedProxyId = -1; }
+    if (manual || activeChanged) { this.resetFailoverCycle(); }
     this.listKnown = true;
     this.proxyCount = entries.length;
     this.activeProxyId = nextActive;
@@ -385,16 +409,30 @@ export class ProxyAutoSwitchService {
       this.proxyCount = initial.length;
       this.activeProxyId = activeId;
       this.publishSelection(activeId);
+      // 当前活跃路线已持续超时一整轮，记入本轮已试集合；随后把本轮未试过的候选
+      // 排到已试过的之前，避免 tcping RTT 波动引发多代理乒乓、把直连（0）饿死。
+      this.triedRoutes.add(activeId);
       // 顺序由 tcping 决定（快的在前、正在失败的沉底），轮转规则仍归
       // orderedProxyCandidateIds：从上次那项的下一项开始、绕一圈、跳过在用的那个。
       const candidates = orderedProxyCandidateIds(this.health.sortedForSwitch(initial), activeId,
         this.lastAttemptedProxyId >= 0 ? this.lastAttemptedProxyId : activeId);
       if (candidates.length === 0) { return; }
+      const untried = candidates.filter((id: number): boolean => !this.triedRoutes.has(id));
+      const prioritized = untried.length > 0
+        ? [...untried, ...candidates.filter((id: number): boolean => this.triedRoutes.has(id))]
+        : candidates;
       const race = new ProxyCandidateRace(this.clock);
       this.probeRace = race;
-      const candidateId = await race.run(candidates, this.probe);
+      const candidateId = await race.run(prioritized, this.probe);
       if (this.probeRace === race) { this.probeRace = undefined; }
-      if (candidateId === undefined || !this.canContinueSwitch(target, token)) { return; }
+      if (candidateId === undefined || !this.canContinueSwitch(target, token)) {
+        if (candidateId === undefined && this.isCurrent(target, token)) {
+          // 所有剩余候选都未通过探测（例如已在直连且全部代理 tcping 失败），
+          // 直接结束本轮避免每 10 秒空刷 getProxies，等 Ready/换网/手动切换再重来。
+          this.switchAttempts = Math.max(2, this.proxyCount + 1);
+        }
+        return;
+      }
       // A successful probe is not ownership of the route. Recheck selection and
       // deletion after probing, before enabling the winning candidate once.
       const latest = await this.listProxies(target);
@@ -410,6 +448,7 @@ export class ProxyAutoSwitchService {
       if (candidateId !== 0 && !latest.some((entry: ProxyAutoSwitchEntry): boolean => entry.id === candidateId)) {
         return;
       }
+      this.triedRoutes.add(candidateId);
       this.lastAttemptedProxyId = candidateId;
       this.switchAttempts++;
       this.listSequence++;
@@ -429,6 +468,7 @@ export class ProxyAutoSwitchService {
       this.activeProxyId = candidateId;
       this.proxyConnectPending = this.isConnecting();
       this.publishSelection(candidateId);
+      this.onRouteSelected?.(target, candidateId);
       logI(`[proxy] automatically switched proxy ${activeId} -> ${candidateId}`);
     } catch (caught) {
       logW(`[proxy] automatic switch attempt failed: ${(caught as Error).message}`);
@@ -443,4 +483,17 @@ export class ProxyAutoSwitchService {
   }
 }
 
-export const proxyAutoSwitchService: ProxyAutoSwitchService = new ProxyAutoSwitchService();
+export const proxyAutoSwitchService: ProxyAutoSwitchService = new ProxyAutoSwitchService(
+  undefined,
+  undefined,
+  undefined,
+  (): boolean => PROXY_AUTO_SWITCH_AVAILABLE,
+  undefined,
+  (target: TdClient, proxyId: number): void => {
+    if (proxyId === 0) {
+      stopWebBridge();
+    } else {
+      syncWebBridgeFromTd(target);
+    }
+  }
+);

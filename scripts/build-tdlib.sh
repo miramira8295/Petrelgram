@@ -182,7 +182,7 @@ else
   log "td-add-ohos-platform.patch already applied, skipping"
 fi
 
-for patch in tdlib-sqlite-write.patch tdlib-notification-group.patch tdlib-build-revision.patch; do
+for patch in tdlib-sqlite-write.patch tdlib-notification-group.patch tdlib-ipv6-proxy.patch tdlib-build-revision.patch; do
   saved_patch="$WORK_DIR/.petrelgram-$patch"
   if git -C "$WORK_DIR/td" apply --reverse --check "$SCRIPT_DIR/$patch" 2>/dev/null; then
     log "$patch already applied"

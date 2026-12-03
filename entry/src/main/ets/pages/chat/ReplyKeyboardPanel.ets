@@ -1,4 +1,4 @@
-import { KB_TEXT, KeyboardBtn } from '../../store/ReplyKeyboard';
+import { KB_TEXT, KB_WEB_APP, KeyboardBtn } from '../../store/ReplyKeyboard';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, botButtonBg } from '../../util/theme';
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
 import { SystemGlassSurface } from './SystemGlassSurface';
@@ -62,7 +62,7 @@ export struct ReplyKeyboardPanel {
                       .textAlign(TextAlign.Center);
                     // 非纯文本按钮（要位置、要联系人、要开网页…）带一个提示角标：
                     // 点下去会有额外后果，先给个信号。
-                    if (btn.type !== '' && btn.type !== KB_TEXT) {
+                    if (btn.type !== '' && btn.type !== KB_TEXT && btn.type !== KB_WEB_APP) {
                       SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
                         .fontSize(12)
                         .fontColor([btn.style !== '' ? Color.White : COLOR_ICON_SECONDARY]);

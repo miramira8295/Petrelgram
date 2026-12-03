@@ -61,6 +61,7 @@ import { setScrollActive } from '../../util/scrollEffects';
 import { showNoticeChat, hideNoticeChat } from '../../util/notificationPresence';
 import { rememberRecentSticker } from '../../store/StickerApi';
 import { openMiniAppPage, openMessageMiniApp } from '../../util/miniAppNav';
+import { isTelegramInternalUrl } from '../../util/linkNav';
 import { InlineResultRow, sendInlineResult } from '../../store/BotApi';
 import { clearEditableCache } from '../../util/messageEditable';
 import { clearDeletableCache } from '../../util/messageDeletable';
@@ -92,7 +93,7 @@ import {
   MIN_MESSAGE_ROW_HEIGHT_VP, capReuseBuckets, globalReusePoolAvailable,
   messageRowViewportRows, reuseBucketMaxCount
 } from '../../util/messageReusePool';
-import { ReplyKeyboard, KeyboardBtn, KB_TEXT } from '../../store/ReplyKeyboard';
+import { ReplyKeyboard, KeyboardBtn, KB_TEXT, KB_WEB_APP } from '../../store/ReplyKeyboard';
 import { ChatEntry } from '../../store/ChatEntry';
 import { ClearHistoryOption, clearHistoryOptions } from '../../store/ClearHistoryOptions';
 import {
@@ -596,7 +597,12 @@ export struct ChatPage {
         onLinkTap: (url: string, askFirst: boolean): void => { this.messageActionsState.onLinkTap(url, askFirst); },
         onCommentTap: (messageId: number): void => { this.onCommentTap(messageId); },
         onMiniApp: (messageId: number, url: string): void => {
-          openMessageMiniApp(this.chatId, this.entryById(messageId), url);
+          if (isTelegramInternalUrl(url)) {
+            this.messageActionsState.onLinkTap(url, false);
+            return;
+          }
+          openMessageMiniApp(this.chatId, this.entryById(messageId), url,
+            !this.isChannel && this.membershipState === 'writable');
         },
         onBotCallback: (messageId: number, data: string): void => {
           this.messageActionsState.onBotCallback(messageId, data);
@@ -1125,6 +1131,7 @@ export struct ChatPage {
   private pendingResumeItemY: number = 0;
 
   private jumpLayoutSeq: number = 0;
+  private initialJumpLandedAt: number = 0;
 
   // 内容铺不满一屏时主动补页的上限。到这个行数还说"整份都可见"，说明判据
   // 本身出了问题，停手比无限拉更安全。
@@ -1406,6 +1413,7 @@ export struct ChatPage {
     // 是个大数，白多算一次 chrome 跳过（不算错，但没必要留这种不一致）。
     this.timeline.floatDateScrollAt = 0;
     this.timeline.nextDidScrollIsUserDriven = false;
+    this.timeline.nextDidScrollForPinnedCollapse = false;
     this.timeline.timelineScrollActive = false;
     // 「↓」的返回关系和"底部看到的是哪条"同样是会话级的。消息 id 在每个会话
     // 里独立编号，把上一个会话的跳转栈带过来，↓ 就会指向本会话里一条恰好同号
@@ -1422,6 +1430,7 @@ export struct ChatPage {
     this.timeline.resumeDividerId = 0;
     this.timeline.resumeDividerItemY = 0;
     this.timeline.initialJumpTargetId = 0;
+    this.initialJumpLandedAt = 0;
     this.shatterStage.reset();
     // 原 `this.pendingFileOpenId = 0; this.fileOpenInFlightId = 0;` 两行（B15）。
     // 这是本簇六个字段里**只有这一对**会在换会话时单独清空的地方，另外四个在这
@@ -1802,6 +1811,7 @@ export struct ChatPage {
       cancelImeFollow: (): void => { this.cancelImeFollow(); },
       onListViewportHeightChange: (oldH: number, newH: number): void => { this.handleViewportHeightChange(oldH, newH); },
       onComposerListScroll: (stopped: boolean): void => { this.onComposerListScroll(stopped); },
+      onPinnedTimelineScroll: (delta: number): void => { this.onPinnedTimelineScroll(delta); },
       captureDrawerDismissTap: (): (() => void) | undefined => this.captureDrawerDismissTap()
     };
     this.timeline.bind(timelineBindings);
@@ -2201,6 +2211,7 @@ export struct ChatPage {
       onSupergroup: (group: TdObject): void => { this.channelDirect.sync(getTdClient(), this.chatId, group); },
       setSendPermissions: (value: GroupPermissions): void => { this.sendAccess.update(value); },
       chatId: (): number => this.chatId,
+      threadRootId: (): number => this.threadRootId,
       isChannel: (): boolean => this.isChannel,
       setMembershipState: (next: string): void => { this.membershipState = next; },
       setRestrictedUntil: (value: number): void => { this.membershipRestrictedUntil = value; },
@@ -2829,6 +2840,9 @@ export struct ChatPage {
     const autoScope: string = this.isChannel ? 'channel' : (this.isGroup ? 'group' : 'private');
     this.mediaSave.onSnapshot(list, store, autoScope);
     this.landPendingJump(groups, resumeLandingPrepared);
+    if (notifyKind === 'older' && this.timeline.initialJumpTargetId > 0) {
+      this.resettleInitialJumpIfStillOwned();
+    }
     // Empty/error chats never start message admission, while populated chats
     // reach this call again after the staged release completes. The method's
     // store/stage guards make both paths converge without a timer race.
@@ -3099,7 +3113,8 @@ export struct ChatPage {
     } else if (!positionHandled && this.timeline.didInitialScroll && maxId > this.lastMaxId) {
       this.followNewTailIfAtBottom(maxId, notifyKind, followBeforePublish, liveTailPushMode);
     } else if (this.timeline.didInitialScroll && (this.timeline.atBottom || this.timeline.bottomFollowPending) &&
-      !this.timeline.stayAtUnread && !this.viewerOpen()
+      !this.timeline.stayAtUnread && !this.viewerOpen() &&
+      this.pendingJumpId === 0 && !this.jumpLandingHolding() && !(this.timeline.initialJumpTargetId > 0)
       && (this.store === null || !this.store.getHasMoreNewer())) {
       // In-place content growth (thumbnails, reply quotes, forward headers
       // filling in async) changes row heights; when the user is at the
@@ -3293,6 +3308,9 @@ export struct ChatPage {
     isAsyncLoad: boolean
   ): void {
     this.beginJumpLanding();
+    this.timeline.atBottom = false;
+    this.timeline.initialJumpTargetId = resume ? 0 : targetId;
+    this.initialJumpLandedAt = resume ? 0 : Date.now();
     const jumpSeq: number = ++this.jumpLayoutSeq;
     const inputEpoch: number = this.timeline.followIntentEpoch;
     if (resume) {
@@ -3336,6 +3354,32 @@ export struct ChatPage {
     }
   }
 
+  private resettleInitialJumpIfStillOwned(): void {
+    const targetId: number = this.timeline.initialJumpTargetId;
+    if (this.pendingJumpId !== 0 || targetId <= 0 || this.timeline.listTouchActive ||
+      !this.timeline.pageVisible) {
+      return;
+    }
+    const withinWindow: boolean = this.jumpLandingHolding() ||
+      (this.initialJumpLandedAt > 0 && Date.now() - this.initialJumpLandedAt < 2500);
+    if (!withinWindow) {
+      return;
+    }
+    const jumpSeq: number = this.jumpLayoutSeq;
+    const inputEpoch: number = this.timeline.followIntentEpoch;
+    setTimeout((): void => {
+      if (jumpSeq !== this.jumpLayoutSeq || inputEpoch !== this.timeline.followIntentEpoch ||
+        this.timeline.initialJumpTargetId !== targetId || this.timeline.listTouchActive ||
+        !this.timeline.pageVisible) {
+        return;
+      }
+      const curIdx: number = groupIndexOf(this.timeline.groups, targetId);
+      if (curIdx >= 0) {
+        this.timeline.correctJumpLanding(curIdx, false, 0);
+      }
+    }, 32);
+  }
+
   private landPendingJump(groups: AlbumGroup[], resume: boolean = false): void {
     // A pinned/quoted jump target that had to be loaded has now arrived — scroll to it.
     if (this.pendingJumpId !== 0) {
@@ -3345,6 +3389,7 @@ export struct ChatPage {
       if (jg >= 0) {
         const itemY: number = resume ? this.timeline.resumeDividerItemY : 0;
         this.pendingJumpId = 0;
+        this.timeline.atBottom = false;
         this.store?.finishHistoryJumpAt(jumpTargetId);
         // 落地宽限从**此刻**起算（issue #51）：原来只在点击时上了 900ms，目标不在
         // 窗口里要先 loadAround，慢链路上一超时，刚压进返回栈的那层就被
@@ -3386,7 +3431,12 @@ export struct ChatPage {
       }
     }));
     this.subscriptions.set('pinned', store.subscribePinned((): void => {
+      const prevPreview: string = this.topCard.pinnedPreview;
       this.topCard.applyPinned(store.getPinnedEntries(), store.getPinnedLoadState());
+      if ((prevPreview === '') !== (this.topCard.pinnedPreview === '') &&
+        this.timeline !== undefined && this.timeline.initialJumpTargetId > 0) {
+        this.resettleInitialJumpIfStillOwned();
+      }
     }));
   }
 
@@ -3407,12 +3457,16 @@ export struct ChatPage {
       // 导的日志看不出断在哪一步。开→加载→落点→高亮各记一行。
       logW(`[Jump80] open chat=${this.chatId} jumpTo=${jumpTo} search=${this.search.mode}`);
       this.timeline.didInitialScroll = true;
+      this.timeline.atBottom = false;
+      this.timeline.stayAtUnread = false;
       this.timeline.initialJumpTargetId = jumpTo;
       this.pendingJumpId = jumpTo;
       store.open(jumpTo);
     } else if (this.threadRootId > 0) {
       // Comment thread: start at the TOP — the root post — not the newest reply.
       this.timeline.didInitialScroll = true;
+      this.timeline.atBottom = false;
+      this.timeline.stayAtUnread = false;
       this.timeline.initialJumpTargetId = this.threadRootId;
       this.pendingJumpId = this.threadRootId;
       store.open(this.threadRootId);
@@ -4718,6 +4772,7 @@ export struct ChatPage {
     this.timeline.clearFloatingDate();
     this.timeline.stayAtUnread = false;
     this.timeline.initialJumpTargetId = 0;
+    this.initialJumpLandedAt = 0;
     this.routeResumeWaiting = false;
     this.resumeScrollPending = false;
     this.pendingResumeId = 0;
@@ -4728,6 +4783,7 @@ export struct ChatPage {
   private cancelPendingHistoryPosition(): void {
     this.store?.invalidatePendingHistoryJump();
     this.pendingJumpId = 0;
+    this.initialJumpLandedAt = 0;
     this.clearPendingScrollBottom('positionChanged');
     this.scrollToBottomBusy = false;
     this.topCard.finishPinnedJump();
@@ -4735,6 +4791,7 @@ export struct ChatPage {
   }
 
   private onUserTimelineInput(): void {
+    this.initialJumpLandedAt = 0;
     if (this.pendingJumpId !== 0 || this.pendingScrollBottom || this.scrollToBottomBusy) {
       this.cancelPendingHistoryPosition();
     } else {
@@ -4940,7 +4997,10 @@ export struct ChatPage {
       //
       // 这个错还不会自愈——0 一旦写进缓存，若该会话此后没有任何更新，TDLib
       // 不会再下发一次把它纠回来。
-      if (isAtLiveTail(end, this.timeline.groups.length, this.store.getHasMoreNewer())) {
+      // 仅整个会话主时间线才允许本地清整群未读角标；单个论坛话题/私信分区/评论串
+      // 读到底只代表该分区已读，不能把其他分区的未读也一并清零（issue #255）。
+      if (this.forumTopicId === 0 && this.threadRootId === 0 && this.directMessagesTopicId === 0 &&
+        isAtLiveTail(end, this.timeline.groups.length, this.store.getHasMoreNewer())) {
         getChatStore().markReadLocally(this.chatId, maxId);
       }
     }
@@ -5223,8 +5283,16 @@ export struct ChatPage {
   }
 
   private openBotMiniApp(): void {
+    const url: string = this.header.botMiniAppUrl;
+    if (url === '') { return; }
+    // TDLib botMenuButton 约定：若为 internalLinkTypeWebApp 内链（t.me/<bot>/<app>），
+    // 必须走内链解析，不能直接塞给 openWebApp（issue #250）。
+    if (isTelegramInternalUrl(url)) {
+      this.messageActionsState.onLinkTap(url, false);
+      return;
+    }
     openMiniAppPage({ kind: 'web', chatId: this.chatId,
-      botUserId: this.header.currentPeerUserId(), title: '', url: this.header.botMiniAppUrl });
+      botUserId: this.header.currentPeerUserId(), title: this.header.title, url });
   }
 
   // pickInlineResult（涉及 sendInlineResult 与 composer.clearReply，方案点名
@@ -5722,10 +5790,10 @@ export struct ChatPage {
       isChannel: this.isChannel,
       liveLocationActive: this.liveLocationActive,
       translationActive: this.translation.active(this.translateChatsEnabled),
-      pinnedHidden: this.topCard.pinnedVisibility.hidden,
+      pinnedHidden: this.topCard.isPinnedHiddenOrCollapsed(),
       onTogglePinned: (): void => { this.togglePinnedBar(); },
       canClearHistory: this.clearHistoryChoice() !== undefined,
-      canLeaveChat: this.isGroup && this.membershipState === 'writable',
+      canLeaveChat: this.isGroup && this.membershipState === 'writable' && this.membership.canLeaveChat(),
       onSearch: (): void => { this.search.enter(); },
       onToggleMute: (): void => { this.header.toggleMute(); },
       onAddToFolder: (): void => { showChatFolderPicker(this.getUIContext(), this.chatId); },
@@ -6600,6 +6668,29 @@ export struct ChatPage {
   // web app) need capabilities we don't have, so they're rejected rather than
   // silently doing nothing — a button that lies is worse than one that says no.
   private onReplyKeyboardTap(btn: KeyboardBtn, key: string): void {
+    if (btn.type === KB_WEB_APP) {
+      const url: string = (btn.url ?? '').trim();
+      const botUserId: number = this.header.currentPeerUserId();
+      if (url === '') {
+        showToast($r('app.string.cp_cannot_open_miniapp'), 1500);
+        return;
+      }
+      if (isTelegramInternalUrl(url)) {
+        this.messageActionsState.onLinkTap(url, false);
+      } else if (botUserId > 0) {
+        openMiniAppPage({
+          kind: 'keyboard', chatId: this.chatId, botUserId,
+          title: this.header.title, url, buttonText: btn.text
+        });
+      } else {
+        showToast($r('app.string.cp_cannot_open_miniapp'), 1500);
+        return;
+      }
+      if (this.replyKeyboard !== null && this.replyKeyboard.oneTime) {
+        this.applyBottomSlot(closeSlot(this.bottomSlot, SLOT_REPLY_KB));
+      }
+      return;
+    }
     // Older TDLib payloads can omit keyboardButtonTypeText entirely; an empty
     // type is still the ordinary text-button behavior.
     if (btn.type !== '' && btn.type !== KB_TEXT) {
@@ -7729,17 +7820,34 @@ export struct ChatPage {
   // 动画统一包在这一层：置顶条高度、标题栏槽高（slotHeight）、消息区起点都是这次
   // 状态写入的下游，包进同一个动画上下文才能一起过渡，否则是"高度跳变 + 内容
   // 瞬间消失"。设置页那一行不用这套，它是整页跳转，没有同屏过渡。
-  private togglePinnedBar(): void {
+  private animatePinnedTransition(apply: () => void): void {
     try {
       this.getUIContext().animateTo({
-        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 220),
-        curve: Curve.EaseOut
-      }, (): void => {
-        this.topCard.togglePinnedVisibility();
-      });
+        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 300),
+        curve: Curve.FastOutSlowIn
+      }, apply);
     } catch (_e) {
-      this.topCard.togglePinnedVisibility();
+      apply();
     }
+  }
+
+  private togglePinnedBar(): void {
+    this.animatePinnedTransition((): void => {
+      this.topCard.togglePinnedVisibility();
+    });
+  }
+
+  private onPinnedTimelineScroll(delta: number): void {
+    if (this.topCard === undefined) {
+      return;
+    }
+    const nextCollapsed: boolean | null = this.topCard.consumePinnedScrollDelta(delta);
+    if (nextCollapsed === null) {
+      return;
+    }
+    this.animatePinnedTransition((): void => {
+      this.topCard.applyPinnedScrollCollapsed(nextCollapsed);
+    });
   }
 
   @Builder
@@ -7818,6 +7926,7 @@ export struct ChatPage {
       onMusicTap: (): void => { navigateToSetting('MusicCenterPage'); },
       actionBarKind: this.actionBarKind,
       actionBarCanUnarchive: this.actionBarCanUnarchive,
+      topicBarVisible: topicBarShown(this.topicBarCount, this.topicCreateAllowed),
       onActionBarAction: (id: string): void => { this.onActionBar(id); },
       onActionBarDismiss: (): void => { dismissActionBar(this.chatId); }
       });
@@ -8068,9 +8177,11 @@ export struct ChatPage {
       Column() {
         Column() {
           this.chatTitleBar();
-        }.width('100%').padding({ top: this.topSafe });
+        }.width('100%').padding({ top: this.topSafe }).zIndex(2);
         if (this.timeline.initialMessageTransitionSettled) {
-          this.chatTitleBarBottom();
+          Column() {
+            this.chatTitleBarBottom();
+          }.width('100%').zIndex(1).hitTestBehavior(HitTestMode.None);
         }
       }
       .width('100%')

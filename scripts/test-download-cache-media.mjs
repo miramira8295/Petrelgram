@@ -152,35 +152,41 @@ for (const complete of [false, true]) {
 // Real background service and persisted registry across fresh process instances.
 const serviceCode = ts.transpileModule([
   ...['util/cacheRegistryModel','util/backgroundCacheModel','util/downloadCenterModel','store/CacheRegistry','services/BackgroundCache'].map(body),
-  'globalThis.service={registerMediaCache,resumeBackgroundCachesOnce,stopBackgroundCache,cachedMediaRecords,isBackgroundCaching};'
+  'globalThis.service={registerMediaCache,resumeBackgroundCachesOnce,stopBackgroundCache,cachedMediaRecords,isBackgroundCaching,beginVideoStreaming,endVideoStreaming};'
 ].join('\n'), {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 
-function serviceFixture(prefs = new Map(), done = false, network = 'wifi') {
-  const calls = [], titles = [], handlers = new Map(), timers = new Map();
+function serviceFixture(prefs = new Map(), done = false, network = 'wifi', interceptSend = null) {
+  const calls = [], sentReqs = [], titles = [], handlers = new Map(), timers = new Map(), netListeners = new Set();
   let timerId = 0;
+  let currentNetwork = network;
   const record = {fileId:11, chatId:-10, messageId:91, name:'clip.mp4', kind:'video', size:2048,
     mimeType:'video/mp4', preview:'caption', background:true, paused:false, allowCellular:false, addedAt:1};
-  const file = () => ({id:11, size:2048, local:{is_downloading_completed:done, is_downloading_active:!done,
-    downloaded_size:done ? 2048 : 20, path:done ? '/videos/clip.mp4' : ''}});
+  const file = (id = 11, active = !done, bytes = done ? 2048 : 20) => ({id, size:2048, local:{is_downloading_completed:done,
+    is_downloading_active:active, downloaded_size:bytes, path:done ? '/videos/clip.mp4' : ''}});
   const client = {
     onUpdate(kind, cb) { handlers.set(kind,cb); return () => handlers.delete(kind); },
     async send(req) {
       calls.push(req['@type']);
-      if(req['@type']==='getMessage') {return {content:{video:{'@type':'file', id:11}}};}
-      return file();
+      sentReqs.push({ ...req });
+      const overridden = interceptSend?.(req);
+      if (overridden !== undefined) { return overridden; }
+      if(req['@type']==='getMessage') {return {content:{'@type':'messageVideo',video:{video:{'@type':'file', id:11}}}};}
+      return file(req.file_id ?? 11);
     }
   };
   const ctx = vm.createContext({accountRegistry:{activeSlotId:()=>'A'},getTdClient:()=>client,
     preferences:{getPreferences:async()=>({getSync:(k,defaultValue)=>prefs.get(k)??defaultValue,
       putSync:(k,v)=>prefs.set(k,v),deleteSync:k=>prefs.delete(k),flush:async()=>{}})},
     setTimeout(fn,ms){const id=++timerId; timers.set(id,{fn,ms}); return id;},clearTimeout:id=>timers.delete(id),
-    logI:noop,logE:msg=>{throw Error(msg);},logW:noop,backgroundCacheNotifier:{bind:noop,update:(_id,entry)=>titles.push(entry.title),completed:noop,remove:noop,failed:noop,paused:noop,afterFileRemoval:()=>noop},
+    logI:noop,logE:noop,logW:noop,backgroundCacheNotifier:{bind:noop,update:(_id,entry)=>titles.push(entry.title),completed:noop,remove:noop,failed:noop,paused:noop,afterFileRemoval:()=>noop},
     dcKindLabel:kind=>kind,KEY_CURRENT_NETWORK_TYPE:'network',KEY_BG_CACHE_WIFI_ONLY:'wifiOnly',
-    AppStorage:{get:key=>key==='network'?network:true},acquireTransferKeepAlive:()=>1,releaseTransferKeepAlive:noop,
-    subscribeNetworkType:()=>noop,publishProgress:noop,progressPercent:()=>1
+    AppStorage:{get:key=>key==='network'?currentNetwork:true},acquireTransferKeepAlive:()=>1,releaseTransferKeepAlive:noop,
+    subscribeNetworkType:cb=>{netListeners.add(cb); return ()=>netListeners.delete(cb);},publishProgress:noop,progressPercent:()=>1
   });
   vm.runInContext(serviceCode,ctx);
-  return {service:ctx.service,record,prefs,calls,titles,
+  return {service:ctx.service,record,prefs,calls,sentReqs,titles,handlers,timers,file,
+    setNetwork(next){currentNetwork=next; for(const cb of netListeners) cb(next);},
+    runTimers(){for(const [id,t] of [...timers]) {if(t.ms!==400){ timers.delete(id); t.fn(); }}},
     persist(){for(const [id,t] of [...timers]) {if(t.ms===400){ timers.delete(id); t.fn(); }}},
     finish(){done=true;handlers.get('updateFile')({file:file()});}};
 }
@@ -238,4 +244,63 @@ for (const completeOnReceipt of [false,true]) {
   later.service.resumeBackgroundCachesOnce({}); await flush();
   assert.deepEqual(later.calls,[],'user pause survives relaunch');
 }
-console.log('PASS: photo, mounted video quality, paired channel provenance, background completion and account ownership.');
+// Interruption recovery: offline -> online re-arms; failed rearm does not leave a zombie task;
+// explicit re-register and TDLib connectionStateReady restart stalled background cache.
+{
+  let failDownload = false;
+  const f = serviceFixture(new Map(), false, 'wifi', req => {
+    if (req['@type'] === 'downloadFile' && failDownload) {
+      return Promise.reject(Object.assign(new Error('network interrupted'), { code: -1 }));
+    }
+  });
+  await f.service.registerMediaCache({}, f.record);
+  assert.equal(f.calls.filter(c => c === 'downloadFile').length, 1);
+  // Drop offline while TDLib stops the transfer, then recover to Wi-Fi.
+  f.setNetwork('none'); await flush();
+  f.handlers.get('updateFile')({ file: f.file(11, false, 100) });
+  f.setNetwork('wifi'); await flush();
+  assert.equal(f.calls.filter(c => c === 'downloadFile').length, 2, 'returning online re-arms downloadFile');
+  // Simulate TDLib stopping transfer and the rearm failing once.
+  failDownload = true;
+  f.handlers.get('updateFile')({ file: f.file(11, false, 100) });
+  f.runTimers(); await flush();
+  assert.equal(f.calls.filter(c => c === 'downloadFile').length, 3);
+  // Recover network and explicitly re-trigger via registerMediaCache (or reconnect).
+  failDownload = false;
+  await f.service.registerMediaCache({}, f.record);
+  assert.equal(f.calls.filter(c => c === 'downloadFile').length, 4, 'explicit re-request restarts stalled cache');
+  // Streaming suppresses rearm fighting and resumes full download after streaming closes.
+  f.service.beginVideoStreaming(11);
+  f.handlers.get('updateFile')({ file: f.file(11, false, 200) });
+  f.runTimers(); await flush();
+  assert.equal(f.calls.filter(c => c === 'downloadFile').length, 4, 'active stream prevents background rearm fight');
+  f.service.endVideoStreaming(11); await flush();
+  assert.equal(f.calls.filter(c => c === 'downloadFile').length, 5, 'closing stream immediately re-arms background cache');
+  // TDLib connectionStateReady restarts a stalled task even without OS network change.
+  f.handlers.get('updateFile')({ file: f.file(11, false, 200) });
+  f.handlers.get('updateConnectionState')({ state: { '@type': 'connectionStateReady' } });
+  await flush();
+  assert.equal(f.calls.filter(c => c === 'downloadFile').length, 6, 'TDLib reconnect re-arms stalled cache');
+}
+// Expired file reference (400) refreshes source message and retries with fresh file_id.
+{
+  let stale = true;
+  const f = serviceFixture(new Map(), false, 'wifi', req => {
+    if (req['@type'] === 'downloadFile' && req.file_id === 11 && stale) {
+      stale = false;
+      return Promise.reject(Object.assign(new Error('FILE_REFERENCE_EXPIRED'), { code: 400 }));
+    }
+    if (req['@type'] === 'getMessage') {
+      return { content: { '@type': 'messageVideo', video: { video: { '@type': 'file', id: 22 } } } };
+    }
+  });
+  await f.service.registerMediaCache({}, f.record);
+  assert.deepEqual(f.sentReqs.map(r => [r['@type'], r.file_id ?? r.message_id]), [
+    ['downloadFile', 11],
+    ['getMessage', 91],
+    ['downloadFile', 22]
+  ]);
+  assert.equal(f.service.isBackgroundCaching(22), true);
+  assert.equal(f.service.isBackgroundCaching(11), false);
+}
+console.log('PASS: photo, mounted video quality, paired channel provenance, background completion, interruption recovery and account ownership.');

@@ -2,25 +2,41 @@ import { getTdClient } from '../tdkit/Globals';
 import { TdClient } from '../tdkit/TdClient';
 import { TdError, TdObject, TdRequest } from '../tdkit/TdTypes';
 import { THUMBNAIL_PRIORITY } from '../util/downloadPriority';
+import { emojiStatusSkipsDownload, stickerFormatOf } from '../util/emojiStatus';
 import { customEmojiNeedsRepainting } from '../util/inlineCustomEmojiPaint';
 import { logE } from '../util/log';
 import {
   CustomEmojiStatusAsset, customEmojiStatusAssetFor, publishCustomEmojiStatusAsset
 } from '../util/senderStatusChannel';
+import { remoteUniqueIdOf } from '../util/stickerSetItems';
+import { emojiStatusFramesCached } from './emojiStatusFrames';
 
-// 群聊昵称旁自定义表情状态的静态位图拉取器：
+// 群聊昵称旁自定义表情状态的双阶段拉取器：
 // - 懒触发：只在气泡真正显示该发送者时按 customEmojiId 请求，绝不预拉全库联系人；
 // - 16ms 窗口合并批量调 getCustomEmojiStickers，并全局去重；
-// - 仅下载静态缩略图（或静态 WEBP 本体），不引入 TGS/WebM 动画播放器，保证滑动满帧。
+// - 阶段 1 立即出静态缩略图（或静态 WEBP 本体）保证首帧零空白；
+// - 阶段 2 对 TGS / WebM 补下贴纸源文件（WebM 命中盘上帧缓存时跳过下载），
+//   交给共享动画驱动 SenderStatusAnimator 播放。
 const BATCH_DELAY_MS: number = 16;
 const MAX_BATCH_SIZE: number = 50;
 const RETRY_COOLDOWN_MS: number = 30000;
+
+interface AssetProgress {
+  thumbPath: string;
+  animPath: string;
+  animFormat: string;
+  animUid: string;
+  repaint: boolean;
+  fallbackEmoji: string;
+  pending: number;
+}
 
 let activeClient: TdClient | null = null;
 let epoch: number = 0;
 let batchTimer: number = -1;
 const pendingBatch: Set<string> = new Set();
 const inFlight: Set<string> = new Set();
+const resolvedIds: Set<string> = new Set();
 const failedUntil: Map<string, number> = new Map();
 
 function customEmojiIdOfSticker(sticker: TdObject): string {
@@ -63,12 +79,77 @@ function completedLocalPathOf(file: TdObject | undefined): string {
   return (local['path'] as string | undefined) ?? '';
 }
 
+function fileIdOf(file: TdObject | undefined): number {
+  return file !== undefined ? ((file['id'] as number | undefined) ?? 0) : 0;
+}
+
 function markFailed(id: string, generation: number): void {
   if (generation !== epoch) {
     return;
   }
   inFlight.delete(id);
   failedUntil.set(id, Date.now() + RETRY_COOLDOWN_MS);
+}
+
+function publishProgress(id: string, p: AssetProgress): void {
+  const animReady: boolean = p.animPath !== '' || (p.animFormat === 'webm' && p.animUid !== '');
+  publishCustomEmojiStatusAsset(
+    id,
+    p.thumbPath,
+    p.repaint,
+    p.fallbackEmoji,
+    p.animPath,
+    animReady ? p.animFormat : '',
+    animReady ? p.animUid : ''
+  );
+}
+
+function finishOneDownload(id: string, generation: number, p: AssetProgress): void {
+  if (generation !== epoch) {
+    return;
+  }
+  p.pending--;
+  if (p.pending > 0) {
+    return;
+  }
+  inFlight.delete(id);
+  const hasAnyVisual: boolean = p.thumbPath !== '' || p.animPath !== '' ||
+    (p.animFormat === 'webm' && p.animUid !== '');
+  if (hasAnyVisual) {
+    failedUntil.delete(id);
+    resolvedIds.add(id);
+  } else {
+    failedUntil.set(id, Date.now() + RETRY_COOLDOWN_MS);
+    if (p.fallbackEmoji !== '') {
+      publishProgress(id, p);
+    }
+  }
+}
+
+function downloadFileFor(
+  target: TdClient,
+  generation: number,
+  fileId: number,
+  onPath: (path: string) => void,
+  onDone: () => void
+): void {
+  const dl: TdRequest = { '@type': 'downloadFile' };
+  dl['file_id'] = fileId;
+  dl['priority'] = THUMBNAIL_PRIORITY;
+  dl['synchronous'] = true;
+  target.send(dl, 20000).then((file: TdObject): void => {
+    if (generation !== epoch || target !== activeClient) {
+      return;
+    }
+    const localPath: string = completedLocalPathOf(file);
+    if (localPath !== '') {
+      onPath(localPath);
+    }
+    onDone();
+  }).catch((e: TdError): void => {
+    logE(`SenderStatusFetch.download(${fileId}) failed: ${e.message}`);
+    onDone();
+  });
 }
 
 function flushBatch(): void {
@@ -110,52 +191,102 @@ function dispatchChunk(target: TdClient, generation: number, ids: string[]): voi
       matched.add(id);
       const repaint: boolean = customEmojiNeedsRepainting(st);
       const fallbackEmoji: string = (st['emoji'] as string | undefined) ?? '';
+      const format: string = stickerFormatOf(st);
+      const isAnimated: boolean = format === 'tgs' || format === 'webm';
       const rasterFile: TdObject | undefined = staticRasterFileOf(st);
-      if (rasterFile === undefined) {
+      const animFile: TdObject | undefined = isAnimated ? (st['sticker'] as TdObject | undefined) : undefined;
+      const thumbFileId: number = fileIdOf(rasterFile);
+      const animFileId: number = fileIdOf(animFile);
+      const rawAnimUid: string = format === 'webm' ? remoteUniqueIdOf(animFile) : '';
+
+      const p: AssetProgress = {
+        thumbPath: completedLocalPathOf(rasterFile),
+        animPath: completedLocalPathOf(animFile),
+        animFormat: isAnimated ? format : '',
+        animUid: '',
+        repaint,
+        fallbackEmoji,
+        pending: 0
+      };
+      if (p.animPath !== '' && rawAnimUid !== '') {
+        p.animUid = rawAnimUid;
+      }
+
+      const needThumb: boolean = thumbFileId > 0 && p.thumbPath === '';
+      const needAnim: boolean = isAnimated && p.animPath === '' && (animFileId > 0 || rawAnimUid !== '');
+
+      if (needThumb) { p.pending++; }
+      if (needAnim) { p.pending++; }
+
+      if (p.thumbPath !== '' || p.animPath !== '' || p.pending === 0) {
+        publishProgress(id, p);
+      }
+      if (p.pending === 0) {
         inFlight.delete(id);
         failedUntil.delete(id);
-        publishCustomEmojiStatusAsset(id, '', repaint, fallbackEmoji);
+        resolvedIds.add(id);
         continue;
       }
-      const cachedPath: string = completedLocalPathOf(rasterFile);
-      if (cachedPath !== '') {
-        inFlight.delete(id);
-        failedUntil.delete(id);
-        publishCustomEmojiStatusAsset(id, cachedPath, repaint, fallbackEmoji);
-        continue;
+
+      if (needThumb) {
+        downloadFileFor(target, generation, thumbFileId, (localPath: string): void => {
+          p.thumbPath = localPath;
+          publishProgress(id, p);
+        }, (): void => {
+          finishOneDownload(id, generation, p);
+        });
       }
-      const fileId: number = (rasterFile['id'] as number | undefined) ?? 0;
-      if (fileId <= 0) {
-        inFlight.delete(id);
-        publishCustomEmojiStatusAsset(id, '', repaint, fallbackEmoji);
-        continue;
-      }
-      const dl: TdRequest = { '@type': 'downloadFile' };
-      dl['file_id'] = fileId;
-      dl['priority'] = THUMBNAIL_PRIORITY;
-      dl['synchronous'] = true;
-      target.send(dl, 20000).then((file: TdObject): void => {
-        if (generation !== epoch || target !== activeClient) {
-          return;
-        }
-        const localPath: string = completedLocalPathOf(file);
-        if (localPath !== '') {
-          inFlight.delete(id);
-          failedUntil.delete(id);
-          publishCustomEmojiStatusAsset(id, localPath, repaint, fallbackEmoji);
+
+      if (needAnim) {
+        if (format === 'webm' && rawAnimUid !== '') {
+          emojiStatusFramesCached(rawAnimUid).then((cached: boolean): void => {
+            if (generation !== epoch || target !== activeClient) {
+              return;
+            }
+            if (emojiStatusSkipsDownload(format, rawAnimUid, cached)) {
+              p.animUid = rawAnimUid;
+              publishProgress(id, p);
+              finishOneDownload(id, generation, p);
+              return;
+            }
+            if (animFileId <= 0) {
+              finishOneDownload(id, generation, p);
+              return;
+            }
+            downloadFileFor(target, generation, animFileId, (localPath: string): void => {
+              p.animPath = localPath;
+              p.animUid = rawAnimUid;
+              publishProgress(id, p);
+            }, (): void => {
+              finishOneDownload(id, generation, p);
+            });
+          }).catch((): void => {
+            if (generation !== epoch || target !== activeClient) {
+              return;
+            }
+            if (animFileId <= 0) {
+              finishOneDownload(id, generation, p);
+              return;
+            }
+            downloadFileFor(target, generation, animFileId, (localPath: string): void => {
+              p.animPath = localPath;
+              p.animUid = rawAnimUid;
+              publishProgress(id, p);
+            }, (): void => {
+              finishOneDownload(id, generation, p);
+            });
+          });
+        } else if (animFileId > 0) {
+          downloadFileFor(target, generation, animFileId, (localPath: string): void => {
+            p.animPath = localPath;
+            publishProgress(id, p);
+          }, (): void => {
+            finishOneDownload(id, generation, p);
+          });
         } else {
-          markFailed(id, generation);
-          if (fallbackEmoji !== '') {
-            publishCustomEmojiStatusAsset(id, '', repaint, fallbackEmoji);
-          }
+          finishOneDownload(id, generation, p);
         }
-      }).catch((e: TdError): void => {
-        logE(`SenderStatusFetch.download(${fileId}) failed: ${e.message}`);
-        markFailed(id, generation);
-        if (generation === epoch && fallbackEmoji !== '') {
-          publishCustomEmojiStatusAsset(id, '', repaint, fallbackEmoji);
-        }
-      });
+      }
     }
     for (const id of ids) {
       if (!matched.has(id)) {
@@ -179,11 +310,12 @@ export function ensureSenderStatusAsset(customEmojiId: string): void {
     resetSenderStatusFetch();
     activeClient = client;
   }
-  const cached: CustomEmojiStatusAsset | undefined = customEmojiStatusAssetFor(customEmojiId);
-  if (cached !== undefined && (cached.path !== '' || cached.fallbackEmoji !== '')) {
+  if (resolvedIds.has(customEmojiId) || inFlight.has(customEmojiId) || pendingBatch.has(customEmojiId)) {
     return;
   }
-  if (inFlight.has(customEmojiId) || pendingBatch.has(customEmojiId)) {
+  const cached: CustomEmojiStatusAsset | undefined = customEmojiStatusAssetFor(customEmojiId);
+  if (cached !== undefined && (cached.animPath !== '' || (cached.animFormat === 'webm' && cached.animUid !== ''))) {
+    resolvedIds.add(customEmojiId);
     return;
   }
   const retryAfter: number = failedUntil.get(customEmojiId) ?? 0;
@@ -205,5 +337,6 @@ export function resetSenderStatusFetch(): void {
   }
   pendingBatch.clear();
   inFlight.clear();
+  resolvedIds.clear();
   failedUntil.clear();
 }

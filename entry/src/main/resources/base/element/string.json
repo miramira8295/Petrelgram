@@ -13277,6 +13277,14 @@
       "value": "未完成的操作可能不会保存。"
     },
     {
+      "name": "miniapp_write_access_title",
+      "value": "允许机器人发消息？"
+    },
+    {
+      "name": "miniapp_write_access_message",
+      "value": "允许后，该机器人可以向你发送通知和消息。"
+    },
+    {
       "name": "cp_unread_mentions",
       "value": "有未读提及"
     },

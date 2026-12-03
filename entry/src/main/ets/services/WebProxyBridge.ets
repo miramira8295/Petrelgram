@@ -3,6 +3,9 @@ import { connection } from '@kit.NetworkKit';
 import { util } from '@kit.ArkTS';
 import { logE, logW } from '../util/log';
 import { isIpv6Literal, stripIpv6Brackets } from '../util/ipFamily';
+import { isIpLiteral } from '../util/proxyLogic';
+import { orderedTargets } from '../util/proxyReach';
+import { resolvePreferIpv6 } from './NetworkIpPreference';
 import { TdClient } from '../tdkit/TdClient';
 import { TdObject, TdRequest } from '../tdkit/TdTypes';
 
@@ -269,7 +272,7 @@ class ByteRelay {
   }
 }
 
-interface RequestTarget {
+export interface RequestTarget {
   isConnect: boolean;
   host: string;
   port: number;
@@ -299,6 +302,73 @@ function addrOf(host: string, port: number): socket.NetAddress {
     family: isIpv6Literal(bare) ? 2 : 1
   };
   return addr;
+}
+
+// 域名型代理在纯 IPv6 或 prefer_ipv6 下必须按 DNS + 双栈偏好拨号，不能把域名
+// 硬写 family=1 交给 connect（issue #133 / #221）。
+async function resolveDialTargets(host: string, port: number): Promise<socket.NetAddress[]> {
+  const bare: string = stripIpv6Brackets(host);
+  if (isIpLiteral(bare)) {
+    return [addrOf(bare, port)];
+  }
+  try {
+    const net: connection.NetHandle = await connection.getDefaultNet();
+    const addresses: connection.NetAddress[] = await net.getAddressesByName(bare);
+    if (addresses.length > 0) {
+      const preferIpv6: boolean = await resolvePreferIpv6();
+      const ordered: socket.NetAddress[] = orderedTargets(addresses, port, preferIpv6);
+      if (ordered.length > 0) {
+        return ordered;
+      }
+    }
+  } catch (_e) {
+    // DNS 探测失败时退回原主机名直连，由底层报真实连接错误。
+  }
+  return [addrOf(bare, port)];
+}
+
+async function connectTcp(host: string, port: number): Promise<socket.TCPSocket> {
+  const targets: socket.NetAddress[] = await resolveDialTargets(host, port);
+  const deadline: number = Date.now() + DIAL_TIMEOUT_MS;
+  let lastError: Error = new Error('tcp connect failed');
+  for (let i = 0; i < targets.length; i++) {
+    const remaining: number = Math.max(500, deadline - Date.now());
+    const allowance: number = targets.length - i > 1 ? Math.max(500, Math.floor(remaining / 2)) : remaining;
+    const sock: socket.TCPSocket = socket.constructTCPSocketInstance();
+    try {
+      const options: socket.TCPConnectOptions = {
+        address: targets[i],
+        timeout: allowance
+      };
+      await sock.connect(options);
+      return sock;
+    } catch (caught) {
+      lastError = caught as Error;
+      sock.close().catch((): void => {});
+    }
+  }
+  throw lastError;
+}
+
+async function connectTls(host: string, port: number): Promise<socket.TLSSocket> {
+  const targets: socket.NetAddress[] = await resolveDialTargets(host, port);
+  let lastError: Error = new Error('tls connect failed');
+  for (let i = 0; i < targets.length; i++) {
+    const tls: socket.TLSSocket = socket.constructTLSSocketInstance();
+    try {
+      const secureOptions: socket.TLSSecureOptions = {};
+      const options: socket.TLSConnectOptions = {
+        address: targets[i],
+        secureOptions: secureOptions
+      };
+      await tls.connect(options);
+      return tls;
+    } catch (caught) {
+      lastError = caught as Error;
+      tls.close().catch((): void => {});
+    }
+  }
+  throw lastError;
 }
 
 function closePeer(peer: Peer): void {
@@ -490,16 +560,11 @@ function bytesOf(values: number[]): ArrayBuffer {
 }
 
 async function dialSocks5(target: WebProxyTarget, host: string, port: number): Promise<BridgeTunnel> {
-  const sock: socket.TCPSocket = socket.constructTCPSocketInstance();
+  const sock: socket.TCPSocket = await connectTcp(target.host, target.port);
   const stream = new ByteStream();
   sock.on('message', (info: socket.SocketMessageInfo): void => { stream.push(info.message); });
   sock.on('close', (): void => { stream.onClosed(); });
   sock.on('error', (): void => { stream.onClosed(); });
-  const options: socket.TCPConnectOptions = {
-    address: addrOf(target.host, target.port),
-    timeout: DIAL_TIMEOUT_MS
-  };
-  await sock.connect(options);
 
   // 1) 问候：同时声明"匿名"和"用户名密码"，让代理挑。
   const wantAuth: boolean = target.username !== '';
@@ -544,8 +609,6 @@ async function dialSocks5(target: WebProxyTarget, host: string, port: number): P
   const request: number[] = [0x05, 0x01, 0x00];
   if (isIpv6Literal(bare)) {
     request.push(0x04);
-    const parts = bare.split(':');
-    // 完整 IPv6 展开交给正则不现实，这里只处理已压缩的常见写法：用 8 组补齐。
     const expanded: number[] = expandIpv6(bare);
     for (let i = 0; i < expanded.length; i++) {
       request.push(expanded[i]);
@@ -582,8 +645,21 @@ async function dialSocks5(target: WebProxyTarget, host: string, port: number): P
   return new StreamingTunnel(sock, stream);
 }
 
-// 已压缩的 IPv6 字面量 → 16 字节。只做协议需要的最小子集：支持 "::" 压缩。
-function expandIpv6(bare: string): number[] {
+// IPv6 字面量 → 16 字节（支持 "::" 压缩、方括号、zone id 与 ::ffff:a.b.c.d 映射地址）。
+export function expandIpv6(raw: string): number[] {
+  const stripped: string = stripIpv6Brackets(raw);
+  const zoneIdx: number = stripped.indexOf('%');
+  let bare: string = zoneIdx >= 0 ? stripped.substring(0, zoneIdx) : stripped;
+  const lastColon: number = bare.lastIndexOf(':');
+  if (lastColon >= 0) {
+    const tail: string = bare.substring(lastColon + 1);
+    if (/^\d{1,3}(\.\d{1,3}){3}$/.test(tail)) {
+      const octets: string[] = tail.split('.');
+      const hi: number = ((Number(octets[0]) & 0xff) << 8) | (Number(octets[1]) & 0xff);
+      const lo: number = ((Number(octets[2]) & 0xff) << 8) | (Number(octets[3]) & 0xff);
+      bare = `${bare.substring(0, lastColon + 1)}${hi.toString(16)}:${lo.toString(16)}`;
+    }
+  }
   const out: number[] = [];
   const halves: string[] = bare.split('::');
   const headParts: string[] = halves[0] === '' ? [] : halves[0].split(':');
@@ -594,7 +670,7 @@ function expandIpv6(bare: string): number[] {
   for (let i = 0; i < missing; i++) { groups.push('0'); }
   for (let i = 0; i < tailParts.length; i++) { groups.push(tailParts[i]); }
   while (groups.length < 8) { groups.push('0'); }
-  for (let i = 0; i < groups.length; i++) {
+  for (let i = 0; i < 8; i++) {
     const value = parseInt(groups[i] === '' ? '0' : groups[i], 16) & 0xffff;
     out.push((value >> 8) & 0xff, value & 0xff);
   }
@@ -605,21 +681,10 @@ async function dialHttpProxy(target: WebProxyTarget, host: string, port: number,
   secure: boolean): Promise<BridgeTunnel> {
   let tunnel: BridgeTunnel;
   if (secure) {
-    const tls: socket.TLSSocket = socket.constructTLSSocketInstance();
-    const secureOptions: socket.TLSSecureOptions = {};
-    const options: socket.TLSConnectOptions = {
-      address: addrOf(target.host, target.port),
-      secureOptions: secureOptions
-    };
-    await tls.connect(options);
+    const tls: socket.TLSSocket = await connectTls(target.host, target.port);
     tunnel = new TlsTunnel(tls);
   } else {
-    const tcp: socket.TCPSocket = socket.constructTCPSocketInstance();
-    const options: socket.TCPConnectOptions = {
-      address: addrOf(target.host, target.port),
-      timeout: DIAL_TIMEOUT_MS
-    };
-    await tcp.connect(options);
+    const tcp: socket.TCPSocket = await connectTcp(target.host, target.port);
     tunnel = new TcpTunnel(tcp);
   }
   const hostPort: string = isIpv6Literal(host) ? `[${stripIpv6Brackets(host)}]:${port}` : `${host}:${port}`;
@@ -641,12 +706,7 @@ async function dialHttpProxy(target: WebProxyTarget, host: string, port: number,
 }
 
 async function dialDirect(host: string, port: number): Promise<BridgeTunnel> {
-  const tcp: socket.TCPSocket = socket.constructTCPSocketInstance();
-  const options: socket.TCPConnectOptions = {
-    address: addrOf(host, port),
-    timeout: DIAL_TIMEOUT_MS
-  };
-  await tcp.connect(options);
+  const tcp: socket.TCPSocket = await connectTcp(host, port);
   return new TcpTunnel(tcp);
 }
 
@@ -689,7 +749,7 @@ function rewriteToOriginForm(head: string): string {
   return lines.join('\r\n');
 }
 
-function parseTarget(head: string): RequestTarget | null {
+export function parseTarget(head: string): RequestTarget | null {
   const lineEnd: number = head.indexOf('\r\n');
   const firstLine: string = lineEnd >= 0 ? head.substring(0, lineEnd) : head;
   const parts: string[] = firstLine.split(' ');
@@ -707,7 +767,7 @@ function parseTarget(head: string): RequestTarget | null {
     }
     const result: RequestTarget = {
       isConnect: true,
-      host: url.substring(0, idx),
+      host: stripIpv6Brackets(url.substring(0, idx)),
       port: Number(url.substring(idx + 1)),
       head: head,
       rewritten: head,
@@ -715,14 +775,14 @@ function parseTarget(head: string): RequestTarget | null {
     };
     return result;
   }
-  const match: RegExpMatchArray | null = url.match(/^https?:\/\/([^/:]+)(?::(\d+))?/);
+  const match: RegExpMatchArray | null = url.match(/^https?:\/\/(\[[^\]]+\]|[^/:]+)(?::(\d+))?/);
   if (match === null) {
     return null;
   }
   const secure: boolean = url.startsWith('https://');
   const result: RequestTarget = {
     isConnect: secure,
-    host: match[1],
+    host: stripIpv6Brackets(match[1]),
     port: match[2] !== undefined ? Number(match[2]) : (secure ? 443 : 80),
     head: head,
     rewritten: rewriteToOriginForm(head),

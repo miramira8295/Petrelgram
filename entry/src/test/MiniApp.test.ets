@@ -1,10 +1,16 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { TdObject, TdRequest } from '../main/ets/tdkit/TdTypes';
 import { InlineBtn, parseInlineKeyboard } from '../main/ets/store/MessageEntry';
+import { KB_TEXT, KB_WEB_APP, parseReplyKeyboard } from '../main/ets/store/ReplyKeyboard';
 import { inlineButtonKey, inlineButtonRowKey } from '../main/ets/util/inlineButtonKey';
-import { MiniAppLaunch, MiniAppSession, miniAppOrigin, miniAppRequest, miniAppResult } from '../main/ets/util/miniAppModel';
-import { MiniAppBridge, miniAppBridgePermission, miniAppButton, miniAppReceiveScript,
-  parseMiniAppEvent } from '../main/ets/util/miniAppBridge';
+import {
+  MiniAppLaunch, MiniAppSession, buildMessageMiniAppLaunch, miniAppOrigin, miniAppRequest,
+  miniAppResult, resolveMessageMiniAppBotId
+} from '../main/ets/util/miniAppModel';
+import {
+  MiniAppBridge, miniAppBootstrap, miniAppBridgePermission, miniAppButton,
+  miniAppCustomMethodResultScript, miniAppReceiveScript, parseMiniAppEvent
+} from '../main/ets/util/miniAppBridge';
 
 function launch(kind: string = 'web'): MiniAppLaunch {
   return { kind, chatId: 7, botUserId: 7, title: 'Test', url: 'https://app.example/open',
@@ -198,6 +204,105 @@ export default function miniAppTest() {
       expect(script.includes('\\"')).assertTrue();
       expect(script.includes('\\n')).assertTrue();
       expect(script.includes('receiveEvent("popup_closed",')).assertTrue();
+    });
+
+    it('消息内联WebApp优先使用viaBotUserId且只读频道走getWebAppUrl', 0, () => {
+      expect(resolveMessageMiniAppBotId(99, true, 12)).assertEqual(99);
+      expect(resolveMessageMiniAppBotId(0, true, 77)).assertEqual(77);
+      expect(resolveMessageMiniAppBotId(0, false, -1001)).assertEqual(0);
+      const readOnly = buildMessageMiniAppLaunch(-1001, 99, false, -1001, 'Channel',
+        'menu://https://lottery.example/play', false);
+      expect(readOnly !== null).assertTrue();
+      expect(readOnly?.kind).assertEqual('keyboard');
+      expect(readOnly?.botUserId).assertEqual(99);
+      expect(readOnly?.title).assertEqual('');
+      expect(readOnly?.url).assertEqual('https://lottery.example/play');
+      const direct = buildMessageMiniAppLaunch(55, 0, true, 77, 'LotteryBot',
+        'https://lottery.example/play', true);
+      expect(direct?.kind).assertEqual('web');
+      expect(direct?.botUserId).assertEqual(77);
+      expect(direct?.title).assertEqual('LotteryBot');
+    });
+
+    it('回复键盘WebApp请求getWebAppUrl并补齐TDLib的#kb标记', 0, () => {
+      const req = miniAppRequest({
+        kind: 'keyboard', chatId: 0, botUserId: 7, title: 'Lottery',
+        url: 'https://app.example/draw', buttonText: '抽奖'
+      }, false);
+      expect(req['@type']).assertEqual('getWebAppUrl');
+      expect(req['bot_user_id']).assertEqual(7);
+      expect(req['chat_id'] === undefined).assertTrue();
+      expect(req['url']).assertEqual('https://app.example/draw#kb');
+      const alreadyTagged = miniAppRequest({
+        kind: 'keyboard', chatId: 0, botUserId: 7, title: 'Lottery',
+        url: 'https://app.example/draw#kb'
+      }, false);
+      expect(alreadyTagged['url']).assertEqual('https://app.example/draw#kb');
+      let threw = false;
+      try {
+        miniAppRequest({ kind: 'keyboard', chatId: 0, botUserId: 7, title: '', url: 'http://app.example/draw' }, false);
+      } catch (_) { threw = true; }
+      expect(threw).assertTrue();
+    });
+
+    it('openWebApp无写权限时自动降级getWebAppUrl并解析requireSameOrigin', 0, async (): Promise<void> => {
+      const seenTypes: string[] = [];
+      const seenUrls: string[] = [];
+      const session = new MiniAppSession((req: TdRequest): Promise<TdObject> => {
+        seenTypes.push(`${req['@type'] ?? ''}`);
+        seenUrls.push(`${req['url'] ?? ''}`);
+        if (seenTypes.length === 1) {
+          return Promise.reject(new Error('Have no write access to the chat'));
+        }
+        const webAppUrl: TdObject = {
+          '@type': 'webAppUrl', 'url': 'https://cdn.example/game#tgWebAppData=signed', 'require_same_origin': false
+        };
+        return Promise.resolve(webAppUrl);
+      }, (_id: string): void => {});
+      const result = await session.open(launch('web'), false);
+      expect(seenTypes.join(',')).assertEqual('openWebApp,getWebAppUrl');
+      expect(seenUrls[1]).assertEqual('https://app.example/open#kb');
+      expect(result?.url).assertEqual('https://cdn.example/game#tgWebAppData=signed');
+      expect(result?.requireSameOrigin).assertFalse();
+      expect(miniAppResult(info('9')).requireSameOrigin).assertTrue();
+    });
+
+    it('附件菜单start://链接可构造openWebApp且兼容降级', 0, () => {
+      const req = miniAppRequest({
+        kind: 'attach', chatId: 7, botUserId: 7, title: 'Lottery', url: 'start://draw_42'
+      }, false);
+      expect(req['@type']).assertEqual('openWebApp');
+      expect(req['url']).assertEqual('start://draw_42');
+      const kbReq = miniAppRequest({
+        kind: 'keyboard', chatId: 0, botUserId: 7, title: 'Lottery', url: 'start://draw_42'
+      }, false);
+      expect(kbReq['@type']).assertEqual('getWebAppUrl');
+      expect(kbReq['url']).assertEqual('start://draw_42');
+    });
+
+    it('回复键盘解析keyboardButtonTypeWebApp并剥离menu://前缀', 0, () => {
+      const msg = JSON.parse('{"id":10,"reply_markup":{"@type":"replyMarkupShowKeyboard","rows":[[' +
+        '{"text":"打开抽奖","type":{"@type":"keyboardButtonTypeWebApp","url":"menu://https://draw.example/app#kb"}},' +
+        '{"text":"帮助","type":{"@type":"keyboardButtonTypeText"}}]]}}') as TdObject;
+      const kb = parseReplyKeyboard(msg);
+      expect(kb !== null).assertTrue();
+      expect(kb?.rows[0][0].type).assertEqual(KB_WEB_APP);
+      expect(kb?.rows[0][0].url).assertEqual('https://draw.example/app#kb');
+      expect(kb?.rows[0][1].type).assertEqual(KB_TEXT);
+      expect(kb?.rows[0][1].url).assertEqual('');
+    });
+
+    it('自定义方法结果保留CloudStorage结构并安全转义行分隔符', 0, () => {
+      const ok = miniAppCustomMethodResultScript('r1', '{"score":"100","ok":true}');
+      expect(ok.includes('receiveEvent("custom_method_invoked",{"req_id":"r1","result":{"score":"100","ok":true}})')).assertTrue();
+      const empty = miniAppCustomMethodResultScript('r2', '');
+      expect(empty.includes('"result":null')).assertTrue();
+      const sep = miniAppCustomMethodResultScript('r3', '"a\u2028b\u2029c"');
+      expect(sep.includes('\\u2028')).assertTrue();
+      expect(sep.includes('\\u2029')).assertTrue();
+      const boot = miniAppBootstrap();
+      expect(boot.includes('window.top!==window')).assertTrue();
+      expect(boot.includes("window.location.protocol!=='https:'")).assertTrue();
     });
   });
 }

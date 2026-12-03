@@ -50,7 +50,12 @@ export function messageOutsideTopicScope(
       ((topic['forum_topic_id'] as number | undefined) ?? 0) !== forumTopicId;
   }
   if (threadRootId > 0) {
-    return ((message['message_thread_id'] as number | undefined) ?? 0) !== threadRootId;
+    const topic = message['topic_id'] as TdObject | undefined;
+    const fromTopic: number = topic !== undefined && topic['@type'] === 'messageTopicThread'
+      ? ((topic['message_thread_id'] as number | undefined) ?? 0)
+      : 0;
+    const id: number = fromTopic > 0 ? fromTopic : ((message['message_thread_id'] as number | undefined) ?? 0);
+    return id !== threadRootId;
   }
   return false;
 }

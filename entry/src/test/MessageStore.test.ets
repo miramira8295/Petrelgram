@@ -416,6 +416,86 @@ export default function messageStoreTest() {
       expect(request !== undefined ? request['limit'] : 0).assertEqual(INITIAL_RESUME_LIMIT);
       expect(store.isResumeLandingSelected()).assertTrue();
     });
+    it('channel_message_link_opens_centered_window_without_eager_older_fill', 0, async () => {
+      const arr = setup(5); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open(500);
+      feedChat(b, 5);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      const request = b.sent.map((json: string): TdObject => JSON.parse(json) as TdObject)
+        .find((candidate: TdObject): boolean => candidate['@type'] === 'getChatHistory');
+      expect(request !== undefined).assertTrue();
+      expect(request !== undefined ? request['from_message_id'] : 0).assertEqual(500);
+      expect(request !== undefined ? request['offset'] : 0).assertEqual(-7);
+      expect(request !== undefined ? request['limit'] : 0).assertEqual(INITIAL_AROUND_LIMIT);
+      expect(store.isResumeLandingSelected()).assertFalse();
+      // Near-tail channel post: 10 older rows + target 500 + 1 newer row (12 < 30).
+      // Because target already has >= 8 older rows above it, do not immediately
+      // prepend older history during jump landing.
+      const page: TdObject[] = [textMessage(501, 5, false, 'next'), textMessage(500, 5, false, 'target')];
+      for (let i = 1; i <= 10; i++) {
+        page.push(textMessage(500 - i, 5, false, `older-${i}`));
+      }
+      feedHistory(b, page);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(store.getInitialHistoryState()).assertEqual('ready');
+      expect(requestCount(b, 'getChatHistory')).assertEqual(1);
+      store.close();
+    });
+    it('cold_channel_message_link_retries_once_via_getMessage_when_anchor_omitted', 0, async () => {
+      const arr = setup(5); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open(500);
+      feedChat(b, 5);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(requestCount(b, 'getChatHistory')).assertEqual(1);
+      // Cold channel first reply omits target 500 and only returns newer neighbor 501.
+      feedHistory(b, [textMessage(502, 5, false, 'm2'), textMessage(501, 5, false, 'm1')]);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(store.getInitialHistoryState()).assertEqual('loading');
+      expect(store.getMessages().length).assertEqual(0);
+      expect(requestCount(b, 'getMessage')).assertEqual(1);
+      let getMsgExtra = '';
+      for (const json of b.sent) {
+        const req = JSON.parse(json) as TdObject;
+        if (req['@type'] === 'getMessage') {
+          expect(req['chat_id']).assertEqual(5);
+          expect(req['message_id']).assertEqual(500);
+          getMsgExtra = extraOf(json);
+        }
+      }
+      const fetched = textMessage(500, 5, false, 'target');
+      fetched['@extra'] = getMsgExtra;
+      b.onReceive(JSON.stringify(fetched));
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(requestCount(b, 'getChatHistory')).assertEqual(2);
+      const retryPage: TdObject[] = [textMessage(501, 5, false, 'm1'), textMessage(500, 5, false, 'target')];
+      for (let i = 1; i <= 8; i++) {
+        retryPage.push(textMessage(500 - i, 5, false, `older-${i}`));
+      }
+      feedHistory(b, retryPage);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(store.getInitialHistoryState()).assertEqual('ready');
+      expect(ids(store.getMessages()).includes(500)).assertTrue();
+      expect(requestCount(b, 'getMessage')).assertEqual(1);
+      store.close();
+    });
+    it('cold_channel_message_link_missing_target_does_not_retry_loop', 0, async () => {
+      const arr = setup(5); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open(500);
+      feedChat(b, 5);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      feedHistory(b, [textMessage(502, 5, false, 'm2'), textMessage(501, 5, false, 'm1')]);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(requestCount(b, 'getMessage')).assertEqual(1);
+      feedRequestError(b, 'getMessage', 404, 'Not Found');
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(requestCount(b, 'getChatHistory')).assertEqual(2);
+      feedHistory(b, [textMessage(502, 5, false, 'm2'), textMessage(501, 5, false, 'm1')]);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(store.getInitialHistoryState()).assertEqual('ready');
+      expect(ids(store.getMessages()).join(',')).assertEqual('501,502');
+      expect(requestCount(b, 'getMessage')).assertEqual(1);
+      store.close();
+    });
     it('remembered_landing_yields_to_a_new_unread_boundary', 0, async () => {
       const arr = setup(5); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
       store.open(500, false, true);

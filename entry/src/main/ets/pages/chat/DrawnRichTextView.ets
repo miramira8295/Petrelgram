@@ -11,7 +11,7 @@ import { a11yRuntimeState } from '../../util/a11yState';
 
 const VIEW_TOUCH_SLOP_X: number = 6;
 const VIEW_TOUCH_SLOP_Y: number = 6;
-const VIEW_HOLD_SLOP: number = 8;
+const VIEW_HOLD_SLOP: number = 12;
 const VIEW_TAP_MOVE_MAX: number = 16;
 
 @Styles

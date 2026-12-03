@@ -26,8 +26,8 @@ import {
   accentSoft, COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY
 } from '../../util/theme';
 import {
-  DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SORT_SIZE, DC_SORT_TIME, DC_SOURCE_MANAGER, DC_STATE_COMPLETE, DC_TABS,
-  DownloadCenterItem, displayNameOf, downloadCenterItemId, filterDownloadCenterItems, groupDownloadCenterItems
+  DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SORT_SIZE, DC_SORT_TIME, DC_SOURCE_MANAGER, DC_STATE_COMPLETE, DC_STATE_DOWNLOADING,
+  DC_TABS, DownloadCenterItem, displayNameOf, downloadCenterItemId, filterDownloadCenterItems, groupDownloadCenterItems
 } from '../../util/downloadCenterModel';
 import { dcKindLabel } from '../../util/downloadCenterLabels';
 import {
@@ -536,10 +536,12 @@ export struct DownloadCenterPage {
       return;
     }
     if (it.kind === DC_KIND_VIDEO) {
-      if (it.source !== DC_SOURCE_MANAGER) {
+      if (it.source !== DC_SOURCE_MANAGER || it.state !== DC_STATE_DOWNLOADING) {
         this.store.resume(this.ctx(), it).catch((e: Object): void => { this.reportFailure('resume', e); });
       }
-      this.pushViewer(it);
+      if (it.size > 0) {
+        this.pushViewer(it);
+      }
       return;
     }
     this.store.resume(this.ctx(), it).catch((e: Object): void => { this.reportFailure('resume', e); });

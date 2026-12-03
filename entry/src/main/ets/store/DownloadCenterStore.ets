@@ -51,6 +51,68 @@ const MANAGER_ACTIVE_MAX_PAGES: number = 5;
 const LOAD_ALL_MAX_ROUNDS: number = 60;
 const GETFILE_BATCH: number = 16;
 const NOTIFY_THROTTLE_MS: number = 250;
+const MANAGER_RETRY_PRIORITY: number = 24;
+const MANAGER_RETRY_TIMEOUT_MS: number = 30000;
+
+function extractFileId(node: Object | undefined): number {
+  if (node === undefined || (node as Object | null) === null || typeof node !== 'object') {
+    return 0;
+  }
+  const id = (node as Record<string, Object>)['id'] as number | undefined;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
+function messageContainsFileId(node: Object | undefined, fileId: number, depth: number = 0): boolean {
+  if (node === undefined || (node as Object | null) === null || typeof node !== 'object' || depth > 8) {
+    return false;
+  }
+  if (Array.isArray(node)) {
+    for (const child of (node as Object[])) {
+      if (messageContainsFileId(child, fileId, depth + 1)) { return true; }
+    }
+    return false;
+  }
+  const obj = node as Record<string, Object>;
+  if ((obj['@type'] as string | undefined) === 'file' && (obj['id'] as number | undefined) === fileId) {
+    return true;
+  }
+  for (const key of Object.keys(obj)) {
+    if (messageContainsFileId(obj[key], fileId, depth + 1)) { return true; }
+  }
+  return false;
+}
+
+function refreshedMediaFileId(content: Object | undefined, currentFileId: number): number {
+  if (content === undefined || (content as Object | null) === null || typeof content !== 'object') {
+    return currentFileId;
+  }
+  if (messageContainsFileId(content, currentFileId)) {
+    return currentFileId;
+  }
+  const obj = content as Record<string, Object>;
+  const type = obj['@type'] as string | undefined;
+  let next: number = 0;
+  if (type === 'messageVideo') {
+    next = extractFileId((obj['video'] as Record<string, Object> | undefined)?.['video']);
+  } else if (type === 'messageDocument') {
+    next = extractFileId((obj['document'] as Record<string, Object> | undefined)?.['document']);
+  } else if (type === 'messageAnimation') {
+    next = extractFileId((obj['animation'] as Record<string, Object> | undefined)?.['animation']);
+  } else if (type === 'messageVideoNote') {
+    next = extractFileId((obj['video_note'] as Record<string, Object> | undefined)?.['video']);
+  } else if (type === 'messageAudio') {
+    next = extractFileId((obj['audio'] as Record<string, Object> | undefined)?.['audio']);
+  } else if (type === 'messageVoiceNote') {
+    next = extractFileId((obj['voice_note'] as Record<string, Object> | undefined)?.['voice']);
+  } else if (type === 'messagePhoto') {
+    const photo = obj['photo'] as Record<string, Object> | undefined;
+    const sizes = photo?.['sizes'] as Array<Record<string, Object>> | undefined;
+    if (Array.isArray(sizes) && sizes.length > 0) {
+      next = extractFileId(sizes[sizes.length - 1]?.['photo']);
+    }
+  }
+  return next > 0 ? next : currentFileId;
+}
 
 interface SpeedSample {
   bytes: number;
@@ -337,22 +399,97 @@ export class DownloadCenterStore {
   }
 
   private async resumeManaged(context: common.UIAbilityContext, client: TdClient, item: DownloadCenterItem): Promise<void> {
-    if (manualDownloadNotifications.paused(client, item.fileId) !== undefined) {
-      await manualDownloadNotifications.control(client, item.fileId, false);
+    const manualPaused = manualDownloadNotifications.paused(client, item.fileId);
+    const needRestart: boolean = item.state === DC_STATE_FAILED ||
+      (item.state !== DC_STATE_PAUSED && !this.pausedIds.has(item.fileId));
+    if (manualPaused !== undefined) {
+      if (needRestart) {
+        await this.restartManagedDownload(client, item, item.state === DC_STATE_FAILED);
+        return;
+      }
+      await this.resumeOrRestartManaged(client, item, (): Promise<void> =>
+        manualDownloadNotifications.control(client, item.fileId, false));
       return;
     }
     if (downloadSaveService.handlesTransfer(client, item.fileId)) {
-      await setDownloadPaused(client, item.fileId, false);
+      if (needRestart) {
+        await this.restartManagedDownload(client, item, item.state === DC_STATE_FAILED);
+        return;
+      }
+      await this.resumeOrRestartManaged(client, item, (): Promise<void> =>
+        setDownloadPaused(client, item.fileId, false));
       return;
     }
     const attempt = manualDownloadNotifications.start(context, client, item.fileId, item.name, item.size, item.downloaded);
     try {
-      await setDownloadPaused(client, item.fileId, false);
-      manualDownloadNotifications.accepted(client, item.fileId, attempt);
+      const file: TdObject | undefined = needRestart
+        ? await this.restartManagedDownload(client, item, item.state === DC_STATE_FAILED)
+        : await this.resumeOrRestartManaged(client, item, (): Promise<void> =>
+          setDownloadPaused(client, item.fileId, false));
+      const actualId: number = file !== undefined ? ((file['id'] as number | undefined) ?? item.fileId) : item.fileId;
+      if (actualId > 0 && actualId !== item.fileId) {
+        manualDownloadNotifications.failed(client, item.fileId, attempt);
+        const migrated = manualDownloadNotifications.start(context, client, actualId, item.name, item.size, item.downloaded);
+        manualDownloadNotifications.accepted(client, actualId, migrated, file);
+      } else {
+        manualDownloadNotifications.accepted(client, item.fileId, attempt, file);
+      }
     } catch (e) {
       manualDownloadNotifications.failed(client, item.fileId, attempt);
       throw e as Error;
     }
+  }
+
+  private async resumeOrRestartManaged(
+    client: TdClient, item: DownloadCenterItem, primary: () => Promise<void>
+  ): Promise<TdObject | undefined> {
+    try {
+      await primary();
+      return undefined;
+    } catch (_e) {
+      return await this.restartManagedDownload(client, item, true);
+    }
+  }
+
+  // 下载中断或管理器条目失效时，toggleDownloadIsPaused(false) 要么报错（不在列表/文件引用过期），
+  // 要么在 is_paused 本来就是 false 时空转。重取来源消息刷新文件引用，再重新 addFileToDownloads。
+  private async restartManagedDownload(
+    client: TdClient, item: DownloadCenterItem, refreshMessage: boolean
+  ): Promise<TdObject> {
+    let targetFileId: number = item.fileId;
+    if (item.chatId !== 0 && item.messageId > 0) {
+      if (refreshMessage) {
+        const msgReq: TdRequest = { '@type': 'getMessage' };
+        msgReq['chat_id'] = item.chatId;
+        msgReq['message_id'] = item.messageId;
+        try {
+          const msg: TdObject = await client.send(msgReq);
+          targetFileId = refreshedMediaFileId(msg['content'] as Object | undefined, item.fileId);
+        } catch (e) {
+          logW(`DownloadCenterStore.restartManagedDownload getMessage(${item.chatId},${item.messageId}) failed: ${JSON.stringify(e)}`);
+        }
+      }
+      const addReq: TdRequest = { '@type': 'addFileToDownloads' };
+      addReq['file_id'] = targetFileId;
+      addReq['chat_id'] = item.chatId;
+      addReq['message_id'] = item.messageId;
+      addReq['priority'] = MANAGER_RETRY_PRIORITY;
+      const file: TdObject = await client.send(addReq, MANAGER_RETRY_TIMEOUT_MS);
+      if (targetFileId !== item.fileId) {
+        this.dropFile(item.fileId);
+      }
+      this.applyFile(file);
+      return file;
+    }
+    const dlReq: TdRequest = { '@type': 'downloadFile' };
+    dlReq['file_id'] = targetFileId;
+    dlReq['priority'] = MANAGER_RETRY_PRIORITY;
+    dlReq['offset'] = 0;
+    dlReq['limit'] = 0;
+    dlReq['synchronous'] = false;
+    const file: TdObject = await client.send(dlReq, MANAGER_RETRY_TIMEOUT_MS);
+    this.applyFile(file);
+    return file;
   }
 
   // 取消：停下并丢掉已缓存的部分，条目随之消失。
@@ -411,7 +548,17 @@ export class DownloadCenterStore {
     updateSaves();
     if (this.ownerClient !== getTdClient()) { return; }
     for (const it of this.items()) {
-      if (it.source === DC_SOURCE_MANAGER || it.fileId === 0) {
+      if (it.fileId === 0) {
+        continue;
+      }
+      if (it.source === DC_SOURCE_MANAGER) {
+        if (!pauseAll && it.state === DC_STATE_FAILED) {
+          try {
+            await this.resume(context, it);
+          } catch (e) {
+            logE(`DownloadCenterStore.toggleAll resume(${it.fileId}) failed: ${JSON.stringify(e)}`);
+          }
+        }
         continue;
       }
       if (pauseAll && (it.state === DC_STATE_DOWNLOADING || it.state === DC_STATE_WAITING_WIFI ||

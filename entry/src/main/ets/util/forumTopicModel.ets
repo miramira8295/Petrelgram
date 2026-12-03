@@ -33,11 +33,40 @@ export interface ForumTopicRow {
   lastMessageText: string;
   lastMessageDate?: number;
   lastMessageId?: number;
+  lastReadInboxId?: number;
   lastReadOutboxId?: number;
   lastMessageSendState?: string;
   lastSenderName?: string;
   lastMessageThumb?: string;
   isMuted?: boolean;
+}
+
+// 话题未读数水位校正：TDLib 在读完话题后本地仍可能短暂保留旧的 unread_count
+// （ForumTopicManager::read_forum_topic_messages 传入 unread_count = -1，且
+// getForumTopics 可能抢在异步 messages.readDiscussion 落库前返回旧值），
+// 只要已读高水位覆盖到最新一条消息，未读数就必然是 0。
+export function effectiveTopicUnread(
+  rawUnread: number, lastReadInboxId: number, lastMessageId: number
+): number {
+  if (rawUnread <= 0) {
+    return 0;
+  }
+  if (lastMessageId > 0 && lastReadInboxId >= lastMessageId) {
+    return 0;
+  }
+  return rawUnread;
+}
+
+// 从 TDLib message 对象中提取论坛话题 ID（messageTopicForum）。
+export function topicIdOfMessage(message: TdObject | undefined): number {
+  if (message === undefined) {
+    return 0;
+  }
+  const topic = message['topic_id'] as TdObject | undefined;
+  if (topic === undefined || topic['@type'] !== 'messageTopicForum') {
+    return 0;
+  }
+  return (topic['forum_topic_id'] as number | undefined) ?? 0;
 }
 
 // 服务端给了六色之外的值也要画得出来：空串会让胶囊变透明。
@@ -92,7 +121,9 @@ export function parseForumTopic(
     ? ((lastMsg['date'] as number | undefined) ?? 0) : 0;
   const lastMsgId: number = lastMsg !== undefined && lastMsg !== null
     ? ((lastMsg['id'] as number | undefined) ?? 0) : 0;
+  const lastReadInboxId: number = (topic['last_read_inbox_message_id'] as number | undefined) ?? 0;
   const lastReadOutboxId: number = (topic['last_read_outbox_message_id'] as number | undefined) ?? 0;
+  const rawUnread: number = (topic['unread_count'] as number | undefined) ?? 0;
   const notif = topic['notification_settings'] as TdObject | undefined;
   return {
     threadId: threadId,
@@ -106,10 +137,11 @@ export function parseForumTopic(
     isClosed: info !== undefined
       ? ((info['is_closed'] as boolean | undefined) ?? false) : false,
     isPinned: (topic['is_pinned'] as boolean | undefined) ?? false,
-    unreadCount: (topic['unread_count'] as number | undefined) ?? 0,
+    unreadCount: effectiveTopicUnread(rawUnread, lastReadInboxId, lastMsgId),
     lastMessageText: preview,
     lastMessageDate: lastDate,
     lastMessageId: lastMsgId,
+    lastReadInboxId: lastReadInboxId,
     lastReadOutboxId: lastReadOutboxId,
     lastMessageSendState: lastMessageSendStateFrom(lastMsg ?? null, lastReadOutboxId, false, 'supergroup'),
     lastSenderName: lastSenderName,
@@ -169,6 +201,7 @@ export function applyTopicInfoUpdate(
       lastMessageText: row.lastMessageText,
       lastMessageDate: row.lastMessageDate ?? 0,
       lastMessageId: row.lastMessageId ?? 0,
+      lastReadInboxId: row.lastReadInboxId ?? 0,
       lastReadOutboxId: row.lastReadOutboxId ?? 0,
       lastMessageSendState: row.lastMessageSendState ?? 'none',
       lastSenderName: row.lastSenderName ?? '',
@@ -179,7 +212,10 @@ export function applyTopicInfoUpdate(
   }));
 }
 
-// updateForumTopic：置顶状态与未读数/静音状态。
+// updateForumTopic：扁平推送，含 is_pinned / last_read_inbox_message_id /
+// last_read_outbox_message_id / notification_settings（TDLib 中不含 unread_count）。
+// 同步推进 lastReadInboxId；已读水位覆盖最新消息时立即归零未读数。
+// 没有任何行发生变化时原样返回入参引用，避免 TDLib 拉列表回声导致无谓重绘。
 export function applyTopicUpdate(
   rows: ForumTopicRow[], chatId: number, u: TdObject
 ): ForumTopicRow[] {
@@ -187,37 +223,164 @@ export function applyTopicUpdate(
     return rows;
   }
   const topicId: number = (u['forum_topic_id'] as number | undefined) ?? 0;
-  const isPinned: boolean = (u['is_pinned'] as boolean | undefined) ?? false;
+  const isPinnedRaw = u['is_pinned'] as boolean | undefined;
   const unreadRaw = u['unread_count'] as number | undefined;
+  const readInboxRaw = u['last_read_inbox_message_id'] as number | undefined;
   const readOutboxRaw = u['last_read_outbox_message_id'] as number | undefined;
   const notifRaw = u['notification_settings'] as TdObject | undefined;
-  return sortTopicRows(rows.map((row: ForumTopicRow): ForumTopicRow => {
+  let changed: boolean = false;
+  const mapped: ForumTopicRow[] = rows.map((row: ForumTopicRow): ForumTopicRow => {
     if (row.threadId !== topicId) {
       return row;
     }
+    const nextPinned: boolean = isPinnedRaw !== undefined ? isPinnedRaw : row.isPinned;
+    const prevReadInboxId: number = row.lastReadInboxId ?? 0;
+    const nextReadInboxId: number = readInboxRaw !== undefined
+      ? Math.max(prevReadInboxId, readInboxRaw) : prevReadInboxId;
+    const prevReadOutboxId: number = row.lastReadOutboxId ?? 0;
     const nextReadOutboxId: number = readOutboxRaw !== undefined
-      ? readOutboxRaw : (row.lastReadOutboxId ?? 0);
+      ? Math.max(prevReadOutboxId, readOutboxRaw) : prevReadOutboxId;
+    const lastMessageId: number = row.lastMessageId ?? 0;
+    const baseUnread: number = unreadRaw !== undefined ? unreadRaw : row.unreadCount;
+    const nextUnread: number = effectiveTopicUnread(baseUnread, nextReadInboxId, lastMessageId);
     const nextSendState: string = refreshOutboxSendState(
-      row.lastMessageSendState, row.lastMessageId ?? 0, nextReadOutboxId, false, 'supergroup');
+      row.lastMessageSendState, lastMessageId, nextReadOutboxId, false, 'supergroup');
+    const nextMuted: boolean = notifRaw !== undefined ? topicIsMuted(notifRaw) : (row.isMuted ?? false);
+    if (nextPinned === row.isPinned &&
+      nextReadInboxId === prevReadInboxId &&
+      nextReadOutboxId === prevReadOutboxId &&
+      nextUnread === row.unreadCount &&
+      nextSendState === (row.lastMessageSendState ?? 'none') &&
+      nextMuted === (row.isMuted ?? false)) {
+      return row;
+    }
+    changed = true;
     const next: ForumTopicRow = {
       threadId: row.threadId, name: row.name, iconColor: row.iconColor,
       iconCustomEmojiId: row.iconCustomEmojiId ?? '',
       iconCustomEmojiPath: row.iconCustomEmojiPath ?? '',
       iconEmoji: row.iconEmoji ?? '',
       isGeneral: row.isGeneral, isClosed: row.isClosed,
-      isPinned: isPinned,
-      unreadCount: unreadRaw !== undefined ? unreadRaw : row.unreadCount,
+      isPinned: nextPinned,
+      unreadCount: nextUnread,
       lastMessageText: row.lastMessageText,
       lastMessageDate: row.lastMessageDate ?? 0,
-      lastMessageId: row.lastMessageId ?? 0,
+      lastMessageId: lastMessageId,
+      lastReadInboxId: nextReadInboxId,
       lastReadOutboxId: nextReadOutboxId,
       lastMessageSendState: nextSendState,
       lastSenderName: row.lastSenderName ?? '',
       lastMessageThumb: row.lastMessageThumb ?? '',
-      isMuted: notifRaw !== undefined ? topicIsMuted(notifRaw) : (row.isMuted ?? false)
+      isMuted: nextMuted
     };
     return next;
-  }));
+  });
+  return changed ? sortTopicRows(mapped) : rows;
+}
+
+// 服务端拉回的单个话题行与本地已确认的已读高水位对账：
+// 若 getForumTopics 抢在异步 messages.readDiscussion 落库前返回了旧水位，保留更高水位
+// 并在覆盖到最新消息时维持 unreadCount = 0。
+export function reconcileTopicRowWithReadWatermark(
+  row: ForumTopicRow, knownReadInboxId: number
+): ForumTopicRow {
+  const prevRead: number = row.lastReadInboxId ?? 0;
+  if (knownReadInboxId <= prevRead) {
+    return row;
+  }
+  const lastMsgId: number = row.lastMessageId ?? 0;
+  const nextUnread: number = effectiveTopicUnread(row.unreadCount, knownReadInboxId, lastMsgId);
+  return {
+    threadId: row.threadId,
+    name: row.name,
+    iconColor: row.iconColor,
+    iconCustomEmojiId: row.iconCustomEmojiId ?? '',
+    iconCustomEmojiPath: row.iconCustomEmojiPath ?? '',
+    iconEmoji: row.iconEmoji ?? '',
+    isGeneral: row.isGeneral,
+    isClosed: row.isClosed,
+    isPinned: row.isPinned,
+    unreadCount: nextUnread,
+    lastMessageText: row.lastMessageText,
+    lastMessageDate: row.lastMessageDate ?? 0,
+    lastMessageId: lastMsgId,
+    lastReadInboxId: knownReadInboxId,
+    lastReadOutboxId: row.lastReadOutboxId ?? 0,
+    lastMessageSendState: row.lastMessageSendState ?? 'none',
+    lastSenderName: row.lastSenderName ?? '',
+    lastMessageThumb: row.lastMessageThumb ?? '',
+    isMuted: row.isMuted ?? false
+  };
+}
+
+// 本地确认读到某条消息后，立即就地推进列表中对应话题的已读水位并消标。
+export function applyLocalTopicRead(
+  rows: ForumTopicRow[], topicId: number, readInboxId: number
+): ForumTopicRow[] {
+  if (topicId <= 0 || readInboxId <= 0) {
+    return rows;
+  }
+  let changed: boolean = false;
+  const next: ForumTopicRow[] = rows.map((row: ForumTopicRow): ForumTopicRow => {
+    if (row.threadId !== topicId) {
+      return row;
+    }
+    const reconciled: ForumTopicRow = reconcileTopicRowWithReadWatermark(row, readInboxId);
+    if (reconciled === row) {
+      return row;
+    }
+    changed = true;
+    return reconciled;
+  });
+  return changed ? next : rows;
+}
+
+// 单话题 getForumTopic 刷新回包：就地替换对应行（沿用已解析的自定义 emoji 图标），
+// 若此前列表中没有该话题则插在最前并按置顶排序。
+export function replaceForumTopicRow(
+  rows: ForumTopicRow[], updated: ForumTopicRow
+): ForumTopicRow[] {
+  if (updated.threadId <= 0) {
+    return rows;
+  }
+  let found: boolean = false;
+  const mapped: ForumTopicRow[] = rows.map((row: ForumTopicRow): ForumTopicRow => {
+    if (row.threadId !== updated.threadId) {
+      return row;
+    }
+    found = true;
+    const sameCustomId: boolean = (row.iconCustomEmojiId ?? '') === (updated.iconCustomEmojiId ?? '') &&
+      (updated.iconCustomEmojiId ?? '') !== '';
+    const keepPath: string = (updated.iconCustomEmojiPath ?? '') !== ''
+      ? (updated.iconCustomEmojiPath ?? '') : (sameCustomId ? (row.iconCustomEmojiPath ?? '') : '');
+    const keepEmoji: string = (updated.iconEmoji ?? '') !== ''
+      ? (updated.iconEmoji ?? '') : (sameCustomId ? (row.iconEmoji ?? '') : '');
+    return {
+      threadId: updated.threadId,
+      name: updated.name,
+      iconColor: updated.iconColor,
+      iconCustomEmojiId: updated.iconCustomEmojiId ?? '',
+      iconCustomEmojiPath: keepPath,
+      iconEmoji: keepEmoji,
+      isGeneral: updated.isGeneral,
+      isClosed: updated.isClosed,
+      isPinned: updated.isPinned,
+      unreadCount: updated.unreadCount,
+      lastMessageText: updated.lastMessageText,
+      lastMessageDate: updated.lastMessageDate ?? 0,
+      lastMessageId: updated.lastMessageId ?? 0,
+      lastReadInboxId: updated.lastReadInboxId ?? 0,
+      lastReadOutboxId: updated.lastReadOutboxId ?? 0,
+      lastMessageSendState: updated.lastMessageSendState ?? 'none',
+      lastSenderName: updated.lastSenderName ?? '',
+      lastMessageThumb: updated.lastMessageThumb ?? '',
+      isMuted: updated.isMuted ?? false
+    };
+  });
+  if (!found) {
+    return sortTopicRows([updated, ...mapped]);
+  }
+  return sortTopicRows(mapped);
 }
 
 // 自定义 emoji 图标解析回调后就地更新对应行；没有任何行变化时返回原数组引用。
@@ -252,6 +415,7 @@ export function applyTopicCustomEmoji(
       lastMessageText: row.lastMessageText,
       lastMessageDate: row.lastMessageDate ?? 0,
       lastMessageId: row.lastMessageId ?? 0,
+      lastReadInboxId: row.lastReadInboxId ?? 0,
       lastReadOutboxId: row.lastReadOutboxId ?? 0,
       lastMessageSendState: row.lastMessageSendState ?? 'none',
       lastSenderName: row.lastSenderName ?? '',

@@ -106,3 +106,20 @@ test('a progress listener that seeks cannot have its new active request cleared 
   assert.equal(requests.length, 2);
   assert.equal(requests[1].offset, 128 * MB);
 });
+test('synchronous downloadFile resolving with 0 bytes at offset retries instead of dropping chunk', async () => {
+  const { session, requests, timers, file } = setup();
+  session.start();
+  // Head 6MB arrives immediately; next request is the tail moov chunk (511MB).
+  requests[0].resolve(file(0, 6 * MB));
+  await flush();
+  const tailReq = requests.find(r => r.offset === 511 * MB);
+  assert.ok(tailReq, 'tail moov chunk must be queued');
+  // TDLib interrupts the tail request and resolves with 0 bytes at 511MB.
+  tailReq.resolve(file(511 * MB, 0));
+  await flush();
+  assert.ok(timers.length > 0, 'interrupted 0-byte synchronous reply must schedule retry');
+  const before = requests.length;
+  for (const timer of [...timers]) timer();
+  assert.ok(requests.length > before, 'retry timer must re-issue tail chunk download');
+  assert.equal(requests.at(-1).offset, 511 * MB);
+});

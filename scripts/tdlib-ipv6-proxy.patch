@@ -1,0 +1,604 @@
+diff --git a/td/telegram/net/ConnectionCreator.cpp b/td/telegram/net/ConnectionCreator.cpp
+index d81900c..0a99c8f 100644
+--- a/td/telegram/net/ConnectionCreator.cpp
++++ b/td/telegram/net/ConnectionCreator.cpp
+@@ -257,7 +257,7 @@ ActorId<GetHostByNameActor> ConnectionCreator::get_dns_resolver() {
+       VLOG(connections) << "Init block bypass DNS resolver";
+       GetHostByNameActor::Options options;
+       options.scheduler_id = G()->get_gc_scheduler_id();
+-      options.resolver_types = {GetHostByNameActor::ResolverType::Google, GetHostByNameActor::ResolverType::Native};
++      options.resolver_types = {GetHostByNameActor::ResolverType::Native, GetHostByNameActor::ResolverType::Google};
+       options.ok_timeout = 60;
+       options.error_timeout = 0;
+       block_get_host_by_name_actor_ = create_actor<GetHostByNameActor>("BlockDnsResolverActor", std::move(options));
+@@ -356,31 +356,156 @@ void ConnectionCreator::ping_proxy(td_api::object_ptr<td_api::proxy> input_proxy
+ 
+ void ConnectionCreator::ping_proxy_resolved(Proxy &&proxy, IPAddress ip_address, Promise<double> promise) {
+   auto main_dc_id = G()->net_query_dispatcher().get_main_dc_id();
+-  FindConnectionExtra extra;
+-  auto r_socket_fd = find_connection(proxy, ip_address, main_dc_id, false, extra);
+-  if (r_socket_fd.is_error()) {
+-    return promise.set_error(400, r_socket_fd.error().public_message());
+-  }
+-  auto socket_fd = r_socket_fd.move_as_ok();
+-
+-  auto connection_promise = PromiseCreator::lambda(
+-      [actor_id = actor_id(this), ip_address, promise = std::move(promise), transport_type = extra.transport_type,
+-       debug_str = extra.debug_str](Result<ConnectionData> r_connection_data) mutable {
+-        if (r_connection_data.is_error()) {
+-          return promise.set_error(400, r_connection_data.error().public_message());
+-        }
+-        auto connection_data = r_connection_data.move_as_ok();
+-        send_closure(actor_id, &ConnectionCreator::ping_proxy_buffered_socket_fd, ip_address,
+-                     std::move(connection_data.buffered_socket_fd), std::move(transport_type), std::move(debug_str),
+-                     std::move(promise));
+-      });
+   CHECK(proxy.use_proxy());
++  if (!proxy.use_socks5_proxy() && !proxy.use_http_tcp_proxy() && !proxy.use_http_caching_proxy()) {
++    FindConnectionExtra extra;
++    auto r_socket_fd = find_connection(proxy, ip_address, main_dc_id, false, extra);
++    if (r_socket_fd.is_error()) {
++      return promise.set_error(400, r_socket_fd.error().public_message());
++    }
++    auto socket_fd = r_socket_fd.move_as_ok();
++
++    auto connection_promise = PromiseCreator::lambda(
++        [actor_id = actor_id(this), ip_address, promise = std::move(promise), transport_type = extra.transport_type,
++         debug_str = extra.debug_str](Result<ConnectionData> r_connection_data) mutable {
++          if (r_connection_data.is_error()) {
++            return promise.set_error(400, r_connection_data.error().public_message());
++          }
++          auto connection_data = r_connection_data.move_as_ok();
++          send_closure(actor_id, &ConnectionCreator::ping_proxy_buffered_socket_fd, ip_address,
++                       std::move(connection_data.buffered_socket_fd), std::move(transport_type), std::move(debug_str),
++                       std::move(promise));
++        });
++    auto token = next_token();
++    auto ref = prepare_connection(extra.ip_address, std::move(socket_fd), proxy, extra.mtproto_ip_address,
++                                  extra.transport_type, "Ping", extra.debug_str, nullptr, create_reference(token), false,
++                                  std::move(connection_promise));
++    if (!ref.empty()) {
++      children_[token] = {false, std::move(ref)};
++    }
++    return;
++  }
++
++  bool prefer_ipv6 = G()->get_option_boolean("prefer_ipv6") || ip_address.is_ipv6();
++  bool only_http = proxy.use_http_caching_proxy();
++#if TD_DARWIN_WATCH_OS
++  only_http = true;
++#endif
++  auto infos = dc_options_set_.find_all_connections(main_dc_id, false, proxy.use_socks5_proxy(), prefer_ipv6, only_http);
++  if (infos.empty()) {
++    return promise.set_error(400, "Can't find valid DC address");
++  }
++
++  vector<DcOptionsSet::ConnectionInfo> selected;
++  selected.push_back(infos[0]);
++  bool primary_ipv6 = infos[0].option->is_ipv6();
++  for (size_t i = 1; i < infos.size(); i++) {
++    if (infos[i].option->is_ipv6() != primary_ipv6) {
++      selected.push_back(infos[i]);
++      break;
++    }
++  }
++
++  vector<std::pair<FindConnectionExtra, SocketFd>> attempts;
++  Status last_error = Status::Error(400, "Failed to ping");
++  for (const auto &info : selected) {
++    FindConnectionExtra extra;
++    auto r_socket_fd = find_connection_for_option(proxy, ip_address, info, extra);
++    if (r_socket_fd.is_error()) {
++      last_error = r_socket_fd.move_as_error();
++      continue;
++    }
++    attempts.emplace_back(std::move(extra), r_socket_fd.move_as_ok());
++  }
++  if (attempts.empty()) {
++    return promise.set_error(400, last_error.public_message());
++  }
++
++  auto request_token = next_token();
++  auto &request = ping_proxy_requests_[request_token];
++  request.promise = std::move(promise);
++  request.left_queries = attempts.size();
++  request.error = Status::Error(400, "Failed to ping");
++
++  for (auto &attempt : attempts) {
++    auto &extra = attempt.first;
++    auto child_token = next_token();
++    auto connection_promise = PromiseCreator::lambda(
++        [actor_id = actor_id(this), request_token, ip_address, transport_type = extra.transport_type,
++         debug_str = extra.debug_str](Result<ConnectionData> r_connection_data) mutable {
++          send_closure(actor_id, &ConnectionCreator::on_ping_proxy_connection_data, request_token, ip_address,
++                       std::move(transport_type), std::move(debug_str), std::move(r_connection_data));
++        });
++    auto ref = prepare_connection(extra.ip_address, std::move(attempt.second), proxy, extra.mtproto_ip_address,
++                                  extra.transport_type, "Ping", extra.debug_str, nullptr, create_reference(child_token),
++                                  false, std::move(connection_promise));
++    if (!ref.empty()) {
++      children_[child_token] = {false, std::move(ref)};
++      auto req_it = ping_proxy_requests_.find(request_token);
++      if (req_it != ping_proxy_requests_.end()) {
++        req_it->second.child_tokens.push_back(child_token);
++      }
++    }
++  }
++}
++
++void ConnectionCreator::on_ping_proxy_connection_data(uint64 request_token, IPAddress ip_address,
++                                                      mtproto::TransportType transport_type, string debug_str,
++                                                      Result<ConnectionData> r_connection_data) {
++  auto it = ping_proxy_requests_.find(request_token);
++  if (it == ping_proxy_requests_.end()) {
++    return;
++  }
++  if (r_connection_data.is_error()) {
++    return on_ping_proxy_result(request_token, r_connection_data.move_as_error());
++  }
++  auto connection_data = r_connection_data.move_as_ok();
+   auto token = next_token();
+-  auto ref = prepare_connection(extra.ip_address, std::move(socket_fd), proxy, extra.mtproto_ip_address,
+-                                extra.transport_type, "Ping", extra.debug_str, nullptr, create_reference(token), false,
+-                                std::move(connection_promise));
+-  if (!ref.empty()) {
+-    children_[token] = {false, std::move(ref)};
++  it->second.child_tokens.push_back(token);
++  auto raw_connection =
++      mtproto::RawConnection::create(ip_address, std::move(connection_data.buffered_socket_fd),
++                                     std::move(transport_type), nullptr);
++  children_[token] = {
++      false, create_ping_actor(debug_str, std::move(raw_connection), nullptr,
++                               PromiseCreator::lambda([actor_id = actor_id(this), request_token](
++                                                          Result<unique_ptr<mtproto::RawConnection>> result) mutable {
++                                 if (result.is_error()) {
++                                   send_closure(actor_id, &ConnectionCreator::on_ping_proxy_result, request_token,
++                                                result.move_as_error());
++                                   return;
++                                 }
++                                 auto ping_time = result.ok()->extra().rtt;
++                                 send_closure(actor_id, &ConnectionCreator::on_ping_proxy_result, request_token,
++                                              ping_time);
++                               }),
++                               create_reference(token))};
++}
++
++void ConnectionCreator::on_ping_proxy_result(uint64 request_token, Result<double> result) {
++  auto it = ping_proxy_requests_.find(request_token);
++  if (it == ping_proxy_requests_.end()) {
++    return;
++  }
++  if (result.is_ok()) {
++    auto promise = std::move(it->second.promise);
++    auto child_tokens = std::move(it->second.child_tokens);
++    ping_proxy_requests_.erase(it);
++    for (auto token : child_tokens) {
++      auto child_it = children_.find(token);
++      if (child_it != children_.end()) {
++        child_it->second.second.reset();
++      }
++    }
++    promise.set_value(result.move_as_ok());
++    return;
++  }
++  it->second.error = std::move(result);
++  CHECK(it->second.left_queries > 0);
++  if (--it->second.left_queries == 0) {
++    auto promise = std::move(it->second.promise);
++    auto error = std::move(it->second.error);
++    ping_proxy_requests_.erase(it);
++    promise.set_error(400, error.error().public_message());
+   }
+ }
+ 
+@@ -679,20 +804,17 @@ Result<mtproto::TransportType> ConnectionCreator::get_transport_type(const Proxy
+   }
+ }
+ 
+-Result<SocketFd> ConnectionCreator::find_connection(const Proxy &proxy, const IPAddress &proxy_ip_address, DcId dc_id,
+-                                                    bool allow_media_only, FindConnectionExtra &extra) {
+-  extra.debug_str = PSTRING() << "Failed to find valid IP address for " << dc_id;
+-  bool prefer_ipv6 = G()->get_option_boolean("prefer_ipv6") || (proxy.use_proxy() && proxy_ip_address.is_ipv6());
++Result<SocketFd> ConnectionCreator::find_connection_for_option(const Proxy &proxy, const IPAddress &proxy_ip_address,
++                                                               const DcOptionsSet::ConnectionInfo &info,
++                                                               FindConnectionExtra &extra) {
+   bool only_http = proxy.use_http_caching_proxy();
+ #if TD_DARWIN_WATCH_OS
+   only_http = true;
+ #endif
+-  TRY_RESULT(info, dc_options_set_.find_connection(
+-                       dc_id, allow_media_only, proxy.use_proxy() && proxy.use_socks5_proxy(), prefer_ipv6, only_http));
+   extra.stat = info.stat;
+   TRY_RESULT_ASSIGN(extra.transport_type, get_transport_type(proxy, info));
+ 
+-  extra.debug_str = PSTRING() << " to " << (info.option->is_media_only() ? "MEDIA " : "") << dc_id
++  extra.debug_str = PSTRING() << " to " << (info.option->is_media_only() ? "MEDIA " : "") << info.option->get_dc_id()
+                               << (info.use_http ? " over HTTP" : "");
+ 
+   if (proxy.use_mtproto_proxy()) {
+@@ -726,6 +848,19 @@ Result<SocketFd> ConnectionCreator::find_connection(const Proxy &proxy, const IP
+   return SocketFd::open(extra.ip_address);
+ }
+ 
++Result<SocketFd> ConnectionCreator::find_connection(const Proxy &proxy, const IPAddress &proxy_ip_address, DcId dc_id,
++                                                    bool allow_media_only, FindConnectionExtra &extra) {
++  extra.debug_str = PSTRING() << "Failed to find valid IP address for " << dc_id;
++  bool prefer_ipv6 = G()->get_option_boolean("prefer_ipv6") || (proxy.use_proxy() && proxy_ip_address.is_ipv6());
++  bool only_http = proxy.use_http_caching_proxy();
++#if TD_DARWIN_WATCH_OS
++  only_http = true;
++#endif
++  TRY_RESULT(info, dc_options_set_.find_connection(
++                       dc_id, allow_media_only, proxy.use_proxy() && proxy.use_socks5_proxy(), prefer_ipv6, only_http));
++  return find_connection_for_option(proxy, proxy_ip_address, info, extra);
++}
++
+ ActorOwn<> ConnectionCreator::prepare_connection(IPAddress ip_address, SocketFd socket_fd, const Proxy &proxy,
+                                                  const IPAddress &mtproto_ip_address,
+                                                  const mtproto::TransportType &transport_type, Slice actor_name_prefix,
+@@ -1386,9 +1521,18 @@ void ConnectionCreator::on_proxy_resolved(Result<IPAddress> r_ip_address, bool d
+     resolve_proxy_timestamp_ = Timestamp::in(1 * 60);
+     return;
+   }
+-  proxy_ip_address_ = r_ip_address.move_as_ok();
++  auto new_ip_address = r_ip_address.move_as_ok();
++  bool ip_changed = proxy_ip_address_.is_valid() && !(proxy_ip_address_ == new_ip_address);
++  proxy_ip_address_ = std::move(new_ip_address);
+   VLOG(connections) << "Set proxy IP address to " << proxy_ip_address_;
+   resolve_proxy_timestamp_ = Timestamp::in(5 * 60);
++  if (ip_changed) {
++    for (auto &child : children_) {
++      if (child.second.first) {
++        child.second.second.reset();
++      }
++    }
++  }
+   for (auto &client : clients_) {
+     client_loop(client.second);
+   }
+diff --git a/td/telegram/net/ConnectionCreator.h b/td/telegram/net/ConnectionCreator.h
+index a5bc8f5..dc38e67 100644
+--- a/td/telegram/net/ConnectionCreator.h
++++ b/td/telegram/net/ConnectionCreator.h
+@@ -176,6 +176,14 @@ class ConnectionCreator final : public NetQueryCallback {
+   };
+   std::map<uint64, PingMainDcRequest> ping_main_dc_requests_;
+ 
++  struct PingProxyRequest {
++    Promise<double> promise;
++    size_t left_queries = 0;
++    Result<double> error;
++    vector<uint64> child_tokens;
++  };
++  std::map<uint64, PingProxyRequest> ping_proxy_requests_;
++
+   struct ConnectionData {
+     IPAddress ip_address;
+     BufferedFd<SocketFd> buffered_socket_fd;
+@@ -240,6 +248,8 @@ class ConnectionCreator final : public NetQueryCallback {
+   };
+   Result<SocketFd> find_connection(const Proxy &proxy, const IPAddress &proxy_ip_address, DcId dc_id,
+                                    bool allow_media_only, FindConnectionExtra &extra);
++  Result<SocketFd> find_connection_for_option(const Proxy &proxy, const IPAddress &proxy_ip_address,
++                                              const DcOptionsSet::ConnectionInfo &info, FindConnectionExtra &extra);
+ 
+   static DcOptions get_default_dc_options(bool is_test);
+ 
+@@ -258,6 +268,11 @@ class ConnectionCreator final : public NetQueryCallback {
+ 
+   void ping_proxy_resolved(Proxy &&proxy, IPAddress ip_address, Promise<double> promise);
+ 
++  void on_ping_proxy_connection_data(uint64 request_token, IPAddress ip_address, mtproto::TransportType transport_type,
++                                     string debug_str, Result<ConnectionData> r_connection_data);
++
++  void on_ping_proxy_result(uint64 request_token, Result<double> result);
++
+   void ping_proxy_buffered_socket_fd(IPAddress ip_address, BufferedFd<SocketFd> buffered_socket_fd,
+                                      mtproto::TransportType transport_type, string debug_str, Promise<double> promise);
+ 
+diff --git a/td/telegram/net/DcOptionsSet.cpp b/td/telegram/net/DcOptionsSet.cpp
+index b79a711..a93a1b5 100644
+--- a/td/telegram/net/DcOptionsSet.cpp
++++ b/td/telegram/net/DcOptionsSet.cpp
+@@ -109,12 +109,19 @@ vector<DcOptionsSet::ConnectionInfo> DcOptionsSet::find_all_connections(DcId dc_
+ 
+   if (use_static) {
+     if (!static_options.empty()) {
++      vector<ConnectionInfo> fallback_ipv6;
++      for (auto &v : options) {
++        if (v.option->is_ipv6()) {
++          fallback_ipv6.push_back(v);
++        }
++      }
+       options = std::move(static_options);
++      options.insert(options.end(), fallback_ipv6.begin(), fallback_ipv6.end());
+     } else {
+-      bool have_ipv4 = any_of(options, [](const auto &v) { return !v.option->is_ipv6(); });
+-      if (have_ipv4) {
+-        td::remove_if(options, [](auto &v) { return v.option->is_ipv6(); });
+-      }
++      std::stable_partition(options.begin(), options.end(), [](const auto &v) { return !v.option->is_ipv6(); });
++    }
++    for (size_t i = 0; i < options.size(); i++) {
++      options[i].order = i;
+     }
+   } else {
+     if (options.empty()) {
+@@ -122,18 +129,42 @@ vector<DcOptionsSet::ConnectionInfo> DcOptionsSet::find_all_connections(DcId dc_
+     }
+   }
+ 
+-  if (prefer_ipv6) {
+-    bool have_ipv6 = any_of(options, [](const auto &v) { return v.option->is_ipv6(); });
+-    if (have_ipv6) {
+-      td::remove_if(options, [](auto &v) { return !v.option->is_ipv6(); });
+-    }
+-  }
+-
+-  bool have_media_only = any_of(options, [](const auto &v) { return v.option->is_media_only(); });
++  bool have_media_only = any_of(options, [prefer_ipv6](const auto &v) {
++    return v.option->is_media_only() && (!prefer_ipv6 || v.option->is_ipv6());
++  });
+   if (have_media_only) {
+     td::remove_if(options, [](auto &v) { return !v.option->is_media_only(); });
+   }
+ 
++  if (prefer_ipv6) {
++    vector<ConnectionInfo> ipv6_options;
++    vector<ConnectionInfo> ipv4_options;
++    for (auto &v : options) {
++      if (v.option->is_ipv6()) {
++        ipv6_options.push_back(v);
++      } else {
++        ipv4_options.push_back(v);
++      }
++    }
++    if (!ipv6_options.empty() && !ipv4_options.empty()) {
++      LOG(DEBUG) << "Interleave IPv6 and IPv4 DC options for fallback";
++      options.clear();
++      options.reserve(ipv6_options.size() + ipv4_options.size());
++      size_t max_size = max(ipv6_options.size(), ipv4_options.size());
++      for (size_t i = 0; i < max_size; i++) {
++        if (i < ipv6_options.size()) {
++          options.push_back(ipv6_options[i]);
++        }
++        if (i < ipv4_options.size()) {
++          options.push_back(ipv4_options[i]);
++        }
++      }
++      for (size_t i = 0; i < options.size(); i++) {
++        options[i].order = i;
++      }
++    }
++  }
++
+   for (const auto &option : options) {
+     VLOG(dc) << "Found" << (option.use_http ? " HTTP" : "") << " option with order " << option.order << ", ok in "
+              << (Time::now() - option.stat->ok_at) << ", error in " << (Time::now() - option.stat->error_at)
+diff --git a/td/telegram/net/ProxyChecker.cpp b/td/telegram/net/ProxyChecker.cpp
+index 595392d..f3f51de 100644
+--- a/td/telegram/net/ProxyChecker.cpp
++++ b/td/telegram/net/ProxyChecker.cpp
+@@ -52,8 +52,9 @@ void ProxyChecker::test_proxy(Proxy &&proxy, int32 dc_id, double timeout, Promis
+     return;
+   }
+ 
++  bool prefer_ipv6 = G()->get_option_boolean("prefer_ipv6");
+   IPAddress ip_address;
+-  auto status = ip_address.init_host_port(proxy.server(), proxy.port());
++  auto status = ip_address.init_host_port(proxy.server(), proxy.port(), prefer_ipv6);
+   if (status.is_error()) {
+     return promise.set_error(400, status.public_message());
+   }
+@@ -76,14 +77,27 @@ void ProxyChecker::test_proxy_address(Proxy &&proxy, IPAddress ip_address, int32
+     WebProxyManager::register_connection(r_socket_fd.ok());
+   }
+ 
++  bool dc_prefer_ipv6 = G()->get_option_boolean("prefer_ipv6") || ip_address.is_ipv6();
++  bool allow_dc_fallback = proxy.use_socks5_proxy() || proxy.use_http_tcp_proxy();
+   auto dc_options = ConnectionCreator::get_default_dc_options(false);
+-  IPAddress mtproto_ip_address;
++  IPAddress primary_dc_ip_address;
++  IPAddress fallback_dc_ip_address;
+   for (auto &dc_option : dc_options.dc_options) {
+-    if (dc_option.get_dc_id().get_raw_id() == dc_id) {
+-      mtproto_ip_address = dc_option.get_ip_address();
++    if (dc_option.get_dc_id().get_raw_id() != dc_id) {
++      continue;
++    }
++    if (dc_option.is_ipv6() == dc_prefer_ipv6) {
++      if (!primary_dc_ip_address.is_valid()) {
++        primary_dc_ip_address = dc_option.get_ip_address();
++      }
++    } else if (!fallback_dc_ip_address.is_valid()) {
++      fallback_dc_ip_address = dc_option.get_ip_address();
++    }
++    if (primary_dc_ip_address.is_valid() && fallback_dc_ip_address.is_valid()) {
+       break;
+     }
+   }
++  IPAddress mtproto_ip_address = primary_dc_ip_address.is_valid() ? primary_dc_ip_address : fallback_dc_ip_address;
+   if (!mtproto_ip_address.is_valid()) {
+     return promise.set_error(400, "Invalid datacenter identifier specified");
+   }
+@@ -92,16 +106,29 @@ void ProxyChecker::test_proxy_address(Proxy &&proxy, IPAddress ip_address, int32
+   auto request = make_unique<TestProxyRequest>();
+   request->proxy_ = std::move(proxy);
+   request->dc_id_ = static_cast<int16>(dc_id);
++  request->proxy_ip_address_ = ip_address;
++  if (allow_dc_fallback && primary_dc_ip_address.is_valid() && fallback_dc_ip_address.is_valid()) {
++    request->fallback_dc_ip_address_ = fallback_dc_ip_address;
++  }
++  request->deadline_ = start_time + timeout;
++  auto attempt_id = ++request->attempt_id_;
+   request->promise_ = std::move(promise);
+ 
+-  auto connection_promise =
+-      PromiseCreator::lambda([actor_id = actor_id(this), request_id](Result<ConnectionCreator::ConnectionData> r_data) {
+-        send_closure(actor_id, &ProxyChecker::on_test_proxy_connection_data, request_id, std::move(r_data));
++  auto connection_promise = PromiseCreator::lambda(
++      [actor_id = actor_id(this), request_id, attempt_id](Result<ConnectionCreator::ConnectionData> r_data) {
++        send_closure(actor_id, &ProxyChecker::on_test_proxy_connection_data, request_id, attempt_id, std::move(r_data));
+       });
+   request->child_ = ConnectionCreator::prepare_connection(
+       ip_address, r_socket_fd.move_as_ok(), request->proxy_, mtproto_ip_address, request->get_transport(), "Test",
+       "TestPingDC2", nullptr, {}, false, std::move(connection_promise));
+ 
++  if (request->fallback_dc_ip_address_.is_valid() && timeout > 2.0) {
++    request->fallback_timer_ = create_actor<SleepActor>(
++        "TestProxyFallbackTimer", timeout * 0.4, [actor_id = actor_id(this), request_id, attempt_id] {
++          send_closure(actor_id, &ProxyChecker::on_test_proxy_fallback_timeout, request_id, attempt_id);
++        });
++  }
++
+   test_proxy_requests_.emplace(request_id, std::move(request));
+ 
+   create_actor<SleepActor>("TestProxyTimeoutActor", timeout + start_time - Time::now(),
+@@ -111,13 +138,44 @@ void ProxyChecker::test_proxy_address(Proxy &&proxy, IPAddress ip_address, int32
+       .release();
+ }
+ 
+-void ProxyChecker::on_test_proxy_connection_data(uint64 request_id, Result<ConnectionCreator::ConnectionData> r_data) {
++bool ProxyChecker::try_fallback_dc(uint64 request_id, TestProxyRequest *request) {
++  if (!request->fallback_dc_ip_address_.is_valid() || request->deadline_ <= Time::now()) {
++    return false;
++  }
++  IPAddress fallback_dc = std::move(request->fallback_dc_ip_address_);
++  request->fallback_dc_ip_address_ = IPAddress();
++  request->fallback_timer_.reset();
++
++  auto r_socket_fd = SocketFd::open(request->proxy_ip_address_);
++  if (r_socket_fd.is_error()) {
++    return false;
++  }
++
++  auto attempt_id = ++request->attempt_id_;
++  auto connection_promise = PromiseCreator::lambda(
++      [actor_id = actor_id(this), request_id, attempt_id](Result<ConnectionCreator::ConnectionData> r_data) {
++        send_closure(actor_id, &ProxyChecker::on_test_proxy_connection_data, request_id, attempt_id, std::move(r_data));
++      });
++  request->child_ = ConnectionCreator::prepare_connection(
++      request->proxy_ip_address_, r_socket_fd.move_as_ok(), request->proxy_, fallback_dc, request->get_transport(),
++      "Test", "TestPingDC2Fallback", nullptr, {}, false, std::move(connection_promise));
++  return true;
++}
++
++void ProxyChecker::on_test_proxy_connection_data(uint64 request_id, uint32 attempt_id,
++                                                 Result<ConnectionCreator::ConnectionData> r_data) {
+   auto it = test_proxy_requests_.find(request_id);
+   if (it == test_proxy_requests_.end()) {
+     return;
+   }
+   auto *request = it->second.get();
++  if (request->attempt_id_ != attempt_id) {
++    return;
++  }
+   if (r_data.is_error()) {
++    if (try_fallback_dc(request_id, request)) {
++      return;
++    }
+     auto promise = std::move(request->promise_);
+     test_proxy_requests_.erase(it);
+     return promise.set_error(r_data.move_as_error());
+@@ -142,21 +200,25 @@ void ProxyChecker::on_test_proxy_connection_data(uint64 request_id, Result<Conne
+   request->child_ = create_actor<mtproto::HandshakeActor>(
+       "HandshakeActor", std::move(handshake), std::move(raw_connection), make_unique<HandshakeContext>(), 10.0,
+       PromiseCreator::lambda(
+-          [actor_id = actor_id(this), request_id](Result<unique_ptr<mtproto::RawConnection>> raw_connection) {
+-            send_closure(actor_id, &ProxyChecker::on_test_proxy_handshake_connection, request_id,
++          [actor_id = actor_id(this), request_id, attempt_id](Result<unique_ptr<mtproto::RawConnection>> raw_connection) {
++            send_closure(actor_id, &ProxyChecker::on_test_proxy_handshake_connection, request_id, attempt_id,
+                          std::move(raw_connection));
+           }),
+       PromiseCreator::lambda(
+-          [actor_id = actor_id(this), request_id](Result<unique_ptr<mtproto::AuthKeyHandshake>> handshake) {
+-            send_closure(actor_id, &ProxyChecker::on_test_proxy_handshake, request_id, std::move(handshake));
++          [actor_id = actor_id(this), request_id, attempt_id](Result<unique_ptr<mtproto::AuthKeyHandshake>> handshake) {
++            send_closure(actor_id, &ProxyChecker::on_test_proxy_handshake, request_id, attempt_id,
++                         std::move(handshake));
+           }));
+ }
+ 
+-void ProxyChecker::on_test_proxy_handshake_connection(uint64 request_id,
++void ProxyChecker::on_test_proxy_handshake_connection(uint64 request_id, uint32 attempt_id,
+                                                       Result<unique_ptr<mtproto::RawConnection>> r_raw_connection) {
+   if (r_raw_connection.is_error()) {
+     auto it = test_proxy_requests_.find(request_id);
+-    if (it == test_proxy_requests_.end()) {
++    if (it == test_proxy_requests_.end() || it->second->attempt_id_ != attempt_id) {
++      return;
++    }
++    if (try_fallback_dc(request_id, it->second.get())) {
+       return;
+     }
+     auto promise = std::move(it->second->promise_);
+@@ -165,10 +227,13 @@ void ProxyChecker::on_test_proxy_handshake_connection(uint64 request_id,
+   }
+ }
+ 
+-void ProxyChecker::on_test_proxy_handshake(uint64 request_id,
++void ProxyChecker::on_test_proxy_handshake(uint64 request_id, uint32 attempt_id,
+                                            Result<unique_ptr<mtproto::AuthKeyHandshake>> r_handshake) {
+   auto it = test_proxy_requests_.find(request_id);
+-  if (it == test_proxy_requests_.end()) {
++  if (it == test_proxy_requests_.end() || it->second->attempt_id_ != attempt_id) {
++    return;
++  }
++  if (r_handshake.is_error() && try_fallback_dc(request_id, it->second.get())) {
+     return;
+   }
+   auto promise = std::move(it->second->promise_);
+@@ -184,6 +249,14 @@ void ProxyChecker::on_test_proxy_handshake(uint64 request_id,
+   promise.set_value(Unit());
+ }
+ 
++void ProxyChecker::on_test_proxy_fallback_timeout(uint64 request_id, uint32 attempt_id) {
++  auto it = test_proxy_requests_.find(request_id);
++  if (it == test_proxy_requests_.end() || it->second->attempt_id_ != attempt_id) {
++    return;
++  }
++  try_fallback_dc(request_id, it->second.get());
++}
++
+ void ProxyChecker::on_test_proxy_timeout(uint64 request_id) {
+   auto it = test_proxy_requests_.find(request_id);
+   if (it == test_proxy_requests_.end()) {
+diff --git a/td/telegram/net/ProxyChecker.h b/td/telegram/net/ProxyChecker.h
+index 6e7c7d6..1b79fe0 100644
+--- a/td/telegram/net/ProxyChecker.h
++++ b/td/telegram/net/ProxyChecker.h
+@@ -41,7 +41,12 @@ class ProxyChecker final : public NetQueryCallback {
+   struct TestProxyRequest {
+     Proxy proxy_;
+     int16 dc_id_ = -1;
++    IPAddress proxy_ip_address_;
++    IPAddress fallback_dc_ip_address_;
++    double deadline_ = 0;
++    uint32 attempt_id_ = 0;
+     ActorOwn<> child_;
++    ActorOwn<> fallback_timer_;
+     Promise<Unit> promise_;
+ 
+     mtproto::TransportType get_transport() const {
+@@ -53,12 +58,18 @@ class ProxyChecker final : public NetQueryCallback {
+ 
+   void test_proxy_address(Proxy &&proxy, IPAddress ip_address, int32 dc_id, double timeout, Promise<Unit> &&promise);
+ 
+-  void on_test_proxy_connection_data(uint64 request_id, Result<ConnectionCreator::ConnectionData> r_data);
++  bool try_fallback_dc(uint64 request_id, TestProxyRequest *request);
+ 
+-  void on_test_proxy_handshake_connection(uint64 request_id,
++  void on_test_proxy_connection_data(uint64 request_id, uint32 attempt_id,
++                                     Result<ConnectionCreator::ConnectionData> r_data);
++
++  void on_test_proxy_handshake_connection(uint64 request_id, uint32 attempt_id,
+                                           Result<unique_ptr<mtproto::RawConnection>> r_raw_connection);
+ 
+-  void on_test_proxy_handshake(uint64 request_id, Result<unique_ptr<mtproto::AuthKeyHandshake>> r_handshake);
++  void on_test_proxy_handshake(uint64 request_id, uint32 attempt_id,
++                               Result<unique_ptr<mtproto::AuthKeyHandshake>> r_handshake);
++
++  void on_test_proxy_fallback_timeout(uint64 request_id, uint32 attempt_id);
+ 
+   void on_test_proxy_timeout(uint64 request_id);
+ };

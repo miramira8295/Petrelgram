@@ -11,6 +11,7 @@ import {
 import {
   openTelegramLink, openInviteLink, openChatLinkAction, openChatFolderInviteLink, openStickerSetLink
 } from '../../util/openTelegramLink';
+import { openGameUrl } from '../../util/webBrowserNav';
 import { beginLinkNav, endLinkNavIf, FinishLinkNav } from '../../util/linkTapGuard';
 import { EXT_LINK_DEFAULT, EXT_LINK_OPEN, normalizeExternalLinkPolicy } from '../../util/externalLinkPolicy';
 import { copyPlainText } from '../../util/clipboard';
@@ -457,7 +458,14 @@ export class ChatMessageActionCoordinator {
       if (!this.isCurrent(epoch, chatId, client)) { return; }
       this.finishBotCallback(key);
       const answerUrl: string = ((answer['url'] as string | undefined) ?? '').trim();
-      if (answerUrl !== '') { this.onLinkTap(answerUrl, true); }
+      if (answerUrl !== '') {
+        if (suffix === 'game' && !isTelegramInternalUrl(answerUrl)) {
+          const gameTitle: string = this.actions.entryById(messageId)?.gameTitle ?? '';
+          openGameUrl(this.actions.context(), answerUrl, gameTitle);
+        } else {
+          this.onLinkTap(answerUrl, true);
+        }
+      }
       const text: string = (answer['text'] as string | undefined) ?? '';
       if (text.trim() === '') { return; }
       if ((answer['show_alert'] as boolean | undefined) ?? false) {

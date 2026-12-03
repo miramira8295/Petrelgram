@@ -71,6 +71,7 @@ class MembershipFakeHost implements MembershipSessionHost {
   setSendPermissions: (value: GroupPermissions) => void = (value: GroupPermissions): void => { this.sendPermissions = value; };
   chatIdValue: number = 0;
   chatIdCalls: number = 0;
+  threadRootIdValue: number = 0;
   isChannelValue: boolean = false;
   isChannelCalls: number = 0;
   membershipStateValue: string = 'initial';
@@ -95,6 +96,9 @@ class MembershipFakeHost implements MembershipSessionHost {
   chatId: () => number = (): number => {
     this.chatIdCalls++;
     return this.chatIdValue;
+  };
+  threadRootId: () => number = (): number => {
+    return this.threadRootIdValue;
   };
   isChannel: () => boolean = (): boolean => {
     this.isChannelCalls++;
@@ -952,6 +956,70 @@ export default function membershipSessionTest() {
         // supergroupId 停在 0、也不会发出第二跳。
         expect(a.supergroupId()).assertEqual(77);
         expect(hostA.wired.methodOf(1)).assertEqual('getSupergroup');
+      });
+
+    it('评论区且讨论组允许免入群发言时 Left 直接进入 writable，非评论区和需入群讨论组仍保持 joinable', 0,
+      async (): Promise<void> => {
+        const host: MembershipFakeHost = new MembershipFakeHost();
+        host.chatIdValue = -100777;
+        host.threadRootIdValue = 500;
+        const controller: MembershipSession = membershipControllerOn(host);
+
+        controller.refresh();
+        host.wired.respond(0, supergroupChat(777, false));
+        await sleep(0);
+        const allowWithoutJoin: TdObject = {
+          '@type': 'supergroup', 'id': 777, 'is_channel': false,
+          'join_to_send_messages': false,
+          'status': { '@type': 'chatMemberStatusLeft' } as TdObject
+        };
+        host.wired.respond(1, allowWithoutJoin);
+        await sleep(0);
+        expect(host.membershipStateValue).assertEqual('writable');
+        expect(controller.canLeaveChat()).assertFalse();
+
+        // 讨论组改成必须入群才能发言：退回 joinable
+        const requireJoin: TdObject = {
+          '@type': 'supergroup', 'id': 777, 'is_channel': false,
+          'join_to_send_messages': true,
+          'status': { '@type': 'chatMemberStatusLeft' } as TdObject
+        };
+        controller.applySupergroup(requireJoin);
+        expect(host.membershipStateValue).assertEqual('joinable');
+
+        // 同一讨论组被禁止发所有消息时，即使 join_to_send_messages=false 也回落 groupReadonly
+        const disabledPerms: TdObject = {
+          '@type': 'updateChatPermissions', 'chat_id': -100777,
+          'permissions': {
+            'can_send_basic_messages': false, 'can_send_photos': false, 'can_send_videos': false,
+            'can_send_documents': false, 'can_send_audios': false, 'can_send_voice_notes': false,
+            'can_send_video_notes': false, 'can_send_other_messages': false, 'can_send_polls': false
+          } as TdObject
+        };
+        controller.applyChatPermissions(disabledPerms);
+        controller.applySupergroup(allowWithoutJoin);
+        expect(host.membershipStateValue).assertEqual('groupReadonly');
+
+        // 非评论区（threadRootId === 0）打开讨论组本身：维持 joinable
+        host.threadRootIdValue = 0;
+        const openPerms: TdObject = {
+          '@type': 'updateChatPermissions', 'chat_id': -100777,
+          'permissions': { 'can_send_basic_messages': true } as TdObject
+        };
+        controller.applyChatPermissions(openPerms);
+        controller.applySupergroup(allowWithoutJoin);
+        expect(host.membershipStateValue).assertEqual('joinable');
+
+        // 被封禁在评论区里依然是 blocked
+        host.threadRootIdValue = 500;
+        const banned: TdObject = {
+          '@type': 'supergroup', 'id': 777, 'is_channel': false,
+          'join_to_send_messages': false,
+          'status': { '@type': 'chatMemberStatusBanned' } as TdObject
+        };
+        controller.applySupergroup(banned);
+        expect(host.membershipStateValue).assertEqual('blocked');
+        expect(controller.canLeaveChat()).assertFalse();
       });
   });
 }

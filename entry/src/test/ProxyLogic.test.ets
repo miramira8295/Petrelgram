@@ -8,6 +8,7 @@ import {
   parseProxyPort, proxyActionErrorText, proxyConnectionText,
   proxyFormError, sameProxyConfiguration, enabledProxyConnected, isIpLiteral
 } from '../main/ets/util/proxyLogic';
+import { expandIpv6, parseTarget } from '../main/ets/services/WebProxyBridge';
 
 function entry(type: string): ProxyEntry {
   return {
@@ -129,6 +130,52 @@ export default function proxyLogicTest() {
       expect(sameProxyConfiguration(parsed, other)).assertFalse();
       other.path = 'edge/v1';
       expect(sameProxyConfiguration(parsed, other)).assertTrue();
+    });
+
+    it('deduplicates_bracketed_and_bare_ipv6_proxies', 0, (): void => {
+      const bare = entry(PROXY_SOCKS5);
+      bare.server = '2001:db8::1';
+      const bracketed = entry(PROXY_SOCKS5);
+      bracketed.id = 9;
+      bracketed.server = ' [2001:DB8::1] ';
+      expect(sameProxyConfiguration(bare, bracketed)).assertTrue();
+    });
+
+    it('web_bridge_parses_ipv6_connect_and_http_targets', 0, (): void => {
+      const connect = parseTarget('CONNECT [2001:db8::1]:443 HTTP/1.1\r\nHost: [2001:db8::1]:443\r\n\r\n');
+      expect(connect !== null).assertTrue();
+      if (connect !== null) {
+        expect(connect.isConnect).assertTrue();
+        expect(connect.host).assertEqual('2001:db8::1');
+        expect(connect.port).assertEqual(443);
+      }
+      const httpPort = parseTarget('GET http://[2001:db8::1]:8080/hello HTTP/1.1\r\nHost: [2001:db8::1]:8080\r\n\r\n');
+      expect(httpPort !== null).assertTrue();
+      if (httpPort !== null) {
+        expect(httpPort.isConnect).assertFalse();
+        expect(httpPort.host).assertEqual('2001:db8::1');
+        expect(httpPort.port).assertEqual(8080);
+      }
+      const httpDefault = parseTarget('GET http://[2001:db8::1]/ping HTTP/1.1\r\nHost: [2001:db8::1]\r\n\r\n');
+      expect(httpDefault !== null).assertTrue();
+      if (httpDefault !== null) {
+        expect(httpDefault.host).assertEqual('2001:db8::1');
+        expect(httpDefault.port).assertEqual(80);
+      }
+    });
+
+    it('web_bridge_expands_compressed_zone_and_ipv4_mapped_ipv6', 0, (): void => {
+      const plain = expandIpv6('2001:db8::1');
+      expect(plain.length).assertEqual(16);
+      expect(plain.join(',')).assertEqual('32,1,13,184,0,0,0,0,0,0,0,0,0,0,0,1');
+
+      const zoned = expandIpv6('[fe80::1%eth0]');
+      expect(zoned.length).assertEqual(16);
+      expect(zoned.join(',')).assertEqual('254,128,0,0,0,0,0,0,0,0,0,0,0,0,0,1');
+
+      const mapped = expandIpv6('::ffff:192.0.2.128');
+      expect(mapped.length).assertEqual(16);
+      expect(mapped.join(',')).assertEqual('0,0,0,0,0,0,0,0,0,0,255,255,192,0,2,128');
     });
   });
 }

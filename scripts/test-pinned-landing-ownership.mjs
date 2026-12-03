@@ -40,17 +40,18 @@ const code = [
   functions('pinnedJump', ['PINNED_IGNORE', 'PINNED_RETRY', 'PINNED_EMPTY', 'PINNED_LATEST',
     'PINNED_JUMP', 'PINNED_LOAD', 'tap', 'pinnedTapAction']),
   functions('bottomFollow', ['bottomFollowShouldApply']),
+  functions('stackFromEnd', ['stackFromEndWanted']),
   'globalThis.Page = class {' + methods('ChatPage', 'ChatPage', [
     'prepareUserJump', 'cancelPendingHistoryPosition', 'onUserTimelineInput', 'clearPendingScrollBottom', 'scrollToLatest',
     'applyInitialOrFollowLanding', 'scheduleBottomAfterLayout', 'beginJumpLanding', 'jumpLandingHolding',
-    'scrollAndSettleJumpTarget', 'jumpToPinned', 'jumpToMessageId', 'landPendingJump'
+    'scrollAndSettleJumpTarget', 'resettleInitialJumpIfStillOwned', 'jumpToPinned', 'jumpToMessageId', 'landPendingJump'
   ]) + '; bindCard(){' + cardBinding() + ';} }',
   'globalThis.Card = class {' + methods('LiveTopCardController', 'LiveTopCardController', [
     'bind', 'onPinnedTap', 'advanceAfterPinnedJump', 'finishPinnedJump', 'startPinnedJumpGuard', 'onPinnedUserScroll',
     'viewportPinIndex', 'updatePinnedFromScroll', 'showPin'
   ]) + '}',
   'globalThis.Timeline = class {' + methods('ChatTimelineSession', 'ChatTimelineSession', [
-    'invalidateScrollWork', 'glueBottom', 'clearSelfSendFollow', 'endProgrammaticTailScroll',
+    'invalidateScrollWork', 'glueBottom', 'clearSelfSendFollow', 'endProgrammaticTailScroll', 'stackFromEndWanted',
     'scrollToJumpTarget', 'correctJumpLanding', 'handleTimelineTouch', 'handleTimelineWillScroll'
   ]) + '}'
 ].join('\n');
@@ -93,6 +94,8 @@ function fixture() {
     scrollToTimelineIndexAtY(index, y) { scrolls.push([now - 10000, 'resume', timeline.groups[index].head.id, y]); },
     bindings: {
       headerChromeHeight: () => 100, screenH: () => 800, bottomChromeH: () => 100, topCard: card,
+      store: () => store, threadRootId: () => page.threadRootId, pendingJumpId: () => page.pendingJumpId,
+      imeTailPinned: () => false,
       onUserTimelineInput: () => page.onUserTimelineInput(), cancelImeFollow: noop, keyboardVisible: () => false,
       flash: {cancelFlash: noop}, captureDrawerDismissTap: noop, closeBottomPanels: noop, translation: {onListSettled: noop}
     },
@@ -105,6 +108,9 @@ function fixture() {
         visible = timeline.groups.at(-1).head.id;
         scrolls.push([now - 10000, align, visible]);
       },
+      scrollBy(_dx, dy) {
+        scrolls.push([now - 10000, 'scrollBy', dy]);
+      },
       getItemRect(index) {
         return timeline.groups[index]?.head.id === visible
           ? {width: 200, height: 40, y: 380} : {width: 0, height: 0, y: 0};
@@ -114,7 +120,7 @@ function fixture() {
   Object.assign(page, {
     timeline, topCard: card, store, chatId: 1, threadRootId: 0, header: {title: ''},
     flash: {cancelFlash: noop, flashAtIndex: (index, id) => flashes.push([index, id])},
-    jumpLandingSettleUntil: 0, jumpLayoutSeq: 0, pendingScrollBottom: false, pendingJumpId: 0,
+    jumpLandingSettleUntil: 0, jumpLayoutSeq: 0, initialJumpLandedAt: 0, pendingScrollBottom: false, pendingJumpId: 0,
     lastMaxId: 119, viewerOpen: () => false, scrollStateProbe: () => ''
   });
   page.bindCard();
@@ -277,5 +283,43 @@ for (const externalJump of ['message', 'latest']) {
   const before = f.invalidations();
   f.move('drag');
   assert.equal(f.invalidations(), before, 'ordinary scrolling leaves unrelated pagination alone');
+}
+// Channel link jump near the tail: keeps stackFromEnd off, refuses post-450ms L1252 bottom-glue
+// even if atBottom flips true, and re-centers after late older/pinned layout drift until user scrolls.
+{
+  const f = fixture();
+  f.timeline.curStartIdx = -1;
+  f.timeline.curEndIdx = -1;
+  f.timeline.indexGroupsLen = -1;
+  f.timeline.atBottom = false;
+  f.timeline.initialJumpTargetId = 118;
+  f.page.pendingJumpId = 118;
+  assert.equal(f.timeline.stackFromEndWanted(), false, 'pending link jump must not bottom-anchor on first frame');
+  f.page.landPendingJump(f.timeline.groups, false);
+  assert.equal(f.timeline.atBottom, false);
+  assert.equal(f.timeline.initialJumpTargetId, 118);
+  assert.equal(f.timeline.stackFromEndWanted(), false, 'settled link jump stays top-anchored until user interacts');
+  f.tick(600);
+  // Simulate refreshAtBottom flipping true on a near-tail post followed by an async thumbnail update.
+  f.timeline.atBottom = true;
+  f.queueBottom();
+  f.tick(100);
+  assert.deepEqual(f.scrolls, [[0, 'CENTER', 118], [80, 'CENTER', 118]],
+    'L1252 must not drag a landed link jump onto the next message at the tail');
+  // Simulate a late older prepend or pinned banner pushing target 118 above center (rect.y = 140).
+  f.timeline.groups.unshift(row(98), row(99));
+  f.timeline.scroller.getItemRect = index =>
+    f.timeline.groups[index]?.head.id === 118 ? {width: 200, height: 40, y: 140} : {width: 0, height: 0, y: 0};
+  f.page.resettleInitialJumpIfStillOwned();
+  f.tick(50);
+  assert.deepEqual(f.scrolls.at(-1), [732, 'scrollBy', -240],
+    'late layout drift within the landing window re-centers the link target');
+  // Once the user scrolls (even via wheel without Touch.Down), ownership yields immediately.
+  f.move('wheel');
+  assert.equal(f.timeline.initialJumpTargetId, 0);
+  assert.equal(f.timeline.stackFromEndWanted(), true);
+  f.page.resettleInitialJumpIfStillOwned();
+  f.tick(50);
+  assert.equal(f.scrolls.length, 3, 'late resettling must not fight user scroll input');
 }
 console.log('PASS: explicit pinned jumps own the viewport, and yield to newer navigation or user input.');

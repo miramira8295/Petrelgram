@@ -8,6 +8,10 @@ import {
   senderStatusKindFor, subscribeSenderStatus
 } from '../main/ets/util/senderStatusChannel';
 import { DrawnSenderStatusBinding } from '../main/ets/util/drawnSenderStatusBinding';
+import {
+  MAX_ANIMATED_STATUS_TRACKS, canAnimateSenderStatus,
+  selectActiveStatusTrackKeys, senderStatusAnimationKey
+} from '../main/ets/util/senderStatusAnimationPolicy';
 
 export default function senderStatusChannelTest(): void {
   describe('senderStatusChannel', (): void => {
@@ -120,6 +124,73 @@ export default function senderStatusChannelTest(): void {
       publishSenderStatusMeta(201, false, false, '', 0, 1000);
       expect(changes.length).assertEqual(1);
       resetSenderStatusChannel();
+    });
+
+    it('通道透传动态表情源字段且补全动画文件不触发 kind 变化', 0, (): void => {
+      resetSenderStatusChannel();
+      publishSenderStatusMeta(301, false, true, 'ce_sparkle', 0, 1000);
+      const binding = new DrawnSenderStatusBinding();
+      const kindChanges: SenderBadgeKind[] = [];
+      binding.attach(301, (k: SenderBadgeKind): void => { kindChanges.push(k); });
+
+      const badges: SenderStatusBadge[] = [];
+      const unsub = subscribeSenderStatus(301, (b: SenderStatusBadge): void => { badges.push(b); });
+
+      // 阶段 1：先到静态缩略图
+      publishCustomEmojiStatusAsset('ce_sparkle', '/cache/sparkle.webp', false, '✨');
+      expect(badges.length).assertEqual(1);
+      expect(badges[0].path).assertEqual('/cache/sparkle.webp');
+      expect(badges[0].animPath).assertEqual('');
+      expect(badges[0].animFormat).assertEqual('');
+
+      // 阶段 2：补齐 TGS 动图源，订阅方收到完整资产，布局 kind 零变更
+      publishCustomEmojiStatusAsset('ce_sparkle', '/cache/sparkle.webp', false, '✨',
+        '/cache/sparkle.tgs', 'tgs', '');
+      expect(badges.length).assertEqual(2);
+      expect(badges[1].animPath).assertEqual('/cache/sparkle.tgs');
+      expect(badges[1].animFormat).assertEqual('tgs');
+      expect(kindChanges.length).assertEqual(0);
+
+      // WebM 命中盘上帧缓存：animPath 为空但 animUid 非空即可开播
+      publishCustomEmojiStatusAsset('ce_webm', '/cache/w.webp', true, '🔥', '', 'webm', 'uid_w1');
+      publishSenderStatusMeta(302, false, true, 'ce_webm', 0, 1000);
+      const b302 = senderStatusBadgeFor(302);
+      expect(b302.animFormat).assertEqual('webm');
+      expect(b302.animUid).assertEqual('uid_w1');
+      expect(b302.repaint).assertTrue();
+
+      unsub();
+      binding.detach();
+      resetSenderStatusChannel();
+    });
+
+    it('动态表情动画策略：键校验、总闸门控与并发名额优先保活补位', 0, (): void => {
+      expect(senderStatusAnimationKey('', 'tgs', '/a.tgs', '')).assertEqual('');
+      expect(senderStatusAnimationKey('123', 'webp', '/a.webp', '')).assertEqual('');
+      expect(senderStatusAnimationKey('123', 'tgs', '', '')).assertEqual('');
+      expect(senderStatusAnimationKey('123', 'tgs', '/a.tgs', '')).assertEqual('123|tgs|/a.tgs|');
+      expect(senderStatusAnimationKey('123', 'webm', '', '')).assertEqual('');
+      expect(senderStatusAnimationKey('123', 'webm', '', 'u1')).assertEqual('123|webm||u1');
+
+      expect(canAnimateSenderStatus(false, false, false, true)).assertTrue();
+      expect(canAnimateSenderStatus(true, false, false, true)).assertFalse();
+      expect(canAnimateSenderStatus(false, true, false, true)).assertFalse();
+      expect(canAnimateSenderStatus(false, false, true, true)).assertFalse();
+      expect(canAnimateSenderStatus(false, false, false, false)).assertFalse();
+
+      // 8 轨预算：超过上限按序截断，已有活跃轨道优先保活，离屏空出名额后自动补位
+      expect(MAX_ANIMATED_STATUS_TRACKS).assertEqual(8);
+      const allKeys: string[] = ['k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7', 'k8', 'k9', 'k10'];
+      const first: Set<string> = selectActiveStatusTrackKeys(allKeys, new Set<string>(), 3);
+      expect(Array.from(first).join(',')).assertEqual('k1,k2,k3');
+
+      // k1 离开后，k2/k3 保活，k4 自动补位
+      const afterLeave: Set<string> = selectActiveStatusTrackKeys(
+        ['k4', 'k5', 'k2', 'k3'], first, 3);
+      expect(afterLeave.has('k2')).assertTrue();
+      expect(afterLeave.has('k3')).assertTrue();
+      expect(afterLeave.has('k4')).assertTrue();
+      expect(afterLeave.has('k5')).assertFalse();
     });
   });
 }

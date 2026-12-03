@@ -38,7 +38,7 @@ function stateSubscription() {
 const transpile = input => ts.transpileModule(input, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const program = transpile([
   moduleCode('util/downloadNotify', ['NOTIFICATION_ID_START', 'NOTIFICATION_ID_END', 'nextNotificationIdAfter', 'DOWNLOAD_NOTICE_PROGRESS_INTERVAL_MS']),
-  moduleCode('util/downloadCenterModel', ['progressPercent', 'DC_SOURCE_MANAGER', 'DC_STATE_COMPLETE', 'DC_STATE_PAUSED', 'DC_STATE_QUEUED', 'DC_STATE_PARTIAL', 'kindOfTdContentType', 'refineKindByName', 'copyDownloadCenterItem', 'DC_STATE_DOWNLOADING']),
+  moduleCode('util/downloadCenterModel', ['progressPercent', 'DC_SOURCE_MANAGER', 'DC_STATE_COMPLETE', 'DC_STATE_FAILED', 'DC_STATE_PAUSED', 'DC_STATE_QUEUED', 'DC_STATE_PARTIAL', 'DC_STATE_WAITING_NETWORK', 'DC_STATE_WAITING_WIFI', 'kindOfTdContentType', 'refineKindByName', 'copyDownloadCenterItem', 'DC_STATE_DOWNLOADING', 'SPEED_MIN_INTERVAL_MS', 'nextSpeed']),
   moduleCode('util/downloadCenterWant', ['DOWNLOAD_CENTER_WANT_KEY', 'stashDownloadCenterWant']),
   moduleCode('util/deferredRemoval', ['DeferredRemoval']),
   moduleCode('util/recentValues', ['RecentValues']),
@@ -169,7 +169,8 @@ function createFixture({ beforePublish = null, interceptRequest = null } = {}) {
   const messages = [doc(501, 81), doc(502, 82), doc(503, 83)];
   const store = Object.assign(new context.MessageStore(), {
     chatId: -5, client: transport, messages, managedFiles: new Set(), videoFileToMsg: new Map(), userRequestedFiles: new Set(),
-    completedFilePaths: new Map(), indexOf: id => messages.findIndex(m => m.id === id),
+    completedFilePaths: new Map(), refreshedFiles: new Set(), videoPendingRefresh: new Map(),
+    indexOf: id => messages.findIndex(m => m.id === id),
     patchVideoEntries(id, fn) { for (const m of messages) if (m.videoFileId === id) fn(m); },
     applyFile: noop, raiseFilePriority: noop, consumeLiveIncomingMediaIds: () => []
   });
@@ -738,4 +739,59 @@ for (const withTaskId of [true, false]) {
   assert.equal(stops, 2); assert.equal(hooks.size, 0);
 }
 
-console.log('PASS: manual notification lifecycle, update-only after dismissal, title/button actions, pause/resume, shared transfer lease recovery, independent files, stale actions, completion/removal and silent playback.');
+// Interrupted manual download (is_downloading_active=false while not paused) can be
+// re-triggered from chat, and Download Center recovers when toggleDownloadIsPaused fails
+// or when retrying a failed/queued manager download.
+{
+  let rejectToggle = false;
+  const f = createFixture({
+    interceptRequest: req => {
+      if (req['@type'] === 'toggleDownloadIsPaused' && rejectToggle) {
+        return Promise.reject(Object.assign(new Error('File is not being downloaded'), { code: 400 }));
+      }
+      if (req['@type'] === 'getMessage') {
+        return { content: { '@type': 'messageVideo', video: { video: { '@type': 'file', id: req.message_id === 510 ? 91 : 81 } } } };
+      }
+    }
+  });
+  f.store.requestManualDownload(501);
+  await f.tick();
+  assert.equal(f.sent.filter(r => r['@type'] === 'addFileToDownloads').length, 1);
+  // TDLib stops transfer without setting is_paused=true.
+  const interrupted = file(81, 256, false);
+  interrupted.local.is_downloading_active = false;
+  f.emit('updateFile', { file: interrupted });
+  await f.tick();
+  // Returning and tapping download again must re-issue addFileToDownloads instead of no-op.
+  f.store.requestManualDownload(501);
+  await f.tick();
+  assert.equal(f.sent.filter(r => r['@type'] === 'addFileToDownloads').length, 2,
+    're-tapping an interrupted non-paused manual download re-issues addFileToDownloads');
+
+  // Download Center resume falls back to getMessage + addFileToDownloads when toggleDownloadIsPaused throws 400.
+  const raw = {
+    file_id: 91, complete_date: 0, add_date: 10, is_paused: true,
+    message: { id: 510, chat_id: -5, content: { '@type': 'messageVideo', video: { file_name: 'clip-91.mp4' } } }
+  };
+  const item = f.center.managerItem(f.context.parseDownloadEntry(raw));
+  item.downloaded = 256; item.size = 1024;
+  f.center.managerActive.push(item);
+  rejectToggle = true;
+  await f.center.resume(app, item);
+  await f.tick();
+  assert.ok(f.sent.some(r => r['@type'] === 'getMessage' && r.message_id === 510), 'refreshes source message on 400');
+  assert.ok(f.sent.some(r => r['@type'] === 'addFileToDownloads' && r.file_id === 91), 're-adds to downloads on 400');
+  assert.equal(f.center.failedIds.has(91), false, 'recovered download is not marked failed');
+  assert.equal(f.center.managerActive.find(it => it.fileId === 91)?.state, 'downloading', 'recovered download resumes downloading');
+
+  // Retrying a failed or non-paused queued manager item restarts via addFileToDownloads instead of no-op toggle.
+  const before = f.sent.length;
+  const failedItem = { ...item, state: 'failed' };
+  await f.center.resume(app, failedItem);
+  await f.tick();
+  const after = f.sent.slice(before).map(r => r['@type']);
+  assert.ok(after.includes('getMessage') && after.includes('addFileToDownloads'),
+    'retrying a failed manager item refreshes and re-adds');
+}
+
+console.log('PASS: manual notification lifecycle, update-only after dismissal, title/button actions, pause/resume, interruption recovery, shared transfer lease recovery, independent files, stale actions, completion/removal and silent playback.');

@@ -108,3 +108,27 @@ function openResolvedWebUrl(
     openUrl(context, target, onFailed);
   });
 }
+
+// Telegram HTML5 游戏回调返回的链接直接进内置 WebView 游戏模式：
+// 跳过外链“仅复制/二次确认”与系统浏览器分流，关闭强制反色并注入 TelegramGameProxy。
+export function openGameUrl(
+  context: common.UIAbilityContext,
+  url: string,
+  title: string = '',
+  onFailedOuter: () => void = (): void => {}
+): void {
+  const onFailed = (): void => {
+    endLinkNav();
+    onFailedOuter();
+  };
+  const target = webBrowserTarget(url);
+  if (target === '') {
+    openUrl(context, url, onFailed);
+    return;
+  }
+  const params: Record<string, Object> = { 'url': target, 'gameMode': true, 'title': title };
+  pushUrl({ url: 'pages/web/InAppBrowserPage', params }).catch((e: Object): void => {
+    logE(`openGameUrl push failed for ${target}: ${JSON.stringify(e)}`);
+    openUrl(context, target, onFailed);
+  });
+}

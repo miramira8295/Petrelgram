@@ -100,4 +100,228 @@ for(const ids of [[40,0,0],[0,12,0],[0,0,12],[0,0,0]]) {
    onUnreadCount:n=>badge.push(n),onLiveEntry(){}}}); h.refresh();
 }
 assert.deepEqual(badge,[999]); assert.equal(timers.size,0);
-console.log('scoped unread: PASS (scope isolation, live/partial/full reads, stale replies, burst coalescing, bounded retry, closure, real store/header wiring)');
+
+// ── Issue #255 TDLib forum-topic unread sync & anti-loop regressions ──
+// 1. ScopedUnreadState: TDLib emits updateForumTopic synchronously BEFORE
+//    resolving getForumTopic. That self-echo must NOT discard the response
+//    or loop forever.
+{
+  const f = scope(0, 12, 0);
+  assert.equal(f.pending.length, 1);
+  // TDLib's on_get_forum_topic_impl fires updateForumTopic before promise resolution
+  f.events.get('updateForumTopic')({
+    chat_id: -100, forum_topic_id: 12, is_pinned: false,
+    last_read_inbox_message_id: 50
+  });
+  f.pending.shift().resolve({
+    info: { chat_id: -100, forum_topic_id: 12 },
+    unread_count: 4, last_message: { id: 99 }, last_read_inbox_message_id: 50
+  });
+  await flush();
+  assert.equal(f.values.at(-1), 4, 'echo updateForumTopic during in-flight getForumTopic must not drop result');
+  assert.equal(timers.size, 0, 'no self-triggered re-query loop after getForumTopic echo');
+  // Another updateForumTopic advancing read watermark past last_message immediately clears to 0 without extra RPC
+  f.events.get('updateForumTopic')({
+    chat_id: -100, forum_topic_id: 12, is_pinned: false,
+    last_read_inbox_message_id: 99
+  });
+  await flush();
+  assert.equal(f.values.at(-1), 0, 'updateForumTopic covering last_message clears badge immediately');
+  assert.equal(timers.size, 0, 'full read via updateForumTopic needs no extra getForumTopic');
+  f.state.close();
+}
+
+// 2. ViewReceiptQueue.close(): flushes a pending newer wanted id while an earlier
+//    receipt is still in-flight (quick scroll to bottom + immediate Back).
+{
+  const sent = [];
+  const q2 = new ctx.ViewReceiptQueue({
+    send: id => new Promise(resolve => sent.push({ id, resolve })),
+    confirmed: () => {},
+    failed: () => {}
+  });
+  q2.mark(200);
+  q2.mark(250);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].id, 200);
+  q2.close();
+  assert.equal(sent.length, 2, 'close() must flush newer un-dispatched read watermark');
+  assert.equal(sent[1].id, 250);
+}
+
+// 3. ForumTopicsStore: real TDLib updateForumTopic (no unread_count), instant
+//    local watermark sync (split-pane / topic bar), stale getForumTopics server
+//    race protection, partial-read single follow-up without looping, and
+//    updateNewMessage live topic refresh.
+{
+  load('util/forumReadWatermark.ets', ['knownForumTopicRead', 'noteForumTopicRead', 'subscribeForumTopicRead', 'clearForumReadWatermarks']);
+  ctx.lastMessageSendStateFrom = () => 'none';
+  ctx.refreshOutboxSendState = s => s || 'none';
+  load('util/forumTopicModel.ets', [
+    'effectiveTopicUnread', 'topicIdOfMessage', 'parseForumTopic', 'sortTopicRows',
+    'applyTopicInfoUpdate', 'applyTopicUpdate', 'reconcileTopicRowWithReadWatermark',
+    'applyLocalTopicRead', 'replaceForumTopicRow', 'applyTopicCustomEmoji'
+  ]);
+  ctx.getChatStore = () => ({ senderNameOf: () => 'Alice' });
+  ctx.formatPreview = m => (m && m.text) || '';
+  ctx.previewThumbOf = () => '';
+  ctx.str = k => k;
+  load('store/ForumTopicsStore.ets', ['ForumTopicsStore']);
+  ctx.clearForumReadWatermarks();
+
+  const reqs = [];
+  const ev = new Map();
+  const fakeClient = {
+    send: req => new Promise((resolve, reject) => reqs.push({ req, resolve, reject })),
+    onUpdate: (type, fn) => {
+      const list = ev.get(type) || [];
+      list.push(fn);
+      ev.set(type, list);
+      return () => {
+        const cur = ev.get(type) || [];
+        ev.set(type, cur.filter(x => x !== fn));
+      };
+    }
+  };
+  const emit = (type, payload) => { for (const fn of (ev.get(type) || [])) fn(payload); };
+  const makeTopic = (id, unread, lastId, readInbox, text = 'msg') => ({
+    info: { chat_id: -500, forum_topic_id: id, name: `Topic ${id}`, icon: { color: 0x6FB9F0 }, is_general: false, is_closed: false },
+    is_pinned: false,
+    unread_count: unread,
+    last_read_inbox_message_id: readInbox,
+    last_read_outbox_message_id: 0,
+    last_message: { id: lastId, date: 1700000000, text }
+  });
+
+  const tsStore = new ctx.ForumTopicsStore(fakeClient);
+  tsStore.open(-500);
+  assert.equal(reqs.length, 1);
+  assert.equal(reqs[0].req['@type'], 'getForumTopics');
+  // TDLib echoes updateForumTopic for each returned topic before resolving getForumTopics
+  emit('updateForumTopic', { chat_id: -500, forum_topic_id: 10, is_pinned: false, last_read_inbox_message_id: 50 });
+  emit('updateForumTopic', { chat_id: -500, forum_topic_id: 20, is_pinned: false, last_read_inbox_message_id: 10 });
+  reqs.shift().resolve({
+    topics: [makeTopic(10, 5, 100, 50), makeTopic(20, 8, 200, 10)]
+  });
+  await flush();
+  assert.equal(tsStore.getRows().find(r => r.threadId === 10).unreadCount, 5);
+  assert.equal(tsStore.getRows().find(r => r.threadId === 20).unreadCount, 8);
+  assert.equal(timers.size, 0, 'initial getForumTopics echo must not schedule refresh timers');
+
+  // Split-pane / live read: MessageStore confirms viewMessages up to 100 for topic 10
+  ctx.noteForumTopicRead(-500, 10, 100);
+  assert.equal(tsStore.getRows().find(r => r.threadId === 10).unreadCount, 0,
+    'reading topic 10 to its last message immediately clears unread badge in list');
+  assert.equal(timers.size, 0, 'full read needs no extra getForumTopic RPC');
+
+  // Race: user returns to list and reload() sends getForumTopics BEFORE server finishes readDiscussion
+  tsStore.reload();
+  assert.equal(reqs.length, 1);
+  reqs.shift().resolve({
+    topics: [makeTopic(10, 5, 100, 50), makeTopic(20, 8, 200, 10)]
+  });
+  await flush();
+  assert.equal(tsStore.getRows().find(r => r.threadId === 10).unreadCount, 0,
+    'stale getForumTopics response cannot resurrect cleared unread count');
+
+  // TDLib updateForumTopic with NO unread_count field (real td_api.tl shape) for partial read on topic 20
+  emit('updateForumTopic', { chat_id: -500, forum_topic_id: 20, is_pinned: false, last_read_inbox_message_id: 150 });
+  assert.equal(timers.size, 1, 'partial read schedules one debounced getForumTopic');
+  await tick();
+  assert.equal(reqs.length, 1);
+  assert.equal(reqs[0].req['@type'], 'getForumTopic');
+  assert.equal(reqs[0].req['forum_topic_id'], 20);
+  // TDLib echoes updateForumTopic while getForumTopic is in-flight
+  emit('updateForumTopic', { chat_id: -500, forum_topic_id: 20, is_pinned: false, last_read_inbox_message_id: 150 });
+  reqs.shift().resolve(makeTopic(20, 3, 200, 150));
+  await flush();
+  assert.equal(tsStore.getRows().find(r => r.threadId === 20).unreadCount, 3,
+    'partial read updates to exact remaining unread count');
+  assert.equal(timers.size, 0, 'getForumTopic self-echo must not loop');
+
+  // Real-time incoming message in topic 10 refreshes topic 10 count & preview
+  emit('updateNewMessage', {
+    message: { chat_id: -500, id: 101, topic_id: { '@type': 'messageTopicForum', forum_topic_id: 10 } }
+  });
+  assert.equal(timers.size, 1, 'updateNewMessage schedules debounced topic refresh');
+  await tick();
+  assert.equal(reqs.length, 1);
+  assert.equal(reqs[0].req['@type'], 'getForumTopic');
+  reqs.shift().resolve(makeTopic(10, 1, 101, 100, 'new msg'));
+  await flush();
+  assert.equal(tsStore.getRows().find(r => r.threadId === 10).unreadCount, 1);
+  assert.equal(tsStore.getRows().find(r => r.threadId === 10).lastMessageText, 'new msg');
+
+  // MessageStore.onForumTopic anti-loop check
+  run(`class ForumMsgProbe {
+    ${method('store/MessageStore.ets','MessageStore','resolveForumTopic')}
+    ${method('store/MessageStore.ets','MessageStore','onForumTopic')}
+    ${method('store/MessageStore.ets','MessageStore','applyForumTopic')}
+  } globalThis.ForumMsgProbe = ForumMsgProbe;`);
+  const fReqs = [];
+  const fm = new ctx.ForumMsgProbe();
+  Object.assign(fm, {
+    chatId: -500, forumTopicId: 20, forumTopicResolving: false, closed: false,
+    lastReadInboxId: 150, lastReadOutboxId: 0, chatLastMessageId: 200, unreadCount: 3,
+    pendingLastMessage: null,
+    syncTailFromChatLast() {}, notifySoon() {}, startInitialLoad() {}, flushInitial() {},
+    client: { send: req => new Promise(resolve => fReqs.push({ req, resolve })) }
+  });
+  fm.resolveForumTopic(false);
+  assert.equal(fReqs.length, 1);
+  // TDLib echoes updateForumTopic during in-flight getForumTopic
+  fm.onForumTopic({ chat_id: -500, forum_topic_id: 20, last_read_inbox_message_id: 150, last_read_outbox_message_id: 0 });
+  assert.equal(fReqs.length, 1, 'MessageStore.onForumTopic must not start recursive getForumTopic');
+  fReqs.shift().resolve(makeTopic(20, 3, 200, 150));
+  await flush();
+  // Full read via updateForumTopic clears unreadCount locally without extra RPC
+  fm.onForumTopic({ chat_id: -500, forum_topic_id: 20, last_read_inbox_message_id: 200, last_read_outbox_message_id: 0 });
+  assert.equal(fm.unreadCount, 0);
+  assert.equal(fReqs.length, 0, 'full read in MessageStore.onForumTopic needs no extra getForumTopic');
+
+  tsStore.close();
+  ctx.clearForumReadWatermarks();
+}
+
+// 4. DirectMessagesTopicStore: monotonic read watermark & phantom unread clamping
+{
+  ctx.compareOrderDesc = (a, b) => Number(b) - Number(a);
+  ctx.computeInitials = s => (s || '?').slice(0, 1);
+  load('store/DirectMessagesTopicStore.ets', ['DirectMessagesTopicStore']);
+  const dmReqs = [];
+  const dmEv = new Map();
+  const dmClient = {
+    send: req => new Promise(resolve => dmReqs.push({ req, resolve })),
+    onUpdate: (type, fn) => {
+      dmEv.set(type, fn);
+      return () => dmEv.delete(type);
+    }
+  };
+  let latestRows = [];
+  const dm = new ctx.DirectMessagesTopicStore(dmClient);
+  dm.subscribe(rows => { latestRows = rows; });
+  dm.open(-700);
+  dmEv.get('updateDirectMessagesChatTopic')({
+    topic: {
+      chat_id: -700, id: 9, order: '100',
+      sender_id: { '@type': 'messageSenderUser', user_id: 42 },
+      unread_count: 1, last_read_inbox_message_id: 500,
+      last_message: { id: 500, date: 1700000000, text: 'hi' }
+    }
+  });
+  assert.equal(latestRows.length, 1);
+  assert.equal(latestRows[0].unreadCount, 0, 'DM topic with last_read_inbox >= last_message clamps unread to 0');
+  // Stale follow-up response with lower last_read_inbox cannot regress watermark
+  dmEv.get('updateDirectMessagesChatTopic')({
+    topic: {
+      chat_id: -700, id: 9, order: '100',
+      sender_id: { '@type': 'messageSenderUser', user_id: 42 },
+      unread_count: 2, last_read_inbox_message_id: 400,
+      last_message: { id: 500, date: 1700000000, text: 'hi' }
+    }
+  });
+  assert.equal(latestRows[0].unreadCount, 0, 'DM topic monotonic watermark resists stale server response');
+  dm.close();
+}
+
+console.log('scoped unread: PASS (scope isolation, live/partial/full reads, stale replies, burst coalescing, bounded retry, closure flush, TDLib forum echo anti-loop, ForumTopicsStore watermark sync, DM topic clamping, real store/header wiring)');

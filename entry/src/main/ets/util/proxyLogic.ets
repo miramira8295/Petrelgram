@@ -2,6 +2,7 @@ import { str } from './strings';
 import {
   PROXY_HTTP, PROXY_MTPROTO, PROXY_WEB, ProxyEntry
 } from '../store/ProxyApi';
+import { stripIpv6Brackets } from './ipFamily';
 import { logE } from './log';
 
 export function parseProxyPort(rawPort: string): number {
@@ -24,7 +25,7 @@ export function proxyFormError(
 }
 
 export function sameProxyConfiguration(left: ProxyEntry, right: ProxyEntry): boolean {
-  if (left.server.trim().toLowerCase() !== right.server.trim().toLowerCase() ||
+  if (stripIpv6Brackets(left.server).toLowerCase() !== stripIpv6Brackets(right.server).toLowerCase() ||
     left.port !== right.port || left.type !== right.type) {
     return false;
   }

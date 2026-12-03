@@ -17,7 +17,7 @@ import { pinnedActiveSeg, pinnedSegIndices, pinnedShownIndex } from '../../util/
 import { plural, str } from '../../util/strings';
 import {
   CHAT_TOP_BANNER_BOTTOM_GAP, CHAT_TOP_BANNER_DIVIDER_HEIGHT, CHAT_TOP_BANNER_ROW_HEIGHT,
-  ChatChromeGeometryInput, chatTopBannerHeight
+  CHAT_TOPIC_BAR_HEIGHT, ChatChromeGeometryInput, chatTopBannerHeight
 } from '../../util/ChatChromeGeometry';
 import { LiveTopCardController } from './LiveTopCardController';
 
@@ -99,6 +99,7 @@ export struct TopBanners {
   // ChatActionBarActions，本层照旧只发回调。
   @Param actionBarKind: string = '';
   @Param actionBarCanUnarchive: boolean = false;
+  @Param topicBarVisible: boolean = false;
   @Event onActionBarAction: (id: string) => void = (_id: string): void => {};
   @Event onActionBarDismiss: () => void = (): void => {};
 
@@ -109,6 +110,8 @@ export struct TopBanners {
   @Local private grabDY: number = 0;
   private grabStartX: number = 0;
   private grabStartY: number = 0;
+  // 非响应式宽度缓存：仅用于计算整块气泡缩进顶栏箭头的目标位移与 SystemGlassSurface 零帧首绘尺寸。
+  private cardWidth: number = 0;
 
   @Styles
   rowNormalStyle() {
@@ -372,14 +375,59 @@ export struct TopBanners {
     .onClick((): void => { this.onLiveStreamTap(); });
   }
 
+  private cardTransition(): TransitionEffect {
+    const moveDuration: number = powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 300);
+    const fadeOutDuration: number = powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 230);
+    const fadeInDuration: number = powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180);
+    if (this.topCard.pinnedCount > 0) {
+      // 顶栏身份胶囊最右端箭头中心相对本气泡中心的位移：
+      // 水平距右边 = 菜单圆钮(42) + 间距(8) + 胶囊右内边距(4) + 箭头半宽(15) = 69vp；
+      // 垂直在顶栏内 = 顶栏下边距(8) + 顶栏半高(21) = 29vp（若有话题条再加 36vp）。
+      const dx: number = this.cardWidth > 0 ? (this.cardWidth * 0.5 - 69) : 110;
+      const headerCenterAbove: number = 29 + (this.topicBarVisible ? CHAT_TOPIC_BAR_HEIGHT : 0);
+      const cardHalfH: number = Math.max(CHAT_TOP_BANNER_ROW_HEIGHT, this.containerHeight()) * 0.5;
+      const dy: number = -(headerCenterAbove + cardHalfH);
+      return TransitionEffect.asymmetric(
+        TransitionEffect.scale({ x: 0.08, y: 0.08 })
+          .animation({ duration: moveDuration, curve: Curve.FastOutSlowIn })
+          .combine(TransitionEffect.translate({ x: dx, y: dy })
+            .animation({ duration: moveDuration, curve: Curve.FastOutSlowIn }))
+          .combine(TransitionEffect.OPACITY
+            .animation({ duration: fadeInDuration, curve: Curve.EaseOut })),
+        TransitionEffect.scale({ x: 0.08, y: 0.08 })
+          .animation({ duration: moveDuration, curve: Curve.FastOutSlowIn })
+          .combine(TransitionEffect.translate({ x: dx, y: dy })
+            .animation({ duration: moveDuration, curve: Curve.FastOutSlowIn }))
+          .combine(TransitionEffect.OPACITY
+            .animation({ duration: fadeOutDuration, curve: Curve.EaseIn }))
+      );
+    }
+    return TransitionEffect.OPACITY
+      .combine(TransitionEffect.translate({ y: -6 }))
+      .animation({
+        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 240),
+        curve: Curve.EaseOut
+      });
+  }
+
   build() {
     // 这张浮卡是"整块面板"级：玻璃交给 SystemGlassSurface 垫的系统材质，
-    // 外层 Stack 只负责定位（宽度 calc、高度、外边距、进出场动画）。
-    Stack() {
+    // 外层 Stack 只负责占位高度；进出场转场挂在内部固定高度的气泡容器上，
+    // 退场时整块玻璃气泡保持比例平移并缩小进顶栏箭头，不被外层高度动画裁切压扁。
+    Stack({ alignContent: Alignment.Top }) {
     // No content means no background, including during collapse. A percentage
     // surface must never survive under an empty/invalid-height wrapper.
     if (this.hasContent()) {
-    SystemGlassSurface({ effectsEnabled: systemMaterialState.chatEnabled, surface: 'control', radius: 14, fill: true, dark: this.appDark }) {
+    Stack() {
+    SystemGlassSurface({
+      effectsEnabled: systemMaterialState.chatEnabled,
+      surface: 'control',
+      radius: 14,
+      fill: true,
+      fixedWidth: this.cardWidth > 0 ? this.cardWidth : 0,
+      fixedHeight: this.containerHeight(),
+      dark: this.appDark
+    }) {
     Column() {
         if (this.actionBarKind !== '') {
           ChatActionBarView({
@@ -432,18 +480,24 @@ export struct TopBanners {
     .height('100%');
     }
     }
+    .width('100%')
+    .height(this.containerHeight())
+    .borderRadius(14)
+    .clip(true)
+    .transition(this.cardTransition());
+    }
     }
     .width('calc(100% - 24vp)')
     .height(this.containerHeight())
     .margin({ left: 12, right: 12, bottom: this.hasContent() ? CHAT_TOP_BANNER_BOTTOM_GAP : 0 })
-    .clip(true)
+    .clip(false)
+    .onAreaChange((_old: Area, area: Area): void => {
+      const w: number = Number(area.width);
+      if (w > 0 && Math.abs(w - this.cardWidth) > 0.5) {
+        this.cardWidth = w;
+      }
+    })
     // 按压跟手位移放在卡片级：垫在下面的系统玻璃才会一起动。
-    .translate({ x: this.grabSlot >= 0 ? this.grabDX : 0, y: this.grabSlot >= 0 ? this.grabDY : 0 })
-    .transition(TransitionEffect.OPACITY
-      .combine(TransitionEffect.translate({ y: -6 }))
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 240),
-        curve: Curve.EaseOut
-      }));
+    .translate({ x: this.grabSlot >= 0 ? this.grabDX : 0, y: this.grabSlot >= 0 ? this.grabDY : 0 });
   }
 }

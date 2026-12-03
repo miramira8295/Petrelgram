@@ -1,9 +1,13 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { TdObject, TdRequest } from '../main/ets/tdkit/TdTypes';
 import {
-  ForumTopicRow, applyTopicCustomEmoji, applyTopicInfoUpdate, applyTopicUpdate, parseForumTopic, sortTopicRows,
-  startsWithEmojiSymbol, topicAfterDelete, topicBarShown, topicIconColor
+  ForumTopicRow, applyLocalTopicRead, applyTopicCustomEmoji, applyTopicInfoUpdate, applyTopicUpdate,
+  effectiveTopicUnread, parseForumTopic, reconcileTopicRowWithReadWatermark, replaceForumTopicRow, sortTopicRows,
+  startsWithEmojiSymbol, topicAfterDelete, topicBarShown, topicIconColor, topicIdOfMessage
 } from '../main/ets/util/forumTopicModel';
+import {
+  clearForumReadWatermarks, knownForumTopicRead, noteForumTopicRead, subscribeForumTopicRead
+} from '../main/ets/util/forumReadWatermark';
 import { BotTopicFlags, botTopicFlagsOf } from '../main/ets/util/botTopicMode';
 import {
   PENDING_BOT_TOPIC_ID, botImplicitTopicCreateRequest, forumTopicCreateRequest,
@@ -275,6 +279,92 @@ export default function forumTopicModelTest() {
       expect(startsWithEmojiSymbol('📣 公告')).assertTrue();
       expect(startsWithEmojiSymbol('⁉️ 常见问题')).assertTrue();
       expect(startsWithEmojiSymbol('Bot Debug')).assertFalse();
+    });
+
+    it('clears_phantom_unread_and_tracks_read_watermark_from_tdlib_updates', 0, () => {
+      // parseForumTopic：已读水位覆盖最新消息时，强制归零幽灵未读
+      const topic: TdObject = topicObject(15, '公告区', 0x6FB9F0, false, 3);
+      topic['last_message'] = { '@type': 'message', 'id': 500, 'date': 1730000100 } as TdObject;
+      topic['last_read_inbox_message_id'] = 500;
+      const parsed: ForumTopicRow = parseForumTopic(topic, '话题', 'hello');
+      expect(parsed.unreadCount).assertEqual(0);
+      expect(parsed.lastReadInboxId).assertEqual(500);
+
+      // 真实未读场景：last_read_inbox_message_id < last_message.id
+      const unreadTopic: TdObject = topicObject(16, '讨论区', 0xFFD67E, false, 6);
+      unreadTopic['last_message'] = { '@type': 'message', 'id': 600, 'date': 1730000200 } as TdObject;
+      unreadTopic['last_read_inbox_message_id'] = 400;
+      const rows: ForumTopicRow[] = [parseForumTopic(unreadTopic, '话题', 'world')];
+      expect(rows[0].unreadCount).assertEqual(6);
+
+      // TDLib updateForumTopic 无 unread_count 字段：推进 last_read_inbox_message_id 至 600 即刻清零
+      const readUpdate: TdObject = {
+        '@type': 'updateForumTopic',
+        'chat_id': 77,
+        'forum_topic_id': 16,
+        'is_pinned': false,
+        'last_read_inbox_message_id': 600
+      };
+      const afterRead: ForumTopicRow[] = applyTopicUpdate(rows, 77, readUpdate);
+      expect(afterRead[0].unreadCount).assertEqual(0);
+      expect(afterRead[0].lastReadInboxId).assertEqual(600);
+
+      // 回声 updateForumTopic 未带来变化时返回原数组引用，不触发无谓重绘
+      expect(applyTopicUpdate(afterRead, 77, readUpdate) === afterRead).assertTrue();
+
+      // 滞后的服务端水位不能倒退已读水位或复活未读数
+      const staleRow: ForumTopicRow = parseForumTopic(unreadTopic, '话题', 'world');
+      const reconciled: ForumTopicRow = reconcileTopicRowWithReadWatermark(staleRow, 600);
+      expect(reconciled.unreadCount).assertEqual(0);
+      expect(reconciled.lastReadInboxId).assertEqual(600);
+
+      const localCleared: ForumTopicRow[] = applyLocalTopicRead([staleRow], 16, 600);
+      expect(localCleared[0].unreadCount).assertEqual(0);
+
+      // replaceForumTopicRow 替换对应行并保留已解析的自定义 emoji 图标
+      const custom: ForumTopicRow = {
+        threadId: 16, name: '讨论区', iconColor: '#FFD67E',
+        iconCustomEmojiId: '999', iconCustomEmojiPath: '/cache/e.webp', iconEmoji: '🔥',
+        isGeneral: false, isClosed: false, isPinned: false,
+        unreadCount: 6, lastMessageText: 'old', lastMessageId: 600, lastReadInboxId: 400
+      };
+      const refreshed: ForumTopicRow = {
+        threadId: 16, name: '讨论区', iconColor: '#FFD67E',
+        iconCustomEmojiId: '999', iconCustomEmojiPath: '', iconEmoji: '',
+        isGeneral: false, isClosed: false, isPinned: false,
+        unreadCount: 0, lastMessageText: 'new', lastMessageId: 600, lastReadInboxId: 600
+      };
+      const replaced: ForumTopicRow[] = replaceForumTopicRow([custom], refreshed);
+      expect(replaced[0].unreadCount).assertEqual(0);
+      expect(replaced[0].iconCustomEmojiPath).assertEqual('/cache/e.webp');
+      expect(replaced[0].iconEmoji).assertEqual('🔥');
+
+      expect(effectiveTopicUnread(5, 500, 500)).assertEqual(0);
+      expect(effectiveTopicUnread(5, 499, 500)).assertEqual(5);
+      const forumMsg: TdObject = {
+        '@type': 'message',
+        'topic_id': { '@type': 'messageTopicForum', 'forum_topic_id': 42 } as TdObject
+      };
+      expect(topicIdOfMessage(forumMsg)).assertEqual(42);
+      expect(topicIdOfMessage({ '@type': 'message' } as TdObject)).assertEqual(0);
+    });
+
+    it('tracks_forum_read_watermarks_monotonically_and_clears_on_reset', 0, () => {
+      clearForumReadWatermarks();
+      const events: string[] = [];
+      const off = subscribeForumTopicRead((cid: number, tid: number, id: number): void => {
+        events.push(`${cid}:${tid}:${id}`);
+      });
+      expect(noteForumTopicRead(-100, 12, 500)).assertTrue();
+      expect(knownForumTopicRead(-100, 12)).assertEqual(500);
+      expect(noteForumTopicRead(-100, 12, 400)).assertFalse();
+      expect(noteForumTopicRead(-100, 12, 500)).assertFalse();
+      expect(noteForumTopicRead(-100, 12, 600)).assertTrue();
+      expect(knownForumTopicRead(-100, 12)).assertEqual(600);
+      expect(events.join(',')).assertEqual('-100:12:500,-100:12:600');
+      off();
+      clearForumReadWatermarks();
+      expect(knownForumTopicRead(-100, 12)).assertEqual(0);
     });
   });
 }

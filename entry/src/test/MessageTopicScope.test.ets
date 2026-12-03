@@ -30,5 +30,19 @@ export default function messageTopicScopeTest(): void {
       expect(routeTopicId(params)).assertEqual(42);
       expect(conversationScopeId(1, 3, 42)).assertEqual(42);
     });
+
+    it('matches_comment_thread_from_topic_id_and_legacy_field', 0, (): void => {
+      const modern: TdObject = { '@type': 'message' };
+      const topic: TdObject = { '@type': 'messageTopicThread' };
+      topic['message_thread_id'] = 55;
+      modern['topic_id'] = topic;
+      expect(messageOutsideTopicScope(modern, 55, 0, 0)).assertFalse();
+      expect(messageOutsideTopicScope(modern, 56, 0, 0)).assertTrue();
+
+      const legacy: TdObject = { '@type': 'message' };
+      legacy['message_thread_id'] = 55;
+      expect(messageOutsideTopicScope(legacy, 55, 0, 0)).assertFalse();
+      expect(messageOutsideTopicScope(legacy, 56, 0, 0)).assertTrue();
+    });
   });
 }

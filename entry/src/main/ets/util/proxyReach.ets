@@ -32,7 +32,11 @@ class SystemReachNetwork implements ProxyReachNetwork {
 
   async localFamilies(): Promise<number[]> {
     const props = await connection.getConnectionProperties(this.handle);
-    return props.linkAddresses.map((link: connection.LinkAddress): number => link.address.family ?? 0);
+    return props.linkAddresses.map((link: connection.LinkAddress): number => {
+      const f: number = link.address.family ?? 0;
+      if (f === NET_FAMILY_IPV4 || f === NET_FAMILY_IPV6) { return f; }
+      return link.address.address !== '' ? netFamilyOf(link.address.address) : 0;
+    });
   }
 }
 
@@ -73,7 +77,7 @@ function closeSocket(tcp: ProxyReachSocket): void {
   try { tcp.close().catch((): void => {}); } catch (_caught) {}
 }
 
-function orderedTargets(
+export function orderedTargets(
   addresses: connection.NetAddress[], port: number, preferIpv6: boolean
 ): socket.NetAddress[] {
   const preferred: socket.NetAddress[] = [];

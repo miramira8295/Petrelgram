@@ -68,17 +68,18 @@ class ProxySwitchBridge implements TdBridge {
 }
 
 class ProxySwitchNetwork {
-  listeners: Set<(network: string) => void> = new Set<(network: string) => void>();
+  listeners: Set<(network: string, vpnActive?: boolean) => void> =
+    new Set<(network: string, vpnActive?: boolean) => void>();
 
-  subscribe(listener: (network: string) => void): () => void {
+  subscribe(listener: (network: string, vpnActive?: boolean) => void): () => void {
     this.listeners.add(listener);
     return (): void => { this.listeners.delete(listener); };
   }
 
-  change(network: string): void {
+  change(network: string, vpnActive?: boolean): void {
     // NetworkStateService publishes AppStorage before notifying listeners.
     AppStorage.setOrCreate(KEY_CURRENT_NETWORK_TYPE, network);
-    this.listeners.forEach((listener: (network: string) => void): void => listener(network));
+    this.listeners.forEach((listener: (network: string, vpn?: boolean) => void): void => listener(network, vpnActive));
   }
 }
 
@@ -94,11 +95,21 @@ class ProxySwitchHealth implements ProxyHealthSource {
   stopped: number = 0;
   // 被判为"tcping 不通"的代理 id。空集合 = 巡检还没测出任何问题。
   failing: Set<number> = new Set<number>();
+  // 可选自定义排序，用于模拟 tcping EWMA 跨轮重排。
+  order: number[] | null = null;
   start(): void { this.started++; }
   stop(): void { this.stopped++; }
   // 直链恒可用：它没有 tcping 目标，判死它等于把自己锁死在代理上。
   usable(id: number): boolean { return id === 0 || !this.failing.has(id); }
-  sortedForSwitch(entries: ProxySwitchCandidate[]): ProxySwitchCandidate[] { return entries; }
+  sortedForSwitch(entries: ProxySwitchCandidate[]): ProxySwitchCandidate[] {
+    if (this.order === null) { return entries; }
+    const rank = this.order;
+    return entries.slice().sort((a: ProxySwitchCandidate, b: ProxySwitchCandidate): number => {
+      const ia = rank.indexOf(a.id);
+      const ib = rank.indexOf(b.id);
+      return (ia < 0 ? rank.length : ia) - (ib < 0 ? rank.length : ib);
+    });
+  }
 }
 
 class ProxySwitchFixture {
@@ -108,15 +119,17 @@ class ProxySwitchFixture {
   client: TdClient = new TdClient(this.bridge);
   network: ProxySwitchNetwork = new ProxySwitchNetwork();
   health: ProxySwitchHealth = new ProxySwitchHealth();
+  selectedRoutes: number[] = [];
   service: ProxyAutoSwitchService;
 
   constructor(realProbe: boolean = false) {
     this.service = new ProxyAutoSwitchService(this.clock,
-      (listener: (network: string) => void): () => void => this.network.subscribe(listener),
+      (listener: (network: string, vpnActive?: boolean) => void): () => void => this.network.subscribe(listener),
       realProbe ? undefined : async (_id: number): Promise<boolean> => true,
       // 显式注入总闸，不依赖生产常量的当前取值——它翻了也不该让这套用例改语义。
       (): boolean => true,
-      this.health);
+      this.health,
+      (_target: TdClient, proxyId: number): void => { this.selectedRoutes.push(proxyId); });
     this.client.start();
     this.service.attach(this.client);
     this.publishList();
@@ -1212,6 +1225,90 @@ export default function proxyAutoSwitchTest() {
         fixture.service.detach();
         nextClient.dispose();
       }
+    });
+
+    it('rtt_reordering_between_rounds_does_not_ping_pong_or_starve_direct', 0, async (): Promise<void> => {
+      // issue #240：两条代理 tcping 都绿但连不上 Telegram，且巡检更新 RTT 后顺序
+      // 在 [1, 2] 与 [2, 1] 之间翻转时，不能在 1↔2 间来回乒乓把直连(0)饿死。
+      fixture.close();
+      fixture = new ProxySwitchFixture(true);
+      fixture.ids = [1, 2];
+      fixture.publishList();
+      fixture.health.order = [1, 2];
+      fixture.state('connectionStateConnectingToProxy');
+
+      await fixture.nextEnable(1);
+      expect(fixture.bridge.pending[0]['@type']).assertEqual('enableProxy');
+      expect(fixture.bridge.pending[0]['proxy_id']).assertEqual(2);
+      fixture.bridge.reply('enableProxy', { '@type': 'ok' } as TdObject);
+      await settleProxySwitch();
+      expect(fixture.selectedRoutes.join(',')).assertEqual('2');
+
+      // 第二轮前 RTT 排序翻成 [2, 1]：1 已在本轮超时过，必须切到未试过的直连(0)。
+      fixture.health.order = [2, 1];
+      await fixture.nextEnable(2);
+      expect(fixture.bridge.pending[0]['@type']).assertEqual('disableProxy');
+      fixture.bridge.reply('disableProxy', { '@type': 'ok' } as TdObject);
+      await settleProxySwitch();
+      expect(fixture.selectedRoutes.join(',')).assertEqual('2,0');
+    });
+
+    it('network_change_and_vpn_toggle_rearm_after_exhausted_failover_cycle', 0, async (): Promise<void> => {
+      fixture.ids = [1];
+      fixture.publishList();
+      fixture.network.change('wifi', false);
+      fixture.state('connectionStateConnectingToProxy');
+
+      // 耗尽一整轮（1 -> 0 -> 1，switchAttempts = 2）。
+      await fixture.nextEnable(1);
+      fixture.bridge.reply('disableProxy', { '@type': 'ok' } as TdObject);
+      await settleProxySwitch();
+      await fixture.nextEnable(0);
+      fixture.bridge.reply('enableProxy', { '@type': 'ok' } as TdObject);
+      await settleProxySwitch();
+      expect(fixture.clock.callbacks.size).assertEqual(0);
+
+      // 不经过 none 直接从 wifi 切到 mobile：必须重置计数并重新挂起切换直连。
+      fixture.network.change('mobile', false);
+      expect(fixture.clock.callbacks.size).assertEqual(1);
+
+      // 再耗尽一轮后，仍在 mobile 下开启系统 VPN：同样必须重置计数并重新挂起。
+      await fixture.nextEnable(1);
+      fixture.bridge.reply('disableProxy', { '@type': 'ok' } as TdObject);
+      await settleProxySwitch();
+      await fixture.nextEnable(0);
+      fixture.bridge.reply('enableProxy', { '@type': 'ok' } as TdObject);
+      await settleProxySwitch();
+      expect(fixture.clock.callbacks.size).assertEqual(0);
+
+      fixture.network.change('mobile', true);
+      expect(fixture.clock.callbacks.size).assertEqual(1);
+    });
+
+    it('no_usable_candidates_stops_infinite_list_polling_until_recovery', 0, async (): Promise<void> => {
+      fixture.close();
+      fixture = new ProxySwitchFixture(true);
+      fixture.ids = [1];
+      fixture.publishList();
+      fixture.health.failing = new Set<number>([1]);
+      fixture.state('connectionStateConnectingToProxy');
+
+      // 切到直连(0)。
+      await fixture.nextEnable(1);
+      expect(fixture.bridge.pending[0]['@type']).assertEqual('disableProxy');
+      fixture.bridge.reply('disableProxy', { '@type': 'ok' } as TdObject);
+      await settleProxySwitch();
+      expect(fixture.clock.callbacks.size).assertEqual(1);
+
+      // 直连仍卡在 Connecting，唯一代理 1 tcping 失败 → 本轮不再每 10 秒空刷 getProxies。
+      fixture.clock.fire();
+      await fixture.replySelection(0);
+      await settleProxySwitch();
+      expect(fixture.clock.callbacks.size).assertEqual(0);
+
+      // 换网后重新恢复自动切换能力。
+      fixture.network.change('mobile', false);
+      expect(fixture.clock.callbacks.size).assertEqual(1);
     });
   });
 

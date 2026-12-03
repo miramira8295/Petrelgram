@@ -1,4 +1,9 @@
-import { PinnedVisibility, pinnedVisibilityDefaults } from '../main/ets/util/pinnedVisibilityState';
+import {
+  KEY_HIDE_PINNED_DEFAULT, PinnedVisibility, pinnedVisibilityDefaults
+} from '../main/ets/util/pinnedVisibilityState';
+import {
+  PINNED_SCROLL_COLLAPSE_VP, PINNED_SCROLL_EXPAND_VP, PINNED_SCROLL_TOGGLE_COOLDOWN_MS
+} from '../main/ets/util/pinnedScrollCollapse';
 import { describe, expect, it } from '@ohos/hypium';
 import {
   LiveTopCardController, LiveTopCardHost
@@ -9,7 +14,7 @@ import { UserStore } from '../main/ets/store/UserStore';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdBridge, TdObject } from '../main/ets/tdkit/TdTypes';
 import {
-  KEY_POWER_ACTIVE, KEY_POWER_PARTICLES, KEY_POWER_SMOOTH_TRANSITIONS
+  KEY_POWER_ACTIVE, KEY_POWER_PARTICLES, KEY_POWER_SMOOTH_TRANSITIONS, setBoolean
 } from '../main/ets/store/AppSettings';
 import { AlbumGroup } from '../main/ets/util/collapseAlbums';
 import { PinnedEntry } from '../main/ets/util/pinnedEntry';
@@ -727,6 +732,98 @@ export default function liveTopCardControllerTest() {
       expect(controller.musicStatus).assertEqual('idle');
       expect(controller.musicPositionMs).assertEqual(0);
       expect(controller.musicDurationMs).assertEqual(0);
+    });
+
+    it('滑动自动收起后可反向滑或点顶栏按钮再展开，手动关闭后滑动不再出现', 0, (): void => {
+      const savedHidden: boolean = pinnedVisibilityDefaults.hidden;
+      try {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, false);
+        const controller: LiveTopCardController = controllerOn(new FakeHost());
+        controller.pinnedVisibility = new PinnedVisibility();
+        controller.applyPinned([pin(1, '置顶公告')], 'ready');
+        expect(controller.pinnedVisible()).assertTrue();
+        expect(controller.isPinnedHiddenOrCollapsed()).assertFalse();
+
+        // 1. 向下滑超过阈值自动收起，但不写入全局手动关闭。
+        let now: number = 10000;
+        expect(controller.consumePinnedScrollDelta(20, now)).assertNull();
+        expect(controller.consumePinnedScrollDelta(PINNED_SCROLL_COLLAPSE_VP, now)).assertTrue();
+        controller.applyPinnedScrollCollapsed(true);
+        expect(controller.pinnedVisible()).assertFalse();
+        expect(controller.isPinnedScrollCollapsed()).assertTrue();
+        expect(controller.isPinnedHiddenOrCollapsed()).assertTrue();
+        expect(pinnedVisibilityDefaults.hidden).assertFalse();
+
+        // 动画冷却期内忽略残差；冷却后反向滑重新展开。
+        expect(controller.consumePinnedScrollDelta(-100, now + 50)).assertNull();
+        now += PINNED_SCROLL_TOGGLE_COOLDOWN_MS + 10;
+        expect(controller.consumePinnedScrollDelta(-PINNED_SCROLL_EXPAND_VP, now)).assertFalse();
+        controller.applyPinnedScrollCollapsed(false);
+        expect(controller.pinnedVisible()).assertTrue();
+
+        // 2. 再次滑动收起后，点击顶栏按钮直接重新展示（而不是误写入手动隐藏）。
+        now += PINNED_SCROLL_TOGGLE_COOLDOWN_MS + 10;
+        expect(controller.consumePinnedScrollDelta(PINNED_SCROLL_COLLAPSE_VP, now)).assertTrue();
+        controller.applyPinnedScrollCollapsed(true);
+        expect(controller.pinnedVisible()).assertFalse();
+        controller.togglePinnedVisibility();
+        expect(controller.pinnedVisible()).assertTrue();
+        expect(controller.isPinnedScrollCollapsed()).assertFalse();
+        expect(pinnedVisibilityDefaults.hidden).assertFalse();
+
+        // 3. 展示态点击顶栏按钮手动关闭：全局 hidden=true，此后无论怎么滑动都不再出现。
+        controller.togglePinnedVisibility();
+        expect(pinnedVisibilityDefaults.hidden).assertTrue();
+        expect(controller.pinnedVisible()).assertFalse();
+        expect(controller.isPinnedScrollCollapsed()).assertFalse();
+        now += PINNED_SCROLL_TOGGLE_COOLDOWN_MS + 1000;
+        expect(controller.consumePinnedScrollDelta(200, now)).assertNull();
+        expect(controller.consumePinnedScrollDelta(-200, now + 500)).assertNull();
+        expect(controller.pinnedVisible()).assertFalse();
+
+        // 4. 手动再次打开后恢复展示，且重新允许滑动自动收起。
+        controller.togglePinnedVisibility();
+        expect(pinnedVisibilityDefaults.hidden).assertFalse();
+        expect(controller.pinnedVisible()).assertTrue();
+        const afterReopen: number = Date.now() + PINNED_SCROLL_TOGGLE_COOLDOWN_MS + 10;
+        expect(controller.consumePinnedScrollDelta(PINNED_SCROLL_COLLAPSE_VP, afterReopen)).assertTrue();
+        controller.applyPinnedScrollCollapsed(true);
+        expect(controller.pinnedVisible()).assertFalse();
+
+        // 5. 设置页改写全局开关会通过 manualEpoch 作废旧的滑动收起态。
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, true);
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, false);
+        expect(controller.isPinnedScrollCollapsed()).assertFalse();
+        expect(controller.pinnedVisible()).assertTrue();
+      } finally {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, savedHidden);
+      }
+    });
+
+    it('置顶跳转期间或切换会话时不误收起并重置临时收起态', 0, (): void => {
+      const savedHidden: boolean = pinnedVisibilityDefaults.hidden;
+      try {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, false);
+        const controller: LiveTopCardController = controllerOn(new FakeHost());
+        controller.pinnedVisibility = new PinnedVisibility();
+        controller.applyPinned([pin(1, '置顶公告')], 'ready');
+
+        controller.pinnedJumpBusy = true;
+        expect(controller.consumePinnedScrollDelta(PINNED_SCROLL_COLLAPSE_VP * 2, 20000)).assertNull();
+        controller.pinnedJumpBusy = false;
+
+        expect(controller.consumePinnedScrollDelta(PINNED_SCROLL_COLLAPSE_VP, 20000)).assertTrue();
+        controller.applyPinnedScrollCollapsed(true);
+        expect(controller.pinnedVisible()).assertFalse();
+
+        // 换会话重置后再次进来默认展示。
+        controller.resetTopCardState();
+        controller.applyPinned([pin(2, '新会话置顶')], 'ready');
+        expect(controller.pinnedVisible()).assertTrue();
+        expect(controller.isPinnedScrollCollapsed()).assertFalse();
+      } finally {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, savedHidden);
+      }
     });
   });
 }

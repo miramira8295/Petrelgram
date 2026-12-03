@@ -24,6 +24,7 @@ class ManualTask {
   total: number = 0;
   downloaded: number = 0;
   paused: boolean = false;
+  active: boolean = true;
   completed: boolean = false;
   confirmed: boolean = false;
   attempt: number = 0;
@@ -79,6 +80,7 @@ class ManualDownloadNotifications {
     task.membership++;
     task.attempt = attempt;
     task.attemptRevision = ++task.revision;
+    task.active = true;
     if (fileName.trim() !== '') { task.name = fileName.trim(); }
     task.total = Math.max(task.total, byteCount(totalBytes));
     task.downloaded = Math.max(task.downloaded, byteCount(downloadedBytes));
@@ -118,6 +120,11 @@ class ManualDownloadNotifications {
   paused(client: TdClient, fileId: number): boolean | undefined {
     const task = this.tasks.get(fileId);
     return this.client === client && task !== undefined && !task.completed ? task.paused : undefined;
+  }
+
+  isActive(client: TdClient, fileId: number): boolean {
+    const task = this.tasks.get(fileId);
+    return this.client === client && task !== undefined && !task.completed && !task.paused && task.active;
   }
 
   onState(client: TdClient, listener: StateListener): () => void {
@@ -203,6 +210,10 @@ class ManualDownloadNotifications {
     if (task === undefined || task.removalPending || local === undefined) { return; }
     const done: boolean = local['is_downloading_completed'] === true;
     if (task.completed && !done) { return; }
+    const rawActive = local['is_downloading_active'];
+    if (typeof rawActive === 'boolean') {
+      task.active = !done && (rawActive as boolean);
+    }
     const bytes = Math.max(byteCount(local['downloaded_size']), byteCount(local['downloaded_prefix_size']));
     const downloaded = Math.max(task.downloaded, bytes);
     // Done files with an unknown advertised size still carry their actual byte count.
@@ -231,6 +242,7 @@ class ManualDownloadNotifications {
     task.revision++;
     if (task.paused === paused) { return; }
     task.paused = paused;
+    task.active = !paused;
     this.updateLease(task);
     this.show(task);
     this.emit(task.fileId, paused);
@@ -263,11 +275,11 @@ class ManualDownloadNotifications {
     await this.control(this.client, fileId, paused);
   }
 
-  async control(client: TdClient, fileId: number, paused: boolean): Promise<void> {
+  async control(client: TdClient, fileId: number, paused: boolean, force: boolean = false): Promise<void> {
     const task = this.tasks.get(fileId);
     if (this.client !== client || task === undefined || task.completed) { return; }
-    if (task.controlling !== null && task.controlTarget === paused) { await task.controlling; return; }
-    if (task.controlling === null && task.paused === paused) { return; }
+    if (!force && task.controlling !== null && task.controlTarget === paused) { await task.controlling; return; }
+    if (!force && task.controlling === null && task.paused === paused) { return; }
     // The manager can publish the new state before replying to the request. A tap on the new
     // button must send the opposite command immediately, without waiting for the older reply.
     const revision: number = ++task.revision;

@@ -3,19 +3,20 @@ import { router, promptAction } from '@kit.ArkUI';
 import { webview } from '@kit.ArkWeb';
 import { common } from '@kit.AbilityKit';
 import { getTdClient } from '../../tdkit/Globals';
-import { TdRequest } from '../../tdkit/TdTypes';
+import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
 import { closeMiniApp } from '../../store/BotApi';
 import { refreshWebBridge } from '../../store/ProxyApi';
 import { MiniAppLaunch, MiniAppSession, miniAppOrigin, miniAppTheme } from '../../util/miniAppModel';
 import {
   MiniAppBridge, MiniAppEvent, MiniAppButton, miniAppButton, miniAppBootstrap,
-  miniAppBridgePermission, miniAppReceiveScript, miniAppString, miniAppColor,
-  miniAppUrlWithFullscreenSupport
+  miniAppBridgePermission, miniAppCustomMethodResultScript, miniAppReceiveScript,
+  miniAppString, miniAppColor, miniAppUrlWithFullscreenSupport
 } from '../../util/miniAppBridge';
 import { openTelegramLink } from '../../util/openTelegramLink';
 import { normalizeTelegramLink } from '../../util/linkNav';
 import { openWebUrl } from '../../util/webBrowserNav';
 import { str } from '../../util/strings';
+import { logE, logW } from '../../util/log';
 import { relativeLuminance } from '../../util/colorMath';
 import { MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_SURFACE,
@@ -59,8 +60,11 @@ struct MiniAppPage {
   private session: MiniAppSession = new MiniAppSession(
     (request: TdRequest) => getTdClient().send(request, 20000), closeMiniApp);
   private launch: MiniAppLaunch | null = null;
+  private requireSameOrigin: boolean = false;
+  private currentOrigin: string = '';
   private disposed: boolean = false;
   private closing: boolean = false;
+  private sendingData: boolean = false;
   private needsCloseConfirmation: boolean = false;
   private dialogOpen: boolean = false;
   private loadTimer: number = -1;
@@ -133,10 +137,14 @@ struct MiniAppPage {
     try {
       const result = await this.session.open(this.launch, this.appDark);
       if (result === null || this.disposed) { return; }
+      this.requireSameOrigin = result.requireSameOrigin;
       this.origin = miniAppOrigin(result.url);
+      this.currentOrigin = this.origin;
       this.appUrl = miniAppUrlWithFullscreenSupport(result.url);
       this.armLoadTimer();
-    } catch (_) {
+    } catch (caught) {
+      const msg: string = (caught as Error)?.message ?? `${caught}`;
+      logE(`[miniapp] start failed kind=${this.launch.kind} bot=${this.launch.botUserId}: ${msg}`);
       if (!this.disposed) { this.failed = true; this.loading = false; }
     }
   }
@@ -277,26 +285,159 @@ struct MiniAppPage {
 
   private openLink(url: string, telegram: boolean): void {
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    const trimmed = url.trim();
+    if (trimmed === '') { return; }
     if (telegram) {
-      if (url.startsWith('/') && !url.startsWith('//')) {
-        openTelegramLink(context, `https://t.me${url}`, false);
+      if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+        openTelegramLink(context, `https://t.me${trimmed}`, false);
+      } else if (trimmed.startsWith('tg://') || normalizeTelegramLink(trimmed) !== '') {
+        openTelegramLink(context, trimmed, false);
       }
-    } else if (/^https?:\/\//i.test(url)) {
-      if (normalizeTelegramLink(url) !== '') { openTelegramLink(context, url, false); }
-      else { openWebUrl(context, url); }
+    } else if (/^https?:\/\//i.test(trimmed)) {
+      if (normalizeTelegramLink(trimmed) !== '') { openTelegramLink(context, trimmed, false); }
+      else { openWebUrl(context, trimmed); }
     }
   }
 
   private intercept(url: string): boolean {
-    if (miniAppOrigin(url) === this.origin && this.origin !== '') { return false; }
-    // Keep the bridge on the launch origin. Never hand an authorization URL
-    // to another application, nor forward arbitrary custom schemes.
     if (url.startsWith('tg://') || normalizeTelegramLink(url) !== '') {
       openTelegramLink(this.getUIContext().getHostContext() as common.UIAbilityContext, url, false);
-    } else if (/^https?:\/\//i.test(url)) {
+      return true;
+    }
+    // 允许 HTTPS 站内/跨域名跳转（抽奖、游戏类小程序常经网关 302 到 CDN 或校验页再回跳）；
+    // 桥接是否允许跨源由 TDLib 下发的 require_same_origin 决定。
+    if (miniAppOrigin(url) !== '') { return false; }
+    if (/^http:\/\//i.test(url)) {
       openWebUrl(this.getUIContext().getHostContext() as common.UIAbilityContext, url, (): void => {}, true);
     }
     return true;
+  }
+
+  private proxyConfig(): JavaScriptProxy {
+    if (this.requireSameOrigin) {
+      return {
+        object: this.bridge, name: 'PetrelMiniApp', methodList: ['postEvent'],
+        controller: this.controller, permission: miniAppBridgePermission(this.appUrl)
+      };
+    }
+    return {
+      object: this.bridge, name: 'PetrelMiniApp', methodList: ['postEvent'],
+      controller: this.controller
+    };
+  }
+
+  private invokeCustomMethod(data: Record<string, Object>): void {
+    const reqId = miniAppString(data, 'req_id');
+    const method = miniAppString(data, 'method').trim();
+    const botUserId = this.launch?.botUserId ?? 0;
+    if (botUserId <= 0 || method === '') {
+      this.emit('custom_method_invoked', { 'req_id': reqId, 'error': 'UNSUPPORTED_METHOD' });
+      return;
+    }
+    const rawParams: Object | undefined = data['params'];
+    let parameters: string = '{}';
+    if (typeof rawParams === 'string') {
+      parameters = rawParams === '' ? '{}' : rawParams;
+    } else if (rawParams !== undefined && rawParams !== null) {
+      try { parameters = JSON.stringify(rawParams); } catch (_) { parameters = '{}'; }
+    }
+    const req: TdRequest = { '@type': 'sendWebAppCustomRequest' };
+    req['bot_user_id'] = botUserId;
+    req['method'] = method;
+    req['parameters'] = parameters;
+    getTdClient().send(req, 20000).then((res: TdObject): void => {
+      if (this.disposed || this.appUrl === '') { return; }
+      const rawResult = (res['result'] as string | undefined) ?? '';
+      try {
+        this.controller.runJavaScript(miniAppCustomMethodResultScript(reqId, rawResult)).catch((): void => {});
+      } catch (_) {}
+    }).catch((error: TdError): void => {
+      if (this.disposed || this.appUrl === '') { return; }
+      logW(`[miniapp] custom method ${method} failed: ${error.code} ${error.message}`);
+      this.emit('custom_method_invoked', {
+        'req_id': reqId,
+        'error': error.message !== '' ? error.message : 'UNKNOWN_ERROR'
+      });
+    });
+  }
+
+  private async requestWriteAccess(): Promise<void> {
+    const botUserId = this.launch?.botUserId ?? 0;
+    if (botUserId <= 0 || this.dialogOpen) {
+      this.emit('write_access_requested', { 'status': 'cancelled' });
+      return;
+    }
+    const checkReq: TdRequest = { '@type': 'canBotSendMessages' };
+    checkReq['bot_user_id'] = botUserId;
+    try {
+      await getTdClient().send(checkReq, 15000);
+      if (!this.disposed) { this.emit('write_access_requested', { 'status': 'allowed' }); }
+      return;
+    } catch (caught) {
+      const err = caught as TdError;
+      if (err.code !== 404) {
+        logW(`[miniapp] canBotSendMessages failed bot=${botUserId}: ${err.code} ${err.message}`);
+        if (!this.disposed) { this.emit('write_access_requested', { 'status': 'cancelled' }); }
+        return;
+      }
+    }
+    if (this.disposed || this.dialogOpen) {
+      this.emit('write_access_requested', { 'status': 'cancelled' });
+      return;
+    }
+    this.dialogOpen = true;
+    try {
+      const result = await this.getUIContext().getPromptAction().showDialog({
+        title: str('miniapp_write_access_title'),
+        message: str('miniapp_write_access_message'),
+        buttons: [
+          { text: str('cancel'), color: '#707579' },
+          { text: str('color_picker_confirm'), color: '#3390ec' }
+        ]
+      });
+      if (this.disposed) { this.dialogOpen = false; return; }
+      if (result.index !== 1) {
+        this.emit('write_access_requested', { 'status': 'cancelled' });
+        this.dialogOpen = false;
+        return;
+      }
+      const allowReq: TdRequest = { '@type': 'allowBotToSendMessages' };
+      allowReq['bot_user_id'] = botUserId;
+      await getTdClient().send(allowReq, 15000);
+      if (!this.disposed) { this.emit('write_access_requested', { 'status': 'allowed' }); }
+    } catch (caught) {
+      const err = caught as TdError;
+      logW(`[miniapp] allowBotToSendMessages failed bot=${botUserId}: ${err.code} ${err.message}`);
+      if (!this.disposed) { this.emit('write_access_requested', { 'status': 'cancelled' }); }
+    }
+    this.dialogOpen = false;
+  }
+
+  private sendKeyboardWebAppData(data: Record<string, Object>): void {
+    const launch = this.launch;
+    const buttonText = launch?.buttonText ?? '';
+    if (launch === null || launch.kind !== 'keyboard' || launch.botUserId <= 0 || buttonText === '') {
+      this.unsupported();
+      return;
+    }
+    if (this.sendingData || this.closing) { return; }
+    this.sendingData = true;
+    const req: TdRequest = { '@type': 'sendWebAppData' };
+    req['bot_user_id'] = launch.botUserId;
+    req['button_text'] = buttonText;
+    req['data'] = miniAppString(data, 'data');
+    getTdClient().send(req, 15000).then((): void => {
+      this.sendingData = false;
+      if (!this.disposed) {
+        this.closing = true;
+        this.session.close();
+        this.getUIContext().getRouter().back();
+      }
+    }).catch((error: TdError): void => {
+      this.sendingData = false;
+      logE(`[miniapp] sendWebAppData failed bot=${launch.botUserId}: ${error.code} ${error.message}`);
+      showToast($r('app.string.action_failed_retry'));
+    });
   }
 
   private async popup(data: Record<string, Object>): Promise<void> {
@@ -333,6 +474,8 @@ struct MiniAppPage {
 
   private onEvent(event: MiniAppEvent): void {
     if (this.disposed) { return; }
+    if (this.currentOrigin === '') { return; }
+    if (this.requireSameOrigin && this.origin !== '' && this.currentOrigin !== this.origin) { return; }
     const data = event.data;
     switch (event.name) {
       case 'web_app_ready': this.loaded(); this.viewportChanged(); break;
@@ -359,15 +502,14 @@ struct MiniAppPage {
       case 'web_app_open_invoice':
         this.emit('invoice_closed', { 'slug': miniAppString(data, 'slug'), 'status': 'cancelled' });
         this.unsupported(); break;
-      case 'web_app_request_write_access': this.emit('write_access_requested', { 'status': 'cancelled' }); break;
+      case 'web_app_request_write_access': this.requestWriteAccess(); break;
       case 'web_app_request_phone': this.emit('phone_requested', { 'status': 'cancelled' }); break;
       case 'web_app_read_text_from_clipboard':
         this.emit('clipboard_text_received', { 'req_id': miniAppString(data, 'req_id') }); break;
-      case 'web_app_invoke_custom_method':
-        this.emit('custom_method_invoked', { 'req_id': miniAppString(data, 'req_id'), 'error': 'UNSUPPORTED_METHOD' }); break;
+      case 'web_app_invoke_custom_method': this.invokeCustomMethod(data); break;
       case 'web_app_request_fullscreen': this.requestFullscreen(data); break;
       case 'web_app_exit_fullscreen': this.exitFullscreen(); break;
-      case 'web_app_data_send':
+      case 'web_app_data_send': this.sendKeyboardWebAppData(data); break;
       case 'web_app_switch_inline_query':
         this.unsupported(); break;
       case 'web_app_open_scan_qr_popup':
@@ -500,11 +642,15 @@ struct MiniAppPage {
             .fileAccess(false).mixedMode(MixedMode.None)
             .darkMode(this.appDark ? WebDarkMode.On : WebDarkMode.Off).forceDarkAccess(false)
             .backgroundColor(this.pageBackground || COLOR_PAGE_BG)
-            .javaScriptProxy({ object: this.bridge, name: 'PetrelMiniApp', methodList: ['postEvent'],
-              controller: this.controller, permission: miniAppBridgePermission(this.appUrl) })
-            .javaScriptOnDocumentStart([{ script: miniAppBootstrap(), scriptRules: [this.origin] }])
+            .javaScriptProxy(this.proxyConfig())
+            .javaScriptOnDocumentStart([{
+              script: miniAppBootstrap(),
+              scriptRules: this.requireSameOrigin ? [this.origin] : ['*']
+            }])
             .onLoadIntercept((event): boolean => event.data.isMainFrame() && this.intercept(event.data.getRequestUrl()))
-            .onPageBegin((): void => {
+            .onPageBegin((event): void => {
+              const url = event?.url ?? '';
+              if (url !== '') { this.currentOrigin = miniAppOrigin(url); }
               this.failed = false; this.loading = true; this.progress = 0; this.fullscreen = false;
               this.backVisible = false; this.mainButton = miniAppButton({}); this.secondaryButton = miniAppButton({});
               this.needsCloseConfirmation = false;
@@ -520,6 +666,7 @@ struct MiniAppPage {
             .onProgressChange((event): void => { if (event) { this.progress = event.newProgress; } })
             .onErrorReceive((event): void => {
               if (event && event.request.isMainFrame()) {
+                logW(`[miniapp] main-frame error code=${event.error.getErrorCode()} info=${event.error.getErrorInfo()}`);
                 if (this.retryOnce('main-frame-error')) { return; }
                 this.failed = true;
                 this.loaded();
@@ -527,6 +674,7 @@ struct MiniAppPage {
             })
             .onHttpErrorReceive((event): void => {
               if (event && event.request.isMainFrame() && event.response.getResponseCode() >= 400) {
+                logW(`[miniapp] main-frame http error status=${event.response.getResponseCode()}`);
                 this.failed = true; this.loaded();
               }
             })

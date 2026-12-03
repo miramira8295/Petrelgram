@@ -128,8 +128,8 @@ import { logW } from '../../util/log';
 
 const EMPTY_DRAWN_NATIVE_TILES: DrawnBubbleTile[] = [];
 const LINK_TOUCH_SLOP_X: number = 6;
-const LINK_TOUCH_SLOP_Y: number = 6;
-const LINK_HOLD_SLOP: number = 8;
+const LINK_TOUCH_SLOP_Y: number = 8;
+const LINK_HOLD_SLOP: number = 12;
 const HOLD_MENU_MS: number = 420;
 const LINK_TAP_MOVE_MAX: number = 16;
 
@@ -341,6 +341,7 @@ export struct DrawnMessageRow {
   private menuOffset: number = 0;
   private touchPlan: DrawnBubblePlan | null = null;
   private touchLink: DrawnRichHit | null = null;
+  private touchStartedOnLink: boolean = false;
   private touchReaction: DrawnReactionChip | null = null;
   private attachedGroup: AlbumGroup | null = null;
   private attachedData: MessageBubbleRenderData | null = null;
@@ -593,7 +594,7 @@ export struct DrawnMessageRow {
     this.dragGesture.reset(); this.draggingMessage = false; this.touchOnBody = false;
     this.active = false; this.channels.detach(); this.albumCanvas.reset(); this.media.recycle();
     this.touchRowId = 0; this.touchChatId = 0;
-    this.claimed = false; this.touchLink = null; this.touchPlan = null; this.foreground.press(null);
+    this.claimed = false; this.touchLink = null; this.touchStartedOnLink = false; this.touchPlan = null; this.foreground.press(null);
     this.touchReaction = null;
   }
   aboutToReuse(): void {
@@ -602,6 +603,7 @@ export struct DrawnMessageRow {
       this.interaction.reset();
       this.dragGesture.reset(); this.draggingMessage = false; this.touchOnBody = false;
       this.touchRowId = 0; this.touchChatId = 0; this.touchPlan = null; this.touchLink = null;
+      this.touchStartedOnLink = false;
       this.touchReaction = null;
       this.claimed = false; this.edge = false; this.menuOffset = 0;
       this.active = true; this.attach(); this.syncMedia(); this.syncDeleteCapture();
@@ -749,6 +751,11 @@ export struct DrawnMessageRow {
       }
       return;
     }
+    // 按下时已命中链接（例如抬手微偏出热区或期间发生重排），不再回退弹出气泡菜单。
+    if (touchSource && this.touchStartedOnLink) {
+      this.claimed = true;
+      return;
+    }
     if (messageGesturePolicy(this.env.gestureScheme).tapOpensMenu) { this.openMenu(hitX); }
   }
   private openSwitchInline(query: string): void {
@@ -853,7 +860,7 @@ export struct DrawnMessageRow {
       this.edge = isEdgeSwipeStart(t.windowX, this.env.screenWidthVp);
     }
     if (event.type === TouchType.Cancel || event.touches.length > 1) {
-      this.claimed = true; this.touchLink = null; this.foreground.press(null);
+      this.claimed = true; this.touchLink = null; this.touchStartedOnLink = false; this.foreground.press(null);
       this.touchReaction = null;
     }
   }
@@ -868,12 +875,13 @@ export struct DrawnMessageRow {
       this.touchPlan = this.plan; this.touchX = t.x; this.touchY = t.y;
       this.touchLink = this.plan !== null && !this.chromeOrMediaAt(this.plan, t.x, t.y)
         ? this.linkAt(t.x, t.y, LINK_TOUCH_SLOP_X, LINK_TOUCH_SLOP_Y) : null;
+      this.touchStartedOnLink = this.touchLink !== null;
       this.touchReaction = this.reactionAt(t.x, t.y);
       this.foreground.setPress(this.touchLink, this.plan?.density ?? 1);
       if (!this.rowData.selectionActive) { this.foreground.pressReaction(this.touchReaction); }
     } else if (event.type === TouchType.Cancel || event.touches.length > 1) {
       this.claimed = true; this.touchRowId = 0; this.touchChatId = 0;
-      this.touchLink = null; this.foreground.press(null);
+      this.touchLink = null; this.touchStartedOnLink = false; this.foreground.press(null);
       this.touchReaction = null;
     } else if (event.type === TouchType.Move || event.type === TouchType.Up) {
       if (this.touchLink !== null) {
@@ -946,7 +954,7 @@ export struct DrawnMessageRow {
         const draggable = this.canDragMessage();
         if (!draggable && (this.rowData.selectionActive || !messageGesturePolicy(this.env.gestureScheme).longPressSelects)) { return; }
         const touchScreen = event.source === SourceType.TouchScreen;
-        this.dragGesture.begin(t.windowX, t.windowY, Date.now(), touchScreen);
+        this.dragGesture.begin(t.windowX, t.windowY, Date.now(), touchScreen, event.timestamp);
         if (draggable) {
           this.dragGesture.trackPreflight(preflightMessageDrag(this.rowData.chatId, this.rowGroup.head.id, !touchScreen));
         }
@@ -957,10 +965,10 @@ export struct DrawnMessageRow {
     const now = Date.now();
     const stale = this.touchRowId !== this.rowGroup.head.rowId || this.touchChatId !== this.rowData.chatId;
     if (stale) {
-      this.dragGesture.end(now, true); return;
+      this.dragGesture.end(now, true, event.timestamp); return;
     }
     if (event.type === TouchType.Move && t !== undefined) {
-      const wantsDrag = this.dragGesture.shouldStartTouchDrag(t.windowX, t.windowY, now) && this.canDragMessage();
+      const wantsDrag = this.dragGesture.shouldStartTouchDrag(t.windowX, t.windowY, now, event.timestamp) && this.canDragMessage();
       if (wantsDrag && !this.dragContentReady()) {
         // 手指已经做出拖拽动作但文件没下载：明确提示先下载，避免拖出空内容。
         this.dragGesture.reset();
@@ -981,9 +989,9 @@ export struct DrawnMessageRow {
       }
       return;
     }
-    if (t !== undefined) { this.dragGesture.move(t.windowX, t.windowY, now); }
+    if (t !== undefined) { this.dragGesture.move(t.windowX, t.windowY, now, event.timestamp); }
     if (event.type === TouchType.Up) {
-      if (this.dragGesture.end(now, this.claimed && !this.dragGesture.hasOpenedMenu())) {
+      if (this.dragGesture.end(now, this.claimed && !this.dragGesture.hasOpenedMenu(), event.timestamp)) {
         this.invokeLongPress(t?.x ?? this.touchX);
       }
     }

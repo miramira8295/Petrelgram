@@ -41,6 +41,63 @@ export function messageHasFile(node: Object | undefined, fileId: number, depth: 
   return false;
 }
 
+function fileIdOf(node: Object | undefined): number {
+  if (node === undefined || (node as Object | null) === null || typeof node !== 'object') {
+    return 0;
+  }
+  const obj = node as Record<string, Object>;
+  const id = obj['id'] as number | undefined;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
+// 从 TDLib 消息内容中提取主媒体文件的 file_id（用于刷新过期的 file_reference / file_id）。
+export function primaryMessageFileId(content: Object | undefined): number {
+  if (content === undefined || (content as Object | null) === null || typeof content !== 'object') {
+    return 0;
+  }
+  const obj = content as Record<string, Object>;
+  const type = obj['@type'] as string | undefined;
+  if (type === 'messageVideo') {
+    return fileIdOf((obj['video'] as Record<string, Object> | undefined)?.['video']);
+  }
+  if (type === 'messageDocument') {
+    return fileIdOf((obj['document'] as Record<string, Object> | undefined)?.['document']);
+  }
+  if (type === 'messageAnimation') {
+    return fileIdOf((obj['animation'] as Record<string, Object> | undefined)?.['animation']);
+  }
+  if (type === 'messageVideoNote') {
+    return fileIdOf((obj['video_note'] as Record<string, Object> | undefined)?.['video']);
+  }
+  if (type === 'messageAudio') {
+    return fileIdOf((obj['audio'] as Record<string, Object> | undefined)?.['audio']);
+  }
+  if (type === 'messageVoiceNote') {
+    return fileIdOf((obj['voice_note'] as Record<string, Object> | undefined)?.['voice']);
+  }
+  if (type === 'messagePhoto') {
+    const photo = obj['photo'] as Record<string, Object> | undefined;
+    const sizes = photo?.['sizes'] as Array<Record<string, Object>> | undefined;
+    if (Array.isArray(sizes) && sizes.length > 0) {
+      return fileIdOf(sizes[sizes.length - 1]?.['photo']);
+    }
+  }
+  return 0;
+}
+
+// TDLib 返回的文件引用过期、文件 ID 失效或已不在下载列表中的错误，可通过重取来源消息刷新。
+export function isRefreshableFileError(error: Object | undefined): boolean {
+  if (error === undefined || (error as Object | null) === null || typeof error !== 'object') {
+    return false;
+  }
+  const obj = error as Record<string, Object>;
+  if (obj['code'] === 400) {
+    return true;
+  }
+  const msg = typeof obj['message'] === 'string' ? obj['message'] as string : '';
+  return /FILE_REFERENCE|FILE_ID_INVALID|Invalid file identifier|File can't be downloaded|FILE_DOWNLOAD_ID_INVALID|File is not being downloaded/i.test(msg);
+}
+
 // 此刻为什么不下：'' = 该下；'wifi' = 等 Wi‑Fi；'network' = 等网络。
 export const BG_WAIT_NONE: string = '';
 export const BG_WAIT_WIFI: string = 'wifi';

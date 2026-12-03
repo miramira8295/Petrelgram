@@ -30,7 +30,8 @@ set_source_files_properties(shatter_renderer.cpp PROPERTIES COMPILE_OPTIONS "-O2
 set(TDJSON_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/${OHOS_ARCH}/libtdjson.so")
 set(PETREL_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../../scripts")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${TDJSON_LIBRARY}"
-    "${PETREL_SCRIPTS}/tdlib-sqlite-write.patch" "${PETREL_SCRIPTS}/tdlib-notification-group.patch")
+    "${PETREL_SCRIPTS}/tdlib-sqlite-write.patch" "${PETREL_SCRIPTS}/tdlib-notification-group.patch"
+    "${PETREL_SCRIPTS}/tdlib-ipv6-proxy.patch")
 include("${PETREL_SCRIPTS}/verify-tdlib.cmake")
 add_library(tdjson SHARED IMPORTED)
 set_target_properties(tdjson PROPERTIES IMPORTED_LOCATION "${TDJSON_LIBRARY}")

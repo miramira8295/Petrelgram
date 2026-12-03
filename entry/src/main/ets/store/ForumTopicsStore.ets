@@ -3,10 +3,17 @@ import { getChatStore } from '../tdkit/Globals';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { formatPreview, previewThumbOf } from '../util/formatPreview';
 import {
-  ForumTopicRow, applyTopicCustomEmoji, applyTopicInfoUpdate, applyTopicUpdate, parseForumTopic, sortTopicRows
+  ForumTopicRow, applyLocalTopicRead, applyTopicCustomEmoji, applyTopicInfoUpdate, applyTopicUpdate,
+  parseForumTopic, reconcileTopicRowWithReadWatermark, replaceForumTopicRow, sortTopicRows, topicIdOfMessage
 } from '../util/forumTopicModel';
+import {
+  knownForumTopicRead, noteForumTopicRead, subscribeForumTopicRead
+} from '../util/forumReadWatermark';
 import { str } from '../util/strings';
 import { logE } from '../util/log';
+
+const PARTIAL_READ_REFRESH_MS: number = 600;
+const NEW_MESSAGE_REFRESH_MS: number = 350;
 
 function staticEmojiFileOf(sticker: TdObject): TdObject | undefined {
   const thumb = sticker['thumbnail'] as TdObject | undefined;
@@ -70,6 +77,8 @@ export class ForumTopicsStore {
   private state: string = 'loading';
   private listeners: ForumTopicsListener[] = [];
   private unsubs: Array<() => void> = [];
+  private topicRefreshTimers: Map<number, number> = new Map<number, number>();
+  private topicRefreshInFlight: Set<number> = new Set<number>();
   // 作废在途请求：换会话或关闭之后回来的那一发不能再写进 rows。
   private loadSeq: number = 0;
 
@@ -145,7 +154,52 @@ export class ForumTopicsStore {
       this.applyUpdate(applyTopicInfoUpdate(this.rows, this.chatId, u));
     }));
     this.unsubs.push(this.client.onUpdate('updateForumTopic', (u: TdObject): void => {
+      if (((u['chat_id'] as number | undefined) ?? 0) !== this.chatId) {
+        return;
+      }
+      const topicId: number = (u['forum_topic_id'] as number | undefined) ?? 0;
+      const readInbox: number = (u['last_read_inbox_message_id'] as number | undefined) ?? 0;
+      const prevRow: ForumTopicRow | undefined = this.rows.find(
+        (row: ForumTopicRow): boolean => row.threadId === topicId);
+      const prevReadInbox: number = Math.max(
+        prevRow !== undefined ? (prevRow.lastReadInboxId ?? 0) : 0,
+        knownForumTopicRead(this.chatId, topicId));
+      if (readInbox > 0) {
+        noteForumTopicRead(this.chatId, topicId, readInbox);
+      }
       this.applyUpdate(applyTopicUpdate(this.rows, this.chatId, u));
+      // TDLib 的 updateForumTopic 不含 unread_count，且每次 getForumTopic/getForumTopics
+      // 都会无条件回声推送 updateForumTopic。只在已读水位真正前进且仍未覆盖到最新消息
+      // （部分已读）时补查一次单话题精确未读数，彻底避免自激循环。
+      if (topicId > 0 && readInbox > prevReadInbox && prevRow !== undefined &&
+        (prevRow.lastMessageId ?? 0) > 0 && readInbox < (prevRow.lastMessageId ?? 0) &&
+        !this.topicRefreshInFlight.has(topicId)) {
+        this.scheduleTopicRefresh(topicId, PARTIAL_READ_REFRESH_MS);
+      }
+    }));
+    this.unsubs.push(this.client.onUpdate('updateNewMessage', (u: TdObject): void => {
+      const msg = u['message'] as TdObject | undefined;
+      if (msg === undefined || ((msg['chat_id'] as number | undefined) ?? 0) !== this.chatId) {
+        return;
+      }
+      const topicId: number = topicIdOfMessage(msg);
+      if (topicId > 0) {
+        this.scheduleTopicRefresh(topicId, NEW_MESSAGE_REFRESH_MS);
+      }
+    }));
+    this.unsubs.push(subscribeForumTopicRead((cid: number, topicId: number, readInboxId: number): void => {
+      if (cid !== this.chatId) {
+        return;
+      }
+      const prevRow: ForumTopicRow | undefined = this.rows.find(
+        (row: ForumTopicRow): boolean => row.threadId === topicId);
+      const prevReadInbox: number = prevRow !== undefined ? (prevRow.lastReadInboxId ?? 0) : 0;
+      this.applyUpdate(applyLocalTopicRead(this.rows, topicId, readInboxId));
+      if (prevRow !== undefined && readInboxId > prevReadInbox &&
+        (prevRow.lastMessageId ?? 0) > 0 && readInboxId < (prevRow.lastMessageId ?? 0) &&
+        !this.topicRefreshInFlight.has(topicId)) {
+        this.scheduleTopicRefresh(topicId, PARTIAL_READ_REFRESH_MS);
+      }
     }));
     this.notify();
     this.reload();
@@ -170,12 +224,35 @@ export class ForumTopicsStore {
         return;
       }
       const topics: TdObject[] = (res['topics'] as TdObject[] | undefined) ?? [];
+      const stalePartialTopics: number[] = [];
       this.rows = sortTopicRows(topics
-        .map((topic: TdObject): ForumTopicRow => this.parse(topic))
+        .map((topic: TdObject): ForumTopicRow => {
+          const parsed: ForumTopicRow = this.parse(topic);
+          if (parsed.threadId <= 0) {
+            return parsed;
+          }
+          const serverRead: number = parsed.lastReadInboxId ?? 0;
+          const knownRead: number = knownForumTopicRead(chatId, parsed.threadId);
+          if (serverRead > knownRead) {
+            noteForumTopicRead(chatId, parsed.threadId, serverRead);
+            return parsed;
+          }
+          if (knownRead > serverRead) {
+            const reconciled: ForumTopicRow = reconcileTopicRowWithReadWatermark(parsed, knownRead);
+            if ((reconciled.lastMessageId ?? 0) > 0 && knownRead < (reconciled.lastMessageId ?? 0)) {
+              stalePartialTopics.push(parsed.threadId);
+            }
+            return reconciled;
+          }
+          return parsed;
+        })
         .filter((row: ForumTopicRow): boolean => row.threadId > 0));
       this.state = 'ready';
       this.notify();
       this.resolveTopicCustomEmojis(seq, chatId);
+      for (const topicId of stalePartialTopics) {
+        this.scheduleTopicRefresh(topicId, PARTIAL_READ_REFRESH_MS);
+      }
     }).catch((e: TdError): void => {
       if (seq !== this.loadSeq || chatId !== this.chatId) {
         return;
@@ -183,6 +260,56 @@ export class ForumTopicsStore {
       logE(`ForumTopicsStore.getForumTopics failed: ${e.message}`);
       this.state = 'error';
       this.notify();
+    });
+  }
+
+  private scheduleTopicRefresh(topicId: number, delayMs: number): void {
+    if (this.chatId === 0 || topicId <= 0 || this.topicRefreshTimers.has(topicId)) {
+      return;
+    }
+    const timer: number = setTimeout((): void => {
+      this.topicRefreshTimers.delete(topicId);
+      this.refreshSingleTopic(topicId);
+    }, delayMs);
+    this.topicRefreshTimers.set(topicId, timer);
+  }
+
+  private refreshSingleTopic(topicId: number): void {
+    if (this.chatId === 0 || topicId <= 0 || this.topicRefreshInFlight.has(topicId)) {
+      return;
+    }
+    const seq: number = this.loadSeq;
+    const chatId: number = this.chatId;
+    this.topicRefreshInFlight.add(topicId);
+    const req: TdRequest = { '@type': 'getForumTopic' };
+    req['chat_id'] = chatId;
+    req['forum_topic_id'] = topicId;
+    this.client.send(req).then((topic: TdObject): void => {
+      this.topicRefreshInFlight.delete(topicId);
+      if (seq !== this.loadSeq || chatId !== this.chatId) {
+        return;
+      }
+      const parsed: ForumTopicRow = this.parse(topic);
+      if (parsed.threadId <= 0) {
+        return;
+      }
+      const serverRead: number = parsed.lastReadInboxId ?? 0;
+      const knownRead: number = knownForumTopicRead(chatId, parsed.threadId);
+      if (serverRead > knownRead) {
+        noteForumTopicRead(chatId, parsed.threadId, serverRead);
+      }
+      const reconciled: ForumTopicRow = reconcileTopicRowWithReadWatermark(parsed, Math.max(serverRead, knownRead));
+      const exists: boolean = this.rows.some((row: ForumTopicRow): boolean => row.threadId === reconciled.threadId);
+      if (!exists && this.query !== '') {
+        return;
+      }
+      this.rows = replaceForumTopicRow(this.rows, reconciled);
+      this.notify();
+      if ((reconciled.iconCustomEmojiId ?? '') !== '' && (reconciled.iconCustomEmojiPath ?? '') === '') {
+        this.resolveTopicCustomEmojis(seq, chatId);
+      }
+    }).catch((_e: TdError): void => {
+      this.topicRefreshInFlight.delete(topicId);
     });
   }
 
@@ -280,6 +407,11 @@ export class ForumTopicsStore {
       un();
     }
     this.unsubs = [];
+    this.topicRefreshTimers.forEach((timer: number): void => {
+      clearTimeout(timer);
+    });
+    this.topicRefreshTimers.clear();
+    this.topicRefreshInFlight.clear();
   }
 
   private notify(): void {

@@ -835,7 +835,10 @@ export function setNumber(key: string, value: number): void {
 
 export function setBoolean(key: string, value: boolean): void {
   if (key === KEY_DEBUG_DRAWN_TRACE) { drawnStageMetrics.setEnabled(value); }
-  if (key === KEY_HIDE_PINNED_DEFAULT) { pinnedVisibilityDefaults.hidden = value; }
+  if (key === KEY_HIDE_PINNED_DEFAULT) {
+    pinnedVisibilityDefaults.hidden = value;
+    pinnedVisibilityDefaults.manualEpoch++;
+  }
   // 边缘虚化的三个布尔键各自只改自己那一个字段：写总开关时不能连带把顶部/底部
   // 重置成默认值（用户可能刚单独关掉顶部），而 V2 消费方只读 @Trace 单例，
   // 必须由这里的 setter 同步过去。

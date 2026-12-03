@@ -33,7 +33,7 @@ function bannerExpression(renderCall) {
   return expression;
 }
 const script = ts.transpileModule([
-  moduleBody('util/pinnedJump'), moduleBody('util/chatPageTuning'),
+  moduleBody('util/pinnedJump'), moduleBody('util/chatPageTuning'), moduleBody('util/pinnedScrollCollapse'),
   namedDeclaration('util/collapseAlbums', 'groupIndexOf'), moduleBody('pages/chat/LiveTopCardController'),
   'globalThis.Controller = LiveTopCardController;',
   'globalThis.Page = class {' + namedDeclaration('pages/chat/ChatPage', 'ChatPage', 'registerHeaderDerivedSubscriptions') + '}',
@@ -45,11 +45,18 @@ const noop = () => {};
 function fixture() {
   const timers = new Map();
   let timerId = 0, pins = [], listener;
+  const globalPin = { hidden: false, manualEpoch: 0 };
   const state = { top: 249, groups: Array.from({ length: 401 }, (_, index) => ({
     head: { id: index + 1 }, memberIds: [index + 1]
   })) };
+  class MockPinnedVisibility {
+    get hidden() { return globalPin.hidden; }
+    get manualEpoch() { return globalPin.manualEpoch; }
+  }
   const ctx = vm.createContext({
-    ObservedV2: ctor => ctor, Trace: noop, PinnedVisibility: class {}, pinnedVisibilityFor: () => ({}),
+    ObservedV2: ctor => ctor, Trace: noop, PinnedVisibility: MockPinnedVisibility,
+    pinnedVisibilityFor: () => new MockPinnedVisibility(), KEY_HIDE_PINNED_DEFAULT: 'hidePinnedByDefault',
+    setBoolean: (_key, value) => { globalPin.hidden = value; globalPin.manualEpoch++; }, logE: noop,
     str: (key, arg) => arg === undefined ? key : key + ': ' + arg,
     setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }
   });
@@ -162,5 +169,22 @@ for (const pinsFirst of [true, false]) {
   f.state.groups = [{ head: { id: 100 }, memberIds: [100, 101] }, { head: { id: 200 }, memberIds: [200] }];
   f.viewport(200); f.refresh([101]);
   assert.deepEqual(f.tap(), ['jump', 101, 0], 'preserve the selected member of an album');
+}
+{
+  const f = fixture();
+  f.viewport(400); f.refresh([300, 200]);
+  assert.equal(f.controller.pinnedVisible(), true);
+  assert.equal(f.controller.consumePinnedScrollDelta(40, 10000), true);
+  f.controller.applyPinnedScrollCollapsed(true);
+  assert.equal(f.controller.pinnedVisible(), false, 'downward scroll collapses pinned banner');
+  // Clicking top button while scroll-collapsed re-shows without persisting manual hidden.
+  f.controller.togglePinnedVisibility();
+  assert.equal(f.controller.pinnedVisible(), true, 'top button re-shows scroll-collapsed pinned banner');
+  // Clicking top button while visible manually hides; scrolling must never re-show it.
+  f.controller.togglePinnedVisibility();
+  assert.equal(f.controller.pinnedVisible(), false);
+  assert.equal(f.controller.consumePinnedScrollDelta(-120, 20000), null);
+  assert.equal(f.controller.consumePinnedScrollDelta(120, 21000), null);
+  assert.equal(f.controller.pinnedVisible(), false, 'manual close suppresses scroll reveal');
 }
 console.log('Pinned banner selection passed (arrival order, refresh, traversal, manual scroll, load ownership and album IDs).');

@@ -204,18 +204,18 @@ export struct DrawnContentRow {
     const touch = event.touches[0] ?? event.changedTouches[0];
     const now = Date.now();
     if (event.type === TouchType.Cancel || event.touches.length > 1) {
-      this.dragGesture.end(now, true);
+      this.dragGesture.end(now, true, event.timestamp);
     } else if (event.type === TouchType.Down && touch !== undefined) {
       const draggable = this.canDragMessage();
       if (!draggable && (this.data.selectionActive || !messageGesturePolicy(this.env.gestureScheme).longPressSelects)) { return; }
       const touchScreen = event.source === SourceType.TouchScreen;
-      this.dragGesture.begin(touch.windowX, touch.windowY, now, touchScreen);
+      this.dragGesture.begin(touch.windowX, touch.windowY, now, touchScreen, event.timestamp);
       if (draggable) {
         this.dragGesture.trackPreflight(preflightMessageDrag(this.data.chatId, this.msg.id, !touchScreen));
       }
       this.recordMenuOffset(touch.x, Number(event.target.area.width));
     } else if (event.type === TouchType.Move && touch !== undefined) {
-      const wantsDrag: boolean = this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now) && this.canDragMessage();
+      const wantsDrag: boolean = this.dragGesture.shouldStartTouchDrag(touch.windowX, touch.windowY, now, event.timestamp) && this.canDragMessage();
       if (wantsDrag && !this.dragContentReady()) {
         // 手指已经做出拖拽动作但文件没下载：明确提示先下载，避免拖出空内容。
         this.dragGesture.reset();
@@ -235,8 +235,8 @@ export struct DrawnContentRow {
         }
       }
     } else if (event.type === TouchType.Up) {
-      if (touch !== undefined) { this.dragGesture.move(touch.windowX, touch.windowY, now); }
-      if (this.dragGesture.end(now, false)) { this.onLongPress(); }
+      if (touch !== undefined) { this.dragGesture.move(touch.windowX, touch.windowY, now, event.timestamp); }
+      if (this.dragGesture.end(now, false, event.timestamp)) { this.onLongPress(); }
     }
   }
 

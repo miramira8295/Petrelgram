@@ -1,13 +1,9 @@
 import { showToast } from '../../util/toast';
 import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
-import { promptAction } from '@kit.ArkUI';
-import { getChatStore, getTdClient } from '../../tdkit/Globals';
+import { getTdClient } from '../../tdkit/Globals';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
-import { formatPreview, previewThumbOf } from '../../util/formatPreview';
-import {
-  ForumTopicRow as TopicRow, applyTopicInfoUpdate, applyTopicUpdate, parseForumTopic,
-  sortTopicRows
-} from '../../util/forumTopicModel';
+import { ForumTopicRow as TopicRow } from '../../util/forumTopicModel';
+import { ForumTopicsStore } from '../../store/ForumTopicsStore';
 import {
   COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY
 } from '../../util/theme';
@@ -60,20 +56,21 @@ export struct ForumTopicsPage {
   private chatId: number = 0;
   private active: boolean = false;
 
-  private unsubs: Array<() => void> = [];
+  private topicsStore: ForumTopicsStore = new ForumTopicsStore(getTdClient());
+  private unsubTopics: (() => void) | null = null;
   // 话题列表的 LazyForEach 数据源（见 syncRowsData）。
   private rowsData: KeyedListDataSource<TopicRow> = new KeyedListDataSource<TopicRow>('forum-topics');
 
   aboutToAppear(): void {
     // 留在这里的只有这一行：它与路由参数无关，且必须早于任何 load() 的回调
-    // 落地（onTopicUpdate/load 都用 this.active 判断本页是否还在）。
+    // 落地（topicsStore 订阅回调都用 this.active 判断本页是否还在）。
     this.active = true;
     // 下面原本还有一段（读 params → 定 chatId/title → 两个 TDLib 订阅 → load()）。
     // 实测 onReady 晚于 aboutToAppear，在这里读 navParams 只会读到 undefined、
     // chatId 落成 0、页面静默停在 error 态，所以那段整体搬进了 applyRouteParams()。
   }
 
-  // 路由参数就绪后的初始化。就是迁移前 aboutToAppear 的后半段，顺序一字未改。
+  // 路由参数就绪后的初始化。委托 ForumTopicsStore 统一管理列表拉取、已读水位同步与实时更新。
   private applyRouteParams(): void {
     if (this.paramsApplied) {
       return;
@@ -85,13 +82,14 @@ export struct ForumTopicsPage {
     if (title !== '') {
       this.title = title;
     }
-    // 实时刷新：名称/关闭状态变化（updateForumTopicInfo）与
-    // 置顶/未读变化（updateForumTopic）就地更新对应行。
-    this.unsubs.push(getTdClient().onUpdate('updateForumTopicInfo',
-      (u: TdObject): void => this.onTopicInfoUpdate(u)));
-    this.unsubs.push(getTdClient().onUpdate('updateForumTopic',
-      (u: TdObject): void => this.onTopicUpdate(u)));
-    this.load();
+    this.unsubTopics = this.topicsStore.subscribe((): void => {
+      if (!this.active) {
+        return;
+      }
+      this.rows = this.topicsStore.getRows();
+      this.loadState = this.topicsStore.getState();
+    });
+    this.topicsStore.open(this.chatId);
   }
 
   // 返回上一层。**不能用 this.getUIContext().getRouter().back()**：本页是 HdsNavDestination，router 页栈里
@@ -114,38 +112,16 @@ export struct ForumTopicsPage {
   aboutToDisappear(): void {
     markChatDestHidden(this.chatDestToken, true);
     this.active = false;
-    for (const un of this.unsubs) {
-      un();
-    }
-    this.unsubs = [];
+    this.unsubTopics?.();
+    this.unsubTopics = null;
+    this.topicsStore.close();
   }
 
-  // 两条实时更新的判据与就地改行都在 util/forumTopicModel（纯函数、有单测）。
-  // 不是本会话的更新会原样返回同一个数组引用，这里据此跳过一次无谓的发布。
-  private onTopicInfoUpdate(u: TdObject): void {
-    const next: TopicRow[] = applyTopicInfoUpdate(this.rows, this.chatId, u);
-    if (next !== this.rows) {
-      this.rows = next;
-    }
-  }
-
-  private onTopicUpdate(u: TdObject): void {
-    const next: TopicRow[] = applyTopicUpdate(this.rows, this.chatId, u);
-    if (next !== this.rows) {
-      this.rows = next;
-    }
-  }
-
-  // 置顶话题排前（服务器 order 之上的本地稳定排序）。
-  private sortRows(rows: TopicRow[]): TopicRow[] {
-    return sortTopicRows(rows);
-  }
-
-  // 迁移前是 onPageShow，方法体一字未动，改由 HdsNavDestination.onShown() 触发。
+  // 迁移前是 onPageShow，改由 HdsNavDestination.onShown() 触发。
   private handleShown(): void {
     // 从话题内返回时刷新未读数/最后消息。
     if (this.loadState === 'ready') {
-      this.load();
+      this.topicsStore.reload();
     }
   }
 
@@ -154,41 +130,7 @@ export struct ForumTopicsPage {
       this.loadState = 'error';
       return;
     }
-    const req: TdRequest = { '@type': 'getForumTopics' };
-    req['chat_id'] = this.chatId;
-    req['query'] = '';
-    req['offset_date'] = 0;
-    req['offset_message_id'] = 0;
-    req['offset_forum_topic_id'] = 0;
-    req['limit'] = 100;
-    getTdClient().send(req).then((res: TdObject): void => {
-      if (!this.active) {
-        return;
-      }
-      const topics: TdObject[] = (res['topics'] as TdObject[] | undefined) ?? [];
-      this.rows = this.sortRows(topics.map((topic: TdObject): TopicRow => this.parseTopic(topic))
-        .filter((row: TopicRow): boolean => row.threadId > 0));
-      this.loadState = 'ready';
-    }).catch((e: TdError): void => {
-      if (!this.active) {
-        return;
-      }
-      logE(`ForumTopicsPage.getForumTopics failed: ${e.message}`);
-      this.loadState = 'error';
-    });
-  }
-
-  // 解析在 util/forumTopicModel；str() 与 formatPreview() 留在这里——纯函数不读资源、
-  // 也不依赖另一层的格式化，那是它能被单测的前提。
-  private parseTopic(topic: TdObject): TopicRow {
-    const last = topic['last_message'] as TdObject | undefined;
-    return parseForumTopic(
-      topic,
-      str('ft_topics'),
-      formatPreview(last ?? null),
-      getChatStore().senderNameOf(last),
-      previewThumbOf(last ?? null)
-    );
+    this.topicsStore.reload();
   }
 
   // --- 话题管理（长按菜单） ---
@@ -241,8 +183,7 @@ export struct ForumTopicsPage {
       }
       getTdClient().send(this.topicRequest('deleteForumTopic', row.threadId))
         .then((): void => {
-          this.rows = this.rows.filter((item: TopicRow): boolean =>
-            item.threadId !== row.threadId);
+          this.topicsStore.reload();
         })
         .catch((e: TdError): void => this.manageFailed('delete', e));
     });

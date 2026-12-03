@@ -474,6 +474,8 @@ export function releaseTransferKeepAlive(token: number): void {
 interface PendingDownloadSave {
   client: TdClient;
   fileId: number;
+  chatId: number;
+  messageId: number;
   context: common.UIAbilityContext;
   name: string;
   destination: string;
@@ -482,6 +484,7 @@ interface PendingDownloadSave {
   progress: DownloadSaveNotification | null;
   copying: boolean;
   paused: boolean;
+  active: boolean;
   removal: number;
   checkingRemoval: boolean;
   control: number;
@@ -524,13 +527,19 @@ class DownloadSaveService {
     const bucket = this.tasks.get(fileId) ?? new Set<PendingDownloadSave>();
     for (const existing of bucket) {
       if (existing.destination === destination) {
+        if (!existing.copying && (existing.paused || !existing.active)) {
+          existing.context = context;
+          if (chatId !== 0) { existing.chatId = chatId; }
+          if (messageId > 0) { existing.messageId = messageId; }
+          this.rekick(existing);
+        }
         return (): void => { if (!existing.copying) { this.cancel(existing); } };
       }
     }
     const task: PendingDownloadSave = {
-      client: client, fileId: fileId, context: context, name: name, destination: destination,
-      token: util.generateRandomUUID(true), progress: null, lease: 0, copying: false,
-      paused: false, removal: 0, checkingRemoval: false, control: 0
+      client: client, fileId: fileId, chatId: chatId, messageId: messageId, context: context, name: name,
+      destination: destination, token: util.generateRandomUUID(true), progress: null, lease: 0, copying: false,
+      paused: false, active: true, removal: 0, checkingRemoval: false, control: 0
     };
     bucket.add(task);
     this.tasks.set(fileId, bucket);
@@ -544,6 +553,71 @@ class DownloadSaveService {
     return (): void => { if (!task.copying) { this.cancel(task); } };
   }
 
+  private isRefreshableError(e: Object): boolean {
+    const td = e as TdError;
+    if (td.code === 400) { return true; }
+    const msg: string = td.message ?? '';
+    return /FILE_REFERENCE|FILE_ID_INVALID|Invalid file identifier|File can't be downloaded|FILE_DOWNLOAD_ID_INVALID|File is not being downloaded/i.test(msg);
+  }
+
+  private async sendAddWithRefresh(task: PendingDownloadSave, chatId: number, messageId: number): Promise<TdObject> {
+    const buildReq = (): TdRequest => {
+      const req: TdRequest = { '@type': 'addFileToDownloads' };
+      req['file_id'] = task.fileId;
+      req['chat_id'] = chatId;
+      req['message_id'] = messageId;
+      req['priority'] = DOWNLOAD_PRIORITY;
+      return req;
+    };
+    try {
+      return await task.client.send(buildReq(), 30000);
+    } catch (e) {
+      if (!this.isRefreshableError(e as Object) || chatId === 0 || messageId <= 0 ||
+        !this.tasks.get(task.fileId)?.has(task) || getTdClient() !== task.client) {
+        throw e as Error;
+      }
+      const refreshReq: TdRequest = { '@type': 'getMessage' };
+      refreshReq['chat_id'] = chatId;
+      refreshReq['message_id'] = messageId;
+      try {
+        await task.client.send(refreshReq);
+      } catch (_refreshErr) {
+        throw e as Error;
+      }
+      if (!this.tasks.get(task.fileId)?.has(task) || getTdClient() !== task.client) {
+        throw e as Error;
+      }
+      return await task.client.send(buildReq(), 30000);
+    }
+  }
+
+  private rekick(task: PendingDownloadSave): void {
+    if (!this.tasks.get(task.fileId)?.has(task) || task.copying || getTdClient() !== task.client) { return; }
+    const wasPaused: boolean = task.paused;
+    if (wasPaused) {
+      task.control++;
+      this.applyPaused(task, false);
+    }
+    task.active = true;
+    if (task.chatId !== 0 && task.messageId > 0) {
+      this.sendAddWithRefresh(task, task.chatId, task.messageId).then((added: TdObject): void => {
+        this.applyFile(task, added);
+      }).catch((e: Error): void => {
+        if (this.tasks.get(task.fileId)?.has(task)) {
+          task.active = false;
+          logE(`[DownloadSaveService] rekick ${task.fileId}: ${e.message}`);
+        }
+      });
+      return;
+    }
+    setDownloadPaused(task.client, task.fileId, false).catch((e: Error): void => {
+      if (this.tasks.get(task.fileId)?.has(task)) {
+        task.active = false;
+        logE(`[DownloadSaveService] resume ${task.fileId}: ${e.message}`);
+      }
+    });
+  }
+
   private async begin(task: PendingDownloadSave, chatId: number, messageId: number): Promise<void> {
     if (task.destination === 'files' && !await prepareDownloadDirectory(task.context)) { this.finish(task); return; }
     if (!this.tasks.get(task.fileId)?.has(task) || getTdClient() !== task.client) { return; }
@@ -551,12 +625,7 @@ class DownloadSaveService {
     task.progress = new DownloadSaveNotification(task.name, (): void => { this.finish(task); });
     task.progress.enableControls({ client: task.client, context: task.context, fileId: task.fileId, token: task.token });
     task.progress.onDownload(0);
-    const req: TdRequest = { '@type': 'addFileToDownloads' };
-    req['file_id'] = task.fileId;
-    req['chat_id'] = chatId;
-    req['message_id'] = messageId;
-    req['priority'] = DOWNLOAD_PRIORITY;
-    const added = await task.client.send(req, 30000);
+    const added = await this.sendAddWithRefresh(task, chatId, messageId);
     this.applyFile(task, added);
     if (!this.tasks.get(task.fileId)?.has(task) || task.copying) { return; }
     const query: TdRequest = { '@type': 'getFile' };
@@ -602,6 +671,17 @@ class DownloadSaveService {
         matching.forEach((t: PendingDownloadSave): void => { this.applyFile(t, file); });
       }).catch(reconcile);
     }));
+    this.subscriptions.push(client.onUpdate('updateConnectionState', (u: TdObject): void => {
+      const state = u['state'] as TdObject | undefined;
+      if (this.client !== client || state?.['@type'] !== 'connectionStateReady') { return; }
+      this.tasks.forEach((bucket: Set<PendingDownloadSave>): void => {
+        bucket.forEach((task: PendingDownloadSave): void => {
+          if (task.client === client && !task.copying && !task.paused && !task.active && !task.checkingRemoval) {
+            this.rekick(task);
+          }
+        });
+      });
+    }));
   }
 
   private managerUpdate(client: TdClient, file: TdObject): void {
@@ -618,6 +698,7 @@ class DownloadSaveService {
   private applyPaused(task: PendingDownloadSave, paused: boolean): void {
     if (task.progress === null || task.paused === paused) { return; }
     task.paused = paused;
+    task.active = !paused;
     if (paused) { this.release(task); }
     else if (task.lease === 0) { task.lease = acquireTransferKeepAlive(task.context); }
     task.progress.setPaused(paused);
@@ -675,6 +756,10 @@ class DownloadSaveService {
     const local = file['local'] as TdObject | undefined;
     if (local === undefined) { return; }
     const done = local['is_downloading_completed'] === true;
+    const rawActive = local['is_downloading_active'];
+    if (typeof rawActive === 'boolean') {
+      task.active = !done && (rawActive as boolean);
+    }
     const path = (local['path'] as string | undefined) ?? '';
     const bytes = (local['downloaded_size'] as number | undefined) ?? 0;
     const size = (file['size'] as number | undefined) || (file['expected_size'] as number | undefined) || 0;
