@@ -56,15 +56,26 @@ export struct DrawnDocumentPlayback {
     });
     requestDocumentFile(file, MEDIA_PREFETCH_PRIORITY);
   }
-  aboutToAppear(): void {
+  private attach(): void {
     this.attached = true; this.suspended = chatAnimationSuspended(); this.parked = senderAnimationsParked();
-    this.offGate = subscribeChatAnimationGate((paused: boolean): void => { this.suspended = paused; this.sync(); }, (): boolean => this.visible);
-    this.offPark = subscribeSenderAnimationPark((parked: boolean): void => { this.parked = parked; this.sync(); });
+    if (this.offGate === null) {
+      this.offGate = subscribeChatAnimationGate((paused: boolean): void => { this.suspended = paused; this.sync(); }, (): boolean => this.visible);
+    }
+    if (this.offPark === null) {
+      this.offPark = subscribeSenderAnimationPark((parked: boolean): void => { this.parked = parked; this.sync(); });
+    }
   }
-  aboutToDisappear(): void {
-    this.attached = false; this.visible = false; this.generation++; this.lease.dispose();
+  private detach(resetVisible: boolean): void {
+    this.attached = false;
+    if (resetVisible) { this.visible = false; }
+    this.generation++; this.lease.dispose();
     this.offGate?.(); this.offGate = null; this.offPark?.(); this.offPark = null; this.offFile?.(); this.offFile = null;
+    this.animationPath = ''; this.failed = false;
   }
+  aboutToAppear(): void { this.attach(); }
+  aboutToRecycle(): void { this.detach(false); }
+  aboutToReuse(): void { this.attach(); this.sync(); }
+  aboutToDisappear(): void { this.detach(true); }
   private completionFor(owner: DrawnDocumentMedia, generation: number): () => void {
     return (): void => {
       if (this.media !== owner || this.generation !== generation || !this.active) { return; }

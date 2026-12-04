@@ -10,14 +10,32 @@
 // 进程级全局：同一个文件在任何页面都是同一份。空路径不发布——那代表"还没下好"，
 // 不是一次内容更新；路径没变也不发，否则每条 updateFile 都会把订阅者叫醒一遍
 // （同 util/mediaThumbChannel 的两条规矩）。
+const AVATAR_FILE_CACHE_CAP: number = 2048;
 const paths: Map<number, string> = new Map();
 const subs: Map<number, Set<(path: string) => void>> = new Map();
+
+function trimAvatarFiles(): void {
+  if (paths.size <= AVATAR_FILE_CACHE_CAP) {
+    return;
+  }
+  const iter = paths.keys();
+  while (paths.size > AVATAR_FILE_CACHE_CAP) {
+    const step = iter.next();
+    if (step.done) { break; }
+    const candidate: number = step.value;
+    if (!subs.has(candidate)) {
+      paths.delete(candidate);
+    }
+  }
+}
 
 export function publishAvatarFile(fileId: number, path: string): void {
   if (fileId === 0 || path === '' || paths.get(fileId) === path) {
     return;
   }
+  paths.delete(fileId);
   paths.set(fileId, path);
+  trimAvatarFiles();
   const listeners = subs.get(fileId);
   if (listeners !== undefined) {
     listeners.forEach((cb: (path: string) => void): void => cb(path));

@@ -204,4 +204,11 @@ export class ChatViewportGeometry {
       rememberViewportRowHeight(key, height);
     }
   }
+
+  public dispose(): void {
+    this.rowKeys = [];
+    this.rowSizes = [];
+    this.keyCache = new WeakMap<AlbumGroup, CachedGeometryKey>();
+    this.keyGeneration++;
+  }
 }

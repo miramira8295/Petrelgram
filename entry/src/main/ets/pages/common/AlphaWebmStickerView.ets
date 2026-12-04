@@ -85,8 +85,7 @@ export struct AlphaWebmStickerView {
     this.load();
   }
 
-  aboutToAppear(): void {
-    this.disposed = false;
+  private attachGate(): void {
     if (this.tracksVisibility() && this.unsubGate === null) {
       // 订阅时会立刻回调一次当前值：挂载在滑动中途的行不能默认"门是开的"。
       this.unsubGate = subscribeAnimationGateFor(this.panelGated, (suspended: boolean): void => {
@@ -95,16 +94,26 @@ export struct AlphaWebmStickerView {
     }
   }
 
-  aboutToDisappear(): void {
-    this.disposePlayback();
+  private detachGate(): void {
     if (this.unsubGate !== null) {
       this.unsubGate();
       this.unsubGate = null;
     }
   }
 
+  aboutToAppear(): void {
+    this.disposed = false;
+    this.attachGate();
+  }
+
+  aboutToDisappear(): void {
+    this.disposePlayback();
+    this.detachGate();
+  }
+
   aboutToRecycle(): void {
     this.disposePlayback();
+    this.detachGate();
   }
 
   aboutToReuse(): void {
@@ -114,6 +123,7 @@ export struct AlphaWebmStickerView {
     this.disposed = false;
     this.reportedWorking = false;
     this.shownIndex = -1;
+    this.attachGate();
     this.load();
   }
 

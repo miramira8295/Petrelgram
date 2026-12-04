@@ -102,4 +102,14 @@ export class TimelineLazyDataSource implements IDataSource {
   unregisterDataChangeListener(listener: DataChangeListener): void {
     this.listeners = this.listeners.filter((registered: DataChangeListener): boolean => registered !== listener);
   }
+
+  // Silent teardown when ChatPage disappears: drops every @ObservedV2
+  // TimelineLazyEntry and listener reference without waking a tearing-down List.
+  clear(): void {
+    for (const row of this.rows) { row.index = -1; }
+    this.rows = [];
+    this.byKey.clear();
+    this.byRow.clear();
+    this.listeners = [];
+  }
 }

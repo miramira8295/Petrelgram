@@ -118,8 +118,20 @@ export function installStrings(next: StringSource): void {
   paramStringCache.clear();
 }
 
+export function hasInstalledStrings(): boolean {
+  return source !== null;
+}
+
 export function installStringsFromContext(context: common.ApplicationContext): void {
   installStrings(new ResourceStrings(context));
+}
+
+// 非 UIAbility 进程（如后台补收 WorkScheduler 扩展）不会经过 EntryAbility.onCreate，
+// 需要在启动 TDLib/NotificationService 之前补装字符串源；主进程已装好时不清空已有缓存。
+export function ensureStringsFromContext(context: common.ApplicationContext): void {
+  if (source === null) {
+    installStringsFromContext(context);
+  }
 }
 
 // Discards the installed source. Only for tests that need a clean slate.

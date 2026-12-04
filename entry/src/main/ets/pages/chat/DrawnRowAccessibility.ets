@@ -9,6 +9,7 @@ interface DrawnSemanticTarget extends DrawnAlbumRect {
   key: string;
   label: string;
   menu: boolean;
+  accessible?: boolean;
   selected?: boolean;
 }
 
@@ -42,8 +43,10 @@ export struct DrawnRowAccessibility {
         menu: false, x: p.quoteRect.x, y: p.quoteRect.y, width: p.quoteRect.width, height: p.quoteRect.height });
     }
     for (const hit of p.caption?.hits ?? []) {
-      if (!hit.accessible) { continue; }
+      // 折行链接的后续行也要保留点击热区，仅把 accessibilityLevel 设为 no，
+      // 既不让读屏重复播报，也避免点中第 2/3 行穿透到整块 body 误弹气泡菜单。
       targets.push({ key: 'text:' + hit.key, label: hit.link.accessibilityLabel, menu: false,
+        accessible: hit.accessible,
         x: p.captionX + hit.x, y: p.captionY + hit.y, width: hit.widthVp, height: hit.heightVp });
     }
     for (const tile of p.tiles) {
@@ -70,14 +73,25 @@ export struct DrawnRowAccessibility {
     // The native accessibility click may be queued across a recycle/update.
     // Only a target of the currently published semantic snapshot can act.
     if (this.targets.indexOf(target) < 0) { return; }
-    if (target.menu) { this.onMenu(); }
-    else { this.onActivate(target.x + target.width / 2, target.y + target.height / 2, event); }
+    if (target.menu) {
+      // 物理触屏点中整块气泡遮罩（例如略微偏出链接边界 1~8vp）时按实际落点走带容差
+      // 的常规命中判定，避免直接弹菜单；读屏焦点双击等非触屏虚拟激活仍直接打开菜单。
+      if (event.source === SourceType.TouchScreen &&
+        Number.isFinite(event.x) && Number.isFinite(event.y)) {
+        this.onActivate(target.x + event.x, target.y + event.y, event);
+        return;
+      }
+      this.onMenu();
+      return;
+    }
+    this.onActivate(target.x + target.width / 2, target.y + target.height / 2, event);
   }
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       ForEach(this.targets, (target: DrawnSemanticTarget) => {
         Row().width(target.width).height(target.height).position({ x: target.x, y: target.y })
-          .accessibilityText(target.label).accessibilitySelected(target.selected === true).accessibilityLevel('yes')
+          .accessibilityText(target.label).accessibilitySelected(target.selected === true)
+          .accessibilityLevel(target.accessible === false ? 'no' : 'yes')
           .accessibilityRole(AccessibilityRoleType.BUTTON)
           .onClick((event: ClickEvent): void => { this.activate(target, event); });
       }, (target: DrawnSemanticTarget): string => drawnPlacementKey(target));

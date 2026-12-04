@@ -85,6 +85,7 @@ export struct ChatHeader {
   // 那侧不做第二份状态，避免三处入口（设置开关 / 菜单项 / 这颗箭头）各记一份。
   @Param pinnedAvailable: boolean = false;
   @Param pinnedBarShown: boolean = false;
+  @Param pinnedHasUnread: boolean = false;
   // 五个回调一律 @Event：调用点传的是内联箭头函数，页面每重建一次都是新闭包，
   // 若用 @Param，那个 `!==` 恒不相等会让本层跟着页面的每一次重建白刷一遍；
   // @Event 不具备观测能力，正好复现迁移前「普通字段只在构造时赋值一次」的行为。
@@ -534,14 +535,23 @@ export struct ChatHeader {
             // 子节点消费掉就到此为止。
             if (this.pinnedAvailable) {
               Row() {
-                SymbolGlyph($r('sys.symbol.chevron_down'))
-                  .fontSize(18)
-                  .fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)])
-                  .rotate({ angle: this.pinnedBarShown ? 180 : 0 })
-                  .animation({
-                    duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 280),
-                    curve: Curve.FastOutSlowIn
-                  });
+                Stack({ alignContent: Alignment.TopEnd }) {
+                  SymbolGlyph($r('sys.symbol.chevron_down'))
+                    .fontSize(18)
+                    .fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)])
+                    .rotate({ angle: this.pinnedBarShown ? 180 : 0 })
+                    .animation({
+                      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 280),
+                      curve: Curve.FastOutSlowIn
+                    });
+                  if (this.pinnedHasUnread) {
+                    Circle({ width: 6, height: 6 })
+                      .fill(this.accent())
+                      .offset({ x: 3, y: -1 });
+                  }
+                }
+                .width(18)
+                .height(18);
               }
               .width(30)
               .height('100%')

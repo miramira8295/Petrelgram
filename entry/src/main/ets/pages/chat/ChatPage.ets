@@ -1413,7 +1413,6 @@ export struct ChatPage {
     // 是个大数，白多算一次 chrome 跳过（不算错，但没必要留这种不一致）。
     this.timeline.floatDateScrollAt = 0;
     this.timeline.nextDidScrollIsUserDriven = false;
-    this.timeline.nextDidScrollForPinnedCollapse = false;
     this.timeline.timelineScrollActive = false;
     // 「↓」的返回关系和"底部看到的是哪条"同样是会话级的。消息 id 在每个会话
     // 里独立编号，把上一个会话的跳转栈带过来，↓ 就会指向本会话里一条恰好同号
@@ -1631,6 +1630,7 @@ export struct ChatPage {
   private translationAnchorTimer: number = -1;
   // 译文让行变高时的钉底分发（util/translationGrowthPin）；aboutToDisappear 摘掉。
   private unregisterTranslationGrowthPin: (() => void) | null = null;
+  private pageDisposed: boolean = false;
 
   private navParams: Record<string, Object> | undefined = undefined;
   private navigationCoordinator: ChatPageNavigationCoordinator =
@@ -1811,7 +1811,6 @@ export struct ChatPage {
       cancelImeFollow: (): void => { this.cancelImeFollow(); },
       onListViewportHeightChange: (oldH: number, newH: number): void => { this.handleViewportHeightChange(oldH, newH); },
       onComposerListScroll: (stopped: boolean): void => { this.onComposerListScroll(stopped); },
-      onPinnedTimelineScroll: (delta: number): void => { this.onPinnedTimelineScroll(delta); },
       captureDrawerDismissTap: (): (() => void) | undefined => this.captureDrawerDismissTap()
     };
     this.timeline.bind(timelineBindings);
@@ -3432,7 +3431,8 @@ export struct ChatPage {
     }));
     this.subscriptions.set('pinned', store.subscribePinned((): void => {
       const prevPreview: string = this.topCard.pinnedPreview;
-      this.topCard.applyPinned(store.getPinnedEntries(), store.getPinnedLoadState());
+      this.topCard.applyPinned(store.getPinnedEntries(), store.getPinnedLoadState(),
+        store.getHasUnreadPinned());
       if ((prevPreview === '') !== (this.topCard.pinnedPreview === '') &&
         this.timeline !== undefined && this.timeline.initialJumpTargetId > 0) {
         this.resettleInitialJumpIfStillOwned();
@@ -3883,6 +3883,7 @@ export struct ChatPage {
   }
 
   aboutToDisappear(): void {
+    this.pageDisposed = true;
     this.disposeRichEditor(this.richEditorSession);
     hideNoticeChat(this.chatDestToken);
     scheduleClearChatDetailHiding();
@@ -3891,6 +3892,9 @@ export struct ChatPage {
     this.messageActionsState.reset();
     this.sessionLifecycle.dispose();
     this.rowPresentations.close();
+    this.timeline.dispose();
+    this.topicRowsData.dispose();
+    this.messageActionsCache = null;
     if (this.dropHoverHideTimer >= 0) { clearTimeout(this.dropHoverHideTimer); this.dropHoverHideTimer = -1; }
     this.dropHover.dispose();
   }
@@ -4018,6 +4022,11 @@ export struct ChatPage {
       this.unregisterTranslationGrowthPin();
       this.unregisterTranslationGrowthPin = null;
     }
+    if (this.translationAnchorTimer !== -1) {
+      clearTimeout(this.translationAnchorTimer);
+      this.translationAnchorTimer = -1;
+    }
+    this.translationAnchorIdx = -1;
     // 头插分批的续发定时器（util/prependChunker）。
     this.timeline.prependChunker.dispose();
     // 附件面板分发簇的退场（B12）。逐行核对过原 aboutToDisappear 全链路七个
@@ -4081,6 +4090,8 @@ export struct ChatPage {
     this.disposeConversationSubscriptions();
     // 话题横条跨话题存活，只在**页面真正退场**时才拆。
     this.subscriptions.clear('topics');
+    // 兜底清空所有剩余订阅，防止任何新增键在页面退场后永久锁住 ChatPage。
+    this.subscriptions.clearAll();
   }
 
   // 一个会话（话题）的订阅退场。切话题与页面退场共用这**唯一一份**——复制成两份
@@ -4090,14 +4101,16 @@ export struct ChatPage {
   // 顺序是原有的、有意为之**（见下面那段注释），合并时一并保留，没有拉平成一段。
   private disposeConversationSubscriptions(): void {
     this.subscriptions.clearInOrder([
-      'messages', 'subtitle', 'chat', 'chatSelf', 'liveLocation', 'translatable', 'background'
+      'messages', 'scopedUnread', 'subtitle', 'chat', 'chatSelf', 'liveLocation', 'translatable', 'background'
     ]);
     if (this.bgStore !== null) {
       this.bgStore.close();
       this.bgStore = null;
     }
     this.subscriptions.clearInOrder([
-      'pinned', 'headerAvatar', 'headerTitle', 'replyKeyboard'
+      'pinned', 'headerAvatar', 'headerTitle', 'replyKeyboard',
+      'selectionDeleted', 'chatAction', 'chatActionUser', 'chatActionNewMsg',
+      'chatAutoDelete', 'chatDraft', 'jump', 'secretChat'
     ]);
     // 先作废成员资格请求和权限缓存，再统一退订身份、默认权限推送。
     this.channelDirect.dispose();
@@ -5790,7 +5803,7 @@ export struct ChatPage {
       isChannel: this.isChannel,
       liveLocationActive: this.liveLocationActive,
       translationActive: this.translation.active(this.translateChatsEnabled),
-      pinnedHidden: this.topCard.isPinnedHiddenOrCollapsed(),
+      pinnedHidden: this.topCard.pinnedVisibility.hidden,
       onTogglePinned: (): void => { this.togglePinnedBar(); },
       canClearHistory: this.clearHistoryChoice() !== undefined,
       canLeaveChat: this.isGroup && this.membershipState === 'writable' && this.membership.canLeaveChat(),
@@ -6830,6 +6843,7 @@ export struct ChatPage {
   }
 
   private animateRemoteDeletion(update: TdObject): void {
+    if (this.pageDisposed) { return; }
     const store = this.store;
     const start: number = this.timeline.curStartIdx;
     const end: number = this.timeline.curEndIdx;
@@ -7116,6 +7130,7 @@ export struct ChatPage {
 
   // 停留在聊天页内时实时响应其他端推送的 updateChatDraftMessage。
   private onCloudDraftUpdate(update: TdObject): void {
+    if (this.pageDisposed) { return; }
     if (((update['chat_id'] as number | undefined) ?? 0) !== this.chatId ||
       conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId) !== 'chat' || this.composer.editingId !== 0 ||
       hasPendingDraftClear(getTdClient(), this.chatId, 'chat')) {
@@ -7837,19 +7852,6 @@ export struct ChatPage {
     });
   }
 
-  private onPinnedTimelineScroll(delta: number): void {
-    if (this.topCard === undefined) {
-      return;
-    }
-    const nextCollapsed: boolean | null = this.topCard.consumePinnedScrollDelta(delta);
-    if (nextCollapsed === null) {
-      return;
-    }
-    this.animatePinnedTransition((): void => {
-      this.topCard.applyPinnedScrollCollapsed(nextCollapsed);
-    });
-  }
-
   @Builder
   chatTitleBar() {
     Column() {
@@ -7889,6 +7891,7 @@ export struct ChatPage {
           // 方向跟置顶条当前是否显示走同一个真相源。
           pinnedAvailable: this.topCard.pinnedCount > 0,
           pinnedBarShown: this.topCard.pinnedVisible(),
+          pinnedHasUnread: this.topCard.pinnedHasUnread,
           onTogglePinned: (): void => { this.togglePinnedBar(); }
         });
       }

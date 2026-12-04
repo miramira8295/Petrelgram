@@ -140,9 +140,8 @@ export struct TgsNativeStickerView {
   private readonly nodeId: string = `tgs_sticker_${++nextTgsStickerNodeSeq}`;
   private frameCache: Map<number, image.PixelMap> = new Map<number, image.PixelMap>();
 
-  aboutToAppear(): void {
-    this.disposed = false;
-    if (this.chatTimeline || this.panelGated) {
+  private attachGates(): void {
+    if ((this.chatTimeline || this.panelGated) && this.unsubGate === null) {
       // 第二个参数让闸门排开闸先后：屏幕上的先放（见 util/chatAnimationGate）。
       this.unsubGate = subscribeAnimationGateFor(this.panelGated, (suspended: boolean): void => {
         this.chatGateSuspended = suspended;
@@ -153,7 +152,7 @@ export struct TgsNativeStickerView {
         }
       }, (): boolean => this.visible);
     }
-    if (this.chatTimeline) {
+    if (this.chatTimeline && this.unsubPark === null) {
       this.unsubPark = subscribeSenderAnimationPark((parked: boolean): void => {
         if (this.parkTimer !== -1) {
           clearTimeout(this.parkTimer);
@@ -179,6 +178,27 @@ export struct TgsNativeStickerView {
         }
       });
     }
+  }
+
+  private detachGates(): void {
+    if (this.parkTimer !== -1) {
+      clearTimeout(this.parkTimer);
+      this.parkTimer = -1;
+    }
+    if (this.unsubGate !== null) {
+      this.unsubGate();
+      this.unsubGate = null;
+    }
+    if (this.unsubPark !== null) {
+      this.unsubPark();
+      this.unsubPark = null;
+    }
+    this.pageParked = false;
+  }
+
+  aboutToAppear(): void {
+    this.disposed = false;
+    this.attachGates();
     this.open();
   }
 
@@ -190,23 +210,12 @@ export struct TgsNativeStickerView {
     this.seq++;
     this.disposed = true;
     this.visible = false;
-    if (this.parkTimer !== -1) {
-      clearTimeout(this.parkTimer);
-      this.parkTimer = -1;
-    }
+    this.detachGates();
     this.stopPump();
     this.cancelOpen();
     this.releaseSlot();
     this.clearFrameCache();
     this.close();
-    if (this.unsubGate !== null) {
-      this.unsubGate();
-      this.unsubGate = null;
-    }
-    if (this.unsubPark !== null) {
-      this.unsubPark();
-      this.unsubPark = null;
-    }
   }
 
   // 只在内容真变了时重来：layerPaths 来自消息条目，条目每次更新（已读、回应…）都会拷出
@@ -247,6 +256,7 @@ export struct TgsNativeStickerView {
   aboutToRecycle(): void {
     this.disposed = true;
     this.seq++;
+    this.detachGates();
     this.stopPump();
     this.cancelOpen();
     this.releaseSlot();
@@ -260,6 +270,7 @@ export struct TgsNativeStickerView {
 
   aboutToReuse(): void {
     this.disposed = false;
+    this.attachGates();
     this.resetForNewSource();
   }
 

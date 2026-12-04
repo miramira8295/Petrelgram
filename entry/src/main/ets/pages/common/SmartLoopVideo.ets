@@ -70,6 +70,10 @@ export struct SmartLoopVideo {
     if (this.isTransparentAsset()) {
       this.useIjk = true;
     }
+    this.attachGates();
+  }
+
+  private attachGates(): void {
     if (this.scrollGated && this.unsubGate === null) {
       this.unsubGate = subscribeChatAnimationGate((suspended: boolean): void => {
         this.gateSuspended = suspended;
@@ -98,8 +102,7 @@ export struct SmartLoopVideo {
     }
   }
 
-  aboutToDisappear(): void {
-    this.resetPlaybackState();
+  private detachGates(): void {
     if (this.unsubGate !== null) {
       this.unsubGate();
       this.unsubGate = null;
@@ -112,10 +115,17 @@ export struct SmartLoopVideo {
       clearTimeout(this.parkTimer);
       this.parkTimer = -1;
     }
+    this.pageParked = false;
+  }
+
+  aboutToDisappear(): void {
+    this.resetPlaybackState();
+    this.detachGates();
   }
 
   aboutToRecycle(): void {
     this.resetPlaybackState();
+    this.detachGates();
   }
 
   // 【两条复用路径都要覆盖】aboutToReuse 只在 @ReusableV2 那条路上触发；打开
@@ -130,6 +140,7 @@ export struct SmartLoopVideo {
   aboutToReuse(): void {
     // @Param 已是新值（批 0.5 判读）：直接按新素材类别判定。
     this.resetForNewSource();
+    this.attachGates();
   }
 
   private resetForNewSource(): void {

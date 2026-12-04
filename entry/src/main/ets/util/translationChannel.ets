@@ -38,6 +38,8 @@ interface StatusHold {
   isHeld: () => boolean;
 }
 
+const TRANSLATION_STATUS_CAP: number = 2048;
+
 export class TranslationStatusHub {
   private states: Map<number, TranslationStatus> = new Map();
   private subs: Map<number, Set<StatusListener>> = new Map();
@@ -47,13 +49,30 @@ export class TranslationStatusHub {
   // 于是"长高又缩回"在放出时只剩一次通知，给的是最终态。
   private held: Set<number> = new Set();
 
+  private trimStates(): void {
+    if (this.states.size <= TRANSLATION_STATUS_CAP) {
+      return;
+    }
+    const iter = this.states.keys();
+    while (this.states.size > TRANSLATION_STATUS_CAP) {
+      const step = iter.next();
+      if (step.done) { break; }
+      const candidate: number = step.value;
+      if (!this.subs.has(candidate) && !this.held.has(candidate)) {
+        this.states.delete(candidate);
+      }
+    }
+  }
+
   publishTranslating(messageId: number): void {
     const current = this.states.get(messageId);
     if (current !== undefined && current.phase === 'loading') {
       return;
     }
     const next: TranslationStatus = { phase: 'loading', error: '' };
+    this.states.delete(messageId);
     this.states.set(messageId, next);
+    this.trimStates();
     this.emit(messageId);
   }
 
@@ -63,7 +82,9 @@ export class TranslationStatusHub {
       return;
     }
     const next: TranslationStatus = { phase: 'failed', error };
+    this.states.delete(messageId);
     this.states.set(messageId, next);
+    this.trimStates();
     this.emit(messageId);
   }
 

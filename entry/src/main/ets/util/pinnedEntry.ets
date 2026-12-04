@@ -20,6 +20,8 @@ export interface PinnedEntry {
   senderId: number;
   // 消息时间（unix 秒）。0 = 解析不出来，界面就不显示时间那一段。
   date: number;
+  // 自己发出的置顶消息不计入未读红点。
+  isOutgoing?: boolean;
 }
 
 // 从 searchChatMessages 返回的一条原始消息里取出 senderId。
@@ -53,8 +55,33 @@ export function pinnedEntryOf(message: TdObject, preview: string): PinnedEntry |
   return {
     id, preview,
     senderId: pinnedSenderId(message),
-    date: pinnedDate(message)
+    date: pinnedDate(message),
+    isOutgoing: (message['is_outgoing'] as boolean | undefined) ?? false
   };
+}
+
+// 判断置顶列表里是否还有未读的收件置顶消息：
+// - 已读水位尚未拿到前返回 false，避免首屏误闪重点色点；
+// - 水位为 0 且未读数为 0（如收藏夹或全已读空会话）返回 false；
+// - 自己发出的消息不算未读；任一条收件置顶 id 大于当前实时已读水位即视为有未读。
+export function hasUnreadPinnedMessages(
+  entries: PinnedEntry[],
+  readStateKnown: boolean,
+  liveReadInboxId: number,
+  liveUnreadCount: number
+): boolean {
+  if (!readStateKnown || entries.length === 0) {
+    return false;
+  }
+  if (liveReadInboxId <= 0 && liveUnreadCount <= 0) {
+    return false;
+  }
+  for (const entry of entries) {
+    if (entry.isOutgoing !== true && entry.id > liveReadInboxId) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // 面板标题右边那个计数。超过一屏时给个上限提示——searchChatMessages 一次最多

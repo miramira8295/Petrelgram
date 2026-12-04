@@ -100,6 +100,17 @@ function deliver(obj: object): void {
       postSafe(event);
       return;
     }
+    const type: string = (record['@type'] as string | undefined) ?? '';
+    if ((type === 'updateNewMessage' || type === 'updateMessageContent') &&
+      (entryDirty.size > 0 || orderDirty.size > 0)) {
+      // 通知层在收到 updateNewMessage / updateMessageContent 时会同步读
+      // ChatStore.entryOf 与 inAnyChatList：先冲前置 batch（含 updateUser /
+      // updateNewChat），再把已脏的实体与列表成员快照推到主线程，避免 8ms 批
+      // 跑赢 200ms 快照导致标题回退成「新消息」或把群聊误判成私聊。
+      batch.flush();
+      flushEntries();
+      flushOrder();
+    }
     batch.push(obj);
     return;
   }
@@ -153,6 +164,10 @@ function applyPositionOf(chatId: number, position: Record<string, Object>): void
 }
 
 function flushOrder(): void {
+  if (orderTimer !== -1) {
+    clearTimeout(orderTimer);
+    orderTimer = -1;
+  }
   if (orderDirty.size === 0) {
     return;
   }
@@ -250,6 +265,10 @@ function labelOf(key: string, arg?: string | number): string {
 }
 
 function flushEntries(): void {
+  if (entryTimer !== -1) {
+    clearTimeout(entryTimer);
+    entryTimer = -1;
+  }
   if (entryDirty.size === 0) {
     return;
   }
@@ -441,10 +460,19 @@ function handleCommand(msg: TdWorkerCommand): void {
     pendingCoalesced.clear();
     batch.reset();
     // 新运行时：影子索引整体作废，等新一轮 updateNewChat 重建。
+    if (orderTimer !== -1) {
+      clearTimeout(orderTimer);
+      orderTimer = -1;
+    }
+    if (entryTimer !== -1) {
+      clearTimeout(entryTimer);
+      entryTimer = -1;
+    }
     knownChats.clear();
     orderIndex.clear();
     orderDirty.clear();
     shadowEntries.clear();
+    shadowChats.clear();
     entryDirty.clear();
     shadowSelfId = 0;
     testNapi.tdInit((json: string): void => {
@@ -490,6 +518,16 @@ function handleCommand(msg: TdWorkerCommand): void {
       clearTimeout(flushTimer);
       flushTimer = -1;
     }
+    if (orderTimer !== -1) {
+      clearTimeout(orderTimer);
+      orderTimer = -1;
+    }
+    if (entryTimer !== -1) {
+      clearTimeout(entryTimer);
+      entryTimer = -1;
+    }
+    orderDirty.clear();
+    entryDirty.clear();
     batch.reset();
     testNapi.tdDestroy();
   }

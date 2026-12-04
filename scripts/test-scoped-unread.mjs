@@ -80,8 +80,8 @@ q.close(); pending.shift().resolve(); await flush(); assert.deepEqual(confirmed,
 Object.assign(ctx,{drawnStageMetrics:{begin(){},end(){}},DrawnStage:{ReadViewed:0},logE(){}});
 run(`class StoreProbe { ${method('store/MessageStore.ets','MessageStore','markViewed')} } globalThis.StoreProbe=StoreProbe;`);
 const store=new ctx.StoreProbe(), requests=[], read=[];
-Object.assign(store,{viewedUpTo:0,viewReceiptQueue:null,chatId:-100,
- clearManualUnreadFlag(){},viewSource:()=>({'@type':'messageSourceMessageThreadHistory'}),
+Object.assign(store,{viewedUpTo:0,liveReadInboxId:0,viewReceiptQueue:null,chatId:-100,
+ clearManualUnreadFlag(){},syncPinnedUnread(){},viewSource:()=>({'@type':'messageSourceMessageThreadHistory'}),
  scopedUnread:{readConfirmed:id=>read.push(id)},client:{send:req=>new Promise((resolve,reject)=>requests.push({req,resolve,reject}))}});
 store.markViewed(80); assert.equal(requests[0].req.source['@type'],'messageSourceMessageThreadHistory');
 requests.shift().reject(new Error('timeout')); await flush(); assert.equal(store.viewedUpTo,0);
@@ -262,9 +262,10 @@ assert.deepEqual(badge,[999]); assert.equal(timers.size,0);
   const fm = new ctx.ForumMsgProbe();
   Object.assign(fm, {
     chatId: -500, forumTopicId: 20, forumTopicResolving: false, closed: false,
-    lastReadInboxId: 150, lastReadOutboxId: 0, chatLastMessageId: 200, unreadCount: 3,
+    lastReadInboxId: 150, lastReadOutboxId: 0, liveReadInboxId: 150, liveUnreadCount: 3, readStateKnown: false,
+    chatLastMessageId: 200, unreadCount: 3,
     pendingLastMessage: null,
-    syncTailFromChatLast() {}, notifySoon() {}, startInitialLoad() {}, flushInitial() {},
+    syncTailFromChatLast() {}, notifySoon() {}, startInitialLoad() {}, flushInitial() {}, syncPinnedUnread() {},
     client: { send: req => new Promise(resolve => fReqs.push({ req, resolve })) }
   });
   fm.resolveForumTopic(false);

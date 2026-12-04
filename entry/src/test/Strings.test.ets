@@ -1,6 +1,7 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  installStrings, invalidateStringCache, paramStringCacheSize, plural, resetStrings, str, StringSource
+  hasInstalledStrings, installStrings, invalidateStringCache, paramStringCacheSize, plural, resetStrings, str,
+  StringSource
 } from '../main/ets/util/strings';
 
 class CountingStrings implements StringSource {
@@ -73,7 +74,9 @@ export default function stringsTest() {
       invalidateStringCache();
       expect(str('title')).assertEqual('2:title:');
       expect(source.gets).assertEqual(4);
+      expect(hasInstalledStrings()).assertTrue();
       resetStrings();
+      expect(hasInstalledStrings()).assertFalse();
     });
   });
 }

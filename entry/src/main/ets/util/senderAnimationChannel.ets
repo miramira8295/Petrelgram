@@ -24,9 +24,26 @@ interface SenderAnimationRecord {
   at: number;
 }
 
+const SENDER_ANIMATION_CACHE_CAP: number = 1024;
 const records: Map<string, SenderAnimationRecord> = new Map();
 const subs: Map<string, Set<(path: string) => void>> = new Map();
 let nextToken: number = 1;
+
+function trimRecords(): void {
+  if (records.size <= SENDER_ANIMATION_CACHE_CAP) {
+    return;
+  }
+  const iter = records.entries();
+  while (records.size > SENDER_ANIMATION_CACHE_CAP) {
+    const step = iter.next();
+    if (step.done) { break; }
+    const key: string = step.value[0];
+    const rec: SenderAnimationRecord = step.value[1];
+    if (!subs.has(key) && rec.state !== 'loading') {
+      records.delete(key);
+    }
+  }
+}
 
 function publish(key: string, path: string): void {
   const listeners = subs.get(key);
@@ -72,7 +89,9 @@ export function claimSenderAnimation(key: string, nowMs: number): number {
     }
   }
   const token: number = nextToken++;
+  records.delete(key);
   records.set(key, { state: 'loading', token: token, path: '', at: nowMs });
+  trimRecords();
   return token;
 }
 

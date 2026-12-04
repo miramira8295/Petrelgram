@@ -22,6 +22,7 @@ class KeyTable {
 }
 
 const tables: Map<string, KeyTable> = new Map();
+const MAX_KEY_TABLES: number = 64;
 
 // Each LazyForEach has its own key table, and so must each list identity here.
 // Sharing one table named 'messages' across chat pages made every fresh page's
@@ -39,8 +40,25 @@ function tableFor(list: string): KeyTable {
   if (t === undefined) {
     t = new KeyTable();
     tables.set(list, t);
+    while (tables.size > MAX_KEY_TABLES) {
+      const oldest = tables.keys().next().value as string | undefined;
+      if (oldest === undefined) { break; }
+      tables.delete(oldest);
+    }
+  } else {
+    // Touch LRU order so active tables stay warm while orphaned ones evict first.
+    tables.delete(list);
+    tables.set(list, t);
   }
   return t;
+}
+
+export function releaseKeyTable(list: string): void {
+  tables.delete(list);
+}
+
+export function keyTableCount(): number {
+  return tables.size;
 }
 
 // Returns the key unchanged so it can wrap a key expression in place.
@@ -64,17 +82,26 @@ export function guardKey(list: string, index: number, key: string): string {
 
 // RELOAD invalidates every key the framework holds.
 export function keyTableReload(list: string): void {
+  if (!tables.has(list)) {
+    return;
+  }
   tables.set(list, new KeyTable());
 }
 
 // ADD at `index` shifts every row at or after it up by `count`.
 export function keyTableAdd(list: string, index: number, count: number): void {
+  if (!tables.has(list)) {
+    return;
+  }
   shift(list, index, count);
 }
 
 // DELETE drops the removed rows and shifts the rest down.
 export function keyTableDelete(list: string, index: number, count: number): void {
-  const t = tableFor(list);
+  const t = tables.get(list);
+  if (t === undefined) {
+    return;
+  }
   for (let i = index; i < index + count; i++) {
     const key = t.byIndex.get(i);
     if (key !== undefined && t.byKey.get(key) === i) {

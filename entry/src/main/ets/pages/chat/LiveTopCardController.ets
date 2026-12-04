@@ -2,9 +2,6 @@ import { pushUrl, showDialog } from '../../util/uiContext';
 import { showToast } from '../../util/toast';
 import { pinnedVisibilityFor } from '../../services/PinnedVisibility';
 import { KEY_HIDE_PINNED_DEFAULT, PinnedVisibility } from '../../util/pinnedVisibilityState';
-import {
-  nextPinnedScrollCollapse, PINNED_SCROLL_TOGGLE_COOLDOWN_MS, PinnedScrollCollapseStep
-} from '../../util/pinnedScrollCollapse';
 import { setBoolean } from '../../store/AppSettings';
 import { NowPlaying, subscribeNowPlaying, clearNowPlaying } from '../../util/nowPlayingChannel';
 import { getVoicePlayback, VoiceState } from '../../services/VoicePlayback';
@@ -109,11 +106,6 @@ export class LiveTopCardController {
   // ——— 显示态：TopBanners 直接读这些 @Trace ———
 
   @Trace pinnedVisibility: PinnedVisibility = new PinnedVisibility();
-  // 滑动触发的临时收起态（仅作用于当前会话）：未手动关闭置顶时，向下浏览超过阈值
-  // 自动收起，反向滑或点顶栏箭头重新展开；手动关闭后（pinnedVisibility.hidden=true）
-  // 滑动不再使其出现（issue #227）。
-  @Trace private pinnedScrollCollapsed: boolean = false;
-  @Trace private pinnedScrollEpoch: number = 0;
   // pinnedPreview 字符串本身在滚动经过多条置顶消息时高频切换（1/13 → 2/13）；
   // 拆出布尔 @Trace hasPinnedPreview 专供 pinnedVisible() 订阅，避免 ChatPage.build()
   // 因置顶文案变化而整页重跑。
@@ -130,6 +122,7 @@ export class LiveTopCardController {
     }
   }
   @Trace pinnedCount: number = 0;
+  @Trace pinnedHasUnread: boolean = false;
   @Trace pinnedLoadState: string = 'loading'; // loading | ready | error
   @Trace pinnedJumpBusy: boolean = false;
   @Trace pinnedReturnsToLatest: boolean = false;
@@ -197,8 +190,6 @@ export class LiveTopCardController {
   // null 随手动阅读位置选择；0 表示刚回到最新；正数是上次成功定位的置顶。
   private lastPinnedJumpId: number | null = null;
   private pendingPinnedJumpId: number = 0;
-  private pinnedScrollAcc: number = 0;
-  private pinnedScrollCooldownUntil: number = 0;
   private unsubMusicTrack: (() => void) | null = null;
   private unsubMusicVoice: (() => void) | null = null;
   // 上一次回调里"音乐条该亮着"的判定。只用来取边沿（见 applyMusicVoiceState），
@@ -360,16 +351,8 @@ export class LiveTopCardController {
   // 三个入口（设置页开关 / 菜单项 / 顶栏箭头）共用这一个写点：写的是**全局**
   // 开关——setBoolean 里一次做完 AppStorage、@Trace 镜像与磁盘持久化，所以点完
   // 箭头，设置页那一行、每个会话的置顶条都在同一帧翻面。
-  // 唯一例外是「滑动自动收起态」：此时置顶条并未被手动关闭，点顶栏箭头或菜单里的
-  // 「显示置顶」直接重新展开，不写入手动关闭。
+  // 不再有按会话覆写，理由见 util/pinnedVisibilityState 的注释。
   togglePinnedVisibility(): void {
-    this.pinnedScrollAcc = 0;
-    this.pinnedScrollCooldownUntil = Date.now() + PINNED_SCROLL_TOGGLE_COOLDOWN_MS;
-    if (!this.pinnedVisibility.hidden && this.isPinnedScrollCollapsed()) {
-      this.pinnedScrollCollapsed = false;
-      return;
-    }
-    this.pinnedScrollCollapsed = false;
     try {
       setBoolean(KEY_HIDE_PINNED_DEFAULT, !this.pinnedVisibility.hidden);
     } catch (_) {
@@ -377,58 +360,8 @@ export class LiveTopCardController {
     }
   }
 
-  isPinnedScrollCollapsed(): boolean {
-    const epoch: number = this.pinnedVisibility.manualEpoch ?? 0;
-    return !this.pinnedVisibility.hidden && this.pinnedScrollCollapsed &&
-      this.pinnedScrollEpoch === epoch;
-  }
-
-  isPinnedHiddenOrCollapsed(): boolean {
-    return this.pinnedVisibility.hidden || this.isPinnedScrollCollapsed();
-  }
-
-  // 吃进一帧用户滚动位移：仅在跨过收起/展开阈值时返回目标收起态，其余帧返回 null，
-  // 避免滚动热路径上产生多余动画或 UI 重绘。手动关闭置顶后始终返回 null。
-  consumePinnedScrollDelta(delta: number, now: number = Date.now()): boolean | null {
-    if (this.pinnedJumpBusy) {
-      return null;
-    }
-    if (!this.hasPinnedPreview || this.pinnedVisibility.hidden) {
-      this.pinnedScrollAcc = 0;
-      if (this.pinnedScrollCollapsed) {
-        this.pinnedScrollCollapsed = false;
-      }
-      return null;
-    }
-    const epoch: number = this.pinnedVisibility.manualEpoch ?? 0;
-    if (this.pinnedScrollCollapsed && this.pinnedScrollEpoch !== epoch) {
-      this.pinnedScrollCollapsed = false;
-      this.pinnedScrollAcc = 0;
-    }
-    if (now < this.pinnedScrollCooldownUntil) {
-      return null;
-    }
-    const step: PinnedScrollCollapseStep = nextPinnedScrollCollapse(
-      this.pinnedScrollCollapsed, this.pinnedScrollAcc, delta, true);
-    this.pinnedScrollAcc = step.accumulated;
-    if (!step.changed) {
-      return null;
-    }
-    this.pinnedScrollCooldownUntil = now + PINNED_SCROLL_TOGGLE_COOLDOWN_MS;
-    return step.collapsed;
-  }
-
-  applyPinnedScrollCollapsed(collapsed: boolean): void {
-    if (this.pinnedVisibility.hidden) {
-      this.pinnedScrollCollapsed = false;
-      return;
-    }
-    this.pinnedScrollCollapsed = collapsed;
-    this.pinnedScrollEpoch = this.pinnedVisibility.manualEpoch ?? 0;
-  }
-
   pinnedVisible(): boolean {
-    return !this.pinnedVisibility.hidden && !this.isPinnedScrollCollapsed() && this.hasPinnedPreview;
+    return !this.pinnedVisibility.hidden && this.hasPinnedPreview;
   }
 
   shouldShow(): boolean {
@@ -476,9 +409,7 @@ export class LiveTopCardController {
     this.lastPinnedJumpId = null;
     this.pinnedEntries = [];
     this.pinnedCount = 0;
-    this.pinnedScrollCollapsed = false;
-    this.pinnedScrollAcc = 0;
-    this.pinnedScrollCooldownUntil = 0;
+    if (this.pinnedHasUnread) { this.pinnedHasUnread = false; }
     this.showPin(0);
   }
 
@@ -490,12 +421,13 @@ export class LiveTopCardController {
     if (this.pinnedReturnsToLatest !== returnsToLatest) { this.pinnedReturnsToLatest = returnsToLatest; }
   }
 
-  applyPinned(entries: PinnedEntry[], loadState: string): void {
+  applyPinned(entries: PinnedEntry[], loadState: string, hasUnread: boolean = false): void {
     this.pinnedLoadState = loadState;
     if (entries.length === 0) {
       this.clearPinnedCycle();
       return;
     }
+    if (this.pinnedHasUnread !== hasUnread) { this.pinnedHasUnread = hasUnread; }
     const shownId = this.pinnedEntries[this.pinnedCycle]?.id ?? 0;
     this.pinnedEntries = entries;
     this.pinnedCount = entries.length;

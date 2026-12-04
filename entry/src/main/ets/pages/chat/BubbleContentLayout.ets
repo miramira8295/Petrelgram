@@ -213,7 +213,7 @@ export struct BubbleContentLayout {
     .border({ width: { top: 1 }, color: '#00000014' })
     // 整条拉满气泡宽、上下各给 10：原来只有一行 13 号字加 6 的上内边距，
     // 热区不到 30 高，频道评论入口这么高频的动作点着费劲（用户点名要大）。
-    .padding({ top: 10, bottom: 4 }).margin({ top: 6 })
+    .padding({ top: 10, bottom: 4, left: this.labelSidePadding(), right: this.labelSidePadding() }).margin({ top: 6 })
     .onClick(() => {
       if (this.context.gestureClaimed) { return; }
       this.actions.onCommentTap(this.msg.id); });
@@ -283,15 +283,15 @@ export struct BubbleContentLayout {
     // 也挡不住（那只管对齐不管测量——上一版就是这么修的，1.4.0 里用户报仍然
     // 一个反应就把短消息顶到最大内容宽，issue #100）。给它一个明确宽度：按
     // chip 内容测出来的自然宽，封顶 inlineMaxW，超了才由 wrap 换行。
-    .width(this.reactionsRowWidth())
-    .constraintSize({ maxWidth: this.inlineMaxW() }).margin({ top: 4 });
+    .width(this.reactionsRowWidth(this.labelSidePadding() * 2))
+    .constraintSize({ maxWidth: Math.max(0, this.inlineMaxW() - this.labelSidePadding() * 2) }).margin({ top: 4 });
   }
 
 
-  private reactionsRowWidth(): number {
+  private reactionsRowWidth(sideInset: number = 0): number {
     const environment: string = `${textMeasureEnvironment.epoch}:${this.env.langEpoch}:${this.env.appearanceEpoch}`;
     this.textMeasureCache.prepare(environment);
-    const availableWidth: number = this.inlineMaxW();
+    const availableWidth: number = Math.max(0, this.inlineMaxW() - sideInset);
     const reactions: ReactionInfo[] = this.msg.reactions;
     const arrowShown: boolean = this.reactorsArrowShown();
     const timeText: string = this.messageTimeText();
@@ -463,6 +463,7 @@ export struct BubbleContentLayout {
         this.timeOverlay();
       }
       .alignItems(VerticalAlign.Bottom)
+      .padding({ left: this.labelSidePadding() })
       .constraintSize({ maxWidth: this.inlineMaxW() });
     }
   }
@@ -527,7 +528,7 @@ export struct BubbleContentLayout {
 
 
   private captionInset(): number {
-    return this.isMediaBubble() && this.msg.text !== '' ? 8 : 0;
+    return this.isMediaBubble() && (this.msg.text !== '' || this.group.caption !== '' || this.msg.reactions.length > 0) ? 8 : 0;
   }
 
 

@@ -51,6 +51,7 @@ export class TdClient {
   // （真机日志 20261106 抓到过）。请求在这里就地拒绝，比打到 native 再抛便宜。
   private disposed: boolean = false;
   private handlers: Map<string, Array<(update: TdObject) => void>> = new Map();
+  private errorHandlers: Array<(error: TdError) => void> = [];
   // One timer services every pending request. The old per-request timers made
   // clearTimeout a measurable NAPI hotspot during TDLib response bursts.
   private timeoutTimerId: number = -1;
@@ -190,6 +191,24 @@ export class TdClient {
     };
   }
 
+  onError(handler: (error: TdError) => void): () => void {
+    this.errorHandlers = [...this.errorHandlers, handler];
+    return (): void => {
+      this.errorHandlers = this.errorHandlers.filter((h: (e: TdError) => void) => h !== handler);
+    };
+  }
+
+  private emitError(error: TdError): void {
+    if (this.errorHandlers.length === 0) { return; }
+    for (const handler of this.errorHandlers) {
+      try {
+        handler(error);
+      } catch (e) {
+        logE(`TdClient: error handler threw, skipped: ${e}`);
+      }
+    }
+  }
+
   dispose(): void {
     this.disposed = true;
     this.clearTimeoutTimer();
@@ -198,6 +217,7 @@ export class TdClient {
     }
     this.pending.clear();
     this.handlers.clear();
+    this.errorHandlers = [];
   }
 
   private onReceive(json: string): void {
@@ -233,13 +253,18 @@ export class TdClient {
         this.scheduleTimeoutTimer();
       }
       if (obj['@type'] === 'error') {
-        entry.reject(new TdError(obj['code'] as number, obj['message'] as string));
+        const tdError = new TdError(obj['code'] as number, obj['message'] as string);
+        this.emitError(tdError);
+        entry.reject(tdError);
       } else {
         entry.resolve(obj);
       }
       return;
     }
     const type = obj['@type'] as string;
+    if (type === 'error') {
+      this.emitError(new TdError((obj['code'] as number | undefined) ?? 0, (obj['message'] as string | undefined) ?? ''));
+    }
     const list = this.handlers.get(type);
     if (list) {
       for (const handler of list) {

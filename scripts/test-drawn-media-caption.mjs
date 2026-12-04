@@ -32,6 +32,16 @@ view.timeReserve = () => ' 12:34';
 assert.equal(view.drawnTextLayout.maxWidthVp, 234, 'single media caption subtracts its two 8vp side paddings once');
 assert.equal(view.drawnTextLayout.minWidthVp, 42);
 assert.equal(view.drawnTextLayout.reserve, ' 12:34');
+// Channel commentsRowW can reach inlineMaxW; caption minWidth must stay <= captionMaxW
+// so ArkUI constraintSize does not override maxWidth and eat the 8vp side padding (#252).
+view.measuredTimeLayerWidth = () => view.inlineMaxW();
+assert.equal(view.captionMinW(), 234, 'caption minWidth is clamped to captionMaxW');
+assert.equal(view.drawnTextLayout.minWidthVp, 234, 'drawn caption minWidth never exceeds captionMaxW');
+assert.equal(view.translationMaxW(), 234, 'caption translation obeys captionMaxW');
+view.presentation.input.mode = 'body';
+assert.equal(view.translationMaxW(), view.inlineMaxW(), 'body translation uses inlineMaxW');
+view.presentation.input.mode = 'caption';
+view.measuredTimeLayerWidth = () => 42;
 view.presentation.input.maxWidth = 0;
 assert.equal(view.drawnTextLayout.maxWidthVp, 336, 'album zero budget uses existing bubble cap, never zero paragraph width');
 view.presentation.layout.isGroup = true;

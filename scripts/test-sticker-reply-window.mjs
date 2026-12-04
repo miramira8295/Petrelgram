@@ -71,8 +71,9 @@ function make(gap = true) {
     client: { send: (request) => new Promise(resolve => pages.push({ request, resolve })) },
     pendingTopicForSend: () => null, outsideTopicScope: () => false, scanKeyboardMarkup: noop,
     deferredOutgoing: [], deferOutgoingUntilLatest: false, retiredOutgoingIds: new Map(), sendStartedAt: new Map(), filterCache: new Map(),
-    liveArrivals: new Set(), liveIncomingMediaIds: [], logWindowGap: noop, injectLastMessageAtTail: noop,
-    upsert(m) { this.upsertBatch([m]); }, hydrateFromFileCache: m => m, rememberMessageUsers: noop,
+    liveArrivals: new Set(), liveIncomingMediaIds: [], liveReadInboxId: 0, liveUnreadCount: 0, resolvePinned: noop,
+    logWindowGap: noop, injectLastMessageAtTail: noop,
+    upsert(m) { this.upsertBatch([m]); }, hydrateFromFileCache: m => m, rememberMessageUsers: noop, noteCustomEmoji: noop,
     carryLocalVideoAssets: noop, ensureKeyboardHistoryProbe: noop, acknowledgeInitialJoinService: noop,
     resolveReplies: noop, resolveForwardTitles: noop, requestPhotos: noop, resolveSenderAvatars: noop,
     resolveCommentAvatars: noop, notifySoon: noop, notify: noop

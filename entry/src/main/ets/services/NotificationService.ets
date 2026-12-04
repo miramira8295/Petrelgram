@@ -3,6 +3,8 @@ import { power } from '@kit.BasicServicesKit';
 import { isVisibleNoticeChat } from '../util/notificationPresence';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { ChatStore } from '../store/ChatStore';
+import { ChatKind, chatKindOf } from '../store/ChatEntry';
+import { listKeyOf } from '../store/ListKey';
 import { UserStore } from '../store/UserStore';
 import { FileService } from './FileService';
 import { CallSession, CallSnapshot } from './CallSession';
@@ -16,9 +18,14 @@ import { logE } from '../util/log';
 import { scopeMuted, scopeOfTdType, setScopeMuted } from '../store/ScopeMuteStore';
 import { scopePreviewForKind, setScopePreview } from '../store/ScopePreviewStore';
 import { NotificationBody, notificationBody } from '../util/notificationText';
+import {
+  forumTopicIdOfMessage, isNotifiableIncomingMessage, muteUntilMsFrom, shouldNotifyUnderMute
+} from '../util/notificationFilter';
 
 // 来电通知固定 id（TDLib notification id 为正整数，取远离区间的常量）。
 export const CALL_NOTIFICATION_ID: number = 999001;
+// 冷启动 / 后台补收等三类分类通知设置返回的最长缓冲时间；超时放行避免消息永久积压。
+const SCOPE_SETTINGS_WAIT_MS: number = 3000;
 
 export interface LocalNotice {
   id: number;
@@ -33,6 +40,8 @@ export interface LocalNotice {
   // 来电不带分组。
   groupName?: string;
   senderPrefix?: string;
+  // 论坛话题消息保留话题 id，编辑就地更新时沿用同一话题的预览覆盖策略。
+  forumTopicId?: number;
   // 点击通知要定位到的那条消息（0 / 缺省 = 只打开会话）。以前通知只带会话 id，
   // 落点是会话的默认落点——默认落点改成未读锚点 + 小窗口之后，通知那条（最新的）
   // 常常不在窗口里，用户点了通知看不到那条消息。带上 id 走 jumpTo 才是真定位。
@@ -43,6 +52,29 @@ export interface NotificationPublisher {
   publish(notice: LocalNotice, updateOnly?: boolean): void;
   cancel(id: number, label: string, legacy?: LocalNotice): void;
   cancelMessages(slotId: string): void;
+}
+
+// 同步跟踪 TDLib 原始会话元数据（来自 updateNewChat / updateChatTitle /
+// updateChatPosition / updateChatLastMessage）：当 ChatStore 的 worker 镜像
+// 尚未到达或降级到直连桥时，通知层仍能拿到准确的标题、会话类型与列表归属，
+// 避免标题退化成「新消息」或把群/频道误按私聊处理。
+interface TrackedChatMeta {
+  title: string;
+  kind: ChatKind;
+  listKeys: Set<string>;
+  positionsKnown: boolean;
+}
+
+// 会话级与论坛话题级通知设置（与 TDLib chatNotificationSettings 字段对齐）。
+interface TrackedNotificationSettings {
+  usesDefaultMute: boolean;
+  mutedUntilMs: number;
+  usesDefaultPreview: boolean;
+  showPreview: boolean;
+  usesDefaultDisablePinned: boolean;
+  disablePinned: boolean;
+  usesDefaultDisableMentions: boolean;
+  disableMentions: boolean;
 }
 
 // A TDLib runtime is replaced on account switches. Its notification rows remain
@@ -126,6 +158,7 @@ export class NotificationService {
   private slotId: string;
   private inbox: AccountMessageNotices;
   private isScreenActive: () => boolean;
+  private now: () => number;
   private client: TdClient;
   private chats: ChatStore;
   private publisher: NotificationPublisher;
@@ -139,19 +172,26 @@ export class NotificationService {
   private callNoticeShown: boolean = false;
   private loggedOut: boolean = false;
   private closed: boolean = false;
+  // enable() 拉取三类分类通知设置期间暂存待处理事件，避免空窗期内已整类静音或
+  // 隐藏预览的会话漏弹/泄露正文。未调用 enable() 时为 null（直接执行）。
+  private scopeSettingsPending: Array<() => void> | null = null;
+  private scopeSettingsTimer: number = -1;
+  private scopeSettingsSeq: number = 0;
 
   constructor(client: TdClient, chats: ChatStore, publisher: NotificationPublisher,
     isForeground: () => boolean, slotId: string, inbox: AccountMessageNotices,
-    isScreenActive: () => boolean = (): boolean => power.isActive()) {
+    isScreenActive: () => boolean = (): boolean => power.isActive(),
+    now: () => number = (): number => Date.now()) {
     this.slotId = slotId;
     this.inbox = inbox;
     this.isScreenActive = isScreenActive;
+    this.now = now;
     this.client = client;
     this.chats = chats;
     this.publisher = publisher;
     this.isForeground = isForeground;
     // TDLib 的通知组 ID 与本地发布的 ID 无法对应，使用消息、已读和删除更新。
-    this.unsubs.push(client.onUpdate('updateNewMessage', (u: TdObject): void => inbox.whenReady((): void => {
+    this.unsubs.push(client.onUpdate('updateNewMessage', (u: TdObject): void => this.whenNoticeReady((): void => {
       const message = u['message'] as TdObject | undefined;
       const chatId: number = message !== undefined
         ? ((message['chat_id'] as number | undefined) ?? 0) : 0;
@@ -161,21 +201,22 @@ export class NotificationService {
     })));
     // 消息被编辑（含媒体 caption 改写）→ 如果改的正是通知上那条，就地更新正文。
     // 官方 NotificationsController 同样把编辑视为通知生命周期的更新，不另起一条。
-    this.unsubs.push(client.onUpdate('updateMessageContent', (u: TdObject): void => inbox.whenReady((): void => {
+    this.unsubs.push(client.onUpdate('updateMessageContent', (u: TdObject): void => this.whenNoticeReady((): void => {
       this.considerEditedMessage((u['chat_id'] as number | undefined) ?? 0,
         (u['message_id'] as number | undefined) ?? 0,
         u['new_content'] as TdObject | undefined);
     })));
     // 删除/撤回 → 通知上那条没了就撤销；否则保留（同会话还有别的未读）。
-    this.unsubs.push(client.onUpdate('updateDeleteMessages', (u: TdObject): void => inbox.whenReady((): void => {
+    this.unsubs.push(client.onUpdate('updateDeleteMessages', (u: TdObject): void => this.whenNoticeReady((): void => {
       if (u['from_cache'] === true && u['is_permanent'] !== true) { return; }
       this.considerDeletedMessages((u['chat_id'] as number | undefined) ?? 0,
         u['message_ids'] as number[] | undefined);
     })));
-    this.unsubs.push(client.onUpdate('updateAuthorizationState', (u: TdObject): void => inbox.whenReady((): void => {
+    this.unsubs.push(client.onUpdate('updateAuthorizationState', (u: TdObject): void => this.whenNoticeReady((): void => {
       const state = u['authorization_state'] as TdObject | undefined;
       if (state?.['@type'] === 'authorizationStateLoggingOut') {
         this.loggedOut = true;
+        this.clearScopeSettingsGate();
         this.inbox.clear(this.publisher);
         this.publisher.cancelMessages(this.slotId);
       } else if (state?.['@type'] === 'authorizationStateReady') {
@@ -188,50 +229,98 @@ export class NotificationService {
         const scope = u['scope'] as TdObject | undefined;
         const typeName: string = scope !== undefined
           ? ((scope['@type'] as string | undefined) ?? '') : '';
-        const settings = u['notification_settings'] as TdObject | undefined;
-        const muted: boolean = settings !== undefined
-          ? (((settings['mute_for'] as number | undefined) ?? 0) > 0) : false;
-        // 写进共享缓存，会话列表和资料页读的是同一份——本服务自己判断"要不要
-        // 弹通知"用的也是它，两边不会再各算各的（issue #110）。
         const scopeKey: string = scopeOfTdType(typeName);
         if (scopeKey !== '') {
-          setScopeMuted(scopeKey, muted);
-          // 「消息预览」开关。以前这里只取 mute_for，show_preview 拿到手就扔了，
-          // 于是本地通知从来不遵守它（见 store/ScopePreviewStore 的说明）。
-          setScopePreview(scopeKey, settings !== undefined
-            ? ((settings['show_preview'] as boolean | undefined) ?? true) : true);
+          this.applyScopeNotificationSettings(scopeKey, u['notification_settings'] as TdObject | undefined);
         }
       }));
-    // 会话级通知设置：记录它是否覆盖了分类默认。
+    // 会话级通知设置：记录静音、预览、置顶与提及覆盖。
     this.unsubs.push(client.onUpdate('updateChatNotificationSettings',
       (u: TdObject): void => {
         this.trackChatNotificationSettings(
           (u['chat_id'] as number | undefined) ?? 0,
           u['notification_settings'] as TdObject | undefined);
       }));
+    // 论坛话题级通知设置与已读水位：话题独立静音/覆盖优先于会话默认。
+    this.unsubs.push(client.onUpdate('updateForumTopic', (u: TdObject): void => {
+      const chatId: number = (u['chat_id'] as number | undefined) ?? 0;
+      const topicId: number = (u['forum_topic_id'] as number | undefined) ?? 0;
+      if (chatId === 0 || topicId <= 0) {
+        return;
+      }
+      const key: string = this.topicKey(chatId, topicId);
+      const readId: number = (u['last_read_inbox_message_id'] as number | undefined) ?? 0;
+      if (readId > 0) {
+        this.noteTopicReadInbox(key, readId);
+      }
+      const settings = u['notification_settings'] as TdObject | undefined;
+      if (settings !== undefined) {
+        this.topicSettings.set(key, this.parseNotificationSettings(settings));
+      }
+    }));
     this.unsubs.push(client.onUpdate('updateNewChat', (u: TdObject): void => {
       const chat = u['chat'] as TdObject | undefined;
       if (chat === undefined) {
         return;
       }
+      const chatId: number = (chat['id'] as number | undefined) ?? 0;
       this.trackChatNotificationSettings(
-        (chat['id'] as number | undefined) ?? 0,
+        chatId,
         chat['notification_settings'] as TdObject | undefined);
+      const readId: number = (chat['last_read_inbox_message_id'] as number | undefined) ?? 0;
+      if (chatId !== 0 && readId > 0) {
+        this.noteChatReadInbox(chatId, readId);
+      }
+      this.trackNewChat(chatId, chat);
+    }));
+    this.unsubs.push(client.onUpdate('updateChatTitle', (u: TdObject): void => {
+      const chatId: number = (u['chat_id'] as number | undefined) ?? 0;
+      const tracked = this.trackedChats.get(chatId);
+      if (tracked !== undefined) {
+        tracked.title = (u['title'] as string | undefined) ?? '';
+      }
+    }));
+    this.unsubs.push(client.onUpdate('updateChatPosition', (u: TdObject): void => {
+      const chatId: number = (u['chat_id'] as number | undefined) ?? 0;
+      const position = u['position'] as TdObject | undefined;
+      const tracked = this.trackedChats.get(chatId);
+      if (tracked !== undefined && position !== undefined) {
+        tracked.positionsKnown = true;
+        this.applyTrackedPosition(tracked, position);
+      }
+    }));
+    this.unsubs.push(client.onUpdate('updateChatLastMessage', (u: TdObject): void => {
+      const chatId: number = (u['chat_id'] as number | undefined) ?? 0;
+      const positions = u['positions'] as TdObject[] | undefined;
+      const tracked = this.trackedChats.get(chatId);
+      if (tracked !== undefined && positions !== undefined && Array.isArray(positions)) {
+        tracked.positionsKnown = true;
+        for (const p of positions) {
+          this.applyTrackedPosition(tracked, p);
+        }
+      }
     }));
     // 会话读完（在本机或其他设备）→ 撤掉它已弹出的通知。TDLib 通知组的
     // removed_notification_ids 用的是它自己的 id，与我们发布的 id 无法映射，
     // 因此改用已读水位驱动撤销。
-    this.unsubs.push(client.onUpdate('updateChatReadInbox', (u: TdObject): void => inbox.whenReady((): void => {
+    this.unsubs.push(client.onUpdate('updateChatReadInbox', (u: TdObject): void => {
       const unread: number = (u['unread_count'] as number | undefined) ?? 0;
       const chatId: number = (u['chat_id'] as number | undefined) ?? 0;
       const readId = (u['last_read_inbox_message_id'] as number | undefined) ?? 0;
-      this.inbox.removeLegacy(chatId, this.publisher, (id: number): boolean => unread === 0 || id <= readId);
-      const shownId = this.inbox.rows.get(chatId)?.messageId ?? 0;
-      if (unread > 0 && (shownId === 0 || shownId > readId)) {
-        return;
+      // 立刻记录最新已读水位：如果此刻正处于启动缓冲期，随后放行的旧消息会被
+      // lastReadInboxId 直接拦截，不再先弹再撤。
+      if (chatId !== 0 && readId > 0) {
+        this.noteChatReadInbox(chatId, readId);
       }
-      this.cancelNoticeForChat(chatId);
-    })));
+      this.whenNoticeReady((): void => {
+        this.inbox.removeLegacy(chatId, this.publisher, (id: number): boolean => unread === 0 || id <= readId);
+        const shownId = this.inbox.rows.get(chatId)?.messageId ?? 0;
+        if (unread > 0 && (shownId === 0 || shownId > readId)) {
+          return;
+        }
+        this.cancelNoticeForChat(chatId);
+      });
+    }));
   }
 
   // 启用 TDLib 通知管理器。必须在 td_init 完成（Auth Ready）后调用 ——
@@ -255,6 +344,7 @@ export class NotificationService {
 
   close(): void {
     this.closed = true;
+    this.clearScopeSettingsGate();
     for (const un of this.unsubs) {
       un();
     }
@@ -266,6 +356,49 @@ export class NotificationService {
     if (this.unsubCall !== null) {
       this.unsubCall();
       this.unsubCall = null;
+    }
+  }
+
+  private whenNoticeReady(apply: () => void): void {
+    this.inbox.whenReady((): void => {
+      if (this.closed) {
+        return;
+      }
+      if (this.scopeSettingsPending === null) {
+        apply();
+      } else {
+        this.scopeSettingsPending.push(apply);
+      }
+    });
+  }
+
+  private clearScopeSettingsGate(): void {
+    this.scopeSettingsSeq++;
+    if (this.scopeSettingsTimer !== -1) {
+      clearTimeout(this.scopeSettingsTimer);
+      this.scopeSettingsTimer = -1;
+    }
+    this.scopeSettingsPending = null;
+  }
+
+  private releaseScopeSettingsGate(seq: number): void {
+    if (seq !== this.scopeSettingsSeq) {
+      return;
+    }
+    if (this.scopeSettingsTimer !== -1) {
+      clearTimeout(this.scopeSettingsTimer);
+      this.scopeSettingsTimer = -1;
+    }
+    const queued = this.scopeSettingsPending;
+    this.scopeSettingsPending = null;
+    if (queued === null || this.closed) {
+      return;
+    }
+    for (const apply of queued) {
+      if (this.closed) {
+        break;
+      }
+      apply();
     }
   }
 
@@ -287,11 +420,136 @@ export class NotificationService {
   }
 
   // 分类默认静音已搬到 store/ScopeMuteStore——界面也要读它（会话列表画不画
-  // 铃铛）。留在服务实例里的那份别人拿不到，结果就是"通知不弹、列表却显示
-  // 未静音"这种自相矛盾。
-  // chatId → 该会话是否使用分类默认值 / 自身 mute_for（来自 updateChat*）。
-  private chatUsesDefaultMute: Map<number, boolean> = new Map();
-  private chatOwnMuted: Map<number, boolean> = new Map();
+  // 铃铛）。这里同时保留定时静音到期时间、置顶与提及策略，配合会话/话题覆盖使用。
+  private scopeMutedUntilMs: Map<string, number> = new Map();
+  private scopeDisablePinned: Map<string, boolean> = new Map();
+  private scopeDisableMentions: Map<string, boolean> = new Map();
+  private chatSettings: Map<number, TrackedNotificationSettings> = new Map();
+  private topicSettings: Map<string, TrackedNotificationSettings> = new Map();
+  private chatReadInboxId: Map<number, number> = new Map();
+  private topicReadInboxId: Map<string, number> = new Map();
+  private trackedChats: Map<number, TrackedChatMeta> = new Map();
+
+  private topicKey(chatId: number, topicId: number): string {
+    return `${chatId}:${topicId}`;
+  }
+
+  private noteChatReadInbox(chatId: number, readId: number): void {
+    const prev: number = this.chatReadInboxId.get(chatId) ?? 0;
+    if (readId > prev) {
+      this.chatReadInboxId.set(chatId, readId);
+    }
+  }
+
+  private noteTopicReadInbox(key: string, readId: number): void {
+    const prev: number = this.topicReadInboxId.get(key) ?? 0;
+    if (readId > prev) {
+      this.topicReadInboxId.set(key, readId);
+    }
+  }
+
+  private lastReadInboxIdOf(chatId: number, topicId: number = 0): number {
+    let readId: number = this.chatReadInboxId.get(chatId) ?? 0;
+    const entry = this.chats.entryOf(chatId);
+    if (entry !== undefined && entry.lastReadInboxId > readId) {
+      readId = entry.lastReadInboxId;
+    }
+    if (topicId > 0) {
+      const topicRead: number = this.topicReadInboxId.get(this.topicKey(chatId, topicId)) ?? 0;
+      if (topicRead > readId) {
+        readId = topicRead;
+      }
+    }
+    return readId;
+  }
+
+  private parseNotificationSettings(settings: TdObject): TrackedNotificationSettings {
+    const muteFor: number = (settings['mute_for'] as number | undefined) ?? 0;
+    return {
+      usesDefaultMute: (settings['use_default_mute_for'] as boolean | undefined) ?? true,
+      mutedUntilMs: muteUntilMsFrom(muteFor, this.now()),
+      usesDefaultPreview: (settings['use_default_show_preview'] as boolean | undefined) ?? true,
+      showPreview: (settings['show_preview'] as boolean | undefined) ?? true,
+      usesDefaultDisablePinned:
+        (settings['use_default_disable_pinned_message_notifications'] as boolean | undefined) ?? true,
+      disablePinned: (settings['disable_pinned_message_notifications'] as boolean | undefined) ?? false,
+      usesDefaultDisableMentions:
+        (settings['use_default_disable_mention_notifications'] as boolean | undefined) ?? true,
+      disableMentions: (settings['disable_mention_notifications'] as boolean | undefined) ?? false
+    };
+  }
+
+  private applyScopeNotificationSettings(scopeKey: string, settings: TdObject | undefined): void {
+    const muteFor: number = settings !== undefined ? ((settings['mute_for'] as number | undefined) ?? 0) : 0;
+    const untilMs: number = muteUntilMsFrom(muteFor, this.now());
+    this.scopeMutedUntilMs.set(scopeKey, untilMs);
+    // 写进共享缓存，会话列表和资料页读的是同一份——本服务自己判断"要不要
+    // 弹通知"用的也是它，两边不会再各算各的（issue #110）。
+    setScopeMuted(scopeKey, untilMs > this.now());
+    // 「消息预览」开关。以前这里只取 mute_for，show_preview 拿到手就扔了，
+    // 于是本地通知从来不遵守它（见 store/ScopePreviewStore 的说明）。
+    setScopePreview(scopeKey, settings !== undefined
+      ? ((settings['show_preview'] as boolean | undefined) ?? true) : true);
+    this.scopeDisablePinned.set(scopeKey, settings !== undefined
+      ? ((settings['disable_pinned_message_notifications'] as boolean | undefined) ?? false) : false);
+    this.scopeDisableMentions.set(scopeKey, settings !== undefined
+      ? ((settings['disable_mention_notifications'] as boolean | undefined) ?? false) : false);
+  }
+
+  private applyTrackedPosition(meta: TrackedChatMeta, position: TdObject): void {
+    const list = position['list'] as TdObject | undefined;
+    if (list === undefined) {
+      return;
+    }
+    const key: string = listKeyOf(list);
+    if (key === '') {
+      return;
+    }
+    const order: string = (position['order'] as string | undefined) ?? '0';
+    if (order !== '' && order !== '0') {
+      meta.listKeys.add(key);
+    } else {
+      meta.listKeys.delete(key);
+    }
+  }
+
+  private trackNewChat(chatId: number, chat: TdObject): void {
+    if (chatId === 0) {
+      return;
+    }
+    const positions = chat['positions'] as TdObject[] | undefined;
+    const positionsKnown: boolean = positions !== undefined && Array.isArray(positions);
+    const meta: TrackedChatMeta = {
+      title: (chat['title'] as string | undefined) ?? '',
+      kind: chatKindOf(chat['type'] as TdObject | undefined),
+      listKeys: new Set<string>(),
+      positionsKnown: positionsKnown
+    };
+    if (positionsKnown && positions !== undefined) {
+      for (const p of positions) {
+        this.applyTrackedPosition(meta, p);
+      }
+    }
+    this.trackedChats.set(chatId, meta);
+  }
+
+  private chatTitleOf(chatId: number): string {
+    const entry = this.chats.entryOf(chatId);
+    if (entry !== undefined && entry.title !== '') {
+      return entry.title;
+    }
+    const tracked = this.trackedChats.get(chatId);
+    return tracked !== undefined ? tracked.title : '';
+  }
+
+  private chatKindOfId(chatId: number): ChatKind | undefined {
+    const entry = this.chats.entryOf(chatId);
+    if (entry !== undefined) {
+      return entry.kind;
+    }
+    const tracked = this.trackedChats.get(chatId);
+    return tracked !== undefined ? tracked.kind : undefined;
+  }
 
   // 这个会话在不在我的会话列表里。
   //
@@ -303,15 +561,18 @@ export class NotificationService {
   // **会话还不认识时放行**：那时只是 chat 对象还没到，按"不在列表里"处理会
   // 把真正该响的通知吞掉。宁可多响一次，不可漏一条。
   private inMyChatList(chatId: number): boolean {
-    if (this.chats.entryOf(chatId) === undefined) {
-      return true;
+    if (this.chats.entryOf(chatId) !== undefined) {
+      return this.chats.inAnyChatList(chatId);
     }
-    return this.chats.inAnyChatList(chatId);
+    const tracked = this.trackedChats.get(chatId);
+    if (tracked !== undefined && tracked.positionsKnown) {
+      return tracked.listKeys.size > 0;
+    }
+    return true;
   }
 
   private scopeKeyOf(chatId: number): string {
-    const entry = this.chats.entryOf(chatId);
-    const kind: string = entry !== undefined ? entry.kind : 'private';
+    const kind: ChatKind = this.chatKindOfId(chatId) ?? 'private';
     if (kind === 'channel') {
       return 'channel';
     }
@@ -333,23 +594,62 @@ export class NotificationService {
     return AppStorage.get<boolean>(KEY_NOTIFY_PRIVATE) ?? true;
   }
 
-  // 会话是否应当静音：优先会话自身设置，未覆盖时回落到分类默认。
-  private isChatMuted(chatId: number): boolean {
-    const usesDefault: boolean = this.chatUsesDefaultMute.get(chatId) ?? true;
-    if (!usesDefault) {
-      return this.chatOwnMuted.get(chatId) ?? false;
+  private isScopeMuted(scopeKey: string): boolean {
+    const until = this.scopeMutedUntilMs.get(scopeKey);
+    if (until !== undefined) {
+      return until > this.now();
     }
-    return scopeMuted(this.scopeKeyOf(chatId));
+    return scopeMuted(scopeKey);
+  }
+
+  // 会话/话题是否应当静音：话题覆盖 → 会话覆盖 → 分类默认。
+  private isChatMuted(chatId: number, topicId: number = 0): boolean {
+    if (topicId > 0) {
+      const topic = this.topicSettings.get(this.topicKey(chatId, topicId));
+      if (topic !== undefined && !topic.usesDefaultMute) {
+        return topic.mutedUntilMs > this.now();
+      }
+    }
+    const chat = this.chatSettings.get(chatId);
+    if (chat !== undefined && !chat.usesDefaultMute) {
+      return chat.mutedUntilMs > this.now();
+    }
+    return this.isScopeMuted(this.scopeKeyOf(chatId));
+  }
+
+  private disableMentionsFor(chatId: number, topicId: number = 0): boolean {
+    if (topicId > 0) {
+      const topic = this.topicSettings.get(this.topicKey(chatId, topicId));
+      if (topic !== undefined && !topic.usesDefaultDisableMentions) {
+        return topic.disableMentions;
+      }
+    }
+    const chat = this.chatSettings.get(chatId);
+    if (chat !== undefined && !chat.usesDefaultDisableMentions) {
+      return chat.disableMentions;
+    }
+    return this.scopeDisableMentions.get(this.scopeKeyOf(chatId)) ?? false;
+  }
+
+  private disablePinnedFor(chatId: number, topicId: number = 0): boolean {
+    if (topicId > 0) {
+      const topic = this.topicSettings.get(this.topicKey(chatId, topicId));
+      if (topic !== undefined && !topic.usesDefaultDisablePinned) {
+        return topic.disablePinned;
+      }
+    }
+    const chat = this.chatSettings.get(chatId);
+    if (chat !== undefined && !chat.usesDefaultDisablePinned) {
+      return chat.disablePinned;
+    }
+    return this.scopeDisablePinned.get(this.scopeKeyOf(chatId)) ?? false;
   }
 
   private trackChatNotificationSettings(chatId: number, settings: TdObject | undefined): void {
     if (settings === undefined || chatId === 0) {
       return;
     }
-    const usesDefault: boolean =
-      (settings['use_default_mute_for'] as boolean | undefined) ?? true;
-    this.chatUsesDefaultMute.set(chatId, usesDefault);
-    this.chatOwnMuted.set(chatId, ((settings['mute_for'] as number | undefined) ?? 0) > 0);
+    this.chatSettings.set(chatId, this.parseNotificationSettings(settings));
   }
 
   private refreshScopeMute(): void {
@@ -359,27 +659,50 @@ export class NotificationService {
       'notificationSettingsScopeGroupChats',
       'notificationSettingsScopeChannelChats'
     ];
+    // 缓冲启动/补收初期涌入的消息，直到三类默认设置落定（或超时兜底），
+    // 避免默认未静音/显示预览的空窗期误弹静音群或泄露预览内容。
+    const seq: number = ++this.scopeSettingsSeq;
+    if (this.scopeSettingsTimer !== -1) {
+      clearTimeout(this.scopeSettingsTimer);
+    }
+    if (this.scopeSettingsPending === null) {
+      this.scopeSettingsPending = [];
+    }
+    this.scopeSettingsTimer = setTimeout((): void => {
+      this.releaseScopeSettingsGate(seq);
+    }, SCOPE_SETTINGS_WAIT_MS);
+    const fetches: Promise<void>[] = [];
     for (let i = 0; i < scopes.length; i++) {
       const req: TdRequest = { '@type': 'getScopeNotificationSettings' };
       req['scope'] = { '@type': typeNames[i] } as TdObject;
       const key: string = scopes[i];
-      this.client.send(req).then((res: TdObject): void => {
+      fetches.push(this.client.send(req).then((res: TdObject): void => {
         if (this.closed || this.loggedOut) { return; }
-        const muted: boolean = ((res['mute_for'] as number | undefined) ?? 0) > 0;
-        setScopeMuted(key, muted);
-        setScopePreview(key, (res['show_preview'] as boolean | undefined) ?? true);
+        this.applyScopeNotificationSettings(key, res);
       }).catch((e: TdError): void => {
         logE(`NotificationService.getScopeNotificationSettings(${key}): ${e.message}`);
-      });
+      }));
     }
+    Promise.all(fetches).finally((): void => {
+      this.releaseScopeSettingsGate(seq);
+    });
   }
 
-  // 这个会话的通知能不能带内容。按会话类型落到对应的分类开关上
-  // （单会话覆盖暂不支持，理由见 store/ScopePreviewStore）。
+  // 这个会话/话题的通知能不能带内容：话题覆盖 → 会话覆盖 → 分类默认。
   // 会话还不认识时按"能"——与 TDLib 默认一致。
-  private previewAllowed(chatId: number): boolean {
-    const entry = this.chats.entryOf(chatId);
-    return entry === undefined ? true : scopePreviewForKind(entry.kind);
+  private previewAllowed(chatId: number, topicId: number = 0): boolean {
+    if (topicId > 0) {
+      const topic = this.topicSettings.get(this.topicKey(chatId, topicId));
+      if (topic !== undefined && !topic.usesDefaultPreview) {
+        return topic.showPreview;
+      }
+    }
+    const chat = this.chatSettings.get(chatId);
+    if (chat !== undefined && !chat.usesDefaultPreview) {
+      return chat.showPreview;
+    }
+    const kind = this.chatKindOfId(chatId);
+    return kind === undefined ? true : scopePreviewForKind(kind);
   }
 
   // HarmonyOS 按 (id,label) 标识一行。label 带完整槽位/会话；即使数值哈希碰撞也互不覆盖。
@@ -437,14 +760,16 @@ export class NotificationService {
       return;
     }
     const draft: TdObject = { '@type': 'message', 'content': newContent };
-    const title = this.chats.entryOf(chatId)?.title || str('ns_new_message');
+    const chatTitle: string = this.chatTitleOf(chatId);
+    const title: string = chatTitle !== '' ? chatTitle : str('ns_new_message');
+    const topicId: number = shown.forumTopicId ?? 0;
     const body = notificationBody(title, shown.senderPrefix ?? '', formatPreview(draft),
-      this.previewAllowed(chatId), str('ns_new_message'), str('ns_new_message_body'));
+      this.previewAllowed(chatId, topicId), str('ns_new_message'), str('ns_new_message_body'));
     if (shown.title === body.title && shown.text === body.text) { return; }
     const edited: LocalNotice = {
       id: shown.id, label: shown.label, slotId: shown.slotId, chatId: chatId, messageId: messageId,
       title: body.title, text: body.text, isCall: false, avatarPath: shown.avatarPath,
-      groupName: shown.groupName, senderPrefix: shown.senderPrefix
+      groupName: shown.groupName, senderPrefix: shown.senderPrefix, forumTopicId: shown.forumTopicId
     };
     this.inbox.rows.set(chatId, edited);
     this.publisher.publish(edited, true);
@@ -471,23 +796,36 @@ export class NotificationService {
     if (this.loggedOut || message === undefined || outgoing || chatId === 0) {
       return;
     }
+    const selfId: number = typeof this.chats.selfUserId === 'function' ? this.chats.selfUserId() : 0;
+    if (!isNotifiableIncomingMessage(message, selfId)) {
+      return;
+    }
     if (this.shouldSuppress(chatId)) {
       return;
     }
-    // 判定顺序：会话在不在我的列表里 → 本机类型开关 → 服务端（会话/分类）静音。
-    if (!this.inMyChatList(chatId) || !this.typeAllowed(chatId) || this.isChatMuted(chatId)) {
+    const topicId: number = forumTopicIdOfMessage(message);
+    // 判定顺序：会话在不在我的列表里 → 本机类型开关 → 服务端（话题/会话/分类）静音与提及/置顶例外。
+    if (!this.inMyChatList(chatId) || !this.typeAllowed(chatId)) {
       return;
     }
-    const entry = this.chats.entryOf(chatId);
+    if (!shouldNotifyUnderMute(message, this.isChatMuted(chatId, topicId),
+      this.disableMentionsFor(chatId, topicId), this.disablePinnedFor(chatId, topicId))) {
+      return;
+    }
     const messageId: number = (message['id'] as number | undefined) ?? 0;
     if (messageId <= (this.inbox.rows.get(chatId)?.messageId ?? 0)) {
       return;
     }
+    const readId: number = this.lastReadInboxIdOf(chatId, topicId);
+    if (messageId > 0 && readId > 0 && messageId <= readId) {
+      return;
+    }
     const preview: string = formatPreview(message);
     const who: string = this.senderPrefix(message, chatId);
+    const chatTitle: string = this.chatTitleOf(chatId);
     const body: NotificationBody = notificationBody(
-      entry !== undefined && entry.title !== '' ? entry.title : str('ns_new_message'),
-      who, preview, this.previewAllowed(chatId),
+      chatTitle !== '' ? chatTitle : str('ns_new_message'),
+      who, preview, this.previewAllowed(chatId, topicId),
       str('ns_new_message'), str('ns_new_message_body'));
     const notice: LocalNotice = {
       id: this.noticeIdFor(chatId),
@@ -500,7 +838,8 @@ export class NotificationService {
       messageId: messageId,
       avatarPath: this.senderAvatarPath(message, chatId),
       groupName: this.groupName(),
-      senderPrefix: who
+      senderPrefix: who,
+      forumTopicId: topicId > 0 ? topicId : undefined
     };
     this.inbox.removeLegacy(chatId, this.publisher, (): boolean => true);
     this.inbox.rows.set(chatId, notice);
@@ -516,7 +855,7 @@ export class NotificationService {
   private senderAvatarPath(message: TdObject, chatId: number): string {
     const entry = this.chats.entryOf(chatId);
     const chatPath: string = entry !== undefined ? entry.avatarPath : '';
-    const kind: string = entry !== undefined ? entry.kind : 'private';
+    const kind: ChatKind = this.chatKindOfId(chatId) ?? 'private';
     if (kind === 'private' || kind === 'secret') {
       return chatPath;
     }
@@ -562,8 +901,7 @@ export class NotificationService {
   // 群里换成发信人头像后，正文得点出是谁 —— 否则只剩一张陌生的脸。
   // 频道以自己身份发帖（messageSenderChat 且就是本会话）时不加前缀。
   private senderPrefix(message: TdObject, chatId: number): string {
-    const entry = this.chats.entryOf(chatId);
-    const kind: string = entry !== undefined ? entry.kind : 'private';
+    const kind: ChatKind = this.chatKindOfId(chatId) ?? 'private';
     if (kind === 'private' || kind === 'secret') {
       return '';
     }
@@ -583,8 +921,7 @@ export class NotificationService {
       if (senderChatId === chatId || senderChatId === 0) {
         return ''; // 频道以自己的身份发帖
       }
-      const senderEntry = this.chats.entryOf(senderChatId);
-      return senderEntry !== undefined ? senderEntry.title : '';
+      return this.chatTitleOf(senderChatId);
     }
     return '';
   }

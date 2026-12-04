@@ -119,7 +119,6 @@ export interface ChatTimelineBindings {
   cancelImeFollow: () => void;
   onListViewportHeightChange: (oldHeight: number, height: number) => void;
   onComposerListScroll: (stopped: boolean) => void;
-  onPinnedTimelineScroll?: (delta: number) => void;
 }
 
 export interface PreparedMessageBubble {
@@ -189,7 +188,7 @@ export class ChatTimelineSession {
   composerAtTail: boolean = false;
   private finishDrawerDismissTap?: () => void;
 
-  jumpLandingHolding(): boolean { return this.bindings!.jumpLandingHolding(); }
+  jumpLandingHolding(): boolean { return this.bindings !== null && this.bindings.jumpLandingHolding(); }
 
   bind(bindings: ChatTimelineBindings): void { this.bindings = bindings; }
 
@@ -273,7 +272,7 @@ export class ChatTimelineSession {
   // album members here deletes the visible boundary row when an older page
   // completes an album, which makes List lose its position anchor.
   rowKeyOf: (g: AlbumGroup) => string = (g: AlbumGroup): string =>
-    repeatRowKey(g, this.bindings!.langEpoch(), this.listRebuildEpoch);
+    repeatRowKey(g, this.bindings !== null ? this.bindings.langEpoch() : 0, this.listRebuildEpoch);
 
   // 当过窗口首行的行。见 util/collapseAlbums 的 RunHeadHints——这是把「向上翻页」
   // 变成纯插入的另一半，另一半是首行日期胶囊按 hasMoreOlder 决定。
@@ -358,7 +357,6 @@ export class ChatTimelineSession {
   userScrollOffsetTotal: number = 0;
 
   nextDidScrollIsUserDriven: boolean = false;
-  nextDidScrollForPinnedCollapse: boolean = false;
 
   // A pending anchor correction yields while the list is still moving. This
   // keeps an in-flight page response from racing the active drag/fling.
@@ -446,14 +444,15 @@ export class ChatTimelineSession {
   imagePrefetcher: BasicPrefetcher = new BasicPrefetcher(this.groupsData);
 
   runHeadHints(): RunHeadHints {
-    const timelineStore: MessageStore | null = this.bindings!.store();
+    const timelineStore: MessageStore | null = this.bindings?.store() ?? null;
     const moreOlder: boolean = timelineStore !== null && timelineStore.getHasMoreOlder();
     return {
       moreOlderAbove: moreOlder,
       stickyRunHeads: this.stickyRunHeads,
       // 首屏还没落定、或者有待落地的跳转时不扣行——那两条路要按 groupIndexOf
       // 找目标，扣掉的成员会让它返回 -1。
-      withholdPartialAlbum: moreOlder && this.didInitialScroll && this.bindings!.pendingJumpId() === 0
+      withholdPartialAlbum: moreOlder && this.didInitialScroll && this.bindings !== null &&
+        this.bindings.pendingJumpId() === 0
     };
   }
 
@@ -466,7 +465,7 @@ export class ChatTimelineSession {
   }
 
   timelineGeometryDividerId(): number {
-    const timelineStore: MessageStore | null = this.bindings!.store();
+    const timelineStore: MessageStore | null = this.bindings?.store() ?? null;
     if (this.resumeDividerId > 0) {
       return this.resumeDividerId;
     }
@@ -477,12 +476,14 @@ export class ChatTimelineSession {
   }
 
   replaceTimelineGroups(groups: AlbumGroup[]): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     this.viewportGeometry.reconcile(
-      this.bindings!.chatId(),
-      conversationScopeId(this.bindings!.threadRootId(), this.bindings!.forumTopicId(), this.bindings!.directMessagesTopicId()),
+      bindings.chatId(),
+      conversationScopeId(bindings.threadRootId(), bindings.forumTopicId(), bindings.directMessagesTopicId()),
       groups,
-      this.bindings!.screenW(),
-      this.bindings!.langEpoch(),
+      bindings.screenW(),
+      bindings.langEpoch(),
       this.timelineGeometryDividerId()
     );
     if (this.lazyTimelineEnabled) {
@@ -494,22 +495,26 @@ export class ChatTimelineSession {
   }
 
   private publishLazyRows(groups: AlbumGroup[]): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     this.groups = groups;
     // Keep the existing session invariant; the lazy branch does not subscribe
     // to this array. Prefetch data and geometry have already been reconciled.
     this.timelineRows = groups;
-    this.lazyRows.setRows(groups, this.rowKeyOf, this.bindings!.langEpoch(), this.listRebuildEpoch);
+    this.lazyRows.setRows(groups, this.rowKeyOf, bindings.langEpoch(), this.listRebuildEpoch);
   }
 
   // 纯前插：在**同一个** @Local 数组上 splice，再把内容变了的旧行按下标原地换掉。
   // 之后 timelineRows 与 next 逐项同对象（不变量：与 this.groups 一致）。
   splicePrependGroups(next: AlbumGroup[], head: number): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     this.viewportGeometry.reconcile(
-      this.bindings!.chatId(),
-      conversationScopeId(this.bindings!.threadRootId(), this.bindings!.forumTopicId(), this.bindings!.directMessagesTopicId()),
+      bindings.chatId(),
+      conversationScopeId(bindings.threadRootId(), bindings.forumTopicId(), bindings.directMessagesTopicId()),
       next,
-      this.bindings!.screenW(),
-      this.bindings!.langEpoch(),
+      bindings.screenW(),
+      bindings.langEpoch(),
       this.timelineGeometryDividerId()
     );
     if (this.lazyTimelineEnabled) {
@@ -559,12 +564,14 @@ export class ChatTimelineSession {
   // 不变量与 splicePrependGroups 相同：完事后 timelineRows 与 next 逐项同对象，
   // 不同就整份回退。
   spliceAppendGroups(next: AlbumGroup[], appended: number): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     this.viewportGeometry.reconcile(
-      this.bindings!.chatId(),
-      conversationScopeId(this.bindings!.threadRootId(), this.bindings!.forumTopicId(), this.bindings!.directMessagesTopicId()),
+      bindings.chatId(),
+      conversationScopeId(bindings.threadRootId(), bindings.forumTopicId(), bindings.directMessagesTopicId()),
       next,
-      this.bindings!.screenW(),
-      this.bindings!.langEpoch(),
+      bindings.screenW(),
+      bindings.langEpoch(),
       this.timelineGeometryDividerId()
     );
     if (this.lazyTimelineEnabled) {
@@ -605,12 +612,14 @@ export class ChatTimelineSession {
   // MOVED 就是这么来的）。留下的行若内容变了（例如砍头后新首行拿到粘滞昵称），
   // 按下标原地换对象。不变量与 splicePrependGroups 相同：逐项同对象，否则回退。
   spliceDropGroups(next: AlbumGroup[], kind: string, count: number): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     this.viewportGeometry.reconcile(
-      this.bindings!.chatId(),
-      conversationScopeId(this.bindings!.threadRootId(), this.bindings!.forumTopicId(), this.bindings!.directMessagesTopicId()),
+      bindings.chatId(),
+      conversationScopeId(bindings.threadRootId(), bindings.forumTopicId(), bindings.directMessagesTopicId()),
       next,
-      this.bindings!.screenW(),
-      this.bindings!.langEpoch(),
+      bindings.screenW(),
+      bindings.langEpoch(),
       this.timelineGeometryDividerId()
     );
     if (this.lazyTimelineEnabled) {
@@ -651,11 +660,13 @@ export class ChatTimelineSession {
   }
 
   commitTimelineSnapshot(): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     const next: ChatTimelineSnapshot = coalesceChatTimelineSnapshot(this.timelineSnapshot, {
       hasVisibleRows: this.visibleGroupCount > 0,
       messageLoadState: this.messageLoadState, messageLoadError: this.messageLoadError,
       olderLoadState: this.olderLoadState, newerLoadState: this.newerLoadState,
-      isChannel: this.bindings!.isChannel(), isGroup: this.bindings!.isGroup()
+      isChannel: bindings.isChannel(), isGroup: bindings.isGroup()
     });
     if (next !== this.timelineSnapshot) {
       this.timelineSnapshot = next;
@@ -813,11 +824,11 @@ export class ChatTimelineSession {
   // 的一层：读 this.bindings!.playSlotKey() 传进去，不新建对象、不打日志——每行每帧各调
   // 一次，是消息行的热路径。
   albumReuseShape(g: AlbumGroup): string {
-    return albumReuseShape(g, this.bindings!.playSlotKey());
+    return albumReuseShape(g, this.bindings !== null ? this.bindings.playSlotKey() : '');
   }
 
   rowPlaySlotKey(g: AlbumGroup): string {
-    return rowPlaySlotKey(g, this.bindings!.playSlotKey());
+    return rowPlaySlotKey(g, this.bindings !== null ? this.bindings.playSlotKey() : '');
   }
 
   // Prepare the row once for this build invocation. `data` used to repeat all
@@ -825,10 +836,11 @@ export class ChatTimelineSession {
   prepareMessageBubble(g: AlbumGroup, pageInputs: RowPageInputs): PreparedMessageBubble {
     // 页面级输入一次读完（见 rowPageInputs：只收状态、且每行无条件读的那部分）。
     const page: RowPageInputs = pageInputs;
+    const bindings = this.bindings;
     // 行局部的播放位。起播位置同理：只有拥有播放位的那一行才谈得上续播位置，
     // 其余行给 0——否则它一变，整屏的缓存又一起作废。
     const rowSlot: string = rowPlaySlotKey(g, page.playSlotKey);
-    const rowSlotStartMs: number = rowSlot === '' ? 0 : this.bindings!.playSlotStartMs();
+    const rowSlotStartMs: number = rowSlot === '' || bindings === null ? 0 : bindings.playSlotStartMs();
     const paused: boolean = page.pausedIds.has(g.head.id);
     const forcePlay: boolean = page.forcedIds.has(g.head.id);
     const playbackFailed: boolean = page.failedIds.has(g.head.id);
@@ -838,7 +850,7 @@ export class ChatTimelineSession {
     const showResumeDivider: boolean = this.resumeDividerId !== 0 &&
       g.memberIds.indexOf(this.resumeDividerId) >= 0;
     const showTimelineDivider: boolean = showUnreadDivider || showResumeDivider;
-    const isPinnedMsg: boolean = (this.bindings!.store()?.getPinnedIds() ?? []).indexOf(g.head.id) >= 0;
+    const isPinnedMsg: boolean = (bindings?.store()?.getPinnedIds() ?? []).indexOf(g.head.id) >= 0;
     const paidMediaPending: boolean = page.paidMediaPendingIds.has(g.head.id);
     const editingActive: boolean = page.editingActive;
     const animateIn: boolean = page.freshSinceId !== 0 && g.head.id > page.freshSinceId;
@@ -848,8 +860,8 @@ export class ChatTimelineSession {
     // 本行已选中的成员（相册逐格勾选用）。**只算本行**：把整个选择集放进 data
     // 会让每点一下就把所有行的 prepare 缓存键打翻。非多选态直接给空数组，
     // 平时零成本。
-    const selectedMemberIds: number[] = page.selectionActive
-      ? g.memberIds.filter((id: number): boolean => this.bindings!.selection.isMemberSelected(id))
+    const selectedMemberIds: number[] = page.selectionActive && bindings !== null
+      ? g.memberIds.filter((id: number): boolean => bindings.selection.isMemberSelected(id))
       : [];
     // 【必须进 cacheKey】它决定 ReusableMessageBubble 派发到轻量气泡还是完整
     // 气泡，而**轻量那条不画表情行**。
@@ -871,8 +883,9 @@ export class ChatTimelineSession {
       (showResumeDivider ? 4 : 0) |
       (isPinnedMsg ? 32 : 0) | (paidMediaPending ? 64 : 0) | (paused ? 128 : 0) |
       (forcePlay ? 256 : 0) | (playbackFailed ? 512 : 0) | (animateIn ? 1024 : 0);
+    const chatId: number = bindings !== null ? bindings.chatId() : 0;
     const cacheKey: string = this.preparedKeyCache.prepare(g, this.rowKeyOf(g),
-      this.bindings!.chatId(), keyFlags, rowSlot, rowSlotStartMs,
+      chatId, keyFlags, rowSlot, rowSlotStartMs,
       audio ? this.messageListRevision : 0, this.chatBackgroundRevision, contentWidth,
       selectedMemberIds, page.keyPart);
     const cached: PreparedMessageBubble | undefined = this.preparedMessageCache.get(cacheKey);
@@ -882,23 +895,23 @@ export class ChatTimelineSession {
     // Queue lookup walks the loaded message list. It now runs only when an
     // audio row or the list revision genuinely changes, not on every page-wide
     // rerender of an otherwise stable cached row.
-    const audioQueuePosition: number = audio
-      ? this.bindings!.musicQueue.queuePosition(this.messages, g.head.id) : 0;
-    const audioQueueLength: number = audio ? this.bindings!.musicQueue.queueLength(this.messages) : 0;
-    const audioHasPrevious: boolean = audio
-      ? this.bindings!.musicQueue.hasPrevious(this.messages, g.head.id) : false;
-    const audioHasNext: boolean = audio
-      ? this.bindings!.musicQueue.hasNext(this.messages, g.head.id) : false;
+    const audioQueuePosition: number = audio && bindings !== null
+      ? bindings.musicQueue.queuePosition(this.messages, g.head.id) : 0;
+    const audioQueueLength: number = audio && bindings !== null ? bindings.musicQueue.queueLength(this.messages) : 0;
+    const audioHasPrevious: boolean = audio && bindings !== null
+      ? bindings.musicQueue.hasPrevious(this.messages, g.head.id) : false;
+    const audioHasNext: boolean = audio && bindings !== null
+      ? bindings.musicQueue.hasNext(this.messages, g.head.id) : false;
     // 与 cacheKey 里用的是同一个值（canRenderLightweightPlainText 只是把
     // context 的两个计数转发给 …Row，结果必然一致），别再算第二遍。
     const lightweightPlainText: boolean = lightweightRow;
     const data: MessageBubbleRenderData = {
-      chatId: this.bindings!.chatId(), contentWidth, splitLayout: page.splitLayout === true, isGroup: page.isGroup, isChannel: page.isChannel,
+      chatId, contentWidth, splitLayout: page.splitLayout === true, isGroup: page.isGroup, isChannel: page.isChannel,
       canReply: page.canReply,
-      canReport: !this.bindings!.header().isSecretChat() && !this.bindings!.header().isSavedMessages(),
+      canReport: bindings !== null && !bindings.header().isSecretChat() && !bindings.header().isSavedMessages(),
       selectionActive: page.selectionActive,
       selectedMemberIds,
-      liveSharingId: page.liveLocationMessageId, themeBubbleOut: this.bindings!.chatBg().bubbleOutColor,
+      liveSharingId: page.liveLocationMessageId, themeBubbleOut: bindings !== null ? bindings.chatBg().bubbleOutColor : '',
       showUnreadDivider: showTimelineDivider,
       dividerIsResume: showResumeDivider,
       paidMediaPending,
@@ -1128,26 +1141,28 @@ export class ChatTimelineSession {
   }
 
   handleTimelineTouch(e: TouchEvent): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     if (e.type === TouchType.Down) {
-      this.finishDrawerDismissTap = this.bindings!.captureDrawerDismissTap();
+      this.finishDrawerDismissTap = bindings.captureDrawerDismissTap();
       this.userTouchSeq++;
       this.scrollActionSeq++;
-      this.bindings!.onUserTimelineInput();
+      bindings.onUserTimelineInput();
       this.followIntentEpoch++;
       this.initialJumpTargetId = 0;
       this.bottomLayoutFollowSeq++;
       this.bottomFollowPending = false;
       this.initialViewportFillEnabled = false;
       this.finishInitialMessageStageForInteraction();
-      this.bindings!.cancelImeFollow();
+      bindings.cancelImeFollow();
       this.listTouchActive = true;
       // 手指按到列表上＝位置归用户所有，撤掉刚发送时那条强制贴底窗口和程序化平滑贴底。
       this.endProgrammaticTailScroll();
       this.clearSelfSendFollow();
-      this.keyboardUpAtTouchDown = this.bindings!.keyboardVisible();
+      this.keyboardUpAtTouchDown = bindings.keyboardVisible();
       this.olderArmed = true;
-      this.bindings!.flash.cancelFlash();
-      this.bindings!.closeBottomPanels();
+      bindings.flash.cancelFlash();
+      bindings.closeBottomPanels();
     } else if (e.type === TouchType.Up || e.type === TouchType.Cancel) {
       this.listTouchActive = false;
       this.keyboardUpAtTouchDown = false;
@@ -1159,7 +1174,7 @@ export class ChatTimelineSession {
       // 按下又抬起、中间根本没滑（listUserScrollActive 没翻真）：不会有
       // onFloatDateHidden，按住那一会儿被翻译滑动闸攒下的状态得在这里放出。
       if (!this.listUserScrollActive) {
-        this.bindings!.translation.onListSettled();
+        bindings.translation.onListSettled();
       }
       // 到达绝对顶部后的剩余 active 是边缘回弹。此时 shouldPrimePrependAnchor
       // 会在发布前按住首行，可立即消费已预取页，不必再等完整个回弹周期。
@@ -1171,23 +1186,25 @@ export class ChatTimelineSession {
   }
 
   handleTimelineScrollIndex(start: number, end: number): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     const traced = drawnStageMetrics.begin(DrawnStage.ScrollIndex);
     try {
-      this.bindings!.playSlot.armSettle();
+      bindings.playSlot.armSettle();
       this.curStartIdx = start;
       this.curEndIdx = end;
       this.indexGroupsLen = this.groups.length;
       this.viewportFirstRowId = this.groups[start]?.head.rowId ?? 0;
       this.viewportLastRowId = this.groups[end]?.head.rowId ?? 0;
-      if (this.bindings!.imeTailPinned()) {
+      if (bindings.imeTailPinned()) {
         return;
       }
       this.refreshAtBottom();
       this.fillViewportIfNeeded();
       this.curBottomId = this.bottomVisibleId(end);
-      this.bindings!.syncReturnState();
-      this.bindings!.markVisibleRead(end);
-      this.bindings!.topCard.updatePinnedFromScroll(start);
+      bindings.syncReturnState();
+      bindings.markVisibleRead(end);
+      bindings.topCard.updatePinnedFromScroll(start);
       const visible: PrefetchRange | null =
         clampPrefetchRange(start, end, this.groupsData.totalCount());
       if (visible !== null) {
@@ -1201,14 +1218,14 @@ export class ChatTimelineSession {
         }
       }
       if (!this.chatTgsScrollActive) {
-        this.bindings!.translation.drive(this.bindings!.translateChatsEnabled(), start, end);
+        bindings.translation.drive(bindings.translateChatsEnabled(), start, end);
       }
       this.syncMediaWindow(start, end);
       if (olderTriggerHit(start, OLDER_TRIGGER_ROWS)) {
         // 落地后的 start 天然贴着触发线：loadAround 只在目标上方放 15 行，而
         // ScrollAlign.START 不算 contentStartOffset。这一页取回来就是一次前插。
         // olderArmed 不动，用户下一次滑动照样能取。
-        if (!this.bindings!.jumpLandingHolding()) {
+        if (!bindings.jumpLandingHolding()) {
           this.maybeLoadOlder();
         }
       }
@@ -1219,38 +1236,37 @@ export class ChatTimelineSession {
   }
 
   handleTimelineWillScroll(_offset: number, _state: ScrollState, source: ScrollSource): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     // A new wheel/key/scrollbar gesture takes ownership; an existing fling or
     // edge spring does not cancel a send explicitly requested during that motion.
     if (_offset !== 0 && (source === ScrollSource.DRAG || source === ScrollSource.OTHER_USER_INPUT ||
       source === ScrollSource.SCROLL_BAR)) {
       this.finishDrawerDismissTap = undefined;
-      this.bindings!.topCard.onPinnedUserScroll();
+      bindings.topCard.onPinnedUserScroll();
       if (!this.listTouchActive) {
         // Wheel and scrollbar input can take over without a preceding Touch.Down.
         this.scrollActionSeq++;
-        this.bindings!.onUserTimelineInput();
+        bindings.onUserTimelineInput();
       }
       this.followIntentEpoch++;
       this.initialJumpTargetId = 0;
       this.clearSelfSendFollow();
       this.endProgrammaticTailScroll();
-      this.bindings!.cancelImeFollow();
+      bindings.cancelImeFollow();
       this.bottomLayoutFollowSeq++;
       this.bottomFollowPending = false;
     }
     this.nextDidScrollIsUserDriven = source !== ScrollSource.SCROLLER &&
       source !== ScrollSource.SCROLLER_ANIMATION;
-    this.nextDidScrollForPinnedCollapse = source === ScrollSource.DRAG ||
-      source === ScrollSource.FLING || source === ScrollSource.OTHER_USER_INPUT ||
-      source === ScrollSource.SCROLL_BAR || source === ScrollSource.SCROLL_BAR_FLING;
   }
 
   handleTimelineDidScroll(offset: number, state: ScrollState): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     const traced = drawnStageMetrics.begin(DrawnStage.ScrollDid);
     try {
-      const pinnedScrollUserDriven: boolean = this.nextDidScrollForPinnedCollapse;
-      this.nextDidScrollForPinnedCollapse = false;
-      if (this.bindings!.imeTailPinned() && !this.listTouchActive) {
+      if (bindings.imeTailPinned() && !this.listTouchActive) {
         return;
       }
       if (state !== ScrollState.Idle && offset !== 0 && !this.isProgrammaticTailScrollActive()) {
@@ -1260,18 +1276,12 @@ export class ChatTimelineSession {
         this.userScrollOffsetTotal += offset;
       }
       this.nextDidScrollIsUserDriven = false;
-      if (pinnedScrollUserDriven && state !== ScrollState.Idle && offset !== 0 &&
-        !this.isProgrammaticTailScrollActive() &&
-        !this.bindings!.jumpLandingHolding() &&
-        this.bindings!.pendingJumpId() === 0) {
-        this.bindings!.onPinnedTimelineScroll?.(offset);
-      }
       const prevAtBottom: boolean = this.atBottom;
       this.refreshAtBottom();
       if (this.atBottom && !prevAtBottom) {
-        this.bindings!.syncReturnState?.();
+        bindings.syncReturnState?.();
       }
-      this.bindings!.flash.syncFlashRect();
+      bindings.flash.syncFlashRect();
       if (state === ScrollState.Scroll) {
         this.accumulateNewerDrag(offset);
       }
@@ -1287,12 +1297,14 @@ export class ChatTimelineSession {
         this.updateFloatDate(this.curStartIdx);
       }
       if (!this.timelineScrollActive && !this.listTouchActive && this.composerAtTail) {
-        this.bindings!.onComposerListScroll(false);
+        bindings.onComposerListScroll(false);
       }
     } finally { drawnStageMetrics.end(traced); }
   }
 
   handleTimelineScrollStart(): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     // 实时新消息触发的程序化平滑贴底（B1）不是用户手动滑屏：
     // 绝不能开启 fastScroll、setScrollActive(true)（否则 MessageStore 会冻结后续
     // update 通知且占位/动画降级）或暂停贴纸解码。用户一旦按住或拖拽会立即取消此标记。
@@ -1300,23 +1312,23 @@ export class ChatTimelineSession {
       return;
     }
     this.timelineScrollActive = true;
-    this.bindings!.playSlot.setScrolling(true);
+    bindings.playSlot.setScrolling(true);
     setScrollActive(true);
     // 滑动期间停掉贴纸解码/帧缓存线程，理由见 AlphaStickerStore.setStickerDecodePaused。
     setStickerDecodePaused(true);
     this.finishInitialMessageStageForInteraction();
     this.pauseChatTgsForScroll();
-    this.bindings!.dismissKeyboardOnUserScroll();
+    bindings.dismissKeyboardOnUserScroll();
   }
 
   // Live arrivals also grow a stationary timeline, without a touch-up or scroll-stop.
   // Run outside publication and use only the viewport that ArkUI actually reported.
   private queueIdleWindowTrim(): void {
-    if (this.idleTrimQueued || this.listTouchActive || this.timelineScrollActive) { return; }
+    if (this.idleTrimQueued || this.listTouchActive || this.timelineScrollActive || this.bindings === null) { return; }
     this.idleTrimQueued = true;
     this.scheduleScrollWork((): void => {
       this.idleTrimQueued = false;
-      if (!this.pageVisible || !this.didInitialScroll || this.bindings!.pendingJumpId() !== 0 ||
+      if (this.bindings === null || !this.pageVisible || !this.didInitialScroll || this.bindings.pendingJumpId() !== 0 ||
         this.viewportFirstRowId === 0 || this.viewportLastRowId === 0 ||
         this.groups[this.curStartIdx]?.head.rowId !== this.viewportFirstRowId ||
         this.groups[this.curEndIdx]?.head.rowId !== this.viewportLastRowId) { return; }
@@ -1328,13 +1340,15 @@ export class ChatTimelineSession {
   // 滑动热路径里动行数等于在用户手底下抽地板。判据与实现见
   // MessageStore.trimWindowTo。
   maybeTrimWindow(keepLiveTail: boolean = false): void {
-    const store: MessageStore | null = this.bindings!.store();
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
+    const store: MessageStore | null = bindings.store();
     if (store === null || this.listTouchActive || this.timelineScrollActive) {
       return;
     }
     // 刚落地时 curStartIdx/curEndIdx 可能还是跳转前那一份，按它下刀会把目标
     // 行本身裁掉。等窗口放手再裁——裁剪本来就只在停稳时做，晚几百毫秒无损。
-    if (this.bindings!.jumpLandingHolding()) {
+    if (bindings.jumpLandingHolding()) {
       return;
     }
     const groups: AlbumGroup[] = this.groups;
@@ -1383,13 +1397,22 @@ export class ChatTimelineSession {
   }
 
   handleTimelineScrollStop(): void {
+    const bindings = this.bindings;
+    if (bindings === null) {
+      this.endProgrammaticTailScroll();
+      this.timelineScrollActive = false;
+      this.nextDidScrollIsUserDriven = false;
+      setScrollActive(false);
+      setStickerDecodePaused(false);
+      return;
+    }
     // 程序化平滑贴底自然结束：从未进入过滑动态（未停贴纸/未设 scrollActive），
     // 只需清标记、刷新贴底判定与底栏状态即可，避免无意义的 ScrollStop 重清扫。
     if (this.programmaticTailScrollActive && !this.timelineScrollActive && !this.listUserScrollActive) {
       this.endProgrammaticTailScroll();
       this.refreshAtBottom();
-      this.bindings!.syncReturnState?.();
-      this.bindings!.onComposerListScroll?.(true);
+      bindings.syncReturnState?.();
+      bindings.onComposerListScroll?.(true);
       return;
     }
     this.endProgrammaticTailScroll();
@@ -1402,7 +1425,6 @@ export class ChatTimelineSession {
       try {
         this.timelineScrollActive = false;
         this.nextDidScrollIsUserDriven = false;
-        this.nextDidScrollForPinnedCollapse = false;
       } finally { drawnStageMetrics.end(state); }
       const effects = drawnStageMetrics.begin(DrawnStage.ScrollStopEffects);
       try {
@@ -1415,7 +1437,7 @@ export class ChatTimelineSession {
       const flush = drawnStageMetrics.begin(DrawnStage.ScrollStopFlush);
       try {
         // Deferred message updates must reach visible work before it runs.
-        this.bindings!.store()?.flushScrollDeferredUpdate();
+        bindings.store()?.flushScrollDeferredUpdate();
       } finally { drawnStageMetrics.end(flush); }
       const trim = drawnStageMetrics.begin(DrawnStage.ScrollStopTrim);
       try {
@@ -1431,12 +1453,12 @@ export class ChatTimelineSession {
       } finally { drawnStageMetrics.end(visible); }
       const play = drawnStageMetrics.begin(DrawnStage.ScrollStopPlay);
       try {
-        this.bindings!.playSlot.setScrolling(false);
-        this.bindings!.playSlot.armSettle();
+        bindings.playSlot.setScrolling(false);
+        bindings.playSlot.armSettle();
       } finally { drawnStageMetrics.end(play); }
       const cache = drawnStageMetrics.begin(DrawnStage.ScrollStopCache);
       try {
-        this.bindings!.capMessageReuseBuckets();
+        bindings.capMessageReuseBuckets();
       } finally { drawnStageMetrics.end(cache); }
       const schedule = drawnStageMetrics.begin(DrawnStage.ScrollStopSchedule);
       try {
@@ -1451,18 +1473,20 @@ export class ChatTimelineSession {
       if (this.selfSendFollowActive() && this.canFollowTail()) {
         this.glueBottom('L_selfSend');
       }
-      this.bindings!.onComposerListScroll?.(true);
+      bindings.onComposerListScroll?.(true);
     } finally { drawnStageMetrics.end(stop); }
   }
 
   handleTimelineAreaChange(area: Area): void {
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
     const y: number = area.globalPosition.y as number;
     const height: number = Number(area.height);
     const oldHeight = this.listViewportHeight;
     this.listViewportHeight = Number.isFinite(height) && height > 0 ? height : 0;
-    this.bindings!.playSlot.setViewportCenter(y + height / 2);
+    bindings.playSlot.setViewportCenter(y + height / 2);
     if (this.listViewportHeight > 0 && this.listViewportHeight !== oldHeight) {
-      this.bindings!.onListViewportHeightChange?.(oldHeight, this.listViewportHeight);
+      bindings.onListViewportHeightChange?.(oldHeight, this.listViewportHeight);
     }
   }
 
@@ -1507,7 +1531,7 @@ export class ChatTimelineSession {
     // start 是 List「显示区」的第一行，包括已经滚到浮动标题栏底下的那一行；
     // 日期条要报的是用户看得见的第一行，见 util/floatDateGate.firstRowBelowChrome。
     const top: number = firstRowBelowChrome(start, this.groups.length,
-      this.bindings!.headerChromeHeight(), (index: number): number => this.rowBottomVp(index));
+      this.bindings !== null ? this.bindings.headerChromeHeight() : 0, (index: number): number => this.rowBottomVp(index));
     // 两道判据的归属见 util/floatDateGate 的注释：扫不扫 groups 由这里判（数据
     // 在这边），续不续期由日期条自己判（定时器在那边）。
     if (!floatDateNeedsRescan(top, this.floatDateIndex)) {
@@ -1558,7 +1582,7 @@ export class ChatTimelineSession {
     // 就是"边滑边跳"（用户 2026-09-09 实测），见 util/deferredTranslation。
     // 放在翻假**之后**：flushPending 会经 land() 再问一次 listMoving()。
     // onListSettled = 放出滑动中攒下的「翻译中/失败」 + 补跑挡下的 drive + 落译文。
-    this.bindings!.translation.onListSettled();
+    this.bindings?.translation.onListSettled();
   }
 
   measuredAtBottom(scrollerAtEnd: boolean): boolean | undefined {
@@ -1597,9 +1621,11 @@ export class ChatTimelineSession {
   // 判定本身在 util/atBottom（10 条测）：那里记着两条上线过的 bug——
   // isAtEnd() 瞬时误报导致把用户从中间拽到最新，以及拿陈旧行号否决导致的自锁死。
   refreshAtBottom(): void {
-    const timelineStore: MessageStore | null = this.bindings!.store();
-    const viewerOpen: boolean = this.bindings!.viewerOpen();
-    const imeTailPinned: boolean = this.bindings!.imeTailPinned();
+    const bindings = this.bindings;
+    if (bindings === null) { return; }
+    const timelineStore: MessageStore | null = bindings.store();
+    const viewerOpen: boolean = bindings.viewerOpen();
+    const imeTailPinned: boolean = bindings.imeTailPinned();
     const scrollerAtEnd: boolean = (viewerOpen || imeTailPinned) ? false : this.scroller.isAtEnd();
     const hasMoreNewer: boolean = timelineStore !== null && timelineStore.getHasMoreNewer();
     if (hasMoreNewer || this.stayAtUnread || viewerOpen) { this.composerAtTail = false; }
@@ -1648,7 +1674,7 @@ export class ChatTimelineSession {
   // 把可见行区间换算成消息 id 区间交给 store。外扩几行做缓冲，滑动时不会
   // 因为一行之差反复取消又重下。
   syncMediaWindow(startIdx: number, endIdx: number): void {
-    const store = this.bindings!.store();
+    const store = this.bindings?.store() ?? null;
     if (store === null) {
       return;
     }
@@ -1669,33 +1695,34 @@ export class ChatTimelineSession {
   // 翻译 + 媒体窗口的统一驱动。滑动时由 onScrollIndex 带着真实区间调用，
   // 数据变化时由这里按"当前视口"调用一次 —— 否则进页面不滑动就什么都不发生。
   driveVisibleWork(settlePlayback: boolean = true): void {
-    if (this.groups.length === 0) {
+    const bindings = this.bindings;
+    if (bindings === null || this.groups.length === 0) {
       return;
     }
     const bottom = drawnStageMetrics.begin(DrawnStage.VisibleBottom);
     try { this.refreshAtBottom(); } finally { drawnStageMetrics.end(bottom); }
     if (this.curEndIdx >= 0 && this.curEndIdx < this.groups.length) {
       this.curBottomId = this.bottomVisibleId(this.curEndIdx);
-      this.bindings!.syncReturnState();
+      bindings.syncReturnState();
       const read = drawnStageMetrics.begin(DrawnStage.VisibleRead);
-      try { this.bindings!.markVisibleRead(this.curEndIdx); } finally { drawnStageMetrics.end(read); }
+      try { bindings.markVisibleRead(this.curEndIdx); } finally { drawnStageMetrics.end(read); }
     }
     if (this.curStartIdx >= 0 && this.curStartIdx < this.groups.length) {
       const pinned = drawnStageMetrics.begin(DrawnStage.VisiblePinned);
-      try { this.bindings!.topCard.updatePinnedFromScroll(this.curStartIdx); } finally { drawnStageMetrics.end(pinned); }
+      try { bindings.topCard.updatePinnedFromScroll(this.curStartIdx); } finally { drawnStageMetrics.end(pinned); }
     }
     // 首帧之前还没有滚动事件，curStartIdx/curEndIdx 是 -1：用首屏兜底
     // （聊天默认停在底部，所以取末尾一屏），滑动事件到了会立刻纠正。
     const range: VisibleRange = visibleRangeOrFallback(
-      this.curStartIdx, this.curEndIdx, this.groups.length, this.bindings!.listCachedCount());
+      this.curStartIdx, this.curEndIdx, this.groups.length, bindings.listCachedCount());
     const translation = drawnStageMetrics.begin(DrawnStage.VisibleTranslation);
-    try { this.bindings!.translation.drive(this.bindings!.translateChatsEnabled(), range.start, range.end); }
+    try { bindings.translation.drive(bindings.translateChatsEnabled(), range.start, range.end); }
     finally { drawnStageMetrics.end(translation); }
     const media = drawnStageMetrics.begin(DrawnStage.VisibleMedia);
     try { this.syncMediaWindow(range.start, range.end); } finally { drawnStageMetrics.end(media); }
     // 同一个道理：数据一变（新消息到达、翻页、被查看器等场景清空候选表后
     // 恢复）就补一次播放位判定，不指望用户正好在这一刻滚动。
-    if (settlePlayback) { this.bindings!.playSlot.armSettle(); }
+    if (settlePlayback) { bindings.playSlot.armSettle(); }
   }
 
   anchorItemY(index: number): number {
@@ -1853,9 +1880,11 @@ export class ChatTimelineSession {
   private preImeStackFromEnd: boolean = true;
 
   stackFromEndWanted(): boolean {
-    const timelineStore: MessageStore | null = this.bindings!.store();
-    const isThread: boolean = this.bindings!.threadRootId() > 0;
-    const isJumpAnchored: boolean = this.initialJumpTargetId > 0 || this.bindings!.pendingJumpId() !== 0;
+    const bindings = this.bindings;
+    if (bindings === null) { return this.preImeStackFromEnd; }
+    const timelineStore: MessageStore | null = bindings.store();
+    const isThread: boolean = bindings.threadRootId() > 0;
+    const isJumpAnchored: boolean = this.initialJumpTargetId > 0 || bindings.pendingJumpId() !== 0;
     const forceTopAnchored: boolean = isThread || isJumpAnchored;
     const wanted: boolean = stackFromEndWanted(
       timelineStore !== null && timelineStore.getHasMoreNewer(),
@@ -1868,7 +1897,7 @@ export class ChatTimelineSession {
       this.preImeStackFromEnd = false;
       return false;
     }
-    if (this.bindings!.imeTailPinned()) {
+    if (bindings.imeTailPinned()) {
       return this.preImeStackFromEnd || wanted;
     }
     this.preImeStackFromEnd = wanted;
@@ -1953,7 +1982,7 @@ export class ChatTimelineSession {
 
   pauseChatTgsForScroll(): void {
     this.chatTgsScrollActive = true;
-    this.bindings!.syncChatTgsGate();
+    this.bindings?.syncChatTgsGate();
   }
 
   scheduleChatTgsResume(delayMs: number = 140): void {
@@ -1961,11 +1990,11 @@ export class ChatTimelineSession {
       clearTimeout(this.chatTgsResumeTimer);
     }
     this.chatTgsStageSettling = true;
-    this.bindings!.syncChatTgsGate();
+    this.bindings?.syncChatTgsGate();
     this.chatTgsResumeTimer = setTimeout((): void => {
       this.chatTgsResumeTimer = -1;
       this.chatTgsStageSettling = false;
-      this.bindings!.syncChatTgsGate();
+      this.bindings?.syncChatTgsGate();
       if (!shatterWarmRequested) {
         shatterWarmRequested = true;
         try {
@@ -2021,7 +2050,7 @@ export class ChatTimelineSession {
   }
 
   initialMessageStageTarget(groups: AlbumGroup[]): InitialMessageStageTarget {
-    const timelineStore: MessageStore | null = this.bindings!.store();
+    const timelineStore: MessageStore | null = this.bindings?.store() ?? null;
     if (this.initialJumpTargetId > 0) {
       const jumpIndex: number = groupIndexOf(groups, this.initialJumpTargetId);
       if (jumpIndex >= 0) {
@@ -2064,13 +2093,15 @@ export class ChatTimelineSession {
 
   initialTimelinePresentRows(groups: AlbumGroup[],
     target: InitialMessageStageTarget): number {
-    const timelineStore: MessageStore | null = this.bindings!.store();
+    const bindings = this.bindings;
+    if (bindings === null) { return 0; }
+    const timelineStore: MessageStore | null = bindings.store();
     // contentStartOffset/contentEndOffset define the real message viewport.
     // Both unread and bottom landings prepare that full anchored window before
     // reveal so every row that can affect the first visible frame is stable.
     const viewportHeight: number = Math.max(
       180,
-      this.bindings!.screenH() - this.bindings!.headerChromeHeight() - this.bindings!.bottomChromeH() + 32
+      bindings.screenH() - bindings.headerChromeHeight() - bindings.bottomChromeH() + 32
     );
     const unreadId: number = this.resumeDividerId > 0
       ? this.resumeDividerId
@@ -2080,7 +2111,7 @@ export class ChatTimelineSession {
       groups,
       target.anchorIndex,
       target.alignFromStart,
-      this.bindings!.screenW(),
+      bindings.screenW(),
       viewportHeight,
       unreadId,
       (group: AlbumGroup, _screenWidth: number, _showDivider: boolean): number =>
@@ -2110,7 +2141,7 @@ export class ChatTimelineSession {
     this.scheduleInitialTimelinePresentation();
     // Do not put the editor's stylus bridge into the final message-row frame.
     // scheduleComposerEditorMount adds one more real VSync boundary.
-    this.bindings!.scheduleComposerEditorMount();
+    this.bindings?.scheduleComposerEditorMount();
   }
 
   finishInitialMessageStageForInteraction(): void {
@@ -2297,15 +2328,16 @@ export class ChatTimelineSession {
   }
 
   scheduleInitialTimelinePresentation(): void {
-    if (!this.initialTimelineMasked || !this.initialTimelineReadyToPresent ||
+    const bindings = this.bindings;
+    if (bindings === null || !this.initialTimelineMasked || !this.initialTimelineReadyToPresent ||
       this.initialTimelinePresentationScheduledSeq !== 0) {
       return;
     }
     const seq: number = ++this.initialTimelinePresentationSeq;
     this.initialTimelinePresentationScheduledSeq = seq;
     const delayMs: number = Math.max(0, this.initialTimelineEarliestAt - Date.now());
-    this.bindings!.getUIContext().postDelayedFrameCallback(new ChatPageFrameCallback((): void => {
-      if (seq !== this.initialTimelinePresentationSeq || !this.pageVisible ||
+    bindings.getUIContext().postDelayedFrameCallback(new ChatPageFrameCallback((): void => {
+      if (this.bindings === null || seq !== this.initialTimelinePresentationSeq || !this.pageVisible ||
         !this.initialTimelineMasked || !this.initialTimelineReadyToPresent) {
         if (this.initialTimelinePresentationScheduledSeq === seq) {
           this.initialTimelinePresentationScheduledSeq = 0;
@@ -2320,8 +2352,8 @@ export class ChatTimelineSession {
       // invalidate this second frame; a 101-row bottom timeline therefore
       // restarted the landing 99 times and stayed blank for about two seconds.
       this.settleInitialTimelineAnchor();
-      this.bindings!.getUIContext().postDelayedFrameCallback(new ChatPageFrameCallback((): void => {
-        if (seq !== this.initialTimelinePresentationSeq || !this.pageVisible ||
+      this.bindings.getUIContext().postDelayedFrameCallback(new ChatPageFrameCallback((): void => {
+        if (this.bindings === null || seq !== this.initialTimelinePresentationSeq || !this.pageVisible ||
           !this.initialTimelineMasked || !this.initialTimelineReadyToPresent) {
           if (this.initialTimelinePresentationScheduledSeq === seq) {
             this.initialTimelinePresentationScheduledSeq = 0;
@@ -2343,8 +2375,8 @@ export class ChatTimelineSession {
   }
 
   releaseNextInitialMessageBatch(stageSeq: number): InitialMessageReleaseResult {
-    const timelineStore: MessageStore | null = this.bindings!.store();
-    if (stageSeq !== this.initialMessageStageSeq || !this.initialMessageStageActive) {
+    const timelineStore: MessageStore | null = this.bindings?.store() ?? null;
+    if (this.bindings === null || stageSeq !== this.initialMessageStageSeq || !this.initialMessageStageActive) {
       return 'finished';
     }
     // A short first TDLib page immediately starts a bounded older-page fill.
@@ -2449,15 +2481,16 @@ export class ChatTimelineSession {
   }
 
   postInitialMessageFrame(stageSeq: number): void {
-    if (this.initialMessageStageScheduledSeq === stageSeq) {
+    const bindings = this.bindings;
+    if (bindings === null || this.initialMessageStageScheduledSeq === stageSeq) {
       return;
     }
     this.initialMessageStageScheduledSeq = stageSeq;
-    this.bindings!.getUIContext().postDelayedFrameCallback(new ChatPageFrameCallback((): void => {
+    bindings.getUIContext().postDelayedFrameCallback(new ChatPageFrameCallback((): void => {
       if (this.initialMessageStageScheduledSeq === stageSeq) {
         this.initialMessageStageScheduledSeq = 0;
       }
-      if (stageSeq !== this.initialMessageStageSeq || !this.initialMessageStageActive) {
+      if (this.bindings === null || stageSeq !== this.initialMessageStageSeq || !this.initialMessageStageActive) {
         return;
       }
       const result: InitialMessageReleaseResult = this.releaseNextInitialMessageBatch(stageSeq);
@@ -2496,7 +2529,7 @@ export class ChatTimelineSession {
     this.initialTimelineEarliestAt = Date.now() + (target.alignFromStart
       ? INITIAL_TIMELINE_PRESENT_MIN_MS : INITIAL_BOTTOM_PRESENT_MIN_MS);
     this.initialMessageStageActive = true;
-    this.bindings!.syncChatTgsGate();
+    this.bindings?.syncChatTgsGate();
     this.initialMessagePendingGroups = groups;
     this.initialMessageRevealCount = firstRevealCount;
     // 首屏那几行的发送者头像先异步解出来（见 util/avatarWarm）。这一刻是最好的
@@ -2583,7 +2616,7 @@ export class ChatTimelineSession {
     try {
       // 诊断：用户报"999+ 却滑不动"，而日志里 loadOlder 一次都没被调用过——
       // 需要看清是没被叫、还是被 olderArmed 挡住、还是 store 拒绝。
-      const store: MessageStore | null = this.bindings!.store();
+      const store: MessageStore | null = this.bindings?.store() ?? null;
       if (!this.olderArmed || store === null || this.prependChunker.pendingRows() > 0) {
         // Already fetched history must reach the list before fetching another page.
         // Keep the arm: the final publication can retry if still near the top.
@@ -2662,7 +2695,7 @@ export class ChatTimelineSession {
       return;
     }
     this.olderLoadQueued = false;
-    const store: MessageStore | null = this.bindings!.store();
+    const store: MessageStore | null = this.bindings?.store() ?? null;
     if (store === null) {
       return;
     }
@@ -2689,7 +2722,7 @@ export class ChatTimelineSession {
   // 用户停在底部时也会一路往上补页，正是"带未读进会话立刻下滑却滑不动"的直接
   // 成因之一。
   fillViewportIfNeeded(): void {
-    const timelineStore: MessageStore | null = this.bindings!.store();
+    const timelineStore: MessageStore | null = this.bindings?.store() ?? null;
     if (timelineStore === null || !this.initialViewportFillEnabled) {
       return;
     }
@@ -2712,7 +2745,7 @@ export class ChatTimelineSession {
   maybeLoadNewer(end: number): void {
     const traced = drawnStageMetrics.begin(DrawnStage.LoadNewer);
     try {
-      const timelineStore: MessageStore | null = this.bindings!.store();
+      const timelineStore: MessageStore | null = this.bindings?.store() ?? null;
       if (timelineStore === null) {
         return;
       }
@@ -2888,13 +2921,14 @@ export class ChatTimelineSession {
   // Called BEFORE rows are published: the old last row still has valid geometry.
   // Read the last rect, checking the first only to distinguish a short list from a late gap.
   nearBottomFollow(toleranceVp: number = AT_BOTTOM_TOLERANCE_VP, viewportHeight: number = this.listViewportHeight): boolean {
-    if (!this.canFollowTail() || this.groups.length === 0 || this.stayAtUnread) { return false; }
+    const bindings = this.bindings;
+    if (bindings === null || !this.canFollowTail() || this.groups.length === 0 || this.stayAtUnread) { return false; }
     const last = this.groups.length - 1;
     try {
       const atEnd = this.scroller.isAtEnd();
       const indexAtTail = this.curEndIdx >= last && this.indexGroupsLen === this.groups.length;
       if (!(viewportHeight > 0)) { return atEnd && indexAtTail && this.atBottom; }
-      const target = viewportHeight - this.bindings!.bottomChromeH() - 2;
+      const target = viewportHeight - bindings.bottomChromeH() - 2;
       const bottom = this.rowBottomVp(last);
       let wholeListFits = false;
       if (bottom < target - toleranceVp && atEnd && indexAtTail && this.curStartIdx === 0) {
@@ -2911,8 +2945,9 @@ export class ChatTimelineSession {
   }
 
   shouldFollowNewTail(): boolean {
-    return !this.stayAtUnread && this.canFollowTail() && (this.selfSendFollowActive() ||
-      this.bottomFollowPending || this.composerAtTail || this.bindings!.imeTailPinned() || this.nearBottomFollow());
+    const bindings = this.bindings;
+    return bindings !== null && !this.stayAtUnread && this.canFollowTail() && (this.selfSendFollowActive() ||
+      this.bottomFollowPending || this.composerAtTail || bindings.imeTailPinned() || this.nearBottomFollow());
   }
 
   cancelInitialMessageTransitionSettle(): void {
@@ -2942,5 +2977,41 @@ export class ChatTimelineSession {
       }
       this.initialMessageTransitionSettled = true;
     }, INITIAL_MESSAGE_TRANSITION_SETTLE_MS);
+  }
+
+  // Final teardown on ChatPage.aboutToDisappear: drops cached MessageEntry /
+  // AlbumGroup / @ObservedV2 TimelineLazyEntry / prepared render bundles and
+  // severs page bindings so no closure cycle can retain the page graph.
+  dispose(): void {
+    this.pageVisible = false;
+    this.scrollActionSeq++;
+    this.initialMessageStageSeq++;
+    this.initialTimelinePresentationSeq++;
+    this.initialMessageStageActive = false;
+    this.timelineScrollActive = false;
+    this.listTouchActive = false;
+    this.listUserScrollActive = false;
+    setScrollActive(false);
+    setStickerDecodePaused(false);
+    this.invalidateScrollWork();
+    this.cancelInitialMessageTransitionSettle();
+    if (this.chatTgsResumeTimer !== -1) {
+      clearTimeout(this.chatTgsResumeTimer);
+      this.chatTgsResumeTimer = -1;
+    }
+    this.floatDateState.clear();
+    this.floatDateState.setOnHidden((): void => {});
+    this.initialMessagePendingGroups = null;
+    this.preparedMessageCache.clear();
+    this.preparedKeyCache.clear();
+    this.stickyRunHeads.clear();
+    this.messages = [];
+    this.groupSnapshot = [];
+    this.timelineRows = [];
+    this.timelineSnapshot = emptyChatTimelineSnapshot();
+    this.lazyRows.clear();
+    this.groupsData.dispose();
+    this.viewportGeometry.dispose();
+    this.bindings = null;
   }
 }

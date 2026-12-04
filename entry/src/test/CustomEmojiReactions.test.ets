@@ -3,7 +3,7 @@ import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge } from '../main/ets/tdkit/TdTypes';
 import { UserStore } from '../main/ets/store/UserStore';
 import { MessageStore } from '../main/ets/store/MessageStore';
-import { MessageEntry, ReactionInfo, reactionsFromInteraction } from '../main/ets/store/MessageEntry';
+import { MessageEntry, ReactionInfo, buildMessageEntry, reactionsFromInteraction } from '../main/ets/store/MessageEntry';
 import {
   AvailableReactionSet, ReactionKey, customEmojiReactionKey, isCustomEmojiReactionKey,
   parseAvailableReactions, parseReactionKey, reactionDisplayLabel, reactionKeyFrom, reactionTypeOf
@@ -108,6 +108,105 @@ function availableReactionOf(typeName: string, value: string): TdObject {
 function sentOfType(b: FakeBridge, type: string): TdObject[] {
   return b.sent.map((json: string): TdObject => JSON.parse(json) as TdObject)
     .filter((request: TdObject): boolean => request['@type'] === type);
+}
+
+function customEmojiEntity(offset: number, length: number, ceId: string): TdObject {
+  const type: TdObject = { '@type': 'textEntityTypeCustomEmoji' };
+  type['custom_emoji_id'] = ceId;
+  const entity: TdObject = { '@type': 'textEntity' };
+  entity['offset'] = offset;
+  entity['length'] = length;
+  entity['type'] = type;
+  return entity;
+}
+
+function formattedTextOf(text: string, entities: TdObject[]): TdObject {
+  const ft: TdObject = { '@type': 'formattedText' };
+  ft['text'] = text;
+  ft['entities'] = entities;
+  return ft;
+}
+
+function checklistTaskOf(id: number, text: string, entities: TdObject[], completionDate: number): TdObject {
+  const task: TdObject = { '@type': 'checklistTask' };
+  task['id'] = id;
+  task['text'] = formattedTextOf(text, entities);
+  task['completion_date'] = completionDate;
+  return task;
+}
+
+function checklistContentOf(title: TdObject, tasks: TdObject[]): TdObject {
+  const list: TdObject = { '@type': 'checklist' };
+  list['title'] = title;
+  list['tasks'] = tasks;
+  list['others_can_add_tasks'] = true;
+  list['others_can_mark_tasks_as_done'] = true;
+  const content: TdObject = { '@type': 'messageChecklist' };
+  content['list'] = list;
+  return content;
+}
+
+function checklistMessage(id: number, chatId: number, title: TdObject, tasks: TdObject[]): TdObject {
+  const m: TdObject = { '@type': 'message' };
+  m['id'] = id;
+  m['chat_id'] = chatId;
+  m['is_outgoing'] = false;
+  m['date'] = 100;
+  m['content'] = checklistContentOf(title, tasks);
+  return m;
+}
+
+function replyCustomEmojiSticker(
+  b: FakeBridge,
+  ceId: string,
+  fileId: number,
+  path: string,
+  needsRepainting: boolean,
+  nonRasterThumbId: number = 0
+): boolean {
+  const requests: TdObject[] = sentOfType(b, 'getCustomEmojiStickers');
+  let target: TdObject | undefined = undefined;
+  for (const req of requests) {
+    const ids = (req['custom_emoji_ids'] as string[] | undefined) ?? [];
+    if (ids.includes(ceId)) {
+      target = req;
+    }
+  }
+  if (target === undefined) {
+    return false;
+  }
+  const local: TdObject = { '@type': 'localFile' };
+  local['path'] = path;
+  local['is_downloading_completed'] = true;
+  const file: TdObject = { '@type': 'file' };
+  file['id'] = fileId;
+  file['local'] = local;
+  const fullType: TdObject = { '@type': 'stickerFullTypeCustomEmoji' };
+  fullType['custom_emoji_id'] = ceId;
+  fullType['needs_repainting'] = needsRepainting;
+  const format: TdObject = { '@type': 'stickerFormatWebp' };
+  const sticker: TdObject = { '@type': 'sticker' };
+  sticker['format'] = format;
+  sticker['full_type'] = fullType;
+  sticker['sticker'] = file;
+  if (nonRasterThumbId !== 0) {
+    const tLocal: TdObject = { '@type': 'localFile' };
+    tLocal['path'] = '/bad.tgs';
+    tLocal['is_downloading_completed'] = true;
+    const tFile: TdObject = { '@type': 'file' };
+    tFile['id'] = nonRasterThumbId;
+    tFile['local'] = tLocal;
+    const tFmt: TdObject = { '@type': 'thumbnailFormatTgs' };
+    const thumb: TdObject = { '@type': 'thumbnail' };
+    thumb['format'] = tFmt;
+    thumb['file'] = tFile;
+    sticker['thumbnail'] = thumb;
+  }
+  const response: TdObject = { '@type': 'stickers' };
+  response['stickers'] = [sticker];
+  response['@extra'] = target['@extra'];
+  b.onReceive(JSON.stringify(response));
+  return true;
 }
 
 export default function customEmojiReactionsTest() {
@@ -318,6 +417,186 @@ export default function customEmojiReactionsTest() {
       animatedNoThumb['format'] = { '@type': 'stickerFormatWebm' } as TdObject;
       animatedNoThumb['sticker'] = source;
       expect(customEmojiThumbFileId(animatedNoThumb)).assertEqual(0);
+
+      // 非位图缩略图（如 thumbnailFormatTgs）必须跳过：静态 WEBP 退回本体，动画贴纸返回 0。
+      const tgsThumbFmt: TdObject = { '@type': 'thumbnailFormatTgs' };
+      const tgsThumb: TdObject = { '@type': 'thumbnail' };
+      tgsThumb['format'] = tgsThumbFmt;
+      tgsThumb['file'] = thumbFile;
+      const webpWithTgsThumb: TdObject = { '@type': 'sticker' };
+      const webpFmt: TdObject = { '@type': 'stickerFormatWebp' };
+      webpWithTgsThumb['format'] = webpFmt;
+      webpWithTgsThumb['sticker'] = source;
+      webpWithTgsThumb['thumbnail'] = tgsThumb;
+      expect(customEmojiThumbFileId(webpWithTgsThumb)).assertEqual(17);
+
+      const tgsWithTgsThumb: TdObject = { '@type': 'sticker' };
+      const tgsFmt: TdObject = { '@type': 'stickerFormatTgs' };
+      tgsWithTgsThumb['format'] = tgsFmt;
+      tgsWithTgsThumb['sticker'] = source;
+      tgsWithTgsThumb['thumbnail'] = tgsThumb;
+      expect(customEmojiThumbFileId(tgsWithTgsThumb)).assertEqual(0);
+
+      const webpThumbFmt: TdObject = { '@type': 'thumbnailFormatWebp' };
+      const webpThumb: TdObject = { '@type': 'thumbnail' };
+      webpThumb['format'] = webpThumbFmt;
+      webpThumb['file'] = thumbFile;
+      const tgsWithWebpThumb: TdObject = { '@type': 'sticker' };
+      tgsWithWebpThumb['format'] = tgsFmt;
+      tgsWithWebpThumb['sticker'] = source;
+      tgsWithWebpThumb['thumbnail'] = webpThumb;
+      expect(customEmojiThumbFileId(tgsWithWebpThumb)).assertEqual(91);
+    });
+
+    it('checklist_custom_emojis_hydrate_and_survive_content_updates', 0, async () => {
+      const arr = setup(5);
+      const b = arr[0] as FakeBridge;
+      const store = arr[1] as MessageStore;
+      store.open();
+      feedChat(b, 5);
+      await tick();
+
+      const title = formattedTextOf('🎆🎆', [
+        customEmojiEntity(0, 2, '7001'),
+        customEmojiEntity(2, 2, '7002')
+      ]);
+      const task1 = checklistTaskOf(1, '🎆🎆 link', [
+        customEmojiEntity(0, 2, '7002'),
+        customEmojiEntity(2, 2, '7001')
+      ], 0);
+      feedHistory(b, [checklistMessage(10, 5, title, [task1])]);
+      await tick();
+
+      let entry: MessageEntry = store.getMessages()[0];
+      expect(entry.contentType).assertEqual('checklist');
+      expect(entry.inlineCustomEmojiIds.join(',')).assertEqual('7001,7002');
+      // 7002 同时验证：thumbnailFormatTgs 非位图缩略图会被跳过，改用 WEBP 本体。
+      expect(replyCustomEmojiSticker(b, '7001', 901, '/ce_7001.webp', false)).assertTrue();
+      expect(replyCustomEmojiSticker(b, '7002', 902, '/ce_7002.webp', true, 999)).assertTrue();
+      await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 100); });
+
+      entry = store.getMessages()[0];
+      expect(entry.inlineCustomEmojiPaths.join(',')).assertEqual('/ce_7001.webp,/ce_7002.webp');
+      expect(entry.inlineCustomEmojiRepaint[0]).assertFalse();
+      expect(entry.inlineCustomEmojiRepaint[1]).assertTrue();
+
+      // 勾选任务 1 并新增含新自定义表情 7003 的任务 2，触发 updateMessageContent。
+      const task1Done = checklistTaskOf(1, '🎆🎆 link', [
+        customEmojiEntity(0, 2, '7002'),
+        customEmojiEntity(2, 2, '7001')
+      ], 1700000000);
+      const task2 = checklistTaskOf(2, '🎆 extra', [
+        customEmojiEntity(0, 2, '7003')
+      ], 0);
+      const upd: TdObject = { '@type': 'updateMessageContent' };
+      upd['chat_id'] = 5;
+      upd['message_id'] = 10;
+      upd['new_content'] = checklistContentOf(title, [task1Done, task2]);
+      b.onReceive(JSON.stringify(upd));
+      await tick();
+
+      entry = store.getMessages()[0];
+      expect(entry.inlineCustomEmojiIds.join(',')).assertEqual('7001,7002,7003');
+      // 已缓存的 7001/7002 必须立即保留，不能闪回烟花占位。
+      expect(entry.inlineCustomEmojiPaths[0]).assertEqual('/ce_7001.webp');
+      expect(entry.inlineCustomEmojiPaths[1]).assertEqual('/ce_7002.webp');
+      expect(entry.inlineCustomEmojiPaths[2]).assertEqual('');
+      expect(entry.inlineCustomEmojiRepaint[1]).assertTrue();
+      // 新出现的 7003 应自动发起解析并在回包后水合。
+      expect(replyCustomEmojiSticker(b, '7003', 903, '/ce_7003.webp', false)).assertTrue();
+      await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 100); });
+
+      entry = store.getMessages()[0];
+      expect(entry.inlineCustomEmojiPaths.join(',')).assertEqual('/ce_7001.webp,/ce_7002.webp,/ce_7003.webp');
+      store.close();
+    });
+
+    it('poll_game_and_link_preview_extract_inline_custom_emojis', 0, () => {
+      const b = new FakeBridge();
+      const c = new TdClient(b);
+      const u = new UserStore(c);
+
+      // Poll: question + description + option + quiz explanation
+      const opt1: TdObject = { '@type': 'pollOption' };
+      opt1['text'] = formattedTextOf('🎆 opt', [customEmojiEntity(0, 2, '8003')]);
+      opt1['voter_count'] = 0;
+      opt1['vote_percentage'] = 0;
+      opt1['is_chosen'] = false;
+      opt1['is_being_chosen'] = false;
+      const pollType: TdObject = { '@type': 'pollTypeQuiz' };
+      pollType['correct_option_id'] = 0;
+      pollType['explanation'] = formattedTextOf('🎆 why', [customEmojiEntity(0, 2, '8004')]);
+      const poll: TdObject = { '@type': 'poll' };
+      poll['id'] = '501';
+      poll['question'] = formattedTextOf('🎆 q', [customEmojiEntity(0, 2, '8001')]);
+      poll['options'] = [opt1];
+      poll['total_voter_count'] = 0;
+      poll['is_anonymous'] = true;
+      poll['type'] = pollType;
+      poll['is_closed'] = false;
+      const pollContent: TdObject = { '@type': 'messagePoll' };
+      pollContent['poll'] = poll;
+      pollContent['description'] = formattedTextOf('🎆 desc', [customEmojiEntity(0, 2, '8002')]);
+      const pollMsg: TdObject = { '@type': 'message' };
+      pollMsg['id'] = 21; pollMsg['chat_id'] = 5; pollMsg['is_outgoing'] = false; pollMsg['date'] = 100;
+      pollMsg['content'] = pollContent;
+      const pollEntry: MessageEntry = buildMessageEntry(pollMsg, u);
+      expect(pollEntry.inlineCustomEmojiIds.join(',')).assertEqual('8001,8002,8003,8004');
+
+      // Link preview description
+      const lp: TdObject = { '@type': 'linkPreview' };
+      lp['url'] = 'https://example.com';
+      lp['title'] = 'Title';
+      lp['description'] = formattedTextOf('🎆 preview', [customEmojiEntity(0, 2, '8102')]);
+      const textContent: TdObject = { '@type': 'messageText' };
+      textContent['text'] = formattedTextOf('🎆 body', [customEmojiEntity(0, 2, '8101')]);
+      textContent['link_preview'] = lp;
+      const linkMsg: TdObject = { '@type': 'message' };
+      linkMsg['id'] = 22; linkMsg['chat_id'] = 5; linkMsg['is_outgoing'] = false; linkMsg['date'] = 100;
+      linkMsg['content'] = textContent;
+      const linkEntry: MessageEntry = buildMessageEntry(linkMsg, u);
+      expect(linkEntry.inlineCustomEmojiIds.join(',')).assertEqual('8101,8102');
+
+      // Game text
+      const game: TdObject = { '@type': 'game' };
+      game['id'] = '99'; game['short_name'] = 'g'; game['title'] = 'G'; game['description'] = 'D';
+      game['text'] = formattedTextOf('🎆 score', [customEmojiEntity(0, 2, '8201')]);
+      const gameContent: TdObject = { '@type': 'messageGame' };
+      gameContent['game'] = game;
+      const gameMsg: TdObject = { '@type': 'message' };
+      gameMsg['id'] = 23; gameMsg['chat_id'] = 5; gameMsg['is_outgoing'] = false; gameMsg['date'] = 100;
+      gameMsg['content'] = gameContent;
+      const gameEntry: MessageEntry = buildMessageEntry(gameMsg, u);
+      expect(gameEntry.inlineCustomEmojiIds.join(',')).assertEqual('8201');
+    });
+
+    it('older_history_batch_notes_and_resolves_custom_emojis', 0, async () => {
+      const arr = setup(5);
+      const b = arr[0] as FakeBridge;
+      const store = arr[1] as MessageStore;
+      store.open();
+      feedChat(b, 5);
+      await tick();
+
+      // 首页普通文本消息，消费掉 customEmojiFullScanPending。
+      feedHistory(b, [textMessage(20, 5, 'plain')]);
+      await tick();
+      expect(sentOfType(b, 'getCustomEmojiStickers').length).assertEqual(0);
+
+      // 向上翻页拉取旧历史，经 upsertBatch 入库核对清单消息，必须登记并解析其中的自定义表情。
+      store.loadOlder();
+      await tick();
+      const title = formattedTextOf('🎆 old', [customEmojiEntity(0, 2, '9001')]);
+      feedHistory(b, [checklistMessage(10, 5, title, [])]);
+      await tick();
+
+      expect(replyCustomEmojiSticker(b, '9001', 910, '/ce_9001.webp', false)).assertTrue();
+      await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 100); });
+      const older = store.getMessages().find((m: MessageEntry): boolean => m.id === 10);
+      expect(older !== undefined).assertTrue();
+      expect(older!.inlineCustomEmojiIds.join(',')).assertEqual('9001');
+      expect(older!.inlineCustomEmojiPaths.join(',')).assertEqual('/ce_9001.webp');
+      store.close();
     });
   });
 }

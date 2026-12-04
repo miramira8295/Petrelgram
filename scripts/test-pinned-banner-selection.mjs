@@ -33,7 +33,7 @@ function bannerExpression(renderCall) {
   return expression;
 }
 const script = ts.transpileModule([
-  moduleBody('util/pinnedJump'), moduleBody('util/chatPageTuning'), moduleBody('util/pinnedScrollCollapse'),
+  moduleBody('util/pinnedJump'), moduleBody('util/chatPageTuning'),
   namedDeclaration('util/collapseAlbums', 'groupIndexOf'), moduleBody('pages/chat/LiveTopCardController'),
   'globalThis.Controller = LiveTopCardController;',
   'globalThis.Page = class {' + namedDeclaration('pages/chat/ChatPage', 'ChatPage', 'registerHeaderDerivedSubscriptions') + '}',
@@ -44,19 +44,18 @@ const script = ts.transpileModule([
 const noop = () => {};
 function fixture() {
   const timers = new Map();
-  let timerId = 0, pins = [], listener;
-  const globalPin = { hidden: false, manualEpoch: 0 };
+  let timerId = 0, pins = [], hasUnread = false, listener;
+  const globalPin = { hidden: false };
   const state = { top: 249, groups: Array.from({ length: 401 }, (_, index) => ({
     head: { id: index + 1 }, memberIds: [index + 1]
   })) };
   class MockPinnedVisibility {
     get hidden() { return globalPin.hidden; }
-    get manualEpoch() { return globalPin.manualEpoch; }
   }
   const ctx = vm.createContext({
     ObservedV2: ctor => ctor, Trace: noop, PinnedVisibility: MockPinnedVisibility,
     pinnedVisibilityFor: () => new MockPinnedVisibility(), KEY_HIDE_PINNED_DEFAULT: 'hidePinnedByDefault',
-    setBoolean: (_key, value) => { globalPin.hidden = value; globalPin.manualEpoch++; }, logE: noop,
+    setBoolean: (_key, value) => { globalPin.hidden = value; }, logE: noop,
     str: (key, arg) => arg === undefined ? key : key + ': ' + arg,
     setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }
   });
@@ -64,6 +63,7 @@ function fixture() {
   const controller = new ctx.Controller();
   const events = [];
   const store = { getPinnedEntries: () => pins, getPinnedLoadState: () => 'ready',
+    getHasUnreadPinned: () => hasUnread,
     subscribeSubtitle: noop, subscribeHeaderTitle: noop, subscribeHeaderAvatar: noop, subscribeReplyKeyboard: noop,
     subscribePinned(callback) { listener = callback; callback(''); return noop; } };
   controller.bind({ store: () => store, groups: () => state.groups, curStartIdx: () => state.top, chatId: () => 5,
@@ -73,8 +73,9 @@ function fixture() {
   Object.assign(new ctx.Page(), { subscriptions: { set: noop }, topCard: controller }).registerHeaderDerivedSubscriptions(store);
   const banner = Object.assign(new ctx.Banner(), { topCard: controller });
   return { state, controller, events, banner,
-    refresh(ids, suffix = '') {
+    refresh(ids, suffix = '', unread = false) {
       pins = ids.map(id => ({ id, preview: 'pin ' + id + suffix, senderId: 0, date: 0 }));
+      hasUnread = unread;
       listener(pins[0]?.preview ?? '');
     },
     viewport(topId) {
@@ -172,19 +173,21 @@ for (const pinsFirst of [true, false]) {
 }
 {
   const f = fixture();
-  f.viewport(400); f.refresh([300, 200]);
+  f.viewport(400); f.refresh([300, 200], '', true);
+  assert.equal(f.controller.pinnedHasUnread, true, 'unread pinned messages show chevron dot');
   assert.equal(f.controller.pinnedVisible(), true);
-  assert.equal(f.controller.consumePinnedScrollDelta(40, 10000), true);
-  f.controller.applyPinnedScrollCollapsed(true);
-  assert.equal(f.controller.pinnedVisible(), false, 'downward scroll collapses pinned banner');
-  // Clicking top button while scroll-collapsed re-shows without persisting manual hidden.
+  // Manual toggle hides and shows pinned banner; scrolling never collapses it.
   f.controller.togglePinnedVisibility();
-  assert.equal(f.controller.pinnedVisible(), true, 'top button re-shows scroll-collapsed pinned banner');
-  // Clicking top button while visible manually hides; scrolling must never re-show it.
+  assert.equal(f.controller.pinnedVisible(), false, 'top button hides pinned banner');
+  assert.equal(f.controller.pinnedHasUnread, true, 'hiding banner keeps unread dot until read');
+  f.refresh([300, 200], '', false);
+  assert.equal(f.controller.pinnedHasUnread, false, 'reading pinned messages clears chevron dot');
   f.controller.togglePinnedVisibility();
-  assert.equal(f.controller.pinnedVisible(), false);
-  assert.equal(f.controller.consumePinnedScrollDelta(-120, 20000), null);
-  assert.equal(f.controller.consumePinnedScrollDelta(120, 21000), null);
-  assert.equal(f.controller.pinnedVisible(), false, 'manual close suppresses scroll reveal');
+  assert.equal(f.controller.pinnedVisible(), true, 'top button re-shows pinned banner');
 }
-console.log('Pinned banner selection passed (arrival order, refresh, traversal, manual scroll, load ownership and album IDs).');
+{
+  const headerSource = source('pages/chat/ChatHeader');
+  assert.ok(headerSource.includes('this.pinnedHasUnread'), 'ChatHeader must observe pinnedHasUnread');
+  assert.ok(headerSource.includes('this.accent()'), 'ChatHeader must render unread dot with accent color');
+}
+console.log('Pinned banner selection passed (arrival order, refresh, traversal, manual scroll, load ownership, unread dot and album IDs).');

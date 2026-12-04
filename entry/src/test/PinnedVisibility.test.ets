@@ -1,8 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach } from '@ohos/hypium';
-import { PinnedVisibility, pinnedVisibilityDefaults, KEY_HIDE_PINNED_DEFAULT } from '../main/ets/util/pinnedVisibilityState';
 import {
-  nextPinnedScrollCollapse, PINNED_SCROLL_COLLAPSE_VP, PINNED_SCROLL_EXPAND_VP
-} from '../main/ets/util/pinnedScrollCollapse';
+  PinnedVisibility, PinnedVisibilityDefaults, pinnedVisibilityDefaults, KEY_HIDE_PINNED_DEFAULT
+} from '../main/ets/util/pinnedVisibilityState';
 import { pinnedVisibilityFor } from '../main/ets/services/PinnedVisibility';
 import { setBoolean } from '../main/ets/store/AppSettings';
 
@@ -14,6 +13,9 @@ export default function pinnedVisibilityTest() {
       setBoolean(KEY_HIDE_PINNED_DEFAULT, false);
     });
     afterEach((): void => { setBoolean(KEY_HIDE_PINNED_DEFAULT, saved); });
+    it('defaults_to_hidden', 0, (): void => {
+      expect(new PinnedVisibilityDefaults().hidden).assertTrue();
+    });
     it('settings_hide_updates_existing_reader', 0, (): void => {
       const state = new PinnedVisibility();
       setBoolean(KEY_HIDE_PINNED_DEFAULT, true);
@@ -54,45 +56,6 @@ export default function pinnedVisibilityTest() {
       setBoolean(KEY_HIDE_PINNED_DEFAULT, false);
       expect(state.hidden).assertFalse();
       expect(pinnedVisibilityFor(10).hidden).assertFalse();
-    });
-    it('manual_writes_increment_epoch_for_stale_scroll_collapse_reset', 0, (): void => {
-      const before: number = pinnedVisibilityDefaults.manualEpoch;
-      setBoolean(KEY_HIDE_PINNED_DEFAULT, true);
-      expect(pinnedVisibilityDefaults.manualEpoch).assertEqual(before + 1);
-      setBoolean(KEY_HIDE_PINNED_DEFAULT, false);
-      expect(pinnedVisibilityDefaults.manualEpoch).assertEqual(before + 2);
-    });
-    it('scroll_collapse_requires_sustained_same_direction_delta', 0, (): void => {
-      let s = nextPinnedScrollCollapse(false, 0, PINNED_SCROLL_COLLAPSE_VP - 10, true);
-      expect(s.collapsed).assertFalse();
-      expect(s.changed).assertFalse();
-      // Opposite micro-jitter resets accumulation rather than flickering.
-      s = nextPinnedScrollCollapse(s.collapsed, s.accumulated, -5, true);
-      expect(s.collapsed).assertFalse();
-      expect(s.accumulated).assertEqual(-5);
-      // Crossing collapse threshold collapses and resets accumulator.
-      s = nextPinnedScrollCollapse(s.collapsed, s.accumulated, PINNED_SCROLL_COLLAPSE_VP, true);
-      expect(s.collapsed).assertTrue();
-      expect(s.changed).assertTrue();
-      expect(s.accumulated).assertEqual(0);
-      // Reverse scroll expands once crossing expand threshold.
-      s = nextPinnedScrollCollapse(s.collapsed, s.accumulated, -(PINNED_SCROLL_EXPAND_VP - 1), true);
-      expect(s.collapsed).assertTrue();
-      expect(s.changed).assertFalse();
-      s = nextPinnedScrollCollapse(s.collapsed, s.accumulated, -1, true);
-      expect(s.collapsed).assertFalse();
-      expect(s.changed).assertTrue();
-      expect(s.accumulated).assertEqual(0);
-    });
-    it('ineligible_scroll_never_collapses_or_expands', 0, (): void => {
-      const a = nextPinnedScrollCollapse(false, 20, PINNED_SCROLL_COLLAPSE_VP * 2, false);
-      expect(a.collapsed).assertFalse();
-      expect(a.changed).assertFalse();
-      expect(a.accumulated).assertEqual(0);
-      const b = nextPinnedScrollCollapse(true, -20, -PINNED_SCROLL_EXPAND_VP * 2, false);
-      expect(b.collapsed).assertFalse();
-      expect(b.changed).assertFalse();
-      expect(b.accumulated).assertEqual(0);
     });
   });
 }

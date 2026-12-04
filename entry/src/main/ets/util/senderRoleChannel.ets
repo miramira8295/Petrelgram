@@ -9,8 +9,24 @@
 // **按群**的——同一个人在 A 群是管理员、在 B 群是普通成员。所以 key 里必须
 // 带上 chatId。
 
+const SENDER_ROLE_CACHE_CAP: number = 2048;
 const labels: Map<string, string> = new Map();
 const subs: Map<string, Set<(label: string) => void>> = new Map();
+
+function trimSenderRoles(): void {
+  if (labels.size <= SENDER_ROLE_CACHE_CAP) {
+    return;
+  }
+  const iter = labels.keys();
+  while (labels.size > SENDER_ROLE_CACHE_CAP) {
+    const step = iter.next();
+    if (step.done) { break; }
+    const candidate: string = step.value;
+    if (!subs.has(candidate)) {
+      labels.delete(candidate);
+    }
+  }
+}
 
 export function senderRoleKey(chatId: number, userId: number): string {
   return `${chatId}:${userId}`;
@@ -20,7 +36,9 @@ export function publishSenderRole(key: string, label: string): void {
   if (labels.get(key) === label) {
     return;
   }
+  labels.delete(key);
   labels.set(key, label);
+  trimSenderRoles();
   const listeners = subs.get(key);
   if (listeners !== undefined) {
     listeners.forEach((cb: (label: string) => void): void => cb(label));

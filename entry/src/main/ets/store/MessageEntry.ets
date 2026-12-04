@@ -1061,9 +1061,10 @@ function replyQuoteText(message: TdObject): string {
   return text !== undefined ? ((text['text'] as string | undefined) ?? '') : '';
 }
 
-function inlineCustomEmojiIds(entities: TdObject[]): string[] {
-  const ids: string[] = [];
-  const seen: Set<string> = new Set<string>();
+function appendInlineCustomEmojiIds(entities: TdObject[] | undefined, ids: string[], seen: Set<string>): void {
+  if (entities === undefined) {
+    return;
+  }
   for (const entity of entities) {
     const type = entity['type'] as TdObject | undefined;
     if (type === undefined || type['@type'] !== 'textEntityTypeCustomEmoji') {
@@ -1074,6 +1075,31 @@ function inlineCustomEmojiIds(entities: TdObject[]): string[] {
       seen.add(id); ids.push(id);
     }
   }
+}
+
+// 收集整条消息所有富文本区域（正文/配文、网页预览简介、核对清单标题与任务项、
+// 投票问题/简介/选项/解析、游戏文本）里的自定义表情 ID，统一交给 MessageStore 拉取与水合。
+function inlineCustomEmojiIdsOfContent(c: MsgContent): string[] {
+  const ids: string[] = [];
+  const seen: Set<string> = new Set<string>();
+  appendInlineCustomEmojiIds(c.entities, ids, seen);
+  appendInlineCustomEmojiIds(c.linkDescriptionEntities, ids, seen);
+  const checklist = c.checklist;
+  if (checklist !== undefined) {
+    appendInlineCustomEmojiIds(checklist.title.entities, ids, seen);
+    for (const task of checklist.tasks) {
+      appendInlineCustomEmojiIds(task.entities, ids, seen);
+    }
+  }
+  appendInlineCustomEmojiIds(c.pollQuestionEntities, ids, seen);
+  appendInlineCustomEmojiIds(c.pollDescriptionEntities, ids, seen);
+  if (c.pollOptions !== undefined) {
+    for (const option of c.pollOptions) {
+      appendInlineCustomEmojiIds(option.entities, ids, seen);
+    }
+  }
+  appendInlineCustomEmojiIds(c.pollExplanationEntities, ids, seen);
+  appendInlineCustomEmojiIds(c.gameTextEntities, ids, seen);
   return ids;
 }
 
@@ -1155,7 +1181,7 @@ export function buildMessageEntry(message: TdObject, users: UserStore, publishVi
     sendState: isOutgoing ? outgoingState(message) : 'none',
     albumId: albumIdOf(message),
     textEntities: c.entities,
-    inlineCustomEmojiIds: inlineCustomEmojiIds(c.entities),
+    inlineCustomEmojiIds: inlineCustomEmojiIdsOfContent(c),
     inlineCustomEmojiPaths: [],
     inlineCustomEmojiRepaint: [],
     forwardFrom: fwd.name,

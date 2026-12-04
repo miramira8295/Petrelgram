@@ -12,8 +12,24 @@
 // Process-global on purpose: a sender's avatar is the same in every chat, so a
 // path resolved once serves every store instance and survives page changes.
 
+const SENDER_AVATAR_CACHE_CAP: number = 2048;
 const paths: Map<string, string> = new Map();
 const subs: Map<string, Set<(path: string) => void>> = new Map();
+
+function trimSenderAvatars(): void {
+  if (paths.size <= SENDER_AVATAR_CACHE_CAP) {
+    return;
+  }
+  const iter = paths.keys();
+  while (paths.size > SENDER_AVATAR_CACHE_CAP) {
+    const step = iter.next();
+    if (step.done) { break; }
+    const candidate: string = step.value;
+    if (!subs.has(candidate)) {
+      paths.delete(candidate);
+    }
+  }
+}
 
 // Mirrors MessageStore.senderKey: 'u<id>' for users, 'c<id>' for chats
 // posting as themselves.
@@ -25,7 +41,9 @@ export function publishSenderAvatar(key: string, path: string): void {
   if (path === '' || paths.get(key) === path) {
     return;
   }
+  paths.delete(key);
   paths.set(key, path);
+  trimSenderAvatars();
   const listeners = subs.get(key);
   if (listeners !== undefined) {
     listeners.forEach((cb: (path: string) => void): void => cb(path));

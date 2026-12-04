@@ -465,7 +465,8 @@ const DATA_BOOLEAN_TRUE_DEFAULTS: string[] = [
   // 音乐/语音/直播默认续播（符合平台惯例）；视频默认不续播。
   KEY_BG_PLAY_MUSIC,
   KEY_BG_PLAY_VOICE,
-  KEY_BG_PLAY_LIVE
+  KEY_BG_PLAY_LIVE,
+  KEY_HIDE_PINNED_DEFAULT
 ];
 
 // 平板/宽屏强制单栏（用户要求）：分栏那条路上的媒体查看器走全模态、标题栏不收，
@@ -473,7 +474,6 @@ const DATA_BOOLEAN_TRUE_DEFAULTS: string[] = [
 export const KEY_FORCE_SINGLE_COLUMN: string = 'forceSingleColumn';
 
 const DATA_BOOLEAN_FALSE_DEFAULTS: string[] = [
-  KEY_HIDE_PINNED_DEFAULT,
   KEY_STATUS_FOLLOW_TITLE,
   KEY_ROW_SWIPE_ACTIONS,
   KEY_WEBPUSH_ENABLED,
@@ -773,11 +773,29 @@ export async function initSettings(context: common.Context): Promise<void> {
     beginBatteryMonitoring();
   }
   // P4 批 0：启动期上面那批 setOrCreate 先于双写接线，收尾整体播种一次镜像。
-  pinnedVisibilityDefaults.hidden = AppStorage.get<boolean>(KEY_HIDE_PINNED_DEFAULT) ?? false;
+  pinnedVisibilityDefaults.hidden = AppStorage.get<boolean>(KEY_HIDE_PINNED_DEFAULT) ?? true;
   seedChatEnvFromStorage();
   const finishRestore: (() => void) | null = settingsReadyResolve;
   if (finishRestore !== null) {
     finishRestore();
+  }
+}
+
+// 后台补收（HeadlessSync）等无 UI 扩展进程只需要本地通知分类开关与连接偏好，
+// 不能调 initSettings（那会触碰深浅色/电池监听/UI 状态镜像）。
+export function initHeadlessSettings(context: common.Context): void {
+  try {
+    const s = preferences.getPreferencesSync(context, { name: STORE_NAME });
+    AppStorage.setOrCreate(KEY_NOTIFY_PRIVATE, s.getSync(KEY_NOTIFY_PRIVATE, true) as boolean);
+    AppStorage.setOrCreate(KEY_NOTIFY_GROUP, s.getSync(KEY_NOTIFY_GROUP, true) as boolean);
+    AppStorage.setOrCreate(KEY_NOTIFY_CHANNEL, s.getSync(KEY_NOTIFY_CHANNEL, true) as boolean);
+    AppStorage.setOrCreate(KEY_PREFER_IPV6, s.getSync(KEY_PREFER_IPV6, false) as boolean);
+  } catch (e) {
+    logE(`AppSettings.initHeadlessSettings failed: ${e}`);
+    AppStorage.setOrCreate(KEY_NOTIFY_PRIVATE, true);
+    AppStorage.setOrCreate(KEY_NOTIFY_GROUP, true);
+    AppStorage.setOrCreate(KEY_NOTIFY_CHANNEL, true);
+    AppStorage.setOrCreate(KEY_PREFER_IPV6, false);
   }
 }
 
@@ -837,7 +855,6 @@ export function setBoolean(key: string, value: boolean): void {
   if (key === KEY_DEBUG_DRAWN_TRACE) { drawnStageMetrics.setEnabled(value); }
   if (key === KEY_HIDE_PINNED_DEFAULT) {
     pinnedVisibilityDefaults.hidden = value;
-    pinnedVisibilityDefaults.manualEpoch++;
   }
   // 边缘虚化的三个布尔键各自只改自己那一个字段：写总开关时不能连带把顶部/底部
   // 重置成默认值（用户可能刚单独关掉顶部），而 V2 消费方只读 @Trace 单例，

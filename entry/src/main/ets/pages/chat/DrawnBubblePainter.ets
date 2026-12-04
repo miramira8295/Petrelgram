@@ -30,6 +30,10 @@ export class DrawnBubblePainter extends DrawModifier {
     } finally { drawnStageMetrics.end(traced); }
   }
 
+  reset(): void {
+    this.plan = null;
+  }
+
   drawBehind(context: DrawContext): void {
     const p = this.plan;
     if (p === null || !this.solid) { return; }
@@ -61,6 +65,12 @@ export class DrawnBubbleAvatar extends DrawModifier {
     } else { drawnStageMetrics.skip(DrawnStage.Avatar); }
     return this;
   }
+
+  reset(): void {
+    this.plan = null;
+    this.media = null;
+  }
+
   drawBehind(context: DrawContext): void {
     const p = this.plan;
     if (p === null) { return; }
@@ -137,6 +147,15 @@ export class DrawnBubbleForeground extends DrawModifier {
       } finally { drawnStageMetrics.end(traced); }
     } else { drawnStageMetrics.skip(DrawnStage.Foreground); }
     return this;
+  }
+
+  reset(): void {
+    this.plan?.chrome?.reactions?.setPressed?.('');
+    this.plan = null;
+    this.pressed = null;
+    this.pressedReaction = null;
+    this.pressRect = null;
+    this.pressRects = null;
   }
   press(hit: DrawnRichHit | null): void {
     if (hit === null) { this.pressRects = null; }

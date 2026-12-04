@@ -23,6 +23,7 @@ export class SystemNotificationPublisher implements NotificationPublisher {
   private busy: boolean = false;
   private lastPublishAt: number = 0;
   private drainTimer: number = -1;
+  private idleResolvers: Array<() => void> = [];
 
   constructor(bundleName: string, abilityName: string) {
     this.bundleName = bundleName;
@@ -163,6 +164,30 @@ export class SystemNotificationPublisher implements NotificationPublisher {
     this.drain();
   }
 
+  // 等待当前排队与在途的发布/撤销全部完成（HeadlessSync 退出前用来排干 110ms 限频队列）。
+  whenIdle(): Promise<void> {
+    if (!this.busy && this.drainTimer === -1 && this.queue.length === 0 && this.pendingCancels.length === 0) {
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve: () => void): void => {
+      this.idleResolvers.push(resolve);
+    });
+  }
+
+  private notifyIdle(): void {
+    if (this.busy || this.drainTimer !== -1 || this.queue.length > 0 || this.pendingCancels.length > 0) {
+      return;
+    }
+    if (this.idleResolvers.length === 0) {
+      return;
+    }
+    const resolvers = this.idleResolvers;
+    this.idleResolvers = [];
+    for (const resolve of resolvers) {
+      resolve();
+    }
+  }
+
   private drain(): void {
     if (this.busy || this.drainTimer !== -1) { return; }
     const cancel = this.pendingCancels.shift();
@@ -170,7 +195,10 @@ export class SystemNotificationPublisher implements NotificationPublisher {
       this.run(cancel());
       return;
     }
-    if (this.queue.length === 0) { return; }
+    if (this.queue.length === 0) {
+      this.notifyIdle();
+      return;
+    }
     const delay = publishDelayMs(this.lastPublishAt, Date.now());
     if (delay > 0) {
       this.drainTimer = setTimeout((): void => { this.drainTimer = -1; this.drain(); }, delay);

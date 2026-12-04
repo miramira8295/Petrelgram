@@ -48,13 +48,14 @@ import {
 import { StoryStore } from '../store/StoryStore';
 import { systemCallUi } from '../services/SystemCallUi';
 import { common } from '@kit.AbilityKit';
-import { TdObject, TdRequest } from './TdTypes';
+import { TdError, TdObject, TdRequest } from './TdTypes';
+import { isAuthKeyDuplicatedError, KEY_SESSION_AUTH_DUPLICATED } from '../util/authError';
 import { TdWorkerBridge } from './TdWorkerBridge';
 import {
   accountRegistry, TD_ACCOUNT_SWITCHING, TD_SESSION_EPOCH,
   TdAccountDirectories, TdAccountSummary
 } from './AccountRegistry';
-import { str } from '../util/strings';
+import { ensureStringsFromContext, str } from '../util/strings';
 import { logE, logI, logW } from '../util/log';
 import { proxyAutoSwitchService } from '../services/ProxyAutoSwitchService';
 import { attachWebProxyCarrier, detachWebProxyCarrier } from '../services/WebProxyHost';
@@ -80,6 +81,9 @@ let activeTdFilesDirectory: string = '';
 let switchInFlight: Promise<void> | null = null;
 let desiredOnline: boolean = false;
 let runtimeReady: boolean = false;
+// 无头后台补收模式（MessageSyncWorkAbility）：只跑消息同步与本地通知，不拉起故事、
+// 代理巡检、推送重注册、活跃账号摘要等前台工作。
+let headlessRuntime: boolean = false;
 
 // 应用沙箱的 files 目录。**不是账号目录**——按账号分的那份在
 // accountRegistry.directories 里。贴纸帧缓存这类"跨账号可共用、丢了也只是
@@ -95,11 +99,38 @@ function messageNoticePublisher(): SystemNotificationPublisher {
   return localPublisher;
 }
 
-export function initTdKit(context: common.Context): void {
+export function flushPendingNotifications(timeoutMs: number = 5000): Promise<void> {
+  const publisher = localPublisher;
+  if (publisher === undefined) {
+    return Promise.resolve();
+  }
+  const idle: Promise<void> = publisher.whenIdle();
+  if (timeoutMs <= 0) {
+    return idle;
+  }
+  return new Promise<void>((resolve: () => void): void => {
+    let settled: boolean = false;
+    const done = (): void => {
+      if (settled) { return; }
+      settled = true;
+      clearTimeout(timer);
+      resolve();
+    };
+    const timer: number = setTimeout(done, timeoutMs);
+    idle.then(done).catch(done);
+  });
+}
+
+export function initTdKit(context: common.Context, headless: boolean = false): void {
   if (client !== undefined) {
     return;
   }
-  initTdLanguageContext(context.getApplicationContext());
+  headlessRuntime = headless;
+  const appContext = context.getApplicationContext();
+  // 防御：非 EntryAbility 入口（如后台扩展进程）直调 initTdKit 时，
+  // createRuntime 里的 TdWorkerBridge.init 与 NotificationService 都需要已就绪的字符串源。
+  ensureStringsFromContext(appContext);
+  initTdLanguageContext(appContext);
   baseFilesDir = context.filesDir;
   appBundleName = context.applicationInfo.name;
   accountRegistry.onSlotRemoved((slotId: string): void => {
@@ -278,15 +309,17 @@ function createRuntime(slotId: string): void {
     }
     if (stage === AuthStage.Ready && client === runtimeClient && auth === runtimeAuth) {
       runtimeReady = true;
-      sessionSecurity?.read().catch((): void => {});
-      syncTdLanguage();
-      registerMessageSyncWork(appBundleName);
       notifications!.enable();
-      reregisterWebPush(runtimeClient);
-      storyStore!.open();
       applyDesiredOnlineState(runtimeClient);
-      refreshActiveAccountSummary(runtimeClient);
-      proxyAutoSwitchService.runtimeReady(runtimeClient);
+      if (!headlessRuntime) {
+        sessionSecurity?.read().catch((): void => {});
+        syncTdLanguage();
+        registerMessageSyncWork(appBundleName);
+        reregisterWebPush(runtimeClient);
+        storyStore!.open();
+        refreshActiveAccountSummary(runtimeClient);
+        proxyAutoSwitchService.runtimeReady(runtimeClient);
+      }
     } else if (client === runtimeClient && auth === runtimeAuth && stage !== AuthStage.Init) {
       runtimeReady = false;
       if (stage === AuthStage.LoggedOut) { resetDownloadSession(); }
@@ -295,7 +328,9 @@ function createRuntime(slotId: string): void {
   try {
     attachWebProxyCarrier(client);
     client.start();
-    attachTdLanguage(client);
+    if (!headlessRuntime) {
+      attachTdLanguage(client);
+    }
   } catch (caught) {
     const startError = caught as Error;
     // A native receiver-thread allocation failure is reported as an ArkTS
@@ -346,9 +381,22 @@ let connectionStateChangedAt: number = 0;
 function trackConnectionState(target: TdClient): void {
   connectionState = '';
   connectionStateChangedAt = 0;
+  AppStorage.setOrCreate<boolean>(KEY_SESSION_AUTH_DUPLICATED, false);
+  target.onError((error: TdError): void => {
+    if (client !== target || !isAuthKeyDuplicatedError(error.code, error.message)) {
+      return;
+    }
+    if (AppStorage.get<boolean>(KEY_SESSION_AUTH_DUPLICATED) !== true) {
+      logW(`[Auth] AUTH_KEY_DUPLICATED detected (code=${error.code}); session requires re-login`);
+      AppStorage.setOrCreate<boolean>(KEY_SESSION_AUTH_DUPLICATED, true);
+    }
+  });
   target.onUpdate('updateConnectionState', (u: TdObject): void => {
     const state = u['state'] as TdObject | undefined;
     const next: string = (state?.['@type'] as string | undefined) ?? '';
+    if (next === 'connectionStateReady' && AppStorage.get<boolean>(KEY_SESSION_AUTH_DUPLICATED) === true) {
+      AppStorage.setOrCreate<boolean>(KEY_SESSION_AUTH_DUPLICATED, false);
+    }
     if (next === connectionState) { return; }
     // held= 是"上一个状态撑了多久"，也就是连接中卡住的时间。没有这行，
     // 回前台后到底等了多久只能靠猜。
@@ -472,6 +520,9 @@ async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
   const currentReady = runtimeReady;
   runtimeReady = false;
   files?.close();
+  // 停止运行时同步关闭本地通知服务，避免来电通知残留或切账号建库失败时悬空。
+  notifications?.close();
+  notifications = undefined;
   // 通话中切账号/退登：必须真正 stop 原生媒体（麦克风/摄像头）并解绑 callId。
   callSession?.close();
   callSession = undefined;
@@ -481,7 +532,9 @@ async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
     detachProxyMigration(currentClient);
     detachRecentChatHistory(currentClient);
   }
-  if (currentClient !== undefined && currentReady) {
+  const authDuplicated: boolean = AppStorage.get<boolean>(KEY_SESSION_AUTH_DUPLICATED) === true;
+  AppStorage.setOrCreate<boolean>(KEY_SESSION_AUTH_DUPLICATED, false);
+  if (currentClient !== undefined && currentReady && !authDuplicated) {
     try {
       await sendOnlineOption(currentClient, false);
     } catch (caught) {
@@ -609,10 +662,29 @@ export function resetAuthorizationForPhoneLogin(): Promise<void> {
   return switchInFlight;
 }
 
-async function restartWithDestroy(slotId: string): Promise<void> {
+// 当前会话因 AUTH_KEY_DUPLICATED 等原因在服务端被永久作废后，直接清理当前槽位的
+// 本地授权库并在原地进入登录页重新登录（不删除其他已登录账号槽位）。
+// markLoggedOut 先把活跃槽的 userId 清零，避免 Index.healSignedOutSlotIfNeeded 把用户
+// 自动弹回另一个账号；登录页仍保留「返回原账号」出口，强杀冷启动也能自动兜底。
+export function reloginCurrentTdAccount(): Promise<void> {
+  if (switchInFlight !== null) {
+    return switchInFlight;
+  }
+  const slotId = accountRegistry.activeSlotId();
+  AppStorage.setOrCreate<boolean>(KEY_SESSION_AUTH_DUPLICATED, false);
+  switchInFlight = restartWithDestroy(slotId, (): void => {
+    accountRegistry.markLoggedOut(slotId);
+  }).finally((): void => {
+    switchInFlight = null;
+  });
+  return switchInFlight;
+}
+
+async function restartWithDestroy(slotId: string, beforeCreate?: () => void): Promise<void> {
   AppStorage.setOrCreate(TD_ACCOUNT_SWITCHING, true);
   try {
     await stopRuntime('destroy');
+    beforeCreate?.();
     createRuntime(slotId);
     bumpSessionEpoch();
   } catch (caught) {
@@ -715,8 +787,29 @@ export function logoutCurrentTdAccount(): Promise<void> {
   if (currentAuth === undefined) {
     return Promise.reject(new Error(str('gl_account_not_ready')));
   }
+  const authDuplicated: boolean = AppStorage.get<boolean>(KEY_SESSION_AUTH_DUPLICATED) === true;
   AppStorage.setOrCreate(TD_ACCOUNT_SWITCHING, true);
-  switchInFlight = currentAuth.logOut().then(async (): Promise<void> => {
+  const terminate = async (): Promise<void> => {
+    if (authDuplicated) {
+      logW(`[Auth] logoutCurrentTdAccount: AUTH_KEY_DUPLICATED active, destroying local slot=${currentSlotId}`);
+      await currentAuth.destroyAuthorization();
+      return;
+    }
+    try {
+      await currentAuth.logOut();
+    } catch (caught) {
+      const err = caught as Error;
+      const duplicatedNow: boolean = AppStorage.get<boolean>(KEY_SESSION_AUTH_DUPLICATED) === true ||
+        isAuthKeyDuplicatedError(0, err.message);
+      if (!duplicatedNow) {
+        throw err;
+      }
+      logW(`[Auth] logoutCurrentTdAccount: logOut failed under AUTH_KEY_DUPLICATED, destroying local slot=${currentSlotId}`);
+      await currentAuth.destroyAuthorization();
+    }
+  };
+  switchInFlight = terminate().then(async (): Promise<void> => {
+    AppStorage.setOrCreate<boolean>(KEY_SESSION_AUTH_DUPLICATED, false);
     // Hide the logged-out session immediately. If the app is killed while the
     // next runtime is starting, it won't reappear as a usable account.
     accountRegistry.markLoggedOut(currentSlotId);

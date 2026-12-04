@@ -90,9 +90,12 @@ export struct MessageBubbleText {
       // Preserve the existing animated busy-link rendering. Source membership
       // is O(1), and leaving busy state reuses the cached paragraph/geometry.
       if (this.drawnLayouts === null) { this.drawnLayouts = new DrawnRichTextLayouts(); }
+      const maxWidthVp: number = this.mode === 'caption' ? this.captionMaxW() : this.maxWidth;
+      const minWidthVp: number = maxWidthVp > 0
+        ? Math.min(this.measuredTimeLayerWidth(), maxWidthVp) : this.measuredTimeLayerWidth();
       return this.drawnLayouts.prepare(this.getUIContext(), {
-        source, spoilersRevealed: this.drawnSpoilersRevealed, expandedBlocks: this.drawnExpandedBlocks, maxWidthVp: this.mode === 'caption' ? this.captionMaxW() : this.maxWidth,
-        minWidthVp: this.measuredTimeLayerWidth(),
+        source, spoilersRevealed: this.drawnSpoilersRevealed, expandedBlocks: this.drawnExpandedBlocks, maxWidthVp,
+        minWidthVp,
         fontSize: this.env.msgTextSize, reserve: this.timeReserveInText() ? this.timeReserve() : '',
         foreground: bubbleTextFor(this.msg.isOutgoing), accent: this.accent(),
         environment: `${this.env.appearanceEpoch}:${textEnvironment}`
@@ -148,6 +151,17 @@ export struct MessageBubbleText {
   private captionMaxW(): number {
     // 两侧内边距要从可用宽度里扣掉，否则文字会溢出气泡。
     return Math.max(0, this.captionMaxWInner() - CAPTION_SIDE_PADDING * 2);
+  }
+
+  private captionMinW(): number {
+    // ArkUI constraintSize 里 minWidth > maxWidth 时 minWidth 会盖过 maxWidth；
+    // 频道评论行把 commentsRowW 撑到 inlineMaxW 时，必须钳在 captionMaxW 内，
+    // 否则配文向两侧各溢出 8vp 把左右留白吃光（issue #252）。
+    return Math.min(this.measuredTimeLayerWidth(), this.captionMaxW());
+  }
+
+  private translationMaxW(): number {
+    return this.mode === 'caption' ? this.captionMaxW() : this.inlineMaxW();
   }
 
   private captionMaxWInner(): number {
@@ -478,7 +492,7 @@ export struct MessageBubbleText {
       .wordBreak(WordBreak.BREAK_WORD)
       .constraintSize({ maxWidth: this.captionMaxW() });
     }
-    .constraintSize({ minWidth: this.measuredTimeLayerWidth(), maxWidth: this.captionMaxW() })
+    .constraintSize({ minWidth: this.captionMinW(), maxWidth: this.captionMaxW() })
     .alignItems(HorizontalAlign.Start);
   }
 
@@ -507,7 +521,7 @@ export struct MessageBubbleText {
     .fontColor(bubbleTextFor(this.msg.isOutgoing))
     .lineHeight(this.env.msgTextSize * 1.34)
     .wordBreak(WordBreak.BREAK_WORD)
-    .constraintSize({ minWidth: this.measuredTimeLayerWidth(), maxWidth: this.captionMaxW() });
+    .constraintSize({ minWidth: this.captionMinW(), maxWidth: this.captionMaxW() });
   }
 
   @Builder
@@ -610,7 +624,10 @@ export struct MessageBubbleText {
     // minWidth 挂在这里（正文，content() 里最宽的孩子）而不是只挂外层 Column：
     // Column 给子节点做 Stretch 是按最宽的孩子量的，自己的 minWidth 钳位在那之后。
     // 只挂外层时引用块的 alignSelf(Stretch) 拉不到气泡边缘（真机确认）。
-    .constraintSize({ minWidth: this.measuredTimeLayerWidth(), maxWidth: params.maxWidth })
+    .constraintSize({
+      minWidth: params.maxWidth > 0 ? Math.min(this.measuredTimeLayerWidth(), params.maxWidth) : this.measuredTimeLayerWidth(),
+      maxWidth: params.maxWidth
+    })
     .alignItems(HorizontalAlign.Start);
   }
 
@@ -644,7 +661,7 @@ export struct MessageBubbleText {
           if (this.timeReserveOnStatus()) {
             Text(this.timeReserve()).fontSize(11).fontColor(Color.Transparent);
           }
-        }.constraintSize({ maxWidth: this.inlineMaxW() });
+        }.constraintSize({ maxWidth: this.translationMaxW() });
       } else {
         // 原始报错原样展示（按要求）。失败行整体可点，点一下立刻重发，
         // 绕过 TranslationService 的 60 秒失败冷却。
@@ -659,7 +676,7 @@ export struct MessageBubbleText {
             Text(this.timeReserve()).fontSize(11).fontColor(Color.Transparent);
           }
         }
-        .constraintSize({ maxWidth: this.inlineMaxW() })
+        .constraintSize({ maxWidth: this.translationMaxW() })
         .onClick((): void => {
           if (this.context.gestureClaimed) { return; }
           this.actions.onRetryTranslation(this.msg.id); });
@@ -674,7 +691,7 @@ export struct MessageBubbleText {
           .fontStyle(FontStyle.Italic)
           .fontColor(bubbleTextFor(this.msg.isOutgoing))
           .wordBreak(WordBreak.BREAK_WORD)
-          .constraintSize({ maxWidth: this.inlineMaxW() })
+          .constraintSize({ maxWidth: this.translationMaxW() })
           // 译文到货时淡入 + 轻微上移，不再是硬切（用户 2026-09-09：
           // 「现在是闪过去的」）。
           //
@@ -780,6 +797,7 @@ export struct MessageBubbleText {
         // 单媒体 + 文字：图片贴气泡边，但**文字、昵称、时间要往里收**。
         // 气泡宽度现在由说明文字撑开（见 SingleMediaBubble.captionWidth），
         // 不给内边距文字就贴着气泡边缘了（用户 2026-11-05）。
+        .alignItems(HorizontalAlign.Start)
         .padding({ left: CAPTION_SIDE_PADDING, right: CAPTION_SIDE_PADDING })
         .margin({ top: 6 });
       }

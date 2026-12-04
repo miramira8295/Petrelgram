@@ -13731,6 +13731,30 @@
     {
       "name": "folder_read_retry_failed",
       "value": "重試未完成的對話"
+    },
+    {
+      "name": "session_expired_status",
+      "value": "工作階段已失效"
+    },
+    {
+      "name": "session_expired_title",
+      "value": "目前工作階段已失效"
+    },
+    {
+      "name": "session_expired_sub",
+      "value": "登入金鑰衝突，請重新登入或切換帳號"
+    },
+    {
+      "name": "session_relogin_action",
+      "value": "重新登入"
+    },
+    {
+      "name": "session_switch_account_action",
+      "value": "切換帳號"
+    },
+    {
+      "name": "session_relogin_failed",
+      "value": "重新登入初始化失敗，請稍後再試"
     }
   ]
 }

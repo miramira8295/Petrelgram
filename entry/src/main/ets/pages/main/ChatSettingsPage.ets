@@ -201,7 +201,7 @@ export struct ChatSettingsPage {
   @StorageLink(KEY_REDUCE_ANIM) reduceAnim: boolean = false;
   @StorageLink(KEY_SEND_BY_ENTER) sendByEnter: boolean = false;
   @StorageLink(KEY_IN_APP_BROWSER) inAppBrowser: boolean = true;
-  @StorageLink(KEY_HIDE_PINNED_DEFAULT) hidePinnedDefault: boolean = false;
+  @StorageLink(KEY_HIDE_PINNED_DEFAULT) hidePinnedDefault: boolean = true;
   // 系统材质共用一个档位；光感仍保留各主题的配置。
   @StorageProp(KEY_SYSTEM_MATERIAL) systemMaterialLevel: number = SYSTEM_MATERIAL_DEFAULT;
   // **同一个键只能有一条 @StorageLink。** 这里原来还有第二条（带 @Watch 的），

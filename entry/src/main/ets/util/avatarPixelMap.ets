@@ -24,9 +24,19 @@ export function avatarPixelMap(avatarPath: string): image.PixelMap | undefined {
       desiredSize: { width: SIZE, height: SIZE }
     });
     source.release();
-    // 头像文件路径随内容变化，缓存不会读到过期图；上限防止长期运行膨胀。
-    if (cache.size > 64) {
-      cache.clear();
+    // 头像文件路径随内容变化，缓存不会读到过期图；按插入序淘汰最老的一张并主动
+    // release，既避免原生内存堆积，也避免全表 clear 误触刚刚发布在途的位图。
+    if (cache.size >= 64) {
+      const oldestKey: IteratorResult<string> = cache.keys().next();
+      if (!oldestKey.done) {
+        const oldestMap = cache.get(oldestKey.value);
+        cache.delete(oldestKey.value);
+        try {
+          oldestMap?.release();
+        } catch (_e) {
+          // 忽略已释放位图
+        }
+      }
     }
     cache.set(avatarPath, pixelMap);
     return pixelMap;

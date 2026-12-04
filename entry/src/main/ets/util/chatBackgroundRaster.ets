@@ -257,6 +257,7 @@ export async function rasterizeBackground(
 async function createBackgroundRaster(
   ui: UIContext, p: BackgroundRasterParams, cacheDir: string, sig: string
 ): Promise<string> {
+  let node: ComponentContent<BackgroundRasterParams> | undefined = undefined;
   let pixelMap: image.PixelMap | undefined = undefined;
   let packer: image.ImagePacker | undefined = undefined;
   try {
@@ -271,8 +272,7 @@ async function createBackgroundRaster(
     // commands rather than grabbing the previous frame. scale 1 keeps the
     // bitmap at screen size — the guide warns that oversized captures are both
     // wasteful and liable to fail outright.
-    const node: ComponentContent<BackgroundRasterParams> =
-      new ComponentContent(ui, wrapBuilder(backgroundLayer), p);
+    node = new ComponentContent(ui, wrapBuilder(backgroundLayer), p);
     pixelMap = await ui.getComponentSnapshot()
       .createFromComponent(node, SNAPSHOT_DELAY_MS, true,
         { scale: 1, waitUntilRenderFinished: true });
@@ -311,6 +311,9 @@ async function createBackgroundRaster(
     }
     if (pixelMap !== undefined) {
       pixelMap.release();
+    }
+    if (node !== undefined) {
+      try { node.dispose(); } catch (_) {}
     }
   }
 }
@@ -416,14 +419,14 @@ export async function rasterizePattern(
     return '';
   }
   patternInFlight.add(sig);
+  let node: ComponentContent<PatternRasterParams> | undefined = undefined;
   let pixelMap: image.PixelMap | undefined = undefined;
   let packer: image.ImagePacker | undefined = undefined;
   try {
     // 与 rasterizeBackground 同样的三个前提：ComponentContent + wrapBuilder（全局
     // @Builder 在组件上下文外调用会抛 observeComponentCreation2）、留出时间让 SVG
     // 加载完、scale 1 保持 1:1 像素（放大既浪费又容易直接失败）。
-    const node: ComponentContent<PatternRasterParams> =
-      new ComponentContent(ui, wrapBuilder(patternOnlyLayer), p);
+    node = new ComponentContent(ui, wrapBuilder(patternOnlyLayer), p);
     pixelMap = await ui.getComponentSnapshot()
       .createFromComponent(node, SNAPSHOT_DELAY_MS, true,
         { scale: 1, waitUntilRenderFinished: true });
@@ -450,6 +453,9 @@ export async function rasterizePattern(
     }
     if (pixelMap !== undefined) {
       pixelMap.release();
+    }
+    if (node !== undefined) {
+      try { node.dispose(); } catch (_) {}
     }
   }
 }

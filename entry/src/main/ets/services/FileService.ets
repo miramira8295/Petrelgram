@@ -6,6 +6,7 @@ import { publishAvatarFile } from '../util/avatarFileChannel';
 
 const AVATAR_PRIORITY: number = 1;
 const RETRY_DELAYS_MS: number[] = [2000, 5000, 15000];
+const COMPLETED_AVATAR_CAP: number = 2048;
 
 export class FileService {
   private client: TdClient;
@@ -211,7 +212,9 @@ export class FileService {
     }
     // 路径先记下来：prefetchAvatar 拉的头像没有绑定会话，下面的循环走不到，
     // 但 avatarPathOf 得能取到它。
+    this.completedPaths.delete(id);
     this.completedPaths.set(id, path);
+    this.trimCompletedAvatars();
     this.requested.delete(id);
     this.cancelRetry(id);
     this.failures.delete(id);
@@ -226,6 +229,24 @@ export class FileService {
       // Ignore a late completion from the chat's previous photo.
       if (this.store.photoFileIdOf(chatId) === id) {
         this.store.setAvatarPath(chatId, path);
+      }
+    }
+  }
+
+  private trimCompletedAvatars(): void {
+    if (this.completedPaths.size <= COMPLETED_AVATAR_CAP) {
+      return;
+    }
+    const iter = this.completedPaths.keys();
+    while (this.completedPaths.size > COMPLETED_AVATAR_CAP) {
+      const step = iter.next();
+      if (step.done) { break; }
+      const candidate: number = step.value;
+      if (!this.fileToChats.has(candidate) && !this.requested.has(candidate) &&
+        !this.retryTimers.has(candidate)) {
+        this.completedPaths.delete(candidate);
+        this.avatarFiles.delete(candidate);
+        this.prefetchedFiles.delete(candidate);
       }
     }
   }

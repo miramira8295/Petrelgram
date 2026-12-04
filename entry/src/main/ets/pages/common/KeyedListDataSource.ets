@@ -1,4 +1,4 @@
-import { keyTableReload, newKeyTableId } from '../../util/keyGuard';
+import { keyTableReload, newKeyTableId, releaseKeyTable } from '../../util/keyGuard';
 
 // 新出现的身份在这段时间内算「新到」（见 isFresh）。
 const FRESH_WINDOW_MS: number = 600;
@@ -51,6 +51,18 @@ export class KeyedListDataSource<T> implements IDataSource {
 
   unregisterDataChangeListener(listener: DataChangeListener): void {
     this.listeners = this.listeners.filter((l: DataChangeListener): boolean => l !== listener);
+    if (this.listeners.length === 0) {
+      releaseKeyTable(this.keyTableId);
+    }
+  }
+
+  dispose(): void {
+    releaseKeyTable(this.keyTableId);
+    this.listeners = [];
+    this.items = [];
+    this.ids = [];
+    this.keys = [];
+    this.freshIds.clear();
   }
 
   // 行 key 里含语言/外观纪元时，纪元一变整表改名、数据本身没变——用它整表重来。

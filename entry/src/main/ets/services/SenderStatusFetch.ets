@@ -20,6 +20,8 @@ import { emojiStatusFramesCached } from './emojiStatusFrames';
 const BATCH_DELAY_MS: number = 16;
 const MAX_BATCH_SIZE: number = 50;
 const RETRY_COOLDOWN_MS: number = 30000;
+const RESOLVED_IDS_CAP: number = 2048;
+const FAILED_UNTIL_CAP: number = 1024;
 
 interface AssetProgress {
   thumbPath: string;
@@ -83,12 +85,41 @@ function fileIdOf(file: TdObject | undefined): number {
   return file !== undefined ? ((file['id'] as number | undefined) ?? 0) : 0;
 }
 
+function rememberResolved(id: string): void {
+  resolvedIds.delete(id);
+  resolvedIds.add(id);
+  while (resolvedIds.size > RESOLVED_IDS_CAP) {
+    const oldest = resolvedIds.values().next().value as string | undefined;
+    if (oldest === undefined) { break; }
+    resolvedIds.delete(oldest);
+  }
+}
+
+function rememberFailed(id: string, untilMs: number): void {
+  failedUntil.delete(id);
+  failedUntil.set(id, untilMs);
+  if (failedUntil.size <= FAILED_UNTIL_CAP) {
+    return;
+  }
+  const now: number = Date.now();
+  failedUntil.forEach((exp: number, key: string): void => {
+    if (exp <= now) {
+      failedUntil.delete(key);
+    }
+  });
+  while (failedUntil.size > FAILED_UNTIL_CAP) {
+    const oldest = failedUntil.keys().next().value as string | undefined;
+    if (oldest === undefined) { break; }
+    failedUntil.delete(oldest);
+  }
+}
+
 function markFailed(id: string, generation: number): void {
   if (generation !== epoch) {
     return;
   }
   inFlight.delete(id);
-  failedUntil.set(id, Date.now() + RETRY_COOLDOWN_MS);
+  rememberFailed(id, Date.now() + RETRY_COOLDOWN_MS);
 }
 
 function publishProgress(id: string, p: AssetProgress): void {
@@ -117,9 +148,9 @@ function finishOneDownload(id: string, generation: number, p: AssetProgress): vo
     (p.animFormat === 'webm' && p.animUid !== '');
   if (hasAnyVisual) {
     failedUntil.delete(id);
-    resolvedIds.add(id);
+    rememberResolved(id);
   } else {
-    failedUntil.set(id, Date.now() + RETRY_COOLDOWN_MS);
+    rememberFailed(id, Date.now() + RETRY_COOLDOWN_MS);
     if (p.fallbackEmoji !== '') {
       publishProgress(id, p);
     }

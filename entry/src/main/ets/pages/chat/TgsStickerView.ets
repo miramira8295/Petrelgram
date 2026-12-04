@@ -170,9 +170,7 @@ export struct TgsStickerView {
     });
   }
 
-  aboutToAppear(): void {
-    probeHit('tgs.mount');
-    this.disposed = false;
+  private attachGate(): void {
     if ((this.chatTimeline || this.panelGated) && this.unsubChatGate === null) {
       this.unsubChatGate = subscribeAnimationGateFor(this.panelGated, (suspended: boolean): void => {
         this.chatGateSuspended = suspended;
@@ -204,6 +202,19 @@ export struct TgsStickerView {
         }
       }, (): boolean => this.visible);   // 开闸时屏幕上的先放（见 util/chatAnimationGate）
     }
+  }
+
+  private detachGate(): void {
+    if (this.unsubChatGate !== null) {
+      this.unsubChatGate();
+      this.unsubChatGate = null;
+    }
+  }
+
+  aboutToAppear(): void {
+    probeHit('tgs.mount');
+    this.disposed = false;
+    this.attachGate();
     if (this.canvasReady && this.visible && !this.animationSuspended()) {
       this.scheduleStart();
     }
@@ -215,21 +226,22 @@ export struct TgsStickerView {
     this.visible = false;
     this.loadSeq++;
     this.stopAnim();
-    if (this.unsubChatGate !== null) {
-      this.unsubChatGate();
-      this.unsubChatGate = null;
-    }
+    this.detachGate();
   }
 
   // 行复用（@ReusableV2）：@Param 已是新贴纸，重置期间 @Monitor('tgsPath') 静默
   // ——lottie 这支不接住就会接着播上一张（原生那支同一个坑，见
   // TgsNativeStickerView.aboutToRecycle）。visible 同样不动，理由也在那里。
   aboutToRecycle(): void {
+    this.disposed = true;
     this.loadSeq++;
     this.stopAnim();
+    this.detachGate();
   }
 
   aboutToReuse(): void {
+    this.disposed = false;
+    this.attachGate();
     this.onTgsPathChanged();
   }
 

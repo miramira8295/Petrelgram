@@ -24,4 +24,19 @@ export class ChatPageSubscriptionRegistry {
       this.clear(key);
     }
   }
+
+  clearAll(): void {
+    const remaining: string[] = Array.from(this.entries.keys());
+    for (const key of remaining) {
+      this.clear(key);
+    }
+  }
+
+  size(): number {
+    return this.entries.size;
+  }
+
+  keys(): string[] {
+    return Array.from(this.entries.keys());
+  }
 }

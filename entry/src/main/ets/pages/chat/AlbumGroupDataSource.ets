@@ -417,4 +417,13 @@ export class AlbumGroupDataSource implements IDataSourcePrefetching {
     this.listeners = this.listeners.filter(
       (registered: DataChangeListener): boolean => registered !== listener);
   }
+
+  dispose(): void {
+    this.activeRequests.forEach((req: PixelRequest): void => {
+      cancelPixelMap(req);
+    });
+    this.activeRequests.clear();
+    this.groups = [];
+    this.listeners = [];
+  }
 }

@@ -219,6 +219,7 @@ export default function notificationServiceTest() {
       const names = sentOptions(env.bridge);
       expect(names.indexOf('notification_group_count_max') >= 0).assertTrue();
       expect(names.indexOf('notification_group_size_max') >= 0).assertTrue();
+      env.service.close();
     });
     it('new_message_publishes_when_background', 0, () => {
       const env = setup();
@@ -390,6 +391,393 @@ export default function notificationServiceTest() {
       callObj['state'] = { '@type': 'callStateDiscarded' } as TdObject;
       b2.onReceive(JSON.stringify(upd));
       expect(env2.publisher.cancelled.indexOf(CALL_NOTIFICATION_ID) >= 0).assertTrue();
+    });
+    // worker 镜像 200ms 尚未落地（或直连桥回退）时，仅凭先到达的 updateNewChat
+    // 也必须给出真实会话名、群发信人前缀，并正确套用群级默认静音与改名更新。
+    it('update_new_chat_before_worker_mirror_provides_title_sender_and_group_rules', 0, () => {
+      const env = setupGroup();
+      env.foreground = false;
+      feedUserWithPhoto(env.bridge, 88, '小王', 0);
+      const chatType: TdObject = { '@type': 'chatTypeSupergroup' };
+      chatType['is_channel'] = false;
+      const settings: TdObject = { '@type': 'chatNotificationSettings' };
+      settings['use_default_mute_for'] = true;
+      settings['mute_for'] = 0;
+      const chat: TdObject = { '@type': 'chat' };
+      chat['id'] = 50;
+      chat['title'] = 'Hubstudio用户交流群';
+      chat['type'] = chatType;
+      chat['positions'] = joinedPositions();
+      chat['notification_settings'] = settings;
+      const newChat: TdObject = { '@type': 'updateNewChat' };
+      newChat['chat'] = chat;
+      // 刻意不调 env.chats.ingestForTest：模拟 ChatStore.mirror 尚未收到 worker 快照。
+      env.bridge.onReceive(JSON.stringify(newChat));
+      expect(env.chats.entryOf(50) === undefined).assertTrue();
+
+      const ft: TdObject = { '@type': 'formattedText' };
+      ft['text'] = '欢迎加入';
+      const content: TdObject = { '@type': 'messageText' };
+      content['text'] = ft;
+      const sender: TdObject = { '@type': 'messageSenderUser' };
+      sender['user_id'] = 88;
+      const msg: TdObject = { '@type': 'message' };
+      msg['id'] = 4194304;
+      msg['chat_id'] = 50;
+      msg['date'] = 100;
+      msg['is_outgoing'] = false;
+      msg['sender_id'] = sender;
+      msg['content'] = content;
+      const upd: TdObject = { '@type': 'updateNewMessage' };
+      upd['message'] = msg;
+      env.bridge.onReceive(JSON.stringify(upd));
+
+      expect(env.publisher.published.length).assertEqual(1);
+      expect(env.publisher.published[0].title).assertEqual('Hubstudio用户交流群');
+      expect(env.publisher.published[0].text).assertEqual('小王: 欢迎加入');
+
+      // 群改名 + 消息编辑 → 仍取最新群名，不回退 ns_new_message
+      const rename: TdObject = { '@type': 'updateChatTitle' };
+      rename['chat_id'] = 50;
+      rename['title'] = 'Hubstudio交流群V2';
+      env.bridge.onReceive(JSON.stringify(rename));
+      const editFt: TdObject = { '@type': 'formattedText' };
+      editFt['text'] = '欢迎加入（已编辑）';
+      const editContent: TdObject = { '@type': 'messageText' };
+      editContent['text'] = editFt;
+      const edited: TdObject = { '@type': 'updateMessageContent' };
+      edited['chat_id'] = 50;
+      edited['message_id'] = 4194304;
+      edited['new_content'] = editContent;
+      env.bridge.onReceive(JSON.stringify(edited));
+      expect(env.publisher.published.length).assertEqual(2);
+      expect(env.publisher.published[1].title).assertEqual('Hubstudio交流群V2');
+      expect(env.publisher.published[1].text).assertEqual('小王: 欢迎加入（已编辑）');
+
+      // 群组分类默认静音 → 即使镜像仍为空，也必须按群而非私聊判定静音
+      const scopeMute: TdObject = { '@type': 'updateScopeNotificationSettings' };
+      scopeMute['scope'] = { '@type': 'notificationSettingsScopeGroupChats' } as TdObject;
+      const mutedSettings: TdObject = { '@type': 'scopeNotificationSettings' };
+      mutedSettings['mute_for'] = 3600;
+      mutedSettings['show_preview'] = true;
+      scopeMute['notification_settings'] = mutedSettings;
+      env.bridge.onReceive(JSON.stringify(scopeMute));
+      try {
+        const msg2: TdObject = { '@type': 'message' };
+        msg2['id'] = 8388608;
+        msg2['chat_id'] = 50;
+        msg2['date'] = 101;
+        msg2['is_outgoing'] = false;
+        msg2['sender_id'] = sender;
+        msg2['content'] = content;
+        const upd2: TdObject = { '@type': 'updateNewMessage' };
+        upd2['message'] = msg2;
+        env.bridge.onReceive(JSON.stringify(upd2));
+        expect(env.publisher.published.length).assertEqual(2);
+      } finally {
+        const unmuted: TdObject = { '@type': 'scopeNotificationSettings' };
+        unmuted['mute_for'] = 0;
+        unmuted['show_preview'] = true;
+        scopeMute['notification_settings'] = unmuted;
+        env.bridge.onReceive(JSON.stringify(scopeMute));
+      }
+    });
+    // 镜像尚未落地时，未加入（positions=[]）的群同样不许弹通知；加入/退群
+    // 经 updateChatPosition 同步生效。
+    it('unjoined_chat_without_mirror_is_blocked_and_position_updates_apply', 0, () => {
+      const env = setup();
+      env.foreground = false;
+      const chat: TdObject = { '@type': 'chat' };
+      chat['id'] = 60;
+      chat['title'] = '路过群';
+      chat['positions'] = [];
+      const newChat: TdObject = { '@type': 'updateNewChat' };
+      newChat['chat'] = chat;
+      env.bridge.onReceive(JSON.stringify(newChat));
+      expect(env.chats.entryOf(60) === undefined).assertTrue();
+
+      feedNewMessage(env.bridge, 60, 4194304, '未加入时的消息', false);
+      expect(env.publisher.published.length).assertEqual(0);
+
+      // 加入主列表后恢复通知且显示真实群名
+      const joinPos: TdObject = { '@type': 'chatPosition' };
+      joinPos['list'] = { '@type': 'chatListMain' } as TdObject;
+      joinPos['order'] = '100';
+      const joinUpd: TdObject = { '@type': 'updateChatPosition' };
+      joinUpd['chat_id'] = 60;
+      joinUpd['position'] = joinPos;
+      env.bridge.onReceive(JSON.stringify(joinUpd));
+      feedNewMessage(env.bridge, 60, 8388608, '加入后的消息', false);
+      expect(env.publisher.published.length).assertEqual(1);
+      expect(env.publisher.published[0].title).assertEqual('路过群');
+
+      // 移出列表（order='0'）后不再弹通知
+      const leavePos: TdObject = { '@type': 'chatPosition' };
+      leavePos['list'] = { '@type': 'chatListMain' } as TdObject;
+      leavePos['order'] = '0';
+      const leaveUpd: TdObject = { '@type': 'updateChatPosition' };
+      leaveUpd['chat_id'] = 60;
+      leaveUpd['position'] = leavePos;
+      env.bridge.onReceive(JSON.stringify(leaveUpd));
+      feedNewMessage(env.bridge, 60, 12582912, '退群后的消息', false);
+      expect(env.publisher.published.length).assertEqual(1);
+    });
+    // 其他设备已读（messageId <= lastReadInboxId）的消息重连补差时不能弹窗。
+    it('already_read_message_never_publishes', 0, () => {
+      const env = setup();
+      env.foreground = false;
+      const chat: TdObject = { '@type': 'chat' };
+      chat['id'] = 70;
+      chat['title'] = '已读会话';
+      chat['positions'] = joinedPositions();
+      chat['last_read_inbox_message_id'] = 8388608;
+      const newChat: TdObject = { '@type': 'updateNewChat' };
+      newChat['chat'] = chat;
+      env.bridge.onReceive(JSON.stringify(newChat));
+
+      feedNewMessage(env.bridge, 70, 4194304, '旧已读', false);
+      feedNewMessage(env.bridge, 70, 8388608, '刚好已读', false);
+      expect(env.publisher.published.length).assertEqual(0);
+
+      feedNewMessage(env.bridge, 70, 12582912, '真正未读', false);
+      expect(env.publisher.published.length).assertEqual(1);
+      expect(env.publisher.published[0].title).assertEqual('已读会话');
+    });
+    // 静音群里 @提及 与置顶通知可按设置穿透静音；显式关闭后按普通静音拦截。
+    it('muted_chat_allows_mentions_and_pins_unless_disabled', 0, () => {
+      const env = setupGroup();
+      env.foreground = false;
+      const applySettings = (disableMentions: boolean, disablePinned: boolean): void => {
+        const s: TdObject = { '@type': 'chatNotificationSettings' };
+        s['use_default_mute_for'] = false;
+        s['mute_for'] = 2147483647;
+        s['use_default_disable_mention_notifications'] = false;
+        s['disable_mention_notifications'] = disableMentions;
+        s['use_default_disable_pinned_message_notifications'] = false;
+        s['disable_pinned_message_notifications'] = disablePinned;
+        const upd: TdObject = { '@type': 'updateChatNotificationSettings' };
+        upd['chat_id'] = 5;
+        upd['notification_settings'] = s;
+        env.bridge.onReceive(JSON.stringify(upd));
+      };
+      applySettings(false, false);
+
+      // 普通消息被静音挡掉
+      feedNewMessage(env.bridge, 5, 4194304, '普通群聊', false);
+      expect(env.publisher.published.length).assertEqual(0);
+
+      // @提及穿透静音
+      const mentionFt: TdObject = { '@type': 'formattedText' };
+      mentionFt['text'] = '@我 看一下';
+      const mentionContent: TdObject = { '@type': 'messageText' };
+      mentionContent['text'] = mentionFt;
+      const mentionMsg: TdObject = { '@type': 'message' };
+      mentionMsg['id'] = 8388608;
+      mentionMsg['chat_id'] = 5;
+      mentionMsg['is_outgoing'] = false;
+      mentionMsg['contains_unread_mention'] = true;
+      mentionMsg['content'] = mentionContent;
+      const mentionUpd: TdObject = { '@type': 'updateNewMessage', 'message': mentionMsg };
+      env.bridge.onReceive(JSON.stringify(mentionUpd));
+      expect(env.publisher.published.length).assertEqual(1);
+
+      // 置顶消息穿透静音
+      const pinContent: TdObject = { '@type': 'messagePinMessage', 'message_id': 8388608 };
+      const pinMsg: TdObject = { '@type': 'message' };
+      pinMsg['id'] = 12582912;
+      pinMsg['chat_id'] = 5;
+      pinMsg['is_outgoing'] = false;
+      pinMsg['content'] = pinContent;
+      const pinUpd: TdObject = { '@type': 'updateNewMessage', 'message': pinMsg };
+      env.bridge.onReceive(JSON.stringify(pinUpd));
+      expect(env.publisher.published.length).assertEqual(2);
+
+      // 关掉提及与置顶穿透后，两类都服从静音
+      applySettings(true, true);
+      mentionMsg['id'] = 16777216;
+      env.bridge.onReceive(JSON.stringify(mentionUpd));
+      pinMsg['id'] = 20971520;
+      env.bridge.onReceive(JSON.stringify(pinUpd));
+      expect(env.publisher.published.length).assertEqual(2);
+    });
+    // 定时静音到期自动恢复通知；单会话隐藏预览覆盖生效。
+    it('timed_mute_expires_and_chat_preview_override_applies', 0, () => {
+      let nowMs: number = 1000000;
+      const b = new FakeBridge();
+      const c = new TdClient(b);
+      const users = new UserStore(c);
+      const chats = new ChatStore(c, users);
+      const publisher = new FakePublisher();
+      const service = new NotificationService(c, chats, publisher, (): boolean => false, 'primary',
+        new AccountMessageNotices(), (): boolean => true, (): number => nowMs);
+      c.start();
+      const settings: TdObject = { '@type': 'chatNotificationSettings' };
+      settings['use_default_mute_for'] = false;
+      settings['mute_for'] = 3600;
+      settings['use_default_show_preview'] = false;
+      settings['show_preview'] = false;
+      const chat: TdObject = { '@type': 'chat' };
+      chat['id'] = 80;
+      chat['title'] = '私密联系人';
+      chat['positions'] = joinedPositions();
+      chat['notification_settings'] = settings;
+      const newChatUpd: TdObject = { '@type': 'updateNewChat', 'chat': chat };
+      b.onReceive(JSON.stringify(newChatUpd));
+
+      nowMs += 1800 * 1000;
+      feedNewMessage(b, 80, 4194304, '静音期内', false);
+      expect(publisher.published.length).assertEqual(0);
+
+      nowMs += 1801 * 1000;
+      feedNewMessage(b, 80, 8388608, '静音已过期的机密正文', false);
+      expect(publisher.published.length).assertEqual(1);
+      expect(publisher.published[0].title).assertEqual('ns_new_message');
+      expect(publisher.published[0].text).assertEqual('ns_new_message_body');
+      service.close();
+    });
+    // 论坛话题的独立静音、隐藏预览与已读水位优先于会话级设置。
+    it('forum_topic_mute_preview_and_read_watermark_override_chat', 0, () => {
+      const env = setupGroup();
+      env.foreground = false;
+      const topicMuted: TdObject = { '@type': 'chatNotificationSettings' };
+      topicMuted['use_default_mute_for'] = false;
+      topicMuted['mute_for'] = 2147483647;
+      const topicUpd1: TdObject = {
+        '@type': 'updateForumTopic', 'chat_id': 5, 'forum_topic_id': 42,
+        'last_read_inbox_message_id': 4194304, 'notification_settings': topicMuted
+      };
+      env.bridge.onReceive(JSON.stringify(topicUpd1));
+
+      const feedTopicMsg = (id: number, topicId: number, text: string): void => {
+        const ft: TdObject = { '@type': 'formattedText' };
+        ft['text'] = text;
+        const content: TdObject = { '@type': 'messageText' };
+        content['text'] = ft;
+        const topicRef: TdObject = { '@type': 'messageTopicForum', 'forum_topic_id': topicId };
+        const m: TdObject = { '@type': 'message' };
+        m['id'] = id;
+        m['chat_id'] = 5;
+        m['is_outgoing'] = false;
+        m['topic_id'] = topicRef;
+        m['content'] = content;
+        const upd: TdObject = { '@type': 'updateNewMessage', 'message': m };
+        env.bridge.onReceive(JSON.stringify(upd));
+      };
+      // 话题 42 静音 → 不弹；话题 99 跟随未静音群 → 弹
+      feedTopicMsg(2097152, 42, '静音话题');
+      expect(env.publisher.published.length).assertEqual(0);
+      feedTopicMsg(3145728, 99, '正常话题');
+      expect(env.publisher.published.length).assertEqual(1);
+
+      // 话题 42 取消静音但关闭预览；id <= last_read_inbox_message_id(4194304) 仍拦住，更新的按隐藏预览弹
+      const topicHidden: TdObject = { '@type': 'chatNotificationSettings' };
+      topicHidden['use_default_mute_for'] = false;
+      topicHidden['mute_for'] = 0;
+      topicHidden['use_default_show_preview'] = false;
+      topicHidden['show_preview'] = false;
+      const topicUpd2: TdObject = {
+        '@type': 'updateForumTopic', 'chat_id': 5, 'forum_topic_id': 42,
+        'last_read_inbox_message_id': 4194304, 'notification_settings': topicHidden
+      };
+      env.bridge.onReceive(JSON.stringify(topicUpd2));
+      feedTopicMsg(4194304, 42, '话题内已读');
+      expect(env.publisher.published.length).assertEqual(1);
+      feedTopicMsg(8388608, 42, '话题私密消息');
+      expect(env.publisher.published.length).assertEqual(2);
+      expect(env.publisher.published[1].title).assertEqual('ns_new_message');
+      expect(env.publisher.published[1].text).assertEqual('ns_new_message_body');
+    });
+    // 退群/改群名/他人入群/定时未发等不该打扰；把自己拉入群应当提醒。
+    it('silent_service_messages_suppressed_except_self_added', 0, () => {
+      const env = setupGroup();
+      env.foreground = false;
+      const optVal: TdObject = { '@type': 'optionValueInteger', 'value': '777' };
+      const myIdOpt: TdObject = { '@type': 'updateOption', 'name': 'my_id', 'value': optVal };
+      env.bridge.onReceive(JSON.stringify(myIdOpt));
+      const sendRaw = (id: number, content: TdObject, extra?: Record<string, Object>): void => {
+        const m: TdObject = { '@type': 'message', 'id': id, 'chat_id': 5, 'is_outgoing': false, 'content': content };
+        if (extra !== undefined) {
+          for (const k of Object.keys(extra)) { m[k] = extra[k]; }
+        }
+        const upd: TdObject = { '@type': 'updateNewMessage', 'message': m };
+        env.bridge.onReceive(JSON.stringify(upd));
+      };
+      sendRaw(4194304, { '@type': 'messageChatDeleteMember', 'user_id': 999 });
+      sendRaw(8388608, { '@type': 'messageChatChangeTitle', 'title': '新群名' });
+      sendRaw(12582912, { '@type': 'messageChatAddMembers', 'member_user_ids': [999] });
+      const schedText: TdObject = { '@type': 'formattedText', 'text': '定时' };
+      const schedContent: TdObject = { '@type': 'messageText', 'text': schedText };
+      const schedState: TdObject = { '@type': 'messageSchedulingStateSendAtDate', 'send_date': 9999999999 };
+      const schedExtra: Record<string, Object> = { 'scheduling_state': schedState };
+      sendRaw(16777216, schedContent, schedExtra);
+      expect(env.publisher.published.length).assertEqual(0);
+
+      sendRaw(20971520, { '@type': 'messageChatAddMembers', 'member_user_ids': [777] });
+      expect(env.publisher.published.length).assertEqual(1);
+    });
+    // enable() 拉取三类分类默认设置期间先到的消息必须缓冲，落定后按真实静音与预览规则放行/拦截。
+    it('enable_buffers_messages_until_scope_settings_arrive', 0, async (): Promise<void> => {
+      const env = setupGroup();
+      env.foreground = false;
+      const privateSettings: TdObject = { '@type': 'chatNotificationSettings', 'use_default_mute_for': true };
+      const privateChat: TdObject = { '@type': 'chat' };
+      privateChat['id'] = 9;
+      privateChat['title'] = '好友';
+      privateChat['positions'] = joinedPositions();
+      privateChat['notification_settings'] = privateSettings;
+      const newPrivateChat: TdObject = { '@type': 'updateNewChat', 'chat': privateChat };
+      env.bridge.onReceive(JSON.stringify(newPrivateChat));
+
+      env.service.enable();
+      const reqs: TdObject[] = env.bridge.sent
+        .map((j: string): TdObject => JSON.parse(j) as TdObject)
+        .filter((o: TdObject): boolean => o['@type'] === 'getScopeNotificationSettings');
+      expect(reqs.length).assertEqual(3);
+
+      // 分类设置还没回来：两条消息都必须先缓冲，不能按默认值误弹/漏预览
+      feedNewMessage(env.bridge, 5, 4194304, '静音群里的消息', false);
+      feedNewMessage(env.bridge, 9, 4194304, '不显示预览的私聊', false);
+      expect(env.publisher.published.length).assertEqual(0);
+
+      try {
+        for (const req of reqs) {
+          const scope = req['scope'] as TdObject;
+          const scopeType: string = (scope['@type'] as string | undefined) ?? '';
+          const reply: TdObject = { '@type': 'scopeNotificationSettings', '@extra': req['@extra'] };
+          if (scopeType === 'notificationSettingsScopeGroupChats') {
+            reply['mute_for'] = 2147483647;
+            reply['show_preview'] = true;
+          } else if (scopeType === 'notificationSettingsScopePrivateChats') {
+            reply['mute_for'] = 0;
+            reply['show_preview'] = false;
+          } else {
+            reply['mute_for'] = 0;
+            reply['show_preview'] = true;
+          }
+          env.bridge.onReceive(JSON.stringify(reply));
+        }
+        await new Promise<void>((resolve: () => void): void => {
+          setTimeout(resolve, 0);
+        });
+        // 群已静音被拦，私聊按隐藏预览放行
+        expect(env.publisher.published.length).assertEqual(1);
+        expect(env.publisher.published[0].chatId).assertEqual(9);
+        expect(env.publisher.published[0].title).assertEqual('ns_new_message');
+        expect(env.publisher.published[0].text).assertEqual('ns_new_message_body');
+      } finally {
+        for (const scopeType of ['notificationSettingsScopePrivateChats',
+          'notificationSettingsScopeGroupChats', 'notificationSettingsScopeChannelChats']) {
+          const resetScope: TdObject = { '@type': scopeType };
+          const resetSettings: TdObject = { '@type': 'scopeNotificationSettings', 'mute_for': 0, 'show_preview': true };
+          const resetUpd: TdObject = {
+            '@type': 'updateScopeNotificationSettings',
+            'scope': resetScope,
+            'notification_settings': resetSettings
+          };
+          env.bridge.onReceive(JSON.stringify(resetUpd));
+        }
+        env.service.close();
+      }
     });
   });
 }

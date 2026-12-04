@@ -596,6 +596,10 @@ export struct DrawnMessageRow {
     this.touchRowId = 0; this.touchChatId = 0;
     this.claimed = false; this.touchLink = null; this.touchStartedOnLink = false; this.touchPlan = null; this.foreground.press(null);
     this.touchReaction = null;
+    this.painter.reset(); this.avatarPainter.reset(); this.foreground.reset();
+    this.documentBlocks = undefined; this.pendingDocument = undefined;
+    this.expandedBlockDocument = undefined; this.expandedBlockOffsets = [];
+    this.loginOwner = undefined;
   }
   aboutToReuse(): void {
     const traced = drawnStageMetrics.begin(DrawnStage.RowReuse);
@@ -715,7 +719,9 @@ export struct DrawnMessageRow {
     const trackingLink = touchSource && this.touchLink !== null && this.linkLayoutUnchanged(p);
     const link = trackingLink
       ? this.linkAt(hitX, hitY, withinTapSlop ? LINK_HOLD_SLOP : 0, withinTapSlop ? LINK_HOLD_SLOP : 0)
-      : this.linkAt(hitX, hitY);
+      : (semantic && event.source === SourceType.TouchScreen
+        ? this.linkAt(hitX, hitY, LINK_TOUCH_SLOP_X, LINK_TOUCH_SLOP_Y)
+        : this.linkAt(hitX, hitY));
     if (link !== null) {
       this.claimed = true;
       if (!touchSource || (trackingLink && this.sameLinkTarget(this.touchLink, link))) {
@@ -1277,7 +1283,13 @@ export struct DrawnMessageRow {
       }
       if (!preview && this.a11y?.active) {
         DrawnRowAccessibility({ plan: this.plan, msg: this.rowGroup.head, sendState: this.sendState,
-          onActivate: (x: number, y: number, event: ClickEvent): void => { this.click(event, x, y, true); },
+          onActivate: (x: number, y: number, event: ClickEvent): void => {
+            if (this.rowData.selectionActive && (this.plan?.tiles.length ?? 0) === 0) {
+              this.actions.onToggleSelectedMessage(this.rowGroup.head.id);
+              return;
+            }
+            this.click(event, x, y, true);
+          },
           onMenu: (): void => {
             if (this.rowData.selectionActive) { this.actions.onToggleSelectedMessage(this.rowGroup.head.id); }
             else { this.openMenu((this.plan?.width ?? 0) / 2); }

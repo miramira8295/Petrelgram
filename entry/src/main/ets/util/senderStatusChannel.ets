@@ -83,11 +83,46 @@ export function sameSenderStatusBadge(a: SenderStatusBadge, b: SenderStatusBadge
     a.animUid === b.animUid && a.repaint === b.repaint && a.fallbackEmoji === b.fallbackEmoji;
 }
 
+const SENDER_STATUS_USER_CAP: number = 4096;
+const SENDER_STATUS_EMOJI_CAP: number = 1024;
 const userMeta: Map<number, ResolvedSenderStatusMeta> = new Map();
 const userBadges: Map<number, SenderStatusBadge> = new Map();
 const emojiAssets: Map<string, CustomEmojiStatusAsset> = new Map();
 const emojiUsers: Map<string, Set<number>> = new Map();
 const subs: Map<number, Set<(badge: SenderStatusBadge) => void>> = new Map();
+
+function trimSenderStatusUsers(): void {
+  if (userMeta.size <= SENDER_STATUS_USER_CAP) {
+    return;
+  }
+  const iter = userMeta.entries();
+  while (userMeta.size > SENDER_STATUS_USER_CAP) {
+    const step = iter.next();
+    if (step.done) { break; }
+    const userId: number = step.value[0];
+    const meta: ResolvedSenderStatusMeta = step.value[1];
+    if (!subs.has(userId)) {
+      detachUserFromEmoji(userId, meta.customEmojiId);
+      userMeta.delete(userId);
+      userBadges.delete(userId);
+    }
+  }
+}
+
+function trimEmojiAssets(): void {
+  if (emojiAssets.size <= SENDER_STATUS_EMOJI_CAP) {
+    return;
+  }
+  const iter = emojiAssets.keys();
+  while (emojiAssets.size > SENDER_STATUS_EMOJI_CAP) {
+    const step = iter.next();
+    if (step.done) { break; }
+    const emojiId: string = step.value;
+    if (!emojiUsers.has(emojiId)) {
+      emojiAssets.delete(emojiId);
+    }
+  }
+}
 
 function composeBadge(meta: ResolvedSenderStatusMeta): SenderStatusBadge {
   if (meta.kind === '') {
@@ -175,10 +210,12 @@ export function publishSenderStatusMeta(
   if (nextMeta.kind === '') {
     userMeta.delete(userId);
   } else {
+    userMeta.delete(userId);
     userMeta.set(userId, nextMeta);
     if (nextMeta.customEmojiId !== '') {
       attachUserToEmoji(userId, nextMeta.customEmojiId);
     }
+    trimSenderStatusUsers();
   }
   commitUserBadge(userId, composeBadge(nextMeta));
 }
@@ -204,7 +241,9 @@ export function publishCustomEmojiStatusAsset(
   const next: CustomEmojiStatusAsset = {
     path, animPath, animFormat, animUid, repaint, fallbackEmoji
   };
+  emojiAssets.delete(customEmojiId);
   emojiAssets.set(customEmojiId, next);
+  trimEmojiAssets();
   const affected = emojiUsers.get(customEmojiId);
   if (affected === undefined) {
     return;

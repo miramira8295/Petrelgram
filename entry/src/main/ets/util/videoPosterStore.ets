@@ -20,8 +20,24 @@ interface PosterJob {
 }
 
 // 进程级：同一个文件在列表里、查看器里都是同一张海报。
+const VIDEO_POSTER_CACHE_CAP: number = 1024;
 const posters: Map<string, string> = new Map<string, string>();
 const subs: Map<string, Set<(path: string) => void>> = new Map<string, Set<(path: string) => void>>();
+
+function trimPosters(): void {
+  if (posters.size <= VIDEO_POSTER_CACHE_CAP) {
+    return;
+  }
+  const iter = posters.keys();
+  while (posters.size > VIDEO_POSTER_CACHE_CAP) {
+    const step = iter.next();
+    if (step.done) { break; }
+    const candidate: string = step.value;
+    if (!subs.has(candidate)) {
+      posters.delete(candidate);
+    }
+  }
+}
 const queued: Set<string> = new Set<string>();
 const queue: PosterJob[] = [];
 let running: boolean = false;
@@ -71,7 +87,9 @@ function publish(videoPath: string, poster: string): void {
   if (poster === '' || posters.get(videoPath) === poster) {
     return;
   }
+  posters.delete(videoPath);
   posters.set(videoPath, poster);
+  trimPosters();
   const listeners: Set<(path: string) => void> | undefined = subs.get(videoPath);
   if (listeners !== undefined) {
     listeners.forEach((cb: (path: string) => void): void => cb(poster));

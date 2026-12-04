@@ -5,7 +5,7 @@ import { promptAction } from '@kit.ArkUI';
 import { floatingLiveWindow } from '../pages/chat/LiveFloatingWindow';
 import { clearPendingNavs } from './pendingNav';
 import { resetFavoriteStickers } from '../store/FavoriteStickers';
-import { switchTdAccount } from '../tdkit/Globals';
+import { reloginCurrentTdAccount, switchTdAccount } from '../tdkit/Globals';
 import { logE } from './log';
 import { str } from './strings';
 
@@ -17,6 +17,14 @@ export function switchAccountWithLiveWindow(slotId: string): Promise<void> {
   clearPendingNavs();
   return floatingLiveWindow.closeForAccountSwitch()
     .then((): Promise<void> => switchTdAccount(slotId));
+}
+
+// 当前会话失效后原地重建并回到登录页：同样先清账号级缓存并收起悬浮直播窗。
+export function reloginAccountWithLiveWindow(): Promise<void> {
+  resetFavoriteStickers();
+  clearPendingNavs();
+  return floatingLiveWindow.closeForAccountSwitch()
+    .then((): Promise<void> => reloginCurrentTdAccount());
 }
 
 // 没有页面态可挂的调用方（页签栏菜单）用这个：失败只提示，不留状态。

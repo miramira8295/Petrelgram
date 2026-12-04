@@ -64,7 +64,8 @@ const sdk = {
     }
   },
   avatarPixelMap: () => undefined, logE: msg => errors.push(msg),
-  formatPreview: message => message.content.text.text, str: key => key, scopeMuted: () => false
+  formatPreview: message => message.content.text.text, str: key => key,
+  scopeMuted: () => false, scopePreviewForKind: () => true
 };
 function load(name) {
   const ets = fs.readFileSync('entry/src/main/ets/' + name + '.ets', 'utf8');
@@ -84,6 +85,9 @@ function load(name) {
 load('util/notifyRate');
 load('util/notificationText');
 load('util/notificationPresence');
+load('util/notificationFilter');
+load('store/ChatEntry');
+load('store/ListKey');
 const { NotificationService, AccountMessageNotices } = load('services/NotificationService');
 const { SystemNotificationPublisher } = load('services/SystemNotificationPublisher');
 const publisher = new SystemNotificationPublisher('test.app', 'EntryAbility');
@@ -95,6 +99,9 @@ function runtime(slot, inbox = new AccountMessageNotices()) {
   const content = text => ({ '@type': 'messageText', text: { text } });
   return {
     service,
+    chat(chat, title, positions = [{ list: { '@type': 'chatListMain' }, order: '100' }]) {
+      callbacks.get('updateNewChat')({ chat: { id: chat, title, positions } });
+    },
     add(text, id, chat = 5) {
       callbacks.get('updateNewMessage')({ message: { chat_id: chat, id, content: content(text) } });
     },
@@ -190,5 +197,23 @@ removedInbox.discard(publisher, 'removed-while-restoring');
 pendingDiscovery.resolve([]); await settle();
 removed.add('late update', 2); await settle();
 assert.ok(!tray.has('message/removed-while-restoring/5') && tray.has(kb));
+const tracked = runtime('tracked');
+tracked.chat(77, '实时标题群');
+tracked.add('无镜像时也要显示标题', 100, 77); await settle();
+assert.equal(tray.get('message/tracked/77').content.normal.title, '实时标题群');
+// whenIdle must wait until rate-limited queued publishes finish completely.
+const drainGate = deferred(); publishGate = drainGate;
+let drained = false;
+tracked.add('排队1', 101, 77);
+tracked.chat(78, '第二个群');
+tracked.add('排队2', 102, 78);
+const idlePromise = publisher.whenIdle().then(() => { drained = true; });
+await tick();
+assert.equal(drained, false, 'publisher is still busy publishing');
+drainGate.resolve();
+await settle();
+await idlePromise;
+assert.equal(drained, true);
+assert.equal(tray.get('message/tracked/78').content.normal.title, '第二个群');
 assert.deepEqual(errors, []);
 console.log('PASS: queued/in-flight revoke/read, edits and dismissal, duplicate messages, account switch/logout, restart and scoped cancellation');

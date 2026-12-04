@@ -2,6 +2,8 @@ import { navigationHaptics } from '../../services/NavigationHaptics';
 import { SplitPanePlaceholder } from '../common/SplitPanePlaceholder';
 import { navigateToSetting } from '../../util/settingsNav';
 import { NewSessionBanner } from './NewSessionBanner';
+import { SessionExpiredBanner } from './SessionExpiredBanner';
+import { KEY_SESSION_AUTH_DUPLICATED } from '../../util/authError';
 import { common } from '@kit.AbilityKit';
 import { TelegramQrScanner } from '../../services/TelegramQrScanner';
 import { SCOPE_MUTE_EPOCH } from '../../store/ScopeMuteStore';
@@ -559,6 +561,7 @@ export struct ChatListPage {
     return this.viewerCoversWindow && isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
   }
 
+  @StorageProp(KEY_SESSION_AUTH_DUPLICATED) private authKeyDuplicated: boolean = false;
   @State private newSessionCount: number = 0;
   private unsubSessionSecurity: (() => void) | null = null;
 
@@ -1160,7 +1163,7 @@ export struct ChatListPage {
           .fontWeight(FontWeight.Bold)
           .fontColor(this.accent())
           .maxLines(1)
-          .translate({ y: this.syncState === '' ? 7 : 0 })
+          .translate({ y: this.syncState === '' && !this.authKeyDuplicated ? 7 : 0 })
           .animation({
             duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
             curve: Curve.EaseOut
@@ -1169,11 +1172,11 @@ export struct ChatListPage {
           .height(14)
           .fontSize(11)
           .lineHeight(14)
-          .fontColor(COLOR_TEXT_SECONDARY)
+          .fontColor(this.authKeyDuplicated ? '#FF9500' : COLOR_TEXT_SECONDARY)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .opacity(this.syncState === '' ? 0 : 1)
-          .translate({ y: this.syncState === '' ? -3 : 0 })
+          .opacity(this.syncState === '' && !this.authKeyDuplicated ? 0 : 1)
+          .translate({ y: this.syncState === '' && !this.authKeyDuplicated ? -3 : 0 })
           .animation({
             duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
             curve: Curve.EaseOut
@@ -1212,6 +1215,7 @@ export struct ChatListPage {
   }
 
   syncLabel(): ResourceStr {
+    if (this.authKeyDuplicated) { return $r('app.string.session_expired_status'); }
     if (this.syncState === 'connectionStateUpdating') { return $r('app.string.cl_refreshing'); }
     if (this.syncState === 'connectionStateWaitingForNetwork') { return $r('app.string.cl_waiting_network'); }
     if (this.syncState === '') { return ''; }
@@ -1488,6 +1492,9 @@ export struct ChatListPage {
         this.archivePaneHeader();
       } else {
         this.titleBarActions();
+      }
+      if (this.authKeyDuplicated) {
+        SessionExpiredBanner();
       }
       if (this.newSessionCount > 0) {
         NewSessionBanner({ count: this.newSessionCount });

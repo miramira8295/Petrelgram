@@ -9,7 +9,8 @@ const file = process.argv[2] ||
   'entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/entry/src/main/ets/pages/chat/DrawnRichTextView.ts';
 const callbacks = new Map(), nodes = new Map();
 let current = -1, nextId = 1, paints = [], clicks = [], invalidations = 0, brushCount = 0;
-let listener, epoch = 0;
+const listeners = {};
+let epoch = 0;
 function node() {
   return new Proxy({}, { get: (_target, prop) => (...args) => {
     if (prop !== 'create' && prop !== 'pop') nodes.get(current)[prop] = args[0];
@@ -36,7 +37,12 @@ const ctx = vm.createContext({ chatEnv: {linkNavBusy:''}, ViewV2, ViewPU: class 
   DrawModifier: class { invalidate() { invalidations++; } },
   drawing: { Brush: class { constructor() { brushCount++; } setColor() {} } },
   drawnColor: c => c, $r: name => name,
-  accessibility: { isOpenAccessibilitySync: () => false, on(_name, fn) { listener = fn; } },
+  accessibility: {
+    isOpenAccessibilitySync: () => true,
+    isOpenTouchGuideSync: () => false,
+    isScreenReaderOpenSync: () => false,
+    on(name, fn) { listeners[name] = fn; }
+  },
   logE: msg => { throw Error(msg); }, AppStorage: { get: () => epoch, setOrCreate(_k, v) { epoch = v; } },
   Alignment: { TopStart: 0 }, HitTestMode: { None: 0 }, Color: { Transparent: 0 },
   TouchType: { Down: 0, Move: 1, Up: 2, Cancel: 3 }, SourceType: { TouchScreen: 0, Mouse: 1 },
@@ -48,9 +54,15 @@ function load(path, exports = []) {
     { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText, ctx);
 }
 load('entry/src/main/ets/util/a11yState.ets', ['a11yRuntimeState', 'initA11yState', 'screenReaderOn']);
-ctx.initA11yState(); assert.equal(ctx.screenReaderOn(), false);
-listener(true); assert.equal(ctx.a11yRuntimeState.active, true); assert.equal(epoch, 1);
-listener(true); assert.equal(epoch, 1); listener(false); assert.equal(epoch, 2);
+ctx.initA11yState();
+// Background accessibility extensions alone (isOpenAccessibilitySync === true) must not mount screen-reader overlays.
+assert.equal(ctx.screenReaderOn(), false); assert.equal(ctx.a11yRuntimeState.active, false);
+assert.equal(listeners.accessibilityStateChange, undefined);
+listeners.touchGuideStateChange(true); assert.equal(ctx.a11yRuntimeState.active, true); assert.equal(epoch, 1);
+listeners.touchGuideStateChange(true); assert.equal(epoch, 1);
+listeners.screenReaderStateChange(true); assert.equal(ctx.a11yRuntimeState.active, true); assert.equal(epoch, 1);
+listeners.touchGuideStateChange(false); assert.equal(ctx.a11yRuntimeState.active, true); assert.equal(epoch, 1);
+listeners.screenReaderStateChange(false); assert.equal(ctx.a11yRuntimeState.active, false); assert.equal(epoch, 2);
 load('entry/src/main/ets/util/drawnRichHitIndex.ets', ['DrawnRichHitIndex']);
 load('entry/src/main/ets/pages/chat/DrawnRichTextPainter.ets', ['DrawnRichTextPainter']);
 load(file, ['DrawnRichTextView']);
@@ -116,14 +128,14 @@ for (let i = 0; i < 1000; i++) { update(root); update(paintRow); update(hitRow);
 assert.equal(invalidations, before); assert.equal(brushCount, 1);
 assert.equal(nodes.get(hitRow).responseRegion, regions);
 // Runtime accessibility toggle keeps the original independently spoken links.
-listener(true); render(view);
+listeners.screenReaderStateChange(true); render(view);
 assert.equal([...callbacks.values()].filter(c => c.type === Row).length, 48);
 assert.equal([...nodes.values()].filter(n => n.accessibilityRole === 0).length, 47);
 const accessibleClick = [...nodes.values()].find(n => n.onClick).onClick;
 accessibleClick(); assert.equal(clicks.at(-1), 'second0');
 view.resetStateVarsOnReuse({ plan: first, onLinkTap: link => clicks.push(link.url) });
 const n = clicks.length; accessibleClick(); assert.equal(clicks.length, n);
-listener(false); render(view);
+listeners.screenReaderStateChange(false); render(view);
 assert.equal([...callbacks.values()].filter(c => c.type === Row).length, 2);
 // Differential lookup, including unusual overlapping rectangles and input order.
 let seed = 9;

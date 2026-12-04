@@ -16,7 +16,7 @@ import { PasswordPage } from './login/PasswordPage';
 import { RegisterPage } from './login/RegisterPage';
 import { QrLoginPage } from './login/QrLoginPage';
 import { MainScreen } from './main/MainScreen';
-import { handleIncomingLink } from '../util/deepLink';
+import { handleIncomingLink, normalizeTgScheme, parseOpenMessageLink } from '../util/deepLink';
 import { COLOR_TEXT_PRIMARY } from '../util/theme';
 import { refreshNetworkState } from '../services/NetworkStateService';
 import { logChatNavFailure, navigateToChat } from '../util/chatNav';
@@ -328,10 +328,11 @@ struct Index {
     if (this.stage !== AuthStage.Ready || this.pendingDeepLink === '') {
       return;
     }
-    // WEB 代理链接只是打开本地表单，一次网络请求都不需要。原来的实现在这类
-    // 链接上跟着「连接就绪」一起等（最长 8 秒）——而代理本身没连上时恰恰就是
-    // 用户最需要打开这个表单的时刻，表现成"点了没反应"。所以本地链接直接放行。
-    const localOnly: boolean = parseWebProxyLink(this.pendingDeepLink) !== null;
+    // WEB 代理链接与远程推送带来的 tg://openmessage 都是纯本地路由，不需要网络解析。
+    // 原来 openmessage 也要等「连接就绪」（弱网/代理未就绪时最多卡 8 秒），点推送冷启动
+    // 迟迟不进会话；放行后登录就绪即刻跳转。
+    const localOnly: boolean = parseWebProxyLink(this.pendingDeepLink) !== null ||
+      parseOpenMessageLink(normalizeTgScheme(this.pendingDeepLink.trim())) !== null;
     if (!this.connReady && !localOnly) {
       if (this.deepLinkTimer === -1) {
         this.deepLinkTimer = setTimeout((): void => {

@@ -34,4 +34,9 @@ export class RecentValues<T> {
     this.watched.delete(id);
     if (value !== undefined) { this.set(id, value); }
   }
+
+  clear(): void {
+    this.recent.clear();
+    this.watched.clear();
+  }
 }

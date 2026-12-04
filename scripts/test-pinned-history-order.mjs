@@ -51,10 +51,10 @@ function fixture() {
     olderPrefetchResult: null, olderPrefetchAnchorId: 0, olderLoadState: 'idle', newerLoadState: 'end',
     sendSimple: noop, readAllReactions: noop, deferredOutgoing: [], deferOutgoingUntilLatest: false, retiredOutgoingIds: new Map(),
     upsert(entry) { this.upsertBatch([entry]); }, notifySoon: noop, ensureKeyboardHistoryProbe: noop,
-    logWindowGap: noop, hydrateFromFileCache: entry => entry, rememberMessageUsers: noop,
+    logWindowGap: noop, hydrateFromFileCache: entry => entry, rememberMessageUsers: noop, noteCustomEmoji: noop,
     injectLastMessageAtTail: noop, resolveReplies: noop, resolveForwardTitles: noop, requestPhotos: noop,
     resolveSenderAvatars: noop, resolveCommentAvatars: noop, acknowledgeInitialJoinService: noop,
-    liveArrivals: new Set(), filterCache: new Map(),
+    liveArrivals: new Set(), filterCache: new Map(), pruneCollectionsAfterTrim: noop,
     prefetchOlder: noop, notify: kind => publications.push(kind)
   });
   return {

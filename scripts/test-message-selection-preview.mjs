@@ -74,7 +74,7 @@ function tracked(name) {
       detachMessageChannels:nop, detachChannels:nop, context:{resetInteraction:nop}, env:{gestureScheme:scheme},
       plan:{bubbleX:0,avatar:{width:0}}, rowToCanvasX:x=>x, reactionAt:()=>null,
       actions:{onPreviewMessages:ids=>selected.beginPreview(ids), onSelectMessages:ids=>selected.selectRow(ids)},
-      foreground:{press:nop}, canDragMessage:()=>draggable, dragContentReady:()=>true,
+      painter:{reset:nop}, avatarPainter:{reset:nop}, foreground:{press:nop,reset:nop}, canDragMessage:()=>draggable, dragContentReady:()=>true,
       getUIContext:()=>({}), recordMenuOffset:nop, recordRowMenuOffset:nop, recordRowMenu:nop, askEditable:nop, askDeletable:nop,
       compactMenuContext:()=>false, hasLiveVideoSurface:()=>false, openMenu(){ this.menuShown=true; },
       notifyDragNeedsDownload(){ this.notices++; }, notices:0

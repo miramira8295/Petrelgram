@@ -86,7 +86,7 @@ function timeline() {
     isInteriorRowRemoval: () => false, logW: noop
   });
   const tMethods = methods('pages/chat/ChatTimelineSession', ['publishGroupsNow', 'queueIdleWindowTrim', 'maybeTrimWindow']);
-  const sMethods = methods('store/MessageStore', ['trimWindowTo']);
+  const sMethods = methods('store/MessageStore', ['trimWindowTo', 'pruneCollectionsAfterTrim', 'trimMapToCap', 'trimSetToCap']);
   const [t,s] = vm.runInContext(transpile('class Timeline {' + tMethods + '}\nclass Store {' + sMethods +
     '}\n;[new Timeline(),new Store()]'), context);
   const tasks = [];
@@ -97,7 +97,24 @@ function timeline() {
     commitTimelineSnapshot: noop
   });
   const publish = () => t.publishGroupsNow(s.messages.map(m => ({head:m, memberIds:[m.id]})));
-  Object.assign(s, { messages: [], liveArrivals: new Set(), filterCache: new Map(), notify: publish, clearOlderPrefetch: noop });
+  Object.assign(s, {
+    messages: [], liveArrivals: new Set(), filterCache: new Map(), sendStartedAt: new Map(),
+    fullPhotoPendingRefresh: new Map(), videoPendingRefresh: new Map(), pendingReplies: new Set(),
+    voiceListenPending: new Set(), fileToMsg: new Map(), linkFileToMsg: new Map(),
+    fullPhotoFileToMsg: new Map(), videoFileToMsg: new Map(), stickerFileToMsg: new Map(),
+    linkThumbAttempts: new Map(), linkThumbLastKick: new Map(), stickerLastKick: new Map(),
+    stickerAttempts: new Map(), fullPhotoAttempts: new Map(), thumbAttempts: new Map(),
+    thumbLastKick: new Map(), thumbQueued: new Set(), refreshedFiles: new Set(),
+    sentFilePriority: new Map(), managedFiles: new Set(), userRequestedFiles: new Set(),
+    localVideoPosters: new Map(), senderAvatarPaths: new Map(), senderRequested: new Set(),
+    avatarFileToSender: new Map(), replierAvatarPaths: new Map(), replierAvatarRequested: new Set(),
+    avatarFileToReplier: new Map(), contactAvatarPaths: new Map(), contactAvatarRequested: new Set(),
+    avatarFileToContact: new Map(), forwardTitleCache: new Map(), forwardTitleRequested: new Set(),
+    chatSenderNames: new Map(), chatSenderRequested: new Set(), inlineCustomEmojiFileToId: new Map(),
+    inlineCustomEmojiPathById: new Map(), resolvedCustomEmojiStickers: new Map(),
+    customEmojiRequested: new Set(), customEmojiFailed: new Set(), viewedMentions: new Set(),
+    notify: publish, clearOlderPrefetch: noop
+  });
   const viewport = (start, end) => {
     t.curStartIdx = start; t.curEndIdx = end;
     t.viewportFirstRowId = t.groups[start].head.rowId;
@@ -105,9 +122,13 @@ function timeline() {
   };
   const add = (from, to) => {
     for (let id = from; id <= to; id++) {
-      s.messages.push({id, rowId:id, text:'item ' + id, sendState:'none'});
+      s.messages.push({id, rowId:id, text:'item ' + id, sendState:'none', videoFileId: id});
       s.liveArrivals.add(id);
       s.filterCache.set(id, false);
+      s.sendStartedAt.set(id, id);
+      s.fileToMsg.set(id, id);
+      s.localVideoPosters.set(id, '/poster/' + id);
+      s.senderAvatarPaths.set('u' + id, '/avatar/' + id);
     }
     publish();
   };
@@ -119,7 +140,8 @@ test('12000 live arrivals at a stationary tail remain pageable with their curren
   let peak = 0;
   for (let from = 1; from <= 12000; from += 20) {
     add(from, from + 19);
-    peak = Math.max(peak, s.messages.length);
+    const beforeTrim = s.messages.length;
+    peak = Math.max(peak, beforeTrim);
     viewport(t.groups.length - 8, t.groups.length - 1);
     const firstVisible = t.viewportFirstRowId;
     settle();
@@ -127,7 +149,15 @@ test('12000 live arrivals at a stationary tail remain pageable with their curren
     assert.equal(s.messages.at(-1).id, from + 19);
     assert.equal(s.liveArrivals.size, s.messages.length);
     assert.equal(s.filterCache.size, s.messages.length);
+    assert.equal(s.sendStartedAt.size, s.messages.length);
+    assert.equal(s.fileToMsg.size, s.messages.length);
+    if (s.messages.length < beforeTrim) {
+      assert.ok(s.localVideoPosters.size <= 1024);
+      assert.ok(s.senderAvatarPaths.size <= 1024);
+    }
   }
+  assert.ok(s.localVideoPosters.size <= 1024 + 300);
+  assert.ok(s.senderAvatarPaths.size <= 1024 + 300);
   assert.equal(peak, 500);
   assert.ok(s.messages.length < 500);
   assert.equal(s.oldestId, s.messages[0].id);
@@ -221,11 +251,13 @@ test('returning to an old history batch restores evicted file hints and reply te
   Object.assign(store, {
     completedFilePaths: files, repliedPreview: previews, localVideoPosters: new Map(),
     pendingReplies: new Set(), liveArrivals: new Set(), filterCache: new Map(), messages: [],
-    notifySoon: noop, rememberMessageUsers: noop,
+    inlineCustomEmojiPathById: new Map(), inlineCustomEmojiRepaintIds: new Set(),
+    notifySoon: noop, rememberMessageUsers: noop, noteCustomEmoji: noop,
     client: { send(request) { return new Promise(resolve => requests.push({request, resolve})); } }
   });
   const entry = (id, path, replyToMessageId = 0) => ({
     id, photoFileId: id, photoPath: path, photoFullFileId: 0, videoFileId: 0, stickerFileId: 0,
+    inlineCustomEmojiIds: [], inlineCustomEmojiPaths: [], inlineCustomEmojiRepaint: [],
     replyToMessageId, replyText: ''
   });
   const original = () => [entry(12, '/files/12', 1), entry(11, '/files/11', 1)];
@@ -259,4 +291,325 @@ test('returning to an old history batch restores evicted file hints and reply te
   assert.equal(requests.length, 2);
   assert.deepEqual(Array.from(store.messages, row => [row.id, row.photoPath, row.replySenderName, row.replyText]),
     [[11, '/files/11', 'Author', 'Edited on another device'], [12, '/files/12', 'Author', 'Edited on another device']]);
+});
+
+test('ChatPage teardown unsubscribes every registered subscription key with zero leaks', () => {
+  const chatPageSrc = source('pages/chat/ChatPage');
+  const setKeys = new Set();
+  for (const m of chatPageSrc.matchAll(/this\.subscriptions\.set\(\s*'([^']+)'/g)) {
+    setKeys.add(m[1]);
+  }
+  assert.ok(setKeys.size >= 25, `expected >= 25 ChatPage subscription keys, saw ${setKeys.size}`);
+
+  const Registry = vm.runInNewContext(transpile(source('util/ChatPageSubscriptionRegistry') + '\n;ChatPageSubscriptionRegistry'));
+  const chatAst = ts.createSourceFile('ChatPage.ts',
+    chatPageSrc.replace(/@ComponentV2\s+export\s+struct\s+ChatPage\b/, 'class ChatPage'),
+    ts.ScriptTarget.Latest, true);
+  const chatClass = chatAst.statements.find(n => ts.isClassDeclaration(n) && n.name?.text === 'ChatPage');
+  assert.ok(chatClass, 'ChatPage struct parsed as class');
+  const chatMethod = name => {
+    const member = chatClass.members.find(m => m.name?.getText(chatAst) === name);
+    assert.ok(member, name);
+    return member.getText(chatAst);
+  };
+  const disposerCode = 'class ChatPageTeardown {\n' +
+    chatMethod('disposeSubscriptionsInOrder') + '\n' +
+    chatMethod('disposeConversationSubscriptions') +
+    '\n}\n;ChatPageTeardown';
+  const Teardown = vm.runInNewContext(transpile(disposerCode));
+
+  // 1) Page exit must tear down every single subscription key registered anywhere in ChatPage.
+  const page = new Teardown();
+  page.subscriptions = new Registry();
+  page.bgStore = { closed: false, close() { this.closed = true; } };
+  page.channelDirect = { disposed: false, dispose() { this.disposed = true; } };
+  page.membership = { disposed: false, dispose() { this.disposed = true; } };
+  const disposedCounts = new Map();
+  for (const key of setKeys) {
+    disposedCounts.set(key, 0);
+    page.subscriptions.set(key, () => disposedCounts.set(key, disposedCounts.get(key) + 1));
+  }
+  page.disposeSubscriptionsInOrder();
+  assert.equal(page.subscriptions.size(), 0, `leaked subscriptions on page exit: ${page.subscriptions.keys().join(', ')}`);
+  for (const key of setKeys) {
+    assert.equal(disposedCounts.get(key), 1, `subscription '${key}' should be disposed exactly once`);
+  }
+  assert.equal(page.bgStore, null);
+  assert.equal(page.channelDirect.disposed, true);
+  assert.equal(page.membership.disposed, true);
+
+  // 2) Topic switch tears down every conversation-level key while preserving page-wide 'playSlot' and 'topics'.
+  const topicPage = new Teardown();
+  topicPage.subscriptions = new Registry();
+  topicPage.bgStore = { close: noop };
+  topicPage.channelDirect = { dispose: noop };
+  topicPage.membership = { dispose: noop };
+  for (const key of setKeys) {
+    topicPage.subscriptions.set(key, noop);
+  }
+  topicPage.disposeConversationSubscriptions();
+  assert.deepEqual([...topicPage.subscriptions.keys()].sort(), ['playSlot', 'topics']);
+});
+
+test('HeaderIdentitySession.dispose clears secretChat subscription and blocks zombie updates', () => {
+  const context = vm.createContext({
+    getChatStore: () => ({ entryOf: () => undefined }),
+    isDeletedUser: () => false,
+    str: k => k,
+    clearTimeout: noop
+  });
+  const HeaderCls = vm.runInNewContext(transpile(
+    'class Header {\n' +
+    'disposed = false; resolveSeq = 0; navigationTimer = -1; profileOpening = false; muteUpdating = false;\n' +
+    'peerUserId = 42; userRevision = 0; autoDeleteTime = 0; deletedPeer = false;\n' +
+    methods('pages/chat/HeaderIdentitySession', ['dispose', 'onUserUpdate', 'onAutoDeleteUpdate', 'applyDeletedPeer']) +
+    '\n}\n;Header'
+  ), context);
+  const header = new HeaderCls();
+  let secretCleared = 0;
+  header.host = { chatId: () => 42, clearSecretChatSubscription: () => { secretCleared++; } };
+  header.onUserUpdate({ user: { id: 42 } });
+  header.onAutoDeleteUpdate({ chat_id: 42, message_auto_delete_time: 60 });
+  assert.equal(header.userRevision, 1);
+  assert.equal(header.autoDeleteTime, 60);
+  header.dispose();
+  assert.equal(secretCleared, 1);
+  header.onUserUpdate({ user: { id: 42 } });
+  header.onAutoDeleteUpdate({ chat_id: 42, message_auto_delete_time: 120 });
+  assert.equal(header.userRevision, 1, 'disposed HeaderIdentitySession must ignore zombie updateUser');
+  assert.equal(header.autoDeleteTime, 60, 'disposed HeaderIdentitySession must ignore zombie autoDelete');
+});
+
+test('ScopedUnreadState.close unsubscribes all listeners and breaks host reference', () => {
+  const Scoped = vm.runInNewContext(transpile(
+    source('store/ScopedUnreadState') + '\n;ScopedUnreadState'
+  ), vm.createContext({ messageOutsideTopicScope: () => false, setTimeout: () => 1, clearTimeout: noop }));
+  let active = 0;
+  const host = {
+    send: () => new Promise(() => {}),
+    onUpdate: () => { active++; return () => { active--; }; }
+  };
+  const state = new Scoped(host, 100, 0, 5, 0);
+  state.subscribe(noop);
+  state.open();
+  assert.equal(active, 5);
+  state.close();
+  assert.equal(active, 0);
+  assert.equal(state.host, null);
+  assert.equal(state.listeners.size, 0);
+});
+
+test('DrawnBubblePainter, DrawnBubbleAvatar, and DrawnBubbleForeground reset drops plan references', () => {
+  class DrawModifier { invalidate() { this.invalidations = (this.invalidations || 0) + 1; } }
+  const context = vm.createContext({
+    DrawModifier,
+    drawing: { Brush: class { setAntiAlias() {} }, Pen: class { setAntiAlias() {} setCapStyle() {} setStrokeWidth() {} }, RoundRect: class {}, CapStyle: { ROUND_CAP: 1 } },
+    DrawnChromePainter: class { bind() {} },
+    DrawnStage: { Background: 1, Avatar: 2, Foreground: 3 },
+    DrawnInvalidation: { BackgroundPlan: 1, Shadow: 2, AvatarPlan: 3, ForegroundPlan: 4, Status: 5, Footer: 6, Press: 7 },
+    drawnStageMetrics: { begin: () => 0, end: noop, skip: noop, invalidated: noop }
+  });
+  const mod = vm.runInContext(transpile(
+    source('pages/chat/DrawnBubblePainter') +
+    '\n;({DrawnBubblePainter, DrawnBubbleAvatar, DrawnBubbleForeground})'
+  ), context);
+  const bg = new mod.DrawnBubblePainter();
+  const av = new mod.DrawnBubbleAvatar();
+  const fg = new mod.DrawnBubbleForeground();
+  const plan = { density: 2, statusSize: 12, avatar: { width: 38 } };
+  const media = { avatarHasPath: false };
+  bg.bind(plan, false);
+  av.bind(plan, media);
+  fg.bind(plan, 'sent', 'k1');
+  bg.reset();
+  av.reset();
+  fg.reset();
+  assert.equal(bg.plan, null);
+  assert.equal(av.plan, null);
+  assert.equal(av.media, null);
+  assert.equal(fg.plan, null);
+  const bgBefore = bg.invalidations;
+  bg.bind(plan, false);
+  assert.equal(bg.invalidations, bgBefore + 1, 're-binding same plan after reset must re-invalidate');
+});
+
+test('keyGuard releases tables on listener unmount and bounds orphaned tables', () => {
+  const keyGuard = vm.runInContext(transpile(
+    source('util/keyGuard') + '\n;({newKeyTableId, guardKey, keyTableReload, keyTableAdd, keyTableDelete, releaseKeyTable, keyTableCount})'
+  ), vm.createContext({ logE: noop }));
+  const t1 = keyGuard.newKeyTableId('chatlist');
+  keyGuard.guardKey(t1, 0, 'k0');
+  assert.equal(keyGuard.keyTableCount(), 1);
+  keyGuard.releaseKeyTable(t1);
+  assert.equal(keyGuard.keyTableCount(), 0);
+  // Reload/add/delete on a released table must not recreate an orphan entry.
+  keyGuard.keyTableReload(t1);
+  keyGuard.keyTableAdd(t1, 0, 1);
+  keyGuard.keyTableDelete(t1, 0, 1);
+  assert.equal(keyGuard.keyTableCount(), 0);
+  // Creating many tables without release stays bounded by MAX_KEY_TABLES.
+  for (let i = 0; i < 120; i++) {
+    keyGuard.guardKey(keyGuard.newKeyTableId('leak'), 0, 'k' + i);
+  }
+  assert.ok(keyGuard.keyTableCount() <= 64);
+
+  // KeyedListDataSource releases its key table when its last LazyForEach listener unregisters.
+  const Keyed = vm.runInContext(transpile(
+    source('pages/common/KeyedListDataSource') + '\n;KeyedListDataSource'
+  ), vm.createContext({
+    newKeyTableId: keyGuard.newKeyTableId,
+    keyTableReload: keyGuard.keyTableReload,
+    releaseKeyTable: keyGuard.releaseKeyTable,
+    DataOperationType: { ADD: 1, DELETE: 2, CHANGE: 3, RELOAD: 4 }
+  }));
+  const ds = new Keyed('test-ds');
+  const listener = { onDatasetChange: noop };
+  ds.registerDataChangeListener(listener);
+  keyGuard.guardKey(ds.keyTableId, 0, 'item-0');
+  const before = keyGuard.keyTableCount();
+  ds.unregisterDataChangeListener(listener);
+  assert.equal(keyGuard.keyTableCount(), before - 1);
+});
+
+test('global side channels stay bounded under churn while preserving subscribed entries', () => {
+  const avatarCh = vm.runInNewContext(transpile(
+    source('util/senderAvatarChannel') + '\n;({publishSenderAvatar, senderAvatarFor, subscribeSenderAvatar})'
+  ));
+  const offAvatar = avatarCh.subscribeSenderAvatar('u1', noop);
+  avatarCh.publishSenderAvatar('u1', '/p/1');
+  for (let i = 2; i <= 3000; i++) avatarCh.publishSenderAvatar('u' + i, '/p/' + i);
+  assert.equal(avatarCh.senderAvatarFor('u1'), '/p/1', 'subscribed avatar must survive eviction');
+  assert.equal(avatarCh.senderAvatarFor('u2'), '', 'oldest unsubscribed avatar must be evicted');
+  assert.equal(avatarCh.senderAvatarFor('u3000'), '/p/3000');
+  offAvatar();
+
+  const statusCh = vm.runInNewContext(transpile(
+    source('util/senderStatusChannel') + '\n;({publishSenderStatusMeta, publishCustomEmojiStatusAsset, senderStatusBadgeFor, customEmojiStatusAssetFor, subscribeSenderStatus, resetSenderStatusChannel})'
+  ));
+  const offStatus = statusCh.subscribeSenderStatus(1, noop);
+  statusCh.publishSenderStatusMeta(1, false, true, 'ce_1', 0, 100);
+  statusCh.publishCustomEmojiStatusAsset('ce_1', '/e/1', false);
+  for (let i = 2; i <= 5000; i++) {
+    statusCh.publishSenderStatusMeta(i, false, true, 'ce_' + i, 0, 100);
+  }
+  assert.equal(statusCh.senderStatusBadgeFor(1).customEmojiId, 'ce_1');
+  assert.equal(statusCh.senderStatusBadgeFor(2).kind, '');
+  assert.equal(statusCh.senderStatusBadgeFor(5000).customEmojiId, 'ce_5000');
+  offStatus();
+  statusCh.resetSenderStatusChannel();
+
+  const roleCh = vm.runInNewContext(transpile(
+    source('util/senderRoleChannel') + '\n;({publishSenderRole, senderRoleFor, subscribeSenderRole})'
+  ));
+  const offRole = roleCh.subscribeSenderRole('1:1', noop);
+  roleCh.publishSenderRole('1:1', 'owner');
+  for (let i = 2; i <= 3000; i++) roleCh.publishSenderRole('1:' + i, 'admin');
+  assert.equal(roleCh.senderRoleFor('1:1'), 'owner');
+  assert.equal(roleCh.senderRoleFor('1:2'), '');
+  offRole();
+
+  const rasterSrc = source('util/chatBackgroundRaster');
+  assert.equal((rasterSrc.match(/node\.dispose\(\)/g) || []).length, 2,
+    'both offscreen ComponentContent rasterizers must dispose node in finally');
+});
+
+test('ChatTimelineSession.dispose clears rows/caches and post-dispose callbacks never throw', () => {
+  const scrollStates = [];
+  const decodeStates = [];
+  const ctx = vm.createContext({
+    emptyChatTimelineSnapshot: () => ({ groups: [] }),
+    clearTimeout: noop,
+    repeatRowKey: (_g, lang, rebuild) => `k_${lang}_${rebuild}`,
+    setScrollActive: v => scrollStates.push(v),
+    setStickerDecodePaused: v => decodeStates.push(v),
+    albumReuseShape: (_g, key) => `shape_${key}`,
+    rowPlaySlotKey: (_g, key) => `slot_${key}`,
+    DrawnStage: { ScrollIndex: 1, ScrollDid: 2, ScrollStop: 3, LoadOlder: 4 },
+    drawnStageMetrics: { begin: noop, end: noop },
+    TouchType: { Down: 0, Up: 1, Cancel: 2 },
+    ScrollSource: { DRAG: 1, SCROLLER: 2, SCROLLER_ANIMATION: 3 },
+    ScrollState: { Idle: 0, Scroll: 1 },
+    AT_BOTTOM_TOLERANCE_VP: 8
+  });
+  const TimelineCls = vm.runInContext(transpile(
+    'class T {\n' +
+    'bindings = { langEpoch: () => 3, jumpLandingHolding: () => true, playSlotKey: () => "p1" };\n' +
+    'pageVisible = true; scrollActionSeq = 0; initialMessageStageSeq = 0; initialTimelinePresentationSeq = 0;\n' +
+    'initialMessageStageActive = true; timelineScrollActive = true; listTouchActive = true; listUserScrollActive = true;\n' +
+    'chatTgsResumeTimer = -1; listRebuildEpoch = 2; preImeStackFromEnd = true; stayAtUnread = false;\n' +
+    'groups = []; listViewportHeight = 600;\n' +
+    'floatDateState = { cleared: 0, hiddenCb: null, clear() { this.cleared++; }, setOnHidden(cb) { this.hiddenCb = cb; } };\n' +
+    'initialMessagePendingGroups = [{}];\n' +
+    'preparedMessageCache = new Map([["a", {}]]);\n' +
+    'preparedKeyCache = { cleared: 0, clear() { this.cleared++; } };\n' +
+    'stickyRunHeads = new Set([1, 2]);\n' +
+    'messages = [{}]; groupSnapshot = [{}]; timelineRows = [{}]; timelineSnapshot = { groups: [{}] };\n' +
+    'lazyRows = { cleared: 0, clear() { this.cleared++; } };\n' +
+    'groupsData = { disposed: 0, dispose() { this.disposed++; } };\n' +
+    'viewportGeometry = { disposed: 0, dispose() { this.disposed++; } };\n' +
+    'invalidateScrollWork() { this.scrollInvalidated = true; }\n' +
+    'cancelInitialMessageTransitionSettle() { this.settleCanceled = true; }\n' +
+    'endProgrammaticTailScroll() {}\n' +
+    'rowKeyOf = (g) => repeatRowKey(g, this.bindings !== null ? this.bindings.langEpoch() : 0, this.listRebuildEpoch);\n' +
+    methods('pages/chat/ChatTimelineSession', [
+      'jumpLandingHolding', 'dispose', 'albumReuseShape', 'rowPlaySlotKey', 'commitTimelineSnapshot',
+      'handleTimelineTouch', 'handleTimelineScrollIndex', 'handleTimelineWillScroll',
+      'handleTimelineDidScroll', 'handleTimelineScrollStart', 'handleTimelineScrollStop',
+      'handleTimelineAreaChange', 'refreshAtBottom', 'driveVisibleWork', 'stackFromEndWanted',
+      'maybeLoadOlder', 'canFollowTail', 'shouldFollowNewTail'
+    ]) +
+    '\n}\n;T'
+  ), ctx);
+  const timeline = new TimelineCls();
+  assert.equal(timeline.jumpLandingHolding(), true);
+  timeline.dispose();
+  assert.equal(timeline.bindings, null);
+  assert.equal(timeline.messages.length, 0);
+  assert.equal(timeline.groupSnapshot.length, 0);
+  assert.equal(timeline.timelineRows.length, 0);
+  assert.equal(timeline.preparedMessageCache.size, 0);
+  assert.equal(timeline.preparedKeyCache.cleared, 1);
+  assert.equal(timeline.stickyRunHeads.size, 0);
+  assert.equal(timeline.lazyRows.cleared, 1);
+  assert.equal(timeline.groupsData.disposed, 1);
+  assert.equal(timeline.viewportGeometry.disposed, 1);
+  assert.equal(timeline.jumpLandingHolding(), false);
+  assert.equal(timeline.rowKeyOf({}), 'k_0_2');
+  assert.equal(scrollStates.at(-1), false);
+  assert.equal(decodeStates.at(-1), false);
+
+  // Late ArkUI List layout/scroll callbacks during page teardown must be no-ops, never TypeError on null bindings.
+  assert.doesNotThrow(() => {
+    timeline.handleTimelineScrollIndex(0, 5);
+    timeline.handleTimelineDidScroll(12, 1);
+    timeline.handleTimelineWillScroll(12, 1, 1);
+    timeline.handleTimelineTouch({ type: 0 });
+    timeline.handleTimelineTouch({ type: 1 });
+    timeline.handleTimelineScrollStart();
+    timeline.handleTimelineScrollStop();
+    timeline.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: 500 });
+    timeline.refreshAtBottom();
+    timeline.driveVisibleWork(true);
+    timeline.commitTimelineSnapshot();
+    timeline.maybeLoadOlder();
+    assert.equal(timeline.stackFromEndWanted(), true);
+    assert.equal(timeline.albumReuseShape({}), 'shape_');
+    assert.equal(timeline.rowPlaySlotKey({}), 'slot_');
+    assert.equal(timeline.shouldFollowNewTail(), false);
+  });
+
+  const recycledChildren = [
+    ['pages/chat/DrawnInlineEmojiLayer', /aboutToRecycle\(\)[\s\S]*?painter\.dispose\(\)/, /aboutToReuse\(\)/],
+    ['pages/chat/DrawnMathLayer', /aboutToRecycle\(\)[\s\S]*?painter\.dispose\(\)/, /aboutToReuse\(\)/],
+    ['pages/chat/DrawnDocumentPlayback', /aboutToRecycle\(\)[\s\S]*?this\.detach\(/, /aboutToReuse\(\)[\s\S]*?this\.attach\(/],
+    ['pages/common/SmartLoopVideo', /aboutToRecycle\(\)[\s\S]*?this\.detachGates\(\)/, /aboutToReuse\(\)[\s\S]*?this\.attachGates\(\)/],
+    ['pages/common/AlphaWebmStickerView', /aboutToRecycle\(\)[\s\S]*?this\.detachGate\(\)/, /aboutToReuse\(\)[\s\S]*?this\.attachGate\(\)/],
+    ['pages/chat/TgsNativeStickerView', /aboutToRecycle\(\)[\s\S]*?this\.detachGates\(\)/, /aboutToReuse\(\)[\s\S]*?this\.attachGates\(\)/],
+    ['pages/chat/TgsStickerView', /aboutToRecycle\(\)[\s\S]*?this\.detachGate\(\)/, /aboutToReuse\(\)[\s\S]*?this\.attachGate\(\)/]
+  ];
+  for (const [file, recycleRe, reuseRe] of recycledChildren) {
+    const code = source(file);
+    assert.match(code, recycleRe, `${file} must release resources in aboutToRecycle()`);
+    assert.match(code, reuseRe, `${file} must reattach in aboutToReuse()`);
+  }
 });

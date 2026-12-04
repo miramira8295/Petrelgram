@@ -67,7 +67,7 @@ c.senderHasAnimatedPhoto=()=>false;
 const row=Object.assign(Object.create(c.DrawnMessageRow.prototype),{interaction:new c.DrawnRowInteraction(),layoutRetention:new c.DrawnLayoutRetention(),
  active:false,attachedGroup:null,attachedData:null,attachedEnvironment:'',inputIdentity:'',
  group:{head:{rowId:7,id:7,senderId:8,isOutgoing:false},showSenderName:true},data:{chatId:2,isGroup:true},
- env:{langEpoch:0,bubbleMaterialOn:false},foreground:{press(){}},
+ env:{langEpoch:0,bubbleMaterialOn:false},painter:{reset(){}},avatarPainter:{reset(){}},foreground:{press(){},reset(){}},
  channels:{attach(){attachCalls++;if(fail)throw Error('test attachment failure');},detach(){}},
  media:{prepare(){},recycle(){}},leaveCapture:{reset(){},bind(){}},dragGesture:{reset(){}},getUIContext:()=>({})});
 Object.defineProperty(row,'plan',{value:{},configurable:true});

@@ -14511,6 +14511,30 @@
     {
       "name": "folder_read_retry_failed",
       "value": "重试未完成的会话"
+    },
+    {
+      "name": "session_expired_status",
+      "value": "会话已失效"
+    },
+    {
+      "name": "session_expired_title",
+      "value": "当前会话已失效"
+    },
+    {
+      "name": "session_expired_sub",
+      "value": "登录密钥冲突，请重新登录或切换账号"
+    },
+    {
+      "name": "session_relogin_action",
+      "value": "重新登录"
+    },
+    {
+      "name": "session_switch_account_action",
+      "value": "切换账号"
+    },
+    {
+      "name": "session_relogin_failed",
+      "value": "重新登录初始化失败，请稍后重试"
     }
   ]
 }

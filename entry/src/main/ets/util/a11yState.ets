@@ -26,6 +26,8 @@ class A11yRuntimeState {
 export const a11yRuntimeState: A11yRuntimeState = new A11yRuntimeState();
 
 let cached: boolean = false;
+let touchGuideOn: boolean = false;
+let screenReaderEnabled: boolean = false;
 let initialized: boolean = false;
 
 function bumpEpoch(): void {
@@ -33,30 +35,60 @@ function bumpEpoch(): void {
     (AppStorage.get<number>(A11Y_EPOCH) ?? 0) + 1);
 }
 
+function syncActive(): void {
+  const next: boolean = touchGuideOn || screenReaderEnabled;
+  if (cached !== next) {
+    cached = next;
+    a11yRuntimeState.active = next;
+    bumpEpoch();
+  }
+}
+
+function onTouchGuideChange(open: boolean): void {
+  touchGuideOn = open;
+  syncActive();
+}
+
+function onScreenReaderChange(open: boolean): void {
+  screenReaderEnabled = open;
+  syncActive();
+}
+
 // 应用启动时调一次。查询与订阅都包在 try/catch 里：这是纯增强能力，
 // 任何一步失败都只该退化成"当读屏没开"，不能影响启动。
+//
+// 【为什么不用 isOpenAccessibilitySync】鸿蒙上任意无障碍扩展（广告跳过、密码填充、
+// 自动化测试等）都会把 isOpenAccessibilitySync 置为 true，把 DrawnRowAccessibility
+// 覆盖层误挂到正常触屏用户的气泡上并抢走点击与链接容差。只有屏幕朗读或触摸浏览真正
+// 开启时才应启用读屏覆盖层。
 export function initA11yState(): void {
   if (initialized) {
     return;
   }
   initialized = true;
   try {
-    cached = accessibility.isOpenAccessibilitySync();
+    touchGuideOn = accessibility.isOpenTouchGuideSync();
   } catch (e) {
-    logE(`initA11yState query failed: ${e}`);
-    cached = false;
+    logE(`initA11yState touchGuide query failed: ${e}`);
+    touchGuideOn = false;
   }
+  try {
+    screenReaderEnabled = accessibility.isScreenReaderOpenSync();
+  } catch (e) {
+    logE(`initA11yState screenReader query failed: ${e}`);
+    screenReaderEnabled = false;
+  }
+  cached = touchGuideOn || screenReaderEnabled;
   a11yRuntimeState.active = cached;
   try {
-    accessibility.on('accessibilityStateChange', (open: boolean): void => {
-      if (cached !== open) {
-        cached = open;
-        a11yRuntimeState.active = open;
-        bumpEpoch();
-      }
-    });
+    accessibility.on('touchGuideStateChange', onTouchGuideChange);
   } catch (e) {
-    logE(`initA11yState subscribe failed: ${e}`);
+    logE(`initA11yState touchGuide subscribe failed: ${e}`);
+  }
+  try {
+    accessibility.on('screenReaderStateChange', onScreenReaderChange);
+  } catch (e) {
+    logE(`initA11yState screenReader subscribe failed: ${e}`);
   }
 }
 

@@ -21,7 +21,7 @@ export class ScopedUnreadState {
   private listeners: Set<(count: number) => void> = new Set();
   private unsubs: (() => void)[] = [];
 
-  private host: ScopedUnreadHost;
+  private host: ScopedUnreadHost | null;
   private chatId: number;
   private threadId: number;
   private forumId: number;
@@ -39,7 +39,7 @@ export class ScopedUnreadState {
   }
 
   open(): void {
-    if (this.opened || this.closed) { return; }
+    if (this.opened || this.closed || this.host === null) { return; }
     this.opened = true;
     for (const type of ['updateMessageInteractionInfo', 'updateForumTopic',
       'updateDirectMessagesChatTopic', 'updateNewMessage', 'updateDeleteMessages']) {
@@ -114,7 +114,7 @@ export class ScopedUnreadState {
   }
 
   private query(): void {
-    if (this.closed || this.running) { return; }
+    if (this.closed || this.running || this.host === null) { return; }
     const request: TdRequest = { '@type': 'getMessageThread' };
     request['chat_id'] = this.chatId;
     if (this.directId > 0) {
@@ -176,5 +176,6 @@ export class ScopedUnreadState {
     for (const off of this.unsubs) { off(); }
     this.unsubs = [];
     this.listeners.clear();
+    this.host = null;
   }
 }

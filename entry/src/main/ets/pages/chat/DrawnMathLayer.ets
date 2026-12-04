@@ -102,6 +102,8 @@ export struct DrawnMathLayer {
   private painter: DrawnMathPainter = new DrawnMathPainter();
   private attached: boolean = false;
   aboutToAppear(): void { this.attached = true; this.sync(); }
+  aboutToRecycle(): void { this.attached = false; this.painter.dispose(); }
+  aboutToReuse(): void { this.attached = true; this.sync(); }
   aboutToDisappear(): void { this.attached = false; this.painter.dispose(); }
   @Monitor('plan')
   sync(): void {

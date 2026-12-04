@@ -31,6 +31,49 @@ assert.deepEqual(layoutCounters(),before);
 // The whole text row stays drawn; custom emoji no longer makes its plan null.
 const row=new ctx.DrawnTextLayouts().prepare(ui,group(content,entities),data,style);
 assert.ok(row);assert.equal(row.caption.emojis.length,3);
+// Real-device fallback regressions (#252):
+// 1) Invisible/zero-width/whitespace link runs (e.g. Telegram U+2060 hidden preview link or newline)
+//    must not throw 'rich link has no valid hit rectangles' and fall back to legacy.
+const hiddenLinkSource = sources.prepare('\u2060\nhello', [entity('TextUrl', 0, 2, { url: 'https://hidden.test' })]);
+assert.ok(hiddenLinkSource);
+const origRange = ctx.text.ParagraphBuilder.prototype.build;
+ctx.text.ParagraphBuilder.prototype.build = function(...a) {
+  const p = origRange.apply(this, a);
+  const baseRange = p.getRectsForRange.bind(p);
+  p.getRectsForRange = (range, w, h) => {
+    const sub = p.content.slice(range.start, range.end);
+    if (!/[^\s\u2060\u200B]/.test(sub)) { return []; }
+    return baseRange(range, w, h);
+  };
+  return p;
+};
+const hiddenPlan = layouts.prepare(ui, { ...spec, source: hiddenLinkSource, reserve: '' });
+assert.equal(hiddenPlan.hits.length, 0, 'invisible link run skips hit rect without throwing');
+// 2) Placeholder-only link (custom emoji inside a link) falls back to placeholder boxes when
+//    getRectsForRange returns empty on native Paragraph.
+const emojiLinkSource = sources.prepare('🎬', [entity('CustomEmoji', 0, 2, { custom_emoji_id: 'a' }), entity('TextUrl', 0, 2, { url: 'https://emoji.test' })]);
+ctx.text.ParagraphBuilder.prototype.build = function(...a) {
+  const p = origRange.apply(this, a);
+  p.getRectsForRange = () => [];
+  return p;
+};
+const emojiLinkPlan = layouts.prepare(ui, { ...spec, source: emojiLinkSource, reserve: '' });
+assert.equal(emojiLinkPlan.hits.length, 1, 'custom emoji link uses placeholder rect when range rects are empty');
+assert.equal(emojiLinkPlan.hits[0].link.url, 'https://emoji.test');
+// 3) Clipped link beyond maxLines whose getRectsForRange returns out-of-bounds boxes does not throw.
+const clippedSource = sources.prepare('line1\nline2\nline3\nline4\nhttps://clipped.test', []);
+ctx.text.ParagraphBuilder.prototype.build = function(...a) {
+  const p = origRange.apply(this, a);
+  const baseRange = p.getRectsForRange.bind(p);
+  p.getRectsForRange = (range, w, h) => {
+    const res = baseRange(range, w, h);
+    return res.length > 0 ? res : [{ rect: { left: 0, right: 60, top: p.getHeight() + 10, bottom: p.getHeight() + 30 } }];
+  };
+  return p;
+};
+const clippedPlan = layouts.prepare(ui, { ...spec, source: clippedSource, reserve: '', maxLines: 4 });
+assert.equal(clippedPlan.hits.length, 0, 'clipped maxLines link skips without legacy fallback');
+ctx.text.ParagraphBuilder.prototype.build = origRange;
 // Use the real media layout path too, not only the shared rich paragraph.
 for(const file of ['albumGeometryCache','albumCellRenderData'])load(root+'util/'+file+'.ets');
 for(const file of ['DrawnAlbumGridLayout','DrawnSingleMediaGeometry','DrawnMediaLayout'])

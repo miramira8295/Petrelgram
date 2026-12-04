@@ -259,7 +259,7 @@ function workerReplay(pages, cached = false) {
   ui.bridge.onOrder(snapshots => snapshots.forEach(snapshot => lists.set(snapshot.key, snapshot.ids)));
   ui.bridge.onChatEntries(batch => batch.forEach(entry => entries.set(entry.id, entry)));
   ui.client.start();
-  return { store, deliver, events, requests };
+  return { store, client: ui.client, deliver, raw: payload => receive(JSON.stringify(payload)), events, requests };
 }
 
 test('worker snapshots precede empty decisions for first 404 and already exhausted caches', async () => {
@@ -294,4 +294,24 @@ test('a fast page with enough unread rows stops the scan; ordinary preloading re
   assert.equal(preheat.events.includes('order'), false);
   assert.equal(preheat.events.includes('chatEntry'), false);
   assert.equal(preheat.requests.length, 1);
+});
+
+test('worker flushes dirty chat entries and order before delivering updateNewMessage', async () => {
+  const replay = workerReplay([]);
+  await nextTurn();
+  let entryAtMessage = null;
+  let inListAtMessage = false;
+  replay.client.onUpdate('updateNewMessage', () => {
+    entryAtMessage = replay.store.getChats('folder:7').find(chat => chat.id === 99) ?? null;
+    inListAtMessage = replay.store.listIds('folder:7').includes(99);
+  });
+  replay.deliver(row(99, 1));
+  assert.equal(replay.store.getChats('folder:7').length, 0, '200ms snapshot timer has not fired');
+  replay.raw({ '@type': 'updateNewMessage', message: { id: 1, chat_id: 99 } });
+  // Flush the queued updateNewMessage batch via an unrelated response barrier.
+  replay.raw({ '@type': 'ok', '@extra': 'barrier' });
+  await nextTurn();
+  assert.ok(entryAtMessage !== null && entryAtMessage.id === 99, 'chat entry must arrive before updateNewMessage');
+  assert.equal(inListAtMessage, true, 'list membership must arrive before updateNewMessage');
+  assert.deepEqual(replay.events.slice(0, 4), ['batch', 'chatEntry', 'order', 'batch']);
 });

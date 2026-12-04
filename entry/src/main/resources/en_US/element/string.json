@@ -14451,6 +14451,30 @@
     {
       "name": "folder_read_retry_failed",
       "value": "Retry unfinished chats"
+    },
+    {
+      "name": "session_expired_status",
+      "value": "Session expired"
+    },
+    {
+      "name": "session_expired_title",
+      "value": "Session expired"
+    },
+    {
+      "name": "session_expired_sub",
+      "value": "Auth key conflict detected. Sign in again or switch accounts."
+    },
+    {
+      "name": "session_relogin_action",
+      "value": "Sign In Again"
+    },
+    {
+      "name": "session_switch_account_action",
+      "value": "Switch Account"
+    },
+    {
+      "name": "session_relogin_failed",
+      "value": "Failed to reset session. Please try again."
     }
   ]
 }

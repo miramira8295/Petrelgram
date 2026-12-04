@@ -67,3 +67,17 @@ export function needsAuthorizationReset(errorMessage: string, authType: string):
   }
   return isInternalAuthError(errorMessage);
 }
+
+// AppStorage 标志：当前活跃账号的 auth_key 已被 Telegram 服务端报 406 AUTH_KEY_DUPLICATED 作废。
+// TDLib 收到 406 后不会主动发 authorizationStateLoggedOut，而是永远留在 connectionStateUpdating
+// 重试；由 TdClient 的全局错误旁路点亮此标志，首页据此提示用户重新登录或切换账号。
+export const KEY_SESSION_AUTH_DUPLICATED: string = 'tdSessionAuthKeyDuplicated';
+
+export function isAuthKeyDuplicatedError(code: number, message: string): boolean {
+  const normalized: string = `${message}`.trim().toUpperCase();
+  if (normalized === '') {
+    return false;
+  }
+  return normalized === 'AUTH_KEY_DUPLICATED' ||
+    (code === 406 && normalized.includes('AUTH_KEY_DUPLICATED'));
+}

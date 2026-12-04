@@ -701,6 +701,7 @@ export class DrawnRichTextLayouts {
     // for copy/accessibility; project each run/link once, never scan all icons per link.
     let paragraphOffset: number = 0;
     const linkRanges: text.Range[] = [];
+    const linkPlaceholderIndex: number[] = [];
     const emojiFallbacks: text.Paragraph[] = [];
     const emojiIds: string[] = [];
     const emojiColors: common2D.Color[] = [];
@@ -742,8 +743,13 @@ export class DrawnRichTextLayouts {
       if (!hidden && run.marked && markedBackground !== undefined) { runStyle.backgroundRect = markedBackground; }
       else if (run.code && run.math === undefined && !hidden && !spec.codeBlock && codeBackground !== undefined) { runStyle.backgroundRect = codeBackground; }
       paragraphBuilder.pushStyle(runStyle);
-      const length: number = run.customEmojiId === '' && run.math === undefined && run.icon === undefined ? run.text.length : 1;
-      if (run.url !== '') { linkRanges.push({ start: paragraphOffset, end: paragraphOffset + length }); hiddenLinks.push(hidden); }
+      const isPlaceholder: boolean = run.customEmojiId !== '' || run.math !== undefined || run.icon !== undefined;
+      const length: number = isPlaceholder ? 1 : run.text.length;
+      if (run.url !== '') {
+        linkRanges.push({ start: paragraphOffset, end: paragraphOffset + length });
+        linkPlaceholderIndex.push(isPlaceholder ? placeholderEmoji.length : -1);
+        hiddenLinks.push(hidden);
+      }
       if (hidden) { spoilerRanges.push({ start: paragraphOffset, end: paragraphOffset + length }); }
       paragraphOffset += length;
       if (run.icon !== undefined) {
@@ -831,15 +837,29 @@ export class DrawnRichTextLayouts {
     }
     const hits: DrawnRichHit[] = [];
     const generation: number = ++this.generation;
+    const placeholderBoxes: text.TextBox[] = placeholderEmoji.length > 0 ? paragraph.getRectsForPlaceholders() : [];
     for (let index: number = 0; index < spec.source.links.length; index++) {
       if (hiddenLinks[index]) { continue; }
       const link = spec.source.links[index];
-      const boxes: DrawnRichRect[] = paragraph.getRectsForRange(linkRanges[index],
+      let boxes: DrawnRichRect[] = paragraph.getRectsForRange(linkRanges[index],
         text.RectWidthStyle.TIGHT, text.RectHeightStyle.INCLUDE_LINE_SPACE_MIDDLE)
         .map((box: text.TextBox): DrawnRichRect => ({ left: box.rect.left + shiftX, right: box.rect.right + shiftX,
           top: box.rect.top, bottom: box.rect.bottom }));
-      if (boxes.length === 0 && spec.maxLines !== undefined) { continue; }
+      const phIndex: number = linkPlaceholderIndex[index];
+      if (phIndex >= 0 && phIndex < placeholderBoxes.length) {
+        const phRect = placeholderBoxes[phIndex].rect;
+        if (boxes.length === 0 || !boxes.some((b: DrawnRichRect): boolean => b.right > b.left && b.bottom > b.top)) {
+          boxes = [{ left: phRect.left + shiftX, right: phRect.right + shiftX, top: phRect.top, bottom: phRect.bottom }];
+        }
+      }
       if (!appendDrawnRichHits(hits, boxes, link, density, widthPx, heightPx, generation)) {
+        // Clipped links under maxLines (collapsed expandable quote) or invisible/whitespace-only
+        // link runs (e.g. Telegram U+2060 hidden preview links or newline runs) have no visible
+        // glyph bounds and should not force the whole row back to the legacy renderer.
+        if (spec.maxLines !== undefined ||
+          (phIndex < 0 && !/[^\s\u034F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE0E\uFE0F\uFEFF]/.test(link.label))) {
+          continue;
+        }
         throw new Error('rich link has no valid hit rectangles');
       }
     }
@@ -867,7 +887,7 @@ export class DrawnRichTextLayouts {
     result.accessibilityText = spoken.join('');
     result.emojiSizeVp = spec.fontSize + 3; result.density = density;
     if (placeholderEmoji.length > 0) {
-      const boxes = paragraph.getRectsForPlaceholders();
+      const boxes = placeholderBoxes;
       if (boxes.length !== placeholderEmoji.length && spec.maxLines === undefined) { throw new Error('missing inline emoji rectangles'); }
       for (let index: number = 0; index < Math.min(boxes.length, placeholderEmoji.length); index++) {
         const mathIndex = placeholderMath[index], emojiIndex = placeholderEmoji[index], iconIndex = placeholderIcon[index];

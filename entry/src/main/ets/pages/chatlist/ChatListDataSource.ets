@@ -1,6 +1,6 @@
 import { ChatEntry } from '../../store/ChatEntry';
 import { ChatListRowState, ChatRowFlags, NO_ROW_FLAGS } from './ChatListRowState';
-import { keyTableAdd, keyTableDelete, keyTableReload, newKeyTableId } from '../../util/keyGuard';
+import { keyTableAdd, keyTableDelete, keyTableReload, newKeyTableId, releaseKeyTable } from '../../util/keyGuard';
 
 // LazyForEach owns membership/order. ObjectLink owns content: a new revision
 // updates the existing row rather than renaming and rebuilding its subtree.
@@ -45,6 +45,18 @@ export class ChatListDataSource implements IDataSource {
 
   unregisterDataChangeListener(listener: DataChangeListener): void {
     this.listeners = this.listeners.filter((l: DataChangeListener) => l !== listener);
+    if (this.listeners.length === 0) {
+      releaseKeyTable(this.keyTableId);
+    }
+  }
+
+  dispose(): void {
+    releaseKeyTable(this.keyTableId);
+    this.listeners = [];
+    this.items = [];
+    this.allRows = [];
+    this.rows = [];
+    this.byId.clear();
   }
 
   reload(nextContentKeys: string[], nextFlags: ChatRowFlags[] = []): void {

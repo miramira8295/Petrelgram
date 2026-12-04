@@ -37,7 +37,7 @@ import {
   NewerTailVerdict, reachedLiveTail
 } from '../util/liveTail';
 import { formatPreview } from '../util/formatPreview';
-import { PinnedEntry, pinnedEntryOf, PINNED_FETCH_LIMIT } from '../util/pinnedEntry';
+import { PinnedEntry, pinnedEntryOf, hasUnreadPinnedMessages, PINNED_FETCH_LIMIT } from '../util/pinnedEntry';
 import { unpinAllRequest } from '../util/unpinAllRequest';
 import { RecentValues } from '../util/recentValues';
 import { historyPageDetached, windowHasUnsent } from '../util/historyWindowJoin';
@@ -243,6 +243,11 @@ export class MessageStore {
   private pinnedIds: number[] = [];
   private pinnedEntries: PinnedEntry[] = [];
   private pinnedLoadState: string = 'loading';
+  private pinnedHasUnread: boolean = false;
+  // 实时收件已读水位：不覆盖 lastReadInboxId（后者用于锁定进入会话时的未读分隔线）。
+  private liveReadInboxId: number = 0;
+  private liveUnreadCount: number = 0;
+  private readStateKnown: boolean = false;
   private coalesceTimer: number = -1;
   // 关闭标记与「关闭时要清掉的重试定时器」。重试回调可能在页面退出、话题切换
   // 甚至账号切换之后才到期；那时 TdClient 已被 dispose，再发请求只会报错刷日志。
@@ -628,6 +633,7 @@ export class MessageStore {
     }));
     this.unsubs.push(this.client.onUpdate('updatePoll', (u: TdObject) => this.onPoll(u)));
     this.unsubs.push(this.client.onUpdate('updateDeleteMessages', (u: TdObject) => this.onDelete(u)));
+    this.unsubs.push(this.client.onUpdate('updateChatReadInbox', (u: TdObject) => this.onReadInbox(u)));
     this.unsubs.push(this.client.onUpdate('updateChatReadOutbox', (u: TdObject) => this.onReadOutbox(u)));
     this.unsubs.push(this.client.onUpdate('updateDirectMessagesChatTopic',
       (u: TdObject) => this.onDirectMessagesTopic(u)));
@@ -767,6 +773,171 @@ export class MessageStore {
     if (this.statusRefreshTimer !== -1) {
       clearInterval(this.statusRefreshTimer);
       this.statusRefreshTimer = -1;
+    }
+    this.clearStateOnClose();
+  }
+
+  private clearStateOnClose(): void {
+    this.msgSubs = [];
+    this.subSubs = [];
+    this.pinnedSubs = [];
+    this.headerAvatarSubs = [];
+    this.headerTitleSubs = [];
+    this.replyKbSubs = [];
+    this.messages = [];
+    this.deferredOutgoing = [];
+    this.pinnedIds = [];
+    this.pinnedEntries = [];
+    this.pendingLastMessage = null;
+    this.olderPrefetchResult = null;
+    this.olderPrefetchRemainder = null;
+    this.scopedUnread = null;
+    this.replyKeyboard = null;
+    this.kbFromHistory = null;
+    this.pendingAround = null;
+    this.liveIncomingMediaIds = [];
+    this.fileToMsg.clear();
+    this.linkFileToMsg.clear();
+    this.linkThumbAttempts.clear();
+    this.linkThumbLastKick.clear();
+    this.fullPhotoFileToMsg.clear();
+    this.videoFileToMsg.clear();
+    this.voiceListenPending.clear();
+    this.stickerFileToMsg.clear();
+    this.stickerLastKick.clear();
+    this.sendStartedAt.clear();
+    this.retiredOutgoingIds.clear();
+    this.inlineCustomEmojiFileToId.clear();
+    this.inlineCustomEmojiPathById.clear();
+    this.inlineCustomEmojiRepaintIds.clear();
+    this.completedFilePaths.clear();
+    this.localVideoPosters.clear();
+    this.stickerAttempts.clear();
+    this.fullPhotoAttempts.clear();
+    this.refreshedFiles.clear();
+    this.fullPhotoPendingRefresh.clear();
+    this.videoPendingRefresh.clear();
+    this.thumbLastKick.clear();
+    this.pendingReplies.clear();
+    this.repliedPreview.clear();
+    this.senderAvatarPaths.clear();
+    this.senderRequested.clear();
+    this.avatarFileToSender.clear();
+    this.senderUserIds.clear();
+    this.systemLabelUserIds.clear();
+    this.contactUserIds.clear();
+    this.commentUserIds.clear();
+    this.forwardTitleCache.clear();
+    this.forwardTitleRequested.clear();
+    this.thumbAttempts.clear();
+    this.replierAvatarPaths.clear();
+    this.replierAvatarRequested.clear();
+    this.avatarFileToReplier.clear();
+    this.contactAvatarPaths.clear();
+    this.contactAvatarRequested.clear();
+    this.avatarFileToContact.clear();
+    this.loadOlderRefusalSeen.clear();
+    this.thumbQueued.clear();
+    this.customEmojiRequested.clear();
+    this.customEmojiFailed.clear();
+    this.resolvedCustomEmojiStickers.clear();
+    this.pendingCustomEmoji.clear();
+    this.liveArrivals.clear();
+    this.userRequestedFiles.clear();
+    this.managedFiles.clear();
+    this.sentFilePriority.clear();
+    this.diceLayerRequested.clear();
+    this.chatSenderNames.clear();
+    this.chatSenderRequested.clear();
+  }
+
+  private pruneCollectionsAfterTrim(droppedMsgIds: Set<number>): void {
+    if (droppedMsgIds.size === 0) {
+      return;
+    }
+    droppedMsgIds.forEach((id: number): void => {
+      this.sendStartedAt.delete(id);
+      this.fullPhotoPendingRefresh.delete(id);
+      this.videoPendingRefresh.delete(id);
+      this.pendingReplies.delete(id);
+      this.voiceListenPending.delete(id);
+    });
+    const keptVideoFileIds: Set<number> = new Set<number>();
+    for (const m of this.messages) {
+      if (m.videoFileId > 0) { keptVideoFileIds.add(m.videoFileId); }
+    }
+    const prunedFiles: Set<number> = new Set<number>();
+    const pruneFileMap = (map: Map<number, number>): void => {
+      map.forEach((msgId: number, fileId: number): void => {
+        if (droppedMsgIds.has(msgId)) {
+          map.delete(fileId);
+          prunedFiles.add(fileId);
+        }
+      });
+    };
+    pruneFileMap(this.fileToMsg);
+    pruneFileMap(this.linkFileToMsg);
+    pruneFileMap(this.fullPhotoFileToMsg);
+    pruneFileMap(this.videoFileToMsg);
+    pruneFileMap(this.stickerFileToMsg);
+    prunedFiles.forEach((fileId: number): void => {
+      if (this.fileToMsg.has(fileId) || this.linkFileToMsg.has(fileId) ||
+        this.fullPhotoFileToMsg.has(fileId) || this.videoFileToMsg.has(fileId) ||
+        this.stickerFileToMsg.has(fileId)) {
+        return;
+      }
+      this.linkThumbAttempts.delete(fileId);
+      this.linkThumbLastKick.delete(fileId);
+      this.stickerLastKick.delete(fileId);
+      this.stickerAttempts.delete(fileId);
+      this.fullPhotoAttempts.delete(fileId);
+      this.thumbAttempts.delete(fileId);
+      this.thumbLastKick.delete(fileId);
+      this.thumbQueued.delete(fileId);
+      this.refreshedFiles.delete(fileId);
+      this.sentFilePriority.delete(fileId);
+      this.managedFiles.delete(fileId);
+      this.userRequestedFiles.delete(fileId);
+      if (!keptVideoFileIds.has(fileId)) {
+        this.localVideoPosters.delete(fileId);
+      }
+    });
+    const cap: number = 1024;
+    this.trimMapToCap(this.localVideoPosters, cap);
+    this.trimMapToCap(this.senderAvatarPaths, cap);
+    this.trimSetToCap(this.senderRequested, cap);
+    this.trimMapToCap(this.avatarFileToSender, cap);
+    this.trimMapToCap(this.replierAvatarPaths, cap);
+    this.trimSetToCap(this.replierAvatarRequested, cap);
+    this.trimMapToCap(this.avatarFileToReplier, cap);
+    this.trimMapToCap(this.contactAvatarPaths, cap);
+    this.trimSetToCap(this.contactAvatarRequested, cap);
+    this.trimMapToCap(this.avatarFileToContact, cap);
+    this.trimMapToCap(this.forwardTitleCache, cap);
+    this.trimSetToCap(this.forwardTitleRequested, cap);
+    this.trimMapToCap(this.chatSenderNames, cap);
+    this.trimSetToCap(this.chatSenderRequested, cap);
+    this.trimMapToCap(this.inlineCustomEmojiFileToId, cap);
+    this.trimMapToCap(this.inlineCustomEmojiPathById, cap);
+    this.trimMapToCap(this.resolvedCustomEmojiStickers, cap);
+    this.trimSetToCap(this.customEmojiRequested, cap);
+    this.trimSetToCap(this.customEmojiFailed, cap);
+    this.trimSetToCap(this.viewedMentions, cap);
+  }
+
+  private trimMapToCap<K, V>(map: Map<K, V>, cap: number): void {
+    while (map.size > cap) {
+      const oldest = map.keys().next().value as K | undefined;
+      if (oldest === undefined) { break; }
+      map.delete(oldest);
+    }
+  }
+
+  private trimSetToCap<K>(set: Set<K>, cap: number): void {
+    while (set.size > cap) {
+      const oldest = set.values().next().value as K | undefined;
+      if (oldest === undefined) { break; }
+      set.delete(oldest);
     }
   }
 
@@ -1509,12 +1680,16 @@ export class MessageStore {
     }
     const cutOlder: number = from;
     const cutNewer: number = msgs.length - 1 - to;
+    const droppedMsgIds: Set<number> = new Set<number>();
     for (let i: number = 0; i < msgs.length; i++) {
       if (i >= from && i <= to) { continue; }
-      this.liveArrivals.delete(msgs[i].id);
-      this.filterCache.delete(msgs[i].id);
+      const id: number = msgs[i].id;
+      droppedMsgIds.add(id);
+      this.liveArrivals.delete(id);
+      this.filterCache.delete(id);
     }
     this.messages = msgs.slice(from, to + 1);
+    this.pruneCollectionsAfterTrim(droppedMsgIds);
     // 窗口整体换掉：任何没走 noteCustomEmoji 的路径由这次兜底扫一遍。
     this.customEmojiFullScanPending = true;
     if (cutOlder > 0) {
@@ -3603,6 +3778,9 @@ export class MessageStore {
       this.initialJoinServiceReadId = 0;
       this.viewedUpTo = Math.max(this.viewedUpTo, messageId);
       this.unreadCount = 0;
+      this.liveReadInboxId = Math.max(this.liveReadInboxId, messageId);
+      this.liveUnreadCount = 0;
+      this.syncPinnedUnread();
       this.clearManualUnreadFlag();
     }).catch((error: TdError): void => {
       this.initialJoinServiceReadPending = false;
@@ -3649,6 +3827,12 @@ export class MessageStore {
     // A bot that shows/removes its keyboard does it via a message's markup.
     this.scanKeyboardMarkup([m]);
     const entry: MessageEntry = buildMessageEntry(m, this.users);
+    if (!entry.isOutgoing && entry.id > this.liveReadInboxId) {
+      this.liveUnreadCount++;
+    }
+    if ((m['is_pinned'] as boolean | undefined) === true) {
+      this.resolvePinned();
+    }
     // 窗口停在旧历史里时，实时到达的消息不能直接贴到尾部。
     //
     // 它和窗口最后一条之间可能隔着上万条没加载的历史，贴上去就是一个永久的
@@ -4026,6 +4210,11 @@ export class MessageStore {
       c.giveawayRefunded = rebuilt.giveawayRefunded;
       c.giveawayOnlyNewMembers = rebuilt.giveawayOnlyNewMembers;
     });
+    // 清单勾选/新增任务项或消息编辑可能引入新的自定义表情，必须登记进待解析表。
+    const updatedIdx = this.indexOf(id);
+    if (updatedIdx >= 0) {
+      this.noteCustomEmoji(this.messages[updatedIdx]);
+    }
     this.requestPhotos();
     if (this.pinnedIds.includes(id)) {
       this.resolvePinned();
@@ -4210,6 +4399,20 @@ export class MessageStore {
       this.commentUserIds.add(userId);
       this.requestCommentAvatar(userId);
     }
+  }
+
+  private onReadInbox(u: TdObject): void {
+    if (this.inTopicScope() || (u['chat_id'] as number | undefined) !== this.chatId) {
+      return;
+    }
+    const readInbox: number = (u['last_read_inbox_message_id'] as number | undefined) ?? 0;
+    const unreadCount: number = (u['unread_count'] as number | undefined) ?? this.liveUnreadCount;
+    if (readInbox > this.liveReadInboxId) {
+      this.liveReadInboxId = readInbox;
+    }
+    this.liveUnreadCount = Math.max(0, unreadCount);
+    this.readStateKnown = true;
+    this.syncPinnedUnread();
   }
 
   private onReadOutbox(u: TdObject): void {
@@ -4867,9 +5070,14 @@ export class MessageStore {
         publishThumbPath(thumbId, thumbLocalPath);
       }
 
-      // Mixed text needs a raster source. Animated TGS/WEBM uses its thumbnail;
-      // static WEBP can be inserted directly when no separate thumbnail exists.
-      const inlineFileId = thumbId !== 0 ? thumbId : (format === 'webp' ? srcId : 0);
+      // Mixed text needs a raster source. Animated TGS/WEBM uses its raster thumbnail;
+      // static WEBP can be inserted directly when no raster thumbnail exists.
+      const thumbFmt = thumb !== undefined ? (thumb['format'] as TdObject | undefined) : undefined;
+      const thumbFmtName: string = thumbFmt !== undefined ? ((thumbFmt['@type'] as string | undefined) ?? '') : '';
+      const thumbIsRaster: boolean = thumbFmtName === '' || thumbFmtName === 'thumbnailFormatWebp' ||
+        thumbFmtName === 'thumbnailFormatPng' || thumbFmtName === 'thumbnailFormatJpeg' ||
+        thumbFmtName === 'thumbnailFormatGif';
+      const inlineFileId = (thumbId !== 0 && thumbIsRaster) ? thumbId : (format === 'webp' ? srcId : 0);
       if (inlineFileId !== 0) {
         this.inlineCustomEmojiFileToId.set(inlineFileId, ceId);
         const cachedPath = this.completedFilePaths.get(inlineFileId) ?? '';
@@ -6464,6 +6672,26 @@ export class MessageStore {
     return this.pinnedEntries;
   }
 
+  getHasUnreadPinned(): boolean {
+    return this.pinnedHasUnread;
+  }
+
+  private refreshPinnedUnread(): boolean {
+    const next: boolean = hasUnreadPinnedMessages(
+      this.pinnedEntries, this.readStateKnown, this.liveReadInboxId, this.liveUnreadCount);
+    if (this.pinnedHasUnread === next) {
+      return false;
+    }
+    this.pinnedHasUnread = next;
+    return true;
+  }
+
+  private syncPinnedUnread(): void {
+    if (this.refreshPinnedUnread()) {
+      this.notifyPinned();
+    }
+  }
+
   // Load a page centered on a message (for jumping to a pinned/quoted message
   // that isn't in the currently loaded window). Notifies when it arrives.
   loadAround(messageId: number, onComplete?: (found: boolean) => void,
@@ -6600,6 +6828,7 @@ export class MessageStore {
 
   private setPinned(s: string): void {
     this.pinnedPreview = s;
+    this.refreshPinnedUnread();
     this.notifyPinned();
   }
 
@@ -6657,6 +6886,14 @@ export class MessageStore {
     if (this.directMessagesTopicId === 0 && this.unreadCount > 0 &&
       lastMsgId > 0 && this.lastReadInboxId >= lastMsgId) {
       this.unreadCount = 0;
+    }
+    if (!this.inTopicScope()) {
+      if (!this.readStateKnown || this.lastReadInboxId >= this.liveReadInboxId) {
+        this.liveUnreadCount = this.unreadCount;
+      }
+      this.liveReadInboxId = Math.max(this.liveReadInboxId, this.lastReadInboxId);
+      this.readStateKnown = true;
+      this.syncPinnedUnread();
     }
     if (this.directMessagesTopicId === 0) {
       this.injectSoleUnreadJoinService(lastMsg);
@@ -6768,6 +7005,13 @@ export class MessageStore {
       }
       changed = true;
     }
+    if (readInbox > this.liveReadInboxId) {
+      this.liveReadInboxId = readInbox;
+    }
+    if (this.readStateKnown) {
+      this.liveUnreadCount = this.unreadCount;
+      this.syncPinnedUnread();
+    }
     if (changed) {
       this.notifySoon();
     }
@@ -6801,6 +7045,10 @@ export class MessageStore {
       this.lastReadInboxId >= this.chatLastMessageId) {
       this.unreadCount = 0;
     }
+    this.liveReadInboxId = Math.max(this.liveReadInboxId, this.lastReadInboxId);
+    this.liveUnreadCount = this.unreadCount;
+    this.readStateKnown = true;
+    this.syncPinnedUnread();
     return true;
   }
 
@@ -6847,6 +7095,10 @@ export class MessageStore {
       this.lastReadInboxId >= this.chatLastMessageId) {
       this.unreadCount = 0;
     }
+    this.liveReadInboxId = Math.max(this.liveReadInboxId, this.lastReadInboxId);
+    this.liveUnreadCount = this.unreadCount;
+    this.readStateKnown = true;
+    this.syncPinnedUnread();
     return true;
   }
 
@@ -7171,6 +7423,10 @@ export class MessageStore {
           confirmed: (id: number): void => {
             this.viewedUpTo = Math.max(this.viewedUpTo, id);
             this.scopedUnread?.readConfirmed(id);
+            if (id > this.liveReadInboxId) {
+              this.liveReadInboxId = id;
+              this.syncPinnedUnread();
+            }
           },
           failed: (error: Error): void => {
             logE(`MessageStore.viewMessages failed: ${error.message}; confirmed watermark retained`);
@@ -7501,6 +7757,7 @@ export class MessageStore {
     for (const entry of entries) {
       const hydrated = this.hydrateFromFileCache(entry);
       this.rememberMessageUsers(hydrated);
+      this.noteCustomEmoji(hydrated);
       const idx = indexById.get(hydrated.id);
       if (idx !== undefined) {
         next[idx] = hydrated;
@@ -7600,6 +7857,18 @@ export class MessageStore {
         hydrated.stickerProgress = 100;
         hydrated.stickerFailed = false;
         hydrated.stickerDownloadActive = false;
+      }
+    }
+    // 已有缓存的内联自定义表情路径和染色标志随条目重建立刻回填，避免清单勾选、
+    // 编辑消息或重载历史时退回 Unicode 兜底字符再闪回位图。
+    if (hydrated.inlineCustomEmojiIds.length > 0) {
+      const inlineUpdate: InlineEmojiUpdate | null = inlineEmojiUpdate(
+        hydrated.inlineCustomEmojiIds, hydrated.inlineCustomEmojiPaths, hydrated.inlineCustomEmojiRepaint,
+        this.inlineCustomEmojiPathById, this.inlineCustomEmojiRepaintIds);
+      if (inlineUpdate !== null) {
+        if (hydrated === entry) { hydrated = cloneMessage(entry); }
+        hydrated.inlineCustomEmojiPaths = inlineUpdate.paths;
+        hydrated.inlineCustomEmojiRepaint = inlineUpdate.repaint;
       }
     }
     if (hydrated.videoFileId > 0 && hydrated.videoPath === '') {

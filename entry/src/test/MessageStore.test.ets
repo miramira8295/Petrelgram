@@ -1650,5 +1650,106 @@ export default function messageStoreTest() {
       await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
       expect(requestCount(b, 'getChatHistory')).assertEqual(before);
     });
+
+    it('置顶消息未读时亮起，全部读完后消失且不影响未读分隔线', 0, async () => {
+      const arr = setup(9); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      let notifyCount: number = 0;
+      store.subscribePinned((): void => { notifyCount++; });
+      store.open();
+
+      let chatExtra = '';
+      let searchExtra = '';
+      for (const s of b.sent) {
+        const o = JSON.parse(s) as TdObject;
+        if (o['@type'] === 'getChat') { chatExtra = extraOf(s); }
+        if (o['@type'] === 'searchChatMessages') { searchExtra = extraOf(s); }
+      }
+      const chat: TdObject = { '@type': 'chat' };
+      chat['id'] = 9;
+      chat['last_read_inbox_message_id'] = 100;
+      chat['unread_count'] = 2;
+      chat['@extra'] = chatExtra;
+      b.onReceive(JSON.stringify(chat));
+
+      const pinsRes: TdObject = { '@type': 'foundChatMessages' };
+      pinsRes['total_count'] = 3;
+      pinsRes['messages'] = [
+        textMessage(250, 9, true, '我发的置顶'),
+        textMessage(200, 9, false, '最新置顶'),
+        textMessage(150, 9, false, '较旧未读置顶')
+      ];
+      pinsRes['@extra'] = searchExtra;
+      b.onReceive(JSON.stringify(pinsRes));
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      feedHistory(b, [
+        textMessage(200, 9, false, '最新置顶'),
+        textMessage(150, 9, false, '较旧未读置顶'),
+        textMessage(100, 9, false, '已读消息')
+      ]);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+
+      expect(store.getHasUnreadPinned()).assertTrue();
+      expect(store.getFirstUnreadId()).assertEqual(150);
+
+      // 只读完较旧那条未读置顶（150），更新的 200 仍未读 → 点保持亮着
+      const beforeFirstRead: number = notifyCount;
+      store.markViewed(150);
+      let viewExtra = '';
+      for (const s of b.sent) {
+        const o = JSON.parse(s) as TdObject;
+        if (o['@type'] === 'viewMessages') { viewExtra = extraOf(s); }
+      }
+      const ok1: TdObject = { '@type': 'ok' }; ok1['@extra'] = viewExtra;
+      b.onReceive(JSON.stringify(ok1));
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(store.getHasUnreadPinned()).assertTrue();
+      expect(notifyCount).assertEqual(beforeFirstRead);
+
+      // 读完最新置顶（200）→ 点消失，同时首次未读锚点保持在 150 不动
+      store.markViewed(200);
+      for (const s of b.sent) {
+        const o = JSON.parse(s) as TdObject;
+        if (o['@type'] === 'viewMessages') { viewExtra = extraOf(s); }
+      }
+      const ok2: TdObject = { '@type': 'ok' }; ok2['@extra'] = viewExtra;
+      b.onReceive(JSON.stringify(ok2));
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(store.getHasUnreadPinned()).assertFalse();
+      expect(notifyCount > beforeFirstRead).assertTrue();
+      expect(store.getFirstUnreadId()).assertEqual(150);
+    });
+
+    it('跨设备 updateChatReadInbox 读完置顶后红点立刻消失', 0, async () => {
+      const arr = setup(10); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open();
+      let chatExtra = '';
+      let searchExtra = '';
+      for (const s of b.sent) {
+        const o = JSON.parse(s) as TdObject;
+        if (o['@type'] === 'getChat') { chatExtra = extraOf(s); }
+        if (o['@type'] === 'searchChatMessages') { searchExtra = extraOf(s); }
+      }
+      const chat: TdObject = { '@type': 'chat' };
+      chat['id'] = 10;
+      chat['last_read_inbox_message_id'] = 100;
+      chat['unread_count'] = 1;
+      chat['@extra'] = chatExtra;
+      b.onReceive(JSON.stringify(chat));
+
+      const pinsRes: TdObject = { '@type': 'foundChatMessages' };
+      pinsRes['total_count'] = 1;
+      pinsRes['messages'] = [textMessage(180, 10, false, '未读置顶')];
+      pinsRes['@extra'] = searchExtra;
+      b.onReceive(JSON.stringify(pinsRes));
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(store.getHasUnreadPinned()).assertTrue();
+
+      const readUpdate: TdObject = { '@type': 'updateChatReadInbox' };
+      readUpdate['chat_id'] = 10;
+      readUpdate['last_read_inbox_message_id'] = 180;
+      readUpdate['unread_count'] = 0;
+      b.onReceive(JSON.stringify(readUpdate));
+      expect(store.getHasUnreadPinned()).assertFalse();
+    });
   });
 }

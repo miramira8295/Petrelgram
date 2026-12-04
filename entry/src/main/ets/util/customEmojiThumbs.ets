@@ -9,9 +9,14 @@ const THUMB_PRIORITY: number = 1;
 // 用贴纸本体。返回 0 表示这枚 emoji 拿不到可显示的位图。
 export function customEmojiThumbFileId(sticker: TdObject): number {
   const thumb = sticker['thumbnail'] as TdObject | undefined;
+  const thumbFmt = thumb !== undefined ? (thumb['format'] as TdObject | undefined) : undefined;
+  const thumbFmtName: string = thumbFmt !== undefined ? ((thumbFmt['@type'] as string | undefined) ?? '') : '';
+  const thumbIsRaster: boolean = thumbFmtName === '' || thumbFmtName === 'thumbnailFormatWebp' ||
+    thumbFmtName === 'thumbnailFormatPng' || thumbFmtName === 'thumbnailFormatJpeg' ||
+    thumbFmtName === 'thumbnailFormatGif';
   const thumbFile = thumb !== undefined ? (thumb['file'] as TdObject | undefined) : undefined;
   const thumbId: number = thumbFile !== undefined ? ((thumbFile['id'] as number | undefined) ?? 0) : 0;
-  if (thumbId !== 0) {
+  if (thumbId !== 0 && thumbIsRaster) {
     return thumbId;
   }
   const format = sticker['format'] as TdObject | undefined;
@@ -59,9 +64,13 @@ export function resolveCustomEmojiThumbs(customEmojiIds: string[],
       if (id === '' || fileId === 0) {
         return;
       }
-      const cached: string = localPathOf(sticker['thumbnail'] !== undefined
-        ? ((sticker['thumbnail'] as TdObject)['file'] as TdObject | undefined)
-        : (sticker['sticker'] as TdObject | undefined));
+      const thumbObj = sticker['thumbnail'] as TdObject | undefined;
+      const thumbFile = thumbObj !== undefined ? (thumbObj['file'] as TdObject | undefined) : undefined;
+      const chosenFile: TdObject | undefined =
+        thumbFile !== undefined && ((thumbFile['id'] as number | undefined) ?? 0) === fileId
+          ? thumbFile
+          : (sticker['sticker'] as TdObject | undefined);
+      const cached: string = localPathOf(chosenFile);
       if (cached !== '') {
         cb(id, cached);
         return;

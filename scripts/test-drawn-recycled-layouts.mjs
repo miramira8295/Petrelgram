@@ -65,7 +65,7 @@ const makeRow = () => Object.assign(Object.create(ctx.DrawnMessageRow.prototype)
  a11y:{active:false}, translation:null, role:'', views:'', textLayouts:null, albumLayouts:null, singleLayouts:null,
  layoutRetention:new ctx.DrawnLayoutRetention(), getUIContext:()=>wrapper,
  active:true, mediaVisibilityEpoch:0, routeTracker:undefined, leaveCapture:{reset(){}}, dragGesture:{reset(){}},
- channels:{detach(){}}, media:{recycle(){}}, foreground:{press(){}}
+ channels:{detach(){}}, media:{recycle(){}}, painter:{reset(){}}, avatarPainter:{reset(){}}, foreground:{press(){},reset(){}}
 });
 let previous=makeRow(), plan=previous.plan, work=layoutCounters().bodyLayouts;
 const original=plan.caption;

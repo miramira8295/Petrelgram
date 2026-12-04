@@ -256,8 +256,11 @@ export class HeaderIdentitySession {
     subscribeSecretChat: (_secretChatId: number, _seq: number): void => {}
   };
 
+  private disposed: boolean = false;
+
   // ChatPage.aboutToAppear 里调一次。
   bind(host: HeaderIdentityHost): void {
+    this.disposed = false;
     this.host = host;
   }
 
@@ -265,6 +268,7 @@ export class HeaderIdentitySession {
 
   // ChatPage.applyRouteParams 里换会话时调用，紧跟着调 resolveIdentity()。
   reset(cached: ChatEntry | undefined): void {
+    this.disposed = false;
     this.resolveSeq++;
     this.state = 'loading';
     this.deletedPeer = cached?.isDeletedUser === true;
@@ -430,7 +434,7 @@ export class HeaderIdentitySession {
   // 闭包，推送到达时原样带回来——这里做的正是原来嵌在 watchSecretChat 回调里的
   // `if (seq !== this.headerResolveSeq) return;` 那一次比对。
   applySecretChat(seq: number, info: SecretChatInfo): void {
-    if (seq !== this.resolveSeq) {
+    if (this.disposed || seq !== this.resolveSeq) {
       return;
     }
     this.peerUserId = info.userId;
@@ -459,6 +463,9 @@ export class HeaderIdentitySession {
 
   // ChatStore 每次广播时调用（原 ChatPage.refreshHeader）。
   refresh(): void {
+    if (this.disposed) {
+      return;
+    }
     const e: ChatEntry | undefined = getChatStore().entryOf(this.host.chatId());
     // A topic/thread view keeps its own name; the rest of the header still
     // shows the underlying chat's avatar and mute state.
@@ -526,7 +533,7 @@ export class HeaderIdentitySession {
   // （MessageStore 解析头像独立于 ChatStore/FileService，backfill 一下列表项，
   // 让会话列表不必再单独走一条下载路径）。
   applyAvatar(p: string): void {
-    if (this.deletedPeer || p === '') {
+    if (this.disposed || this.deletedPeer || p === '') {
       return;
     }
     this.avatarPath = p;
@@ -534,6 +541,9 @@ export class HeaderIdentitySession {
   }
 
   onAutoDeleteUpdate(update: TdObject): void {
+    if (this.disposed) {
+      return;
+    }
     const chatId = (update['chat_id'] as number | undefined) ?? 0;
     if (chatId === 0 || chatId !== this.host.chatId()) {
       return;
@@ -572,6 +582,9 @@ export class HeaderIdentitySession {
   // Header title/subtitle wording lives in chatHeaderPresentation, where the
   // "cached title beats a pending load" and error-fallback rules are tested.
   onUserUpdate(update: TdObject): void {
+    if (this.disposed) {
+      return;
+    }
     const user = update['user'] as TdObject | undefined;
     const id = (user?.['id'] as number | undefined) ?? 0;
     if (id <= 0 || id !== (this.peerUserId || this.host.chatId())) { return; }
@@ -816,7 +829,9 @@ export class HeaderIdentitySession {
   // 的 dispose 顺序约定一致。closeHeaderMenu() 不在这里：头部菜单域本轮不动，
   // 仍由页面自己在 disposeTimersAndSeqGuards 里直接调用。
   dispose(): void {
+    this.disposed = true;
     this.resolveSeq++;
+    this.host.clearSecretChatSubscription();
     if (this.navigationTimer !== -1) {
       clearTimeout(this.navigationTimer);
       this.navigationTimer = -1;

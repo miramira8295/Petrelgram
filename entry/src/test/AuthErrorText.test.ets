@@ -1,5 +1,19 @@
 import { describe, it, expect } from '@ohos/hypium';
-import { isInternalAuthError, needsAuthorizationReset, QR_CONFIRMATION_STATE } from '../main/ets/util/authError';
+import {
+  isAuthKeyDuplicatedError, isInternalAuthError, needsAuthorizationReset, QR_CONFIRMATION_STATE
+} from '../main/ets/util/authError';
+import { TdClient } from '../main/ets/tdkit/TdClient';
+import { TdBridge, TdError } from '../main/ets/tdkit/TdTypes';
+
+class AuthErrorFakeBridge implements TdBridge {
+  onRecv: ((json: string) => void) | null = null;
+  lastExtra: string = '';
+  init(onReceive: (json: string) => void): void { this.onRecv = onReceive; }
+  send(json: string): void {
+    const parsed = JSON.parse(json) as Record<string, Object>;
+    this.lastExtra = (parsed['@extra'] as string | undefined) ?? '';
+  }
+}
 
 export default function authErrorTextTest() {
   describe('authError', () => {
@@ -68,6 +82,41 @@ export default function authErrorTextTest() {
     // 空输入不该触发破坏性操作。
     it('does_not_reset_on_empty_input', 0, () => {
       expect(needsAuthorizationReset('', QR_CONFIRMATION_STATE)).assertFalse();
+    });
+
+    it('detects_auth_key_duplicated_error', 0, () => {
+      expect(isAuthKeyDuplicatedError(406, 'AUTH_KEY_DUPLICATED')).assertTrue();
+      expect(isAuthKeyDuplicatedError(406, '  auth_key_duplicated  ')).assertTrue();
+      expect(isAuthKeyDuplicatedError(0, 'AUTH_KEY_DUPLICATED')).assertTrue();
+      expect(isAuthKeyDuplicatedError(406, 'Error: AUTH_KEY_DUPLICATED')).assertTrue();
+      expect(isAuthKeyDuplicatedError(401, 'AUTH_KEY_UNREGISTERED')).assertFalse();
+      expect(isAuthKeyDuplicatedError(400, 'PHONE_NUMBER_INVALID')).assertFalse();
+      expect(isAuthKeyDuplicatedError(406, '')).assertFalse();
+    });
+
+    it('tdclient_emits_errors_to_onError_observers_and_clears_on_dispose', 0, async () => {
+      const bridge = new AuthErrorFakeBridge();
+      const client = new TdClient(bridge);
+      client.start();
+      const seen: TdError[] = [];
+      const off = client.onError((err: TdError): void => { seen.push(err); });
+      const pending = client.send({ '@type': 'getMe' });
+      bridge.onRecv?.(JSON.stringify({
+        '@type': 'error', '@extra': bridge.lastExtra, code: 406, message: 'AUTH_KEY_DUPLICATED'
+      }));
+      let rejectedCode: number = 0;
+      try {
+        await pending;
+      } catch (e) {
+        rejectedCode = (e as TdError).code;
+      }
+      expect(rejectedCode).assertEqual(406);
+      expect(seen.length).assertEqual(1);
+      expect(seen[0].message).assertEqual('AUTH_KEY_DUPLICATED');
+      off();
+      bridge.onRecv?.(JSON.stringify({ '@type': 'error', code: 406, message: 'AUTH_KEY_DUPLICATED' }));
+      expect(seen.length).assertEqual(1);
+      client.dispose();
     });
   });
 }

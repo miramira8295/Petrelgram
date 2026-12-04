@@ -1,6 +1,6 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  PINNED_FETCH_LIMIT, pinnedCountLabel, pinnedDate, pinnedEntryOf, pinnedSenderId
+  PINNED_FETCH_LIMIT, PinnedEntry, hasUnreadPinnedMessages, pinnedCountLabel, pinnedDate, pinnedEntryOf, pinnedSenderId
 } from '../main/ets/util/pinnedEntry';
 import { TdObject } from '../main/ets/tdkit/TdTypes';
 
@@ -72,6 +72,26 @@ export default function pinnedEntryTest() {
       expect(pinnedCountLabel(PINNED_FETCH_LIMIT - 1)).assertEqual('99');
       expect(pinnedCountLabel(PINNED_FETCH_LIMIT)).assertEqual('100+');
       expect(pinnedCountLabel(PINNED_FETCH_LIMIT + 30)).assertEqual('100+');
+    });
+
+    it('记录 isOutgoing 并准确判断未读置顶消息', 0, () => {
+      const incoming = pinnedEntryOf(msg({ 'id': 200, 'is_outgoing': false }), '公告');
+      const outgoing = pinnedEntryOf(msg({ 'id': 300, 'is_outgoing': true }), '我发的');
+      expect(incoming !== null && incoming!.isOutgoing === false).assertTrue();
+      expect(outgoing !== null && outgoing!.isOutgoing === true).assertTrue();
+
+      const older: PinnedEntry = { id: 100, preview: '旧置顶', senderId: 1, date: 1, isOutgoing: false };
+      const newer: PinnedEntry = { id: 200, preview: '新置顶', senderId: 2, date: 2, isOutgoing: false };
+      const selfPin: PinnedEntry = { id: 300, preview: '自发置顶', senderId: 3, date: 3, isOutgoing: true };
+
+      expect(hasUnreadPinnedMessages([newer], false, 0, 5)).assertFalse();
+      expect(hasUnreadPinnedMessages([], true, 100, 5)).assertFalse();
+      expect(hasUnreadPinnedMessages([newer], true, 0, 0)).assertFalse();
+      expect(hasUnreadPinnedMessages([newer], true, 0, 1)).assertTrue();
+      expect(hasUnreadPinnedMessages([selfPin], true, 100, 2)).assertFalse();
+      expect(hasUnreadPinnedMessages([selfPin, newer, older], true, 100, 2)).assertTrue();
+      expect(hasUnreadPinnedMessages([selfPin, newer, older], true, 150, 1)).assertTrue();
+      expect(hasUnreadPinnedMessages([selfPin, newer, older], true, 200, 0)).assertFalse();
     });
   });
 }
