@@ -639,7 +639,7 @@ class DownloadSaveService {
     this.client = client;
     this.subscriptions.push(client.onUpdate('updateFile', (u: TdObject): void => {
       const file = u['file'] as TdObject | undefined;
-      if (file !== undefined) { this.tasks.get(file['id'] as number)?.forEach((task: PendingDownloadSave): void => { this.applyFile(task, file); }); }
+      if (file !== undefined) { this.tasks.get(file['id'] as number)?.forEach((task: PendingDownloadSave): void => { this.applyFile(task, file, true); }); }
     }));
     this.subscriptions.push(client.onUpdate('updateFileDownload', (u: TdObject): void => { this.managerUpdate(client, u); }));
     this.subscriptions.push(client.onUpdate('updateFileAddedToDownloads', (u: TdObject): void => {
@@ -751,14 +751,16 @@ class DownloadSaveService {
     acknowledge();
   }
 
-  private applyFile(task: PendingDownloadSave, file: TdObject): void {
+  private applyFile(task: PendingDownloadSave, file: TdObject, fromUpdate: boolean = false): void {
     if (task.fileId !== file['id'] || !this.tasks.get(task.fileId)?.has(task) || task.checkingRemoval || task.copying || task.progress === null) { return; }
     const local = file['local'] as TdObject | undefined;
     if (local === undefined) { return; }
     const done = local['is_downloading_completed'] === true;
     const rawActive = local['is_downloading_active'];
-    if (typeof rawActive === 'boolean') {
-      task.active = !done && (rawActive as boolean);
+    if (done) {
+      task.active = false;
+    } else if (typeof rawActive === 'boolean' && (fromUpdate || (rawActive as boolean))) {
+      task.active = rawActive as boolean;
     }
     const path = (local['path'] as string | undefined) ?? '';
     const bytes = (local['downloaded_size'] as number | undefined) ?? 0;

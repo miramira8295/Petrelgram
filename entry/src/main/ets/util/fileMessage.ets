@@ -192,8 +192,8 @@ export function fileStatusText(
     return str('file_download_failed');
   }
   if (downloadActive) {
-    return downloadProgress > 0
-      ? str('file_downloading_pct', sizeLabel, downloadProgress)
+    return fileSize > 0 || downloadProgress > 0
+      ? str('file_downloading_pct', sizeLabel, Math.max(0, downloadProgress))
       : str('file_downloading', sizeLabel);
   }
   // 暂停态：停在某个百分比上。原来这里直接落到「点击下载」，把已经下了一半

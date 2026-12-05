@@ -26,4 +26,5 @@ const local=Object.assign(Object.create(ctx.DrawnVoiceMessage.prototype),{msg:g.
 local.bind();const stale=callbacks.get(23);stale(30);assert.equal(local.progress,30);
 local.msg={...g.head,id:2,videoFileId:24,videoProgress:8};local.bind();stale(99);assert.equal(local.progress,8);
 local.aboutToRecycle();callbacks.get(24)(80);assert.equal(local.progress,8);assert.equal(offs,2);
+local.reuseEpoch=1;local.rowReused();callbacks.get(24)(84);assert.equal(local.progress,84);
 console.log('PASS: voice state phases, full variable-height transcript, retry action, 1000 transfer/read updates without layout, immutable sources, stale progress callbacks.');

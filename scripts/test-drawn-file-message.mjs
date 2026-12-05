@@ -33,7 +33,27 @@ local.bind();const old=callbacks.get(31);old(44);assert.equal(local.progress,44)
 local.msg={...g.head,id:2,videoFileId:32,videoProgress:7};local.bind();old(99);assert.equal(local.progress,7);
 callbacks.get(32)(55);assert.equal(local.progress,55);
 local.aboutToRecycle();callbacks.get(32)(88);assert.equal(local.progress,55);assert.equal(off,2);
-console.log('PASS: file row caption/translation, 1000 transfer updates without layout, narrow widths, compiled progress subscriptions and stale callback guards.');
+local.reuseEpoch=1;local.rowReused();callbacks.get(32)(66);assert.equal(local.progress,66);
+// Compiled FileBubble & fileStatusText: 0% shows immediate numeric feedback for known-size files.
+load(compiled+'pages/chat/FileBubble.ts',['FileBubble']);
+const bubbleTile=Object.assign(Object.create(ctx.FileBubble.prototype),{
+ fileId:32,filePath:'',fileName:'sample.pdf',mimeType:'application/pdf',fileSize:1024,
+ uploading:false,downloadActive:true,downloadProgress:0,downloadFailed:false
+});
+assert.equal(bubbleTile.tileLabel(),'0','0% active download must display 0 inside the file icon');
+bubbleTile.downloadProgress=42;
+assert.equal(bubbleTile.tileLabel(),'42');
+const origStr=ctx.str,origDecimal=ctx.decimal;
+try {
+ ctx.str=(k,...args)=>args.length?`${k}(${args.join(',')})`:k;
+ ctx.decimal=(n,d)=>n.toFixed(d);
+ assert.equal(vm.runInContext('fileStatusText(32,"",1024,true,0,false)',ctx),'file_downloading_pct(size_kb(1.0),0)');
+ assert.equal(vm.runInContext('fileStatusText(32,"",0,true,0,false)',ctx),'file_downloading(file_unknown_size)');
+} finally {
+ ctx.str=origStr;
+ ctx.decimal=origDecimal;
+}
+console.log('PASS: file row caption/translation, 1000 transfer updates without layout, narrow widths, compiled progress subscriptions, reuseEpoch rebind, 0% label/status and stale callback guards.');
 // Route is explicit and fallback must remain a FILE row when switches are off.
 const rowSource=fs.readFileSync(root+'pages/chat/DrawnMessageRow.ets','utf8');
 assert.match(rowSource,/if \(this\.rowGroup\.head\.contentType === 'file' \|\| this\.rowGroup\.head\.contentType === 'audio' \|\| this\.rowGroup\.head\.contentType === 'voice' \|\| this\.rowGroup\.head\.contentType === 'contact' \|\| this\.rowGroup\.head\.contentType === 'location' \|\| this\.rowGroup\.head\.contentType === 'venue' \|\| this\.rowGroup\.head\.contentType === 'checklist' \|\| this\.rowGroup\.head\.contentType === 'poll' \|\| this\.rowGroup\.head\.contentType === 'videoNote' \|\| this\.rowGroup\.head\.contentType === 'dice' \|\| this\.rowGroup\.head\.contentType === 'game' \|\| this\.rowGroup\.head\.contentType === 'paidMedia' \|\| this\.rowGroup\.head\.contentType === 'gift' \|\| this\.rowGroup\.head\.contentType === 'giveaway'\) \{\s*MessageBubble\(/);

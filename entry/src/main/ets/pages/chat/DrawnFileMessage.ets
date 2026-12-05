@@ -14,6 +14,7 @@ export struct DrawnFileMessage {
   @Param widget: DrawnDocumentWidget | undefined = undefined;
   @Param boxWidth: number = 262;
   @Param sendState: string = '';
+  @Param reuseEpoch: number = 0;
   @Event onClaim: () => boolean = (): boolean => false;
   @Local private progress: number = 0;
   private off: (() => void) | null = null;
@@ -32,6 +33,7 @@ export struct DrawnFileMessage {
   }
   @Computed private get sourceIdentity(): string { return `${this.msg.id}:${this.msg.videoFileId}`; }
   @Monitor('sourceIdentity') private sourceChanged(): void { this.bind(); }
+  @Monitor('reuseEpoch') private rowReused(): void { if (!this.active || this.off === null) { this.active = true; this.bind(); } }
   aboutToAppear(): void { this.active = true; this.bind(); }
   aboutToReuse(): void { this.active = true; this.bind(); }
   aboutToRecycle(): void { this.active = false; this.detach(); }
@@ -46,6 +48,8 @@ export struct DrawnFileMessage {
       preparedCard: fileCardFor(this.widget), maxWidth: this.boxWidth, fitAvailableWidth: true,
       onOpen: (): void => { if (this.onClaim()) { this.actions.onFileTap(this.msg.id); } },
       onSave: (): void => { if (this.onClaim()) { this.actions.onFileSave(this.msg.id); } }
+    }).onVisibleAreaChange([0], (visible: boolean): void => {
+      if (visible && (!this.active || this.off === null)) { this.active = true; this.bind(); }
     });
   }
 }

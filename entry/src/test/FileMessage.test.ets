@@ -28,8 +28,10 @@ export default function fileMessageTest() {
       expect(fileStatusText(0, '', 0, false, 0, false)).assertEqual('file_unavailable');
       expect(fileStatusText(7, '', 0, false, 0, false))
         .assertEqual('file_tap_download(file_unknown_size)');
+      expect(fileStatusText(7, '', 0, true, 0, false))
+        .assertEqual('file_downloading(file_unknown_size)');
       expect(fileStatusText(7, '', 1024, true, 0, false))
-        .assertEqual('file_downloading(size_kb(1.0))');
+        .assertEqual('file_downloading_pct(size_kb(1.0),0)');
       expect(fileStatusText(7, '', 1024, true, 53, false))
         .assertEqual('file_downloading_pct(size_kb(1.0),53)');
       expect(fileStatusText(7, '', 1024, false, 0, true))

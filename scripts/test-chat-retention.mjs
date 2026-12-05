@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const ts = (await import(process.env.TYPESCRIPT_MODULE || 'typescript')).default;
 const source = name => readFileSync(new URL('../entry/src/main/ets/' + name + '.ets', import.meta.url), 'utf8');
-const transpile = code => ts.transpileModule(code.replace(/^import [\s\S]*?;\n/gm, '').replace(/\bexport /g, ''), {
+const transpile = code => ts.transpileModule(code.replace(/^import [\s\S]*?;\r?\n/gm, '').replace(/\bexport /g, ''), {
   compilerOptions: { target: ts.ScriptTarget.ES2020 }
 }).outputText;
 
@@ -431,6 +431,65 @@ test('DrawnBubblePainter, DrawnBubbleAvatar, and DrawnBubbleForeground reset dro
   const bgBefore = bg.invalidations;
   bg.bind(plan, false);
   assert.equal(bg.invalidations, bgBefore + 1, 're-binding same plan after reset must re-invalidate');
+
+  // Reusing a DrawnMessageRow with the exact same cached DrawnBubblePlan reference
+  // (where ArkUI V2 skips build() attribute lambdas) must still re-bind all three painters.
+  const rowAst = ts.createSourceFile('DrawnMessageRow.ts',
+    source('pages/chat/DrawnMessageRow').replace(/\bexport struct DrawnMessageRow\b/, 'export class DrawnMessageRow'),
+    ts.ScriptTarget.Latest, true);
+  const rowBody = rowAst.statements.find(ts.isClassDeclaration);
+  const rowMethods = ['syncPainters', 'syncMedia', 'aboutToRecycle', 'aboutToReuse'].map(name => {
+    const method = rowBody.members.find(m => m.name?.getText(rowAst) === name);
+    assert.ok(method, name);
+    return method.getText(rowAst);
+  }).join('\n');
+  const Row = vm.runInContext(transpile('class Row {\n' + rowMethods + '\n}\n;Row'), vm.createContext({
+    DrawnStage: { RowReuse: 1 },
+    drawnStageMetrics: { begin: () => 0, end: noop }
+  }));
+  const row = Object.assign(new Row(), {
+    kind: 'text',
+    active: true,
+    presentationActive: true,
+    publication: undefined,
+    plan,
+    sendState: 'sent',
+    footerPaintKey: 'k1',
+    rowGroup: { head: { rowId: 7, contentType: 'text' } },
+    rowData: { chatId: 1 },
+    media: { prepare: noop, recycle: noop },
+    albumCanvas: { state: { ready: false }, bind: noop, reset: noop },
+    albumCanvasEnabled: false,
+    channels: { detach: noop },
+    layoutRetention: { release: noop },
+    leaveCapture: { reset: noop },
+    interaction: { reset: noop },
+    dragGesture: { reset: noop },
+    painter: bg,
+    avatarPainter: av,
+    foreground: fg,
+    transparentSticker: () => false,
+    glassLive: () => true,
+    presentationReady: () => true,
+    rowContext: () => ({}),
+    attach: noop,
+    syncDeleteCapture: noop
+  });
+  row.aboutToRecycle();
+  assert.equal(bg.plan, null);
+  assert.equal(av.plan, null);
+  assert.equal(fg.plan, null);
+  const bgInv = bg.invalidations || 0;
+  const avInv = av.invalidations || 0;
+  const fgInv = fg.invalidations || 0;
+  row.aboutToReuse();
+  assert.equal(bg.plan, plan, 'aboutToReuse must re-bind background painter');
+  assert.equal(av.plan, plan, 'aboutToReuse must re-bind avatar painter');
+  assert.equal(av.media, row.media, 'aboutToReuse must re-bind avatar media controller');
+  assert.equal(fg.plan, plan, 'aboutToReuse must re-bind foreground painter');
+  assert.equal(bg.invalidations, bgInv + 1);
+  assert.equal(av.invalidations, avInv + 1);
+  assert.equal(fg.invalidations, fgInv + 1);
 });
 
 test('keyGuard releases tables on listener unmount and bounds orphaned tables', () => {
@@ -612,4 +671,50 @@ test('ChatTimelineSession.dispose clears rows/caches and post-dispose callbacks 
     assert.match(code, recycleRe, `${file} must release resources in aboutToRecycle()`);
     assert.match(code, reuseRe, `${file} must reattach in aboutToReuse()`);
   }
+});
+
+test('SenderAnimatedLayer shares one animation slot across same-sender bubbles and releases when last leaves', () => {
+  const ctx = vm.createContext({
+    senderChannelKey: (id, user) => `${id}:${user}`,
+    senderAnimationFor: () => '/avatar.mp4',
+    subscribeSenderAnimation: () => noop,
+    requestSenderAnimation: noop,
+    subscribeChatAnimationGate: cb => { cb(false); return noop; },
+    subscribeSenderAnimationPark: cb => { cb(false); return noop; },
+    markSenderAnimationBroken: noop,
+    chatEnv: { animatedAvatar: true, powerSaving: false, screenHeightVp: 1000, keyboardHeightVp: 0 },
+    logW: noop,
+    setTimeout,
+    clearTimeout
+  });
+  const src = source('util/animationSlotPool') + '\n' +
+    source('pages/chat/SenderAnimatedLayer')
+      .replace(/\bexport struct SenderAnimatedLayer\b/, 'class SenderAnimatedLayer')
+      .replace(/@(?:ComponentV2|Param|Local|Computed|Monitor\([^)]*\))\s*/g, '')
+      .replace(/\bbuild\s*\(\)\s*\{[\s\S]*\}\s*\}\s*$/, '}');
+  const Layer = vm.runInContext(transpile(src + '\n;SenderAnimatedLayer'), ctx);
+  const make = (senderId) => {
+    const inst = new Layer();
+    inst.senderId = senderId;
+    inst.senderIsUser = true;
+    inst.visible = true;
+    inst.getUIContext = () => ({ px2vp: n => n, getComponentUtils: () => ({ getRectangleById: () => ({ size: { height: 38 }, windowOffset: { y: 300 } }) }) });
+    return inst;
+  };
+  const a1 = make(1), a2 = make(1), b1 = make(2), c1 = make(3);
+  a1.aboutToAppear();
+  a2.aboutToAppear();
+  b1.aboutToAppear();
+  c1.aboutToAppear();
+  assert.equal(a1.holding, true, 'first instance of sender 1 animates');
+  assert.equal(a2.holding, true, 'second instance of sender 1 shares the same slot and animates');
+  assert.equal(b1.holding, true, 'second distinct sender still gets the 2nd slot');
+  assert.equal(c1.holding, false, 'third distinct sender waits for a distinct slot');
+  a1.aboutToDisappear();
+  assert.equal(a2.holding, true, 'second instance of sender 1 keeps animating');
+  assert.equal(c1.holding, false, 'slot stays held while sender 1 still has a visible avatar');
+  a2.aboutToDisappear();
+  assert.equal(c1.holding, true, 'third distinct sender acquires slot once last instance of sender 1 leaves');
+  b1.aboutToDisappear();
+  c1.aboutToDisappear();
 });

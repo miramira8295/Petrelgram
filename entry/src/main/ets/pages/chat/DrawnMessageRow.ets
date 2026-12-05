@@ -185,6 +185,7 @@ export struct DrawnMessageRow {
   private expandedBlockChat: number = 0;
   private expandedBlockRow: number = 0;
   @Local private mathRevision: number = 0;
+  @Local private reuseEpoch: number = 0;
   private emptyWidgets: DrawnDocumentWidgetPlacement[] = [];
   private emptyDocumentMedia: DrawnDocumentMediaPlacement[] = [];
   @Local private noteShown: boolean = false;
@@ -511,13 +512,29 @@ export struct DrawnMessageRow {
       this.attachedEnvironment = environment;
     } finally { drawnStageMetrics.end(traced); }
   }
+  private syncPainters(p: DrawnBubblePlan | null): void {
+    if (p === null) {
+      this.painter.reset();
+      this.avatarPainter.reset();
+      this.foreground.reset();
+      return;
+    }
+    this.painter.bind(p, false, !this.transparentSticker() && !this.glassLive());
+    this.foreground.bind(p, this.sendState, this.footerPaintKey);
+    if ((p.avatar?.width ?? 0) > 0) {
+      this.avatarPainter.bind(p, this.media);
+    } else {
+      this.avatarPainter.reset();
+    }
+  }
   private syncMedia(): void {
     if (!this.active || !this.presentationReady()) { return; }
     const p = this.plan;
-    if (p === null) { this.albumCanvas.reset(); this.media.recycle(); }
+    if (p === null) { this.albumCanvas.reset(); this.media.recycle(); this.syncPainters(null); }
     else {
       const ui = this.rowContext();
       this.media.prepare(ui, p, this.rowGroup, this.kind === 'album');
+      this.syncPainters(p);
       this.albumCanvas.bind(ui, p.nativeTiles, this.media.slots, p.density, this.albumCanvasEnabled, this.sendState === 'sending', `${this.rowData.chatId}:${this.rowGroup.head.rowId}`);
     }
   }
@@ -533,6 +550,7 @@ export struct DrawnMessageRow {
     // Do not rely on a retained descendant receiving aboutToReuse. The host
     // explicitly resumes it; pending presentation still blocks old bindings.
     this.active = true;
+    this.reuseEpoch = (this.reuseEpoch ?? 0) + 1;
     this.attach(); this.syncMedia(); this.syncDeleteCapture();
   }
   @Monitor('presentationActive')
@@ -610,7 +628,9 @@ export struct DrawnMessageRow {
       this.touchStartedOnLink = false;
       this.touchReaction = null;
       this.claimed = false; this.edge = false; this.menuOffset = 0;
-      this.active = true; this.attach(); this.syncMedia(); this.syncDeleteCapture();
+      this.active = true;
+      this.reuseEpoch = (this.reuseEpoch ?? 0) + 1;
+      this.attach(); this.syncMedia(); this.syncDeleteCapture();
     } finally { drawnStageMetrics.end(traced); }
   }
   aboutToDisappear(): void { this.aboutToRecycle(); this.media.dispose(); this.rowUi = null; }
@@ -1379,19 +1399,19 @@ export struct DrawnMessageRow {
                 return this.claimDocumentWidget(item.widget);
               } }).position({ x: (this.plan?.captionX ?? 0) + item.x, y: (this.plan?.captionY ?? 0) + item.y });
           } else if (item.widget.kind === 'message-voice') {
-            DrawnVoiceMessage({ msg: this.rowGroup.head, actions: this.actions, boxWidth: item.width, sendState: this.sendState,
+            DrawnVoiceMessage({ msg: this.rowGroup.head, actions: this.actions, boxWidth: item.width, sendState: this.sendState, reuseEpoch: this.reuseEpoch,
               onClaim: (): boolean => {
                 if (this.claimed) { return false; }
                 return this.claimDocumentWidget(item.widget);
               } }).position({ x: (this.plan?.captionX ?? 0) + item.x, y: (this.plan?.captionY ?? 0) + item.y });
           } else if (item.widget.kind === 'message-audio') {
-            DrawnAudioMessage({ widget: item.widget, msg: this.rowGroup.head, data: this.rowData, actions: this.actions, boxWidth: item.width,
+            DrawnAudioMessage({ widget: item.widget, msg: this.rowGroup.head, data: this.rowData, actions: this.actions, boxWidth: item.width, reuseEpoch: this.reuseEpoch,
               onClaim: (): boolean => {
                 if (this.claimed) { return false; }
                 return this.claimDocumentWidget(item.widget);
               } }).position({ x: (this.plan?.captionX ?? 0) + item.x, y: (this.plan?.captionY ?? 0) + item.y });
           } else if (item.widget.kind === 'message-file') {
-            DrawnFileMessage({ msg: this.rowGroup.head, actions: this.actions, widget: item.widget, boxWidth: item.width, sendState: this.sendState,
+            DrawnFileMessage({ msg: this.rowGroup.head, actions: this.actions, widget: item.widget, boxWidth: item.width, sendState: this.sendState, reuseEpoch: this.reuseEpoch,
               onClaim: (): boolean => {
                 if (this.claimed) { return false; }
                 return this.claimDocumentWidget(item.widget);

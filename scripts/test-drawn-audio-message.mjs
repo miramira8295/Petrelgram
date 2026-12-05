@@ -16,6 +16,7 @@ const local=Object.assign(Object.create(ctx.DrawnAudioMessage.prototype),{msg:g.
 local.bind();const stale=callbacks.get(18);stale(20);assert.equal(local.progress,20);
 local.msg={...g.head,id:2,videoFileId:19,videoProgress:3};local.bind();stale(90);assert.equal(local.progress,3);
 local.aboutToRecycle();callbacks.get(19)(77);assert.equal(local.progress,3);assert.equal(unsubs,2);
+local.reuseEpoch=1;local.rowReused();callbacks.get(19)(81);assert.equal(local.progress,81);
 // Exercise compiled seek handling with empty UP touches and cancelled gestures.
 load(compiled+'pages/chat/MusicBubble.ts',['MusicBubble']);
 ctx.TouchType={Down:0,Move:1,Up:2,Cancel:3};

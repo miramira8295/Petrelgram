@@ -43,6 +43,7 @@ const program = transpile([
   moduleCode('util/deferredRemoval', ['DeferredRemoval']),
   moduleCode('util/recentValues', ['RecentValues']),
   moduleCode('util/mediaProgressChannel', ['progressForOr', 'publishProgress', 'progressFor']),
+  moduleCode('util/uploadProgress', ['uploadPercentOf']),
   moduleCode('util/downloadPriority', ['mediaDownloadPriority', 'MEDIA_USER_PRIORITY']),
   moduleCode('store/DownloadApi', ['setDownloadPaused', 'setAllDownloadsPaused', 'removeDownload', 'downloadFileName', 'parseDownloadEntry']),
   moduleCode('util/fileMessage', ['displayFileName']),
@@ -59,7 +60,7 @@ const program = transpile([
   methods('pages/chat/ChatPage', 'ChatPage', ['handleWillHide', 'onAppForegroundChanged']),
   moduleCode('store/DownloadCenterStore', ['DownloadCenterStore']),
   stateSubscription(),
-  methods('store/MessageStore', 'MessageStore', ['requestManualDownload', 'requestVideoDownload', 'requestVideoForPlayback', 'startVideoDownload', 'pauseFileDownload'])
+  methods('store/MessageStore', 'MessageStore', ['requestManualDownload', 'requestVideoDownload', 'requestVideoForPlayback', 'startVideoDownload', 'pauseFileDownload', 'onFile', 'applyFile', 'downloadPercent', 'isSendingFile'])
 ].join('\n'));
 const noop = () => { };
 const nextTurn = () => new Promise(resolve => setImmediate(resolve));
@@ -161,7 +162,8 @@ function createFixture({ beforePublish = null, interceptRequest = null } = {}) {
     AppStorage: { setOrCreate: (k, v) => storage.set(k, v), get: k => storage.get(k) },
     Date: class extends Date { static now() { return time; } },
     setTimeout(fn, ms) { const id = ++timerId; timers.set(id, { fn, at: time + ms }); return id; }, clearTimeout: id => timers.delete(id),
-    forgetCachedMedia: noop, formatPreview: () => 'Document', str: resource, $r: resource, logE: noop, logI: noop, logW: noop, showToast: noop
+    forgetCachedMedia: noop, formatPreview: () => 'Document', str: resource, $r: resource, logE: noop, logI: noop, logW: noop, showToast: noop,
+    isVideoPath: p => p.endsWith('.mp4'), publishThumbPath: noop
   });
   vm.runInContext(program, context);
   context.manualDownloadNotifier.bind(app);
@@ -792,6 +794,66 @@ for (const withTaskId of [true, false]) {
   const after = f.sent.slice(before).map(r => r['@type']);
   assert.ok(after.includes('getMessage') && after.includes('addFileToDownloads'),
     'retrying a failed manager item refreshes and re-adds');
+}
+
+// First-time manual file download and external Save-to-Downloads keep live bubble progress
+// when TDLib's synchronous addFileToDownloads reply reports is_downloading_active=false.
+{
+  const f = createFixture({
+    interceptRequest: req => {
+      if (req['@type'] === 'addFileToDownloads') {
+        return {
+          '@type': 'file', id: req.file_id, size: 1024, expected_size: 1024,
+          local: { downloaded_size: 0, downloaded_prefix_size: 0, is_downloading_active: false, is_downloading_completed: false, path: '' }
+        };
+      }
+    }
+  });
+  Object.assign(f.store, {
+    deferredOutgoing: [], localVideoPosters: new Map(), applyDiceLayerPath: noop,
+    inlineCustomEmojiFileToId: new Map(), avatarFileToContact: new Map(),
+    stickerFileToMsg: new Map(), linkFileToMsg: new Map(), fullPhotoFileToMsg: new Map(), fileToMsg: new Map(),
+    applyFile: f.context.MessageStore.prototype.applyFile,
+    patchVideoEntries(id, fn) {
+      for (const m of f.messages) {
+        if (m.videoFileId === id) {
+          fn(m);
+          f.context.publishProgress(m.videoFileId, m.videoProgress);
+        }
+      }
+    }
+  });
+  const offUpdates = f.transport.onUpdate('updateFile', u => f.store.onFile(u));
+
+  f.media.onFileTap(501);
+  await f.tick();
+  assert.equal(f.sent.some(r => r['@type'] === 'toggleDownloadIsPaused' && r.file_id === 81), false,
+    'first-time download must not send toggleDownloadIsPaused before addFileToDownloads');
+  assert.equal(f.messages[0].mediaDownloadActive, true,
+    'queued addFileToDownloads reply (is_downloading_active=false) must not clear mediaDownloadActive');
+  assert.equal(f.context.manualDownloadNotifications.isActive(f.transport, 81), true,
+    'queued addFileToDownloads reply must keep manual notification task active');
+
+  f.emit('updateFile', { file: file(81, 256, false) });
+  await f.tick();
+  assert.equal(f.messages[0].mediaDownloadActive, true);
+  assert.equal(f.context.progressFor(81), 25, 'first-time download publishes 25% progress without re-entering chat');
+
+  f.emit('updateFile', { file: file(81, 1024, true) });
+  await f.tick();
+  assert.equal(f.messages[0].mediaDownloadActive, false);
+  assert.equal(f.messages[0].videoPath, '/test/81');
+  assert.equal(f.context.progressFor(81), 100);
+
+  // External Save-to-Downloads (handlesTransfer=true) also attaches live bubble progress.
+  f.exportRows.set(82, { id: 82, paused: false });
+  f.emit('updateFile', { file: file(82, 512, false) });
+  await f.tick();
+  assert.equal(f.messages[1].mediaDownloadActive, true, 'external save activates file bubble progress');
+  assert.equal(f.context.progressFor(82), 50);
+
+  offUpdates();
+  f.offChat();
 }
 
 console.log('PASS: manual notification lifecycle, update-only after dismissal, title/button actions, pause/resume, interruption recovery, shared transfer lease recovery, independent files, stale actions, completion/removal and silent playback.');

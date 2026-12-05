@@ -14,6 +14,7 @@ export struct DrawnAudioMessage {
   @Param boxWidth: number = 262;
   @Param widget: DrawnDocumentWidget | undefined = undefined;
   @Require @Param data: MessageBubbleRenderData;
+  @Param reuseEpoch: number = 0;
   @Event onClaim: () => boolean = (): boolean => false;
   @Local private progress: number = 0;
   private off: (() => void) | null = null;
@@ -32,6 +33,7 @@ export struct DrawnAudioMessage {
   }
   @Computed private get sourceIdentity(): string { return `${this.msg.id}:${this.msg.videoFileId}`; }
   @Monitor('sourceIdentity') private sourceChanged(): void { this.bind(); }
+  @Monitor('reuseEpoch') private rowReused(): void { if (!this.active || this.off === null) { this.active = true; this.bind(); } }
   aboutToAppear(): void { this.active = true; this.bind(); }
   aboutToReuse(): void { this.active = true; this.bind(); }
   aboutToRecycle(): void { this.active = false; this.detach(); }
@@ -53,6 +55,8 @@ export struct DrawnAudioMessage {
       onSeek: (fraction: number): void => { this.actions.onAudioSeek(this.msg.id, fraction); },
       onSave: (): void => { if (this.onClaim()) { this.actions.onAudioSave(this.msg.id); } },
       onFavorite: (): void => { if (this.onClaim()) { this.actions.onAudioFavorite(this.msg.id); } }
+    }).onVisibleAreaChange([0], (visible: boolean): void => {
+      if (visible && (!this.active || this.off === null)) { this.active = true; this.bind(); }
     });
   }
 }

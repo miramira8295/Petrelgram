@@ -14,6 +14,7 @@ export struct AvatarFrameView {
   @Param videoPath: string = '';
   @Param avatarSize: number = 38;
   @Param paused: boolean = false;
+  @Param allowVideoFallback: boolean = true;
   @Param onWorking: () => void = (): void => {};
   @Param onFailed: () => void = (): void => {};
   @Local private fallback: boolean = false;
@@ -125,20 +126,14 @@ export struct AvatarFrameView {
     this.startedAt = 0;
     const fps = alphaClipFps(asset.frames.length, this.durationMs);
     this.unsubClock = stickerFrameClock.subscribe(this.getUIContext(), fps,
-      (timestampMs: number, targetMs: number): void => {
+      (_timestampMs: number, targetMs: number): void => {
         if (!this.active || this.asset === null || this.paused || !this.env.appIsForeground) {
           this.stopClock();
           return;
         }
-        if (this.startedAt === 0) {
-          this.startedAt = timestampMs;
-        }
         const total = Math.max(1, this.durationMs);
-        let elapsed = targetMs - this.startedAt;
-        if (elapsed >= total) {
-          elapsed = elapsed % total;
-          this.startedAt = targetMs - elapsed;
-        }
+        // 按全局时钟取模对齐相位，同一发送者的多个动态头像同步播放。
+        const elapsed = ((targetMs % total) + total) % total;
         this.drawFrame(alphaPlayableIndex(this.timesMs, elapsed, this.asset.frames.length));
       });
   }
@@ -158,7 +153,9 @@ export struct AvatarFrameView {
           if (asset === null || asset.frames.length === 0) {
             held.release();
             this.lease = null;
-            this.fallback = true;
+            if (this.allowVideoFallback) {
+              this.fallback = true;
+            }
             return;
           }
           const times: number[] = [];

@@ -94,7 +94,8 @@ export struct FileBubble {
           .drawModifier(this.previewPainter.bind(this.getUIContext(), this.paintEnvironment, 28,
             '#66000000', '#FFFFFF', this.uploading || this.downloadActive ? 'percent' :
               this.downloadFailed ? 'retry' : this.filePath !== '' ? 'play' : 'download',
-            this.tileProgress(), false));
+            this.tileProgress(), false,
+            (this.uploading || this.downloadActive) ? this.tileLabel() : ''));
       }
     }.width(this.tileSize).height(this.tileSize);
   }
@@ -129,7 +130,7 @@ export struct FileBubble {
   private typeTile(): void {
     Stack() {
       if ((this.uploading || this.downloadActive) && this.downloadProgress <= 0) {
-        DrawnLoadingSpinner({ ringSize: 21, ringColor: Color.White });
+        DrawnLoadingSpinner({ ringSize: Math.max(21, this.tileSize - 8), ringColor: Color.White, ringStroke: 2 });
       }
     }
     .width(this.tileSize).height(this.tileSize)
@@ -153,7 +154,7 @@ export struct FileBubble {
   }
 
   private tileLabel(): string {
-    if (this.uploading || this.downloadActive) { return this.downloadProgress > 0 ? `${this.downloadProgress}` : ''; }
+    if (this.uploading || this.downloadActive) { return `${Math.max(0, this.downloadProgress)}`; }
     if (!this.downloadFailed && this.filePath === '' && this.downloadProgress > 0) { return ''; }
     return this.downloadFailed ? '!' : this.visual().label;
   }

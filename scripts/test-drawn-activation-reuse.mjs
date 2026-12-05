@@ -49,7 +49,7 @@ const selected = methods.map(name => {
   assert.ok(member, `compiled row contains ${name}`);
   return member.getText(source).replace(/@Computed\s*/g,'').replace(/@Monitor\([^)]*\)\s*/g,'');
 });
-evaluate(`class RowProbe { ${selected.join('\n')} }; globalThis.RowProbe = RowProbe;`, filename);
+evaluate(`class RowProbe { syncPainters() {} ${selected.join('\n')} }; globalThis.RowProbe = RowProbe;`, filename);
 
 // Retain observers while an If keeps its branch; remove its descendants when
 // the branch changes. A stale ready=false gate therefore really destroys and
@@ -250,7 +250,7 @@ const retained=new ctx.RowProbe(), retainedMedia=new ctx.DrawnMediaController(()
 const publication=new ctx.DrawnAlbumPublication();
 Object.assign(retained,{active:true,presentationActive:true,kind:'album',group,publication,media:retainedMedia,
  albumCanvas:{bind(){},reset(){}},albumCanvasEnabled:true,getUIContext:()=>ui,
- attach(){},syncDeleteCapture(){},channels:{detach(){}}});
+ attach(){},syncDeleteCapture(){},syncPainters(){},channels:{detach(){}}});
 for(let i=0;i<1000;i++) {
  const tile=sourceTiles[i%2];
  retained.active=false;retainedMedia.recycle();publication.deactivate();

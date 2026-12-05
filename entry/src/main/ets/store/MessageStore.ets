@@ -4,6 +4,7 @@ import { parseComposeMarkdown, composeFormattedText, markdownForEditing } from '
 import { ChecklistOperations } from '../util/checklistOperations';
 import { inputChecklist } from '../util/checklistRequest';
 import { getTdClient, getUiAbilityContext } from '../tdkit/Globals';
+import { downloadSaveService } from '../services/DownloadSaveNotification';
 import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { pollVoteIds, pollVoteOptions } from '../util/pollVoteOptions';
 import { DrawnStage, drawnStageMetrics } from '../util/drawnStageMetrics';
@@ -271,6 +272,7 @@ export class MessageStore {
   private linkThumbLastKick: Map<number, number> = new Map();
   private fullPhotoFileToMsg: Map<number, number> = new Map();
   private videoFileToMsg: Map<number, number> = new Map();
+  private videoStartInFlight: Map<number, number> = new Map();
   private voiceListenPending: Set<number> = new Set();
   private stickerFileToMsg: Map<number, number> = new Map();
   // fileId -> 上次发出 downloadFile 的时间。见 requestStickerSource 里的说明：
@@ -802,6 +804,7 @@ export class MessageStore {
     this.linkThumbLastKick.clear();
     this.fullPhotoFileToMsg.clear();
     this.videoFileToMsg.clear();
+    this.videoStartInFlight?.clear();
     this.voiceListenPending.clear();
     this.stickerFileToMsg.clear();
     this.stickerLastKick.clear();
@@ -898,11 +901,15 @@ export class MessageStore {
       this.sentFilePriority.delete(fileId);
       this.managedFiles.delete(fileId);
       this.userRequestedFiles.delete(fileId);
+      this.videoStartInFlight?.delete(fileId);
       if (!keptVideoFileIds.has(fileId)) {
         this.localVideoPosters.delete(fileId);
       }
     });
     const cap: number = 1024;
+    if (this.videoStartInFlight !== undefined) {
+      this.trimMapToCap(this.videoStartInFlight, cap);
+    }
     this.trimMapToCap(this.localVideoPosters, cap);
     this.trimMapToCap(this.senderAvatarPaths, cap);
     this.trimSetToCap(this.senderRequested, cap);
@@ -5742,6 +5749,7 @@ export class MessageStore {
     }
     this.userRequestedFiles.delete(fileId);
     this.videoFileToMsg.delete(fileId);
+    this.videoStartInFlight?.delete(fileId);
     // **进了 TDLib 下载管理器的文件，光 cancelDownloadFile 停不住。**
     //
     // 2026-11-03 真机（issue #245）：在气泡上暂停一个 309MB 的文件，
@@ -5793,6 +5801,7 @@ export class MessageStore {
       return;
     }
     this.videoFileToMsg.delete(fileId);
+    this.videoStartInFlight?.delete(fileId);
     const req: TdRequest = { '@type': 'cancelDownloadFile' };
     req['file_id'] = fileId;
     req['only_if_pending'] = false;
@@ -5850,6 +5859,20 @@ export class MessageStore {
         return;
       }
       if (!forceRetry && manualDownloadNotifications.isActive(this.client, e.videoFileId)) {
+        this.videoFileToMsg.set(e.videoFileId, messageId);
+        if (exempt) {
+          this.userRequestedFiles.add(e.videoFileId);
+        }
+        if (manage) {
+          this.managedFiles.add(e.videoFileId);
+        }
+        if (!e.mediaDownloadActive || e.videoFailed) {
+          this.patchVideoEntries(e.videoFileId, (c: MessageEntry): void => {
+            c.videoFailed = false;
+            c.mediaDownloadActive = true;
+            c.videoProgress = progressForOr(e.videoFileId, c.videoProgress);
+          });
+        }
         return;
       }
     }
@@ -5869,22 +5892,24 @@ export class MessageStore {
       }
       return;
     }
-    this.videoFileToMsg.set(e.videoFileId, messageId);
+    const targetFileId: number = e.videoFileId;
+    const wasManaged: boolean = this.managedFiles.has(targetFileId);
+    this.videoFileToMsg.set(targetFileId, messageId);
     if (exempt) {
-      this.userRequestedFiles.add(e.videoFileId);
+      this.userRequestedFiles.add(targetFileId);
     }
     if (manage) {
-      this.managedFiles.add(e.videoFileId);
+      this.managedFiles.add(targetFileId);
     }
     // 之前可能在气泡里暂停过（见 pauseFileDownload 里的 toggleDownloadIsPaused）：
     // 现在要重新下载，必须先把暂停位清掉，否则 downloadFile 不会被真正执行。
-    if (this.managedFiles.has(e.videoFileId)) {
+    if (wasManaged) {
       const unpause: TdRequest = { '@type': 'toggleDownloadIsPaused' };
-      unpause['file_id'] = e.videoFileId;
+      unpause['file_id'] = targetFileId;
       unpause['is_paused'] = false;
       this.client.send(unpause).catch((): void => { /* 清除失败不阻断下载 */ });
     }
-    this.patchVideoEntries(e.videoFileId, (c: MessageEntry): void => {
+    this.patchVideoEntries(targetFileId, (c: MessageEntry): void => {
       c.videoFailed = false;
       c.mediaDownloadActive = true;
       if (forceRetry) {
@@ -5892,34 +5917,46 @@ export class MessageStore {
       }
     });
     const req: TdRequest = { '@type': manage ? 'addFileToDownloads' : 'downloadFile' };
-    req['file_id'] = e.videoFileId;
+    req['file_id'] = targetFileId;
     req['priority'] = mediaDownloadPriority(manage, exempt);
     if (manage) {
       req['chat_id'] = this.chatId;
       req['message_id'] = messageId;
     }
+    const inFlightMap = this.videoStartInFlight ?? (this.videoStartInFlight = new Map());
+    inFlightMap.set(targetFileId, (inFlightMap.get(targetFileId) ?? 0) + 1);
+    const finishStart = (): void => {
+      const remaining: number = (inFlightMap.get(targetFileId) ?? 1) - 1;
+      if (remaining <= 0) {
+        inFlightMap.delete(targetFileId);
+      } else {
+        inFlightMap.set(targetFileId, remaining);
+      }
+    };
     const context = notify ? getUiAbilityContext() : null;
     const attempt = context !== null && this.client === getTdClient()
-      ? manualDownloadNotifications.start(context, this.client, e.videoFileId, e.videoFileName ||
+      ? manualDownloadNotifications.start(context, this.client, targetFileId, e.videoFileName ||
         str(e.contentType === 'file' ? 'storage_file' : 'storage_video'), e.videoFileSize) : 0;
     this.client.send(req).then((f: TdObject): void => {
-      if (attempt) { manualDownloadNotifications.accepted(this.client, e.videoFileId, attempt, f); }
+      finishStart();
+      if (attempt) { manualDownloadNotifications.accepted(this.client, targetFileId, attempt, f); }
       this.applyFile(f);
     }).catch((err: TdError) => {
-      if (attempt) { manualDownloadNotifications.failed(this.client, e.videoFileId, attempt); }
-      this.videoFileToMsg.delete(e.videoFileId);
-      if (err.code === 400 && !this.refreshedFiles.has(e.videoFileId) && messageId > 0) {
+      finishStart();
+      if (attempt) { manualDownloadNotifications.failed(this.client, targetFileId, attempt); }
+      this.videoFileToMsg.delete(targetFileId);
+      if (err.code === 400 && !this.refreshedFiles.has(targetFileId) && messageId > 0) {
         this.videoPendingRefresh.set(messageId, { manage: manage, exempt: exempt, notify: notify });
-        this.refreshMessageForFile(e.videoFileId, messageId);
-        logW(`MessageStore video ${e.videoFileId} failed (400), refreshing message ${messageId}: ${err.message}`);
+        this.refreshMessageForFile(targetFileId, messageId);
+        logW(`MessageStore video ${targetFileId} failed (400), refreshing message ${messageId}: ${err.message}`);
         return;
       }
-      this.patchVideoEntries(e.videoFileId, (c: MessageEntry): void => {
+      this.patchVideoEntries(targetFileId, (c: MessageEntry): void => {
         c.videoFailed = true;
         c.videoProgress = 0;
         c.mediaDownloadActive = false;
       });
-      logE(`MessageStore video ${e.videoFileId}: ${err.message}`);
+      logE(`MessageStore video ${targetFileId}: ${err.message}`);
     });
   }
 
@@ -5948,7 +5985,7 @@ export class MessageStore {
   private onFile(u: TdObject): void {
     const f = u['file'] as TdObject | undefined;
     if (f !== undefined) {
-      this.applyFile(f);
+      this.applyFile(f, true);
     }
   }
 
@@ -5974,7 +6011,7 @@ export class MessageStore {
     return false;
   }
 
-  private applyFile(file: TdObject): void {
+  private applyFile(file: TdObject, fromUpdate: boolean = false): void {
     const id = file['id'] as number | undefined;
     if (id === undefined) {
       return;
@@ -6038,8 +6075,8 @@ export class MessageStore {
     if (this.stickerFileToMsg.has(id) ||
       this.messages.some((m: MessageEntry): boolean => m.stickerFileId === id)) {
       const percent = done && path !== '' ? 100 : this.downloadPercent(file, local);
-      const active = !done &&
-        ((local['is_downloading_active'] as boolean | undefined) ?? false);
+      const active = !(done && path !== '') &&
+        (!fromUpdate ? this.stickerFileToMsg.has(id) : (((local['is_downloading_active'] as boolean | undefined) ?? false)));
       this.patchStickerEntries(id, (c: MessageEntry): void => {
         if (done && path !== '') {
           c.stickerPath = path;
@@ -6060,8 +6097,8 @@ export class MessageStore {
     if (this.linkFileToMsg.has(id) ||
       this.messages.some((m: MessageEntry): boolean => m.linkPhotoFileId === id)) {
       const percent: number = done && path !== '' ? 100 : this.downloadPercent(file, local);
-      const active: boolean = !done &&
-        ((local['is_downloading_active'] as boolean | undefined) ?? false);
+      const active: boolean = !(done && path !== '') &&
+        (!fromUpdate ? this.linkFileToMsg.has(id) : (((local['is_downloading_active'] as boolean | undefined) ?? false)));
       this.patchLinkPreviewEntries(id, (entry: MessageEntry): void => {
         if (done && path !== '') {
           entry.linkPhotoPath = path;
@@ -6122,12 +6159,23 @@ export class MessageStore {
     // 全窗口——而它只在 videoTracked 为假、且这次是"下载完成"时才会被用到。
     // 改成惰性：表命中就根本不扫。
     const videoTracked = this.videoFileToMsg.has(id);
-    if (videoTracked || (done && path !== '' &&
+    const rawActive = local['is_downloading_active'];
+    const starting = (this.videoStartInFlight?.get(id) ?? 0) > 0;
+    const active: boolean = done && path !== '' ? false
+      : (!fromUpdate || starting ? true
+        : (typeof rawActive === 'boolean' ? (rawActive as boolean) : true));
+    const externalActive = !videoTracked && !(done && path !== '') && active &&
+      (manualDownloadNotifications.isActive(this.client, id) ||
+        downloadSaveService.handlesTransfer(this.client, id) || isBackgroundCaching(id));
+    if (videoTracked || ((externalActive || (done && path !== '')) &&
       this.messages.some((m: MessageEntry): boolean => m.videoFileId === id))) {
+      if (externalActive) {
+        const matched = this.messages.find((m: MessageEntry): boolean => m.videoFileId === id && m.videoPath === '');
+        if (matched !== undefined) {
+          this.videoFileToMsg.set(id, matched.id);
+        }
+      }
       const percent = done && path !== '' ? 100 : this.downloadPercent(file, local);
-      const rawActive = local['is_downloading_active'];
-      const active: boolean = done && path !== '' ? false
-        : (typeof rawActive === 'boolean' ? (rawActive as boolean) : true);
       this.patchVideoEntries(id, (c: MessageEntry): void => {
         if (done && path !== '') {
           c.videoPath = path;
@@ -6138,7 +6186,7 @@ export class MessageStore {
         }
         c.videoProgress = percent;
       });
-      if ((done && path !== '') || !active) {
+      if ((done && path !== '') || (!active && !this.managedFiles.has(id) && !this.userRequestedFiles.has(id))) {
         this.videoFileToMsg.delete(id);
       }
       return;
@@ -7874,11 +7922,18 @@ export class MessageStore {
     if (hydrated.videoFileId > 0 && hydrated.videoPath === '') {
       const paused = manualDownloadNotifications.paused(this.client, hydrated.videoFileId);
       if (paused !== undefined) {
-        if (!paused) { this.videoFileToMsg.set(hydrated.videoFileId, hydrated.id); }
-        const active = !paused;
+        const active = manualDownloadNotifications.isActive(this.client, hydrated.videoFileId);
+        if (!paused) { this.videoFileToMsg?.set(hydrated.videoFileId, hydrated.id); }
         if (hydrated.mediaDownloadActive !== active) {
           if (hydrated === entry) { hydrated = cloneMessage(entry); }
           hydrated.mediaDownloadActive = active;
+        }
+      } else if (hydrated.mediaDownloadActive ||
+        (this.client !== undefined && downloadSaveService.handlesTransfer(this.client, hydrated.videoFileId))) {
+        this.videoFileToMsg?.set(hydrated.videoFileId, hydrated.id);
+        if (!hydrated.mediaDownloadActive) {
+          if (hydrated === entry) { hydrated = cloneMessage(entry); }
+          hydrated.mediaDownloadActive = true;
         }
       }
     }

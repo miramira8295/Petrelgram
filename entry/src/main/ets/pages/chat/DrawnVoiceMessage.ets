@@ -11,6 +11,7 @@ export struct DrawnVoiceMessage {
   @Require @Param actions: MessageBubbleActions;
   @Param boxWidth: number = 262;
   @Param sendState: string = '';
+  @Param reuseEpoch: number = 0;
   @Event onClaim: () => boolean = (): boolean => false;
   @Local private progress: number = 0;
   private off: (() => void) | null = null;
@@ -29,6 +30,7 @@ export struct DrawnVoiceMessage {
   }
   @Computed private get sourceIdentity(): string { return `${this.msg.id}:${this.msg.videoFileId}`; }
   @Monitor('sourceIdentity') private sourceChanged(): void { this.bind(); }
+  @Monitor('reuseEpoch') private rowReused(): void { if (!this.active || this.off === null) { this.active = true; this.bind(); } }
   aboutToAppear(): void { this.active = true; this.bind(); }
   aboutToReuse(): void { this.active = true; this.bind(); }
   aboutToRecycle(): void { this.active = false; this.detach(); }
@@ -42,6 +44,8 @@ export struct DrawnVoiceMessage {
       onBeforeControl: (): boolean => this.sendState !== 'sending' && this.onClaim(),
       onNeedDownload: (): void => { this.actions.onVoiceTap(this.msg.id); },
       onPlaybackStarted: (): void => { this.actions.onVoicePlaybackStarted(this.msg.id); }
+    }).onVisibleAreaChange([0], (visible: boolean): void => {
+      if (visible && (!this.active || this.off === null)) { this.active = true; this.bind(); }
     });
   }
 }

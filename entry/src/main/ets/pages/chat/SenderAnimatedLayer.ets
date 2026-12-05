@@ -28,10 +28,13 @@ import {
 //
 // 【不闪】播放器真正开始出帧（onWorking）之前透明，底下的静态头像照常显示。
 
-// 同时播放名额：同屏最多 2 个不同发送者的动态头像硬解播放，且同一发送者同屏去重只播 1 个。
+// 同时播放名额：同屏最多 2 个不同发送者的动态头像同时播放。
+// 同一发送者的多条气泡共享同 1 个名额与 AvatarFrameStore 帧池（零重复解码、零额外 AVPlayer），
+// 仅在帧解码失败需要回退到 AvLoopVideo 时限制单实例播放。
 export const SENDER_AVATAR_ANIMATION_SLOTS: number = 2;
 const senderAvatarSlots: AnimationSlotPool = new AnimationSlotPool(SENDER_AVATAR_ANIMATION_SLOTS);
-const activeSenderKeys: Set<string> = new Set<string>();
+const activeSenderCounts: Map<string, number> = new Map<string, number>();
+const primarySenderNodes: Map<string, string> = new Map<string, string>();
 const sameSenderWaiters: Map<string, Set<() => void>> = new Map<string, Set<() => void>>();
 
 function notifySameSenderWaiter(key: string): void {
@@ -42,9 +45,6 @@ function notifySameSenderWaiter(key: string): void {
   const callbacks: Array<() => void> = Array.from(set);
   for (let i: number = 0; i < callbacks.length; i++) {
     callbacks[i]();
-    if (activeSenderKeys.has(key)) {
-      break;
-    }
   }
 }
 // 顶栏（ChatHeader + TopBanners + 68px 模糊采样核）与底栏（ChatComposerInput + 68px 模糊采样核）
@@ -237,36 +237,50 @@ export struct SenderAnimatedLayer {
     if (this.holding || this.cancelWait !== null) {
       return;
     }
-    // 同屏同一发送者只起 1 个动态头像播放器，避免同一人连发多条消息时重复起多个 AVPlayer；
-    // 登记候补回调，当正在播的那枚滚出安全区释放时由本枚立即接力。
-    if (activeSenderKeys.has(this.attachedKey)) {
-      this.registerSameSenderWaiter();
+    // 同屏同一发送者的多条气泡共享同 1 个动画名额与 AvatarFrameStore 共享帧池，
+    // 让同一人的多个头像同步播放而不额外占名额；仅主持有者允许回退到 AvLoopVideo。
+    const activeCount: number = activeSenderCounts.get(this.attachedKey) ?? 0;
+    if (activeCount > 0) {
+      this.unregisterSameSenderWaiter();
+      this.holding = true;
+      this.holdingKey = this.attachedKey;
+      activeSenderCounts.set(this.holdingKey, activeCount + 1);
       return;
     }
     this.unregisterSameSenderWaiter();
     if (senderAvatarSlots.tryAcquire()) {
       this.holding = true;
       this.holdingKey = this.attachedKey;
-      activeSenderKeys.add(this.holdingKey);
+      activeSenderCounts.set(this.holdingKey, 1);
+      primarySenderNodes.set(this.holdingKey, this.nodeId);
+      notifySameSenderWaiter(this.holdingKey);
       return;
     }
     const epoch = this.attachmentEpoch, key = this.attachedKey;
+    this.registerSameSenderWaiter();
     this.cancelWait = senderAvatarSlots.wait((): void => {
       if (!this.acceptsAttachment(epoch, key)) { senderAvatarSlots.release(); return; }
       this.cancelWait = null;
+      this.unregisterSameSenderWaiter();
       if (this.disposed || !this.visible || this.videoPath === '' || !this.allowed() ||
         this.gateSuspended || !this.inSafeViewport()) {
         senderAvatarSlots.release();
         return;
       }
-      if (activeSenderKeys.has(this.attachedKey)) {
+      const sharedCount: number = activeSenderCounts.get(this.attachedKey) ?? 0;
+      if (sharedCount > 0) {
+        // 已有同发送者实例拿到名额，归还多余名额并直接共享其名额。
         senderAvatarSlots.release();
-        this.registerSameSenderWaiter();
+        this.holding = true;
+        this.holdingKey = this.attachedKey;
+        activeSenderCounts.set(this.holdingKey, sharedCount + 1);
         return;
       }
       this.holding = true;
       this.holdingKey = this.attachedKey;
-      activeSenderKeys.add(this.holdingKey);
+      activeSenderCounts.set(this.holdingKey, 1);
+      primarySenderNodes.set(this.holdingKey, this.nodeId);
+      notifySameSenderWaiter(this.holdingKey);
     });
   }
 
@@ -279,6 +293,10 @@ export struct SenderAnimatedLayer {
     const cb = (): void => {
       if (!this.acceptsAttachment(epoch, key)) { return; }
       this.unregisterSameSenderWaiter();
+      if (this.cancelWait !== null) {
+        this.cancelWait();
+        this.cancelWait = null;
+      }
       this.evaluate();
     };
     let set: Set<() => void> | undefined = sameSenderWaiters.get(key);
@@ -313,17 +331,26 @@ export struct SenderAnimatedLayer {
       this.cancelWait = null;
     }
     const releasedKey: string = this.holdingKey;
+    let releasePoolSlot: boolean = false;
     if (this.holdingKey !== '') {
-      activeSenderKeys.delete(this.holdingKey);
+      const remaining: number = (activeSenderCounts.get(this.holdingKey) ?? 1) - 1;
+      if (primarySenderNodes.get(this.holdingKey) === this.nodeId) {
+        primarySenderNodes.delete(this.holdingKey);
+      }
+      if (remaining > 0) {
+        activeSenderCounts.set(this.holdingKey, remaining);
+      } else {
+        activeSenderCounts.delete(this.holdingKey);
+        releasePoolSlot = true;
+      }
       this.holdingKey = '';
     }
     if (this.holding) {
       this.holding = false;
       this.shown = false;
-      senderAvatarSlots.release();
-    }
-    if (releasedKey !== '') {
-      notifySameSenderWaiter(releasedKey);
+      if (releasePoolSlot || releasedKey === '') {
+        senderAvatarSlots.release();
+      }
     }
   }
 
@@ -373,6 +400,7 @@ export struct SenderAnimatedLayer {
           videoPath: this.videoPath,
           avatarSize: this.avatarSize,
           paused: this.gateSuspended,
+          allowVideoFallback: primarySenderNodes.get(this.holdingKey) === this.nodeId,
           onWorking: this.workingCallback(),
           onFailed: this.failedCallback()
         })

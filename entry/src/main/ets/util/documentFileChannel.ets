@@ -125,6 +125,8 @@ export function requestDocumentFile(file: TdObject, priority: number, retry: boo
     if (attempt > 0) { manualDownloadNotifications.accepted(target, id, attempt, result); }
     if (client === target && requests.get(id) === serial) {
       const next = stateFrom(result), current = states.get(id) ?? recent.get(id);
+      if (next.path === '' && current?.active === true) { next.active = true; }
+      if (next.path === '' && current !== undefined && current.progress > next.progress) { next.progress = current.progress; }
       if (next.path !== '' || current?.path === '') { publish(id, next); }
       if (!listeners.has(id)) { requests.delete(id); requested.delete(id); }
     }

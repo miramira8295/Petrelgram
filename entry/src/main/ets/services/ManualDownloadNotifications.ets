@@ -100,7 +100,7 @@ class ManualDownloadNotifications {
     const revision = task.attemptRevision;
     task.attempt = 0;
     task.confirmed = true;
-    if (file !== undefined && file['id'] === fileId) { this.updateFile(file); }
+    if (file !== undefined && file['id'] === fileId) { this.updateFile(file, false); }
     if (task.paused && !task.completed && task.revision === revision) { this.applyPaused(task, false); }
   }
 
@@ -204,15 +204,18 @@ class ManualDownloadNotifications {
     if (renamed) { this.progress(task); }
   }
 
-  private updateFile(file: TdObject): void {
+  private updateFile(file: TdObject, fromUpdate: boolean = true): void {
     const task = this.tasks.get(file['id'] as number);
     const local = file['local'] as TdObject | undefined;
     if (task === undefined || task.removalPending || local === undefined) { return; }
     const done: boolean = local['is_downloading_completed'] === true;
     if (task.completed && !done) { return; }
     const rawActive = local['is_downloading_active'];
-    if (typeof rawActive === 'boolean') {
-      task.active = !done && (rawActive as boolean);
+    if (done) {
+      task.active = false;
+    } else if (typeof rawActive === 'boolean' &&
+      (fromUpdate ? ((rawActive as boolean) || task.attempt === 0) : (rawActive as boolean))) {
+      task.active = rawActive as boolean;
     }
     const bytes = Math.max(byteCount(local['downloaded_size']), byteCount(local['downloaded_prefix_size']));
     const downloaded = Math.max(task.downloaded, bytes);
