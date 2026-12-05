@@ -543,8 +543,8 @@ export default function notificationServiceTest() {
       expect(env.publisher.published.length).assertEqual(1);
       expect(env.publisher.published[0].title).assertEqual('已读会话');
     });
-    // 静音群里 @提及 与置顶通知可按设置穿透静音；显式关闭后按普通静音拦截。
-    it('muted_chat_allows_mentions_and_pins_unless_disabled', 0, () => {
+    // 静音群里只有 @提及 能穿透；置顶消息服从静音（用户 2026-12-05 报静音频道仍在通知）。
+    it('muted_chat_allows_mentions_but_not_pins', 0, () => {
       const env = setupGroup();
       env.foreground = false;
       const applySettings = (disableMentions: boolean, disablePinned: boolean): void => {
@@ -581,7 +581,7 @@ export default function notificationServiceTest() {
       env.bridge.onReceive(JSON.stringify(mentionUpd));
       expect(env.publisher.published.length).assertEqual(1);
 
-      // 置顶消息穿透静音
+      // 置顶消息不再穿透静音：静音会话里置顶只改已有那条通知的内容，不新弹
       const pinContent: TdObject = { '@type': 'messagePinMessage', 'message_id': 8388608 };
       const pinMsg: TdObject = { '@type': 'message' };
       pinMsg['id'] = 12582912;
@@ -590,15 +590,13 @@ export default function notificationServiceTest() {
       pinMsg['content'] = pinContent;
       const pinUpd: TdObject = { '@type': 'updateNewMessage', 'message': pinMsg };
       env.bridge.onReceive(JSON.stringify(pinUpd));
-      expect(env.publisher.published.length).assertEqual(2);
+      expect(env.publisher.published.length).assertEqual(1);
 
-      // 关掉提及与置顶穿透后，两类都服从静音
+      // 关掉提及穿透后，@提及 同样服从静音
       applySettings(true, true);
       mentionMsg['id'] = 16777216;
       env.bridge.onReceive(JSON.stringify(mentionUpd));
-      pinMsg['id'] = 20971520;
-      env.bridge.onReceive(JSON.stringify(pinUpd));
-      expect(env.publisher.published.length).assertEqual(2);
+      expect(env.publisher.published.length).assertEqual(1);
     });
     // 定时静音到期自动恢复通知；单会话隐藏预览覆盖生效。
     it('timed_mute_expires_and_chat_preview_override_applies', 0, () => {

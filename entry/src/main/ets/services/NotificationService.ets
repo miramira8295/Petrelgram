@@ -562,6 +562,12 @@ export class NotificationService {
   // 把真正该响的通知吞掉。宁可多响一次，不可漏一条。
   private inMyChatList(chatId: number): boolean {
     if (this.chats.entryOf(chatId) !== undefined) {
+      // 列表快照还没到（冷启动头几百毫秒）时 inAnyChatList 必然是空的：这时判
+      // 「不在列表里」会把刚连上那几秒涌进来的消息全吞掉，其中就包括 @ 提及。
+      // 没快照就放行，宁可多响一次。
+      if (!this.chats.hasChatLists()) {
+        return true;
+      }
       return this.chats.inAnyChatList(chatId);
     }
     const tracked = this.trackedChats.get(chatId);
@@ -629,20 +635,6 @@ export class NotificationService {
       return chat.disableMentions;
     }
     return this.scopeDisableMentions.get(this.scopeKeyOf(chatId)) ?? false;
-  }
-
-  private disablePinnedFor(chatId: number, topicId: number = 0): boolean {
-    if (topicId > 0) {
-      const topic = this.topicSettings.get(this.topicKey(chatId, topicId));
-      if (topic !== undefined && !topic.usesDefaultDisablePinned) {
-        return topic.disablePinned;
-      }
-    }
-    const chat = this.chatSettings.get(chatId);
-    if (chat !== undefined && !chat.usesDefaultDisablePinned) {
-      return chat.disablePinned;
-    }
-    return this.scopeDisablePinned.get(this.scopeKeyOf(chatId)) ?? false;
   }
 
   private trackChatNotificationSettings(chatId: number, settings: TdObject | undefined): void {
@@ -809,7 +801,7 @@ export class NotificationService {
       return;
     }
     if (!shouldNotifyUnderMute(message, this.isChatMuted(chatId, topicId),
-      this.disableMentionsFor(chatId, topicId), this.disablePinnedFor(chatId, topicId))) {
+      this.disableMentionsFor(chatId, topicId))) {
       return;
     }
     const messageId: number = (message['id'] as number | undefined) ?? 0;

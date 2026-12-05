@@ -626,6 +626,13 @@ export class ChatStore {
   // 通知那边靠它挡掉"没加入的群还一直推消息"（用户 2026-09-09 实测）。
   // **会话不认识时不要用它下结论**：那时我们只是还没收到 chat 对象，
   // 按"不在列表里"处理会把真正该响的通知也吞掉。
+  // worker 至少下发过一次列表快照（主列表 / 归档 / 文件夹任一）。冷启动时它会先空
+  // 一阵，通知那边必须在「还没有快照」时放行，否则刚连上那几秒的通知会被当成
+  // 「不在我的列表里」丢掉。
+  hasChatLists(): boolean {
+    return this.workerLists.size > 0;
+  }
+
   inAnyChatList(chatId: number): boolean {
     let found: boolean = false;
     this.workerLists.forEach((ids: number[]): void => {
