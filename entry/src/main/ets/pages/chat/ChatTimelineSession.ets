@@ -383,6 +383,12 @@ export class ChatTimelineSession {
   // onScrollIndex 上报那一刻的 groups.length。行号只有配上它才有意义。
   indexGroupsLen: number = -1;
 
+  // 贴底判断的行数兜底：可见末行离末尾还有几行（初值 999=未知）。
+  // 为什么要有它：新消息刚追加那一拍最后一行还没布局，getItemRect 返回全 0
+  // 矩形 → rowBottomVp 算出来是 NaN，纯像素口径永远判不出「在底部」，于是
+  // 贴底时新消息不往上顶（issue #62 / PR#49 修过、集成合并时丢的判据）。
+  private bottomGapRows: number = 999;
+
   // 视口最底下那条真实消息的 id。既是"当前位置"，也是跳走时要记下的返回点。
   curBottomId: number = 0;
 
@@ -1191,9 +1197,15 @@ export class ChatTimelineSession {
     const traced = drawnStageMetrics.begin(DrawnStage.ScrollIndex);
     try {
       bindings.playSlot.armSettle();
+      const rowsMoved: boolean = start !== this.curStartIdx || end !== this.curEndIdx;
       this.curStartIdx = start;
       this.curEndIdx = end;
       this.indexGroupsLen = this.groups.length;
+      // 新消息追加也会触发 onScrollIndex，但可见区间不变；这时把刚追加的行算成
+      // 「用户离开了底部」就永远跟不上了。只有区间真变了才重算行数。
+      if (rowsMoved) {
+        this.bottomGapRows = Math.max(0, this.groups.length - 1 - end);
+      }
       this.viewportFirstRowId = this.groups[start]?.head.rowId ?? 0;
       this.viewportLastRowId = this.groups[end]?.head.rowId ?? 0;
       if (bindings.imeTailPinned()) {
@@ -1643,6 +1655,10 @@ export class ChatTimelineSession {
     });
     if (verdict === AT_BOTTOM_KEEP) {
       return;
+    }
+    if (verdict === AT_BOTTOM_YES) {
+      // 判定说「在底部」时行数口径也归零，两套口径不能各说各话。
+      this.bottomGapRows = 0;
     }
     const next: boolean = verdict === AT_BOTTOM_YES;
     if (this.atBottom !== next) {
@@ -2879,6 +2895,7 @@ export class ChatTimelineSession {
   // 挤掉。只在自相矛盾时打：说自己在底部，可见的最后一行却离末尾很远。
   glueBottom(tag: string): void {
     this.endProgrammaticTailScroll();
+    this.bottomGapRows = 0;
     if (this.curEndIdx >= 0 && this.groups.length - this.curEndIdx > 3) {
       logW(`glueBottom ${tag} atBottom=${this.atBottom} endIdx=${this.curEndIdx}` +
         ` rows=${this.groups.length} stayUnread=${this.stayAtUnread}`);
@@ -2927,6 +2944,10 @@ export class ChatTimelineSession {
     try {
       const atEnd = this.scroller.isAtEnd();
       const indexAtTail = this.curEndIdx >= last && this.indexGroupsLen === this.groups.length;
+      // 两条快路径必须排在像素之前：新消息刚追加那一拍最后一行还没布局，
+      // getItemRect 全 0 → bottom=NaN，纯像素判不出在底部（PR#49 已修过一次）。
+      if (atEnd && indexAtTail) { return true; }
+      if (this.bottomGapRows <= 2 && this.tailRowsShort()) { return true; }
       if (!(viewportHeight > 0)) { return atEnd && indexAtTail && this.atBottom; }
       const target = viewportHeight - bindings.bottomChromeH() - 2;
       const bottom = this.rowBottomVp(last);
@@ -2942,6 +2963,55 @@ export class ChatTimelineSession {
         atBottom: this.atBottom
       }, toleranceVp);
     } catch (_) { return false; }
+  }
+
+  // 行数口径只对「矮气泡」生效：两条长文、图片或引用气泡在数据里同样各算 1 行，
+  // 但它们可能比视口还高——只看行数会把「离底部 1-2 行」当成「几乎在底部」，
+  // 新消息一到整屏往上跳。所以行数口径必须再过一道「尾巴这几行是不是矮气泡」。
+  //
+  // 判定范围必须按「最后一次滚动索引事件报上来的行数」算，不能用当前 groups.length：
+  // 用户贴着底部时每来一条新消息 groups.length 就 +1，curEndIdx 却还停在原处，
+  // 于是刚追加的那几行会被当成长行判成 false，贴底反而跟不动（1.6.8 真机复现：
+  // idxLen=125 / len=130 / gapRows=0 时 should=false）。
+  // 视口已经压到最后一条已知行（curEndIdx >= known - 1）时下面没有可判的旧行，
+  // 说明当时就在末尾，按 true 处理——旧写法在这里固定返回 false，正好把「真在底部」挡掉。
+  private tailRowsShort(): boolean {
+    const known: number = this.indexGroupsLen > 0 ? Math.min(this.indexGroupsLen, this.groups.length) : this.groups.length;
+    if (this.curEndIdx < 0 || known <= 0) {
+      return false;
+    }
+    if (this.curEndIdx >= known - 1) {
+      return true;
+    }
+    for (let i: number = this.curEndIdx + 1; i < known; i++) {
+      if (!this.shortTailRow(this.groups[i])) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  // 矮气泡 = 单行文本：没有相册/图片/视频、没有日期分隔、没有引用块、没有链接预览、
+  // 没有转发头、没有表情回应与内联按钮，正文不换行且不超过一行。判不准就当不矮，
+  // 退回像素口径（只有真正贴底才跟随）——宁可少跟一次，也不让整屏乱跳。
+  private shortTailRow(group: AlbumGroup): boolean {
+    if (group.photoPaths.length > 0 || group.dateLabel !== '') {
+      return false;
+    }
+    const m: MessageEntry = group.head;
+    if (m.contentType !== 'text') {
+      return false;
+    }
+    if (m.text.indexOf('\n') >= 0 || m.text.length > 48) {
+      return false;
+    }
+    if (m.replyToMessageId !== 0 || m.linkSiteName !== '' || m.forwardFrom !== '') {
+      return false;
+    }
+    if (m.reactions.length > 0 || m.inlineButtons.length > 0) {
+      return false;
+    }
+    return true;
   }
 
   shouldFollowNewTail(): boolean {
