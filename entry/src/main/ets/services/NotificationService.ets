@@ -71,8 +71,6 @@ interface TrackedNotificationSettings {
   mutedUntilMs: number;
   usesDefaultPreview: boolean;
   showPreview: boolean;
-  usesDefaultDisablePinned: boolean;
-  disablePinned: boolean;
   usesDefaultDisableMentions: boolean;
   disableMentions: boolean;
 }
@@ -420,9 +418,8 @@ export class NotificationService {
   }
 
   // 分类默认静音已搬到 store/ScopeMuteStore——界面也要读它（会话列表画不画
-  // 铃铛）。这里同时保留定时静音到期时间、置顶与提及策略，配合会话/话题覆盖使用。
+  // 铃铛）。这里同时保留定时静音到期时间与提及策略，配合会话/话题覆盖使用。
   private scopeMutedUntilMs: Map<string, number> = new Map();
-  private scopeDisablePinned: Map<string, boolean> = new Map();
   private scopeDisableMentions: Map<string, boolean> = new Map();
   private chatSettings: Map<number, TrackedNotificationSettings> = new Map();
   private topicSettings: Map<string, TrackedNotificationSettings> = new Map();
@@ -470,9 +467,6 @@ export class NotificationService {
       mutedUntilMs: muteUntilMsFrom(muteFor, this.now()),
       usesDefaultPreview: (settings['use_default_show_preview'] as boolean | undefined) ?? true,
       showPreview: (settings['show_preview'] as boolean | undefined) ?? true,
-      usesDefaultDisablePinned:
-        (settings['use_default_disable_pinned_message_notifications'] as boolean | undefined) ?? true,
-      disablePinned: (settings['disable_pinned_message_notifications'] as boolean | undefined) ?? false,
       usesDefaultDisableMentions:
         (settings['use_default_disable_mention_notifications'] as boolean | undefined) ?? true,
       disableMentions: (settings['disable_mention_notifications'] as boolean | undefined) ?? false
@@ -490,8 +484,6 @@ export class NotificationService {
     // 于是本地通知从来不遵守它（见 store/ScopePreviewStore 的说明）。
     setScopePreview(scopeKey, settings !== undefined
       ? ((settings['show_preview'] as boolean | undefined) ?? true) : true);
-    this.scopeDisablePinned.set(scopeKey, settings !== undefined
-      ? ((settings['disable_pinned_message_notifications'] as boolean | undefined) ?? false) : false);
     this.scopeDisableMentions.set(scopeKey, settings !== undefined
       ? ((settings['disable_mention_notifications'] as boolean | undefined) ?? false) : false);
   }
@@ -561,7 +553,9 @@ export class NotificationService {
   // **会话还不认识时放行**：那时只是 chat 对象还没到，按"不在列表里"处理会
   // 把真正该响的通知吞掉。宁可多响一次，不可漏一条。
   private inMyChatList(chatId: number): boolean {
-    if (this.chats.entryOf(chatId) !== undefined) {
+    // 列表快照还没到（冷启动头几百毫秒）时 workerLists 为空，不能用空的 inAnyChatList
+    // 下结论；顺延落到 trackedChats（已知 positions=[] 仍挡掉未加入群，其余放行）。
+    if (this.chats.entryOf(chatId) !== undefined && this.chats.hasChatLists()) {
       return this.chats.inAnyChatList(chatId);
     }
     const tracked = this.trackedChats.get(chatId);
@@ -629,20 +623,6 @@ export class NotificationService {
       return chat.disableMentions;
     }
     return this.scopeDisableMentions.get(this.scopeKeyOf(chatId)) ?? false;
-  }
-
-  private disablePinnedFor(chatId: number, topicId: number = 0): boolean {
-    if (topicId > 0) {
-      const topic = this.topicSettings.get(this.topicKey(chatId, topicId));
-      if (topic !== undefined && !topic.usesDefaultDisablePinned) {
-        return topic.disablePinned;
-      }
-    }
-    const chat = this.chatSettings.get(chatId);
-    if (chat !== undefined && !chat.usesDefaultDisablePinned) {
-      return chat.disablePinned;
-    }
-    return this.scopeDisablePinned.get(this.scopeKeyOf(chatId)) ?? false;
   }
 
   private trackChatNotificationSettings(chatId: number, settings: TdObject | undefined): void {
@@ -809,7 +789,7 @@ export class NotificationService {
       return;
     }
     if (!shouldNotifyUnderMute(message, this.isChatMuted(chatId, topicId),
-      this.disableMentionsFor(chatId, topicId), this.disablePinnedFor(chatId, topicId))) {
+      this.disableMentionsFor(chatId, topicId))) {
       return;
     }
     const messageId: number = (message['id'] as number | undefined) ?? 0;

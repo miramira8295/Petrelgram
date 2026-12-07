@@ -45,11 +45,6 @@ export function muteUntilMsFrom(muteForSeconds: number, nowMs: number): number {
   return nowMs + muteForSeconds * 1000;
 }
 
-export function isPinnedNoticeMessage(message: TdObject): boolean {
-  const content = message['content'] as TdObject | undefined;
-  return content !== undefined && (content['@type'] as string | undefined) === 'messagePinMessage';
-}
-
 export function isMentionNoticeMessage(message: TdObject): boolean {
   return message['contains_unread_mention'] === true;
 }
@@ -88,20 +83,18 @@ export function isNotifiableIncomingMessage(message: TdObject, selfUserId: numbe
 
 // 依据 TDLib 语义判定一条消息是否被静音规则挡掉：
 //   - 会话/话题本身未静音 → 放行（普通未读消息规则）
-//   - 已静音时，仅当消息含未读 @ 提及且未关闭提及通知，或是置顶消息且未关闭置顶通知，才穿透静音。
+//   - 已静音时只有「@ 提及」能穿透（与 Telegram 一致：静音会话仍会提醒被提及）。
+//   置顶/公告这类服务消息不再例外：用户 2026-12-05 报「已经静音的频道、群组还是会
+//   通知」，通知中心里那条正是静音频道的「置顶了一条消息」，所以置顶一律服从静音。
 export function shouldNotifyUnderMute(
   message: TdObject,
   muted: boolean,
-  disableMentions: boolean,
-  disablePinned: boolean
+  disableMentions: boolean
 ): boolean {
   if (!muted) {
     return true;
   }
   if (isMentionNoticeMessage(message) && !disableMentions) {
-    return true;
-  }
-  if (isPinnedNoticeMessage(message) && !disablePinned) {
     return true;
   }
   return false;

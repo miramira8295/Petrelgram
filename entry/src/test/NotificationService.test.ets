@@ -522,6 +522,51 @@ export default function notificationServiceTest() {
       feedNewMessage(env.bridge, 60, 12582912, '退群后的消息', false);
       expect(env.publisher.published.length).assertEqual(1);
     });
+    // 冷启动 mirror 已有会话但列表快照未到（hasChatLists=false）时，不吞通知；
+    // 同期已知 positions=[] 的未加入群仍通过 trackedChats 拦截。
+    it('cold_start_without_chat_lists_allows_joined_and_unknown_but_blocks_unjoined', 0, () => {
+      const b = new FakeBridge();
+      const c = new TdClient(b);
+      const users = new UserStore(c);
+      const chats = new ChatStore(c, users);
+      const publisher = new FakePublisher();
+      const service = new NotificationService(c, chats, publisher, (): boolean => false, 'primary',
+        new AccountMessageNotices(), (): boolean => true);
+      expect(service !== undefined).assertTrue();
+      c.start();
+
+      const chat88: TdObject = { '@type': 'chat' };
+      chat88['id'] = 88;
+      chat88['title'] = '冷启动群';
+      chat88['positions'] = joinedPositions();
+      const chat89: TdObject = { '@type': 'chat' };
+      chat89['id'] = 89;
+      chat89['title'] = '路过未加入群';
+      chat89['positions'] = [];
+      // 仅写入 mirror，不传 lists（模拟冷启动尚未收到 worker 列表快照）。
+      chats.ingestForTest([
+        buildChatEntry({ chat: chat88, previous: undefined, selfId: 0, senderName: (): string => '' }),
+        buildChatEntry({ chat: chat89, previous: undefined, selfId: 0, senderName: (): string => '' })
+      ], []);
+      expect(chats.hasChatLists()).assertFalse();
+
+      // chat88 在 mirror 里但未收列表快照：不应被误吞。
+      feedNewMessage(b, 88, 4194304, '冷启动消息', false);
+      expect(publisher.published.length).assertEqual(1);
+      expect(publisher.published[0].title).assertEqual('冷启动群');
+
+      // chat89 经 updateNewChat 明确声明 positions=[]：冷启动同样拦截。
+      const newChat89: TdObject = { '@type': 'updateNewChat', 'chat': chat89 };
+      b.onReceive(JSON.stringify(newChat89));
+      feedNewMessage(b, 89, 4194304, '路过群消息', false);
+      expect(publisher.published.length).assertEqual(1);
+
+      // 列表快照到达后（仅含 chat88），不在任何列表的 chat89 仍被拦截。
+      chats.ingestForTest([], [{ key: 'main', ids: [88], pinned: [] }]);
+      expect(chats.hasChatLists()).assertTrue();
+      feedNewMessage(b, 89, 8388608, '快照后仍拦截', false);
+      expect(publisher.published.length).assertEqual(1);
+    });
     // 其他设备已读（messageId <= lastReadInboxId）的消息重连补差时不能弹窗。
     it('already_read_message_never_publishes', 0, () => {
       const env = setup();
@@ -543,8 +588,8 @@ export default function notificationServiceTest() {
       expect(env.publisher.published.length).assertEqual(1);
       expect(env.publisher.published[0].title).assertEqual('已读会话');
     });
-    // 静音群里 @提及 与置顶通知可按设置穿透静音；显式关闭后按普通静音拦截。
-    it('muted_chat_allows_mentions_and_pins_unless_disabled', 0, () => {
+    // 静音群里只有 @提及 能穿透；置顶消息服从静音（用户 2026-12-05 报静音频道仍在通知）。
+    it('muted_chat_allows_mentions_but_not_pins', 0, () => {
       const env = setupGroup();
       env.foreground = false;
       const applySettings = (disableMentions: boolean, disablePinned: boolean): void => {
@@ -581,7 +626,7 @@ export default function notificationServiceTest() {
       env.bridge.onReceive(JSON.stringify(mentionUpd));
       expect(env.publisher.published.length).assertEqual(1);
 
-      // 置顶消息穿透静音
+      // 置顶消息不再穿透静音：静音会话里置顶只改已有那条通知的内容，不新弹
       const pinContent: TdObject = { '@type': 'messagePinMessage', 'message_id': 8388608 };
       const pinMsg: TdObject = { '@type': 'message' };
       pinMsg['id'] = 12582912;
@@ -590,15 +635,13 @@ export default function notificationServiceTest() {
       pinMsg['content'] = pinContent;
       const pinUpd: TdObject = { '@type': 'updateNewMessage', 'message': pinMsg };
       env.bridge.onReceive(JSON.stringify(pinUpd));
-      expect(env.publisher.published.length).assertEqual(2);
+      expect(env.publisher.published.length).assertEqual(1);
 
-      // 关掉提及与置顶穿透后，两类都服从静音
+      // 关掉提及穿透后，@提及 同样服从静音
       applySettings(true, true);
       mentionMsg['id'] = 16777216;
       env.bridge.onReceive(JSON.stringify(mentionUpd));
-      pinMsg['id'] = 20971520;
-      env.bridge.onReceive(JSON.stringify(pinUpd));
-      expect(env.publisher.published.length).assertEqual(2);
+      expect(env.publisher.published.length).assertEqual(1);
     });
     // 定时静音到期自动恢复通知；单会话隐藏预览覆盖生效。
     it('timed_mute_expires_and_chat_preview_override_applies', 0, () => {
