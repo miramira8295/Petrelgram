@@ -24,7 +24,7 @@ function run(s){vm.runInContext(ts.transpileModule(s.replace(/^import[\s\S]*?;\r
 run(read('util/bottomFollow') + '\nglobalThis.AT_BOTTOM_TOLERANCE_VP = AT_BOTTOM_TOLERANCE_VP;');
 run(read('util/stackFromEnd'));
 run(read('util/liveMessageEntrance'));
-run(`class Timeline {${['nearBottomFollow','canFollowTail','shouldFollowNewTail','armSelfSendFollow','selfSendFollowActive',
+run(`class Timeline {${['nearBottomFollow','tailRowsShort','shortTailRow','canFollowTail','shouldFollowNewTail','armSelfSendFollow','selfSendFollowActive',
  'clearSelfSendFollow','glueBottom','smoothFollowBottom','canSmoothFollowTail','prepareLiveTailEntrance','markLiveIncomingRows',
  'beginProgrammaticTailScroll','endProgrammaticTailScroll','isProgrammaticTailScrollActive','stackFromEndWanted',
  'rowBottomVp','invalidateScrollWork','handleTimelineTouch','handleTimelineWillScroll',
@@ -44,7 +44,7 @@ function setup(){
  flash:{cancelFlash:()=>{},syncFlashRect:()=>{}},captureDrawerDismissTap:()=>undefined,closeBottomPanels:()=>{},imeTailPinned:()=>false,
  translation:{onListSettled:()=>{}},playSlot:{setScrolling:()=>{},armSettle:()=>{}},capMessageReuseBuckets:()=>{}},
  scroller:{isAtEnd:()=>state.end,getItemRect:()=>{state.reads++;return {width:100,height:100,y:state.bottom-100};},scrollEdge:()=>state.scrolls++,scrollToIndex:()=>state.scrolls++},
- groups:[{head:{id:1}}],listViewportHeight:800,indexGroupsLen:1,curStartIdx:0,curEndIdx:0,atBottom:false,bottomFollowPending:false,
+ groups:[{head:{id:1}}],listViewportHeight:800,indexGroupsLen:1,curStartIdx:0,curEndIdx:0,bottomGapRows:999,atBottom:false,bottomFollowPending:false,
  pageVisible:true,didInitialScroll:true,stayAtUnread:false,listTouchActive:false,timelineScrollActive:false,
  programmaticTailScrollActive:false,programmaticTailScrollUntil:0,programmaticTailScrollTimer:-1,pendingAppendAnimateMs:0,liveIncomingModifiers:new Map(),
  scrollActionSeq:1,userTouchSeq:1,followIntentEpoch:0,bottomLayoutFollowSeq:0,selfSendFollowUntil:0,selfSendFollowToken:0,
@@ -181,6 +181,30 @@ for(const cancelled of [false,true]){
   host:{store:()=>store,canSend:()=>true,captureAfterSent:()=>p.captureSendFollow(),afterSent:()=>{throw new Error('uncaptured callback');}}});
  voice.sendStoppedVoice(7);if(cancelled)t.handleTimelineWillScroll(10,1,3);
  resolve();await Promise.resolve();fire(32);assert.equal(state.scrolls,cancelled?0:1);
+}
+{
+ const shortRow=(id,text='hi')=>({photoPaths:[],dateLabel:'',head:{id,contentType:'text',text,replyToMessageId:0,linkSiteName:'',forwardFrom:'',reactions:[],inlineButtons:[]}});
+ const photoRow=(id)=>({photoPaths:['/tmp/a.jpg'],dateLabel:'',head:{id,contentType:'photo',text:'',replyToMessageId:0,linkSiteName:'',forwardFrom:'',reactions:[],inlineButtons:[]}});
+ check('unmeasured newly appended row follows when previous visible tail is near bottom, even if atEnd/atBottom are false',()=>{
+  const {t,state}=setup();state.end=false;t.atBottom=false;t.indexGroupsLen=1;t.curEndIdx=0;t.bottomGapRows=0;
+  t.groups=[shortRow(1),photoRow(2)];
+  t.scroller.getItemRect=idx=>idx===1?{width:0,height:0,y:0}:{width:100,height:100,y:598};
+  assert.equal(t.nearBottomFollow(),true);
+ });
+ check('unmeasured newly appended row never yanks user reading top of tall visible row',()=>{
+  const {t,state}=setup();state.end=false;t.atBottom=false;t.indexGroupsLen=1;t.curEndIdx=0;t.bottomGapRows=0;
+  t.groups=[photoRow(1),shortRow(2)];
+  t.scroller.getItemRect=idx=>idx===1?{width:0,height:0,y:0}:{width:100,height:2500,y:500};
+  assert.equal(t.nearBottomFollow(),false);
+ });
+ check('unmeasured tail-gap fallback allows 1 skipped short row but rejects skipped photo row',()=>{
+  const {t,state}=setup();state.end=false;t.atBottom=false;t.indexGroupsLen=2;t.curEndIdx=0;t.bottomGapRows=1;
+  t.scroller.getItemRect=idx=>idx===2?{width:0,height:0,y:0}:{width:100,height:100,y:598};
+  t.groups=[shortRow(1),shortRow(2),photoRow(3)];
+  assert.equal(t.nearBottomFollow(),true);
+  t.groups=[shortRow(1),photoRow(2),photoRow(3)];
+  assert.equal(t.nearBottomFollow(),false);
+ });
 }
 tests++;
 console.log(`PASS: ${tests} follow geometry/snapshot/ownership/constant-work cases.`);

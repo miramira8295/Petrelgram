@@ -387,7 +387,7 @@ export class ChatTimelineSession {
   // 为什么要有它：新消息刚追加那一拍最后一行还没布局，getItemRect 返回全 0
   // 矩形 → rowBottomVp 算出来是 NaN，纯像素口径永远判不出「在底部」，于是
   // 贴底时新消息不往上顶（issue #62 / PR#49 修过、集成合并时丢的判据）。
-  private bottomGapRows: number = 999;
+  bottomGapRows: number = 999;
 
   // 视口最底下那条真实消息的 id。既是"当前位置"，也是跳走时要记下的返回点。
   curBottomId: number = 0;
@@ -1201,10 +1201,11 @@ export class ChatTimelineSession {
       this.curStartIdx = start;
       this.curEndIdx = end;
       this.indexGroupsLen = this.groups.length;
+      const gapNow: number = Math.max(0, this.groups.length - 1 - end);
       // 新消息追加也会触发 onScrollIndex，但可见区间不变；这时把刚追加的行算成
-      // 「用户离开了底部」就永远跟不上了。只有区间真变了才重算行数。
-      if (rowsMoved) {
-        this.bottomGapRows = Math.max(0, this.groups.length - 1 - end);
+      // 「用户离开了底部」就永远跟不上了。只有区间真变了或列表缩短才重算行数。
+      if (rowsMoved || gapNow < this.bottomGapRows) {
+        this.bottomGapRows = gapNow;
       }
       this.viewportFirstRowId = this.groups[start]?.head.rowId ?? 0;
       this.viewportLastRowId = this.groups[end]?.head.rowId ?? 0;
@@ -2944,20 +2945,39 @@ export class ChatTimelineSession {
     try {
       const atEnd = this.scroller.isAtEnd();
       const indexAtTail = this.curEndIdx >= last && this.indexGroupsLen === this.groups.length;
-      // 两条快路径必须排在像素之前：新消息刚追加那一拍最后一行还没布局，
-      // getItemRect 全 0 → bottom=NaN，纯像素判不出在底部（PR#49 已修过一次）。
-      if (atEnd && indexAtTail) { return true; }
-      if (this.bottomGapRows <= 2 && this.tailRowsShort()) { return true; }
       if (!(viewportHeight > 0)) { return atEnd && indexAtTail && this.atBottom; }
       const target = viewportHeight - bindings.bottomChromeH() - 2;
       const bottom = this.rowBottomVp(last);
-      let wholeListFits = false;
-      if (bottom < target - toleranceVp && atEnd && indexAtTail && this.curStartIdx === 0) {
-        const first = this.scroller.getItemRect(0);
-        wholeListFits = first.height > 0 && first.y >= -2;
+      if (Number.isFinite(bottom)) {
+        let wholeListFits = false;
+        if (bottom < target - toleranceVp && atEnd && indexAtTail && this.curStartIdx === 0) {
+          const first = this.scroller.getItemRect(0);
+          wholeListFits = first.height > 0 && first.y >= -2;
+        }
+        return nearBottomFollowGeometry({
+          bottom: bottom, target: target, wholeListFits: wholeListFits,
+          scrollerAtEnd: atEnd,
+          indexAtTail: indexAtTail,
+          atBottom: this.atBottom
+        }, toleranceVp);
+      }
+      // 末行尚未布局（getItemRect 全 0 → bottom=NaN）时，若新消息刚追加到可视末行
+      // 之下：bottomGapRows=0 表示追加前就在末行，无需限定新消息是否为矮气泡；
+      // bottomGapRows 1..2 则要求被跳过的旧尾行全是矮气泡。两种情况都先量可视末行
+      // 像素底边，若用户停在一条高消息的顶部（visibleBottom > target + toleranceVp）
+      // 仍坚决不跟随。
+      if (this.indexGroupsLen > 0 && this.curEndIdx >= 0 && this.curEndIdx < last &&
+        this.bottomGapRows <= 2 && (this.bottomGapRows === 0 || this.tailRowsShort())) {
+        const visibleBottom = this.rowBottomVp(this.curEndIdx);
+        if (Number.isFinite(visibleBottom)) {
+          return visibleBottom <= target + toleranceVp;
+        }
+        if (this.atBottom) {
+          return true;
+        }
       }
       return nearBottomFollowGeometry({
-        bottom: bottom, target: target, wholeListFits: wholeListFits,
+        bottom: bottom, target: target, wholeListFits: false,
         scrollerAtEnd: atEnd,
         indexAtTail: indexAtTail,
         atBottom: this.atBottom

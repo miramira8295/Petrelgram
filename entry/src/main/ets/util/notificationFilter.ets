@@ -45,11 +45,6 @@ export function muteUntilMsFrom(muteForSeconds: number, nowMs: number): number {
   return nowMs + muteForSeconds * 1000;
 }
 
-export function isPinnedNoticeMessage(message: TdObject): boolean {
-  const content = message['content'] as TdObject | undefined;
-  return content !== undefined && (content['@type'] as string | undefined) === 'messagePinMessage';
-}
-
 export function isMentionNoticeMessage(message: TdObject): boolean {
   return message['contains_unread_mention'] === true;
 }

@@ -1408,6 +1408,7 @@ export struct ChatPage {
     // onScrollIndex 落地再收紧。
     this.timeline.curEndIdx = -1;
     this.timeline.indexGroupsLen = -1;
+    this.timeline.bottomGapRows = 999;
     this.timeline.userScrollOffsetTotal = 0;
     // 与 userScrollOffsetTotal 同源，必须一起清：不清的话新会话第一帧的差值
     // 是个大数，白多算一次 chrome 跳过（不算错，但没必要留这种不一致）。
