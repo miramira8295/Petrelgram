@@ -85,7 +85,7 @@ bash scripts/build-tgcalls-ohos.sh
 `build-tdlib.sh` encapsule entièrement
 [`ErBWs/tdlib-ohos-build`](https://github.com/ErBWs/tdlib-ohos-build) :
 compilation croisée d'OpenSSL (statique, `1_1_1w`) et de TDLib (release
-**1.8.71**) pour arm64-v8a, génération préalable des sources du schéma TL sur la
+**1.8.72**) pour arm64-v8a, génération préalable des sources du schéma TL sur la
 machine hôte (indispensable en compilation croisée), puis normalisation du
 SONAME en `libtdjson.so` avec `patchelf` — sans cette dernière étape, le pont
 natif échoue à se charger **silencieusement**. Le script est idempotent : on

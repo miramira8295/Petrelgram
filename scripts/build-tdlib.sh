@@ -18,7 +18,7 @@ DEST_LIB_DIR="${TDLIB_OUTPUT_DIR:-$PROJECT_ROOT/entry/libs/arm64-v8a}"
 # Pin versions this script was validated against
 # (must match tdlib-ohos-build/download/deps-version.sh)
 PIN_OPENSSL="OpenSSL_1_1_1w"
-PIN_TDLIB="1b9efe84d6e9a2e2f6eadeeea32b0726d2b8c25d"   # TDLib 1.8.71
+PIN_TDLIB="13dc0eb1222c037858df722cb0141ec436bb23b2"   # TDLib 1.8.72
 
 # Overridable workspace locations (kept outside the repo on purpose: these
 # hold multi-GB source/build trees that should never be committed).
@@ -169,9 +169,9 @@ bash ./download/download-deps.sh || log "download-deps.sh returned non-zero (dep
 CURRENT_TDLIB="$(git -C "$WORK_DIR/td" rev-parse HEAD)"
 if [ "$CURRENT_TDLIB" != "$PIN_TDLIB" ]; then
   log "Checking out pinned TDLib $PIN_TDLIB (was $CURRENT_TDLIB) ..."
-  git -C "$WORK_DIR/td" fetch --tags origin
+  git -C "$WORK_DIR/td" fetch --depth 1 origin "$PIN_TDLIB" || git -C "$WORK_DIR/td" fetch --tags origin
   git -C "$WORK_DIR/td" checkout -f "$PIN_TDLIB"
-  rm -f "$WORK_DIR/td/.ohos-platform-patch-applied"
+  rm -f "$WORK_DIR/td/.ohos-platform-patch-applied" "$WORK_DIR"/.petrelgram-*.patch
 fi
 
 if [ ! -f "$WORK_DIR/td/.ohos-platform-patch-applied" ]; then

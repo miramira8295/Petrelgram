@@ -83,7 +83,7 @@ bash scripts/build-tgcalls-ohos.sh
 
 `build-tdlib.sh` полностью оборачивает
 [`ErBWs/tdlib-ohos-build`](https://github.com/ErBWs/tdlib-ohos-build):
-кросс-компилирует OpenSSL (статически, `1_1_1w`) и TDLib (release **1.8.71**)
+кросс-компилирует OpenSSL (статически, `1_1_1w`) и TDLib (release **1.8.72**)
 под arm64-v8a, заранее генерирует исходники TL-схемы TDLib на хосте
 (обязательно при кросс-компиляции) и приводит SONAME к `libtdjson.so` через
 `patchelf` — без этого шага нативный мост **молча** не загружается. Скрипт

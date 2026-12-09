@@ -1,5 +1,5 @@
 diff --git a/td/telegram/OptionManager.cpp b/td/telegram/OptionManager.cpp
-index b464883..843505d 100644
+index cd1789f..00919f2 100644
 --- a/td/telegram/OptionManager.cpp
 +++ b/td/telegram/OptionManager.cpp
 @@ -14,6 +14,7 @@
@@ -10,7 +10,7 @@ index b464883..843505d 100644
  #include "td/telegram/GitCommitHash.h"
  #include "td/telegram/Global.h"
  #include "td/telegram/JsonValue.h"
-@@ -687,6 +688,8 @@ void OptionManager::on_option_updated(Slice name) {
+@@ -696,6 +697,8 @@ void OptionManager::on_option_updated(Slice name) {
        }
        if (name == "is_premium") {
          update_premium_options();
@@ -19,7 +19,7 @@ index b464883..843505d 100644
        }
        if (name == "is_speech_recognition_disabled") {
          update_premium_options();
-@@ -761,6 +764,7 @@ void OptionManager::on_option_updated(Slice name) {
+@@ -770,6 +773,7 @@ void OptionManager::on_option_updated(Slice name) {
        }
        if (name == "session_count") {
          G()->net_query_dispatcher().update_session_count();
@@ -228,7 +228,7 @@ index 89a46ce..928c781 100644
  
    void try_stop();
 diff --git a/td/telegram/files/FileDownloader.cpp b/td/telegram/files/FileDownloader.cpp
-index 61ee9df..5f8af35 100644
+index 002ab06..2c20e16 100644
 --- a/td/telegram/files/FileDownloader.cpp
 +++ b/td/telegram/files/FileDownloader.cpp
 @@ -34,7 +34,8 @@ namespace td {
@@ -249,7 +249,7 @@ index 61ee9df..5f8af35 100644
      , offset_(offset)
      , limit_(limit) {
    if (!encryption_key.empty()) {
-@@ -201,6 +203,10 @@ Status FileDownloader::check_net_query(NetQueryPtr &net_query) {
+@@ -205,6 +207,10 @@ Status FileDownloader::check_net_query(NetQueryPtr &net_query) {
        VLOG(file_references) << "Receive " << error << " for being downloaded file";
        error = Status::Error(error.code(),
                              PSLICE() << error.message() << "#BASE64" << base64_encode(remote_.get_file_reference()));
@@ -260,7 +260,7 @@ index 61ee9df..5f8af35 100644
      }
      return error;
    }
-@@ -531,6 +537,9 @@ void FileDownloader::start_up() {
+@@ -541,6 +547,9 @@ void FileDownloader::start_up() {
    try_release_fd();
  
    auto ready_parts = bitmask.as_vector();
@@ -270,7 +270,7 @@ index 61ee9df..5f8af35 100644
    auto status = parts_manager_.init(size_, size_, true, part_size, ready_parts, false, false);
    LOG(DEBUG) << "Start downloading a file of size " << size_ << ", part size " << part_size << " and "
               << ready_parts.size() << " ready parts: " << status;
-@@ -544,16 +553,8 @@ void FileDownloader::start_up() {
+@@ -554,16 +563,8 @@ void FileDownloader::start_up() {
    if (ordered_flag_) {
      ordered_parts_ = OrderedEventsProcessor<std::pair<Part, NetQueryPtr>>(parts_manager_.get_ready_prefix_count());
    }
@@ -290,7 +290,7 @@ index 61ee9df..5f8af35 100644
    update_estimated_limit();
    on_progress();
 diff --git a/td/telegram/files/FileDownloader.h b/td/telegram/files/FileDownloader.h
-index 0f0a48c..ae7b136 100644
+index 33df88e..b3fddee 100644
 --- a/td/telegram/files/FileDownloader.h
 +++ b/td/telegram/files/FileDownloader.h
 @@ -46,7 +46,7 @@ class FileDownloader final : public FileLoaderActor {
@@ -311,7 +311,7 @@ index 0f0a48c..ae7b136 100644
    int64 limit_ = 0;
  
 diff --git a/td/telegram/files/FileManager.cpp b/td/telegram/files/FileManager.cpp
-index 6f1899d..03bf9dd 100644
+index 9d0e7e2..dee0c0e 100644
 --- a/td/telegram/files/FileManager.cpp
 +++ b/td/telegram/files/FileManager.cpp
 @@ -2578,12 +2578,26 @@ void FileManager::try_flush_node(FileNodePtr node, const char *source) {
@@ -761,7 +761,7 @@ index bb6595d..c853b3e 100644
    }
  }
 diff --git a/td/telegram/net/Session.cpp b/td/telegram/net/Session.cpp
-index 49abe7d..6f9a240 100644
+index bad16cb..bee772e 100644
 --- a/td/telegram/net/Session.cpp
 +++ b/td/telegram/net/Session.cpp
 @@ -484,11 +484,11 @@ void Session::on_result(NetQueryPtr query) {
@@ -833,7 +833,7 @@ index 49abe7d..6f9a240 100644
    if (unknown_queries_.size() > MAX_INFLIGHT_QUERIES) {
      LOG(ERROR) << "With current limits `Too many queries with unknown state` error must be impossible";
      on_session_failed(Status::Error("Too many queries with unknown state"));
-@@ -1567,6 +1576,20 @@ void Session::loop() {
+@@ -1569,6 +1578,20 @@ void Session::loop() {
        }
      }
    }

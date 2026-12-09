@@ -74,7 +74,7 @@ bash scripts/build-tgcalls-ohos.sh
 
 `build-tdlib.sh` 端到端封装了
 [`ErBWs/tdlib-ohos-build`](https://github.com/ErBWs/tdlib-ohos-build)：用 DevEco
-NDK 为 arm64-v8a 交叉编译 OpenSSL（静态，`1_1_1w`）与 TDLib（release **1.8.71**），
+NDK 为 arm64-v8a 交叉编译 OpenSSL（静态，`1_1_1w`）与 TDLib（release **1.8.72**），
 在宿主机预先生成 TDLib 的 TL-schema 源码（交叉编译时必需），用 `patchelf` 把
 SONAME 规范化为 `libtdjson.so` —— 不做这一步，原生桥会**静默**加载失败。脚本是
 幂等的，可以放心重复执行。

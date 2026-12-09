@@ -82,7 +82,7 @@ bash scripts/build-tgcalls-ohos.sh
 
 `build-tdlib.sh` wraps [`ErBWs/tdlib-ohos-build`](https://github.com/ErBWs/tdlib-ohos-build)
 end to end: cross-compiles OpenSSL (static, `1_1_1w`) and TDLib (release
-**1.8.71**) for arm64-v8a, pre-generates TDLib's TL-schema sources on the host
+**1.8.72**) for arm64-v8a, pre-generates TDLib's TL-schema sources on the host
 (required when cross-compiling), and normalises the SONAME to `libtdjson.so`
 with `patchelf` — without that last step the native bridge fails to load
 **silently**. The script is idempotent; re-running it is safe.

@@ -1,8 +1,8 @@
 diff --git a/td/telegram/ChatManager.cpp b/td/telegram/ChatManager.cpp
-index f4d09af25..5ab8c15a4 100644
+index 521831f..b12369b 100644
 --- a/td/telegram/ChatManager.cpp
 +++ b/td/telegram/ChatManager.cpp
-@@ -4595,6 +4595,8 @@ void ChatManager::on_save_chat_to_database(ChatId chat_id, bool success) {
+@@ -4606,6 +4606,8 @@ void ChatManager::on_save_chat_to_database(ChatId chat_id, bool success) {
    if (!success) {
      LOG(ERROR) << "Failed to save " << chat_id << " to database";
      c->is_saved = false;
@@ -11,7 +11,7 @@ index f4d09af25..5ab8c15a4 100644
    } else {
      LOG(INFO) << "Successfully saved " << chat_id << " to database";
    }
-@@ -4623,19 +4625,26 @@ void ChatManager::load_chat_from_database_impl(ChatId chat_id, Promise<Unit> pro
+@@ -4634,19 +4636,26 @@ void ChatManager::load_chat_from_database_impl(ChatId chat_id, Promise<Unit> pro
    auto &load_chat_queries = load_chat_from_database_queries_[chat_id];
    load_chat_queries.push_back(std::move(promise));
    if (load_chat_queries.size() == 1u) {
@@ -40,7 +40,7 @@ index f4d09af25..5ab8c15a4 100644
    CHECK(chat_id.is_valid());
    if (!loaded_from_database_chats_.insert(chat_id).second) {
      return;
-@@ -4711,7 +4720,7 @@ ChatManager::Chat *ChatManager::get_chat_force(ChatId chat_id, const char *sourc
+@@ -4722,7 +4731,7 @@ ChatManager::Chat *ChatManager::get_chat_force(ChatId chat_id, const char *sourc
    }
  
    LOG(INFO) << "Trying to load " << chat_id << " from database from " << source;
@@ -49,7 +49,7 @@ index f4d09af25..5ab8c15a4 100644
    return get_chat(chat_id);
  }
  
-@@ -4841,6 +4850,8 @@ void ChatManager::on_save_channel_to_database(ChannelId channel_id, bool success
+@@ -4852,6 +4861,8 @@ void ChatManager::on_save_channel_to_database(ChannelId channel_id, bool success
    if (!success) {
      LOG(ERROR) << "Failed to save " << channel_id << " to database";
      c->is_saved = false;
@@ -58,7 +58,7 @@ index f4d09af25..5ab8c15a4 100644
    } else {
      LOG(INFO) << "Successfully saved " << channel_id << " to database";
    }
-@@ -4870,19 +4881,26 @@ void ChatManager::load_channel_from_database_impl(ChannelId channel_id, bool is_
+@@ -4881,19 +4892,26 @@ void ChatManager::load_channel_from_database_impl(ChannelId channel_id, bool is_
    load_channel_queries.push_back(std::move(promise));
    if (load_channel_queries.size() == 1u) {
      G()->td_db()->get_sqlite_pmc()->get(get_channel_database_key(channel_id),
@@ -87,7 +87,7 @@ index f4d09af25..5ab8c15a4 100644
    CHECK(channel_id.is_valid());
    if (!loaded_from_database_channels_.insert(channel_id).second) {
      return;
-@@ -5004,7 +5022,7 @@ ChatManager::Channel *ChatManager::get_channel_force(ChannelId channel_id, const
+@@ -5015,7 +5033,7 @@ ChatManager::Channel *ChatManager::get_channel_force(ChannelId channel_id, const
  
    LOG(INFO) << "Trying to load " << channel_id << " from database from " << source;
    on_load_channel_from_database(
@@ -96,7 +96,7 @@ index f4d09af25..5ab8c15a4 100644
    return get_channel(channel_id);
  }
  
-@@ -5111,8 +5129,13 @@ ChatManager::ChatFull *ChatManager::get_chat_full_force(ChatId chat_id, const ch
+@@ -5122,8 +5140,13 @@ ChatManager::ChatFull *ChatManager::get_chat_full_force(ChatId chat_id, const ch
    }
  
    LOG(INFO) << "Trying to load full " << chat_id << " from database from " << source;
@@ -111,7 +111,7 @@ index f4d09af25..5ab8c15a4 100644
    return get_chat_full(chat_id);
  }
  
-@@ -5274,8 +5297,13 @@ ChatManager::ChannelFull *ChatManager::get_channel_full_force(ChannelId channel_
+@@ -5285,8 +5308,13 @@ ChatManager::ChannelFull *ChatManager::get_channel_full_force(ChannelId channel_
    }
  
    LOG(INFO) << "Trying to load full " << channel_id << " from database from " << source;
@@ -127,10 +127,10 @@ index f4d09af25..5ab8c15a4 100644
    return get_channel_full(channel_id, only_local, source);
  }
 diff --git a/td/telegram/ChatManager.h b/td/telegram/ChatManager.h
-index 4bbbbadfb..c77d3f051 100644
+index 6ed7806..767d650 100644
 --- a/td/telegram/ChatManager.h
 +++ b/td/telegram/ChatManager.h
-@@ -843,7 +843,7 @@ class ChatManager final : public Actor {
+@@ -849,7 +849,7 @@ class ChatManager final : public Actor {
    void on_save_chat_to_database(ChatId chat_id, bool success);
    void load_chat_from_database(Chat *c, ChatId chat_id, Promise<Unit> promise);
    void load_chat_from_database_impl(ChatId chat_id, Promise<Unit> promise);
@@ -139,7 +139,7 @@ index 4bbbbadfb..c77d3f051 100644
  
    void save_channel(Channel *c, ChannelId channel_id, bool from_binlog);
    static string get_channel_database_key(ChannelId channel_id);
-@@ -853,7 +853,7 @@ class ChatManager final : public Actor {
+@@ -859,7 +859,7 @@ class ChatManager final : public Actor {
    void on_save_channel_to_database(ChannelId channel_id, bool success);
    void load_channel_from_database(Channel *c, ChannelId channel_id, Promise<Unit> promise);
    void load_channel_from_database_impl(ChannelId channel_id, bool is_recursive, Promise<Unit> promise);
@@ -149,10 +149,10 @@ index 4bbbbadfb..c77d3f051 100644
    static void save_chat_full(const ChatFull *chat_full, ChatId chat_id);
    static string get_chat_full_database_key(ChatId chat_id);
 diff --git a/td/telegram/CommunityManager.cpp b/td/telegram/CommunityManager.cpp
-index 3b2462486..817540505 100644
+index ba76641..7e03529 100644
 --- a/td/telegram/CommunityManager.cpp
 +++ b/td/telegram/CommunityManager.cpp
-@@ -982,6 +982,8 @@ void CommunityManager::on_save_community_to_database(CommunityId community_id, b
+@@ -1151,6 +1151,8 @@ void CommunityManager::on_save_community_to_database(CommunityId community_id, b
    if (!success) {
      LOG(ERROR) << "Failed to save " << community_id << " to database";
      c->is_saved = false;
@@ -161,7 +161,7 @@ index 3b2462486..817540505 100644
    } else {
      LOG(INFO) << "Successfully saved " << community_id << " to database";
    }
-@@ -1011,19 +1013,26 @@ void CommunityManager::load_community_from_database_impl(CommunityId community_i
+@@ -1180,19 +1182,26 @@ void CommunityManager::load_community_from_database_impl(CommunityId community_i
    load_community_queries.push_back(std::move(promise));
    if (load_community_queries.size() == 1u) {
      G()->td_db()->get_sqlite_pmc()->get(
@@ -190,7 +190,7 @@ index 3b2462486..817540505 100644
    CHECK(community_id.is_valid());
    if (!loaded_from_database_communities_.insert(community_id).second) {
      return;
-@@ -1180,7 +1189,7 @@ CommunityManager::Community *CommunityManager::get_community_force(CommunityId c
+@@ -1349,7 +1358,7 @@ CommunityManager::Community *CommunityManager::get_community_force(CommunityId c
  
    LOG(INFO) << "Trying to load " << community_id << " from database from " << source;
    on_load_community_from_database(
@@ -199,7 +199,7 @@ index 3b2462486..817540505 100644
    return get_community(community_id);
  }
  
-@@ -1448,8 +1457,13 @@ CommunityManager::CommunityFull *CommunityManager::get_community_full_force(Comm
+@@ -1617,8 +1626,13 @@ CommunityManager::CommunityFull *CommunityManager::get_community_full_force(Comm
    }
  
    LOG(INFO) << "Trying to load full " << community_id << " from database from " << source;
@@ -215,10 +215,10 @@ index 3b2462486..817540505 100644
  }
  
 diff --git a/td/telegram/CommunityManager.h b/td/telegram/CommunityManager.h
-index 45721a185..525e6486c 100644
+index e3ab05a..ab17b7c 100644
 --- a/td/telegram/CommunityManager.h
 +++ b/td/telegram/CommunityManager.h
-@@ -245,7 +245,7 @@ class CommunityManager final : public Actor {
+@@ -262,7 +262,7 @@ class CommunityManager final : public Actor {
  
    void load_community_from_database_impl(CommunityId community_id, Promise<Unit> promise);
  
@@ -228,10 +228,10 @@ index 45721a185..525e6486c 100644
    void return_community_full(CommunityId community_id,
                               Promise<td_api::object_ptr<td_api::communityFullInfo>> &&promise);
 diff --git a/td/telegram/MessagesManager.cpp b/td/telegram/MessagesManager.cpp
-index ceb9a9d2a..aec321bfe 100644
+index e9e5288..90e26fe 100644
 --- a/td/telegram/MessagesManager.cpp
 +++ b/td/telegram/MessagesManager.cpp
-@@ -18688,14 +18688,18 @@ void MessagesManager::load_active_live_location_messages(Promise<Unit> &&promise
+@@ -18552,14 +18552,18 @@ void MessagesManager::load_active_live_location_messages(Promise<Unit> &&promise
    if (load_active_live_location_messages_queries_.size() == 1u) {
      LOG(INFO) << "Trying to load active live location messages from database";
      G()->td_db()->get_sqlite_pmc()->get(
@@ -253,10 +253,10 @@ index ceb9a9d2a..aec321bfe 100644
      return;
    }
 diff --git a/td/telegram/MessagesManager.h b/td/telegram/MessagesManager.h
-index c46530b6a..75ed226f6 100644
+index 5eed37d..4b0fafa 100644
 --- a/td/telegram/MessagesManager.h
 +++ b/td/telegram/MessagesManager.h
-@@ -3004,7 +3004,7 @@ class MessagesManager final : public Actor {
+@@ -3014,7 +3014,7 @@ class MessagesManager final : public Actor {
  
    void process_viewed_message(Dialog *d, const vector<MessageId> &viewed_message_ids, bool is_first);
  
@@ -266,10 +266,10 @@ index c46530b6a..75ed226f6 100644
    bool try_add_active_live_location(DialogId dialog_id, const Message *m);
  
 diff --git a/td/telegram/Td.cpp b/td/telegram/Td.cpp
-index e2c0e1b78..ffebdfa99 100644
+index f2c0705..bacb5f2 100644
 --- a/td/telegram/Td.cpp
 +++ b/td/telegram/Td.cpp
-@@ -597,8 +597,12 @@ void Td::dec_actor_refcnt() {
+@@ -599,8 +599,12 @@ void Td::dec_actor_refcnt() {
        option_manager_.reset();
        LOG(DEBUG) << "OptionManager was cleared" << timer;
  
@@ -285,10 +285,10 @@ index e2c0e1b78..ffebdfa99 100644
        // NetQueryDispatcher will be closed automatically
        close_flag_ = 4;
 diff --git a/td/telegram/TdDb.cpp b/td/telegram/TdDb.cpp
-index 323606e84..092cd1733 100644
+index 8c79c4d..80dbddd 100644
 --- a/td/telegram/TdDb.cpp
 +++ b/td/telegram/TdDb.cpp
-@@ -298,7 +298,7 @@ void TdDb::do_close(bool destroy_flag, Promise<Unit> on_finished) {
+@@ -302,7 +302,7 @@ void TdDb::do_close(bool destroy_flag, Promise<Unit> on_finished) {
    }
    MultiPromiseActorSafe mpas{"TdDbCloseMultiPromiseActor"};
    mpas.add_promise(PromiseCreator::lambda(
@@ -297,7 +297,7 @@ index 323606e84..092cd1733 100644
          if (sql_connection) {
            if (destroy_flag) {
              sql_connection->close_and_destroy();
-@@ -307,7 +307,7 @@ void TdDb::do_close(bool destroy_flag, Promise<Unit> on_finished) {
+@@ -311,7 +311,7 @@ void TdDb::do_close(bool destroy_flag, Promise<Unit> on_finished) {
            }
            sql_connection.reset();
          }
@@ -307,10 +307,10 @@ index 323606e84..092cd1733 100644
    auto lock = mpas.get_promise();
  
 diff --git a/td/telegram/UserManager.cpp b/td/telegram/UserManager.cpp
-index 6a6cc29f7..af8a3e397 100644
+index 357c682..a08b5f0 100644
 --- a/td/telegram/UserManager.cpp
 +++ b/td/telegram/UserManager.cpp
-@@ -5009,6 +5009,8 @@ void UserManager::on_save_user_to_database(UserId user_id, bool success) {
+@@ -5132,6 +5132,8 @@ void UserManager::on_save_user_to_database(UserId user_id, bool success) {
      LOG(ERROR) << "Failed to save " << user_id << " to database";
      u->is_saved = false;
      u->is_status_saved = false;
@@ -319,7 +319,7 @@ index 6a6cc29f7..af8a3e397 100644
    } else {
      LOG(INFO) << "Successfully saved " << user_id << " to database";
    }
-@@ -5037,19 +5039,26 @@ void UserManager::load_user_from_database_impl(UserId user_id, Promise<Unit> pro
+@@ -5160,19 +5162,26 @@ void UserManager::load_user_from_database_impl(UserId user_id, Promise<Unit> pro
    auto &load_user_queries = load_user_from_database_queries_[user_id];
    load_user_queries.push_back(std::move(promise));
    if (load_user_queries.size() == 1u) {
@@ -348,7 +348,7 @@ index 6a6cc29f7..af8a3e397 100644
    CHECK(user_id.is_valid());
    if (!loaded_from_database_users_.insert(user_id).second) {
      return;
-@@ -5221,7 +5230,7 @@ UserManager::User *UserManager::get_user_force_impl(UserId user_id, const char *
+@@ -5344,7 +5353,7 @@ UserManager::User *UserManager::get_user_force_impl(UserId user_id, const char *
    }
  
    LOG(INFO) << "Trying to load " << user_id << " from database from " << source;
@@ -357,7 +357,7 @@ index 6a6cc29f7..af8a3e397 100644
    return get_user(user_id);
  }
  
-@@ -7935,7 +7944,7 @@ void UserManager::load_contacts(Promise<Unit> &&promise) {
+@@ -8080,7 +8089,7 @@ void UserManager::load_contacts(Promise<Unit> &&promise) {
      if (G()->use_chat_info_database() && next_contacts_sync_date_ > 0 && saved_contact_count_ != -1) {
        LOG(INFO) << "Load contacts from database";
        G()->td_db()->get_sqlite_pmc()->get(
@@ -366,7 +366,7 @@ index 6a6cc29f7..af8a3e397 100644
              send_closure(G()->user_manager(), &UserManager::on_load_contacts_from_database, std::move(value));
            }));
      } else {
-@@ -8073,7 +8082,11 @@ void UserManager::on_get_contacts_failed(Status error) {
+@@ -8218,7 +8227,11 @@ void UserManager::on_get_contacts_failed(Status error) {
    fail_promises(load_contacts_queries_, std::move(error));
  }
  
@@ -379,7 +379,7 @@ index 6a6cc29f7..af8a3e397 100644
    if (G()->close_flag()) {
      return;
    }
-@@ -8430,7 +8443,7 @@ void UserManager::load_imported_contacts(Promise<Unit> &&promise) {
+@@ -8575,7 +8588,7 @@ void UserManager::load_imported_contacts(Promise<Unit> &&promise) {
    if (load_imported_contacts_queries_.size() == 1u) {
      if (G()->use_chat_info_database()) {
        LOG(INFO) << "Load imported contacts from database";
@@ -388,7 +388,7 @@ index 6a6cc29f7..af8a3e397 100644
                                              send_closure_later(G()->user_manager(),
                                                                 &UserManager::on_load_imported_contacts_from_database,
                                                                 std::move(value));
-@@ -8444,7 +8457,11 @@ void UserManager::load_imported_contacts(Promise<Unit> &&promise) {
+@@ -8589,7 +8602,11 @@ void UserManager::load_imported_contacts(Promise<Unit> &&promise) {
    }
  }
  
@@ -401,7 +401,7 @@ index 6a6cc29f7..af8a3e397 100644
    if (G()->close_flag()) {
      return;
    }
-@@ -8936,8 +8953,13 @@ UserManager::UserFull *UserManager::get_user_full_force(UserId user_id, const ch
+@@ -9081,8 +9098,13 @@ UserManager::UserFull *UserManager::get_user_full_force(UserId user_id, const ch
    }
  
    LOG(INFO) << "Trying to load full " << user_id << " from database from " << source;
@@ -416,7 +416,7 @@ index 6a6cc29f7..af8a3e397 100644
    return get_user_full(user_id);
  }
  
-@@ -9686,7 +9708,7 @@ UserManager::SecretChat *UserManager::get_secret_chat_force(SecretChatId secret_
+@@ -9835,7 +9857,7 @@ UserManager::SecretChat *UserManager::get_secret_chat_force(SecretChatId secret_
  
    LOG(INFO) << "Trying to load " << secret_chat_id << " from database from " << source;
    on_load_secret_chat_from_database(
@@ -425,7 +425,7 @@ index 6a6cc29f7..af8a3e397 100644
    return get_secret_chat(secret_chat_id);
  }
  
-@@ -9784,6 +9806,8 @@ void UserManager::on_save_secret_chat_to_database(SecretChatId secret_chat_id, b
+@@ -9933,6 +9955,8 @@ void UserManager::on_save_secret_chat_to_database(SecretChatId secret_chat_id, b
    if (!success) {
      LOG(ERROR) << "Failed to save " << secret_chat_id << " to database";
      c->is_saved = false;
@@ -434,7 +434,7 @@ index 6a6cc29f7..af8a3e397 100644
    } else {
      LOG(INFO) << "Successfully saved " << secret_chat_id << " to database";
    }
-@@ -9813,19 +9837,26 @@ void UserManager::load_secret_chat_from_database_impl(SecretChatId secret_chat_i
+@@ -9962,19 +9986,26 @@ void UserManager::load_secret_chat_from_database_impl(SecretChatId secret_chat_i
    load_secret_chat_queries.push_back(std::move(promise));
    if (load_secret_chat_queries.size() == 1u) {
      G()->td_db()->get_sqlite_pmc()->get(
@@ -464,10 +464,10 @@ index 6a6cc29f7..af8a3e397 100644
    if (!loaded_from_database_secret_chats_.insert(secret_chat_id).second) {
      return;
 diff --git a/td/telegram/UserManager.h b/td/telegram/UserManager.h
-index 97370588c..c6802caaa 100644
+index 913d219..5010dd9 100644
 --- a/td/telegram/UserManager.h
 +++ b/td/telegram/UserManager.h
-@@ -944,7 +944,7 @@ class UserManager final : public Actor {
+@@ -957,7 +957,7 @@ class UserManager final : public Actor {
  
    void load_user_from_database_impl(UserId user_id, Promise<Unit> promise);
  
@@ -476,7 +476,7 @@ index 97370588c..c6802caaa 100644
  
    User *get_user_force(UserId user_id, const char *source);
  
-@@ -1145,7 +1145,7 @@ class UserManager final : public Actor {
+@@ -1160,7 +1160,7 @@ class UserManager final : public Actor {
  
    void save_contacts_to_database();
  
@@ -485,7 +485,7 @@ index 97370588c..c6802caaa 100644
  
    void on_get_contacts_finished(size_t expected_contact_count);
  
-@@ -1156,7 +1156,7 @@ class UserManager final : public Actor {
+@@ -1171,7 +1171,7 @@ class UserManager final : public Actor {
  
    void load_imported_contacts(Promise<Unit> &&promise);
  
@@ -494,7 +494,7 @@ index 97370588c..c6802caaa 100644
  
    void on_load_imported_contacts_finished();
  
-@@ -1218,7 +1218,7 @@ class UserManager final : public Actor {
+@@ -1233,7 +1233,7 @@ class UserManager final : public Actor {
  
    void load_secret_chat_from_database_impl(SecretChatId secret_chat_id, Promise<Unit> promise);
  
@@ -504,7 +504,7 @@ index 97370588c..c6802caaa 100644
    void on_create_new_secret_chat(SecretChatId secret_chat_id, Promise<td_api::object_ptr<td_api::chat>> &&promise);
  
 diff --git a/td/telegram/WebPagesManager.cpp b/td/telegram/WebPagesManager.cpp
-index 81447df2d..bd08e6a0f 100644
+index cc4b723..68e81a3 100644
 --- a/td/telegram/WebPagesManager.cpp
 +++ b/td/telegram/WebPagesManager.cpp
 @@ -275,6 +275,7 @@ class WebPagesManager::WebPage {
@@ -515,7 +515,7 @@ index 81447df2d..bd08e6a0f 100644
  
    template <class StorerT>
    void store(StorerT &storer) const {
-@@ -867,6 +868,7 @@ void WebPagesManager::update_web_page(unique_ptr<WebPage> web_page, WebPageId we
+@@ -859,6 +860,7 @@ void WebPagesManager::update_web_page(unique_ptr<WebPage> web_page, WebPageId we
  
      old_instant_view = std::move(page->instant_view_);
      web_page->log_event_id_ = page->log_event_id_;
@@ -523,7 +523,7 @@ index 81447df2d..bd08e6a0f 100644
    } else {
      auto it = url_to_file_source_id_.find(web_page->url_);
      if (it != url_to_file_source_id_.end()) {
-@@ -1310,7 +1312,7 @@ void WebPagesManager::load_web_page_instant_view(WebPageId web_page_id, bool onl
+@@ -1309,7 +1311,7 @@ void WebPagesManager::load_web_page_instant_view(WebPageId web_page_id, bool onl
          LOG(INFO) << "Load " << web_page_id << " instant view from database";
          G()->td_db()->get_sqlite_pmc()->get(
              get_web_page_instant_view_database_key(web_page_id),
@@ -532,7 +532,7 @@ index 81447df2d..bd08e6a0f 100644
                send_closure(actor_id, &WebPagesManager::on_load_web_page_instant_view_from_database, web_page_id,
                             std::move(value));
              }));
-@@ -1335,7 +1337,11 @@ void WebPagesManager::load_web_page_instant_view(WebPageId web_page_id, bool onl
+@@ -1334,7 +1336,11 @@ void WebPagesManager::load_web_page_instant_view(WebPageId web_page_id, bool onl
    }
  }
  
@@ -545,7 +545,7 @@ index 81447df2d..bd08e6a0f 100644
    if (G()->close_flag()) {
      return;
    }
-@@ -1486,9 +1492,12 @@ void WebPagesManager::load_web_page_by_url(string url, bool only_local, Promise<
+@@ -1485,9 +1491,12 @@ void WebPagesManager::load_web_page_by_url(string url, bool only_local, Promise<
    auto key = get_web_page_url_database_key(url);
    G()->td_db()->get_sqlite_pmc()->get(
        key, PromiseCreator::lambda([actor_id = actor_id(this), url = std::move(url), only_local,
@@ -560,7 +560,7 @@ index 81447df2d..bd08e6a0f 100644
        }));
  }
  
-@@ -2590,11 +2599,13 @@ void WebPagesManager::save_web_page(const WebPage *web_page, WebPageId web_page_
+@@ -2589,11 +2598,13 @@ void WebPagesManager::save_web_page(const WebPage *web_page, WebPageId web_page_
      }
    }
  
@@ -576,7 +576,7 @@ index 81447df2d..bd08e6a0f 100644
        }));
  }
  
-@@ -2629,7 +2640,7 @@ string WebPagesManager::get_web_page_database_key(WebPageId web_page_id) {
+@@ -2628,7 +2639,7 @@ string WebPagesManager::get_web_page_database_key(WebPageId web_page_id) {
    return PSTRING() << "wp" << web_page_id.get();
  }
  
@@ -585,7 +585,7 @@ index 81447df2d..bd08e6a0f 100644
    if (G()->close_flag()) {
      return;
    }
-@@ -2639,9 +2650,13 @@ void WebPagesManager::on_save_web_page_to_database(WebPageId web_page_id, bool s
+@@ -2638,9 +2649,13 @@ void WebPagesManager::on_save_web_page_to_database(WebPageId web_page_id, bool s
      return;
    }
  
@@ -600,7 +600,7 @@ index 81447df2d..bd08e6a0f 100644
    } else {
      LOG(INFO) << "Successfully saved " << web_page_id << " to database";
      if (web_page->log_event_id_ != 0) {
-@@ -2663,17 +2678,22 @@ void WebPagesManager::load_web_page_from_database(WebPageId web_page_id, Promise
+@@ -2662,17 +2677,22 @@ void WebPagesManager::load_web_page_from_database(WebPageId web_page_id, Promise
    load_web_page_queries.push_back(std::move(promise));
    if (load_web_page_queries.size() == 1u) {
      G()->td_db()->get_sqlite_pmc()->get(get_web_page_database_key(web_page_id),
@@ -625,7 +625,7 @@ index 81447df2d..bd08e6a0f 100644
    CHECK(web_page_id.is_valid());
    if (!loaded_from_database_web_pages_.insert(web_page_id).second) {
      return;
-@@ -2705,9 +2725,11 @@ void WebPagesManager::on_load_web_page_from_database(WebPageId web_page_id, stri
+@@ -2704,9 +2724,11 @@ void WebPagesManager::on_load_web_page_from_database(WebPageId web_page_id, stri
          if (web_page != nullptr && can_web_page_be_album(web_page) && !web_page->instant_view_.is_empty_ &&
              !web_page->instant_view_.is_loaded_) {
            LOG(INFO) << "Forcibly load instant view of " << web_page_id;
@@ -640,7 +640,7 @@ index 81447df2d..bd08e6a0f 100644
          }
        }
      }
-@@ -2735,8 +2757,10 @@ const WebPagesManager::WebPage *WebPagesManager::get_web_page_force(WebPageId we
+@@ -2734,8 +2756,10 @@ const WebPagesManager::WebPage *WebPagesManager::get_web_page_force(WebPageId we
    }
  
    LOG(INFO) << "Trying to load " << web_page_id << " from database";
@@ -654,7 +654,7 @@ index 81447df2d..bd08e6a0f 100644
  }
  
 diff --git a/td/telegram/WebPagesManager.h b/td/telegram/WebPagesManager.h
-index e7f31de2b..94fb57d2f 100644
+index e7f31de..94fb57d 100644
 --- a/td/telegram/WebPagesManager.h
 +++ b/td/telegram/WebPagesManager.h
 @@ -173,11 +173,11 @@ class WebPagesManager final : public Actor {
@@ -689,7 +689,7 @@ index e7f31de2b..94fb57d2f 100644
  
    FlatHashMap<WebPageId, string, WebPageIdHash> pending_web_page_urls_;
 diff --git a/tddb/td/db/SqliteDb.cpp b/tddb/td/db/SqliteDb.cpp
-index 34e25a30d..9b4175993 100644
+index 34e25a3..9b41759 100644
 --- a/tddb/td/db/SqliteDb.cpp
 +++ b/tddb/td/db/SqliteDb.cpp
 @@ -126,11 +126,12 @@ Status SqliteDb::exec(CSlice cmd) {
@@ -788,7 +788,7 @@ index 34e25a30d..9b4175993 100644
    auto status = exec("SELECT count(*) FROM sqlite_master");
    if (status.is_ok()) {
 diff --git a/tddb/td/db/SqliteDb.h b/tddb/td/db/SqliteDb.h
-index d6e510985..6b19878c5 100644
+index d6e5109..6b19878 100644
 --- a/tddb/td/db/SqliteDb.h
 +++ b/tddb/td/db/SqliteDb.h
 @@ -16,6 +16,7 @@
@@ -817,7 +817,7 @@ index d6e510985..6b19878c5 100644
    void set_cipher_version(int32 cipher_version);
  };
 diff --git a/tddb/td/db/SqliteKeyValue.cpp b/tddb/td/db/SqliteKeyValue.cpp
-index f93c2ef2a..fff064e5a 100644
+index f93c2ef..fff064e 100644
 --- a/tddb/td/db/SqliteKeyValue.cpp
 +++ b/tddb/td/db/SqliteKeyValue.cpp
 @@ -51,13 +51,17 @@ Status SqliteKeyValue::drop() {
@@ -905,7 +905,7 @@ index f93c2ef2a..fff064e5a 100644
  
  string SqliteKeyValue::next_prefix(Slice prefix) {
 diff --git a/tddb/td/db/SqliteKeyValue.h b/tddb/td/db/SqliteKeyValue.h
-index 4e1b9b58a..2eab8962c 100644
+index 4e1b9b5..2eab896 100644
 --- a/tddb/td/db/SqliteKeyValue.h
 +++ b/tddb/td/db/SqliteKeyValue.h
 @@ -41,6 +41,14 @@ class SqliteKeyValue {
@@ -924,7 +924,7 @@ index 4e1b9b58a..2eab8962c 100644
  
    string get(Slice key);
 diff --git a/tddb/td/db/SqliteKeyValueAsync.cpp b/tddb/td/db/SqliteKeyValueAsync.cpp
-index 00180de00..3f51b633c 100644
+index 00180de..3f51b63 100644
 --- a/tddb/td/db/SqliteKeyValueAsync.cpp
 +++ b/tddb/td/db/SqliteKeyValueAsync.cpp
 @@ -8,6 +8,8 @@
@@ -1080,7 +1080,7 @@ index 00180de00..3f51b633c 100644
  
      void start_up() final {
 diff --git a/tddb/td/db/SqliteKeyValueAsync.h b/tddb/td/db/SqliteKeyValueAsync.h
-index 0a540c261..615617977 100644
+index 0a540c2..6156179 100644
 --- a/tddb/td/db/SqliteKeyValueAsync.h
 +++ b/tddb/td/db/SqliteKeyValueAsync.h
 @@ -16,6 +16,17 @@
@@ -1102,7 +1102,7 @@ index 0a540c261..615617977 100644
   public:
    virtual ~SqliteKeyValueAsyncInterface() = default;
 diff --git a/tddb/td/db/SqliteStatement.cpp b/tddb/td/db/SqliteStatement.cpp
-index ae15954e8..dcce6852e 100644
+index ae15954..dcce685 100644
 --- a/tddb/td/db/SqliteStatement.cpp
 +++ b/tddb/td/db/SqliteStatement.cpp
 @@ -72,9 +72,12 @@ Result<string> SqliteStatement::explain() {
@@ -1140,7 +1140,7 @@ index ae15954e8..dcce6852e 100644
  
  void SqliteStatement::StmtDeleter::operator()(tdsqlite3_stmt *stmt) {
 diff --git a/tddb/td/db/SqliteStatement.h b/tddb/td/db/SqliteStatement.h
-index 75d2b5ad2..f09e24fb5 100644
+index 75d2b5a..f09e24f 100644
 --- a/tddb/td/db/SqliteStatement.h
 +++ b/tddb/td/db/SqliteStatement.h
 @@ -33,11 +33,13 @@ class SqliteStatement {
@@ -1158,7 +1158,7 @@ index 75d2b5ad2..f09e24fb5 100644
    Slice view_blob(int id) TD_WARN_UNUSED_RESULT;
    int32 view_int32(int id) TD_WARN_UNUSED_RESULT;
 diff --git a/tddb/td/db/detail/RawSqliteDb.h b/tddb/td/db/detail/RawSqliteDb.h
-index d4597fe5d..498a9fcfd 100644
+index d4597fe..498a9fc 100644
 --- a/tddb/td/db/detail/RawSqliteDb.h
 +++ b/tddb/td/db/detail/RawSqliteDb.h
 @@ -48,16 +48,14 @@ class RawSqliteDb {
