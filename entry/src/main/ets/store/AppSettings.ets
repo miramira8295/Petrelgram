@@ -21,7 +21,8 @@ import {
 import { setCrashUploadOptOut } from '../services/crashRecordStore';
 import { LIGHT_DEFAULT } from '../util/materialTuning';
 import { common, ConfigurationConstant } from '@kit.AbilityKit';
-import { batteryInfo, commonEventManager } from '@kit.BasicServicesKit';
+import { batteryInfo, commonEventManager, deviceInfo } from '@kit.BasicServicesKit';
+import { defaultSendByEnterForDevice } from '../util/mouseInteraction';
 import { CACHE_LIMIT_DEFAULT } from './CacheLimit';
 import { GESTURE_CLASSIC } from '../util/messageGestures';
 import { logE } from '../util/log';
@@ -583,7 +584,8 @@ export async function initSettings(context: common.Context): Promise<void> {
     AppStorage.setOrCreate(KEY_THREE_LINES, await s.get(KEY_THREE_LINES, false) as boolean);
     AppStorage.setOrCreate(KEY_REDUCE_ANIM, await s.get(KEY_REDUCE_ANIM, false) as boolean);
     AppStorage.setOrCreate(KEY_PREFER_IPV6, await s.get(KEY_PREFER_IPV6, false) as boolean);
-    AppStorage.setOrCreate(KEY_SEND_BY_ENTER, await s.get(KEY_SEND_BY_ENTER, false) as boolean);
+    AppStorage.setOrCreate(KEY_SEND_BY_ENTER,
+      await s.get(KEY_SEND_BY_ENTER, defaultSendByEnterForDevice(deviceInfo.deviceType)) as boolean);
     AppStorage.setOrCreate(KEY_IN_APP_BROWSER, await s.get(KEY_IN_APP_BROWSER, true) as boolean);
     AppStorage.setOrCreate(KEY_EXTERNAL_LINK_ACTION,
       await s.get(KEY_EXTERNAL_LINK_ACTION, EXT_LINK_DEFAULT) as string);
@@ -717,7 +719,7 @@ export async function initSettings(context: common.Context): Promise<void> {
     AppStorage.setOrCreate(KEY_NIGHT_MODE, NIGHT_SYSTEM);
     AppStorage.setOrCreate(KEY_REDUCE_ANIM, false);
     AppStorage.setOrCreate(KEY_PREFER_IPV6, false);
-    AppStorage.setOrCreate(KEY_SEND_BY_ENTER, false);
+    AppStorage.setOrCreate(KEY_SEND_BY_ENTER, defaultSendByEnterForDevice(deviceInfo.deviceType));
     AppStorage.setOrCreate(KEY_IN_APP_BROWSER, true);
     applySystemMaterial(SYSTEM_MATERIAL_DEFAULT);
     AppStorage.setOrCreate(KEY_MATERIAL_LIGHT, LIGHT_DEFAULT);

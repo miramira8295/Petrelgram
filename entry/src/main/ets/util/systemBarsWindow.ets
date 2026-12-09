@@ -1,6 +1,6 @@
 // 把 util/systemBarsHidden 的仲裁结果推给窗口。记账在那边（纯函数、有单测），
 // 这里只负责取窗口、排队、调 setWindowSystemBarEnable。
-import { common } from '@kit.AbilityKit';
+import { common, ConfigurationConstant } from '@kit.AbilityKit';
 import { window } from '@kit.ArkUI';
 import { deviceInfo } from '@kit.BasicServicesKit';
 import {
@@ -10,6 +10,11 @@ import {
 import { logE } from './log';
 import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from './layoutBreakpoint';
 import { homeCardBottomMarginVp } from './pageMargin';
+import {
+  KEY_WINDOW_DECOR_HEIGHT_VP, KEY_WINDOW_DECOR_IMMERSIVE,
+  KEY_WINDOW_TITLE_AVOID_RIGHT_VP, shouldMatchBottomTopMargin,
+  shouldUseImmersiveWindowDecor
+} from './windowDecorPolicy';
 
 // 窗口操作串行排队；序号保证只有最新的决定落地。
 let applyTask: Promise<void> = Promise.resolve();
@@ -21,6 +26,10 @@ let topAvoidWaiters: Array<() => void> = [];
 
 const TOP_AVOID_RESTORE_TIMEOUT_MS: number = 90;
 let matchBottomMargin: boolean = false;
+let decorImmersiveActive: boolean = false;
+let decorDarkOverride: boolean | null = null;
+let lastDecorAppDark: boolean = false;
+let desktopWasFloatingBeforeFullscreen: boolean = false;
 
 function barsFor(hidden: boolean): Array<'status' | 'navigation'> {
   return hidden ? [] : ['status', 'navigation'];
@@ -29,6 +38,92 @@ function barsFor(hidden: boolean): Array<'status' | 'navigation'> {
 export function setSystemBarsMainWindow(win: window.Window | null): void {
   mainWinRef = win;
   matchBottomMargin = false;
+  if (win === null) {
+    decorImmersiveActive = false;
+    decorDarkOverride = null;
+    desktopWasFloatingBeforeFullscreen = false;
+  }
+}
+
+export function setWindowDecorImmersiveState(
+  immersive: boolean,
+  avoidRightVp: number,
+  decorHeightVp: number
+): void {
+  decorImmersiveActive = immersive;
+  AppStorage.setOrCreate<boolean>(KEY_WINDOW_DECOR_IMMERSIVE, immersive);
+  AppStorage.setOrCreate<number>(KEY_WINDOW_TITLE_AVOID_RIGHT_VP, immersive ? avoidRightVp : 0);
+  AppStorage.setOrCreate<number>(KEY_WINDOW_DECOR_HEIGHT_VP, immersive ? decorHeightVp : 0);
+  noteSystemTopAvoidHeight(systemTopAvoidVp);
+}
+
+export function applyWindowDecorButtonTheme(appDark: boolean): void {
+  lastDecorAppDark = appDark;
+  const win = mainWinRef;
+  if (win === null || !decorImmersiveActive) { return; }
+  const effectiveDark: boolean = decorDarkOverride !== null ? decorDarkOverride : appDark;
+  try {
+    win.setDecorButtonStyle({
+      colorMode: effectiveDark
+        ? ConfigurationConstant.ColorMode.COLOR_MODE_DARK
+        : ConfigurationConstant.ColorMode.COLOR_MODE_LIGHT,
+      buttonBackgroundSize: 28,
+      buttonIconSize: 20
+    });
+  } catch (e) {
+    logE(`setDecorButtonStyle failed: ${(e as Error).message}`);
+  }
+}
+
+export function setWindowDecorDarkOverride(dark: boolean | null, appDark: boolean = lastDecorAppDark): void {
+  decorDarkOverride = dark;
+  applyWindowDecorButtonTheme(appDark);
+}
+
+export function startDesktopWindowMove(): void {
+  const win = mainWinRef;
+  if (win === null || !decorImmersiveActive) { return; }
+  try {
+    win.startMoving().catch((e: Error): void => {
+      logE(`startMoving failed: ${e.message}`);
+    });
+  } catch (e) {
+    logE(`startMoving threw: ${(e as Error).message}`);
+  }
+}
+
+export function setDesktopViewerFullscreen(enter: boolean): boolean {
+  const win = mainWinRef;
+  if (win === null) { return false; }
+  try {
+    const isFree: boolean = deviceInfo.sdkApiVersion >= 22
+      ? win.isInFreeWindowMode()
+      : deviceInfo.deviceType === '2in1';
+    const status: number = Number(win.getWindowStatus());
+    if (!shouldUseImmersiveWindowDecor(deviceInfo.deviceType, isFree, status) &&
+      deviceInfo.deviceType !== '2in1') {
+      return false;
+    }
+    if (enter) {
+      desktopWasFloatingBeforeFullscreen = status === window.WindowStatusType.FLOATING;
+      win.maximize(window.MaximizePresentation.ENTER_IMMERSIVE).catch((e: Error): void => {
+        logE(`viewer maximize enter failed: ${e.message}`);
+      });
+    } else if (desktopWasFloatingBeforeFullscreen) {
+      desktopWasFloatingBeforeFullscreen = false;
+      win.recover().catch((e: Error): void => {
+        logE(`viewer recover failed: ${e.message}`);
+      });
+    } else {
+      win.maximize(window.MaximizePresentation.EXIT_IMMERSIVE).catch((e: Error): void => {
+        logE(`viewer maximize exit failed: ${e.message}`);
+      });
+    }
+    return true;
+  } catch (e) {
+    logE(`setDesktopViewerFullscreen failed: ${(e as Error).message}`);
+    return false;
+  }
 }
 
 function shouldMatchBottomMargin(): boolean {
@@ -66,7 +161,7 @@ export function noteSystemTopAvoidHeight(topVp: number): void {
   // 查看器或直播临时藏栏时保留底页位置；窗口自身进入全屏时，0 就是新的安全区。
   if (topVp > 0 || !isSystemBarsHiddenApplied()) {
     expectedTopSafeVp = topVp;
-    matchBottomMargin = topVp === 0 && shouldMatchBottomMargin();
+    matchBottomMargin = shouldMatchBottomTopMargin(topVp, decorImmersiveActive, topVp === 0 && shouldMatchBottomMargin());
     if (matchBottomMargin) {
       refreshWindowTopMargin();
     } else {

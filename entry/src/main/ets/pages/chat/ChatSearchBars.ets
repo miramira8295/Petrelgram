@@ -85,6 +85,7 @@ export struct SearchHeader {
   // @Trace。
   @Require @Param search: SearchSession;
   @Param topSafe: number = 0;
+  @Param titleButtonAvoidRightVp: number = 0;
 
   // 函数型入参一律 @Event：调用点传的是内联箭头函数，页面每重建一次都是一个新
   // 闭包，若留作 @Param，那个 `!==` 恒不相等会让本层跟着页面的每次重建白刷；
@@ -186,9 +187,9 @@ export struct SearchHeader {
     .alignItems(VerticalAlign.Center);
     }
     }
-    .width('calc(100% - 24vp)')
+    .width(`calc(100% - ${24 + this.titleButtonAvoidRightVp}vp)`)
     .height(CHAT_SEARCH_HEADER_BASE_HEIGHT - 16)
-    .margin({ left: 12, right: 12, top: this.topSafe + 8, bottom: 8 })
+    .margin({ left: 12, right: 12 + this.titleButtonAvoidRightVp, top: this.topSafe + 8, bottom: 8 })
     .transition(TransitionEffect.OPACITY
       .combine(TransitionEffect.translate({ y: -5 }))
       .animation({

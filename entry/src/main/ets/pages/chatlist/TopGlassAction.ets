@@ -7,6 +7,7 @@
 // 按下缩放/透明度与跟手位移都写在最外层 Stack 上，这样整颗按钮（含命中区）
 // 一起反馈，不会出现只有图标动、外层纹丝不动。
 import { NativeGlassHost } from '../chat/NativeGlassHost';
+import { shouldSuppressTouchFollow } from '../../util/mouseInteraction';
 
 @Component
 export struct TopGlassAction {
@@ -35,18 +36,19 @@ export struct TopGlassAction {
 
   // 按下记原点，Move 只算与原点之差（黏在手指上），幅度夹 ±3vp；松手归零。
   private track(event: TouchEvent): void {
+    const suppressFollow: boolean = shouldSuppressTouchFollow(event.source === SourceType.Mouse);
     if (event.type === TouchType.Down) {
       this.pressed = true;
       this.grabDX = 0;
       this.grabDY = 0;
-      if (event.touches.length > 0) {
+      if (!suppressFollow && event.touches.length > 0) {
         this.grabStartX = event.touches[0].x;
         this.grabStartY = event.touches[0].y;
       }
       return;
     }
     if (event.type === TouchType.Move) {
-      if (!this.pressed || event.touches.length === 0) {
+      if (suppressFollow || !this.pressed || event.touches.length === 0) {
         return;
       }
       const dx: number = (event.touches[0].x - this.grabStartX) * 0.18;
@@ -93,6 +95,7 @@ export struct TopGlassAction {
     .animation({ duration: 130, curve: Curve.EaseOut })
     .translate({ x: this.grabDX, y: this.grabDY })
     .enabled(this.interactive)
+    .hoverEffect(HoverEffect.Highlight)
     .accessibilityText(this.label)
     .onTouch((event: TouchEvent): void => { this.track(event); })
     .onClick((): void => { this.onTap(); });

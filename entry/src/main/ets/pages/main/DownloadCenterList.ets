@@ -13,6 +13,7 @@ import {
 } from '../../util/downloadCenterRows';
 import { DcRowVM } from '../../util/downloadCenterRowVM';
 import { DownloadDeleteEffects } from '../../util/downloadDeleteEffects';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
 // 下载中心一个页签的列表（2026-09-15；第四版行复用，第五版加折叠行、排序切换、长按菜单）。
 //
@@ -47,6 +48,8 @@ export struct DownloadCenterList {
   @Event onToggleGroup: () => void = (): void => {};
   @Event onListEnd: () => void = (): void => {};
   @Event onRetry: () => void = (): void => {};
+  @Local private menuItemId: string = '';
+  @Local private contextMenuShown: boolean = false;
 
   build() {
     List() {
@@ -71,7 +74,32 @@ export struct DownloadCenterList {
                 .reuse({ reuseId: (): string => vm.layout });
             }
             .width('100%')
-            .bindContextMenu(this.rowMenu(vm), ResponseType.LongPress);
+            .hoverEffect(HoverEffect.Highlight)
+            .parallelGesture(
+              LongPressGesture({ fingers: 1, repeat: false, duration: 420 })
+                .onAction((): void => {
+                  this.menuItemId = vm.itemId;
+                  this.contextMenuShown = true;
+                })
+            )
+            .onMouse((event: MouseEvent): void => {
+              if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+                event.stopPropagation();
+                this.menuItemId = vm.itemId;
+                this.contextMenuShown = true;
+              }
+            })
+            .bindContextMenu(
+              this.contextMenuShown && this.menuItemId === vm.itemId,
+              this.rowMenu(vm),
+              {
+                onDisappear: (): void => {
+                  if (this.menuItemId === vm.itemId) {
+                    this.contextMenuShown = false;
+                  }
+                }
+              }
+            );
           }
         }
         .width('100%')

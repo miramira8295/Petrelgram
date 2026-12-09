@@ -55,7 +55,14 @@ import { initA11yState } from '../util/a11yState';
 import { flushDiagLog, logE, logW } from '../util/log';
 import { ColorModeBaseline } from '../util/configChange';
 import { bumpMaterialEpoch } from '../util/overlayMaterial';
-import { noteSystemTopAvoidHeight, refreshWindowTopMargin, setSystemBarsMainWindow } from '../util/systemBarsWindow';
+import {
+  applyWindowDecorButtonTheme, noteSystemTopAvoidHeight, refreshWindowTopMargin,
+  setSystemBarsMainWindow, setWindowDecorImmersiveState
+} from '../util/systemBarsWindow';
+import {
+  DESKTOP_DECOR_HEIGHT_VP, KEY_WINDOW_DECOR_IMMERSIVE, desktopWindowLimitsPx,
+  shouldUseImmersiveWindowDecor, titleButtonAvoidRightVp
+} from '../util/windowDecorPolicy';
 import {
   KEY_SCREEN_CORNERS_ACTIVE, KEY_SCREEN_CORNER_BL_VP, KEY_SCREEN_CORNER_BR_VP,
   KEY_SCREEN_CORNER_TL_VP, KEY_SCREEN_CORNER_TR_VP, RawRoundedCorner, ScreenCornerRadii,
@@ -94,6 +101,8 @@ export default class EntryAbility extends UIAbility {
   // 上一次跑缓存收缩的时间戳；配合 CACHE_TRIM_MIN_INTERVAL_MS 防止频繁切前台反复触发重操作。
   private lastCacheTrimAt: number = 0;
   private lastScreenCornerKey: string = '';
+  private decorHiddenByApp: boolean = false;
+  private decorLimitsAppliedDensity: number = 0;
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     // Before anything that formats text: stores build chat previews during
@@ -345,6 +354,7 @@ export default class EntryAbility extends UIAbility {
     // 不用 getColorSync 从资源里取：那条路在本项目实测会在深色模式下仍然
     // 返回浅色值（theme.ets:31 的注释记着这个坑）。
     this.applyWindowBackground(win, dark);
+    applyWindowDecorButtonTheme(dark);
     try {
       win.setWindowSystemBarProperties({
         statusBarColor: '#00000000',
@@ -496,6 +506,51 @@ export default class EntryAbility extends UIAbility {
     }
   }
 
+  private refreshWindowDecor(win: window.Window): void {
+    if (!this.contentLoaded) {
+      return;
+    }
+    try {
+      const isFree: boolean = deviceInfo.sdkApiVersion >= 22
+        ? win.isInFreeWindowMode() : (deviceInfo.deviceType === '2in1');
+      const status: number = Number(win.getWindowStatus());
+      const immersive: boolean = shouldUseImmersiveWindowDecor(deviceInfo.deviceType, isFree, status);
+      if (immersive) {
+        if (!this.decorHiddenByApp) {
+          win.setWindowDecorVisible(false);
+          this.decorHiddenByApp = true;
+        }
+        win.setWindowDecorHeight(DESKTOP_DECOR_HEIGHT_VP);
+        const rect: window.TitleButtonRect = win.getTitleButtonRect();
+        const avoidRight: number = titleButtonAvoidRightVp(rect.width, rect.right, true);
+        setWindowDecorImmersiveState(true, avoidRight, DESKTOP_DECOR_HEIGHT_VP);
+        applyWindowDecorButtonTheme(darkResourceMode(this.context));
+        const density: number = this.uiDensity > 0 ? this.uiDensity : 1;
+        if (Math.abs(density - this.decorLimitsAppliedDensity) > 0.001) {
+          this.decorLimitsAppliedDensity = density;
+          const limits = desktopWindowLimitsPx(density);
+          win.setWindowLimits({ minWidth: limits.minWidth, minHeight: limits.minHeight })
+            .catch((err: Error): void => {
+              logE(`setWindowLimits failed: ${err.message}`);
+            });
+        }
+      } else {
+        if (this.decorHiddenByApp) {
+          this.decorHiddenByApp = false;
+          try {
+            win.setWindowDecorVisible(true);
+          } catch (e) {
+            logE(`restore window decor failed: ${(e as Error).message}`);
+          }
+        }
+        setWindowDecorImmersiveState(false, 0, 0);
+      }
+    } catch (e) {
+      logE(`refreshWindowDecor failed: ${(e as Error).message}`);
+      setWindowDecorImmersiveState(false, 0, 0);
+    }
+  }
+
   private refreshWindowInsets(win: window.Window, modeChanged: boolean = false): void {
     try {
       const ui = win.getUIContext();
@@ -633,6 +688,7 @@ export default class EntryAbility extends UIAbility {
         this.applyImmersiveStatusBar();
         this.refreshWindowInsets(win, true);
         this.refreshScreenCorners(win);
+        this.refreshWindowDecor(win);
       });
       win.on('windowSizeChange', (size) => {
         // px2vp 依赖当前显示密度。灭屏/亮屏那一瞬间这个回调会带着尚未恢复的
@@ -674,6 +730,7 @@ export default class EntryAbility extends UIAbility {
       win.on('systemDensityChange', () => {
         this.refreshWindowInsets(win);
         this.refreshScreenCorners(win);
+        this.refreshWindowDecor(win);
       });
     } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to set full-screen layout. Cause: %{public}s', JSON.stringify(err));
@@ -712,7 +769,33 @@ export default class EntryAbility extends UIAbility {
       this.contentLoaded = true;
       this.showShareReadFailure();
       try {
-        this.applyWindowBackground(windowStage.getMainWindowSync(), darkResourceMode(this.context));
+        const loadedWin: window.Window = windowStage.getMainWindowSync();
+        this.applyWindowBackground(loadedWin, darkResourceMode(this.context));
+        this.refreshWindowDecor(loadedWin);
+        try {
+          loadedWin.on('windowTitleButtonRectChange', (rect: window.TitleButtonRect): void => {
+            if (AppStorage.get<boolean>(KEY_WINDOW_DECOR_IMMERSIVE) === true) {
+              setWindowDecorImmersiveState(
+                true,
+                titleButtonAvoidRightVp(rect.width, rect.right, true),
+                DESKTOP_DECOR_HEIGHT_VP
+              );
+            }
+          });
+        } catch (e) {
+          logE(`subscribe windowTitleButtonRectChange failed: ${(e as Error).message}`);
+        }
+        if (deviceInfo.sdkApiVersion >= 22) {
+          try {
+            loadedWin.on('freeWindowModeChange', (): void => {
+              this.refreshWindowDecor(loadedWin);
+              this.refreshWindowInsets(loadedWin, true);
+              this.refreshScreenCorners(loadedWin);
+            });
+          } catch (e) {
+            logE(`subscribe freeWindowModeChange failed: ${(e as Error).message}`);
+          }
+        }
       } catch (e) {
         logE(`applyWindowBackground after loadContent failed: ${(e as Error).message}`);
       }
@@ -727,6 +810,9 @@ export default class EntryAbility extends UIAbility {
     // 注销 onWindowStageCreate 里挂的窗口监听（官方《窗口监听》：防泄漏）。
     const win: window.Window | null = this.mainWin;
     this.mainWin = null;
+    this.decorHiddenByApp = false;
+    this.decorLimitsAppliedDensity = 0;
+    setWindowDecorImmersiveState(false, 0, 0);
     setSystemBarsMainWindow(null);
     const onFold: ((mode: display.FoldDisplayMode) => void) | null = this.foldModeCallback;
     this.foldModeCallback = null;
@@ -746,6 +832,18 @@ export default class EntryAbility extends UIAbility {
       win.off('avoidAreaChange');
       win.off('keyboardHeightChange');
       win.off('systemDensityChange');
+      try {
+        win.off('windowTitleButtonRectChange');
+      } catch (_e) {
+        // Ignore on devices without window decor support.
+      }
+      if (deviceInfo.sdkApiVersion >= 22) {
+        try {
+          win.off('freeWindowModeChange');
+        } catch (_e) {
+          // Ignore on unsupported devices.
+        }
+      }
     } catch (e) {
       logE(`window listener teardown failed: ${(e as Error).message}`);
     }

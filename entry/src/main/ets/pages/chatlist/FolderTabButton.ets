@@ -3,6 +3,7 @@ import { navigationHaptics } from '../../services/NavigationHaptics';
 import { getActiveTdAccountSlot, getTdClient } from '../../tdkit/Globals';
 import { TdClient } from '../../tdkit/TdClient';
 import { containerBlur, overlayMaterial } from '../../util/overlayMaterial';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
 export type FolderTabAction = 'reorder' | 'edit' | 'mute' | 'markRead' | 'unread' | 'delete';
 
@@ -73,6 +74,15 @@ export struct FolderTabButton {
     navigationHaptics.play('folder');
   }
 
+  private openByRightClick(): void {
+    if (this.shown || this.pending !== null || !this.foreground) { return; }
+    this.pressedOwner = getTdClient();
+    this.pressedSlot = getActiveTdAccountSlot();
+    this.fingerDown = false;
+    this.consumed = true;
+    this.shown = true;
+  }
+
   private choose(action: FolderTabAction): void {
     if (!this.shown) { return; }
     this.pending = action;
@@ -130,6 +140,13 @@ export struct FolderTabButton {
       .onAreaChange((_old: Area, area: Area): void => this.onFrame(area))
       .onTouch((event: TouchEvent): void => this.touch(event))
       .onClick((): void => this.tap())
+      .hoverEffect(HoverEffect.Highlight)
+      .onMouse((event: MouseEvent): void => {
+        if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+          event.stopPropagation();
+          this.openByRightClick();
+        }
+      })
       .parallelGesture(LongPressGesture({ fingers: 1, duration: 420, repeat: false })
         .onAction((): void => this.hold()))
       .bindContextMenu(this.shown, this.menu(), {

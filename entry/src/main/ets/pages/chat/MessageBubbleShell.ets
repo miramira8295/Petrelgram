@@ -66,6 +66,7 @@ import { DiceEndFrame } from './DiceEndFrame';
 import { menuPreviewCompact } from '../../util/menuPreview';
 import { bubbleGlassFill } from '../../util/surfaceGlass';
 import { firstFinger } from '../../util/firstFinger';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
 // 气泡玻璃自绘：明确不指望 systemMaterial（系统已收回组件级材质），
 // 和输入栏同一对函数，受「界面模糊质感」开关与档位控制。
@@ -2183,6 +2184,17 @@ export struct MessageBubbleShell {
           const touch = firstFinger(event.touches) ?? firstFinger(event.changedTouches);
           this.swipeFromEdge = touch !== undefined
             && isEdgeSwipeStart(touch.windowX, this.env.screenWidthVp);
+        }
+      })
+      .onMouse((event: MouseEvent): void => {
+        if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release) &&
+          !this.draggingMessage && !this.data.selectionActive) {
+          event.stopPropagation();
+          this.recordRowMenuOffset(event.x);
+          this.askEditable();
+          this.askDeletable();
+          this.dragGesture.markMenuOpened();
+          this.context.msgContextMenuShown = true;
         }
       });
       // 认领之后，消息表面上的每个 onClick 都会自己早退（搜 gestureClaimed）。

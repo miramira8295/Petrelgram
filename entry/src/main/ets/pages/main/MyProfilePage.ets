@@ -11,8 +11,10 @@ import {
 import { TelegramQrScanner } from '../../services/TelegramQrScanner';
 import { pageMarginVp } from '../../util/pageMargin';
 import {
-  HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_MD, WIDTH_BP_SM
+  HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_MD, WIDTH_BP_SM,
+  isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
+import { KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane } from '../../util/windowDecorPolicy';
 import { curves, promptAction, router } from '@kit.ArkUI';
 import { flushPendingNavs } from '../../util/pendingNavFlush';
 import {
@@ -159,6 +161,7 @@ export struct MyProfilePage {
   @State private profileContentWidth: number = 0;
   onOpenSettings: () => void = (): void => {};
   @StorageProp('topSafeHeight') topSafe: number = 0;
+  @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
   // 玻璃按钮的深色染色（只影响材质不可用时的降级路径）。
   @StorageProp(KEY_APP_DARK) appDark: boolean = false;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
@@ -2368,7 +2371,12 @@ export struct MyProfilePage {
     // 左栏壳已被父容器垫过 topSafe；展开卡片时与照片保持同一边距。
     .margin({
       right: (this.paneMode ? 0 : contentSideGutter(this.screenW)) +
-        (this.paneMode ? 12 : this.pageMargin()) + AVATAR_BUTTON_INSET * this.avatarRatio(),
+        (this.paneMode ? 12 : this.pageMargin()) + AVATAR_BUTTON_INSET * this.avatarRatio() +
+        Math.max(0, rightCornerAvoidForPane(
+          this.titleButtonAvoidRightVp,
+          !this.paneMode && !isSplitByBreakpoint(
+            this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait)
+        ) - contentSideGutter(this.screenW)),
       top: (this.paneMode ? 0 : this.topSafe) + 6 +
         (this.avatarCardInset() > 0 ? 6 * this.avatarRatio() : 0)
     })

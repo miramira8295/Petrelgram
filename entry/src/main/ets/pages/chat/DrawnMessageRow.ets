@@ -113,6 +113,7 @@ import { senderHasAnimatedPhoto } from '../../services/PhotoAnimationFetch';
 import { scrollPlaceholderState } from '../../util/scrollEffects';
 import { AlbumCornerRadiiCache } from '../../util/albumCornerRadii';
 import { ShatterDeleteOverlay } from '../common/ShatterDeleteOverlay';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 import { DrawnRowLeaveCapture } from './DrawnRowLeaveCapture';
 import { LiveProgressRing } from './LiveProgressRing';
 import { MessageMenuTransitions } from '../../util/messageMenuTransitions';
@@ -1619,6 +1620,13 @@ export struct DrawnMessageRow {
         .onClick((e: ClickEvent): void => {
           if (!this.claimed && !this.rowData.selectionActive && messageGesturePolicy(this.env.gestureScheme).tapOpensMenu) {
             this.openMenu(this.rowToCanvasX(e.x, Number(e.target.area.width)));
+          }
+        })
+        .onMouse((event: MouseEvent): void => {
+          if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release) &&
+            !this.draggingMessage && !this.rowData.selectionActive) {
+            event.stopPropagation();
+            this.openMenu(this.rowToCanvasX(event.x, Number(event.target.area.width)));
           }
         });
         if (this.rowGroup.head.inlineButtons.length > 0) {

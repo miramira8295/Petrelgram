@@ -56,6 +56,7 @@ export struct SelectionHeader {
   // 多选中也能进搜索（用户要求两者可同开）。只在单独多选、栏在顶部时显示；
   // 已经在搜索时这条栏挪到底部，不再带🔍。
   @Param showSearch: boolean = false;
+  @Param titleButtonAvoidRightVp: number = 0;
   @Event onSearch: () => void = (): void => {};
   @Event onForward: () => void = (): void => {};
   // 多选保存（issue #199）：照片/视频进相册、文件进下载目录。
@@ -110,6 +111,7 @@ export struct SelectionHeader {
     .width(CHAT_HEADER_ACTION_SIZE)
     .height(CHAT_HEADER_ACTION_SIZE)
     .borderRadius(CHAT_HEADER_RADIUS)
+    .hoverEffect(HoverEffect.Highlight)
     .onClick((): void => { onTap(); });
   }
 
@@ -137,7 +139,7 @@ export struct SelectionHeader {
     }
     .width('100%')
     .height(this.topSafe + CHAT_HEADER_BASE_HEIGHT)
-    .padding({ left: 12, right: 12, top: this.topSafe + 8, bottom: 8 })
+    .padding({ left: 12, right: 12 + this.titleButtonAvoidRightVp, top: this.topSafe + 8, bottom: 8 })
     .alignItems(VerticalAlign.Center)
     .transition(TransitionEffect.OPACITY
       .combine(TransitionEffect.translate({ y: -5 }))

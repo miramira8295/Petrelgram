@@ -1,6 +1,8 @@
 import { HomeConversationPanel } from '../chatlist/HomeConversationPanel';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
 import { KEY_SCREEN_CORNERS_ACTIVE, homePanelTopInsetVp } from '../../util/screenCornerRadius';
+import { KEY_WINDOW_TITLE_AVOID_RIGHT_VP } from '../../util/windowDecorPolicy';
+import { contentSideGutter } from '../../util/contentWidth';
 import { showToast } from '../../util/toast';
 import { ShatterDeleteOverlay } from '../common/ShatterDeleteOverlay';
 import { SearchChannelPicker } from './SearchChannelPicker';
@@ -173,6 +175,7 @@ export struct GlobalSearchPage {
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
   @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
+  @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
   // 窗口宽（不是屏幕宽），限宽用。平板上把结果列拉满 2880px，头像贴最左、时间
   // 贴最右，眼睛要横扫整屏才读得完一行（设备截图实测）。
   @StorageProp('screenWidthVp') screenW: number = 360;
@@ -1333,6 +1336,17 @@ export struct GlobalSearchPage {
     });
   }
 
+  private topBarRightAvoid(): number {
+    if (this.titleButtonAvoidRightVp <= 0) {
+      return 0;
+    }
+    const split: boolean = isSplitByBreakpoint(
+      this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
+    return split
+      ? this.titleButtonAvoidRightVp
+      : Math.max(0, this.titleButtonAvoidRightVp - contentSideGutter(this.screenW));
+  }
+
   @Builder
   searchBar() {
     Row({ space: 10 }) {
@@ -1473,6 +1487,7 @@ export struct GlobalSearchPage {
     }
     .width('100%')
     .height(52)
+    .padding({ right: this.topBarRightAvoid() })
     .alignItems(VerticalAlign.Center)
     .opacity(this.searchHeaderVisible ? 1 : 0)
     .translate({ y: this.searchHeaderVisible ? 0 : -8 })

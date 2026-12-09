@@ -5,6 +5,7 @@ import { SplitPanePlaceholder } from '../common/SplitPanePlaceholder';
 import { ContactAlphabetIndex } from '../../services/ContactAlphabetIndex';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
 import { KEY_SCREEN_CORNERS_ACTIVE } from '../../util/screenCornerRadius';
+import { KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane } from '../../util/windowDecorPolicy';
 import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -46,6 +47,7 @@ import {
 import { ConfirmedChatRemoval } from '../../util/confirmedChatRemoval';
 import { DissolveDeleteEffect } from '../common/DissolveDeleteEffect';
 import { showMenuDialog } from '../common/menuDialog';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 import {
   addContactRequest, importContactsRequest, searchUserByPhoneNumberRequest
 } from '../../util/contactAddRequest';
@@ -132,6 +134,7 @@ export struct ContactsPage {
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlassOn: boolean = SURFACE_GLASS_ON_DEFAULT;
   @StorageProp(SURFACE_GLASS_EPOCH) private surfaceGlassEpoch: number = 0;
   @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
+  @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
 
   // `this.surfaceGlassEpoch >= 0` 恒真，**但不能删**：@StorageProp 只有在 build
   // 链路里被真正读到才建立依赖，光声明不读，改设置时页面不会重绘。
@@ -146,6 +149,14 @@ export struct ContactsPage {
   private physicalBottomEnvelope(): boolean {
     return this.screenCornersActive &&
       !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
+  }
+
+  private topBarRightAvoid(): number {
+    return rightCornerAvoidForPane(
+      this.titleButtonAvoidRightVp,
+      !this.paneMode &&
+        !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait)
+    );
   }
 
   private contactsScroller: ListScroller = new ListScroller();
@@ -830,6 +841,18 @@ export struct ContactsPage {
     this.contextMenuShown = true;
   }
 
+  private openContactMenuByMouse(contact: ContactItem): void {
+    const current = this.contacts.find((item: ContactItem): boolean => item.id === contact.id);
+    this.contactPressActive = false;
+    this.pressedContactId = 0;
+    this.contactPressConsumedByMenu = true;
+    this.menuContactId = contact.id;
+    this.menuContactName = current !== undefined ? current.name : contact.name;
+    this.deleteTargetId = this.menuContactId;
+    this.deleteTargetName = this.menuContactName;
+    this.contextMenuShown = true;
+  }
+
   private onContactMenuDisappear(): void {
     this.contextMenuShown = false;
     this.menuContactId = 0;
@@ -1304,6 +1327,13 @@ export struct ContactsPage {
         }
         this.openContact(c);
       })
+      .hoverEffect(HoverEffect.Highlight)
+      .onMouse((event: MouseEvent): void => {
+        if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+          event.stopPropagation();
+          this.openContactMenuByMouse(c);
+        }
+      })
       .parallelGesture(
         LongPressGesture({ fingers: 1, repeat: false, duration: CONTACT_LONG_PRESS_MS })
           .onAction((): void => { this.openContactMenuIfCurrent(c); })
@@ -1575,7 +1605,7 @@ export struct ContactsPage {
         onTap: (): void => { this.openRecentCalls(); }
       });
     }
-    .width('100%').height(56).padding({ left: 16, right: 16 })
+    .width('100%').height(56).padding({ left: 16, right: 16 + this.topBarRightAvoid() })
     .alignItems(VerticalAlign.Center);
   }
 

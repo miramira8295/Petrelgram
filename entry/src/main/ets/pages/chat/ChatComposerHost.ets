@@ -77,6 +77,8 @@ export struct ChatComposerHost {
   @Event onRecord: () => void = (): void => {};
   @Event onSend: () => void = (): void => {};
   @Event onSendOptions: () => void = (): void => {};
+  @Event onEditLastMessage: () => void = (): void => {};
+  @Event onPasteImageFromClipboard: () => void = (): void => {};
   @Event onHeightChange: (height: number) => void = (_height: number): void => {};
 
   @Builder
@@ -130,6 +132,8 @@ export struct ChatComposerHost {
         onRecord: this.onRecord,
         onSend: this.onSend,
         onSendOptions: this.onSendOptions,
+        onEditLastMessage: this.onEditLastMessage,
+        onPasteImageFromClipboard: this.onPasteImageFromClipboard,
         menuEffectDuration: this.menuEffectDuration,
         replyEffectDuration: this.replyEffectDuration,
         smoothEffectDuration: this.smoothEffectDuration

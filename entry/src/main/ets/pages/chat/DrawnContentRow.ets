@@ -25,6 +25,7 @@ import { AlbumGroup } from '../../util/collapseAlbums';
 import { MessageBubbleActions, MessageBubbleRenderData } from './ReusableMessageBubble';
 import { menuPreviewCompact } from '../../util/menuPreview';
 import { firstFinger } from '../../util/firstFinger';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
 import { MessageBubbleContext, MessageBubbleShell } from './MessageBubbleShell';
 import { BubbleContentLayout } from './BubbleContentLayout';
@@ -537,6 +538,15 @@ export struct DrawnContentRow {
         .onClick((e: ClickEvent): void => {
           if (!this.context.gestureClaimed && !this.data.selectionActive && messageGesturePolicy(this.env.gestureScheme).tapOpensMenu) {
             this.recordRowMenuOffset(e.x); this.context.msgContextMenuShown = true;
+          }
+        })
+        .onMouse((event: MouseEvent): void => {
+          if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release) &&
+            !this.draggingMessage && !this.data.selectionActive) {
+            event.stopPropagation();
+            this.recordRowMenuOffset(event.x);
+            this.dragGesture.markMenuOpened();
+            this.context.msgContextMenuShown = true;
           }
         });
         if (this.msg.inlineButtons.length > 0) {

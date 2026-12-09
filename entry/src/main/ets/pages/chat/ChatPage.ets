@@ -63,7 +63,9 @@ import { rememberRecentSticker } from '../../store/StickerApi';
 import { openMiniAppPage, openMessageMiniApp } from '../../util/miniAppNav';
 import { isTelegramInternalUrl } from '../../util/linkNav';
 import { InlineResultRow, sendInlineResult } from '../../store/BotApi';
-import { clearEditableCache } from '../../util/messageEditable';
+import { clearEditableCache, editableCached } from '../../util/messageEditable';
+import { image } from '@kit.ImageKit';
+import { registerChatShortcutHandlers } from '../../util/desktopShortcutBus';
 import { clearDeletableCache } from '../../util/messageDeletable';
 import { common } from '@kit.AbilityKit';
 import { PickedContact } from './ContactPickerSheet';
@@ -136,7 +138,7 @@ import { SelectionHeader } from './SelectionHeader';
 import { SearchBottomBar, SearchHeader } from './ChatSearchBars';
 import { SearchSenderPanel } from './SearchSenderPanel';
 import {
-  PendingMediaAppend, PendingMediaItem, appendPendingMedia,
+  PENDING_MEDIA_MAX, PendingMediaAppend, PendingMediaItem, appendPendingMedia,
   clearPendingMedia, hasPendingMedia, movePendingMedia, pendingMediaCanSend, toMediaSendItems,
   removePendingMedia
 } from '../../util/pendingMedia';
@@ -482,6 +484,8 @@ export struct ChatPage {
   @Param appBackgroundDim: number = 0;
   @Require @Param topSafe: number = 0;
   @Require @Param bottomSafe: number = 0;  // ✅ 新增
+  @Param windowDecorImmersive: boolean = false;
+  @Param titleButtonAvoidRightVp: number = 0;
   @Require @Param keyboardH: number = 0;
   @Require @Param appIsForeground: boolean = true;
   // ⚠️ 临时（P6 标定）：List 的 cachedCount 档位，由 ChatPageChrome 透传。
@@ -841,6 +845,7 @@ export struct ChatPage {
   // 提示互不相干。
   private typing: TypingIndicatorState = new TypingIndicatorState();
   private subscriptions: ChatPageSubscriptionRegistry = new ChatPageSubscriptionRegistry();
+  private offChatShortcuts: (() => void) | null = null;
   @Local draft: string = '';
   // 聊天设置 → 回车键发送.
   @Require @Param sendByEnter: boolean = false;
@@ -2519,6 +2524,123 @@ export struct ChatPage {
   // 此刻拖拽是否真的能被接收。比 onDrop 的谓词少一层「拖拽开始时的 store/client
   // 快照」——这里只决定要不要给提示，最坏情况是提示出现但松手被拒，而提示本身
   // 不改变任何数据。
+  private editLastOutgoingMessage(): void {
+    if (this.membershipState !== 'writable') {
+      return;
+    }
+    const list: MessageEntry[] = this.store?.getMessages() ?? [];
+    const captionTypes: string[] = ['photo', 'video', 'file', 'audio', 'voice'];
+    for (let i: number = list.length - 1; i >= 0; i--) {
+      const m: MessageEntry = list[i];
+      if (!m.isOutgoing || m.sendState !== 'sent' || m.systemKind !== '' || m.isUnsupportedMessage) {
+        continue;
+      }
+      if (m.contentType !== 'text' && captionTypes.indexOf(m.contentType) < 0) {
+        continue;
+      }
+      if (editableCached(m.id) === false) {
+        continue;
+      }
+      this.imeFollowInterruptedUntil = 0;
+      this.beginComposerResizeIntent();
+      this.composer.startEdit(m.id);
+      return;
+    }
+  }
+
+  private async pasteClipboardImageAsync(): Promise<void> {
+    const store: MessageStore | null = this.store;
+    if (store === null || this.membershipState !== 'writable' ||
+      this.composer.editingId !== 0 || this.recording.isRecording) {
+      return;
+    }
+    let data: pasteboard.PasteData;
+    try {
+      data = await pasteboard.getSystemPasteboard().getData();
+    } catch (_e) {
+      return;
+    }
+    let ctx: common.Context | undefined = undefined;
+    try {
+      ctx = this.getUIContext().getHostContext() as common.Context;
+    } catch (_e) {
+      return;
+    }
+    if (ctx === undefined || this.store !== store || this.composer.editingId !== 0) {
+      return;
+    }
+    const cacheDir: string = ctx.cacheDir;
+    if (cacheDir === '') {
+      return;
+    }
+    if (data.hasType(pasteboard.MIMETYPE_PIXELMAP)) {
+      let pm: image.PixelMap | null = null;
+      let packer: image.ImagePacker | null = null;
+      let file: fs.File | null = null;
+      const outPath: string = `${cacheDir}/clipboard_${Date.now()}.png`;
+      try {
+        pm = data.getPrimaryPixelMap();
+        packer = image.createImagePacker();
+        file = fs.openSync(outPath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+        await packer.packToFile(pm, file.fd, { format: 'image/png', quality: 95 });
+      } catch (_e) {
+        try { fs.unlinkSync(outPath); } catch (_unlinkErr) {}
+        return;
+      } finally {
+        if (file !== null) { try { fs.closeSync(file); } catch (_c) {} }
+        if (packer !== null) { try { packer.release(); } catch (_r) {} }
+        if (pm !== null) { try { pm.release(); } catch (_p) {} }
+      }
+      if (this.store === store) {
+        const dropped: number = this.shareHost(store).appendMedia([{ path: outPath, isVideo: false }]);
+        if (dropped > 0) {
+          showToast(str('cp_pending_media_full', PENDING_MEDIA_MAX, dropped), 2200);
+        }
+      }
+      return;
+    }
+    if (data.hasType(pasteboard.MIMETYPE_TEXT_URI)) {
+      let uri: string = '';
+      try {
+        uri = data.getPrimaryUri();
+      } catch (_e) {
+        return;
+      }
+      const lower: string = uri.toLowerCase();
+      const imageExts: string[] = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.heic'];
+      const ext: string | undefined = imageExts.find((e: string): boolean => lower.endsWith(e));
+      if (ext === undefined || uri === '') {
+        return;
+      }
+      const outPath: string = `${cacheDir}/clipboard_${Date.now()}${ext}`;
+      let srcFile: fs.File | null = null;
+      let dstFile: fs.File | null = null;
+      try {
+        srcFile = fs.openSync(uri, fs.OpenMode.READ_ONLY);
+        dstFile = fs.openSync(outPath, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+        fs.copyFileSync(srcFile.fd, dstFile.fd);
+      } catch (_e) {
+        try { fs.unlinkSync(outPath); } catch (_unlinkErr) {}
+        return;
+      } finally {
+        if (srcFile !== null) { try { fs.closeSync(srcFile); } catch (_s) {} }
+        if (dstFile !== null) { try { fs.closeSync(dstFile); } catch (_d) {} }
+      }
+      if (this.store === store) {
+        const dropped: number = this.shareHost(store).appendMedia([{ path: outPath, isVideo: false }]);
+        if (dropped > 0) {
+          showToast(str('cp_pending_media_full', PENDING_MEDIA_MAX, dropped), 2200);
+        }
+      }
+    }
+  }
+
+  private pasteClipboardImage(): void {
+    this.pasteClipboardImageAsync().catch((e: Error): void => {
+      logE(`pasteClipboardImage failed: ${e.message}`);
+    });
+  }
+
   private dropHoverAllowed(): boolean {
     return !this.dropReceiver.isPending() && this.timeline.pageVisible && this.appIsForeground && !this.viewerOpen() &&
       !this.search.mode && !this.selection.active && this.composer.editingId === 0 &&
@@ -3809,6 +3931,10 @@ export struct ChatPage {
   }
 
   private handleHidden(): void {
+    if (this.offChatShortcuts !== null) {
+      this.offChatShortcuts();
+      this.offChatShortcuts = null;
+    }
     this.timeline.invalidateScrollWork();
     this.remoteDelete.flush();
     scheduleClearChatDetailHiding();
@@ -3906,10 +4032,44 @@ export struct ChatPage {
     this.hiddenSinceMs = state.hiddenSinceMs;
     this.appWentBackground = state.appWentBackground;
     this.timeline.hiddenListDirty = state.hiddenListDirty;
+    if (this.offChatShortcuts !== null) {
+      this.offChatShortcuts();
+    }
+    this.offChatShortcuts = registerChatShortcutHandlers({
+      isOpen: (): boolean => this.timeline.pageVisible,
+      onEscape: (): boolean => {
+        if (this.handleBackPressed()) {
+          return true;
+        }
+        if (this.composer.editingId !== 0) {
+          this.composer.cancelEdit();
+          return true;
+        }
+        if (this.composer.replyToId !== 0) {
+          this.composer.clearReply();
+          return true;
+        }
+        if (isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait)) {
+          this.goBack();
+          return true;
+        }
+        return false;
+      },
+      onFind: (): boolean => {
+        if (!this.search.mode) {
+          this.search.enter();
+        }
+        return true;
+      }
+    });
   }
 
   aboutToDisappear(): void {
     this.pageDisposed = true;
+    if (this.offChatShortcuts !== null) {
+      this.offChatShortcuts();
+      this.offChatShortcuts = null;
+    }
     this.disposeRichEditor(this.richEditorSession);
     hideNoticeChat(this.chatDestToken);
     scheduleClearChatDetailHiding();
@@ -7676,6 +7836,8 @@ export struct ChatPage {
       onRecord: (): void => { this.recording.start(); },
       onSend: (): void => { this.doSend(); },
       onSendOptions: (): void => { this.showSendOptions(); },
+      onEditLastMessage: (): void => { this.editLastOutgoingMessage(); },
+      onPasteImageFromClipboard: (): void => { this.pasteClipboardImage(); },
       onReplyKeyboardButton: (button: KeyboardBtn, key: string): void => {
         this.onReplyKeyboardTap(button, key);
       },
@@ -7850,6 +8012,7 @@ export struct ChatPage {
       selection: this.selection,
       topSafe: 0,
       showSearch: showSearch,
+      titleButtonAvoidRightVp: showSearch ? this.titleButtonAvoidRightVp : 0,
       onSearch: (): void => { this.search.enter(); },
       onExit: (): void => { this.selection.exit(); },
       onForward: (): void => { this.messageActionsState.openForwardPicker(this.selection.ids); },
@@ -7898,6 +8061,7 @@ export struct ChatPage {
         SearchHeader({
           search: this.search,
           topSafe: 0,
+          titleButtonAvoidRightVp: this.titleButtonAvoidRightVp,
           onExit: (): void => { this.search.exit(); },
           onQueryChange: (v: string): void => { this.search.updateQuery(v); },
           onSubmit: (): void => { this.search.run(0, 0); }
@@ -7929,6 +8093,7 @@ export struct ChatPage {
           pinnedAvailable: this.topCard.pinnedCount > 0,
           pinnedBarShown: this.topCard.pinnedVisible(),
           pinnedHasUnread: this.topCard.pinnedHasUnread,
+          titleButtonAvoidRightVp: this.titleButtonAvoidRightVp,
           onTogglePinned: (): void => { this.togglePinnedBar(); }
         });
       }
@@ -8003,6 +8168,7 @@ export struct ChatPage {
       chatId: this.chatId,
       chatTitle: this.header.title,
       nowSec: this.nowSec,
+      titleButtonAvoidRightVp: this.titleButtonAvoidRightVp,
       onRequestClose: (): void => { this.closeViewer(); },
       // S2：entry 由页面在这里取好传进去，MediaSaveState 不再经宿主取值器
       // 现读 viewerMsgId（见该文件 saveMediaEntry 上方的说明）。

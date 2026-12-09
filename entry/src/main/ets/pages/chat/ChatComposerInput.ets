@@ -22,6 +22,10 @@ import { NativeGlassHost } from './NativeGlassHost';
 import { ComposerSession } from './ComposerSession';
 import { CommandSuggestionState } from './ComposerSuggestionState';
 import { VoiceRecordingState } from './VoiceRecordingState';
+import { shouldSuppressTouchFollow } from '../../util/mouseInteraction';
+import {
+  ComposerKeyIntent, KEY_V, resolveComposerKeyIntent
+} from '../../util/desktopShortcuts';
 
 // Telegram 单条文本消息的上限。
 const COMPOSER_MAX_LENGTH: number = 4096;
@@ -122,6 +126,9 @@ export struct ChatComposerInput {
   private layoutRefreshPending: boolean = false;
   private layoutGeneration: number = 0;
   private layoutActive: boolean = false;
+  private lastNewlineKeyAt: number = 0;
+  private lastTextPasteAt: number = 0;
+  private pasteFallbackTimer: number = -1;
   @Param sendByEnter: boolean = false;
   @Param replyKeyboard: ReplyKeyboard | null = null;
   @Param replyKbCollapsed: boolean = false;
@@ -157,6 +164,8 @@ export struct ChatComposerInput {
   @Event onRecord: () => void = (): void => {};
   @Event onSend: () => void = (): void => {};
   @Event onSendOptions: () => void = (): void => {};
+  @Event onEditLastMessage: () => void = (): void => {};
+  @Event onPasteImageFromClipboard: () => void = (): void => {};
   @Event menuEffectDuration: (duration: number) => number =
     (duration: number): number => duration;
   @Event replyEffectDuration: (duration: number) => number =
@@ -317,6 +326,10 @@ export struct ChatComposerInput {
       clearTimeout(this.emptyLongPressTimer);
       this.emptyLongPressTimer = -1;
     }
+    if (this.pasteFallbackTimer >= 0) {
+      clearTimeout(this.pasteFallbackTimer);
+      this.pasteFallbackTimer = -1;
+    }
   }
 
   // 隔一帧再问一次真实行数。
@@ -372,6 +385,15 @@ export struct ChatComposerInput {
   // ⑥ 粘贴只进来一半：maxLength 会把超出的部分静默截掉。这里自己接管——放得下
   // 就照常走系统粘贴；放不下就按剩余空间插入并明确提示被截断，而不是不吭声地丢。
   private onComposerPaste(content: string, event: PasteEvent): void {
+    if (this.pasteFallbackTimer >= 0) {
+      clearTimeout(this.pasteFallbackTimer);
+      this.pasteFallbackTimer = -1;
+    }
+    if (content === '') {
+      this.onPasteImageFromClipboard();
+      return;
+    }
+    this.lastTextPasteAt = Date.now();
     if (pasteFitsLimit(this.draft.length, content.length, COMPOSER_MAX_LENGTH)) {
       return;
     }
@@ -440,6 +462,12 @@ export struct ChatComposerInput {
   // 按下的那一刻记原点，之后每次 Move 只算与原点之差：手指来回拖时元素是黏在
   // 手指上的，不是每帧从零抖一下。幅度夹在 ±3vp，松手/Tap 取消都归零。
   private trackGrab(event: TouchEvent, slot: number): void {
+    if (shouldSuppressTouchFollow(event.source === SourceType.Mouse)) {
+      this.grabSlot = -1;
+      this.grabDX = 0;
+      this.grabDY = 0;
+      return;
+    }
     if (event.type === TouchType.Down) {
       this.grabSlot = slot;
       this.grabDX = 0;
@@ -514,6 +542,78 @@ export struct ChatComposerInput {
       this.onDraftChange(full);
       this.scheduleLinesRefresh();
     }
+  }
+
+  private handleEditorKeyEvent(event: KeyEvent): boolean {
+    const isDown: boolean = event.type === KeyType.Down;
+    let ctrl: boolean = false;
+    let shift: boolean = false;
+    let alt: boolean = false;
+    try {
+      ctrl = event.getModifierKeyState ? event.getModifierKeyState(['Ctrl']) : false;
+      shift = event.getModifierKeyState ? event.getModifierKeyState(['Shift']) : false;
+      alt = event.getModifierKeyState ? event.getModifierKeyState(['Alt']) : false;
+    } catch (_e) {
+      ctrl = false;
+      shift = false;
+      alt = false;
+    }
+    if (isDown && ctrl && !shift && !alt && event.keyCode === KEY_V) {
+      if (this.pasteFallbackTimer >= 0) {
+        clearTimeout(this.pasteFallbackTimer);
+      }
+      this.pasteFallbackTimer = setTimeout((): void => {
+        this.pasteFallbackTimer = -1;
+        if (Date.now() - this.lastTextPasteAt > 120) {
+          this.onPasteImageFromClipboard();
+        }
+      }, 50);
+      return false;
+    }
+    const intent: ComposerKeyIntent = resolveComposerKeyIntent(
+      event.keyCode,
+      isDown,
+      ctrl,
+      shift,
+      alt,
+      this.sendByEnter,
+      this.previewValue !== '',
+      this.editorText === '',
+      this.composer.editingId !== 0 || this.composer.replyToId !== 0
+    );
+    if (intent === 'send') {
+      this.commitPreview();
+      this.onSubmit();
+      return true;
+    }
+    if (intent === 'newline') {
+      this.lastNewlineKeyAt = Date.now();
+      const base: string = this.editorText;
+      const pos: number = Math.max(0, Math.min(this.caretSeen, base.length));
+      const nextText: string = base.substring(0, pos) + '\n' + base.substring(pos);
+      if (nextText.length <= COMPOSER_MAX_LENGTH) {
+        this.editorText = nextText;
+        this.caretSeen = pos + 1;
+        this.selectionEnd = pos + 1;
+        this.onDraftChange(nextText);
+        this.scheduleLinesRefresh();
+        setTimeout((): void => { this.composerController.caretPosition(pos + 1); }, 0);
+      }
+      return true;
+    }
+    if (intent === 'editLast') {
+      this.onEditLastMessage();
+      return true;
+    }
+    if (intent === 'cancelMode') {
+      if (this.composer.editingId !== 0) {
+        this.onCancelEdit();
+      } else if (this.composer.replyToId !== 0) {
+        this.onClearReply();
+      }
+      return true;
+    }
+    return false;
   }
 
   private onSendPressed(): void {
@@ -631,6 +731,7 @@ export struct ChatComposerInput {
         .clip(true)
         // 附件钮：按住拖动时跟着手指走。
         .translate({ x: this.grabSlot === 0 ? this.grabDX : 0, y: this.grabSlot === 0 ? this.grabDY : 0 })
+        .hoverEffect(HoverEffect.Highlight)
         .onTouch((event: TouchEvent): void => { this.trackGrab(event, 0); });
       }
       // 悬浮玻璃：底层画布 + 上层内容。内容自己不再画底色/模糊/描边，全部交给画布上的系统材质。
@@ -810,7 +911,11 @@ export struct ChatComposerInput {
                   this.scheduleLinesRefresh();
                 })
                 .enterKeyType(this.sendByEnter ? EnterKeyType.Send : EnterKeyType.NEW_LINE)
+                .onKeyEvent((event: KeyEvent): boolean => this.handleEditorKeyEvent(event))
                 .onSubmit((_enterKey: EnterKeyType, event?: SubmitEvent): void => {
+                  if (Date.now() - this.lastNewlineKeyAt < 100) {
+                    return;
+                  }
                   // 发送后保持编辑态与虚拟键盘开启，方便连续输入发送。
                   if (this.sendByEnter) {
                     event?.keepEditableState();
@@ -918,6 +1023,7 @@ export struct ChatComposerInput {
                 .animation({ duration: this.smoothEffectDuration(110), curve: Curve.EaseOut })
                 .accessibilityText($r('app.string.cp_bot_commands'))
                 .margin({ bottom: this.trailingInset() })
+                .hoverEffect(HoverEffect.Highlight)
                 .translate({ x: this.grabSlot === 4 ? this.grabDX : 0, y: this.grabSlot === 4 ? this.grabDY : 0 })
                 .onTouch((event: TouchEvent): void => { this.trackGrab(event, 4); })
                 .onClick((): void => { this.onToggleBotMenu(); });
@@ -962,6 +1068,7 @@ export struct ChatComposerInput {
               })
               .accessibilityText(this.showEmojiPanel ? str('cp_show_keyboard') : str('emoji_panel_a11y'))
               .margin({ bottom: this.trailingInset() })
+              .hoverEffect(HoverEffect.Highlight)
               .translate({ x: this.grabSlot === 2 ? this.grabDX : 0, y: this.grabSlot === 2 ? this.grabDY : 0 })
               .onTouch((event: TouchEvent): void => { this.trackGrab(event, 2); })
               .onClick((): void => { this.onEmojiButtonTap(); });
@@ -1009,6 +1116,7 @@ export struct ChatComposerInput {
               pressed: this.composerIconPressedStyle
             })
             .accessibilityText($r('app.string.cp_fullscreen_edit'))
+            .hoverEffect(HoverEffect.Highlight)
             .onClick((): void => {
               this.openRichEditor(this.caretSeen, this.selectionEnd);
             });
@@ -1076,6 +1184,7 @@ export struct ChatComposerInput {
         .visualEffect(hdsVisualEffect('control', !this.appDark))
         .border(this.glassHostOn() ? { width: 0 } : chromeOutline(this.appDark))
         .clip(true)
+        .hoverEffect(HoverEffect.Highlight)
         .translate({ x: this.grabSlot === 3 ? this.grabDX : 0, y: this.grabSlot === 3 ? this.grabDY : 0 })
         .onTouch((event: TouchEvent): void => { this.trackGrab(event, 3); });
       }

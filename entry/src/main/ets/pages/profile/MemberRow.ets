@@ -9,6 +9,7 @@ import {
 } from '../../util/memberMenu';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { str } from '../../util/strings';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
 // 成员列表里的一行 + 它的长按菜单。
 //
@@ -27,6 +28,15 @@ export struct MemberRow {
   @Prop showDivider: boolean = false;
   onOpenProfile: (userId: number) => void = (): void => {};
   onAction: (userId: number, action: string) => void = (): void => {};
+  @State private menuShown: boolean = false;
+
+  aboutToReuse(): void {
+    this.menuShown = false;
+  }
+
+  aboutToDisappear(): void {
+    this.menuShown = false;
+  }
 
   @Styles
   rowNormalStyle() {
@@ -121,6 +131,7 @@ export struct MemberRow {
     .width('100%').padding({ left: 15, right: 13, top: 11, bottom: 11 })
     .alignItems(VerticalAlign.Center)
     .stateStyles({ normal: this.rowNormalStyle, pressed: this.rowPressedStyle })
+    .hoverEffect(HoverEffect.Highlight)
     .onClick((): void => { this.onOpenProfile(this.member.userId); });
   }
 
@@ -133,7 +144,19 @@ export struct MemberRow {
           this.rowBody();
         }
         .width('100%')
-        .bindContextMenu(this.contextMenu, ResponseType.LongPress);
+        .parallelGesture(
+          LongPressGesture({ fingers: 1, repeat: false, duration: 420 })
+            .onAction((): void => { this.menuShown = true; })
+        )
+        .onMouse((event: MouseEvent): void => {
+          if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+            event.stopPropagation();
+            this.menuShown = true;
+          }
+        })
+        .bindContextMenu(this.menuShown, this.contextMenu, {
+          onDisappear: (): void => { this.menuShown = false; }
+        });
       } else {
         this.rowBody();
       }

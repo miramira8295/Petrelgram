@@ -29,6 +29,7 @@ import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
 import { logE } from '../../util/log';
 import { showMenuDialog } from '../common/menuDialog';
 import { contentSideGutter } from '../../util/contentWidth';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
 const CARD_RADIUS: number = 14;
 const COLOR_MISSED: string = '#E64646';
@@ -340,6 +341,16 @@ struct CallsPage {
     this.contextMenuShown = true;
   }
 
+  private openCallMenuByMouse(call: CallItem): void {
+    const current = this.calls.find((item: CallItem): boolean => item.key === call.key) ?? call;
+    this.pressActive = false;
+    this.setPressedKey('');
+    this.pressConsumedByMenu = true;
+    this.menuCallKey = call.key;
+    this.menuCallSnapshot = current;
+    this.contextMenuShown = true;
+  }
+
   private menuCall(): CallItem | undefined {
     return this.calls.find((call: CallItem): boolean => call.key === this.menuCallKey)
       ?? (this.menuCallSnapshot ?? undefined);
@@ -567,6 +578,13 @@ struct CallsPage {
               return;
             }
             this.openChat(entry.call);
+          })
+          .hoverEffect(HoverEffect.Highlight)
+          .onMouse((event: MouseEvent): void => {
+            if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+              event.stopPropagation();
+              this.openCallMenuByMouse(entry.call);
+            }
           })
           .parallelGesture(
             LongPressGesture({ fingers: 1, repeat: false, duration: LONG_PRESS_MS })

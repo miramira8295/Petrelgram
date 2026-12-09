@@ -1,4 +1,7 @@
 import drawnRichTextTest from './DrawnRichText.test';
+import windowDecorPolicyTest from './WindowDecorPolicy.test';
+import mouseInteractionTest from './MouseInteraction.test';
+import desktopShortcutsTest from './DesktopShortcuts.test';
 import mp4FastStartTest from './Mp4FastStart.test';
 import transferCoordinatorTest from './TransferCoordinator.test';
 import fileDcHintTest from './FileDcHint.test';
@@ -848,4 +851,7 @@ export default function testsuite() {
   documentFileChannelTest();
   chatStoreFolderLoadTest();
   screenCornerRadiusTest();
+  windowDecorPolicyTest();
+  mouseInteractionTest();
+  desktopShortcutsTest();
 }

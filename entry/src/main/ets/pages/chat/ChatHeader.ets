@@ -12,6 +12,7 @@ import { HeaderIdentitySession } from './HeaderIdentitySession';
 import { TypingIndicatorState } from './TypingIndicatorState';
 import { headerTypingTextOf } from '../../util/typingIndicator';
 import { emojiStatusVisible } from '../../util/emojiStatus';
+import { shouldSuppressTouchFollow } from '../../util/mouseInteraction';
 
 // Each capsule owns its material and press feedback within the page's custom title bar.
 export const CHAT_HEADER_ACTION_SIZE: number = 42;
@@ -86,6 +87,7 @@ export struct ChatHeader {
   @Param pinnedAvailable: boolean = false;
   @Param pinnedBarShown: boolean = false;
   @Param pinnedHasUnread: boolean = false;
+  @Param titleButtonAvoidRightVp: number = 0;
   // 五个回调一律 @Event：调用点传的是内联箭头函数，页面每重建一次都是新闭包，
   // 若用 @Param，那个 `!==` 恒不相等会让本层跟着页面的每一次重建白刷一遍；
   // @Event 不具备观测能力，正好复现迁移前「普通字段只在构造时赋值一次」的行为。
@@ -225,6 +227,12 @@ export struct ChatHeader {
   // 按住后手指移动的跟随量。按下的那一刻记原点，之后每次 Move 只算偏移，
   // 不复位——这样手指来回拖时胶囊是「黏在手指上」的，不是每帧从零抖一下。
   private trackGrab(event: TouchEvent, slot: number): void {
+    if (shouldSuppressTouchFollow(event.source === SourceType.Mouse)) {
+      this.grabSlot = -1;
+      this.grabDX = 0;
+      this.grabDY = 0;
+      return;
+    }
     if (event.type === TouchType.Down) {
       this.grabSlot = slot;
       this.grabDX = 0;
@@ -364,6 +372,8 @@ export struct ChatHeader {
     }
     .width(CHAT_HEADER_ACTION_SIZE)
     .height(CHAT_HEADER_ACTION_SIZE)
+    .borderRadius(CHAT_HEADER_RADIUS)
+    .hoverEffect(HoverEffect.Highlight)
     .opacity(this.backPressed ? 0.72 : 1)
     .scale({ x: this.backPressed ? 0.9 : 1, y: this.backPressed ? 0.9 : 1 })
     // 按住拖动时整颗胶囊轻微跟着手指走（幅度夹在 ±3vp）。写在 .animation() 之外，
@@ -424,6 +434,8 @@ export struct ChatHeader {
     }
     .width(CHAT_HEADER_ACTION_SIZE)
     .height(CHAT_HEADER_ACTION_SIZE)
+    .borderRadius(CHAT_HEADER_RADIUS)
+    .hoverEffect(HoverEffect.Highlight)
     // 缩放/透明度放在外层：玻璃层是独立子节点，只缩里面的图标行会让玻璃纹丝不动，
     // 看着像"图标自己在抖"。整颗一起缩才和提交版本一致。
     .opacity(this.menuPressed ? 0.72 : 1)
@@ -555,6 +567,8 @@ export struct ChatHeader {
               }
               .width(30)
               .height('100%')
+              .borderRadius(15)
+              .hoverEffect(HoverEffect.Highlight)
               .justifyContent(FlexAlign.Center)
               .opacity(this.pinnedPressed ? 0.72 : 1)
               .accessibilityText(this.pinnedBarShown ? $r('app.string.cp_hide_pinned') : $r('app.string.cp_show_pinned'))
@@ -598,6 +612,8 @@ export struct ChatHeader {
       }
       .layoutWeight(1)
       .height(CHAT_HEADER_ACTION_SIZE)
+      .borderRadius(CHAT_HEADER_RADIUS)
+      .hoverEffect(HoverEffect.Highlight)
       // 玻璃层（SystemGlassSurface 的材质承载）跟着一起缩，才是整颗胶囊的按压反馈。
       .opacity(this.identityPressed ? 0.78 : 1)
       .scale({ x: this.identityPressed ? 0.985 : 1, y: this.identityPressed ? 0.96 : 1 })
@@ -611,7 +627,7 @@ export struct ChatHeader {
       this.menuButton();
     }
     .width('100%')
-    .padding({ left: 12, right: 12 })
+    .padding({ left: 12, right: 12 + this.titleButtonAvoidRightVp })
     .margin({ top: 8, bottom: 8 })
     .alignItems(VerticalAlign.Center);
   }

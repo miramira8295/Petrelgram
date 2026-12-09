@@ -84,6 +84,7 @@ import { firstFinger } from '../../util/firstFinger';
 import { linkifyRuns, PlainTextLinkPresenceCache } from '../../util/linkify';
 import { RichRun } from '../../util/richText';
 import { linkTextHidesUrl } from '../../util/messageLinkAction';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
 const QUICK_REACTIONS: string[] = ['❤️', '👍', '👎', '🔥', '🥰', '👏'];
 // 左滑回复的几何与边缘判据见 util/swipeReplyGesture（与 MessageBubble 共用）。
@@ -1571,6 +1572,16 @@ export struct LightweightPlainTextBubble {
           const touch = firstFinger(event.touches) ?? firstFinger(event.changedTouches);
           this.swipeFromEdge = touch !== undefined
             && isEdgeSwipeStart(touch.windowX, this.env.screenWidthVp);
+        }
+      })
+      .onMouse((event: MouseEvent): void => {
+        if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release) &&
+          !this.draggingMessage && !this.menuShown) {
+          event.stopPropagation();
+          this.recordRowMenu(event.x, Number(event.target.area.width));
+          this.askEditable();
+          this.askDeletable();
+          this.menuShown = true;
         }
       });
     }

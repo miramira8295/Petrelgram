@@ -53,6 +53,7 @@ import { splitContentMinWidth, splitNavMaxWidth, splitNavMinWidth } from '../../
 import { SHEET_LIFECYCLE_MODIFIER } from '../../util/navSheetLifecycle';
 import { SplitPlaceholderHolder } from '../../util/splitPlaceholderHolder';
 import { KEY_APP_DARK } from '../../util/theme';
+import { KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane } from '../../util/windowDecorPolicy';
 
 import { rememberSplitNavWidth, resolveSplitNavWidth } from '../../util/splitNavWidth';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
@@ -267,11 +268,20 @@ export struct SettingsPage {
   // 档位走 epoch（surfaceGlass 是 util，订阅不了 AppStorage，同 MATERIAL_EPOCH 的做法）。
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlassOn: boolean = SURFACE_GLASS_ON_DEFAULT;
   @StorageProp(SURFACE_GLASS_EPOCH) private surfaceGlassEpoch: number = 0;
+  @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
 
   // `this.surfaceGlassEpoch >= 0` 恒真，**但不能删**：@StorageProp 只有在 build
   // 链路里被真正读到才建立依赖，光声明不读，改设置时页面不会重绘。
   private glassOn(): boolean {
     return this.surfaceGlassOn && this.surfaceGlassEpoch >= 0;
+  }
+
+  private topBarRightAvoid(): number {
+    return rightCornerAvoidForPane(
+      this.titleButtonAvoidRightVp,
+      !this.paneMode &&
+        !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait)
+    );
   }
 
   private cardFill(): ResourceColor {
@@ -861,7 +871,7 @@ export struct SettingsPage {
         }
         .width('100%')
         .height(TOP_BAR_HEIGHT)
-        .padding({ left: 8, right: 12 })
+        .padding({ left: 8, right: 12 + this.topBarRightAvoid() })
         .alignItems(VerticalAlign.Center)
         .transition(TransitionEffect.OPACITY
           .combine(TransitionEffect.translate({ x: 12 }))
@@ -901,7 +911,7 @@ export struct SettingsPage {
         }
         .width('100%')
         .height(TOP_BAR_HEIGHT)
-        .padding({ left: 16, right: 8 })
+        .padding({ left: 16, right: 8 + this.topBarRightAvoid() })
         .alignItems(VerticalAlign.Center)
         .transition(TransitionEffect.OPACITY
           .combine(TransitionEffect.translate({ x: -8 }))
@@ -1139,6 +1149,7 @@ export struct SettingsPage {
     })
     .enabled(this.switchingSlotId === '' &&
       !this.accountNavigationLocked && this.openingSettingPage === '')
+    .hoverEffect(HoverEffect.Highlight)
     .accessibilityText(str('a11y_switch_account', account.name !== '' ? account.name : str('settings_telegram_account')))
     .onClick((): void => this.switchAccount(account.slotId))
     // 长按移除。列表里之所以会出现同一个账号的两条，是因为自动去重现在只清
@@ -1387,6 +1398,7 @@ export struct SettingsPage {
     })
     .enabled(this.switchingSlotId === '' && this.openingSettingPage === '' &&
       !this.accountNavigationLocked)
+    .hoverEffect(HoverEffect.Highlight)
     .accessibilityText(`${item.title}，${item.subtitle}`)
     .onTouch((event: TouchEvent): void => {
       if (event.type === TouchType.Down && this.openingSettingPage === '') {

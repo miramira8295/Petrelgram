@@ -75,6 +75,12 @@ import { PopupRect, accountPopupRect, accountRowAt } from '../../util/accountSwi
 import { switchAccountOrToast } from '../../util/accountSwitch';
 import { AccountSwitchPopup } from './AccountSwitchPopup';
 import { unreadBadgeText } from '../../util/unreadBadge';
+import { dismissTopSheet, openSheetCount } from '../../util/sheetDismissStack';
+import {
+  SHORTCUT_ESCAPE, SHORTCUT_FIND, SHORTCUT_FOLDER, SHORTCUT_GLOBAL_SEARCH,
+  SHORTCUT_NEXT_CHAT, SHORTCUT_OPEN_SETTINGS, SHORTCUT_PREV_CHAT
+} from '../../util/desktopShortcuts';
+import { dispatchDesktopShortcut, registerMainShortcutHandlers } from '../../util/desktopShortcutBus';
 
 // Translucent tint over a backdrop blur — the frosted-glass dock material.
 const DOCK_BG: ResourceColor = $r('app.color.dock_glass');
@@ -112,6 +118,7 @@ const DOCK_REVEAL_FRAME_DELAY_MS: number = 12;
 @Component
 export struct MainScreen {
   private drawnWarmup: DrawnHomeWarmup = new DrawnHomeWarmup();
+  private offMainShortcuts: (() => void) | null = null;
   @StorageProp(KEY_DEBUG_DRAWN_HOME_WARMUP) @Watch('syncDock') private drawnHomeWarmupOn: boolean = true;
   // 材质档位（厚度/光感）改变时重绘。overlayMaterial 是 util，订阅不了
   // AppStorage，只能由调用方订阅，同 LANGUAGE_EPOCH 的做法。
@@ -274,6 +281,25 @@ export struct MainScreen {
 
   aboutToAppear(): void {
     const session = currentCallSession();
+    this.offMainShortcuts?.();
+    this.offMainShortcuts = registerMainShortcutHandlers({
+      onOpenSettings: (): void => {
+        if (this.leftFloatingDock()) {
+          showLeftPane(LEFT_PANE_SETTINGS);
+        } else {
+          this.select(2);
+        }
+      },
+      hasModalOverlay: (): boolean => this.switcherShown || openSheetCount() > 0,
+      isSplitLayout: (): boolean => this.leftFloatingDock(),
+      onEscapeOverlay: (): boolean => {
+        if (this.switcherShown) {
+          this.closeAccountSwitcher();
+          return true;
+        }
+        return dismissTopSheet();
+      }
+    });
     if (session === undefined) { return; }
     this.callSession = session;
     const client = getTdClient();
@@ -376,6 +402,8 @@ export struct MainScreen {
   aboutToDisappear(): void {
     this.callSession = undefined;
     this.callPagePushed = false;
+    this.offMainShortcuts?.();
+    this.offMainShortcuts = null;
     closeLeftPane();
     this.drawnWarmup.cancel();
     this.dockActive = false;
@@ -1341,6 +1369,24 @@ export struct MainScreen {
           onDismiss: (): void => { this.closeAccountSwitcher(); }
         });
       }
+      Row()
+        .width(0)
+        .height(0)
+        .keyboardShortcut(FunctionKey.ESC, [], (): void => { dispatchDesktopShortcut(SHORTCUT_ESCAPE); })
+        .keyboardShortcut('f', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FIND); })
+        .keyboardShortcut('k', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_GLOBAL_SEARCH); })
+        .keyboardShortcut(',', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_OPEN_SETTINGS); })
+        .keyboardShortcut(FunctionKey.DPAD_UP, [ModifierKey.ALT], (): void => { dispatchDesktopShortcut(SHORTCUT_PREV_CHAT); })
+        .keyboardShortcut(FunctionKey.DPAD_DOWN, [ModifierKey.ALT], (): void => { dispatchDesktopShortcut(SHORTCUT_NEXT_CHAT); })
+        .keyboardShortcut('1', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 0); })
+        .keyboardShortcut('2', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 1); })
+        .keyboardShortcut('3', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 2); })
+        .keyboardShortcut('4', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 3); })
+        .keyboardShortcut('5', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 4); })
+        .keyboardShortcut('6', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 5); })
+        .keyboardShortcut('7', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 6); })
+        .keyboardShortcut('8', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 7); })
+        .keyboardShortcut('9', [ModifierKey.CTRL], (): void => { dispatchDesktopShortcut(SHORTCUT_FOLDER, 8); });
     }
     .width('100%').height('100%')
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])

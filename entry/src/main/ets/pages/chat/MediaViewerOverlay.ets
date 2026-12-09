@@ -4,7 +4,7 @@ import { closeFloatingVideo, VideoPlaybackControls } from '../../util/floatingVi
 import { common } from '@kit.AbilityKit';
 import { batteryInfo } from '@kit.BasicServicesKit';
 import { viewerSystemBarsOwner } from '../../util/systemBarsHidden';
-import { setSystemBarsHidden } from '../../util/systemBarsWindow';
+import { setDesktopViewerFullscreen, setSystemBarsHidden, setWindowDecorDarkOverride } from '../../util/systemBarsWindow';
 import { MEDIA_VIEWING_PRIORITY } from '../../util/downloadPriority';
 import { overlayBackdropBlur, overlayGlassFill } from '../../util/overlayMaterial';
 import { materialModifier } from '../../util/materialModifier';
@@ -55,6 +55,8 @@ import { getTdClient } from '../../tdkit/Globals';
 import { TdObject, TdRequest } from '../../tdkit/TdTypes';
 import { ForwardSheet } from './ForwardSheet';
 import { ViewerForwardSession, ViewerForwardSource } from './ViewerForwardSession';
+import { ViewerKeyIntent, resolveViewerKeyIntent } from '../../util/desktopShortcuts';
+import { registerViewerShortcutHandler } from '../../util/desktopShortcutBus';
 
 // 控制层的底色。材质接管时它会被 overlayGlassFill 清成透明（不透明底色会盖在
 // 材质层之上，官方常见问题写死），只有低于 API 26 时才真正画出来——那时
@@ -172,6 +174,7 @@ export struct MediaViewerOverlay {
   // 菜单还照常列出来的话，点了就是**静默无反应**（用户 2026-09-16 报）。
   @Param canShowInChat: boolean = true;
   @Param nowSec: number = 0;
+  @Param titleButtonAvoidRightVp: number = 0;
 
   // 全部函数型入参一律 @Event，包括这两个「查询型」的。理由是观测能力：调用点
   // 传的是**内联箭头函数**，页面每重建一次都是一个新闭包，若用 @Param，那个
@@ -298,6 +301,8 @@ export struct MediaViewerOverlay {
   private readonly barsOwner: string = viewerSystemBarsOwner();
   private initialBarsTimer: number = -1;
   private disappearing: boolean = false;
+  private offViewerShortcut: (() => void) | null = null;
+  private lastKeyNavAt: number = 0;
 
   @Monitor('closing')
   onClosingChanged(): void {
@@ -434,6 +439,22 @@ export struct MediaViewerOverlay {
 
   aboutToAppear(): void {
     closeFloatingVideo();
+    setWindowDecorDarkOverride(true);
+    if (this.offViewerShortcut !== null) {
+      this.offViewerShortcut();
+    }
+    this.offViewerShortcut = registerViewerShortcutHandler((): boolean => {
+      if (this.forwarding.source !== null) {
+        this.forwarding.close(true);
+        return true;
+      }
+      if (this.videoLandscape) {
+        this.setVideoLandscape(false);
+        return true;
+      }
+      this.requestClose();
+      return true;
+    });
     this.underlaySession = this.underlay?.mount() ?? 0;
     const session: number = this.underlaySession;
     this.underlayEntranceFinished = (transitionIn: boolean): void => {
@@ -470,6 +491,11 @@ export struct MediaViewerOverlay {
   // Leaving the viewer in landscape would strand the chat page sideways.
   aboutToDisappear(): void {
     this.disappearing = true;
+    setWindowDecorDarkOverride(null);
+    if (this.offViewerShortcut !== null) {
+      this.offViewerShortcut();
+      this.offViewerShortcut = null;
+    }
     transferCoordinator.endFullscreenFocus(this.barsOwner);
     this.forwarding.close(false);
     this.cancelInitialBarsTimer();
@@ -479,7 +505,9 @@ export struct MediaViewerOverlay {
     this.underlay?.unmount(this.underlaySession);
     setSystemBarsHidden(this.getUIContext().getHostContext() as common.UIAbilityContext, this.barsOwner, false);
     if (this.videoLandscape) {
-      setMediaViewerOrientation(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
+      if (!setDesktopViewerFullscreen(false)) {
+        setMediaViewerOrientation(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
+      }
     }
   }
 
@@ -567,7 +595,9 @@ export struct MediaViewerOverlay {
     this.onChromeVisibleChange(true);
     this.cancelInitialBarsTimer();
     this.syncSystemBars();
-    setMediaViewerOrientation(this.getUIContext().getHostContext() as common.UIAbilityContext, landscape);
+    if (!setDesktopViewerFullscreen(landscape)) {
+      setMediaViewerOrientation(this.getUIContext().getHostContext() as common.UIAbilityContext, landscape);
+    }
   }
 
   private toggleChrome(): void {
@@ -624,6 +654,100 @@ export struct MediaViewerOverlay {
       this.photoOffsetX = 0;
       this.photoOffsetY = 0;
     }
+  }
+
+  private adjustPhotoZoom(delta: number): void {
+    if (this.isVideo()) {
+      return;
+    }
+    const next: number = Math.max(VIEWER_MIN_SCALE, Math.min(VIEWER_MAX_SCALE, this.photoScale + delta));
+    if (next <= VIEWER_MIN_SCALE + 0.01) {
+      this.resetPhotoZoom(true);
+      return;
+    }
+    this.pinchStartScale = next;
+    this.getUIContext().animateTo({
+      duration: this.effectDuration(KEY_POWER_EFFECT_BLUR, 160), curve: Curve.EaseOut
+    }, (): void => {
+      this.photoScale = next;
+      this.clampOffset();
+    });
+  }
+
+  private triggerViewerKeyNav(delta: number): void {
+    const now: number = Date.now();
+    if (now - this.lastKeyNavAt < 25) {
+      return;
+    }
+    this.lastKeyNavAt = now;
+    this.switchViewer(delta);
+  }
+
+  private handleViewerKeyEvent(event: KeyEvent): boolean {
+    const isDown: boolean = event.type === KeyType.Down;
+    let ctrl: boolean = false;
+    let alt: boolean = false;
+    try {
+      ctrl = event.getModifierKeyState ? event.getModifierKeyState(['Ctrl']) : false;
+      alt = event.getModifierKeyState ? event.getModifierKeyState(['Alt']) : false;
+    } catch (_e) {
+      ctrl = false;
+      alt = false;
+    }
+    const intent: ViewerKeyIntent = resolveViewerKeyIntent(
+      event.keyCode,
+      isDown,
+      ctrl,
+      alt,
+      this.isVideo(),
+      this.forwarding.source !== null
+    );
+    if (intent === 'none') {
+      return false;
+    }
+    if (intent === 'close') {
+      if (this.forwarding.source !== null) {
+        this.forwarding.close(true);
+        return true;
+      }
+      if (this.videoLandscape) {
+        this.setVideoLandscape(false);
+        return true;
+      }
+      this.requestClose();
+      return true;
+    }
+    if (intent === 'prev') {
+      this.triggerViewerKeyNav(-1);
+      return true;
+    }
+    if (intent === 'next') {
+      this.triggerViewerKeyNav(1);
+      return true;
+    }
+    if (intent === 'togglePlay') {
+      if (!this.isLiveNow() && this.playbackControls !== null) {
+        this.playbackControls.toggle();
+        return true;
+      }
+      return false;
+    }
+    if (intent === 'zoomIn') {
+      this.adjustPhotoZoom(0.5);
+      return true;
+    }
+    if (intent === 'zoomOut') {
+      this.adjustPhotoZoom(-0.5);
+      return true;
+    }
+    if (intent === 'zoomReset') {
+      if (!this.isVideo()) {
+        this.resetPhotoZoom(true);
+        return true;
+      }
+      return false;
+    }
+    return false;
   }
 
   private onPinchStart(event: GestureEvent): void {
@@ -2392,7 +2516,7 @@ export struct MediaViewerOverlay {
           : 6,
         right: this.videoLandscape
           ? Math.max(12, (AppStorage.get<number>('cutoutRightSafeWidth') ?? 0) + 6)
-          : 6
+          : 6 + this.titleButtonAvoidRightVp
       })
       .alignItems(VerticalAlign.Center);
     }
@@ -2504,8 +2628,18 @@ export struct MediaViewerOverlay {
       // picker leaves the same photo/zoom or video position on screen.
       if (this.forwarding.source !== null) {
         this.forwardPicker(this.forwarding.source);
+      } else {
+        Row()
+          .width(0)
+          .height(0)
+          .hitTestBehavior(HitTestMode.None)
+          .keyboardShortcut(FunctionKey.DPAD_LEFT, [], (): void => { this.triggerViewerKeyNav(-1); })
+          .keyboardShortcut(FunctionKey.DPAD_RIGHT, [], (): void => { this.triggerViewerKeyNav(1); });
       }
     }
+    .focusable(true)
+    .defaultFocus(true)
+    .onKeyEvent((event: KeyEvent): boolean => this.handleViewerKeyEvent(event))
     .width('100%').height('100%')
     // 整层（图片 + 控制层）一起跟着手指往下走，退出的是"这一整块沉浸"，
     // 不是单独一张图。

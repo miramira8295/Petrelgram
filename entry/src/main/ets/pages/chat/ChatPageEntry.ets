@@ -21,6 +21,7 @@ import {
 import { KEY_SPLIT_UNIFIED_BG } from '../../util/localWallpaper';
 import { KEY_DEBUG_LIST_CACHED, LIST_CACHED_COUNT_DEFAULT } from '../../util/debugListPerf';
 import { CHAT_CONTENT_WIDTH_KEY } from '../../util/chatContentWidth';
+import { KEY_WINDOW_DECOR_IMMERSIVE, KEY_WINDOW_TITLE_AVOID_RIGHT_VP } from '../../util/windowDecorPolicy';
 
 // 路由表（router_map.json）的 buildFunction 指向这里。系统在跳转时动态加载
 // 本模块并调用它，页面因此不再需要进 main_pages.json。
@@ -66,6 +67,8 @@ struct ChatPageChrome {
   @StorageProp(KEY_APP_BG_DIM) appBgDimDark: number = 0;
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
+  @StorageProp(KEY_WINDOW_DECOR_IMMERSIVE) windowDecorImmersive: boolean = false;
+  @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) titleButtonAvoidRightVp: number = 0;
   @StorageProp('keyboardHeightVp') keyboardH: number = 0;
   @StorageProp('appIsForeground') appIsForeground: boolean = true;
   @StorageProp(KEY_SEND_BY_ENTER) sendByEnter: boolean = false;
@@ -107,6 +110,8 @@ struct ChatPageChrome {
       appDark: this.appDark,
       topSafe: this.topSafe,
       bottomSafe: this.bottomSafe,
+      windowDecorImmersive: this.windowDecorImmersive,
+      titleButtonAvoidRightVp: this.titleButtonAvoidRightVp,
       keyboardH: this.keyboardH,
       appIsForeground: this.appIsForeground,
       sendByEnter: this.sendByEnter,

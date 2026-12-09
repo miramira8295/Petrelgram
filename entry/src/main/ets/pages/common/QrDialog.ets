@@ -13,6 +13,7 @@ import { getTdClient } from '../../tdkit/Globals';
 import { QrLink, QrSession, QrSnapshot } from '../../util/qrSession';
 import { fetchMyUserLink } from '../../util/userLink';
 import { TAB_PROFILE } from '../../util/mainTabIndex';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
 // Shared QR dialog: renders a t.me link as a scannable code (ScanKit).
 @CustomDialog
@@ -36,6 +37,7 @@ export struct QrDialog {
   @State displayedLink: string = '';
   @State failed: boolean = false;
   @State temporary: boolean = false;
+  @State private imageMenuShown: boolean = false;
   private session: QrSession<image.PixelMap> | null = null;
 
   aboutToAppear(): void {
@@ -161,7 +163,19 @@ export struct QrDialog {
         }
       }
       .backgroundColor(Color.White).padding(12).borderRadius(20)
-      .bindContextMenu(this.imageMenu, ResponseType.LongPress);
+      .parallelGesture(
+        LongPressGesture({ fingers: 1, repeat: false, duration: 420 })
+          .onAction((): void => { this.imageMenuShown = true; })
+      )
+      .onMouse((event: MouseEvent): void => {
+        if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+          event.stopPropagation();
+          this.imageMenuShown = true;
+        }
+      })
+      .bindContextMenu(this.imageMenuShown, this.imageMenu, {
+        onDisappear: (): void => { this.imageMenuShown = false; }
+      });
       if (this.displayedLink !== '') {
         Row({ space: 8 }) {
           Text(this.displayedLink).fontSize(13).fontColor(COLOR_TEXT_SECONDARY)

@@ -50,6 +50,9 @@ import { HomeConversationPanel } from './HomeConversationPanel';
 import { KEY_SURFACE_GLASS_ON, SURFACE_GLASS_ON_DEFAULT, SURFACE_GLASS_EPOCH, surfaceGlassFill } from '../../util/surfaceGlass';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
 import { KEY_SCREEN_CORNERS_ACTIVE, homePanelTopInsetVp } from '../../util/screenCornerRadius';
+import {
+  KEY_WINDOW_DECOR_IMMERSIVE, KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane
+} from '../../util/windowDecorPolicy';
 import { APPEARANCE_EPOCH, KEY_STATUS_FOLLOW_TITLE, currentAccentHex } from '../../util/appearance';
 import { COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, COLOR_TAB_SELECTED, COLOR_TAB_UNSELECTED, COLOR_BADGE_BG, COLOR_TAB_PILL_BG } from '../../util/theme';
 import { router } from '@kit.ArkUI';
@@ -59,13 +62,16 @@ import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { overlayMaterial } from '../../util/overlayMaterial';
 import { TopGlassAction } from './TopGlassAction';
-import { CHAT_DEST_NAME, navigateToChat } from '../../util/chatNav';
+import { CHAT_DEST_NAME, logChatNavFailure, navigateToChat } from '../../util/chatNav';
 import { DIRECT_MESSAGES_TOPICS_DEST_NAME, FORUM_TOPICS_DEST_NAME, KEY_ARCHIVE_PANE_OPEN, navigateToArchive } from '../../util/profileNav';
 import { KEY_LEFT_PANE_VIEW, LEFT_PANE_CHATS, LEFT_PANE_CONTACTS, LEFT_PANE_PROFILE, LEFT_PANE_SETTINGS, closeLeftPane, showLeftPane } from '../../util/leftPaneState';
 import { MyProfilePage } from '../main/MyProfilePage';
 import { ContactsPage } from '../main/ContactsPage';
 import { SettingsPage } from '../main/SettingsPage';
 import { logE } from '../../util/log';
+import { ChatEntry } from '../../store/ChatEntry';
+import { chatListRowOrigin } from '../../util/splitRouting';
+import { registerChatListShortcutHandlers } from '../../util/desktopShortcutBus';
 import { nextTabPreloadIndex, pruneBuiltKeys } from '../../util/tabPreload';
 import { FolderBadge, badgeLabel, folderBadge, setFolderBadge } from '../../util/folderBadges';
 import { registerStack, unregisterStack, NavStackLike } from '../../util/navStacks';
@@ -283,6 +289,8 @@ export struct ChatListPage {
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlass: boolean = SURFACE_GLASS_ON_DEFAULT;
   @StorageProp(SURFACE_GLASS_EPOCH) private surfaceGlassEpoch: number = 0;
   @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
+  @StorageProp(KEY_WINDOW_DECOR_IMMERSIVE) private windowDecorImmersive: boolean = false;
+  @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
   // navBar 的实际宽度（onAreaChange 里写进 AppStorage 的那个值）。⋮ 菜单的锚点
   // 要按它定位：分栏时外层 Stack 横跨两栏，按 TopEnd 对齐会把菜单弹到右栏
   // 聊天页的右上角去（issue #146）。
@@ -573,6 +581,7 @@ export struct ChatListPage {
   @StorageProp(KEY_SESSION_AUTH_DUPLICATED) private authKeyDuplicated: boolean = false;
   @State private newSessionCount: number = 0;
   private unsubSessionSecurity: (() => void) | null = null;
+  private offChatListShortcuts: (() => void) | null = null;
 
   aboutToAppear(): void {
     const folderOwner = getTdClient();
@@ -618,6 +627,19 @@ export struct ChatListPage {
     // 点击穿过预热窗口；帧回调既避开列表首帧，又保证正常的人手点击前已经开始。
     this.getUIContext().postFrameCallback(new ChatModuleWarmupFrameCallback());
     this.startClock();
+    if (this.offChatListShortcuts !== null) {
+      this.offChatListShortcuts();
+    }
+    this.offChatListShortcuts = registerChatListShortcutHandlers({
+      onGlobalSearch: (): void => { this.openGlobalSearch(); },
+      onSelectFolder: (index: number): void => {
+        const list: TabSpec[] = this.tabs();
+        if (index >= 0 && index < list.length) {
+          this.selectFolder(index);
+        }
+      },
+      onStepChat: (delta: number): void => { this.stepOpenChat(delta); }
+    });
     if (this.searchOpeningTimer !== -1) {
       clearTimeout(this.searchOpeningTimer);
       this.searchOpeningTimer = -1;
@@ -664,6 +686,26 @@ export struct ChatListPage {
     // 启动静止期先建出来，用户第一次横滑就不用付那 74ms（Frame 录制实测）。
     // 文件夹还没到的话这次是空转，订阅回调里 foldersChanged 那一路会再排。
     this.scheduleTabPreload(TAB_PRELOAD_IDLE_MS);
+  }
+
+  private stepOpenChat(delta: number): void {
+    const specs: TabSpec[] = this.tabs();
+    const activeTab: TabSpec | undefined = specs[this.selectedIndex];
+    const key: string = activeTab !== undefined ? activeTab.key : 'main';
+    const chats: ChatEntry[] = getChatStore().getChats(key);
+    if (chats.length === 0) {
+      return;
+    }
+    const idx: number = this.openChatId !== 0
+      ? chats.findIndex((c: ChatEntry): boolean => c.id === this.openChatId) : -1;
+    let nextIdx: number = idx < 0 ? (delta > 0 ? 0 : chats.length - 1) : idx + delta;
+    if (nextIdx < 0) { nextIdx = 0; }
+    if (nextIdx >= chats.length) { nextIdx = chats.length - 1; }
+    const target: ChatEntry | undefined = chats[nextIdx];
+    if (target === undefined || target.id === this.openChatId) {
+      return;
+    }
+    navigateToChat({ 'chatId': target.id }, chatListRowOrigin(key, true)).catch(logChatNavFailure);
   }
 
   private applyFolders(f: FolderInfo[]): void {
@@ -1087,6 +1129,8 @@ export struct ChatListPage {
     AppStorage.setOrCreate<boolean>(CHAT_NAV_BAR_VISIBLE_KEY, false);
     this.unsubSessionSecurity?.();
     this.unsubSessionSecurity = null;
+    this.offChatListShortcuts?.();
+    this.offChatListShortcuts = null;
     this.qrScanner.cancel();
     this.pageActive = false;
     this.deleteFolderTarget = null;
@@ -1337,7 +1381,7 @@ export struct ChatListPage {
     }
     .width('100%')
     .height(TOP_BAR_HEIGHT)
-    .padding({ left: 16, right: 16 })
+    .padding({ left: 16, right: 16 + this.topBarRightAvoid() })
     .alignItems(VerticalAlign.Center);
   }
 
@@ -1563,7 +1607,7 @@ export struct ChatListPage {
       this.topAction('sys.symbol.chevron_left', $r('app.string.back'), (): void => { this.archivePaneOpen = false; });
       Text($r('app.string.ap_title')).fontSize(20).fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-    }.id('archivePaneHeader').width('100%').height(TOP_BAR_HEIGHT).padding({ left: 8, right: 16 });
+    }.id('archivePaneHeader').width('100%').height(TOP_BAR_HEIGHT).padding({ left: 8, right: 16 + this.topBarRightAvoid() });
   }
 
   private onSplitModeChanged(): void {
@@ -1734,6 +1778,10 @@ export struct ChatListPage {
 
   private physicalEnvelope(): boolean {
     return this.screenCornersActive && !this.isSplitLayout();
+  }
+
+  private topBarRightAvoid(): number {
+    return rightCornerAvoidForPane(this.titleButtonAvoidRightVp, !this.isSplitLayout());
   }
 
   // 分栏时按钮位于卡片内，菜单锚点也要算上卡片的右边距。
@@ -1964,7 +2012,9 @@ export struct ChatListPage {
         }
         .width('100%').height('100%')
         .padding({
-          top: this.physicalEnvelope() ? homeCardMarginVp(this.widthBp) : this.topSafe,
+          top: this.physicalEnvelope()
+            ? homeCardMarginVp(this.widthBp)
+            : (this.windowDecorImmersive ? 4 : this.topSafe),
           bottom: this.physicalEnvelope() ? homeCardMarginVp(this.widthBp) : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
         })
         .onAreaChange((_old: Area, area: Area): void => {

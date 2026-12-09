@@ -97,7 +97,8 @@ set -u
 # 2026-12-07：PR#63 冷启动通知与双层传输加速（MP4 faststart 探测、TransferCoordinator、预上传与优先级重构）合入，实际 4396 项。
 # 2026-12-08：TargetSendFilter 优先队列与就绪判据补 2 项回归，实际 4398 项。
 # 2026-12-08：视口抢占式媒体调度（DownloadPriority/VisibleWindow/TransferCoordinator/MessageStore/VideoHeadPrefetcher/FileService）补 8 项回归，实际 4406 项。
-MIN_TESTS="${MIN_TESTS:-4430}"
+# 2026-12-09：PC/2in1 适配（WindowDecorPolicy 5 项、MouseInteraction 3 项、DesktopShortcuts 4 项），实际 4442 项。
+MIN_TESTS="${MIN_TESTS:-4442}"
 # ---------------------------------------------------------------------------
 
 # Defaults are the macOS install. On Windows (git-bash) DevEco lives elsewhere,

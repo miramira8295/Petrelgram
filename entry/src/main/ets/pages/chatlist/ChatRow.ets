@@ -56,6 +56,7 @@ import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
 import { logI } from '../../util/log';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
 import { firstFinger } from '../../util/firstFinger';
+import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 import { ChatListRowState } from './ChatListRowState';
 import { headerTypingTextOf } from '../../util/typingIndicator';
 
@@ -446,6 +447,17 @@ export struct ChatRow {
       // this long press instead of opening a menu for stale screen content.
       return;
     }
+    this.pressConsumedByMenu = true;
+    this.contextMenuShown = true;
+  }
+
+  private openContextMenuByMouse(localX: number, rowWidth: number): void {
+    this.menuOffsetX = rowWidth > 0 ? localX - rowWidth / 2 : 0;
+    const current = getChatStore().entryOf(this.row.snapshot.chat.id);
+    if (current === undefined) {
+      return;
+    }
+    this.pressActive = false;
     this.pressConsumedByMenu = true;
     this.contextMenuShown = true;
   }
@@ -1003,6 +1015,13 @@ export struct ChatRow {
           this.beginPress();
         } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
           this.endPress();
+        }
+      })
+      .hoverEffect(HoverEffect.Highlight)
+      .onMouse((event: MouseEvent): void => {
+        if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+          event.stopPropagation();
+          this.openContextMenuByMouse(event.x, Number(event.target.area.width));
         }
       })
       // Keep List's pan recognizer active. Movement cancels this recognizer,

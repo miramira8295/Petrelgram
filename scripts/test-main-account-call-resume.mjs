@@ -13,7 +13,7 @@ const sandbox = vm.createContext({
   getUnreadCountStore: () => ({ getUnread: () => 0, subscribe }), getChatStore: noop, getChatThemeStore: noop,
   navigationHaptics: { prepare: noop }, subscribeNowPlaying: subscribe, getVoicePlayback: () => ({ subscribe }),
   updateChecker: { check: async () => {} }, preloadDefaultChatBackground: noop, closeLeftPane: noop,
-  callKeepAliveTask: { start: noop, stop: noop }, logE: noop,
+  callKeepAliveTask: { start: noop, stop: noop }, logE: noop, registerMainShortcutHandlers: subscribe,
   ProfileStore: class { constructor(owner, id) { profiles.push([owner, id]); } subscribe() { return noop; } open() {} close() {} }
 });
 
@@ -39,7 +39,7 @@ function startRuntime(phase) {
 function screen() {
   return Object.assign(new sandbox.MainScreen(), {
     tab: 0, appIsForeground: true, callPagePushed: false, store: null, unsubStore: null, unsubUnread: null,
-    unsubNowPlaying: null, unsubVoice: null, unsubCall: null, drawnWarmup: { cancel: noop }, miniBarHolder: { dispose: noop },
+    unsubNowPlaying: null, unsubVoice: null, unsubCall: null, offMainShortcuts: null, drawnWarmup: { cancel: noop }, miniBarHolder: { dispose: noop },
     syncWallpaperFlag: noop, syncDock: noop, getUIContext: () => ({ getRouter: () => ({
       pushUrl: ({ url }) => { navigations.push(url); return new Promise((_, reject) => { rejectNavigation = reject; }); }
     }) })
