@@ -204,5 +204,64 @@ export default function targetSendFilterTest() {
       await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 60); });
       expect(notifications).assertEqual(0);
     });
+    it('优先队列先检查当前文件夹可见目标并立即回调', 0, async () => {
+      const port = new FilterPort(); port.hold = true;
+      let notifications: number = 0;
+      const filter = new TargetSendFilter(port.send, async (): Promise<string[]> => ['sendMessages'],
+        (): void => { notifications++; }, (): boolean => true, 200);
+      filter.reload();
+      await settle();
+      // Seed many unchecked background candidates (beyond concurrency 6).
+      filter.include([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+      await settle();
+      expect(port.reads.join(',')).assertEqual('1,2,3,4,5,6');
+      // Cached chat 1 + unseen priority chats 99, 100 from newly selected folder.
+      filter.include([1, 99, 100], true);
+      notifications = 0;
+      // Drain initial 6 in-flight requests; 99 and 100 must preempt 7, 8, 9, 10.
+      const batch1 = port.replies.splice(0, 6);
+      batch1.forEach((reply: () => void): void => reply());
+      await settle();
+      expect(port.reads.slice(6).join(',').startsWith('99,100')).assertTrue();
+      // Cached target 1 was not re-read.
+      expect(port.reads.filter((id: number): boolean => id === 1).length).assertEqual(1);
+      // Completing priority targets 99 and 100 triggers an immediate flush (despite 200ms coalesce)
+      // while non-priority queued candidates are still in flight.
+      const r99 = port.replies.shift()!;
+      const r100 = port.replies.shift()!;
+      r99();
+      await settle();
+      const afterFirstPriority = notifications;
+      r100();
+      await settle();
+      expect(notifications > afterFirstPriority).assertTrue();
+      expect(filter.checkingIds([1, 99, 100])).assertFalse();
+      port.hold = false;
+      port.release();
+      await settle();
+      filter.dispose();
+    });
+    it('isReady 在加载前与失败后为 false、键就绪后为 true', 0, async () => {
+      const port = new FilterPort();
+      let failSource: boolean = false;
+      let resolveKeys: ((keys: string[]) => void) | null = null;
+      const filter = new TargetSendFilter(port.send, (): Promise<string[]> => {
+        if (failSource) { return Promise.reject(new Error('source failed')); }
+        return new Promise<string[]>((resolve: (keys: string[]) => void): void => {
+          resolveKeys = resolve;
+        });
+      }, (): void => {}, (): boolean => true);
+      expect(filter.isReady()).assertFalse();
+      filter.reload();
+      expect(filter.isReady()).assertFalse();
+      resolveKeys!(['sendMessages']);
+      await settle();
+      expect(filter.isReady()).assertTrue();
+      failSource = true;
+      filter.reload();
+      await settle();
+      expect(filter.isReady()).assertFalse();
+      filter.dispose();
+    });
   });
 }

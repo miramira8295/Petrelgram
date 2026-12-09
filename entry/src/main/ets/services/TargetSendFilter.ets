@@ -22,6 +22,8 @@ export class TargetSendFilter {
   private notifyTimer: number = -1;
   private notifyPending: boolean = false;
   private hadAllowed: boolean = false;
+  private priorityOrder: number[] = [];
+  private prioritySet: Set<number> = new Set<number>();
 
   constructor(privatePort: SendPermissionPort, privateLoad: () => Promise<string[]>,
     privateChanged: () => void, privateActive: () => boolean, notifyDelayMs: number = 0) {
@@ -82,12 +84,35 @@ export class TargetSendFilter {
     this.pump();
     this.scheduleNotify(false);
   }
-  include(ids: number[]): void {
+  include(ids: number[], prioritize: boolean = false): void {
     let added: boolean = false;
-    for (const id of ids) {
-      if (id !== 0 && !this.candidates.has(id)) { this.candidates.add(id); added = true; }
+    if (prioritize) {
+      const nextOrder: number[] = [];
+      const nextSet: Set<number> = new Set<number>();
+      for (const id of ids) {
+        if (id === 0) { continue; }
+        if (!nextSet.has(id)) {
+          nextSet.add(id);
+          nextOrder.push(id);
+        }
+        if (!this.candidates.has(id)) {
+          this.candidates.add(id);
+          added = true;
+        }
+      }
+      this.priorityOrder = nextOrder;
+      this.prioritySet = nextSet;
+    } else {
+      for (const id of ids) {
+        if (id !== 0 && !this.candidates.has(id)) { this.candidates.add(id); added = true; }
+      }
     }
-    if (added) { this.pump(); this.notifyNow(); }
+    if (added) {
+      this.pump();
+      this.notifyNow();
+    } else if (prioritize && this.priorityOrder.length > 0) {
+      this.pump();
+    }
   }
   // The long-lived snapshot publisher only needs the current shortlist.
   retain(ids: number[]): void {
@@ -98,6 +123,10 @@ export class TargetSendFilter {
         this.chatGenerations.delete(id);
         this.unbindGroupRef(id);
       }
+    }
+    if (this.priorityOrder.length > 0) {
+      this.priorityOrder = this.priorityOrder.filter((id: number): boolean => keep.has(id));
+      this.prioritySet = new Set<number>(this.priorityOrder);
     }
     this.include(ids);
   }
@@ -136,9 +165,12 @@ export class TargetSendFilter {
     return !this.sourceFailed && (this.keys === null || ids.some((id: number): boolean =>
       id !== 0 && !this.permissions.has(id)));
   }
+  isReady(): boolean { return !this.sourceFailed && this.keys !== null; }
   failed(): boolean { return this.sourceFailed; }
   dispose(): void {
     this.disposed = true; this.generation++;
+    this.priorityOrder = [];
+    this.prioritySet.clear();
     this.clearNotifyTimer();
     this.off.forEach((off: () => void): void => off()); this.off = [];
   }
@@ -195,38 +227,47 @@ export class TargetSendFilter {
       }
     }, this.notifyDelayMs);
   }
+  private startCheck(id: number): void {
+    const generation = this.generation;
+    const chatGen: number = this.chatGenerations.get(id) ?? 0;
+    this.pending.add(id); this.running++;
+    readSendPermissions(async (request: TdRequest): Promise<TdObject> => {
+      const response = await this.port(request);
+      if (request['@type'] === 'getChat' && this.currentChat(generation, id, chatGen)) {
+        const type = response['type'] as TdObject | undefined;
+        if (type?.['@type'] === 'chatTypeSupergroup') {
+          this.bindGroupRef(id, `updateSupergroup:${type['supergroup_id']}`);
+        } else if (type?.['@type'] === 'chatTypeBasicGroup') {
+          this.bindGroupRef(id, `updateBasicGroup:${type['basic_group_id']}`);
+        }
+      }
+      return response;
+    }, id).then((value: GroupPermissions): void => {
+      if (this.currentChat(generation, id, chatGen)) { this.permissions.set(id, value); }
+    }).catch((): void => {
+      if (this.currentChat(generation, id, chatGen)) { this.permissions.set(id, null); }
+    }).finally((): void => {
+      this.running--;
+      if (this.currentChat(generation, id, chatGen)) { this.pending.delete(id); }
+      this.pump();
+      const firstVisibleReady: boolean = !this.hadAllowed && this.isAllowed(id);
+      if (firstVisibleReady) { this.hadAllowed = true; }
+      const priorityDone: boolean = this.prioritySet.has(id) && !this.checkingIds(this.priorityOrder);
+      const finishedBatch: boolean = this.running === 0 && !this.checking();
+      this.scheduleNotify(firstVisibleReady || priorityDone || finishedBatch);
+    });
+  }
   private pump(): void {
     if (this.disposed || !this.active() || this.keys === null) { return; }
+    for (const id of this.priorityOrder) {
+      if (this.running >= 6) { return; }
+      if (!this.candidates.has(id) || this.permissions.has(id) || this.pending.has(id)) { continue; }
+      this.startCheck(id);
+    }
     for (const id of this.candidates) {
       if (this.running >= 6) { break; }
       if (this.permissions.has(id) || this.pending.has(id)) { continue; }
-      const generation = this.generation;
-      const chatGen: number = this.chatGenerations.get(id) ?? 0;
-      this.pending.add(id); this.running++;
-      readSendPermissions(async (request: TdRequest): Promise<TdObject> => {
-        const response = await this.port(request);
-        if (request['@type'] === 'getChat' && this.currentChat(generation, id, chatGen)) {
-          const type = response['type'] as TdObject | undefined;
-          if (type?.['@type'] === 'chatTypeSupergroup') {
-            this.bindGroupRef(id, `updateSupergroup:${type['supergroup_id']}`);
-          } else if (type?.['@type'] === 'chatTypeBasicGroup') {
-            this.bindGroupRef(id, `updateBasicGroup:${type['basic_group_id']}`);
-          }
-        }
-        return response;
-      }, id).then((value: GroupPermissions): void => {
-        if (this.currentChat(generation, id, chatGen)) { this.permissions.set(id, value); }
-      }).catch((): void => {
-        if (this.currentChat(generation, id, chatGen)) { this.permissions.set(id, null); }
-      }).finally((): void => {
-        this.running--;
-        if (this.currentChat(generation, id, chatGen)) { this.pending.delete(id); }
-        this.pump();
-        const firstVisibleReady: boolean = !this.hadAllowed && this.isAllowed(id);
-        if (firstVisibleReady) { this.hadAllowed = true; }
-        const finishedBatch: boolean = this.running === 0 && !this.checking();
-        this.scheduleNotify(firstVisibleReady || finishedBatch);
-      });
+      this.startCheck(id);
     }
   }
 }

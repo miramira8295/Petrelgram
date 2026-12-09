@@ -17,6 +17,8 @@ import {
   BG_WAIT_NETWORK, BG_WAIT_NONE, BG_WAIT_WIFI, cacheWaitReason, isRefreshableFileError, MAX_IDLE_REARMS,
   messageHasFile, primaryMessageFileId, resumableCacheRecords
 } from '../util/backgroundCacheModel';
+import { BACKGROUND_CACHE_PRIORITY } from '../util/downloadPriority';
+import { transferCoordinator } from './TransferCoordinator';
 import { logE, logI, logW } from '../util/log';
 
 // 「后台缓存」（2026-09-15，媒体查看器右上角菜单 / 消息长按 / 多选顶栏 / 下载中心「继续」）。
@@ -40,9 +42,10 @@ import { logE, logI, logW } from '../util/log';
 //
 // 进度同时发到 mediaProgressChannel：聊天里这条视频的气泡跟着显示进度环和百分比。
 
-// 最低档：不和正在看的内容抢带宽。
-const BACKGROUND_CACHE_PRIORITY: number = 1;
+// 后台缓存使用 L6 优先级（BACKGROUND_CACHE_PRIORITY），且当全屏/行内视频播放活跃时主动让路，
+// 播放结束后自动续传，确保高优流媒体独占主通道带宽。
 const REARM_MIN_INTERVAL_MS: number = 2000;
+const MB_BYTES: number = 1024 * 1024;
 
 interface CacheTask {
   slot: string;
@@ -58,6 +61,11 @@ interface CacheTask {
   waiting: string;
   armed: boolean;
   active: boolean;
+  startedAt: number;
+  startBytes: number;
+  sampleAt: number;
+  sampleBytes: number;
+  peakBytesPerSec: number;
   clearTerminal?: () => void;
 }
 
@@ -70,13 +78,64 @@ const lastArmedAt: Map<number, number> = new Map<number, number>();
 const tasks: Map<number, CacheTask> = new Map<number, CacheTask>();
 const streamingCounts: Map<number, number> = new Map<number, number>();
 const listeners: Set<() => void> = new Set<() => void>();
+let preemptedByPlayback: boolean = false;
+const preemptedTaskIds: Set<number> = new Set<number>();
+let unsubPreempt: (() => void) | null = null;
 
 function isStreaming(fileId: number): boolean {
   return (streamingCounts.get(fileId) ?? 0) > 0;
 }
 
-// 播放器正在对该文件做流式分段下载时，暂缓后台缓存的整份重发，避免两路
-// 互相覆盖 TDLib 唯一的一组 offset/limit；播放器关闭后立刻补发整份。
+function isPreemptedFor(fileId: number): boolean {
+  return preemptedByPlayback && !isStreaming(fileId);
+}
+
+function ensurePlaybackPreemptHook(): void {
+  if (unsubPreempt !== null) {
+    return;
+  }
+  unsubPreempt = transferCoordinator.registerPreemptable({
+    suspendForPlayback: (activeFileId: number): void => {
+      preemptedByPlayback = true;
+      for (const id of Array.from(tasks.keys())) {
+        if (id === activeFileId || isStreaming(id)) {
+          continue;
+        }
+        const task: CacheTask | undefined = tasks.get(id);
+        if (task !== undefined && task.armed) {
+          preemptedTaskIds.add(id);
+          task.armed = false;
+          task.active = false;
+          clearRearm(task);
+          lastArmedAt.delete(id);
+          cancelDownload(id).catch((e: Object): void => {
+            logW(`BackgroundCache yield(${id}) failed: ${JSON.stringify(e)}`);
+          });
+        }
+      }
+    },
+    resumeAfterPlayback: (): void => {
+      if (!preemptedByPlayback) {
+        return;
+      }
+      preemptedByPlayback = false;
+      const toResume: number[] = Array.from(preemptedTaskIds);
+      preemptedTaskIds.clear();
+      for (const id of toResume) {
+        const task: CacheTask | undefined = tasks.get(id);
+        if (task !== undefined && isBackgroundCaching(id) && task.waiting === BG_WAIT_NONE && !task.active &&
+          !isStreaming(id)) {
+          applyGate(id, true).catch((e: Object): void => {
+            logW(`BackgroundCache resume after playback(${id}) failed: ${JSON.stringify(e)}`);
+          });
+        }
+      }
+    }
+  });
+}
+
+// 播放器正在对该文件做流式分段下载时，暂缓后台缓存的整份重发，并暂停其它后台缓存让路；
+// 播放器关闭后立刻补发/恢复。
 export function beginVideoStreaming(fileId: number): void {
   if (fileId <= 0) {
     return;
@@ -86,6 +145,7 @@ export function beginVideoStreaming(fileId: number): void {
   if (task !== undefined) {
     clearRearm(task);
   }
+  transferCoordinator.beginPlayback(fileId);
 }
 
 export function endVideoStreaming(fileId: number): void {
@@ -95,11 +155,14 @@ export function endVideoStreaming(fileId: number): void {
   const next: number = (streamingCounts.get(fileId) ?? 0) - 1;
   if (next > 0) {
     streamingCounts.set(fileId, next);
+    transferCoordinator.endPlayback(fileId);
     return;
   }
   streamingCounts.delete(fileId);
+  transferCoordinator.endPlayback(fileId);
   const task: CacheTask | undefined = tasks.get(fileId);
-  if (task !== undefined && isBackgroundCaching(fileId) && task.waiting === BG_WAIT_NONE && !task.active) {
+  if (task !== undefined && isBackgroundCaching(fileId) && task.waiting === BG_WAIT_NONE && !task.active &&
+    !isPreemptedFor(fileId)) {
     applyGate(fileId, true).catch((e: Object): void => {
       logW(`BackgroundCache resume after stream(${fileId}) failed: ${JSON.stringify(e)}`);
     });
@@ -152,6 +215,7 @@ export async function registerMediaCache(context: common.UIAbilityContext, rec: 
     }
   });
   ensureTask(context, rec);
+  ensurePlaybackPreemptHook();
   watchFiles();
   watchNetwork();
   await applyGate(rec.fileId, true);
@@ -212,6 +276,9 @@ export function resetBackgroundCacheSession(): void {
   session++;
   for (const id of Array.from(tasks.keys())) { endBackgroundCache(id, true); }
   streamingCounts.clear();
+  preemptedByPlayback = false;
+  preemptedTaskIds.clear();
+  transferCoordinator.reset();
   resumedSlots.clear();
   backgroundCacheNotifier.reset();
 }
@@ -309,10 +376,12 @@ function ensureTask(context: common.UIAbilityContext, rec: CacheRecord): void {
     return;
   }
   const title = rec.name.trim() || cacheRecordFor(rec.fileId)?.name.trim() || dcKindLabel(rec.kind);
+  const now: number = Date.now();
   tasks.set(rec.fileId, {
     slot: currentCacheSlot(), title: title, chatId: rec.chatId, messageId: rec.messageId,
     keepAliveToken: acquireTransferKeepAlive(context), rearmTimer: -1, idleRearms: 0, lastBytes: -1,
-    downloaded: 0, size: rec.size, waiting: BG_WAIT_NONE, armed: false, active: false
+    downloaded: 0, size: rec.size, waiting: BG_WAIT_NONE, armed: false, active: false,
+    startedAt: now, startBytes: -1, sampleAt: now, sampleBytes: 0, peakBytesPerSec: 0
   });
   reportTask(rec.fileId);
 }
@@ -341,8 +410,8 @@ async function applyGate(fileId: number, forceRearm: boolean = false): Promise<v
     return;
   }
   const recoveredFromOffline: boolean = prevWaiting === BG_WAIT_NETWORK && reason === BG_WAIT_NONE;
-  const shouldArm: boolean = !task.armed ||
-    (reason === BG_WAIT_NONE && (recoveredFromOffline || (forceRearm && !task.active)) && !isStreaming(fileId));
+  const shouldArm: boolean = !isPreemptedFor(fileId) && (!task.armed ||
+    (reason === BG_WAIT_NONE && (recoveredFromOffline || (forceRearm && !task.active)) && !isStreaming(fileId)));
   if (shouldArm) {
     clearRearm(task);
     task.armed = true;
@@ -364,14 +433,29 @@ function regateAll(): void {
   }
 }
 
+function logCacheSummary(fileId: number, outcome: string, task: CacheTask): void {
+  const elapsedSec: number = Math.max(0.05, (Date.now() - task.startedAt) / 1000);
+  const baseBytes: number = task.startBytes >= 0 ? task.startBytes : 0;
+  const deltaBytes: number = Math.max(0, task.downloaded - baseBytes);
+  const dlMb: number = deltaBytes / MB_BYTES;
+  const avgMbps: number = dlMb / elapsedSec;
+  const peakMbps: number = task.peakBytesPerSec / MB_BYTES;
+  logI(`[DC] background cache ${outcome} file=${fileId} dl=${dlMb.toFixed(2)}MB` +
+    ` total=${(task.downloaded / MB_BYTES).toFixed(1)}/${(task.size / MB_BYTES).toFixed(1)}MB` +
+    ` in ${elapsedSec.toFixed(1)}s avg=${avgMbps.toFixed(2)}MB/s peak=${peakMbps.toFixed(2)}MB/s`);
+}
+
 // 结束一条后台缓存。stopped = 用户叫停（通知栏里去掉它）；否则是失败（发一行「后台缓存失败」）。
 function endBackgroundCache(fileId: number, stopped: boolean, paused: boolean = false): void {
   setBackgroundCaching(fileId, false);
   lastArmedAt.delete(fileId);
+  preemptedTaskIds.delete(fileId);
+  transferCoordinator.downloadSpeed.forgetFile(fileId);
   const task: CacheTask | undefined = tasks.get(fileId);
   if (task !== undefined) {
     tasks.delete(fileId);
     clearRearm(task);
+    logCacheSummary(fileId, paused ? 'paused' : (stopped ? 'stopped' : 'failed'), task);
     releaseTransferKeepAlive(task.keepAliveToken);
     if (paused) {
       backgroundCacheNotifier.paused(fileId);
@@ -514,17 +598,41 @@ function onFile(file: TdObject): void {
   const got: number = local !== undefined
     ? Math.max((local['downloaded_size'] as number | undefined) ?? 0, (local['downloaded_prefix_size'] as number | undefined) ?? 0)
     : 0;
+  if (got > 0) {
+    transferCoordinator.downloadSpeed.recordFileBytes(id, got);
+  }
   publishProgress(id, done ? 100 : progressPercent(got, size, false));
   task.downloaded = done ? Math.max(size, got) : got;
   if (size > 0) {
     task.size = size;
   }
+  const now: number = Date.now();
+  if (task.startBytes < 0) {
+    task.startBytes = got;
+    task.sampleBytes = got;
+    task.sampleAt = now;
+  } else {
+    const sampleElapsed: number = now - task.sampleAt;
+    if (sampleElapsed >= 1000) {
+      const sampleDelta: number = task.downloaded - task.sampleBytes;
+      if (sampleDelta > 0) {
+        const bps: number = (sampleDelta * 1000) / sampleElapsed;
+        if (bps > task.peakBytesPerSec) {
+          task.peakBytesPerSec = bps;
+        }
+      }
+      task.sampleBytes = task.downloaded;
+      task.sampleAt = now;
+    }
+  }
   if (done) {
+    transferCoordinator.downloadSpeed.forgetFile(id);
     markCachedMediaComplete(id);
     setBackgroundCaching(id, false);
     lastArmedAt.delete(id);
     tasks.delete(id);
     clearRearm(task);
+    logCacheSummary(id, 'done', task);
     releaseTransferKeepAlive(task.keepAliveToken);
     backgroundCacheNotifier.completed(id, task.title, task.chatId, task.messageId);
     task.clearTerminal = backgroundCacheNotifier.afterFileRemoval(id);
@@ -538,7 +646,7 @@ function onFile(file: TdObject): void {
     task.lastBytes = got;
   }
   reportTask(id);
-  if (!active && task.armed && task.waiting === BG_WAIT_NONE && !isStreaming(id)) {
+  if (!active && task.armed && task.waiting === BG_WAIT_NONE && !isStreaming(id) && !isPreemptedFor(id)) {
     scheduleRearm(id);
   }
 }
@@ -553,7 +661,8 @@ function scheduleRearm(fileId: number): void {
   const wait: number = Math.max(0, REARM_MIN_INTERVAL_MS - (Date.now() - (lastArmedAt.get(fileId) ?? 0)));
   task.rearmTimer = setTimeout((): void => {
     task.rearmTimer = -1;
-    if (!isBackgroundCaching(fileId) || tasks.get(fileId) !== task || task.waiting !== BG_WAIT_NONE || isStreaming(fileId)) {
+    if (!isBackgroundCaching(fileId) || tasks.get(fileId) !== task || task.waiting !== BG_WAIT_NONE ||
+      isStreaming(fileId) || isPreemptedFor(fileId)) {
       return;
     }
     task.idleRearms++;

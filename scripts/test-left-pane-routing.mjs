@@ -74,7 +74,7 @@ const first=body.findIndex(n=>n.getText(ast).includes('Column.create('));
 const last=body.findIndex(n=>n.getText(ast)==='HdsNavigation.pop();');assert.ok(first>=0&&last>first);
 const uiNodes=[],uiStack=[];let railNode,paneNode,panelNode;
 Object.assign(ctx,{Alignment:{TopStart:0},Visibility:{Visible:0,Hidden:1},FOLDER_RAIL_GAP:8,
- homeCardMarginVp:()=>14,homeCardBottomMarginVp:()=>14,ViewPU:{create(){}},
+ homeCardMarginVp:()=>14,homeCardBottomMarginVp:()=>14,homePanelTopInsetVp:(t,m)=>Math.max(0,t-m),ViewPU:{create(){}},
  HomeConversationPanel:class {constructor(){panelNode=uiStack.at(-1);}}});
 for(const name of ['Column','Row','Stack','If','__Common__'])ctx[name]=new Proxy({}, {get:(_t,key)=>(...args)=>{
  if(key==='create'){const node={name,parent:uiStack.at(-1),props:{}};uiNodes.push(node);uiStack.push(node);return;}
@@ -85,12 +85,23 @@ vm.runInContext(compile('class PaneTree {render(){'+body.slice(first,last).map(n
 for(const shown of [false,true]){
  const tree=new ctx.PaneTree();Object.assign(tree,{topSafe:24,bottomSafe:20,widthBp:3,
  observeComponentCreation2:fn=>fn(1,true),ifElseBranchUpdateFunction:(_i,fn)=>fn(),
- folderRailShown:()=>true,leftPaneActive:()=>shown,
+ folderRailShown:()=>true,leftPaneActive:()=>shown,physicalEnvelope:()=>false,
  verticalFolderRail(){railNode={parent:uiStack.at(-1)};},leftPaneContent(){paneNode={parent:uiStack.at(-1)};}});
  uiNodes.length=0;uiStack.length=0;paneNode=null;tree.render();assert.equal(uiStack.length,0);
  for(let parent=railNode.parent;parent;parent=parent.parent){assert.notEqual(parent.props.visibility?.[0],1);assert.notEqual(parent.props.enabled?.[0],false);}
  assert.equal(panelNode.props.visibility[0],shown?1:0);
  if(shown){assert.equal(paneNode.parent.name,'If');assert.equal(paneNode.parent.parent.name,'Stack');assert.equal(paneNode.parent.parent.props.clip[0],true);assert.equal(paneNode.parent.parent.parent,railNode.parent.parent);}
+}
+{
+ const savedMargin=ctx.homeCardMarginVp;
+ ctx.homeCardMarginVp=()=>6;
+ const tree=new ctx.PaneTree();Object.assign(tree,{topSafe:44,bottomSafe:28,widthBp:0,
+ observeComponentCreation2:fn=>fn(1,true),ifElseBranchUpdateFunction:(_i,fn)=>fn(),
+ folderRailShown:()=>false,leftPaneActive:()=>false,physicalEnvelope:()=>true,
+ verticalFolderRail(){},leftPaneContent(){}});
+ uiNodes.length=0;uiStack.length=0;tree.render();assert.equal(uiStack.length,0);
+ assert.deepEqual({...uiNodes[0].props.padding[0]},{top:6,bottom:6});
+ ctx.homeCardMarginVp=savedMargin;
 }
 console.log('PASS: compiled pane replacement hides only the conversation panel; folder rail stays visible/enabled outside the clipped content region.');
 const settingsCompiled=fs.readFileSync('entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/'+root+'pages/main/SettingsPage.ts','utf8');

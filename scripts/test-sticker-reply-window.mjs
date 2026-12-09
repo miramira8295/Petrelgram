@@ -56,7 +56,7 @@ const noop = () => {};
 function make(gap = true) {
   const requests = [], pages = [], toasts = [];
   const context = vm.createContext({
-    logE: noop, logW: noop, logI: noop, buildMessageEntry: m => ({ ...m }), noteOutgoingChat: noop,
+    logE: noop, logW: noop, logI: noop, buildMessageEntry: m => ({ ...m }), recordMessageContentFileDcs: noop, noteOutgoingChat: noop,
     publishSendState: noop, rememberRecentSticker: noop, showToast: text => toasts.push(text), $r: x => x,
     ID_STEP: step, NEWER_GAP_TOLERANCE: 3, NEWER_GAP_RETRIES: 2, MIN_VISIBLE_INITIAL_MESSAGES: 10,
     getMessageFilterStore: () => ({ isEnabled: () => false }), animationShapeRejected: () => true,

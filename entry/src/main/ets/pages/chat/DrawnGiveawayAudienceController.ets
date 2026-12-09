@@ -6,7 +6,7 @@ import { CachedImageSession } from '../../util/CachedImageSession';
 import { CachedImageSpec } from '../../util/cachedImageSpec';
 import { documentFileId, documentFilePath } from '../../util/drawnDocumentMedia';
 import { documentFileState, watchDocumentFile, requestDocumentFile, DocumentFileState } from '../../util/documentFileChannel';
-import { THUMBNAIL_PRIORITY } from '../../util/downloadPriority';
+import { CHAT_AVATAR_PRIORITY } from '../../util/downloadPriority';
 import { DrawnGiveawayAudienceLayout, DrawnGiveawayPeerSlot } from './DrawnGiveawayAudienceLayout';
 
 class DrawnGiveawayPeerImage {
@@ -55,7 +55,7 @@ class DrawnGiveawayPeerImage {
         if (next.path !== '' || this.path === '') { this.path = next.path; }
         this.session.update(this.spec());
       });
-      this.session.activate(this.spec()); requestDocumentFile(file, THUMBNAIL_PRIORITY);
+      this.session.activate(this.spec()); requestDocumentFile(file, CHAT_AVATAR_PRIORITY);
     } else { this.session.update(this.spec()); }
   }
   dispose(): void {

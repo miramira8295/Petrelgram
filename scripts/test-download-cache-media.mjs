@@ -56,7 +56,7 @@ function fixture(type) {
     AppStorage: { get: () => network }, currentCacheSlot: () => slot, getTdClient: () => client,
     session: 0, tasks: new Map(), pauseAllBackgroundCaches: noop, ensureCacheRegistry: () => init, markCachedMediaComplete: noop, noteCachedMedia: rec => { records = ctx.mergeRecord(records, rec); },
     setCachePaused: noop, setBackgroundCaching: noop, backgroundCacheNotifier: {bind: noop},
-    ensureTask: noop, watchFiles: noop, watchNetwork: noop, applyGate: async id => { transfers.push(id); },
+    ensureTask: noop, ensurePlaybackPreemptHook: noop, watchFiles: noop, watchNetwork: noop, applyGate: async id => { transfers.push(id); },
     str: s => s, showToast: key => toasts.push(key), logI: noop, logE: error => errors.push(error) });
   vm.runInContext(code, ctx);
   const overlay = Object.assign(new ctx.View(), { chatId: -10, viewerMsgId: entry.id, videoQuality: 0,
@@ -151,7 +151,7 @@ for (const complete of [false, true]) {
 }
 // Real background service and persisted registry across fresh process instances.
 const serviceCode = ts.transpileModule([
-  ...['util/cacheRegistryModel','util/backgroundCacheModel','util/downloadCenterModel','store/CacheRegistry','services/BackgroundCache'].map(body),
+  ...['util/downloadPriority','util/cacheRegistryModel','util/backgroundCacheModel','util/downloadCenterModel','store/CacheRegistry','services/TransferCoordinator','services/BackgroundCache'].map(body),
   'globalThis.service={registerMediaCache,resumeBackgroundCachesOnce,stopBackgroundCache,cachedMediaRecords,isBackgroundCaching,beginVideoStreaming,endVideoStreaming};'
 ].join('\n'), {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
 
@@ -181,7 +181,7 @@ function serviceFixture(prefs = new Map(), done = false, network = 'wifi', inter
     logI:noop,logE:noop,logW:noop,backgroundCacheNotifier:{bind:noop,update:(_id,entry)=>titles.push(entry.title),completed:noop,remove:noop,failed:noop,paused:noop,afterFileRemoval:()=>noop},
     dcKindLabel:kind=>kind,KEY_CURRENT_NETWORK_TYPE:'network',KEY_BG_CACHE_WIFI_ONLY:'wifiOnly',
     AppStorage:{get:key=>key==='network'?currentNetwork:true},acquireTransferKeepAlive:()=>1,releaseTransferKeepAlive:noop,
-    subscribeNetworkType:cb=>{netListeners.add(cb); return ()=>netListeners.delete(cb);},publishProgress:noop,progressPercent:()=>1
+    subscribeNetworkType:cb=>{netListeners.add(cb); return ()=>netListeners.delete(cb);},publishProgress:noop,progressPercent:()=>1,setDocumentThumbConcurrencyProvider:noop,resumeDocumentThumbs:noop
   });
   vm.runInContext(serviceCode,ctx);
   return {service:ctx.service,record,prefs,calls,sentReqs,titles,handlers,timers,file,

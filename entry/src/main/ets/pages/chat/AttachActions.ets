@@ -284,10 +284,10 @@ export class AttachActions {
     this.host = host;
   }
 
-  // Copy a picker URI into the sandbox so TDLib can read it; '' on failure.
-  // Single copy path for every picker (media, document, audio): they used to
-  // inline three near-copies of this, two of them without the sequence counter.
-  private copyUriToCache(uri: string): string {
+  // Async zero-jank copy of a picker URI into the app sandbox so TDLib can read
+  // it without blocking the UI thread on large (500MB-4GB) videos or documents.
+  private async copyUriToCacheAsync(uri: string): Promise<string> {
+    let src: fs.File | null = null;
     try {
       const cacheDir = this.host.context().cacheDir;
       const nowMs: number = Date.now();
@@ -299,13 +299,19 @@ export class AttachActions {
       const dest = dir !== ''
         ? cacheDestPath(cacheDir, uri, seq, nowMs)
         : cacheDestPathFlat(cacheDir, uri, seq, nowMs);
-      const src = fs.openSync(uri, fs.OpenMode.READ_ONLY);
-      fs.copyFileSync(src.fd, dest);
-      fs.closeSync(src);
+      src = await fs.open(uri, fs.OpenMode.READ_ONLY);
+      await fs.copyFile(src.fd, dest);
       return dest;
     } catch (e) {
-      logE(`AttachActions.copyUriToCache failed: ${e}`);
+      logE(`AttachActions.copyUriToCacheAsync failed: ${e}`);
       return '';
+    } finally {
+      if (src !== null) {
+        try {
+          await fs.close(src);
+        } catch (_closeErr) {
+        }
+      }
     }
   }
 
@@ -327,11 +333,12 @@ export class AttachActions {
     const epoch: number = this.pickerEpoch;
     const target: MessageStore | null = this.host.store();
     opts.maxSelectNumber = 1;
-    photoPicker.select(opts).then((res: photoAccessHelper.PhotoSelectResult): void => {
+    photoPicker.select(opts).then(async (res: photoAccessHelper.PhotoSelectResult): Promise<void> => {
       this.mediaPickerOpen = false;
       if (epoch !== this.pickerEpoch || target !== this.host.store()) { return; }
       if (res.photoUris.length === 0) { return; }
-      const path = this.copyUriToCache(res.photoUris[0]);
+      const path = await this.copyUriToCacheAsync(res.photoUris[0]);
+      if (epoch !== this.pickerEpoch || target !== this.host.store()) { return; }
       if (path === '') {
         showToast($r('app.string.cp_cannot_read_file'), 1600);
         return;
@@ -414,7 +421,7 @@ export class AttachActions {
         });
         continue;
       }
-      const path: string = this.copyUriToCache(uri);
+      const path: string = await this.copyUriToCacheAsync(uri);
       if (path === '') {
         skipped++;
         continue;
@@ -512,7 +519,8 @@ export class AttachActions {
       if (uris.length === 0) {
         return;
       }
-      const dest = this.copyUriToCache(uris[0]);
+      const dest = await this.copyUriToCacheAsync(uris[0]);
+      if (epoch !== this.pickerEpoch || target !== this.host.store()) { return; }
       if (dest === '') {
         showToast($r('app.string.cp_audio_read_failed'), 2000);
         return;
@@ -660,7 +668,8 @@ export class AttachActions {
       if (uris.length === 0) {
         return;
       }
-      const dest = this.copyUriToCache(uris[0]);
+      const dest = await this.copyUriToCacheAsync(uris[0]);
+      if (epoch !== this.pickerEpoch || target !== this.host.store()) { return; }
       if (dest === '') {
         showToast($r('app.string.cp_file_read_failed'), 2000);
         return;

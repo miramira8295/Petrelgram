@@ -5,6 +5,7 @@ import { TdObject, TdRequest } from '../tdkit/TdTypes';
 import { KEY_CURRENT_NETWORK_TYPE } from '../store/AppSettings';
 import { logW } from '../util/log';
 import { applyPreferIpv6 } from './PreferIpv6Option';
+import { transferCoordinator } from './TransferCoordinator';
 import {
   BearerIds, NET_KIND_CELLULAR, NET_KIND_VPN, NET_KIND_WIFI, bearerKindOf, resolveThroughVpn
 } from '../util/netBearer';
@@ -71,6 +72,7 @@ function publish(network: string, forceTd: boolean = false, vpnActive: boolean =
     });
   }
   if (changed || vpnChanged) {
+    transferCoordinator.onNetworkChanged(normalized);
     routeListeners.forEach((listener: (network: string, vpn?: boolean) => void): void => {
       try {
         listener(normalized, effectiveVpn);

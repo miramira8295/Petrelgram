@@ -65,9 +65,11 @@ import {
 } from '../util/chatPrefetch';
 import { replyDiceLayers, replyThumbIsSticker, replyThumbOf } from '../util/replyThumb';
 import {
-  MEDIA_PREFETCH_PRIORITY, MEDIA_USER_PRIORITY, MEDIA_VIEWING_PRIORITY, THUMBNAIL_PRIORITY,
-  mediaDownloadPriority
+  CHAT_AVATAR_PRIORITY, MEDIA_PREFETCH_PRIORITY, MEDIA_USER_PRIORITY, MEDIA_VIEWING_PRIORITY,
+  THUMBNAIL_PRIORITY, VISIBLE_THUMBNAIL_PRIORITY, mediaDownloadPriority
 } from '../util/downloadPriority';
+import { transferCoordinator } from '../services/TransferCoordinator';
+import { dcIdOfFile, pickNextFileForDc, recordFileDc } from '../util/fileDcHint';
 import { animationShapeRejected } from '../util/animationShape';
 import { isAnimationPath, isVideoPath } from '../util/mediaPick';
 import {
@@ -102,7 +104,78 @@ const THUMB_REKICK_MS: number = 8000;
 const OLDER_EMPTY_RETRIES: number = 3;
 // 缩略图同时在途上限。放开时几十个请求互相抢带宽，首屏那几张反而最晚到；
 // 4 条既能压满一般家宽，又给整段媒体和消息同步留出余量。
-const THUMB_MAX_ACTIVE: number = 4;
+const THUMB_MAX_ACTIVE: number = 6;
+const THUMB_MAX_ACTIVE_SLOW: number = 3;
+const THUMB_MAX_ACTIVE_PER_DC: number = 4;
+const THUMB_MAX_ACTIVE_PER_DC_SLOW: number = 2;
+const THUMB_INFLIGHT_LEASE_MS: number = 15000;
+const INITIAL_TAIL_MEDIA_LIMIT: number = 24;
+let nextMessageStoreViewportId: number = 0;
+
+function recordPhotoSizesDc(photo: TdObject | undefined): void {
+  if (photo === undefined) {
+    return;
+  }
+  const sizes = photo['sizes'] as TdObject[] | undefined;
+  if (sizes === undefined) {
+    return;
+  }
+  for (const s of sizes) {
+    recordFileDc(s['photo'] as TdObject | undefined);
+  }
+}
+
+function recordMessageContentFileDcs(content: TdObject | undefined): void {
+  if (content === undefined) {
+    return;
+  }
+  const kind: string = (content['@type'] as string | undefined) ?? '';
+  if (kind === 'messagePhoto') {
+    recordPhotoSizesDc(content['photo'] as TdObject | undefined);
+  } else if (kind === 'messageVideo') {
+    const video = content['video'] as TdObject | undefined;
+    recordFileDc(video?.['video'] as TdObject | undefined);
+    const thumb = video?.['thumbnail'] as TdObject | undefined;
+    recordFileDc(thumb?.['file'] as TdObject | undefined);
+  } else if (kind === 'messageAnimation') {
+    const anim = content['animation'] as TdObject | undefined;
+    recordFileDc(anim?.['animation'] as TdObject | undefined);
+    const thumb = anim?.['thumbnail'] as TdObject | undefined;
+    recordFileDc(thumb?.['file'] as TdObject | undefined);
+  } else if (kind === 'messageSticker') {
+    const sticker = content['sticker'] as TdObject | undefined;
+    recordFileDc(sticker?.['sticker'] as TdObject | undefined);
+    const thumb = sticker?.['thumbnail'] as TdObject | undefined;
+    recordFileDc(thumb?.['file'] as TdObject | undefined);
+  } else if (kind === 'messageDocument') {
+    const doc = content['document'] as TdObject | undefined;
+    recordFileDc(doc?.['document'] as TdObject | undefined);
+    const thumb = doc?.['thumbnail'] as TdObject | undefined;
+    recordFileDc(thumb?.['file'] as TdObject | undefined);
+  } else if (kind === 'messagePaidMedia') {
+    const mediaList = content['paid_media'] as TdObject[] | undefined;
+    if (mediaList !== undefined) {
+      for (const item of mediaList) {
+        const inner = item['media'] as TdObject | undefined;
+        recordPhotoSizesDc(inner?.['photo'] as TdObject | undefined);
+        const video = inner?.['video'] as TdObject | undefined;
+        recordFileDc(video?.['video'] as TdObject | undefined);
+        const thumb = video?.['thumbnail'] as TdObject | undefined;
+        recordFileDc(thumb?.['file'] as TdObject | undefined);
+      }
+    }
+  }
+  const linkPreview = content['link_preview'] as TdObject | undefined;
+  if (linkPreview !== undefined) {
+    recordPhotoSizesDc(linkPreview['photo'] as TdObject | undefined);
+  }
+}
+
+interface ThumbInFlight {
+  timer: number;
+  messageId: number;
+  priority: number;
+}
 
 // 被回复消息的预览快照（发送者 + 摘要）。
 interface RepliedPreview {
@@ -222,6 +295,7 @@ interface PendingVideoRefresh {
 }
 
 export class MessageStore {
+  private readonly viewportOwnerKey: string = `msgStore:${++nextMessageStoreViewportId}`;
   private checklistOps: ChecklistOperations | null = null;
   private checklistClosed: boolean = false;
   private fullRichLoader: RichMessageFullLoader | null = null;
@@ -642,6 +716,16 @@ export class MessageStore {
     this.unsubs.push(this.client.onUpdate('updateForumTopic',
       (u: TdObject) => this.onForumTopic(u)));
     this.unsubs.push(this.client.onUpdate('updateFile', (u: TdObject) => this.onFile(u)));
+    this.unsubs.push(transferCoordinator.subscribeSlowNetwork((): void => {
+      if (!this.closed) {
+        this.pumpThumbs();
+      }
+    }));
+    this.unsubs.push(transferCoordinator.subscribeFullscreenFocus((active: boolean): void => {
+      if (!this.closed) {
+        this.onFullscreenFocusChanged(active);
+      }
+    }));
     this.unsubs.push(manualDownloadNotifications.onState(this.client,
       (fileId: number, paused: boolean | undefined): void => {
         const entry = this.messages.find((m: MessageEntry): boolean => m.videoFileId === fileId && m.videoPath === '');
@@ -840,6 +924,8 @@ export class MessageStore {
     this.contactAvatarRequested.clear();
     this.avatarFileToContact.clear();
     this.loadOlderRefusalSeen.clear();
+    this.clearThumbInFlight();
+    this.thumbQueue = [];
     this.thumbQueued.clear();
     this.customEmojiRequested.clear();
     this.customEmojiFailed.clear();
@@ -3477,6 +3563,9 @@ export class MessageStore {
     // arbitrary around/older page here can resurrect a stale keyboard that a
     // newer remove marker already superseded.
     this.ensureKeyboardHistoryProbe();
+    for (const m of arr) {
+      recordMessageContentFileDcs(m['content'] as TdObject | undefined);
+    }
     const entries: MessageEntry[] = arr.map((m: TdObject): MessageEntry => buildMessageEntry(m, this.users));
     logI(`[StoreDiag] onHistory kind=${kind} got=${arr.length}` +
       ` rowsBefore=${this.messages.length} oldest=${this.oldestId}`);
@@ -3833,6 +3922,7 @@ export class MessageStore {
     }
     // A bot that shows/removes its keyboard does it via a message's markup.
     this.scanKeyboardMarkup([m]);
+    recordMessageContentFileDcs(m['content'] as TdObject | undefined);
     const entry: MessageEntry = buildMessageEntry(m, this.users);
     if (!entry.isOutgoing && entry.id > this.liveReadInboxId) {
       this.liveUnreadCount++;
@@ -3921,6 +4011,7 @@ export class MessageStore {
     if (deferredIndex >= 0) {
       this.deferredOutgoing.splice(deferredIndex, 1);
     }
+    recordMessageContentFileDcs(m['content'] as TdObject | undefined);
     const arrived = buildMessageEntry(m, this.users);
     if (carriedRowId !== 0) {
       arrived.rowId = carriedRowId;
@@ -4478,10 +4569,12 @@ export class MessageStore {
   // 缩略图下载闸。requestPhotos() 会对整页每张图各发一次 downloadFile，
   // 图多的频道一进去就是几十个并发请求 —— 它们互相抢带宽，谁都不先完成，
   // 首屏那几张反而最晚出来，同时挤占 TDLib 的网络线程让列表发卡。
-  // 这里排队：同时最多 THUMB_MAX_ACTIVE 个在途，其余按入队顺序等待。
+  // 这里排队：同时最多 THUMB_MAX_ACTIVE 个真实在途（跟踪到 updateFile 完成/停止，
+  // 附带安全租约防止槽位泄漏），其余按可见优先排队等待。
   private thumbActive: number = 0;
   private thumbQueue: number[] = [];
   private thumbQueued: Set<number> = new Set();
+  private thumbInFlight: Map<number, ThumbInFlight> = new Map();
 
   // Download an inline thumbnail with up to 2 automatic retries (backoff),
   // so a transient failure doesn't leave the bubble stuck at 0% forever.
@@ -4504,6 +4597,7 @@ export class MessageStore {
     req['chat_id'] = this.chatId;
     req['message_id'] = messageId;
     this.client.send(req).then((m: TdObject): void => {
+      recordMessageContentFileDcs(m['content'] as TdObject | undefined);
       const rebuilt = buildMessageEntry(m, this.users);
       let changed: boolean = false;
       let fullChanged: boolean = false;
@@ -4622,62 +4716,273 @@ export class MessageStore {
     });
   }
 
-  private downloadThumb(fileId: number): void {
+  private inVisibleViewport(id: number): boolean {
+    if (this.liveArrivals.has(id)) {
+      return true;
+    }
+    if (this.visibleFromId === 0 && this.visibleToId === 0) {
+      return false;
+    }
+    return id >= this.visibleFromId && id <= this.visibleToId;
+  }
+
+  private thumbPriorityForMessage(messageId: number): number {
+    return this.inVisibleViewport(messageId) ? VISIBLE_THUMBNAIL_PRIORITY : THUMBNAIL_PRIORITY;
+  }
+
+  private thumbDistanceFromCenter(messageId: number): number {
+    let fromId: number = this.visibleFromId;
+    let toId: number = this.visibleToId;
+    if (fromId === 0 && toId === 0) {
+      fromId = this.mediaWindowFrom;
+      toId = this.mediaWindowTo;
+    }
+    if (fromId === 0 && toId === 0) {
+      const tailId: number = this.messages.length > 0 ? this.messages[this.messages.length - 1].id : messageId;
+      return Math.abs(messageId - tailId);
+    }
+    const center: number = Math.floor((fromId + toId) / 2);
+    return Math.abs(messageId - center);
+  }
+
+  private isThumbProtected(fileId: number, messageId: number): boolean {
+    return this.userRequestedFiles.has(fileId) || this.managedFiles.has(fileId) ||
+      this.fullPhotoFileToMsg.has(fileId) || this.liveArrivals.has(messageId);
+  }
+
+  private syncViewportBusy(): void {
+    let busy: boolean = false;
+    this.thumbInFlight.forEach((info: ThumbInFlight): void => {
+      if (info.priority >= VISIBLE_THUMBNAIL_PRIORITY) {
+        busy = true;
+      }
+    });
+    if (!busy) {
+      for (const fileId of this.thumbQueue) {
+        const msgId: number = this.fileToMsg.get(fileId) ?? 0;
+        if (msgId !== 0 && this.inVisibleViewport(msgId)) {
+          busy = true;
+          break;
+        }
+      }
+    }
+    transferCoordinator.setViewportBusy(this.viewportOwnerKey, busy);
+  }
+
+  private downloadThumb(fileId: number, pumpNow: boolean = true): void {
     if (this.thumbQueued.has(fileId)) {
       return; // 已在队列或在途
     }
     this.thumbQueued.add(fileId);
     this.thumbQueue.push(fileId);
+    if (pumpNow) {
+      this.prioritiseVisibleThumbs();
+      this.pumpThumbs();
+    }
+  }
+
+  private evictThumbInFlight(fileId: number, requeue: boolean): void {
+    const info: ThumbInFlight | undefined = this.thumbInFlight.get(fileId);
+    if (info === undefined) {
+      return;
+    }
+    clearTimeout(info.timer);
+    this.thumbInFlight.delete(fileId);
+    this.thumbActive = Math.max(0, this.thumbActive - 1);
+    if ((this.sentFilePriority.get(fileId) ?? 0) <= VISIBLE_THUMBNAIL_PRIORITY) {
+      this.sentFilePriority.delete(fileId);
+    }
+    const cancelReq: TdRequest = { '@type': 'cancelDownloadFile' };
+    cancelReq['file_id'] = fileId;
+    cancelReq['only_if_pending'] = false;
+    this.client.send(cancelReq).catch((): void => {});
+    if (requeue) {
+      this.thumbQueued.add(fileId);
+      if (this.thumbQueue.indexOf(fileId) < 0) {
+        this.thumbQueue.push(fileId);
+      }
+    } else {
+      this.thumbQueued.delete(fileId);
+      this.fileToMsg.delete(fileId);
+      this.thumbLastKick.delete(fileId);
+    }
+    this.syncViewportBusy();
+  }
+
+  private boostVisibleInFlightThumbs(): void {
+    this.thumbInFlight.forEach((info: ThumbInFlight, fileId: number): void => {
+      if (info.priority >= VISIBLE_THUMBNAIL_PRIORITY) {
+        return;
+      }
+      const msgId: number = this.fileToMsg.get(fileId) ?? info.messageId;
+      if (msgId !== 0 && this.inVisibleViewport(msgId)) {
+        info.priority = VISIBLE_THUMBNAIL_PRIORITY;
+        this.raiseFilePriority(fileId, VISIBLE_THUMBNAIL_PRIORITY);
+      }
+    });
+  }
+
+  private effectiveThumbMaxActive(): number {
+    return transferCoordinator.downloadSpeed.isSlowNetwork() ? THUMB_MAX_ACTIVE_SLOW : THUMB_MAX_ACTIVE;
+  }
+
+  private effectiveThumbMaxPerDc(): number {
+    return transferCoordinator.downloadSpeed.isSlowNetwork()
+      ? THUMB_MAX_ACTIVE_PER_DC_SLOW : THUMB_MAX_ACTIVE_PER_DC;
+  }
+
+  private onFullscreenFocusChanged(active: boolean): void {
+    if (active) {
+      const focusedId: number = transferCoordinator.primaryFocusFileId();
+      if (this.thumbInFlight.size > 0) {
+        for (const pair of Array.from(this.thumbInFlight.entries())) {
+          const fid: number = pair[0];
+          const info: ThumbInFlight = pair[1];
+          if (fid === focusedId || info.priority >= MEDIA_USER_PRIORITY ||
+            (this.sentFilePriority.get(fid) ?? 0) >= MEDIA_USER_PRIORITY ||
+            this.userRequestedFiles.has(fid) || this.managedFiles.has(fid) ||
+            this.fullPhotoFileToMsg.has(fid)) {
+            continue;
+          }
+          this.evictThumbInFlight(fid, true);
+        }
+      }
+      return;
+    }
+    this.prioritiseVisibleThumbs();
     this.pumpThumbs();
   }
 
   private pumpThumbs(): void {
-    while (this.thumbActive < THUMB_MAX_ACTIVE && this.thumbQueue.length > 0) {
-      const fileId = this.thumbQueue.shift() as number;
+    if (transferCoordinator.isFullscreenFocus()) {
+      this.syncViewportBusy();
+      return;
+    }
+    const maxActive: number = this.effectiveThumbMaxActive();
+    const maxPerDc: number = this.effectiveThumbMaxPerDc();
+    while (this.thumbActive >= maxActive && this.thumbQueue.length > 0) {
+      const headId: number = this.thumbQueue[0];
+      const headMsgId: number = this.fileToMsg.get(headId) ?? 0;
+      if (headMsgId === 0 || !this.inVisibleViewport(headMsgId)) {
+        break;
+      }
+      let victimId: number = 0;
+      let victimDist: number = -1;
+      this.thumbInFlight.forEach((info: ThumbInFlight, fid: number): void => {
+        const msgId: number = this.fileToMsg.get(fid) ?? info.messageId;
+        if (info.priority >= VISIBLE_THUMBNAIL_PRIORITY || this.inVisibleViewport(msgId) ||
+          this.isThumbProtected(fid, msgId)) {
+          return;
+        }
+        const dist: number = this.thumbDistanceFromCenter(msgId);
+        if (dist > victimDist) {
+          victimDist = dist;
+          victimId = fid;
+        }
+      });
+      if (victimId === 0) {
+        break;
+      }
+      this.evictThumbInFlight(victimId, true);
+    }
+    const activeDcCounts: Map<number, number> = new Map<number, number>();
+    this.thumbInFlight.forEach((_info: ThumbInFlight, fid: number): void => {
+      const dc: number = dcIdOfFile(fid);
+      if (dc > 0) {
+        activeDcCounts.set(dc, (activeDcCounts.get(dc) ?? 0) + 1);
+      }
+    });
+    while (this.thumbActive < maxActive && this.thumbQueue.length > 0) {
+      const nextIdx: number = pickNextFileForDc(
+        this.thumbQueue, (fid: number): number => fid, activeDcCounts, maxPerDc);
+      if (nextIdx < 0) {
+        break;
+      }
+      const fileId = this.thumbQueue.splice(nextIdx, 1)[0];
+      const dc: number = dcIdOfFile(fileId);
+      if (dc > 0) {
+        activeDcCounts.set(dc, (activeDcCounts.get(dc) ?? 0) + 1);
+      }
       this.thumbActive++;
       this.startThumbDownload(fileId);
     }
+    this.syncViewportBusy();
   }
 
-  // 队列是先进先出，但滑动之后排在前面的都是已经划走的旧图。把当前可见
-  // 范围内的排到队头 —— 否则用户盯着的位置要等前面几十张下完才轮到。
+  // 真正在屏优先，其次 ±3 行缓冲；同档按距视口中心从近到远排序（等距时较新的消息优先），
+  // 保证用户停留位置第一时间出图。
   private prioritiseVisibleThumbs(): void {
     if (this.thumbQueue.length < 2) {
       return;
     }
-    const visible: number[] = [];
-    const rest: number[] = [];
-    for (const fileId of this.thumbQueue) {
-      const messageId = this.fileToMsg.get(fileId) ?? 0;
-      if (messageId !== 0 && this.inMediaWindow(messageId)) {
-        visible.push(fileId);
-      } else {
-        rest.push(fileId);
+    this.thumbQueue.sort((a: number, b: number): number => {
+      const msgA: number = this.fileToMsg.get(a) ?? 0;
+      const msgB: number = this.fileToMsg.get(b) ?? 0;
+      const visA: boolean = msgA !== 0 && this.inVisibleViewport(msgA);
+      const visB: boolean = msgB !== 0 && this.inVisibleViewport(msgB);
+      if (visA !== visB) {
+        return visA ? -1 : 1;
       }
+      const distA: number = msgA !== 0 ? this.thumbDistanceFromCenter(msgA) : Number.MAX_SAFE_INTEGER;
+      const distB: number = msgB !== 0 ? this.thumbDistanceFromCenter(msgB) : Number.MAX_SAFE_INTEGER;
+      if (distA !== distB) {
+        return distA - distB;
+      }
+      return msgB - msgA;
+    });
+  }
+
+  private settleThumb(fileId: number): void {
+    const info: ThumbInFlight | undefined = this.thumbInFlight.get(fileId);
+    if (info === undefined) {
+      return;
     }
-    this.thumbQueue = visible.concat(rest);
+    clearTimeout(info.timer);
+    this.thumbInFlight.delete(fileId);
+    this.thumbActive = Math.max(0, this.thumbActive - 1);
+    this.thumbQueued.delete(fileId);
+    this.pumpThumbs();
+  }
+
+  private clearThumbInFlight(): void {
+    this.thumbInFlight.forEach((info: ThumbInFlight): void => { clearTimeout(info.timer); });
+    this.thumbInFlight.clear();
+    this.thumbActive = 0;
+    transferCoordinator.setViewportBusy(this.viewportOwnerKey, false);
   }
 
   private startThumbDownload(fileId: number): void {
     this.setThumbnailFailed(fileId, false);
     const attempt = (this.thumbAttempts.get(fileId) ?? 0) + 1;
     this.thumbAttempts.set(fileId, attempt);
-    const priority: number = Math.max(THUMBNAIL_PRIORITY, this.sentFilePriority.get(fileId) ?? 0);
+    const msgId: number = this.fileToMsg.get(fileId) ?? 0;
+    const desiredPriority: number = this.thumbPriorityForMessage(msgId);
+    const priority: number = Math.max(desiredPriority, this.sentFilePriority.get(fileId) ?? 0);
     this.sentFilePriority.set(fileId, priority);
     const req: TdRequest = { '@type': 'downloadFile' };
     req['file_id'] = fileId;
     req['priority'] = priority;
-    const settle = (): void => {
-      this.thumbActive--;
-      this.thumbQueued.delete(fileId);
-      this.pumpThumbs();
-    };
+    const leaseTimer: number = setTimeout((): void => {
+      this.settleThumb(fileId);
+    }, THUMB_INFLIGHT_LEASE_MS);
+    this.thumbInFlight.set(fileId, { timer: leaseTimer, messageId: msgId, priority: priority });
     this.client.send(req).then((f: TdObject) => {
       this.applyFile(f);
-      settle();
+      if (this.thumbInFlight.get(fileId)?.timer !== leaseTimer) {
+        return;
+      }
+      const local = f['local'] as TdObject | undefined;
+      const done: boolean = local !== undefined && local['is_downloading_completed'] === true;
+      const inactive: boolean = local !== undefined && local['is_downloading_active'] === false;
+      if (local === undefined || done || inactive) {
+        this.settleThumb(fileId);
+      }
     }).catch((err: TdError) => {
+      if (this.thumbInFlight.get(fileId)?.timer !== leaseTimer) {
+        return;
+      }
       logE(`MessageStore photo ${fileId} (attempt ${attempt}): ${err.message}`);
-      settle();
+      this.settleThumb(fileId);
       if (attempt <= 2) {
         this.retryLater((): void => { this.downloadThumb(fileId); }, 1000 * attempt);
       } else {
@@ -4727,7 +5032,7 @@ export class MessageStore {
     }
   }
 
-  private downloadLinkPreviewPhoto(fileId: number): void {
+  private downloadLinkPreviewPhoto(fileId: number, priority: number = THUMBNAIL_PRIORITY): void {
     this.patchLinkPreviewEntries(fileId, (entry: MessageEntry): void => {
       entry.linkPhotoFailed = false;
       entry.linkPhotoDownloadActive = true;
@@ -4736,13 +5041,14 @@ export class MessageStore {
     this.linkThumbAttempts.set(fileId, attempt);
     const req: TdRequest = { '@type': 'downloadFile' };
     req['file_id'] = fileId;
-    req['priority'] = THUMBNAIL_PRIORITY;
+    req['priority'] = Math.max(priority, this.sentFilePriority.get(fileId) ?? 0);
+    this.sentFilePriority.set(fileId, req['priority'] as number);
     this.client.send(req).then((file: TdObject): void => {
       this.applyFile(file);
     }).catch((error: TdError): void => {
       logE(`MessageStore link photo ${fileId} (attempt ${attempt}): ${error.message}`);
       if (attempt <= 2) {
-        this.retryLater((): void => { this.downloadLinkPreviewPhoto(fileId); }, 1000 * attempt);
+        this.retryLater((): void => { this.downloadLinkPreviewPhoto(fileId, priority); }, 1000 * attempt);
       } else {
         this.linkFileToMsg.delete(fileId);
         this.patchLinkPreviewEntries(fileId, (entry: MessageEntry): void => {
@@ -5140,6 +5446,8 @@ export class MessageStore {
   // 刻整页 30 条的动图/语音一起抢带宽，就是列表卡死的原因。
   private mediaWindowFrom: number = 0;
   private mediaWindowTo: number = 0;
+  private visibleFromId: number = 0;
+  private visibleToId: number = 0;
   // 聊天开着时实时到达的消息 id。见 onNewMessage。
   private liveArrivals: Set<number> = new Set();
   // 用户显式点过下载的文件：不受可见窗口约束，滑走也继续。
@@ -5165,14 +5473,18 @@ export class MessageStore {
     };
   }
 
-  setMediaWindow(fromId: number, toId: number): void {
-    if (this.mediaWindowFrom === fromId && this.mediaWindowTo === toId) {
+  setMediaWindow(fromId: number, toId: number, visibleFromId: number = fromId,
+    visibleToId: number = toId): void {
+    if (this.mediaWindowFrom === fromId && this.mediaWindowTo === toId &&
+      this.visibleFromId === visibleFromId && this.visibleToId === visibleToId) {
       return;
     }
     this.mediaWindowFrom = fromId;
     this.mediaWindowTo = toId;
+    this.visibleFromId = visibleFromId;
+    this.visibleToId = visibleToId;
     this.cancelMediaOutsideWindow();
-    this.prioritiseVisibleThumbs();
+    this.boostVisibleInFlightThumbs();
     this.requestPhotos();
   }
 
@@ -5219,22 +5531,61 @@ export class MessageStore {
         c.videoProgress = 0;
       });
     }
+    // 划走即停缩略图在途槽位：释放被窗外旧图占住的 6 个并发位，并清理 fileToMsg/lastKick
+    // 防止用户回滑时命中 8 秒冷却。
+    if (this.thumbInFlight.size > 0) {
+      for (const pair of Array.from(this.thumbInFlight.entries())) {
+        const fid: number = pair[0];
+        const info: ThumbInFlight = pair[1];
+        const msgId: number = this.fileToMsg.get(fid) ?? info.messageId;
+        if (msgId !== 0 && !this.inMediaWindow(msgId) && !this.isThumbProtected(fid, msgId)) {
+          this.evictThumbInFlight(fid, false);
+        }
+      }
+    }
+    // 尚未发起的视口外缩略图直接移出排队队列，避免快速滑动后排队积压旧图。
+    if (this.thumbQueue.length > 0) {
+      const kept: number[] = [];
+      for (const fid of this.thumbQueue) {
+        const msgId: number = this.fileToMsg.get(fid) ?? 0;
+        if (msgId === 0 || this.inMediaWindow(msgId) || this.isThumbProtected(fid, msgId)) {
+          kept.push(fid);
+        } else {
+          this.thumbQueued.delete(fid);
+          if (!this.thumbInFlight.has(fid)) {
+            this.fileToMsg.delete(fid);
+            this.thumbLastKick.delete(fid);
+          }
+        }
+      }
+      this.thumbQueue = kept;
+    }
+    this.syncViewportBusy();
   }
 
   private requestPhotos(): void {
     this.resolveCustomEmojis();
     this.resolveContactAvatars();
+    const hasViewport: boolean = this.mediaWindowFrom !== 0 || this.mediaWindowTo !== 0;
+    const tailIds: Set<number> | null = hasViewport ? null : new Set<number>(
+      this.messages.slice(-INITIAL_TAIL_MEDIA_LIMIT).map((m: MessageEntry): number => m.id));
+    const inThumbScope = (id: number): boolean =>
+      this.liveArrivals.has(id) || (hasViewport ? this.inMediaWindow(id) : (tailIds?.has(id) ?? false));
     for (const e of this.messages) {
       if ((e.contentType === 'photo' || e.contentType === 'video' ||
         e.contentType === 'videoNote' ||
         e.contentType === 'sticker' || e.contentType === 'audio' || e.contentType === 'file' ||
         e.contentType === 'game' || e.contentType === 'paidMedia' ||
         e.contentType === 'gift' || e.contentType === 'giveaway')
-        && e.photoFileId !== 0 && e.photoPath === '') {
-        if (!this.fileToMsg.has(e.photoFileId)) {
+        && e.photoFileId !== 0 && e.photoPath === '' && inThumbScope(e.id)) {
+        const trackedMsgId: number = this.fileToMsg.get(e.photoFileId) ?? 0;
+        if (trackedMsgId === 0) {
           this.fileToMsg.set(e.photoFileId, e.id);
-          this.downloadThumb(e.photoFileId);
+          this.downloadThumb(e.photoFileId, false);
         } else {
+          if (!inThumbScope(trackedMsgId) || this.inVisibleViewport(e.id)) {
+            this.fileToMsg.set(e.photoFileId, e.id);
+          }
           // Already requested but still no local file: a download that burned
           // its retries (transient network failure at load time) would sit at
           // 0% forever — re-kick it, rate-limited. downloadFile is idempotent.
@@ -5242,7 +5593,7 @@ export class MessageStore {
           const lastKick = this.thumbLastKick.get(e.photoFileId) ?? 0;
           if (now - lastKick > THUMB_REKICK_MS) {
             this.thumbLastKick.set(e.photoFileId, now);
-            this.downloadThumb(e.photoFileId);
+            this.downloadThumb(e.photoFileId, false);
           }
         }
       }
@@ -5275,11 +5626,12 @@ export class MessageStore {
       // the Lottie animation starts as soon as the message is visible.
       // 骰子（messageDice）的结果动画走同一管线。
       if ((e.contentType === 'sticker' || e.contentType === 'dice') &&
-        e.stickerFileId !== 0 && e.stickerPath === '') {
-        this.requestStickerSource(e.id);
+        e.stickerFileId !== 0 && e.stickerPath === '' && inThumbScope(e.id)) {
+        this.requestStickerSource(e.id, false, this.thumbPriorityForMessage(e.id));
       }
       // 🎰 老虎机 5 层 TGS：逐层下载，完成经 applyFile 回填 diceLayerPaths。
-      if (e.contentType === 'dice' && e.diceLayerFileIds.length > 0) {
+      if (e.contentType === 'dice' && e.diceLayerFileIds.length > 0 && inThumbScope(e.id)) {
+        const layerPriority: number = this.thumbPriorityForMessage(e.id);
         for (let layerIndex = 0; layerIndex < e.diceLayerFileIds.length; layerIndex++) {
           const layerFileId: number = e.diceLayerFileIds[layerIndex];
           if (layerFileId === 0 || e.diceLayerPaths[layerIndex] !== '' ||
@@ -5294,7 +5646,7 @@ export class MessageStore {
           this.diceLayerRequested.add(layerFileId);
           const layerReq: TdRequest = { '@type': 'downloadFile' };
           layerReq['file_id'] = layerFileId;
-          layerReq['priority'] = THUMBNAIL_PRIORITY;
+          layerReq['priority'] = layerPriority;
           this.client.send(layerReq).then((f: TdObject) => this.applyFile(f))
             .catch((err: TdError): void => {
               this.diceLayerRequested.delete(layerFileId);
@@ -5302,21 +5654,24 @@ export class MessageStore {
             });
         }
       }
-      if (e.linkPhotoFileId !== 0 && e.linkPhotoPath === '') {
+      if (e.linkPhotoFileId !== 0 && e.linkPhotoPath === '' && inThumbScope(e.id)) {
+        const linkPriority: number = this.thumbPriorityForMessage(e.id);
         if (!this.linkFileToMsg.has(e.linkPhotoFileId)) {
           this.linkFileToMsg.set(e.linkPhotoFileId, e.id);
           this.linkThumbLastKick.set(e.linkPhotoFileId, Date.now());
-          this.downloadLinkPreviewPhoto(e.linkPhotoFileId);
+          this.downloadLinkPreviewPhoto(e.linkPhotoFileId, linkPriority);
         } else if (!e.linkPhotoDownloadActive && !e.linkPhotoFailed) {
           const now: number = Date.now();
           const lastKick: number = this.linkThumbLastKick.get(e.linkPhotoFileId) ?? 0;
           if (now - lastKick > THUMB_REKICK_MS) {
             this.linkThumbLastKick.set(e.linkPhotoFileId, now);
-            this.downloadLinkPreviewPhoto(e.linkPhotoFileId);
+            this.downloadLinkPreviewPhoto(e.linkPhotoFileId, linkPriority);
           }
         }
       }
     }
+    this.prioritiseVisibleThumbs();
+    this.pumpThumbs();
   }
 
   // 每个 file_id 上一次发出去的优先级。**只为"只升不降"这条不变量存在。**
@@ -5599,7 +5954,8 @@ export class MessageStore {
     }
   }
 
-  private requestStickerSource(messageId: number, forceRetry: boolean = false): void {
+  private requestStickerSource(messageId: number, forceRetry: boolean = false,
+    priority: number = THUMBNAIL_PRIORITY): void {
     const idx = this.indexOf(messageId);
     if (idx < 0) {
       return;
@@ -5655,7 +6011,8 @@ export class MessageStore {
     });
     const req: TdRequest = { '@type': 'downloadFile' };
     req['file_id'] = fileId;
-    req['priority'] = THUMBNAIL_PRIORITY;
+    req['priority'] = Math.max(priority, this.sentFilePriority.get(fileId) ?? 0);
+    this.sentFilePriority.set(fileId, req['priority'] as number);
     this.client.send(req).then((f: TdObject) => this.applyFile(f)).catch((err: TdError) => {
       this.stickerFileToMsg.delete(fileId);
       this.stickerLastKick.delete(fileId);
@@ -5664,7 +6021,7 @@ export class MessageStore {
       logE(`MessageStore sticker ${fileId} (attempt ${attempt}): ${err.message}`);
       if (attempt <= 2) {
         // 和缩略图同一套退避：失败一次就放弃是 issue #68 的另一半。
-        this.retryLater((): void => { this.requestStickerSource(messageId, true); }, 1000 * attempt);
+        this.retryLater((): void => { this.requestStickerSource(messageId, true, priority); }, 1000 * attempt);
         return;
       }
       this.patchStickerEntries(fileId, (c: MessageEntry): void => {
@@ -6016,6 +6373,7 @@ export class MessageStore {
     if (id === undefined) {
       return;
     }
+    recordFileDc(file);
     // 出站上传进度（issue #201 第 6 条）：只发到 mediaProgressChannel，**不碰
     // messages**——气泡按 fileId 订阅通道，环自己刷新，时间线不会因为每个上传
     // tick 被重发一遍。发送中/发完的形态切换由 sendState 决定，不需要这里 patch。
@@ -6045,6 +6403,9 @@ export class MessageStore {
     }
     const done = (local['is_downloading_completed'] as boolean | undefined) ?? false;
     const path = (local['path'] as string | undefined) ?? '';
+    if (this.thumbInFlight.has(id) && ((done && path !== '') || local['is_downloading_active'] === false)) {
+      this.settleThumb(id);
+    }
     if (done && path !== '') {
       const keepPoster: string = this.localVideoPosters.get(id) ?? '';
       this.completedFilePaths.set(id, keepPoster !== '' && !isVideoPath(path) ? keepPoster : path);
@@ -6314,7 +6675,7 @@ export class MessageStore {
           this.avatarFileToSender.set(fileId, key);
           const dl: TdRequest = { '@type': 'downloadFile' };
           dl['file_id'] = fileId;
-          dl['priority'] = THUMBNAIL_PRIORITY;
+          dl['priority'] = CHAT_AVATAR_PRIORITY;
           this.client.send(dl).then((f: TdObject) => this.applyFile(f)).catch((err: TdError) => {
             logE(`MessageStore chat-sender avatar ${fileId}: ${err.message}`);
           });
@@ -6364,7 +6725,7 @@ export class MessageStore {
     this.avatarFileToSender.set(fileId, key);
     const req: TdRequest = { '@type': 'downloadFile' };
     req['file_id'] = fileId;
-    req['priority'] = THUMBNAIL_PRIORITY;
+    req['priority'] = CHAT_AVATAR_PRIORITY;
     this.client.send(req).then((f: TdObject) => this.applyFile(f)).catch((err: TdError) => {
       logE(`MessageStore avatar ${fileId}: ${err.message}`);
     });
@@ -6404,7 +6765,7 @@ export class MessageStore {
       this.avatarFileToSender.set(fileId, key);
       const req: TdRequest = { '@type': 'downloadFile' };
       req['file_id'] = fileId;
-      req['priority'] = THUMBNAIL_PRIORITY;
+      req['priority'] = CHAT_AVATAR_PRIORITY;
       this.client.send(req).then((f: TdObject) => this.applyFile(f)).catch((err: TdError) => {
         logE(`MessageStore avatar ${fileId}: ${err.message}`);
       });
@@ -6533,7 +6894,7 @@ export class MessageStore {
     this.avatarFileToContact.set(fileId, userId);
     const req: TdRequest = { '@type': 'downloadFile' };
     req['file_id'] = fileId;
-    req['priority'] = THUMBNAIL_PRIORITY;
+    req['priority'] = CHAT_AVATAR_PRIORITY;
     this.client.send(req).then((f: TdObject) => this.applyFile(f)).catch((err: TdError) => {
       this.contactAvatarRequested.delete(userId);
       this.avatarFileToContact.delete(fileId);
@@ -6584,7 +6945,7 @@ export class MessageStore {
     this.avatarFileToReplier.set(fileId, userId);
     const req: TdRequest = { '@type': 'downloadFile' };
     req['file_id'] = fileId;
-    req['priority'] = THUMBNAIL_PRIORITY;
+    req['priority'] = CHAT_AVATAR_PRIORITY;
     this.client.send(req).then((f: TdObject) => this.applyFile(f)).catch((err: TdError) => {
       logE(`MessageStore replier avatar ${fileId}: ${err.message}`);
     });

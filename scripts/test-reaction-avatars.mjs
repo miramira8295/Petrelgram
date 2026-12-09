@@ -80,7 +80,7 @@ ctx.DrawModifier=class{invalidate(){paints++;}};
 ctx.drawing.RoundRect=class{constructor(){shapes++;}};
 ctx.ImageFit={Cover:0};ctx.watchPeer=(id,user,callback)=>{const entry={id,user,callback,off:false};peers.push(entry);callback(null);return()=>entry.off=true;};
 ctx.documentFileId=f=>f?.id??0;ctx.documentFilePath=f=>f?.local?.path??'';ctx.documentFileState=f=>({path:ctx.documentFilePath(f)});
-ctx.requestDocumentFile=()=>{};ctx.THUMBNAIL_PRIORITY=1;
+ctx.requestDocumentFile=()=>{};ctx.THUMBNAIL_PRIORITY=1;ctx.CHAT_AVATAR_PRIORITY=1;
 ctx.watchDocumentFile=(file,callback)=>{const entry={file,callback,off:false};files.push(entry);return()=>entry.off=true;};
 ctx.CachedImageSession=class{constructor(callback){this.callback=callback;this.active=false;sessions.push(this);}activate(spec){this.active=true;this.spec=spec;}update(spec){this.spec=spec;}dispose(){this.active=false;}};
 ctx.DrawnImageReceiver=class{bind(){}setPixels(p){this.pixels=p;}drawFront(){}};

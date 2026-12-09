@@ -42,6 +42,11 @@ import { logE } from '../../util/log';
 // 打完一个词也就 200ms 左右。
 const SEARCH_DEBOUNCE_MS: number = 220;
 const PICKER_WINDOW_SIZE: number = 48;
+const AUTO_PAGE_MIN_ALLOWED_ALL: number = 36;
+const AUTO_PAGE_MIN_ALLOWED_FOLDER: number = PICKER_WINDOW_SIZE;
+const AUTO_PAGE_SCROLL_STEP: number = 24;
+const MAX_AUTO_PAGES: number = 24;
+const MAX_EMPTY_LOAD_RETRIES: number = 3;
 const FILTER_NOTIFY_COALESCE_MS: number = 60;
 
 const RECENT_ROW_HEIGHT: number = 92;
@@ -96,8 +101,14 @@ export struct ShareTargetSheet {
   @State private checkingVisible: boolean = true;
   @State private targetCheckFailed: boolean = false;
   private targetFilter: TargetSendFilter | null = null;
-  private autoPageCount: number = -1;
-  private loadingMore: boolean = false;
+  private targetFilterReady: boolean = false;
+  private autoPageTimer: number = -1;
+  private autoPageSeq: number = -1;
+  private autoPagesUsed: number = 0;
+  private emptyMoreCount: number = 0;
+  private autoPageExhausted: boolean = false;
+  private minAllowedTargets: number = AUTO_PAGE_MIN_ALLOWED_ALL;
+  @State private loadingMore: boolean = false;
 
   private isTargetAllowed(chatId: number): boolean {
     return this.allowedTargetSet.has(chatId);
@@ -110,6 +121,7 @@ export struct ShareTargetSheet {
 
   private startTargetFilter(): void {
     this.targetFilter?.dispose();
+    this.targetFilterReady = false;
     const client = getTdClient();
     const filter: TargetSendFilter = new TargetSendFilter(
       (request: TdRequest): Promise<TdObject> => client.send(request, 15000),
@@ -121,24 +133,23 @@ export struct ShareTargetSheet {
       (): void => {
         if (this.targetFilter !== filter) { return; }
         this.allowedTargetSet = filter.allowedSet();
+        this.targetFilterReady = filter.isReady();
         const nextChecking: boolean = filter.checking();
         const nextFailed: boolean = filter.failed();
         if (this.checkingTargets !== nextChecking) { this.checkingTargets = nextChecking; }
         if (this.targetCheckFailed !== nextFailed) { this.targetCheckFailed = nextFailed; }
         this.syncCheckingVisible();
         this.rebuildDisplayRows();
-        if (!this.sending && !nextChecking && !nextFailed) {
-          const pruned: number[] = this.selectedIds.filter((id: number): boolean => this.allowedTargetSet.has(id));
-          if (pruned.length !== this.selectedIds.length) {
-            this.selectedIds = pruned;
-            this.syncGridSelection();
+        if (!this.sending && this.targetFilterReady && !nextFailed) {
+          if (!filter.checkingIds(this.selectedIds)) {
+            const pruned: number[] = this.selectedIds.filter((id: number): boolean => this.allowedTargetSet.has(id));
+            if (pruned.length !== this.selectedIds.length) {
+              this.selectedIds = pruned;
+              this.syncGridSelection();
+            }
           }
-          // A window containing only forbidden targets must not prevent reaching later chats.
-          if (this.query.trim() === '' && this.chats.length > 0 &&
-            !this.chats.some((chat: ChatEntry): boolean => this.allowedTargetSet.has(chat.id)) &&
-            this.autoPageCount !== this.chats.length) {
-            this.autoPageCount = this.chats.length;
-            this.loadMoreTargets();
+          if (!this.checkingVisible) {
+            this.scheduleAutoPageCheck();
           }
         }
       }, (): boolean => client === getTdClient(), FILTER_NOTIFY_COALESCE_MS);
@@ -165,9 +176,12 @@ export struct ShareTargetSheet {
     for (let i: number = 0; i < this.selectedIds.length; i++) {
       ids.push(this.selectedIds[i]);
     }
-    this.targetFilter?.include(ids);
+    this.targetFilter?.include(ids, true);
     this.syncCheckingVisible();
     this.rebuildDisplayRows();
+    if (!this.sending && this.targetFilterReady && !this.checkingVisible && !this.targetCheckFailed) {
+      this.scheduleAutoPageCheck();
+    }
   }
 
   private rebuildDisplayRows(): void {
@@ -221,6 +235,7 @@ export struct ShareTargetSheet {
       this.syncGridSelection();
       this.progress.clear();
       this.taskPayload = null;
+      this.resetAutoPageState();
       this.startTargetFilter();
     });
   }
@@ -228,6 +243,8 @@ export struct ShareTargetSheet {
   aboutToDisappear(): void {
     this.targetFilter?.dispose();
     this.targetFilter = null;
+    this.targetFilterReady = false;
+    this.clearAutoPageTimer();
     this.sendSeq++;
     this.unsubFolders?.();
     this.unsubFolders = null;
@@ -293,10 +310,100 @@ export struct ShareTargetSheet {
     const store = getChatStore();
     const loaded = await Promise.all(this.listKeys().map((key: string): Promise<boolean> =>
       more ? store.loadMore(key) : store.ensureLoaded(key)));
-    return loaded.some((ok: boolean): boolean => ok);
+    const ok: boolean = loaded.some((item: boolean): boolean => item);
+    if (ok) {
+      await store.flushChatListSnapshot();
+    }
+    return ok;
+  }
+
+  private initialAutoPageTarget(): number {
+    return this.folderId === ALL_FOLDER_ID ? AUTO_PAGE_MIN_ALLOWED_ALL : AUTO_PAGE_MIN_ALLOWED_FOLDER;
+  }
+
+  private clearAutoPageTimer(): void {
+    if (this.autoPageTimer !== -1) {
+      clearTimeout(this.autoPageTimer);
+      this.autoPageTimer = -1;
+    }
+    this.autoPageSeq = -1;
+  }
+
+  private resetAutoPageState(): void {
+    this.clearAutoPageTimer();
+    this.autoPagesUsed = 0;
+    this.emptyMoreCount = 0;
+    this.autoPageExhausted = false;
+    this.minAllowedTargets = this.initialAutoPageTarget();
+    this.loadingMore = false;
+  }
+
+  private scheduleAutoPageCheck(): void {
+    if (this.autoPageTimer !== -1) {
+      if (this.autoPageSeq === this.seq) {
+        return;
+      }
+      this.clearAutoPageTimer();
+    }
+    const seq: number = this.seq;
+    this.autoPageSeq = seq;
+    this.autoPageTimer = setTimeout((): void => {
+      this.autoPageTimer = -1;
+      this.autoPageSeq = -1;
+      if (seq !== this.seq) { return; }
+      this.maybeAutoPageTargets();
+    }, 0);
+  }
+
+  private allowedChatCount(): number {
+    let count: number = 0;
+    for (let i: number = 0; i < this.chats.length; i++) {
+      if (this.allowedTargetSet.has(this.chats[i].id)) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  private allListsExhausted(): boolean {
+    const store = getChatStore();
+    return this.listKeys().every((key: string): boolean => store.isListExhausted(key));
+  }
+
+  private maybeAutoPageTargets(): void {
+    if (this.sending || this.query.trim() !== '' || !this.targetFilterReady || this.checkingVisible ||
+      this.targetCheckFailed || this.loadingMore || this.autoPageExhausted || this.loadState === 'loading') {
+      return;
+    }
+    if (this.autoPagesUsed >= MAX_AUTO_PAGES || this.allowedChatCount() >= this.minAllowedTargets) {
+      return;
+    }
+    if (this.visibleWindow < this.snapshotPool.length) {
+      this.autoPagesUsed++;
+      this.visibleWindow += PICKER_WINDOW_SIZE;
+      this.applyVisibleSlice();
+      return;
+    }
+    if (this.allListsExhausted()) {
+      this.autoPageExhausted = true;
+      return;
+    }
+    this.autoPagesUsed++;
+    this.loadMoreTargetsInternal(true);
   }
 
   private loadMoreTargets(): void {
+    if (this.query.trim() !== '') {
+      return;
+    }
+    this.autoPagesUsed = 0;
+    this.emptyMoreCount = 0;
+    this.autoPageExhausted = false;
+    this.minAllowedTargets = Math.max(this.minAllowedTargets, this.allowedChatCount() + AUTO_PAGE_SCROLL_STEP);
+    this.loadMoreTargetsInternal(false);
+  }
+
+  private loadMoreTargetsInternal(fromAutoPage: boolean): void {
     if (this.query.trim() !== '') {
       return;
     }
@@ -310,23 +417,34 @@ export struct ShareTargetSheet {
     }
     this.loadingMore = true;
     const seq: number = this.seq;
-    this.loadListPages(true).then((): void => {
-      this.loadingMore = false;
+    this.loadListPages(true).then((ok: boolean): void => {
       if (seq !== this.seq) { return; }
+      this.loadingMore = false;
       if (this.appendNewFromStore()) {
+        this.emptyMoreCount = 0;
         this.visibleWindow += PICKER_WINDOW_SIZE;
         this.applyVisibleSlice();
+      } else if (!ok || this.allListsExhausted()) {
+        this.autoPageExhausted = true;
+      } else {
+        this.emptyMoreCount++;
+        if (this.emptyMoreCount >= MAX_EMPTY_LOAD_RETRIES) {
+          this.autoPageExhausted = true;
+        } else if (fromAutoPage) {
+          this.scheduleAutoPageCheck();
+        }
       }
     }).catch((): void => {
+      if (seq !== this.seq) { return; }
       this.loadingMore = false;
+      this.autoPageExhausted = true;
     });
   }
 
   private selectFolder(id: number): void {
     if (this.sending || id === this.folderId) { return; }
-    this.autoPageCount = -1;
-    this.loadingMore = false;
     this.folderId = id;
+    this.resetAutoPageState();
     this.captureSnapshot();
     this.loadChats();
     if (this.query.trim() !== '') {
@@ -371,6 +489,7 @@ export struct ShareTargetSheet {
   }
 
   private loadChats(): void {
+    this.clearAutoPageTimer();
     if (this.targetCheckFailed) { this.startTargetFilter(); }
     this.loadState = this.chats.length > 0 ? 'ready' : 'loading';
     const seq: number = ++this.seq;
@@ -391,6 +510,9 @@ export struct ShareTargetSheet {
         this.applyVisibleSlice();
       }
       this.loadState = !success && this.chats.length === 0 ? 'error' : 'ready';
+      if (this.loadState === 'ready') {
+        this.scheduleAutoPageCheck();
+      }
     });
   }
 
@@ -622,7 +744,7 @@ export struct ShareTargetSheet {
           .scrollBar(BarState.Off);
         }
 
-        if (!this.hasDisplayRows && (this.loadState === 'loading' || this.searching ||
+        if (!this.hasDisplayRows && (this.loadState === 'loading' || this.loadingMore || this.searching ||
           this.checkingVisible || this.checkingTargets)) {
           Column({ space: 10 }) {
             LoadingProgress().width(26).height(26).color(COLOR_PRIMARY);
@@ -632,7 +754,10 @@ export struct ShareTargetSheet {
         } else if (this.loadState === 'error' || this.targetCheckFailed) {
           Column({ space: 10 }) {
             Text($r('app.string.fw_load_failed')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
-            Button($r('app.string.settings_retry')).onClick((): void => { this.loadChats(); });
+            Button($r('app.string.settings_retry')).onClick((): void => {
+              this.resetAutoPageState();
+              this.loadChats();
+            });
           }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
         } else if (!this.hasDisplayRows) {
           Column({ space: 8 }) {

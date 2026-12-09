@@ -3,7 +3,8 @@ import { TopGlassAction } from '../chatlist/TopGlassAction';
 import { showToast } from '../../util/toast';
 import { SplitPanePlaceholder } from '../common/SplitPanePlaceholder';
 import { ContactAlphabetIndex } from '../../services/ContactAlphabetIndex';
-import { homeCardMarginVp } from '../../util/pageMargin';
+import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
+import { KEY_SCREEN_CORNERS_ACTIVE } from '../../util/screenCornerRadius';
 import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -130,6 +131,7 @@ export struct ContactsPage {
   // 档位走 epoch（surfaceGlass 是 util，订阅不了 AppStorage，同 MATERIAL_EPOCH 的做法）。
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlassOn: boolean = SURFACE_GLASS_ON_DEFAULT;
   @StorageProp(SURFACE_GLASS_EPOCH) private surfaceGlassEpoch: number = 0;
+  @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
 
   // `this.surfaceGlassEpoch >= 0` 恒真，**但不能删**：@StorageProp 只有在 build
   // 链路里被真正读到才建立依赖，光声明不读，改设置时页面不会重绘。
@@ -139,6 +141,11 @@ export struct ContactsPage {
 
   private cardFill(): ResourceColor {
     return this.glassOn() ? surfaceGlassFill(CARD_BG) : CARD_BG;
+  }
+
+  private physicalBottomEnvelope(): boolean {
+    return this.screenCornersActive &&
+      !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
   }
 
   private contactsScroller: ListScroller = new ListScroller();
@@ -1630,6 +1637,8 @@ export struct ContactsPage {
         Column() {
           this.contactsTitle();
           HomeConversationPanel({
+            matchBottomCorners: this.physicalBottomEnvelope(),
+            edgeMarginVp: homeCardMarginVp(this.widthBp),
             header: (): void => { this.searchBox(); },
             content: (): void => { this.contactsList(); }
           })
@@ -1637,7 +1646,11 @@ export struct ContactsPage {
           .layoutWeight(1);
         }
         .width('100%').height('100%')
-        .padding({ top: this.topSafe, bottom: Math.max(homeCardMarginVp(this.widthBp), this.bottomSafe - 8) })
+        .padding({
+          top: this.topSafe,
+          bottom: this.physicalBottomEnvelope()
+            ? homeCardMarginVp(this.widthBp) : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
+        })
         .onAreaChange((_old: Area, area: Area): void => {
           // Dock/split navigation follows the full pane, never the inset panel.
           const w: number = Number(area.width);

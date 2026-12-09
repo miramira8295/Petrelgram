@@ -1,5 +1,8 @@
 import { getTdClient } from '../../tdkit/Globals';
+import { TdClient } from '../../tdkit/TdClient';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
+import { BoundedDownloadEntry, BoundedDownloadQueue } from '../../util/boundedDownloadQueue';
+import { transferCoordinator } from '../../services/TransferCoordinator';
 import {
   KEY_POWER_ACTIVE, KEY_POWER_AUTOPLAY_GIF, KEY_REDUCE_ANIM
 } from '../../store/AppSettings';
@@ -148,6 +151,24 @@ export struct GifPicker {
   private searchTimer: number = -1;
   private searchSeq: number = 0;
   private trendingRequested: boolean = false;
+  private gifPosByFileId: Map<number, number> = new Map<number, number>();
+  private downloadQueue: BoundedDownloadQueue = new BoundedDownloadQueue({
+    client: (): TdClient => getTdClient(),
+    maxActive: (): number => transferCoordinator.downloadSpeed.isSlowNetwork() ? 3 : 6
+  });
+
+  private distanceOfFile(fileId: number): number {
+    const pos: number | undefined = this.gifPosByFileId.get(fileId);
+    if (pos === undefined) {
+      return Number.MAX_SAFE_INTEGER;
+    }
+    const center: number = Math.floor((this.visibleFirst + this.visibleLast) / 2);
+    return Math.abs(pos - center);
+  }
+
+  private reprioritizeDownloads(): void {
+    this.downloadQueue.reprioritize((entry: BoundedDownloadEntry): number => this.distanceOfFile(entry.fileId));
+  }
 
   aboutToAppear(): void {
     this.disposed = false;
@@ -157,6 +178,7 @@ export struct GifPicker {
   aboutToDisappear(): void {
     this.disposed = true;
     this.loadSeq++;
+    this.downloadQueue.clear(true);
     this.sourceLoading.clear();
     if (this.sendGuardTimer !== -1) {
       clearTimeout(this.sendGuardTimer);
@@ -189,7 +211,16 @@ export struct GifPicker {
 
   private publishGifs(next: GifItem[]): void {
     this.gifs = next;
+    const posMap: Map<number, number> = new Map<number, number>();
+    for (let i: number = 0; i < next.length; i++) {
+      const fid: number = next[i].fileId;
+      if (fid !== 0 && !posMap.has(fid)) {
+        posMap.set(fid, i);
+      }
+    }
+    this.gifPosByFileId = posMap;
     this.gridData.update(next);
+    this.reprioritizeDownloads();
   }
 
   private gridColumns(): number { return mediaPanelColumns(this.gridWidth > 0 ? this.gridWidth : 360, 'gif'); }
@@ -205,6 +236,10 @@ export struct GifPicker {
   }
 
   private load(): void {
+    const prevSeq: number = this.loadSeq;
+    if (prevSeq > 0) {
+      this.downloadQueue.cancelByTag(`browse:${prevSeq}`);
+    }
     const seq: number = ++this.loadSeq;
     this.loadState = 'loading';
     this.errorText = '';
@@ -328,7 +363,11 @@ export struct GifPicker {
   }
 
   private exitSearch(): void {
+    const prevSeq: number = this.searchSeq;
     this.searchSeq++;
+    if (prevSeq > 0) {
+      this.downloadQueue.cancelByTag(`search:${prevSeq}`);
+    }
     if (!this.searchActive) {
       return;
     }
@@ -341,7 +380,11 @@ export struct GifPicker {
   }
 
   private runSearch(query: string): void {
+    const prevSeq: number = this.searchSeq;
     const seq: number = ++this.searchSeq;
+    if (prevSeq > 0) {
+      this.downloadQueue.cancelByTag(`search:${prevSeq}`);
+    }
     if (!this.searchActive) {
       this.browseBackup = this.gifs;
       this.searchActive = true;
@@ -373,28 +416,33 @@ export struct GifPicker {
   // 内联结果只给了文件 id（不像已保存那条带着 thumbnail 对象），所以单开一个
   // 按 id 下的入口；已保存那条解析完 thumbnail 之后也走到这里。
   private downloadThumbById(gifFileId: number, seq: number): void {
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = gifFileId;
-    req['priority'] = 1;
-    req['synchronous'] = true;
-    getTdClient().send(req).then((f: TdObject) => {
-      if (this.disposed || seq !== this.loadSeq) {
-        return;
+    const tag: string = this.searchActive ? `search:${this.searchSeq}` : `browse:${seq}`;
+    this.downloadQueue.enqueue({
+      fileId: gifFileId,
+      priority: 2,
+      tag,
+      distance: this.distanceOfFile(gifFileId),
+      synchronous: true,
+      onSuccess: (f: TdObject): void => {
+        if (this.disposed || (!this.searchActive && seq !== this.loadSeq)) {
+          return;
+        }
+        const path = this.localPath(f);
+        if (path === '') {
+          return;
+        }
+        this.publishGifs(this.gifs.map((g: GifItem): GifItem =>
+          g.fileId === gifFileId
+            ? {
+              fileId: g.fileId, width: g.width, height: g.height, duration: g.duration,
+              thumbPath: g.thumbPath === '' ? path : g.thumbPath, srcPath: path,
+              queryId: g.queryId, resultId: g.resultId, header: g.header
+            }
+            : g));
+      },
+      onError: (e: TdError): void => {
+        logE(`GifPicker.downloadThumbById failed: ${e.message}`);
       }
-      const path = this.localPath(f);
-      if (path === '') {
-        return;
-      }
-      this.publishGifs(this.gifs.map((g: GifItem): GifItem =>
-        g.fileId === gifFileId
-          ? {
-            fileId: g.fileId, width: g.width, height: g.height, duration: g.duration,
-            thumbPath: g.thumbPath === '' ? path : g.thumbPath, srcPath: path,
-            queryId: g.queryId, resultId: g.resultId, header: g.header
-          }
-          : g));
-    }).catch((e: TdError) => {
-      logE(`GifPicker.downloadThumbById failed: ${e.message}`);
     });
   }
 
@@ -408,28 +456,35 @@ export struct GifPicker {
     if (thumbFileId === 0) {
       return;
     }
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = thumbFileId;
-    req['priority'] = 1;
-    req['synchronous'] = true;
-    getTdClient().send(req).then((f: TdObject) => {
-      if (this.disposed || seq !== this.loadSeq) {
-        return;
+    this.gifPosByFileId.set(thumbFileId, this.distanceOfFile(gifFileId) === Number.MAX_SAFE_INTEGER
+      ? this.gifPosByFileId.get(gifFileId) ?? Number.MAX_SAFE_INTEGER
+      : this.gifPosByFileId.get(gifFileId) ?? 0);
+    this.downloadQueue.enqueue({
+      fileId: thumbFileId,
+      priority: 2,
+      tag: `browse:${seq}`,
+      distance: this.distanceOfFile(gifFileId),
+      synchronous: true,
+      onSuccess: (f: TdObject): void => {
+        if (this.disposed || seq !== this.loadSeq) {
+          return;
+        }
+        const path = this.localPath(f);
+        if (path === '') {
+          return;
+        }
+        this.publishGifs(this.gifs.map((g: GifItem): GifItem =>
+          g.fileId === gifFileId
+            ? {
+              fileId: g.fileId, width: g.width, height: g.height, duration: g.duration,
+              thumbPath: path, srcPath: g.srcPath,
+              queryId: g.queryId, resultId: g.resultId, header: g.header
+            }
+            : g));
+      },
+      onError: (e: TdError): void => {
+        logE(`GifPicker.downloadThumb failed: ${e.message}`);
       }
-      const path = this.localPath(f);
-      if (path === '') {
-        return;
-      }
-      this.publishGifs(this.gifs.map((g: GifItem): GifItem =>
-        g.fileId === gifFileId
-          ? {
-            fileId: g.fileId, width: g.width, height: g.height, duration: g.duration,
-            thumbPath: path, srcPath: g.srcPath,
-            queryId: g.queryId, resultId: g.resultId, header: g.header
-          }
-          : g));
-    }).catch((e: TdError) => {
-      logE(`GifPicker.downloadThumb failed: ${e.message}`);
     });
   }
 
@@ -451,30 +506,38 @@ export struct GifPicker {
 
   private downloadSource(gifFileId: number, seq: number): void {
     this.sourceLoading.add(gifFileId);
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = gifFileId;
-    req['priority'] = 1;
-    req['synchronous'] = true;
-    getTdClient().send(req).then((f: TdObject) => {
-      this.sourceLoading.delete(gifFileId);
-      if (this.disposed || seq !== this.loadSeq) {
-        return;
+    const tag: string = this.searchActive ? `search:${this.searchSeq}` : `browse:${seq}`;
+    this.downloadQueue.enqueue({
+      fileId: gifFileId,
+      priority: 1,
+      tag,
+      distance: this.distanceOfFile(gifFileId),
+      synchronous: true,
+      onSuccess: (f: TdObject): void => {
+        this.sourceLoading.delete(gifFileId);
+        if (this.disposed || (!this.searchActive && seq !== this.loadSeq)) {
+          return;
+        }
+        const path = this.localPath(f);
+        if (path === '') {
+          return;
+        }
+        this.publishGifs(this.gifs.map((g: GifItem): GifItem =>
+          g.fileId === gifFileId
+            ? {
+              fileId: g.fileId, width: g.width, height: g.height, duration: g.duration,
+              thumbPath: g.thumbPath, srcPath: path,
+              queryId: g.queryId, resultId: g.resultId, header: g.header
+            }
+            : g));
+      },
+      onError: (e: TdError): void => {
+        this.sourceLoading.delete(gifFileId);
+        logE(`GifPicker.downloadSource failed: ${e.message}`);
+      },
+      onCancel: (): void => {
+        this.sourceLoading.delete(gifFileId);
       }
-      const path = this.localPath(f);
-      if (path === '') {
-        return;
-      }
-      this.publishGifs(this.gifs.map((g: GifItem): GifItem =>
-        g.fileId === gifFileId
-          ? {
-            fileId: g.fileId, width: g.width, height: g.height, duration: g.duration,
-            thumbPath: g.thumbPath, srcPath: path,
-            queryId: g.queryId, resultId: g.resultId, header: g.header
-          }
-          : g));
-    }).catch((e: TdError) => {
-      this.sourceLoading.delete(gifFileId);
-      logE(`GifPicker.downloadSource failed: ${e.message}`);
     });
   }
 
@@ -640,6 +703,7 @@ export struct GifPicker {
         .onScrollIndex((first: number, last: number): void => {
           this.visibleFirst = first;
           this.visibleLast = last;
+          this.reprioritizeDownloads();
           this.requestVisibleSources();
         });
       }

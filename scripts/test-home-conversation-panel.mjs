@@ -26,6 +26,11 @@ const ctx=vm.createContext({
  edgeBlurStopsEx:()=>[],recallListPosition:()=>3,ViewStackProcessor:{AllocateNewElmetIdForNextComponent:()=>1,StartGetAccessRecordingFor(){},StopGetAccessRecording(){}},
  LazyForEach:{create(){lazyCalls++;},pop(){}},
 });
+const cornerAst=ts.createSourceFile('screenCornerRadius.ets',fs.readFileSync('entry/src/main/ets/util/screenCornerRadius.ets','utf8'),ts.ScriptTarget.Latest,true);
+vm.runInContext(ts.transpileModule(
+ cornerAst.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText(cornerAst).replace(/^export /,'')).join('\n')
+ +'\nglobalThis.homePanelBorderRadii=homePanelBorderRadii;globalThis.homePanelTopInsetVp=homePanelTopInsetVp;',
+ {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
 const blurAst=ts.createSourceFile('scrollEdgeBlurModifier.ets',fs.readFileSync('entry/src/main/ets/util/scrollEdgeBlurModifier.ets','utf8'),ts.ScriptTarget.Latest,true);
 vm.runInContext(ts.transpileModule(
  blurAst.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText(blurAst).replace(/^export /,'')).join('\n')
@@ -44,7 +49,7 @@ run("const EDGE_BLUR_FORCE_ON='on', EDGE_BLUR_FORCE_OFF='off', EDGE_BLUR_FOLLOW=
  edgeAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text===name).getText(edgeAst).replace(/^export /,'')).join('\n'));
 function make(name,names){run(`class ${name}Probe {${methods(name,names)}} globalThis.${name}Probe=${name}Probe;`);const p=new ctx[name+'Probe']();p.observeComponentCreation2=fn=>fn(1,true);p.ifElseBranchUpdateFunction=(_n,fn)=>fn();p.observeComponentCreation=fn=>fn(1,true);return p;}
 function reset(){nodes=[];stack=[];lazyCalls=0;}
-const panel=make('HomeConversationPanel',['initialRender','panelFill']);
+const panel=make('HomeConversationPanel',['initialRender','panelFill','panelRadii']);
 // Exercise the actual parent's compiled BuilderParam bindings with the child
 // receiver. A direct page.panelHeader() call misses the search-entry crash.
 const search=make('GlobalSearchPage',['panelHeader','panelContent']);
@@ -57,7 +62,7 @@ findSearchPanel(searchAst);assert.ok(searchParams);
 run(`globalThis.searchPanelParams=function(){return ${searchParams.getText(searchAst)};};`);
 ctx.SEARCH_PAGE_INSET=10;
 const visits=[];
-Object.assign(search,{query:'',searchBar(){assert.equal(this,search);visits.push('search');},
+Object.assign(search,{query:'',widthBp:0,topSafe:44,physicalEnvelope:()=>false,searchBar(){assert.equal(this,search);visits.push('search');},
  searchCategoryTabs(recent){assert.equal(this,search);visits.push(recent?'recent':'results');},
  scopeControls(){assert.equal(this,search);visits.push('scope');},tabBody(){assert.equal(this,search);visits.push('body');}});
 Object.assign(panel,ctx.searchPanelParams.call(search));
@@ -69,6 +74,8 @@ for(const query of ['', 'video']){
 }
 panel.header=()=>{ctx.Text.create('folders');ctx.Text.pop();};
 panel.content=()=>{ctx.List.create();ctx.List.pop();};
+Object.assign(panel,{cornerTopLeftVp:0,cornerTopRightVp:0,cornerBottomLeftVp:0,cornerBottomRightVp:0,
+ topInset:0,matchTopCorners:false,matchBottomCorners:false,edgeMarginVp:0});
 for(const glassOn of [false,true]){
  reset();Object.assign(panel,{glassOn,glassEpoch:4,dark:false});panel.initialRender();
  const shell=nodes.find(n=>n.props.id?.[0]==='homeConversationPanel');
@@ -80,8 +87,27 @@ for(const glassOn of [false,true]){
  assert.equal(shell.props.clip[0],true);
  assert.equal(nodes.filter(n=>n.props.backgroundColor).length,1,'one shared surface, including an empty list');
  assert.equal(shell.props.border[0].width,glassOn?.5:0);
+ assert.deepEqual({...shell.props.borderRadius[0]},{topLeft:16,topRight:16,bottomLeft:16,bottomRight:16});
  if(glassOn)assert.equal(shell.props.backgroundColor[0],'#CCFFFFFF');else assert.equal(shell.props.backgroundColor[0].type,10001);
  assert.equal(stack.length,0);
+}
+reset();
+Object.assign(panel,{glassOn:true,glassEpoch:4,dark:false,cornerTopLeftVp:42,cornerTopRightVp:42,
+ cornerBottomLeftVp:46,cornerBottomRightVp:46,topInset:38,matchTopCorners:true,matchBottomCorners:true,edgeMarginVp:6});
+panel.initialRender();
+{
+ const shell=nodes.find(n=>n.props.id?.[0]==='homeConversationPanel');
+ assert.deepEqual({...shell.props.padding[0]},{top:38});
+ assert.deepEqual({...shell.props.borderRadius[0]},{topLeft:36,topRight:36,bottomLeft:40,bottomRight:40});
+ assert.deepEqual({...shell.props.border[0].radius},{topLeft:36,topRight:36,bottomLeft:40,bottomRight:40});
+}
+reset();
+Object.assign(panel,{topInset:0,matchTopCorners:false,matchBottomCorners:true,edgeMarginVp:6});
+panel.initialRender();
+{
+ const shell=nodes.find(n=>n.props.id?.[0]==='homeConversationPanel');
+ assert.deepEqual({...shell.props.padding[0]},{top:0});
+ assert.deepEqual({...shell.props.borderRadius[0]},{topLeft:16,topRight:16,bottomLeft:40,bottomRight:40});
 }
 const main=make('MainTabBody',['chatList','initialRender','edgeBlurTopEnabled','edgeBlurBottomEnabled','edgeBlurRadius','cardGutter','archiveFill','archiveGlassOn','archiveExtent','listStartInset','listEndInset','archiveOffset','updateArchiveGesture','clearArchiveHint','finishArchivePull','refreshArchiveTop','onArchiveAvailabilityChanged','jumpToRow','scheduleArchiveInitialPosition']);
 Object.assign(main,{edgeBlur:new ctx.ScrollEdgeBlurBinder(),archivePositionInitialized:true,archiveInitialChatIndex:3,archivePositionEpoch:0,archiveRowHeight:()=>62,chatCount:20,menuOpen:false,bottomSafe:20,contentTopInset:0,chatsData:{},archiveRowShown:()=>false,listViewH:500,edgeBlurOn:true,edgeBlurTopOn:true,edgeBlurBottomOn:true,edgeBlurListTop:'follow',edgeBlurListBottom:'follow'});

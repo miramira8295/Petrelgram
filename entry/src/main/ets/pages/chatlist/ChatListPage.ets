@@ -1,4 +1,5 @@
 import { navigationHaptics } from '../../services/NavigationHaptics';
+import { transferCoordinator } from '../../services/TransferCoordinator';
 import { SplitPanePlaceholder } from '../common/SplitPanePlaceholder';
 import { navigateToSetting } from '../../util/settingsNav';
 import { NewSessionBanner } from './NewSessionBanner';
@@ -48,6 +49,7 @@ import { HdsNavigation, HdsNavigationAttribute } from '@kit.UIDesignKit';
 import { HomeConversationPanel } from './HomeConversationPanel';
 import { KEY_SURFACE_GLASS_ON, SURFACE_GLASS_ON_DEFAULT, SURFACE_GLASS_EPOCH, surfaceGlassFill } from '../../util/surfaceGlass';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
+import { KEY_SCREEN_CORNERS_ACTIVE, homePanelTopInsetVp } from '../../util/screenCornerRadius';
 import { APPEARANCE_EPOCH, KEY_STATUS_FOLLOW_TITLE, currentAccentHex } from '../../util/appearance';
 import { COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, COLOR_TAB_SELECTED, COLOR_TAB_UNSELECTED, COLOR_BADGE_BG, COLOR_TAB_PILL_BG } from '../../util/theme';
 import { router } from '@kit.ArkUI';
@@ -280,6 +282,7 @@ export struct ChatListPage {
   @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlass: boolean = SURFACE_GLASS_ON_DEFAULT;
   @StorageProp(SURFACE_GLASS_EPOCH) private surfaceGlassEpoch: number = 0;
+  @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
   // navBar 的实际宽度（onAreaChange 里写进 AppStorage 的那个值）。⋮ 菜单的锚点
   // 要按它定位：分栏时外层 Stack 横跨两栏，按 TopEnd 对齐会把菜单弹到右栏
   // 聊天页的右上角去（issue #146）。
@@ -321,6 +324,12 @@ export struct ChatListPage {
   private unsubUnread: (() => void) | null = null;
   private unsubChats: (() => void) | null = null;
   private unsubConn: (() => void) | null = null;
+  private folderLoadQueue: string[] = [];
+  private folderLoadRunning: boolean = false;
+  private folderLoadTimer: number = -1;
+  private folderLoadEpoch: number = 0;
+  private unsubFolderViewportBusy: (() => void) | null = null;
+  private unsubFolderFullscreenFocus: (() => void) | null = null;
   @State searchOpening: boolean = false;
   private savedMessagesOpening: boolean = false;
   // 每个文件夹页签一个滚动控制器。HdsNavigation 靠它们驱动标题栏的收缩与
@@ -637,6 +646,18 @@ export struct ChatListPage {
       this.syncState = chatListSyncState(
         st !== undefined ? ((st['@type'] as string | undefined) ?? '') : '');
     });
+    this.unsubFolderViewportBusy?.();
+    this.unsubFolderViewportBusy = transferCoordinator.subscribeViewportBusy((busy: boolean): void => {
+      if (!busy) {
+        this.scheduleFolderDrain(0);
+      }
+    });
+    this.unsubFolderFullscreenFocus?.();
+    this.unsubFolderFullscreenFocus = transferCoordinator.subscribeFullscreenFocus((active: boolean): void => {
+      if (!active) {
+        this.scheduleFolderDrain(120);
+      }
+    });
     // 订阅晚了收不到当前值（#219-7：没网冷启动时标题什么都不显示），先读缓存补一次。
     this.syncState = chatListSyncState(getConnectionState());
     // 冷启动时文件夹多半已在本地缓存里（tabs() 立即非空），首个邻居页签趁
@@ -839,6 +860,7 @@ export struct ChatListPage {
   private suspendListRendering(): void {
     this.cancelListRenderResume();
     this.cancelTabPreload();
+    this.cancelFolderDrainTimer();
     if (this.clockTimer !== -1) {
       clearInterval(this.clockTimer);
       this.clockTimer = -1;
@@ -869,19 +891,129 @@ export struct ChatListPage {
       // 800ms 就是 1.4s 无保护窗——Frame 录制 20260902T161959 里 206ms 的
       // tab 甩动卡顿（一帧测 3 棵列表树）正发生在 onBackPress 后的这个窗口。
       this.scheduleTabPreload(TAB_PRELOAD_AFTER_SETTLE_MS);
+      this.scheduleFolderDrain(120);
     }, CHAT_LIST_RETURN_SETTLE_MS);
+  }
+
+  private cancelFolderDrainTimer(): void {
+    if (this.folderLoadTimer !== -1) {
+      clearTimeout(this.folderLoadTimer);
+      this.folderLoadTimer = -1;
+    }
+  }
+
+  private shouldYieldFolderLoad(): boolean {
+    return !chatListPageCanRun(this.pageActive, this.navBarVisible) ||
+      transferCoordinator.isViewportBusy() || transferCoordinator.isFullscreenFocus();
+  }
+
+  private prioritizeFolderTab(index: number): void {
+    const key: string | undefined = this.tabs()[index]?.key;
+    if (key === undefined || !key.startsWith('folder:')) {
+      return;
+    }
+    const qIdx: number = this.folderLoadQueue.indexOf(key);
+    if (qIdx > 0) {
+      this.folderLoadQueue.splice(qIdx, 1);
+      this.folderLoadQueue.unshift(key);
+    } else if (qIdx < 0) {
+      this.folderLoadQueue.unshift(key);
+    }
+    this.scheduleFolderDrain(0);
+  }
+
+  private scheduleFolderDrain(delayMs: number): void {
+    this.cancelFolderDrainTimer();
+    if (!this.pageActive || this.folderLoadQueue.length === 0) {
+      return;
+    }
+    if (delayMs <= 0) {
+      this.drainFolderLoads();
+      return;
+    }
+    const epoch: number = this.folderLoadEpoch;
+    this.folderLoadTimer = setTimeout((): void => {
+      this.folderLoadTimer = -1;
+      if (epoch === this.folderLoadEpoch && this.pageActive) {
+        this.drainFolderLoads();
+      }
+    }, delayMs);
+  }
+
+  private async drainFolderLoads(): Promise<void> {
+    if (this.folderLoadRunning || !this.pageActive || this.folderLoadQueue.length === 0) {
+      return;
+    }
+    if (this.shouldYieldFolderLoad()) {
+      return;
+    }
+    const epoch: number = this.folderLoadEpoch;
+    this.folderLoadRunning = true;
+    try {
+      while (epoch === this.folderLoadEpoch && this.pageActive && this.folderLoadQueue.length > 0) {
+        if (this.shouldYieldFolderLoad()) {
+          break;
+        }
+        const key: string = this.folderLoadQueue.shift() as string;
+        const done: boolean = await getChatStore().ensureFullyLoaded(key,
+          (): boolean => epoch !== this.folderLoadEpoch || this.shouldYieldFolderLoad());
+        if (epoch !== this.folderLoadEpoch || !this.pageActive) {
+          return;
+        }
+        this.refreshUnread([key]);
+        if (!done) {
+          if (this.folderLoadQueue.indexOf(key) < 0) {
+            this.folderLoadQueue.unshift(key);
+          }
+          break;
+        }
+      }
+    } finally {
+      if (epoch === this.folderLoadEpoch) {
+        this.folderLoadRunning = false;
+      }
+    }
   }
 
   // TDLib does not emit updateUnreadChatCount for chat folders, so load each
   // folder once to populate its chats; the badge is then derived from them.
-  // 分组列表要**翻到底**，不能只预取一页：分组的角标和列表都按本地已加载的
-  // 会话算，而「所有」的角标是 TDLib 的服务端真值。只取一页就会出现 issue #43
-  // 描述的对不上——「所有」说 5 个群有新消息，分组里只看得见 3 个。
+  // 串行排队列并按需让路：当前激活页签与左右邻居优先，背景分组等主屏首屏落地后延时启动，
+  // 并在进入聊天或主视口缩略图忙碌时主动暂停让出主连接。
   private ensureFolderLoads(fs: FolderInfo[]): void {
+    const specs: TabSpec[] = this.tabs();
+    const ordered: string[] = [];
+    const seen: Set<string> = new Set<string>();
+    const pushKey = (key: string | undefined): void => {
+      if (key !== undefined && key.startsWith('folder:') && !seen.has(key)) {
+        seen.add(key);
+        ordered.push(key);
+      }
+    };
+    pushKey(specs[this.selectedIndex]?.key);
+    pushKey(specs[this.selectedIndex + 1]?.key);
+    pushKey(specs[this.selectedIndex - 1]?.key);
     for (const f of fs) {
-      const key = `folder:${f.id}`;
-      getChatStore().ensureFullyLoaded(key).then((): void => { this.refreshUnread([key]); });
+      pushKey(`folder:${f.id}`);
     }
+    this.folderLoadQueue = ordered;
+    if (ordered.length === 0) {
+      return;
+    }
+    const activeKey: string | undefined = specs[this.selectedIndex]?.key;
+    if (activeKey !== undefined && activeKey.startsWith('folder:')) {
+      this.scheduleFolderDrain(0);
+      return;
+    }
+    const epoch: number = this.folderLoadEpoch;
+    getChatStore().ensureLoaded('main').then((): void => {
+      if (epoch === this.folderLoadEpoch && this.pageActive) {
+        this.scheduleFolderDrain(400);
+      }
+    }).catch((): void => {
+      if (epoch === this.folderLoadEpoch && this.pageActive) {
+        this.scheduleFolderDrain(400);
+      }
+    });
   }
 
   // 分组定义变了：把"已翻到底"的结论作废后再翻一遍，否则新符合规则的会话
@@ -960,6 +1092,14 @@ export struct ChatListPage {
     this.deleteFolderTarget = null;
     this.cancelListRenderResume();
     this.cancelTabPreload();
+    this.folderLoadEpoch++;
+    this.cancelFolderDrainTimer();
+    this.folderLoadQueue = [];
+    this.folderLoadRunning = false;
+    this.unsubFolderViewportBusy?.();
+    this.unsubFolderViewportBusy = null;
+    this.unsubFolderFullscreenFocus?.();
+    this.unsubFolderFullscreenFocus = null;
     if (this.unsubFolders !== null) { this.unsubFolders(); this.unsubFolders = null; }
     if (this.unsubUnread !== null) { this.unsubUnread(); this.unsubUnread = null; }
     if (this.unsubChats !== null) { this.unsubChats(); this.unsubChats = null; }
@@ -1592,6 +1732,10 @@ export struct ChatListPage {
     return isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
   }
 
+  private physicalEnvelope(): boolean {
+    return this.screenCornersActive && !this.isSplitLayout();
+  }
+
   // 分栏时按钮位于卡片内，菜单锚点也要算上卡片的右边距。
   private moreMenuRightInset(): number {
     if (this.navBarW <= 0 || this.navBarW >= this.screenW) {
@@ -1731,6 +1875,7 @@ export struct ChatListPage {
         this.moveIndicatorTo(targetIndex);
         this.revealTab(targetIndex);
         this.checkNewChatsForTab(targetIndex);
+        this.prioritizeFolderTab(targetIndex);
       })
       .onAnimationEnd((_index: number) => {
         this.finishFolderHaptic(_index);
@@ -1769,6 +1914,9 @@ export struct ChatListPage {
           this.keepOrRevealStrip();
         }
         this.checkNewChatsForTab(index);
+        if (switched) {
+          this.prioritizeFolderTab(index);
+        }
         // 无动画 changeIndex / 省电关闭动画时没有 onAnimationEnd，在这里兜底。
         // 正常动画仍由 onAnimationEnd 排，避免重复改写计时器。
         if (!this.tabAnimationActive) {
@@ -1800,6 +1948,10 @@ export struct ChatListPage {
             // The folder rail is a sibling, never hidden by pane content.
             Stack({ alignContent: Alignment.TopStart }) {
               HomeConversationPanel({
+                topInset: this.physicalEnvelope() ? homePanelTopInsetVp(this.topSafe, homeCardMarginVp(this.widthBp)) : 0,
+                matchTopCorners: this.physicalEnvelope(),
+                matchBottomCorners: this.physicalEnvelope(),
+                edgeMarginVp: homeCardMarginVp(this.widthBp),
                 header: (): void => { this.conversationPanelHeader(); },
                 content: (): void => { this.conversationTabs(); }
               }).visibility(this.leftPaneActive() ? Visibility.Hidden : Visibility.Visible)
@@ -1812,8 +1964,8 @@ export struct ChatListPage {
         }
         .width('100%').height('100%')
         .padding({
-          top: this.topSafe,
-          bottom: homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
+          top: this.physicalEnvelope() ? homeCardMarginVp(this.widthBp) : this.topSafe,
+          bottom: this.physicalEnvelope() ? homeCardMarginVp(this.widthBp) : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
         })
         .onAreaChange((_old: Area, area: Area): void => {
           // Measure the full navigation pane, not the inset Tabs viewport.

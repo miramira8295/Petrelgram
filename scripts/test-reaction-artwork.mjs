@@ -98,7 +98,7 @@ function images(){
   CachedImageSession:Session,DrawnTextLineCache:class{prepare(text){labels++;return {heightPx:20,recolor(){},paragraph:{paint(){paint.push(text);}}};}},
   watchReactionArtwork:(key,callback)=>{const record={key,callback,off:false};metadata.push(record);callback(null);return()=>record.off=true;},
   documentFileId:f=>f?.id??0,documentFilePath:f=>f?.local?.path??'',documentFileState:f=>({path:f?.local?.path??'',failed:f?.failed??false}),
-  watchDocumentFile:(f,callback)=>{const record={file:f,callback,off:false};files.push(record);return()=>record.off=true;},requestDocumentFile:(f,p,retry)=>requests.push({id:f.id,retry}),THUMBNAIL_PRIORITY:1});
+  watchDocumentFile:(f,callback)=>{const record={file:f,callback,off:false};files.push(record);return()=>record.off=true;},requestDocumentFile:(f,p,retry)=>requests.push({id:f.id,retry}),THUMBNAIL_PRIORITY:1,CHAT_AVATAR_PRIORITY:1});
  load(ctx,'pages/chat/ReactionImage.ets',['ReactionImage']);
  const canvas={attachBrush:b=>paint.push(b.filter),detachBrush:()=>{}};
  return{ctx,metadata,files,sessions,requests,timers,paint,canvas,stats:()=>({changes,labels,filters}),changed:()=>changes++,tick(ms){now+=ms;for(const [id,fn]of[...timers]){timers.delete(id);fn();}}};

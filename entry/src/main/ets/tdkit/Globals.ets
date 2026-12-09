@@ -4,6 +4,7 @@ import { attachProxyMigration, ensureProxyMigration, detachProxyMigration } from
 import { closeFloatingVideo } from '../util/floatingVideoRuntime';
 import { downloadSaveService } from '../services/DownloadSaveNotification';
 import { resetBackgroundCacheSession } from '../services/BackgroundCache';
+import { uploadKeepAlive } from '../services/UploadKeepAlive';
 import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { SessionSecurityStore } from '../store/SessionSecurityStore';
 import { attachTdLanguage, detachTdLanguage, initTdLanguageContext, syncTdLanguage } from '../services/TdLanguage';
@@ -17,6 +18,7 @@ import { UserStore } from '../store/UserStore';
 import { resetSenderStatusChannel } from '../util/senderStatusChannel';
 import { clearForumReadWatermarks } from '../util/forumReadWatermark';
 import { resetSenderStatusFetch } from '../services/SenderStatusFetch';
+import { resetFileDcHints } from '../util/fileDcHint';
 import { resetSenderStatusAnimator } from '../services/SenderStatusAnimator';
 import { ChatStore } from '../store/ChatStore';
 import { OrderSnapshot } from '../store/chatListOrder';
@@ -247,6 +249,7 @@ function createRuntime(slotId: string): void {
   resetSenderStatusAnimator();
   resetSenderStatusChannel();
   resetSenderStatusFetch();
+  resetFileDcHints();
   users = new UserStore(client);
   chats = new ChatStore(client, users);
   // 第二层 B2：worker 侧影子排序对账（没有 worker 桥就什么都不做）。
@@ -500,6 +503,7 @@ export function resetDownloadSession(): void {
   manualDownloadNotifications.reset();
   downloadSaveService.reset();
   resetBackgroundCacheSession();
+  uploadKeepAlive.reset();
 }
 
 // 停掉当前运行时。

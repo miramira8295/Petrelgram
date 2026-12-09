@@ -23,6 +23,7 @@ import { parseTdDraftMessage } from '../util/draftCache';
 import { hasPendingDraftClear } from '../util/pendingDraftClear';
 import { activeDraftScope, seedCloudDraft, syncCloudDraft } from './DraftStore';
 import { str } from '../util/strings';
+import { recordFileDc } from '../util/fileDcHint';
 import { logE, logI, logW } from '../util/log';
 import { photoHasAnimation } from '../util/photoAnimation';
 import { senderChannelKey } from '../util/senderAvatarChannel';
@@ -32,6 +33,7 @@ import {
 } from '../util/typingIndicator';
 
 const PAGE_LIMIT: number = 30;
+const FULL_LOAD_PAGE_LIMIT: number = 100;
 const MAIN: string = 'main';
 // TDLib update bursts (e.g. read-inbox advancing while the user scrolls a chat)
 // arrive many times per frame. Rebuilding and re-sorting every subscribed list
@@ -298,6 +300,10 @@ export class ChatStore {
     const chat = update['chat'] as TdObject | undefined;
     if (chat === undefined) {
       return;
+    }
+    const photo = chat['photo'] as TdObject | undefined;
+    if (photo !== undefined) {
+      recordFileDc(photo['small'] as TdObject | undefined);
     }
     const id = chat['id'] as number | undefined;
     if (id === undefined) {
@@ -757,7 +763,7 @@ export class ChatStore {
     return forDarkTheme ? this.defaultBackgroundDarkKnown : this.defaultBackgroundLightKnown;
   }
 
-  load(listKey: string = MAIN): Promise<boolean> {
+  load(listKey: string = MAIN, limit: number = PAGE_LIMIT): Promise<boolean> {
     if (this.exhaustedLists.has(listKey)) {
       return Promise.resolve(true);
     }
@@ -767,7 +773,7 @@ export class ChatStore {
     }
     const req: TdRequest = { '@type': 'loadChats' };
     req['chat_list'] = chatListOf(listKey);
-    req['limit'] = PAGE_LIMIT;
+    req['limit'] = limit;
     const task = this.client.send(req).then((_result: TdObject): boolean => {
       this.activeLoads.delete(listKey);
       return true;
@@ -816,26 +822,38 @@ export class ChatStore {
   // 这一页之外，本地根本不知道它们属于这个分组。
   //
   // 分组是定义在客户端已知会话之上的，翻到底是有界的；上限只是防呆。
-  async ensureFullyLoaded(listKey: string): Promise<void> {
-    if (this.fullyLoadedLists.has(listKey)) {
-      return;
+  async ensureFullyLoaded(listKey: string, shouldYield?: () => boolean): Promise<boolean> {
+    if (this.fullyLoadedLists.has(listKey) || this.exhaustedLists.has(listKey)) {
+      return true;
+    }
+    if (shouldYield !== undefined && shouldYield()) {
+      return false;
     }
     this.fullyLoadedLists.add(listKey);
     for (let page = 0; page < MAX_FULL_LOAD_PAGES; page++) {
       if (this.exhaustedLists.has(listKey)) {
-        return;
+        return true;
       }
-      const ok: boolean = await this.load(listKey);
+      const ok: boolean = await this.load(listKey, FULL_LOAD_PAGE_LIMIT);
       if (!ok) {
         // 网络失败：撤销标记，下次进来还能重试。
         this.fullyLoadedLists.delete(listKey);
-        return;
+        return false;
+      }
+      if (this.exhaustedLists.has(listKey)) {
+        return true;
+      }
+      if (shouldYield !== undefined && shouldYield()) {
+        // 被前景/视口或导航让路中断：保留已拉到的数据页与 exhaustedLists 状态，下次从断点继续。
+        this.fullyLoadedLists.delete(listKey);
+        return false;
       }
     }
     if (!this.exhaustedLists.has(listKey)) {
       logW(`ChatStore.ensureFullyLoaded(${listKey}) stopped at the ` +
         `${MAX_FULL_LOAD_PAGES}-page cap; its badge and list may still be incomplete`);
     }
+    return true;
   }
 
   // 分组定义变了（成员规则改动、增删分组）：之前"翻到底"的结论作废，

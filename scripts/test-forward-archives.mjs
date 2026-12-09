@@ -11,35 +11,41 @@ const gridModelSrc = withoutImports(source('pages/common/TargetGrid').split('@Re
 const page = withoutImports(source('pages/chat/ForwardSheet').split('  @Styles')[0] + '\n}')
   .replace(/@Component\b/g, '').replace(/\bstruct ForwardSheet/, 'class ForwardSheet')
   .replace(/@StorageProp\([^)]*\)|@State\b|@Prop\b/g, '');
-const code = ['store/ListKey', 'util/shareSearch', 'util/forwardFolders', 'util/targetSelection', 'services/ShareChatSearch']
+const code = [
+  'tdkit/TdTypes', 'util/deletedUser', 'util/chatPermissions', 'util/sendPermissions',
+  'store/SendPermissionApi', 'services/TargetSendFilter',
+  'store/ListKey', 'util/shareSearch', 'util/forwardFolders', 'util/targetSelection', 'services/ShareChatSearch'
+]
   .map(path => withoutImports(source(path)))
-  .concat(gridModelSrc, page, '({ForwardSheet, TargetGridModel, searchShareRows, localShareRows})').join('\n');
+  .concat(gridModelSrc, page, '({ForwardSheet, TargetGridModel, TargetSendFilter, searchShareRows, localShareRows})').join('\n');
 const compiled = ts.transpileModule(code, { compilerOptions: { target: ts.ScriptTarget.ES2020 } }).outputText;
 const row = (id, title = 'Bird') => ({id, title, lastMessageDate: 1, avatarPath: '', initials: title.slice(0, 1), lastMessageText: '', isSavedMessages: false});
 const main = row(1), archived = row(-10001), overlap = row(-10002), archOnly = row(-10003);
 const cold = -10005;
-function environment(seedMain = [main, overlap], seedArchive = [overlap, archived]) {
+function environment(seedMain = [main, overlap], seedArchive = [overlap, archived], options = {}) {
   const lists = new Map([['main', seedMain.slice()], ['archive', seedArchive.slice()], ['folder:5', [archOnly]]]);
   const entries = new Map([...seedMain, ...seedArchive, archOnly].map(chat => [chat.id, chat]));
-  const listeners = new Map(), loads = [], gets = [], gridUpdates = [];
-  let onLoadMore = null;
+  const listeners = new Map(), loads = [], flushes = [], gets = [], gridUpdates = [], exhausted = new Set();
+  let onLoadMore = null, onEnsureLoaded = null, onFlushSnapshot = null;
   class FakeDataSource {
     items = [];
     update(items, ids) { this.items = items; gridUpdates.push(ids.slice()); }
     totalCount() { return this.items.length; }
   }
   const store = {
-    selfUserId: () => 0, allEntries: () => [...entries.values()], entryOf: id => entries.get(id),
+    selfUserId: () => options.selfId || 0, allEntries: () => [...entries.values()], entryOf: id => entries.get(id),
     inAnyChatList: id => [...lists.values()].some(chats => chats.some(chat => chat.id === id)),
     inNonArchiveList: id => [...lists].some(([key,chats]) => key !== 'archive' && chats.some(chat => chat.id === id)),
     isInFolder: (folder,id) => (lists.get('folder:' + folder) || []).some(chat => chat.id === id),
+    isListExhausted: key => exhausted.has(key),
     getChats: key => lists.get(key) || [],
     subscribe: (callback,key) => { listeners.set(key,callback); callback(); return () => listeners.delete(key); },
-    ensureLoaded: async key => { loads.push(['ensure',key]); return true; },
-    loadMore: async key => { loads.push(['more',key]); if (onLoadMore) onLoadMore(key); return true; }
+    ensureLoaded: async key => { loads.push(['ensure',key]); if (onEnsureLoaded) await onEnsureLoaded(key); return true; },
+    loadMore: async key => { loads.push(['more',key]); if (onLoadMore) await onLoadMore(key); return true; },
+    flushChatListSnapshot: async () => { flushes.push('flush'); if (onFlushSnapshot) await onFlushSnapshot(); return true; }
   };
   const outsiders = Array.from({length: 27}, (_, i) => 100 + i);
-  const client = {send: async request => {
+  const defaultSend = async request => {
     if (request['@type'] === 'searchChats') return {chat_ids: [...outsiders, cold, archived.id, archOnly.id, 44]};
     gets.push(request.chat_id);
     let positions = [];
@@ -47,10 +53,16 @@ function environment(seedMain = [main, overlap], seedArchive = [overlap, archive
     if (request.chat_id === archOnly.id) positions = [{order:'10',list:{'@type':'chatListFolder',chat_folder_id:5}}];
     if (request.chat_id === 44) positions = [{order:'0',list:{'@type':'chatListArchive'}}];
     return {id:request.chat_id, title:'Bird', positions};
-  }};
-  const api = vm.runInNewContext(compiled, {getChatStore:()=>store, getTdClient:()=>client, getActiveTdUserId:()=>0,
-    KeyedListDataSource: FakeDataSource, computeInitials:()=>'', str:s=>s, logE:()=>{}, setTimeout, clearTimeout, console });
-  return {api,lists,listeners,loads,gets,gridUpdates,setOnLoadMore: fn => { onLoadMore = fn; }};
+  };
+  const client = { send: async (request, _timeoutMs) => (options.send ? options.send(request, defaultSend) : defaultSend(request)) };
+  const api = vm.runInNewContext(compiled, {getChatStore:()=>store, getFolderStore:()=>({subscribe:()=>()=>{}}),
+    getTdClient:()=>client, getActiveTdUserId:()=>options.selfId || 0,
+    KeyedListDataSource: FakeDataSource, computeInitials:()=>'', str:s=>s, logE:()=>{}, showToast:()=>{},
+    isAnimationPath:()=>false, setTimeout, clearTimeout, console });
+  return {api,lists,entries,exhausted,listeners,loads,flushes,gets,gridUpdates,
+    setOnEnsureLoaded: fn => { onEnsureLoaded = fn; },
+    setOnLoadMore: fn => { onLoadMore = fn; },
+    setOnFlushSnapshot: fn => { onFlushSnapshot = fn; }};
 }
 
 test('forward lists use static snapshots without live ChatStore subscriptions, deduplicate main+archive, and re-snapshot on folder changes', async () => {
@@ -147,5 +159,160 @@ test('the forward search box propagates archive scope through immediate and debo
   sheet.onQueryChanged('');
   await new Promise(done => setTimeout(done, 250));
   assert.equal(sheet.results.length,0);
+  sheet.aboutToDisappear();
+});
+
+function writableChannelClient(writableSet) {
+  return async (request) => {
+    const type = request['@type'];
+    if (type === 'createPrivateChat') { return { '@type': 'chat', id: request.user_id }; }
+    if (type === 'getMessages') {
+      return { '@type': 'messages', messages: request.message_ids.map(id => ({ id, content: { '@type': 'messageText' } })) };
+    }
+    if (type === 'getChat') {
+      const chatId = request.chat_id;
+      if (chatId > 0) {
+        return { '@type': 'chat', id: chatId, type: { '@type': 'chatTypePrivate', user_id: chatId } };
+      }
+      return {
+        '@type': 'chat', id: chatId,
+        type: { '@type': 'chatTypeSupergroup', supergroup_id: -chatId, is_channel: true }
+      };
+    }
+    if (type === 'getUser') {
+      return { '@type': 'user', id: request.user_id, type: { '@type': 'userTypeRegular' } };
+    }
+    if (type === 'getSupergroup') {
+      const chatId = -request.supergroup_id;
+      return {
+        '@type': 'supergroup',
+        id: request.supergroup_id,
+        is_channel: true,
+        status: writableSet.has(chatId)
+          ? { '@type': 'chatMemberStatusCreator', is_member: true }
+          : { '@type': 'chatMemberStatusMember' }
+      };
+    }
+    return { '@type': 'ok' };
+  };
+}
+
+async function waitUntil(pred, timeoutMs = 1500) {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (pred()) { return; }
+    await new Promise(done => setTimeout(done, 15));
+  }
+}
+
+test('forward folder auto-pages past 48 when read-only channels dominate the first window', async () => {
+  const folderChats = Array.from({ length: 120 }, (_, i) => row(-1000 - i, `Chan ${i}`));
+  const writable = new Set([
+    -1000, // in first 48 (index 0) alongside 47 read-only channels
+    -1050, -1060, -1075, -1090, -1105, -1118 // past index 48
+  ]);
+  const env = environment([], [], { selfId: 99, send: writableChannelClient(writable) });
+  env.lists.set('folder:5', folderChats);
+  env.exhausted.add('folder:5');
+  const sheet = new env.api.ForwardSheet();
+  sheet.sourceChatId = 1;
+  sheet.messageIds = [10];
+  sheet.aboutToAppear();
+  sheet.selectFolder(5);
+  await waitUntil(() => sheet.filteredChats().length >= 8 && !sheet.checkingVisible);
+  const shownIds = sheet.filteredChats().map(r => r.chatId);
+  assert.equal(shownIds[0], 99, 'Saved Messages stays pinned first');
+  for (const id of writable) {
+    assert.ok(shownIds.includes(id), `writable folder channel ${id} should be revealed automatically`);
+  }
+  assert.equal(shownIds.length, 8, 'only Saved Messages + 7 writable channels appear');
+  sheet.aboutToDisappear();
+});
+
+test('forward cold folder flushes deferred ChatStore snapshot after ensureLoaded and loadMore', async () => {
+  const page1 = Array.from({ length: 30 }, (_, i) => row(-2000 - i, `Cold1 ${i}`));
+  const page2 = Array.from({ length: 10 }, (_, i) => row(-2100 - i, `Cold2 ${i}`));
+  const writable = new Set([-2005, -2103, -2109]);
+  const env = environment([], [], { selfId: 99, send: writableChannelClient(writable) });
+  env.lists.set('folder:7', []);
+  let pendingBatch = [];
+  let pageCount = 0;
+  env.setOnEnsureLoaded(key => {
+    if (key === 'folder:7' && pageCount === 0) {
+      pendingBatch = page1.slice();
+      pageCount = 1;
+    }
+  });
+  env.setOnLoadMore(key => {
+    if (key === 'folder:7' && pageCount === 1) {
+      pendingBatch = pendingBatch.concat(page2);
+      pageCount = 2;
+      env.exhausted.add('folder:7');
+    }
+  });
+  // Chats only become visible in store.getChats() after flushChatListSnapshot resolves.
+  env.setOnFlushSnapshot(() => {
+    if (pendingBatch.length > 0) {
+      env.lists.set('folder:7', env.lists.get('folder:7').concat(pendingBatch));
+      pendingBatch = [];
+    }
+  });
+  const sheet = new env.api.ForwardSheet();
+  sheet.sourceChatId = 1;
+  sheet.messageIds = [10];
+  sheet.aboutToAppear();
+  sheet.selectFolder(7);
+  await waitUntil(() => sheet.filteredChats().length >= 4 && !sheet.checkingVisible && !sheet.loadingMore);
+  const shownIds = sheet.filteredChats().map(r => r.chatId);
+  for (const id of writable) {
+    assert.ok(shownIds.includes(id), `deferred flush should surface writable channel ${id}`);
+  }
+  assert.ok(env.flushes.length > 0, 'flushChatListSnapshot must be awaited');
+  sheet.aboutToDisappear();
+});
+
+test('re-selecting a folder whose first 48 chats are cached in TargetSendFilter still auto-pages to index 48+', async () => {
+  const folderChats = Array.from({ length: 80 }, (_, i) => row(-3000 - i, `Cached ${i}`));
+  // Put first 48 chats in main too so TargetSendFilter already caches them before switching to folder 8.
+  const writable = new Set([-3001, -3060, -3075]);
+  const env = environment(folderChats.slice(0, 48), [], { selfId: 99, send: writableChannelClient(writable) });
+  env.lists.set('folder:8', folderChats);
+  env.exhausted.add('main');
+  env.exhausted.add('archive');
+  env.exhausted.add('folder:8');
+  const sheet = new env.api.ForwardSheet();
+  sheet.sourceChatId = 1;
+  sheet.messageIds = [10];
+  sheet.aboutToAppear();
+  await waitUntil(() => !sheet.checkingTargets);
+  sheet.selectFolder(8);
+  await waitUntil(() => sheet.filteredChats().length >= 4 && !sheet.checkingVisible);
+  const shownIds = sheet.filteredChats().map(r => r.chatId);
+  assert.ok(shownIds.includes(-3060) && shownIds.includes(-3075), 'cached folder still auto-pages beyond 48');
+  sheet.aboutToDisappear();
+});
+
+test('slow loadMore from folder A resolving after switching to folder B does not reset folder B loadingMore', async () => {
+  const env = environment([], [], { selfId: 99, send: writableChannelClient(new Set([-4000, -5000])) });
+  env.lists.set('folder:1', [row(-4000, 'A')]);
+  env.lists.set('folder:2', [row(-5000, 'B')]);
+  const resolvers = [];
+  env.setOnLoadMore(key => new Promise(resolve => resolvers.push({ key, resolve })));
+  const sheet = new env.api.ForwardSheet();
+  sheet.selectFolder(1);
+  sheet.loadMoreTargets();
+  assert.equal(sheet.loadingMore, true);
+  // Switch to folder 2 and start its own loadMore before folder 1 resolves.
+  sheet.selectFolder(2);
+  assert.equal(sheet.loadingMore, false);
+  sheet.loadMoreTargets();
+  assert.equal(sheet.loadingMore, true);
+  // Resolve stale folder 1 request; folder 2 must stay loadingMore === true.
+  resolvers.find(r => r.key === 'folder:1').resolve();
+  await new Promise(done => setTimeout(done, 10));
+  assert.equal(sheet.loadingMore, true, 'stale folder A completion must not clear folder B loadingMore');
+  resolvers.find(r => r.key === 'folder:2').resolve();
+  await new Promise(done => setTimeout(done, 10));
+  assert.equal(sheet.loadingMore, false);
   sheet.aboutToDisappear();
 });

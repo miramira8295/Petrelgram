@@ -1,37 +1,29 @@
-import { HIGH_WATER_BYTES, PREPARE_TAIL_BYTES } from '../services/VideoStreamSession';
+import { HIGH_WATER_BYTES, PREPARE_HEAD_BYTES, PREPARE_TAIL_BYTES } from '../services/VideoStreamSession';
 
-// 视频气泡出现时**预取第一块**的判据与取块规则（纯函数，全部有单测）。
+// 视频气泡出现时**两阶段起播预取**的判据与取块规则（纯函数，全部有单测）。
 //
-// 【目的】用户点开视频时，播放器起手要的那几块字节已经在本地，"点了直接播"
-// 的概率大幅提高。适用于单视频、视频+文字、相册里的视频格——信号来自气泡
-// 现成的 onMediaRatio / onMediaGone，相册每一格独立上报。
+// 【两阶段顺序设计】
+// 旧版先串行下完 20MB 头块再拉 1MB 尾块：非 faststart MP4 在用户 1 秒内点开时，
+// 尾块还没拿到导致首帧空等。新版改为：
+//   1. 起播头块（0..PREPARE_HEAD_BYTES = 2MB）——最快几十毫秒落地，同时用于探测 MP4 moov 位置；
+//   2. 尾块（fileSize-1MB..fileSize）——仅在非 faststart 或容器未知时拉取（faststart MP4 由预取器自动跳过）；
+//   3. 深度头块扩充（2MB..20MB）——补满用户拍定的 20MB 预读，够播几十秒不卡顿。
 //
-// 【取哪几块】头 VIDEO_PREFETCH_HEAD_BYTES（20MB）+ 尾 PREPARE_TAIL_BYTES（MP4 的
-// moov 可能在尾部）。头块经历过 2MB → 6MB → 20MB：2MB 只是 waitForReady 的门槛，
-// 6MB 是 start() 起手的 HIGH_WATER，20MB 是用户拍的（2026-09-09："下载20m"）——
-// 够播上几十秒不再等网络。单测钉住它**不低于 HIGH_WATER_BYTES**：低于那个数，
-// 起播那一刻播放器自己还得补，预取就白做。尾块常量仍从 VideoStreamSession import。
-//
-// 【流量】Wi-Fi 与蜂窝一律预取（用户 2026-09-09："蜂窝网络也下载"），VPN 同样
-// 放行（底下不是 Wi-Fi 就是蜂窝）；漫游、无网、未知网络、省电模式不预取。
-// 每条视频至多 21MB，一屏并发 3 条。
-//
-// 【归属，最要紧的一条】TDLib 的 downloadFile 若文件已在下载，新调用会**覆盖**
-// 它的 priority/offset/limit。播放器正在整份下的时候我们发一个 limit=2MB 的，
-// 就把它夹成 2MB。所以被认领的文件（正在播放/查看、用户点过下载、进了下载
-// 管理器）**既不发预取，也不取消**。判据由 MessageStore.isVideoFileClaimed 提供。
+// 【流量】Wi-Fi 与蜂窝一律预取，VPN 同样放行；漫游、无网、未知网络、省电模式不预取。
+// 【归属】被认领的文件（正在播放/查看、用户点过下载、进了下载管理器）既不发预取，也不取消。
 
-// 一屏同时出现多条视频时的并发上限。预取优先级低，但并发连接和内存不低；
-// 超出的排队，前面的划走后补位。2 → 3（用户 2026-09-09："能下载并发调大吗"）；
-// TDLib 自己对并行下载也有上限，再往上基本换不来吞吐，只会互相抢。
 export const MAX_CONCURRENT_VIDEO_PREFETCH: number = 3;
 
-// 头块大小。见文件头【取哪几块】。
+// 首阶段起播头块大小（2MB，与 VideoStreamSession.PREPARE_HEAD_BYTES 对齐）。
+export const VIDEO_PREFETCH_BOOTSTRAP_BYTES: number = PREPARE_HEAD_BYTES;
+
+// 总头块预取目标大小（20MB，必须不低于 HIGH_WATER_BYTES）。
 export const VIDEO_PREFETCH_HEAD_BYTES: number = 20 * 1024 * 1024;
 
-// 气泡在视口里停够这么久才开下载。快速滑动时气泡进出只有几百毫秒，真机日志里
-// 全是"start → 1s 后 pause"，每次都是一个 20MB 请求起了又停。
+// 气泡在视口里停够这么久才开下载，过滤快速滑动。
 export const VIDEO_PREFETCH_DWELL_MS: number = 400;
+
+export type VideoPrefetchStage = 'bootstrap' | 'tail' | 'extend' | 'full';
 
 export interface PrefetchDecisionInput {
   network: string;        // KEY_CURRENT_NETWORK_TYPE：wifi | mobile | roaming | none | other
@@ -44,11 +36,9 @@ export interface PrefetchDecisionInput {
 export interface VideoPrefetchRange {
   offset: number;
   limit: number;
+  stage?: VideoPrefetchStage;
 }
 
-// 拒绝原因，'' = 放行。给日志用：真机上"没感觉被预取"时，第一件事就是看它
-// 到底是没触发、还是被哪一条拒了（网络类型是最常见的——AppSettings 初始化把
-// KEY_CURRENT_NETWORK_TYPE 置成 'other'，NetworkStateService 之后才异步改成真值）。
 export function prefetchRefusalReason(input: PrefetchDecisionInput): string {
   if (input.fileId === 0) {
     return 'not-video';
@@ -62,8 +52,6 @@ export function prefetchRefusalReason(input: PrefetchDecisionInput): string {
   if (input.powerSaving) {
     return 'power-saving';
   }
-  // 'vpn' = 默认网络是 VPN 且底下的物理承载没找到；VPN 之下不是 Wi-Fi 就是蜂窝，
-  // 而蜂窝本来就放行，所以 VPN 也放行。'other'/'none'/'roaming' 仍拒。
   if (input.network === 'wifi' || input.network === 'mobile' || input.network === 'vpn') {
     return '';
   }
@@ -74,17 +62,32 @@ export function prefetchAllowed(input: PrefetchDecisionInput): boolean {
   return prefetchRefusalReason(input) === '';
 }
 
-// 尺寸未知（0）时只要头块：TDLib 里 limit=0 是"到文件末尾"，那就不是预取了。
+// 尺寸未知（0）时只要头块（limit=0 在 TDLib 里是"下到 EOF"，不能用于预取）。
+// 超过 2MB 的视频拆为：2MB 起播头 → 1MB 尾（faststart 运行时自动跳过）→ 扩充至 20MB（或 EOF）。
 export function prefetchRanges(fileSize: number): VideoPrefetchRange[] {
   if (fileSize <= 0) {
-    return [{ offset: 0, limit: VIDEO_PREFETCH_HEAD_BYTES }];
+    return [{ offset: 0, limit: VIDEO_PREFETCH_HEAD_BYTES, stage: 'full' }];
   }
-  if (fileSize <= VIDEO_PREFETCH_HEAD_BYTES) {
-    return [{ offset: 0, limit: fileSize }];
+  if (fileSize <= VIDEO_PREFETCH_BOOTSTRAP_BYTES) {
+    return [{ offset: 0, limit: fileSize, stage: 'full' }];
   }
-  const tail: number = Math.min(PREPARE_TAIL_BYTES, fileSize);
-  return [
-    { offset: 0, limit: VIDEO_PREFETCH_HEAD_BYTES },
-    { offset: Math.max(0, fileSize - tail), limit: tail }
+  const headCap: number = Math.min(fileSize, VIDEO_PREFETCH_HEAD_BYTES);
+  const bootstrap: number = Math.min(VIDEO_PREFETCH_BOOTSTRAP_BYTES, headCap);
+  const tailSize: number = Math.min(PREPARE_TAIL_BYTES, fileSize);
+  const tailOffset: number = Math.max(0, fileSize - tailSize);
+  const ranges: VideoPrefetchRange[] = [
+    { offset: 0, limit: bootstrap, stage: 'bootstrap' }
   ];
+  if (tailOffset >= bootstrap) {
+    ranges.push({ offset: tailOffset, limit: tailSize, stage: 'tail' });
+  }
+  const extendEnd: number = tailOffset >= bootstrap ? Math.min(headCap, tailOffset) : headCap;
+  if (extendEnd > bootstrap) {
+    ranges.push({ offset: bootstrap, limit: extendEnd - bootstrap, stage: 'extend' });
+  }
+  return ranges;
+}
+
+export function minPrefetchHeadBytes(): number {
+  return HIGH_WATER_BYTES;
 }

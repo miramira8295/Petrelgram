@@ -39,7 +39,7 @@ function fixture() {
     groupIndexOf: (groups, id) => groups.findIndex(g => g.memberIds.includes(id)),
     ID_STEP: step, NEWER_GAP_RETRIES: 2, OLDER_EMPTY_RETRIES: 3, OLDER_PAGE: 15, INITIAL_AROUND_LIMIT: 15,
     INITIAL_LATEST_LIMIT: 12, TIMEOUT_ERROR_CODE: -98,
-    buildMessageEntry: value => value, logI: noop, logW: noop, logE: noop
+    buildMessageEntry: value => value, recordMessageContentFileDcs: noop, logI: noop, logW: noop, logE: noop
   });
   vm.runInContext(program, ctx);
   const requests = [], completed = [], publications = [];

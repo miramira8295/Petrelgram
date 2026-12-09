@@ -2,6 +2,9 @@ import { mediaPanelColumns, mediaPanelTemplate } from './EmojiDrawerState';
 import { StickerPreviewHold } from './StickerPreviewHold';
 import { StickerPreviewDialog } from './StickerPreviewDialog';
 import { getTdClient } from '../../tdkit/Globals';
+import { TdClient } from '../../tdkit/TdClient';
+import { BoundedDownloadEntry, BoundedDownloadQueue } from '../../util/boundedDownloadQueue';
+import { transferCoordinator } from '../../services/TransferCoordinator';
 import { guardKey } from '../../util/keyGuard';
 import { StickerGridCell } from './StickerGridCell';
 import {
@@ -427,6 +430,7 @@ export struct StickerPicker {
   aboutToDisappear(): void {
     this.closePreview();
     this.disposed = true;
+    this.downloadQueue.clear(true);
     resetStickerPanelGate();
     this.gridData.dispose();
     this.loadSeq++;
@@ -747,26 +751,30 @@ export struct StickerPicker {
     if (fileId === 0) {
       return;
     }
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = fileId;
-    req['priority'] = 1;
-    req['synchronous'] = true;
-    getTdClient().send(req).then((f: TdObject) => {
-      if (this.disposed) {
-        return;
+    this.downloadQueue.enqueue({
+      fileId,
+      priority: 3,
+      tag: 'tab',
+      distance: 0,
+      synchronous: true,
+      onSuccess: (f: TdObject): void => {
+        if (this.disposed) {
+          return;
+        }
+        const local = f['local'] as TdObject | undefined;
+        const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
+        if (path === '') {
+          return;
+        }
+        this.sets = this.sets.map((t: StickerSetTab): StickerSetTab => t.id === setId
+          ? {
+            id: t.id, title: t.title, iconPath: path, iconText: t.iconText,
+            loaded: t.loaded, failed: t.failed, stickers: t.stickers
+          } : t);
+      },
+      onError: (e: TdError): void => {
+        logE(`StickerPicker.resolveTabIcon failed: ${e.message}`);
       }
-      const local = f['local'] as TdObject | undefined;
-      const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
-      if (path === '') {
-        return;
-      }
-      this.sets = this.sets.map((t: StickerSetTab): StickerSetTab => t.id === setId
-        ? {
-          id: t.id, title: t.title, iconPath: path, iconText: t.iconText,
-          loaded: t.loaded, failed: t.failed, stickers: t.stickers
-        } : t);
-    }).catch((e: TdError) => {
-      logE(`StickerPicker.resolveTabIcon failed: ${e.message}`);
     });
   }
 
@@ -828,7 +836,12 @@ export struct StickerPicker {
 
   private runStickerSearch(): void {
     const q = this.searchQuery.trim();
+    const prevSeq = this.searchSeq;
     const seq = ++this.searchSeq;
+    if (prevSeq > 0) {
+      this.downloadQueue.cancelByTag(`search:${prevSeq}`);
+      this.downloadQueue.cancelByTag(`src:${prevSeq}`);
+    }
     if (q === '') {
       this.searchLoading = false;
       this.searchError = '';
@@ -909,31 +922,35 @@ export struct StickerPicker {
     if (fileId === 0) {
       return;
     }
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = fileId;
-    req['priority'] = 1;
-    req['synchronous'] = true;
-    getTdClient().send(req).then((f: TdObject) => {
-      if (this.disposed || seq !== this.searchSeq) {
-        return;
+    this.downloadQueue.enqueue({
+      fileId,
+      priority: 2,
+      tag: `search:${seq}`,
+      distance: this.distanceOfFile(fileId),
+      synchronous: true,
+      onSuccess: (f: TdObject): void => {
+        if (this.disposed || seq !== this.searchSeq) {
+          return;
+        }
+        const local = f['local'] as TdObject | undefined;
+        const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
+        if (path === '') {
+          return;
+        }
+        const patch = (it: StickerItem): StickerItem => ({
+          fileId: it.fileId, width: it.width, height: it.height,
+          thumbPath: path, thumbFileId: it.thumbFileId, emoji: it.emoji,
+          format: it.format, srcPath: it.srcPath, customEmojiId: it.customEmojiId
+        });
+        this.searchItems = this.searchItems.map((it: StickerItem): StickerItem =>
+          it.fileId === stickerFileId ? patch(it) : it);
+        if (this.searchQuery.trim() !== '') {
+          this.patchFlatEntries(-1, stickerFileId, patch);
+        }
+      },
+      onError: (e: TdError): void => {
+        logE(`StickerPicker.downloadSearchThumb failed: ${e.message}`);
       }
-      const local = f['local'] as TdObject | undefined;
-      const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
-      if (path === '') {
-        return;
-      }
-      const patch = (it: StickerItem): StickerItem => ({
-        fileId: it.fileId, width: it.width, height: it.height,
-        thumbPath: path, thumbFileId: it.thumbFileId, emoji: it.emoji,
-        format: it.format, srcPath: it.srcPath, customEmojiId: it.customEmojiId
-      });
-      this.searchItems = this.searchItems.map((it: StickerItem): StickerItem =>
-        it.fileId === stickerFileId ? patch(it) : it);
-      if (this.searchQuery.trim() !== '') {
-        this.patchFlatEntries(-1, stickerFileId, patch);
-      }
-    }).catch((e: TdError) => {
-      logE(`StickerPicker.downloadSearchThumb failed: ${e.message}`);
     });
   }
 
@@ -945,10 +962,28 @@ export struct StickerPicker {
   // （所属包下标:fileId）→ 它在 flatEntries 里的下标。整表重排时重建（refreshGrid）；缩略图/动画源
   // 单格到达时靠它直接改那几格，不再整表 flatten + 逐项比对（包多了以后每 80ms 一遍 O(N)）。
   private flatIndex: Map<string, number[]> = new Map();
+  private gridPosByFileId: Map<number, number> = new Map();
+  private downloadQueue: BoundedDownloadQueue = new BoundedDownloadQueue({
+    client: (): TdClient => getTdClient(),
+    maxActive: (): number => transferCoordinator.downloadSpeed.isSlowNetwork() ? 3 : 6
+  });
   private gridScroller: Scroller = new Scroller();
   @State loadingSet: boolean = false;
   private visibleFirst: number = 0;
   private visibleLast: number = 24;
+
+  private distanceOfFile(fileId: number): number {
+    const pos: number | undefined = this.gridPosByFileId.get(fileId);
+    if (pos === undefined) {
+      return Number.MAX_SAFE_INTEGER;
+    }
+    const center: number = Math.floor((this.visibleFirst + this.visibleLast) / 2);
+    return Math.abs(pos - center);
+  }
+
+  private reprioritizeDownloads(): void {
+    this.downloadQueue.reprioritize((entry: BoundedDownloadEntry): number => this.distanceOfFile(entry.fileId));
+  }
 
   private selectSet(idx: number): void {
     this.contentError = '';
@@ -959,6 +994,7 @@ export struct StickerPicker {
     if (idx >= 0 && idx < this.sets.length && !this.sets[idx].loaded) {
       this.loadSetContents(idx);
     }
+    this.reprioritizeDownloads();
   }
 
   // Load the next unloaded pack after the anchor (keeps the flat list contiguous).
@@ -993,6 +1029,7 @@ export struct StickerPicker {
     this.visibleFirst = first;
     this.visibleLast = last;
     this.gridData.setPriorityRange(first - this.gridColumns(), last + this.gridColumns());
+    this.reprioritizeDownloads();
     this.requestVisibleSources();
     if (this.searchQuery.trim() !== '') {
       return;
@@ -1119,26 +1156,30 @@ export struct StickerPicker {
     if (thumbFileId === 0) {
       return;
     }
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = thumbFileId;
-    req['priority'] = 1;
-    req['synchronous'] = true;
-    getTdClient().send(req).then((f: TdObject) => {
-      if (this.disposed) {
-        return;
+    this.downloadQueue.enqueue({
+      fileId: thumbFileId,
+      priority: 2,
+      tag: `set:${setId}`,
+      distance: this.distanceOfFile(thumbFileId),
+      synchronous: true,
+      onSuccess: (f: TdObject): void => {
+        if (this.disposed) {
+          return;
+        }
+        const local = f['local'] as TdObject | undefined;
+        const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
+        if (path === '') {
+          return;
+        }
+        this.patchSticker(setId, stickerFileId, (s: StickerItem): StickerItem => ({
+          fileId: s.fileId, width: s.width, height: s.height, thumbPath: path,
+          thumbFileId: s.thumbFileId, emoji: s.emoji, format: s.format,
+          srcPath: s.srcPath, customEmojiId: s.customEmojiId
+        }));
+      },
+      onError: (e: TdError): void => {
+        logE(`StickerPicker.downloadThumb failed: ${e.message}`);
       }
-      const local = f['local'] as TdObject | undefined;
-      const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
-      if (path === '') {
-        return;
-      }
-      this.patchSticker(setId, stickerFileId, (s: StickerItem): StickerItem => ({
-        fileId: s.fileId, width: s.width, height: s.height, thumbPath: path,
-        thumbFileId: s.thumbFileId, emoji: s.emoji, format: s.format,
-        srcPath: s.srcPath, customEmojiId: s.customEmojiId
-      }));
-    }).catch((e: TdError) => {
-      logE(`StickerPicker.downloadThumb failed: ${e.message}`);
     });
   }
 
@@ -1167,10 +1208,17 @@ export struct StickerPicker {
 
   private rebuildFlatIndex(entries: FlatEntry[]): void {
     const index: Map<string, number[]> = new Map();
+    const posMap: Map<number, number> = new Map();
     for (let i = 0; i < entries.length; i++) {
       const sticker: StickerItem | null = entries[i].sticker;
       if (sticker === null) {
         continue;
+      }
+      if (sticker.fileId !== 0 && !posMap.has(sticker.fileId)) {
+        posMap.set(sticker.fileId, i);
+      }
+      if (sticker.thumbFileId !== 0 && !posMap.has(sticker.thumbFileId)) {
+        posMap.set(sticker.thumbFileId, i);
       }
       const key: string = this.flatKey(entries[i].setIdx, sticker.fileId);
       const positions: number[] | undefined = index.get(key);
@@ -1181,6 +1229,8 @@ export struct StickerPicker {
       }
     }
     this.flatIndex = index;
+    this.gridPosByFileId = posMap;
+    this.reprioritizeDownloads();
   }
 
   // 单格到达（sets / searchItems 已经改好）：直接改平铺列表里对应的格子。
@@ -1313,33 +1363,40 @@ export struct StickerPicker {
       return;
     }
     this.sourceLoading.add(stickerFileId);
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = stickerFileId;
-    req['priority'] = 1;
-    req['synchronous'] = true;
-    getTdClient().send(req).then((f: TdObject) => {
-      this.sourceLoading.delete(stickerFileId);
-      if (this.disposed || seq !== this.searchSeq) {
-        return;
+    this.downloadQueue.enqueue({
+      fileId: stickerFileId,
+      priority: 1,
+      tag: `src:${seq}`,
+      distance: this.distanceOfFile(stickerFileId),
+      synchronous: true,
+      onSuccess: (f: TdObject): void => {
+        this.sourceLoading.delete(stickerFileId);
+        if (this.disposed || seq !== this.searchSeq) {
+          return;
+        }
+        const local = f['local'] as TdObject | undefined;
+        const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
+        if (path === '') {
+          return;
+        }
+        const patch = (it: StickerItem): StickerItem => ({
+          fileId: it.fileId, width: it.width, height: it.height,
+          thumbPath: it.thumbPath, thumbFileId: it.thumbFileId, emoji: it.emoji,
+          format: it.format, srcPath: path, customEmojiId: it.customEmojiId
+        });
+        this.searchItems = this.searchItems.map((it: StickerItem): StickerItem =>
+          it.fileId === stickerFileId ? patch(it) : it);
+        if (this.searchQuery.trim() !== '') {
+          this.patchFlatEntries(-1, stickerFileId, patch);
+        }
+      },
+      onError: (e: TdError): void => {
+        this.sourceLoading.delete(stickerFileId);
+        logE(`StickerPicker.downloadSearchSource failed: ${e.message}`);
+      },
+      onCancel: (): void => {
+        this.sourceLoading.delete(stickerFileId);
       }
-      const local = f['local'] as TdObject | undefined;
-      const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
-      if (path === '') {
-        return;
-      }
-      const patch = (it: StickerItem): StickerItem => ({
-        fileId: it.fileId, width: it.width, height: it.height,
-        thumbPath: it.thumbPath, thumbFileId: it.thumbFileId, emoji: it.emoji,
-        format: it.format, srcPath: path, customEmojiId: it.customEmojiId
-      });
-      this.searchItems = this.searchItems.map((it: StickerItem): StickerItem =>
-        it.fileId === stickerFileId ? patch(it) : it);
-      if (this.searchQuery.trim() !== '') {
-        this.patchFlatEntries(-1, stickerFileId, patch);
-      }
-    }).catch((e: TdError) => {
-      this.sourceLoading.delete(stickerFileId);
-      logE(`StickerPicker.downloadSearchSource failed: ${e.message}`);
     });
   }
 
@@ -1349,28 +1406,35 @@ export struct StickerPicker {
       return;
     }
     this.sourceLoading.add(stickerFileId);
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = stickerFileId;
-    req['priority'] = 1;
-    req['synchronous'] = true;
-    getTdClient().send(req).then((f: TdObject) => {
-      this.sourceLoading.delete(stickerFileId);
-      if (this.disposed) {
-        return;
+    this.downloadQueue.enqueue({
+      fileId: stickerFileId,
+      priority: 1,
+      tag: `set:${setId}`,
+      distance: this.distanceOfFile(stickerFileId),
+      synchronous: true,
+      onSuccess: (f: TdObject): void => {
+        this.sourceLoading.delete(stickerFileId);
+        if (this.disposed) {
+          return;
+        }
+        const local = f['local'] as TdObject | undefined;
+        const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
+        if (path === '') {
+          return;
+        }
+        this.patchSticker(setId, stickerFileId, (s: StickerItem): StickerItem => ({
+          fileId: s.fileId, width: s.width, height: s.height, thumbPath: s.thumbPath,
+          thumbFileId: s.thumbFileId, emoji: s.emoji, format: s.format,
+          srcPath: path, customEmojiId: s.customEmojiId
+        }));
+      },
+      onError: (e: TdError): void => {
+        this.sourceLoading.delete(stickerFileId);
+        logE(`StickerPicker.downloadSource failed: ${e.message}`);
+      },
+      onCancel: (): void => {
+        this.sourceLoading.delete(stickerFileId);
       }
-      const local = f['local'] as TdObject | undefined;
-      const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
-      if (path === '') {
-        return;
-      }
-      this.patchSticker(setId, stickerFileId, (s: StickerItem): StickerItem => ({
-        fileId: s.fileId, width: s.width, height: s.height, thumbPath: s.thumbPath,
-        thumbFileId: s.thumbFileId, emoji: s.emoji, format: s.format,
-        srcPath: path, customEmojiId: s.customEmojiId
-      }));
-    }).catch((e: TdError) => {
-      this.sourceLoading.delete(stickerFileId);
-      logE(`StickerPicker.downloadSource failed: ${e.message}`);
     });
   }
 

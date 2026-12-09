@@ -44,7 +44,7 @@ assert.equal(nextGeometry.prize,geometry.prize);assert.equal(nextGeometry.descri
 const peerCallbacks=[],fileCallbacks=[],sessions=[];
 ctx.watchGiveawayPeer=(id,user,cb)=>{peerCallbacks.push({id,user,cb,off:false});const record=peerCallbacks.at(-1);cb(null);return()=>record.off=true;};
 ctx.documentFileId=f=>f?.id??0;ctx.documentFilePath=f=>f?.local?.path??'';
-ctx.documentFileState=f=>({path:ctx.documentFilePath(f)});ctx.requestDocumentFile=()=>{};ctx.THUMBNAIL_PRIORITY=1;
+ctx.documentFileState=f=>({path:ctx.documentFilePath(f)});ctx.requestDocumentFile=()=>{};ctx.THUMBNAIL_PRIORITY=1;ctx.CHAT_AVATAR_PRIORITY=1;
 ctx.watchDocumentFile=(file,cb)=>{fileCallbacks.push({file,cb,off:false});const record=fileCallbacks.at(-1);return()=>record.off=true;};
 ctx.CachedImageSession=class {constructor(publish){this.publish=publish;sessions.push(this);}activate(spec){this.spec=spec;this.active=true;}update(spec){this.spec=spec;}dispose(){this.active=false;} };
 load(root+'pages/chat/DrawnGiveawayAudienceController.ets',['DrawnGiveawayAudienceController']);

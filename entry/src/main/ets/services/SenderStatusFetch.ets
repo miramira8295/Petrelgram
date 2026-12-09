@@ -1,7 +1,9 @@
 import { getTdClient } from '../tdkit/Globals';
 import { TdClient } from '../tdkit/TdClient';
 import { TdError, TdObject, TdRequest } from '../tdkit/TdTypes';
-import { THUMBNAIL_PRIORITY } from '../util/downloadPriority';
+import { CHAT_AVATAR_PRIORITY, MEDIA_PREFETCH_PRIORITY } from '../util/downloadPriority';
+import { BoundedDownloadQueue } from '../util/boundedDownloadQueue';
+import { transferCoordinator } from './TransferCoordinator';
 import { emojiStatusSkipsDownload, stickerFormatOf } from '../util/emojiStatus';
 import { customEmojiNeedsRepainting } from '../util/inlineCustomEmojiPaint';
 import { logE } from '../util/log';
@@ -40,6 +42,50 @@ const pendingBatch: Set<string> = new Set();
 const inFlight: Set<string> = new Set();
 const resolvedIds: Set<string> = new Set();
 const failedUntil: Map<string, number> = new Map();
+let statusQueue: BoundedDownloadQueue | null = null;
+let unsubViewportBusy: (() => void) | null = null;
+let unsubSlowNetwork: (() => void) | null = null;
+let unsubFullscreenFocus: (() => void) | null = null;
+let clientProvider: (() => TdClient) | null = null;
+
+export function setSenderStatusClientProvider(provider: (() => TdClient) | null): void {
+  clientProvider = provider;
+}
+
+function resolveSenderClient(): TdClient {
+  return clientProvider !== null ? clientProvider() : getTdClient();
+}
+
+function ensureStatusQueue(): BoundedDownloadQueue {
+  if (statusQueue === null) {
+    statusQueue = new BoundedDownloadQueue({
+      client: (): TdClient => activeClient ?? resolveSenderClient(),
+      maxActive: (): number => transferCoordinator.downloadSpeed.isSlowNetwork() ? 2 : 4,
+      canStart: (entry): boolean => !transferCoordinator.isFullscreenFocus() &&
+        (entry.priority >= CHAT_AVATAR_PRIORITY || !transferCoordinator.isViewportBusy())
+    });
+  }
+  if (unsubViewportBusy === null) {
+    unsubViewportBusy = transferCoordinator.subscribeViewportBusy((busy: boolean): void => {
+      if (!busy) {
+        statusQueue?.pump();
+      }
+    });
+  }
+  if (unsubSlowNetwork === null) {
+    unsubSlowNetwork = transferCoordinator.subscribeSlowNetwork((): void => {
+      statusQueue?.pump();
+    });
+  }
+  if (unsubFullscreenFocus === null) {
+    unsubFullscreenFocus = transferCoordinator.subscribeFullscreenFocus((active: boolean): void => {
+      if (!active) {
+        statusQueue?.pump();
+      }
+    });
+  }
+  return statusQueue;
+}
 
 function customEmojiIdOfSticker(sticker: TdObject): string {
   const fullType = sticker['full_type'] as TdObject | undefined;
@@ -161,25 +207,34 @@ function downloadFileFor(
   target: TdClient,
   generation: number,
   fileId: number,
+  isAnim: boolean,
   onPath: (path: string) => void,
   onDone: () => void
 ): void {
-  const dl: TdRequest = { '@type': 'downloadFile' };
-  dl['file_id'] = fileId;
-  dl['priority'] = THUMBNAIL_PRIORITY;
-  dl['synchronous'] = true;
-  target.send(dl, 20000).then((file: TdObject): void => {
-    if (generation !== epoch || target !== activeClient) {
-      return;
+  const queue: BoundedDownloadQueue = ensureStatusQueue();
+  queue.enqueue({
+    fileId,
+    priority: isAnim ? MEDIA_PREFETCH_PRIORITY : CHAT_AVATAR_PRIORITY,
+    tag: `status:${generation}`,
+    synchronous: true,
+    timeoutMs: 20000,
+    onSuccess: (file: TdObject): void => {
+      if (generation !== epoch || target !== activeClient) {
+        return;
+      }
+      const localPath: string = completedLocalPathOf(file);
+      if (localPath !== '') {
+        onPath(localPath);
+      }
+      onDone();
+    },
+    onError: (e: TdError): void => {
+      if (generation !== epoch || target !== activeClient) {
+        return;
+      }
+      logE(`SenderStatusFetch.download(${fileId}) failed: ${e.message}`);
+      onDone();
     }
-    const localPath: string = completedLocalPathOf(file);
-    if (localPath !== '') {
-      onPath(localPath);
-    }
-    onDone();
-  }).catch((e: TdError): void => {
-    logE(`SenderStatusFetch.download(${fileId}) failed: ${e.message}`);
-    onDone();
   });
 }
 
@@ -260,7 +315,7 @@ function dispatchChunk(target: TdClient, generation: number, ids: string[]): voi
       }
 
       if (needThumb) {
-        downloadFileFor(target, generation, thumbFileId, (localPath: string): void => {
+        downloadFileFor(target, generation, thumbFileId, false, (localPath: string): void => {
           p.thumbPath = localPath;
           publishProgress(id, p);
         }, (): void => {
@@ -284,7 +339,7 @@ function dispatchChunk(target: TdClient, generation: number, ids: string[]): voi
               finishOneDownload(id, generation, p);
               return;
             }
-            downloadFileFor(target, generation, animFileId, (localPath: string): void => {
+            downloadFileFor(target, generation, animFileId, true, (localPath: string): void => {
               p.animPath = localPath;
               p.animUid = rawAnimUid;
               publishProgress(id, p);
@@ -299,7 +354,7 @@ function dispatchChunk(target: TdClient, generation: number, ids: string[]): voi
               finishOneDownload(id, generation, p);
               return;
             }
-            downloadFileFor(target, generation, animFileId, (localPath: string): void => {
+            downloadFileFor(target, generation, animFileId, true, (localPath: string): void => {
               p.animPath = localPath;
               p.animUid = rawAnimUid;
               publishProgress(id, p);
@@ -308,7 +363,7 @@ function dispatchChunk(target: TdClient, generation: number, ids: string[]): voi
             });
           });
         } else if (animFileId > 0) {
-          downloadFileFor(target, generation, animFileId, (localPath: string): void => {
+          downloadFileFor(target, generation, animFileId, true, (localPath: string): void => {
             p.animPath = localPath;
             publishProgress(id, p);
           }, (): void => {
@@ -336,7 +391,7 @@ export function ensureSenderStatusAsset(customEmojiId: string): void {
   if (customEmojiId === '' || customEmojiId === '0') {
     return;
   }
-  const client: TdClient = getTdClient();
+  const client: TdClient = resolveSenderClient();
   if (client !== activeClient) {
     resetSenderStatusFetch();
     activeClient = client;
@@ -361,11 +416,19 @@ export function ensureSenderStatusAsset(customEmojiId: string): void {
 
 export function resetSenderStatusFetch(): void {
   epoch++;
-  activeClient = null;
   if (batchTimer >= 0) {
     clearTimeout(batchTimer);
     batchTimer = -1;
   }
+  statusQueue?.clear(false);
+  statusQueue = null;
+  unsubViewportBusy?.();
+  unsubViewportBusy = null;
+  unsubSlowNetwork?.();
+  unsubSlowNetwork = null;
+  unsubFullscreenFocus?.();
+  unsubFullscreenFocus = null;
+  activeClient = null;
   pendingBatch.clear();
   inFlight.clear();
   resolvedIds.clear();

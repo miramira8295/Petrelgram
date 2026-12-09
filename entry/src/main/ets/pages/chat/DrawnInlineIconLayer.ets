@@ -7,7 +7,7 @@ import { textMeasureEnvironment } from '../../util/textMeasureCache';
 import { DrawnInlineIcon, DrawnInlineIconPlacement, drawnInlineIconAnimated } from '../../util/drawnInlineIcon';
 import { DrawnRichTextLayout } from './DrawnRichTextLayout';
 import { DocumentFileState, documentFileState, watchDocumentFile, requestDocumentFile } from '../../util/documentFileChannel';
-import { THUMBNAIL_PRIORITY } from '../../util/downloadPriority';
+import { CHAT_AVATAR_PRIORITY } from '../../util/downloadPriority';
 
 // Inline documents are fixed-size paragraph placeholders, like Android image
 // spans. The shared receiver owns pixels; arrival never invalidates a paragraph.
@@ -40,7 +40,7 @@ struct DrawnInlineIconImage {
     this.off = watchDocumentFile(this.icon.file, (state: DocumentFileState): void => {
       if (owner === this.generation && this.path !== state.path) { this.path = state.path; }
     });
-    requestDocumentFile(this.icon.file, THUMBNAIL_PRIORITY);
+    requestDocumentFile(this.icon.file, CHAT_AVATAR_PRIORITY);
   }
   @Monitor('icon') onIconChanged(): void { this.bind(); }
   aboutToAppear(): void { this.bind(); }

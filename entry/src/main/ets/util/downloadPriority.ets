@@ -1,29 +1,26 @@
-// 媒体下载的优先级分档。
+// 媒体下载的优先级分档（TDLib downloadFile 取值 1..32，越大越先拿带宽）。
 //
-// TDLib 的 downloadFile 用 1..32 排队，数字大的先拿带宽。分档必须一眼能对上
-// 「谁在等」：
-//   32  用户此刻正盯着的**那一个**文件：全屏查看器里当前这张图、正在播的
-//       视频分片。只给"现在就要看到"的那一个，给多了这一档就不再是抢占。
-//   24  用户主动要、但不是正盯着看的：存进下载管理器、保存到相册、气泡上点重试
-//   16  可见窗口里的缩略图
-//    8  静默预取：邻图、可见窗口里的自动播放视频
-//
-// 【为什么抽出来】优先级过去是在 MessageStore 里就地三元表达式挑的，挑错了
-// 从代码上完全看不出来：startVideoDownload 按 manage（为存而下）挑，于是
-// 「点开就看」发的是 8——比后台缩略图还低，24 那档只服务「保存」。
-// 判据是 exempt（为看而下），不是 manage（为存而下）。
+//   32  L0 正在全屏/行内播放的视频流分片、正在观看的动态/当前大图焦点
+//   28  L1 当前打开查看器的原图、用户点击播放的语音/贴纸等即时焦点
+//   24  L2 用户主动发起的保存/下载任务、气泡点击重试（下载中心）
+//   20  L3a 当前真正停留在屏幕视口内的缩略图/照片预览
+//   16  L3b 视口上下 ±3 行缓冲区的缩略图/会话头像，严格让位于真正在屏图
+//   12  L4 可见视频气泡的起播预取（头 2MB + 必要尾块 + 扩充 20MB），低于可见图，高于会话内头像
+//   10  L4b 会话内部发送者/联系人/评论者小头像（低于缩略图与视频起播预取）
+//    8  L5 静默邻图/自动播放预取
+//    4  L6 后台缓存（BackgroundCache）
+//    2  L7 静默列表头像预取
 
+export const AVATAR_DOWNLOAD_PRIORITY: number = 2;
+export const BACKGROUND_CACHE_PRIORITY: number = 4;
 export const MEDIA_PREFETCH_PRIORITY: number = 8;
+export const CHAT_AVATAR_PRIORITY: number = 10;
+export const VIDEO_HEAD_PREFETCH_PRIORITY: number = 12;
 export const THUMBNAIL_PRIORITY: number = 16;
-// 视频气泡出现即预取的头块/尾块：与缩略图同档（用户 2026-09-09："提高一下优先级吧，
-// 和缩略图一样"）。原来是 8，蜂窝下等到轮到它时用户早点开了。仍低于 24/32，
-// 不会抢用户主动要的和正在看的。
-export const VIDEO_HEAD_PREFETCH_PRIORITY: number = THUMBNAIL_PRIORITY;
+export const VISIBLE_THUMBNAIL_PRIORITY: number = 20;
 export const MEDIA_USER_PRIORITY: number = 24;
-// 最高档。**本文件之外还有两处也在用 32**，它们各自持有自己的字面量、本次
-// 没有改动，但含义与这一档相同，改档位时要一并考虑：
-//   · services/VideoStreamSession.ets 的 STREAM_PRIORITY（正在播的视频分片）
-//   · pages/story/StoryViewerPage.ets 打开故事时的 download['priority']
+export const MEDIA_FOCUS_PRIORITY: number = 28;
+// 最高档。同样用于 VideoStreamSession 与 StoryViewerPage 的实时流媒体请求。
 export const MEDIA_VIEWING_PRIORITY: number = 32;
 
 // manage：进 TDLib 下载管理器，用户要「留下」这个文件。

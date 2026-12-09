@@ -16,7 +16,7 @@ let client={onUpdate(type,callback){
 },send(request){return new Promise((resolve,reject)=>requests.push({request,resolve,reject}));}};
 const update=event=>updates.get(client)?.get(event['@type']??'updateFile')?.forEach(callback=>callback(event));
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
-const ctx=vm.createContext({getTdClient:()=>client,publishProgress(){},ViewV2:class{},ViewPU:class{},MEDIA_USER_PRIORITY:24,THUMBNAIL_PRIORITY:16,
+const ctx=vm.createContext({getTdClient:()=>client,publishProgress(){},ViewV2:class{},ViewPU:class{},MEDIA_USER_PRIORITY:24,THUMBNAIL_PRIORITY:16,CHAT_AVATAR_PRIORITY:10,
  AppStorage:{get:()=>foreground},formatPreview:()=>'',util:{generateRandomUUID:()=>crypto.randomUUID()},displayFileName:name=>name,
  manualDownloadProgressText:(downloaded,total,completed)=>`${downloaded}/${total}/${completed}`,
  manualDownloadNotifier:{async show(notice){notices.push(notice);},async remove(){}},acquireTransferKeepAlive:()=>1,releaseTransferKeepAlive(){},

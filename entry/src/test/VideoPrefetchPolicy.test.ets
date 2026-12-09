@@ -1,7 +1,7 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  MAX_CONCURRENT_VIDEO_PREFETCH, PrefetchDecisionInput, VIDEO_PREFETCH_DWELL_MS, VIDEO_PREFETCH_HEAD_BYTES,
-  VideoPrefetchRange, prefetchAllowed, prefetchRanges, prefetchRefusalReason
+  MAX_CONCURRENT_VIDEO_PREFETCH, PrefetchDecisionInput, VIDEO_PREFETCH_BOOTSTRAP_BYTES, VIDEO_PREFETCH_DWELL_MS,
+  VIDEO_PREFETCH_HEAD_BYTES, VideoPrefetchRange, prefetchAllowed, prefetchRanges, prefetchRefusalReason
 } from '../main/ets/util/videoPrefetchPolicy';
 import { HIGH_WATER_BYTES, PREPARE_TAIL_BYTES } from '../main/ets/services/VideoStreamSession';
 
@@ -80,13 +80,18 @@ export default function videoPrefetchPolicyTest() {
       expect(VIDEO_PREFETCH_HEAD_BYTES).assertEqual(20 * 1024 * 1024);
     });
 
-    it('ranges_are_head_plus_tail', 0, () => {
+    it('ranges_are_bootstrap_tail_then_extend', 0, () => {
       const r: VideoPrefetchRange[] = prefetchRanges(50 * 1024 * 1024);
-      expect(r.length).assertEqual(2);
+      expect(r.length).assertEqual(3);
       expect(r[0].offset).assertEqual(0);
-      expect(r[0].limit).assertEqual(VIDEO_PREFETCH_HEAD_BYTES);
+      expect(r[0].limit).assertEqual(VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      expect(r[0].stage).assertEqual('bootstrap');
       expect(r[1].offset).assertEqual(50 * 1024 * 1024 - PREPARE_TAIL_BYTES);
       expect(r[1].limit).assertEqual(PREPARE_TAIL_BYTES);
+      expect(r[1].stage).assertEqual('tail');
+      expect(r[2].offset).assertEqual(VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      expect(r[2].limit).assertEqual(VIDEO_PREFETCH_HEAD_BYTES - VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      expect(r[2].stage).assertEqual('extend');
     });
 
     it('small_files_take_a_single_full_range', 0, () => {

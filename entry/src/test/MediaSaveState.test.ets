@@ -1,4 +1,5 @@
-import { describe, expect, it, MockKit } from '@ohos/hypium';
+import { afterEach, describe, expect, it, MockKit } from '@ohos/hypium';
+import { transferCoordinator } from '../main/ets/services/TransferCoordinator';
 import { downloadSaveService } from '../main/ets/services/DownloadSaveNotification';
 import { str } from '../main/ets/util/strings';
 import { MediaSaveState, MediaSaveStateHost } from '../main/ets/pages/chat/MediaSaveState';
@@ -134,12 +135,14 @@ interface WiredStore {
   bridge: FakeBridge;
 }
 
+const openedStores: MessageStore[] = [];
 function newWiredStore(chatId: number): WiredStore {
   const bridge: FakeBridge = new FakeBridge();
   const client: TdClient = new TdClient(bridge);
   client.start();
   const users: UserStore = new UserStore(client);
   const store: MessageStore = new MessageStore(client, users, chatId);
+  openedStores.push(store);
   // passive=true：只订阅 updateNewMessage 等更新（本文件靠它把测试消息喂进
   // store 自己的 messages 数组），不发 openChat/getChatHistory——保持
   // bridge.sent 只装我们自己这条用例关心的请求，不用去过滤打开会话的噪音。
@@ -280,6 +283,12 @@ function singleSizePhotoMessage(id: number, chatId: number, fileId: number): TdO
 
 export default function mediaSaveStateTest() {
   describe('MediaSaveState', () => {
+    afterEach(() => {
+      while (openedStores.length > 0) {
+        openedStores.pop()!.close();
+      }
+      transferCoordinator.reset();
+    });
 
     // ================= saveMediaEntry =================
 

@@ -1,4 +1,11 @@
 import drawnRichTextTest from './DrawnRichText.test';
+import mp4FastStartTest from './Mp4FastStart.test';
+import transferCoordinatorTest from './TransferCoordinator.test';
+import fileDcHintTest from './FileDcHint.test';
+import boundedDownloadQueueTest from './BoundedDownloadQueue.test';
+import senderStatusFetchTest from './SenderStatusFetch.test';
+import documentFileChannelTest from './DocumentFileChannel.test';
+import chatStoreFolderLoadTest from './ChatStoreFolderLoad.test';
 import drawnRichHitIndexTest from './DrawnRichHitIndex.test';
 import avatarMorphTest from './AvatarMorph.test';
 import inlineCaptionDataTest from './InlineCaptionData.test';
@@ -412,6 +419,7 @@ import messageFilterTest from './MessageFilter.test';
 import folderNewChatsTest from './FolderNewChats.test';
 import liveMessageEntranceTest from './LiveMessageEntrance.test';
 import senderStatusChannelTest from './SenderStatusChannel.test';
+import screenCornerRadiusTest from './ScreenCornerRadius.test';
 
 export default function testsuite() {
   // 既有用例验证的是 V1（喂 update → store 怎么变）。V2 的用例在自己内部
@@ -832,4 +840,12 @@ export default function testsuite() {
   folderNewChatsTest();
   liveMessageEntranceTest();
   senderStatusChannelTest();
+  mp4FastStartTest();
+  transferCoordinatorTest();
+  fileDcHintTest();
+  boundedDownloadQueueTest();
+  senderStatusFetchTest();
+  documentFileChannelTest();
+  chatStoreFolderLoadTest();
+  screenCornerRadiusTest();
 }

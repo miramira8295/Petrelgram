@@ -1,12 +1,20 @@
 import { TdClient, TimerFns } from '../tdkit/TdClient';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { ChatStore } from '../store/ChatStore';
+import { AVATAR_DOWNLOAD_PRIORITY } from '../util/downloadPriority';
+import { dcIdOfFile, pickNextFileForDc, recordFileDc } from '../util/fileDcHint';
+import { transferCoordinator } from './TransferCoordinator';
 import { logE } from '../util/log';
 import { publishAvatarFile } from '../util/avatarFileChannel';
 
-const AVATAR_PRIORITY: number = 1;
+const AVATAR_PRIORITY: number = AVATAR_DOWNLOAD_PRIORITY;
 const RETRY_DELAYS_MS: number[] = [2000, 5000, 15000];
 const COMPLETED_AVATAR_CAP: number = 2048;
+const MAX_ACTIVE_AVATARS: number = 8;
+const MAX_ACTIVE_AVATARS_SLOW: number = 4;
+const MAX_ACTIVE_AVATARS_PER_DC: number = 4;
+const MAX_ACTIVE_AVATARS_PER_DC_SLOW: number = 2;
+const AVATAR_INFLIGHT_LEASE_MS: number = 15000;
 
 export class FileService {
   private client: TdClient;
@@ -16,6 +24,9 @@ export class FileService {
   // initials until their detail page downloads the same file again.
   private fileToChats: Map<number, Set<number>> = new Map();
   private requested: Set<number> = new Set();
+  private activeAvatars: Map<number, number> = new Map();
+  private avatarQueue: number[] = [];
+  private avatarQueued: Set<number> = new Set();
   private completedPaths: Map<number, string> = new Map();
   // updateFile 是全局的（视频、图片、文档都会来），只有这里认领过的 file id
   // 才记路径 —— 否则 completedPaths 会把整个会话的媒体全存进来。
@@ -26,10 +37,13 @@ export class FileService {
   private failures: Map<number, number> = new Map();
   private timer: TimerFns;
   private closed: boolean = false;
+  private batchingAvatars: boolean = false;
   private connectionReady: boolean = false;
   private offFile: () => void;
   private offAvatars: () => void;
   private offConnection: () => void;
+  private offSlowNetwork: () => void;
+  private offFullscreenFocus: () => void;
 
   constructor(client: TdClient, store: ChatStore, timer?: TimerFns) {
     this.client = client;
@@ -47,16 +61,34 @@ export class FileService {
       if (recovered) { this.retryFailedAvatars(); }
     });
     this.offAvatars = store.subscribeAvatars((ids: number[]): void => {
-      for (const id of ids) { this.syncChatAvatar(id); }
+      this.batchingAvatars = true;
+      try {
+        for (const id of ids) { this.syncChatAvatar(id); }
+      } finally {
+        this.batchingAvatars = false;
+      }
+      this.pumpAvatars();
+    });
+    this.offSlowNetwork = transferCoordinator.subscribeSlowNetwork((): void => {
+      if (!this.closed) { this.pumpAvatars(); }
+    });
+    this.offFullscreenFocus = transferCoordinator.subscribeFullscreenFocus((active: boolean): void => {
+      if (!this.closed && !active) { this.pumpAvatars(); }
     });
   }
 
   close(): void {
     if (this.closed) { return; }
     this.closed = true;
+    this.offFullscreenFocus();
+    this.offSlowNetwork();
     this.offAvatars();
     this.offFile();
     this.offConnection();
+    this.activeAvatars.forEach((timerId: number): void => this.timer.clearTimeout(timerId));
+    this.activeAvatars.clear();
+    this.avatarQueue = [];
+    this.avatarQueued.clear();
     this.retryTimers.forEach((id: number): void => this.timer.clearTimeout(id));
     this.retryTimers.clear();
     this.failures.clear();
@@ -86,6 +118,11 @@ export class FileService {
     if (!this.hasConsumer(previous)) {
       this.cancelRetry(previous);
       this.failures.delete(previous);
+      if (this.avatarQueued.delete(previous)) {
+        const qIdx: number = this.avatarQueue.indexOf(previous);
+        if (qIdx >= 0) { this.avatarQueue.splice(qIdx, 1); }
+        this.requested.delete(previous);
+      }
     }
   }
 
@@ -132,9 +169,57 @@ export class FileService {
 
   private ensureDownload(fileId: number): void {
     if (this.closed || this.completedPaths.has(fileId) || this.requested.has(fileId) ||
+      this.activeAvatars.has(fileId) || this.avatarQueued.has(fileId) ||
       this.retryTimers.has(fileId) || (this.failures.get(fileId) ?? 0) > RETRY_DELAYS_MS.length) { return; }
     this.requested.add(fileId);
-    this.download(fileId);
+    this.avatarQueued.add(fileId);
+    this.avatarQueue.push(fileId);
+    if (!this.batchingAvatars) {
+      this.pumpAvatars();
+    }
+  }
+
+  private pumpAvatars(): void {
+    if (transferCoordinator.isFullscreenFocus()) {
+      return;
+    }
+    const slow: boolean = transferCoordinator.downloadSpeed.isSlowNetwork();
+    const maxActive: number = slow ? MAX_ACTIVE_AVATARS_SLOW : MAX_ACTIVE_AVATARS;
+    const maxPerDc: number = slow ? MAX_ACTIVE_AVATARS_PER_DC_SLOW : MAX_ACTIVE_AVATARS_PER_DC;
+    const activeDcCounts: Map<number, number> = new Map<number, number>();
+    this.activeAvatars.forEach((_timerId: number, activeFileId: number): void => {
+      const dc: number = dcIdOfFile(activeFileId);
+      if (dc > 0) {
+        activeDcCounts.set(dc, (activeDcCounts.get(dc) ?? 0) + 1);
+      }
+    });
+    while (!this.closed && this.activeAvatars.size < maxActive && this.avatarQueue.length > 0) {
+      const idx: number = pickNextFileForDc(this.avatarQueue, (id: number): number => id, activeDcCounts, maxPerDc);
+      if (idx < 0) {
+        break;
+      }
+      const fileId: number = this.avatarQueue.splice(idx, 1)[0];
+      this.avatarQueued.delete(fileId);
+      if (!this.hasConsumer(fileId) || this.completedPaths.has(fileId)) {
+        this.requested.delete(fileId);
+        continue;
+      }
+      const dc: number = dcIdOfFile(fileId);
+      if (dc > 0) {
+        activeDcCounts.set(dc, (activeDcCounts.get(dc) ?? 0) + 1);
+      }
+      this.download(fileId);
+    }
+  }
+
+  private settleAvatar(fileId: number): void {
+    const timerId: number | undefined = this.activeAvatars.get(fileId);
+    if (timerId === undefined) {
+      return;
+    }
+    this.timer.clearTimeout(timerId);
+    this.activeAvatars.delete(fileId);
+    this.pumpAvatars();
   }
 
   private cancelRetry(fileId: number): void {
@@ -169,6 +254,10 @@ export class FileService {
     const req: TdRequest = { '@type': 'downloadFile' };
     req['file_id'] = fileId;
     req['priority'] = AVATAR_PRIORITY;
+    const leaseId: number = this.timer.setTimeout((): void => {
+      this.settleAvatar(fileId);
+    }, AVATAR_INFLIGHT_LEASE_MS);
+    this.activeAvatars.set(fileId, leaseId);
     // The response carries the file's current state. Files TDLib already
     // downloaded (e.g. small profile photos fetched during loadChats) come
     // back complete here and emit NO further updateFile, so we must apply the
@@ -176,10 +265,21 @@ export class FileService {
     this.client.send(req).then((file: TdObject) => {
       if (this.closed) { return; }
       this.applyFile(file);
+      if (this.activeAvatars.get(fileId) === leaseId) {
+        const local = file['local'] as TdObject | undefined;
+        const done: boolean = local !== undefined && local['is_downloading_completed'] === true;
+        const inactive: boolean = local !== undefined && local['is_downloading_active'] === false;
+        if (local === undefined || done || inactive) {
+          this.settleAvatar(fileId);
+        }
+      }
     }).catch((e: TdError) => {
       if (this.closed) { return; }
       logE(`FileService.downloadFile ${fileId} failed: ${e.message}`);
       this.requested.delete(fileId);
+      if (this.activeAvatars.get(fileId) === leaseId) {
+        this.settleAvatar(fileId);
+      }
       this.scheduleRetry(fileId);
     });
   }
@@ -189,11 +289,13 @@ export class FileService {
     if (file === undefined) {
       return;
     }
+    recordFileDc(file);
     this.applyFile(file);
   }
 
   private applyFile(file: TdObject): void {
     if (this.closed) { return; }
+    recordFileDc(file);
     const id = file['id'] as number | undefined;
     if (id === undefined) {
       return;
@@ -207,6 +309,9 @@ export class FileService {
     }
     const done = (local['is_downloading_completed'] as boolean | undefined) ?? false;
     const path = (local['path'] as string | undefined) ?? '';
+    if (this.activeAvatars.has(id) && ((done && path !== '') || local['is_downloading_active'] === false)) {
+      this.settleAvatar(id);
+    }
     if (!done || path === '') {
       return;
     }

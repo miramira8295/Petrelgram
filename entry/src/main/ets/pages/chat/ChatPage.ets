@@ -103,6 +103,8 @@ import { cacheMessagesInBackground } from '../../services/chatBackgroundCache';
 import { selectionHasCacheableVideo } from '../../util/backgroundCacheEligibility';
 import { PlaySlotDriver } from './PlaySlotDriver';
 import { VideoHeadPrefetcher, VideoRef } from '../../services/VideoHeadPrefetcher';
+import { transferCoordinator } from '../../services/TransferCoordinator';
+import { PreliminaryUploadController } from '../../services/PreliminaryUploadService';
 import { subscribeNetworkType } from '../../services/NetworkStateService';
 import { autoplaySizeAllowed, shouldCompete, slotKey } from './playSlot';
 import { MediaViewerOverlay } from './MediaViewerOverlay';
@@ -680,7 +682,7 @@ export struct ChatPage {
         onMediaRatio: (messageId: number, albumIndex: number, ratio: number,
           centerY: number): void => {
           this.playSlot.reportMedia(messageId, albumIndex, ratio, centerY);
-          this.videoPrefetch.reportMedia(messageId, albumIndex, ratio);
+          this.videoPrefetch.reportMedia(messageId, albumIndex, ratio, centerY);
         },
         onMediaGone: (messageId: number, albumIndex: number): void => {
           this.playSlot.dropMedia(messageId, albumIndex);
@@ -1048,6 +1050,8 @@ export struct ChatPage {
   // 普通控制器/旁路通道，不把播放位写进页面或行的响应式输入。
   private playSlot: PlaySlotDriver = new PlaySlotDriver();
   private videoPrefetch: VideoHeadPrefetcher = new VideoHeadPrefetcher();
+  private unsubPrefetchPreempt: (() => void) | null = null;
+  private preliminaryUpload: PreliminaryUploadController = new PreliminaryUploadController();
   private playback: PlaySlotChannel = new PlaySlotChannel();
   @Monitor('autoplayMuted')
   private onPlaybackMutedChanged(): void { this.playback.setMuted(this.autoplayMuted); }
@@ -1511,6 +1515,7 @@ export struct ChatPage {
     this.draft = '';
     // 暂存的媒体不跨会话保留：草稿有 TDLib 的 setChatDraftMessage 可以落盘，
     // 本地文件路径没有，要留就得自建一套持久化，不值。
+    this.preliminaryUpload.cancelAll();
     this.pendingMedia = clearPendingMedia();
     this.composerSending = false;
     this.composerFocused = false;
@@ -2053,8 +2058,13 @@ export struct ChatPage {
       findMsg: (messageId: number): MessageEntry | null => this.findMsg(messageId),
       pendingMediaCount: (): number => this.pendingMedia.length,
       appendPendingMedia: (items: MediaSendItem[]): number => {
+        const beforeCount: number = this.pendingMedia.length;
         const merged: PendingMediaAppend = appendPendingMedia(this.pendingMedia, items);
         this.pendingMedia = merged.items;
+        const added: PendingMediaItem[] = merged.items.slice(beforeCount);
+        if (added.length > 0) {
+          this.preliminaryUpload.startBatch(getTdClient(), added);
+        }
         return merged.dropped;
       },
       composerSending: (): boolean => this.composerSending,
@@ -2288,7 +2298,17 @@ export struct ChatPage {
       subscribeEnabled: subscribeVideoPreload,
       subscribeNetwork: subscribeNetworkType,
       network: (): string => AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? 'other',
-      powerSaving: (): boolean => powerSavingActive()
+      powerSaving: (): boolean => powerSavingActive(),
+      viewportCenterY: (): number => (AppStorage.get<number>('screenHeightVp') ?? 800) / 2
+    });
+    this.unsubPrefetchPreempt?.();
+    this.unsubPrefetchPreempt = transferCoordinator.registerPreemptable({
+      suspendForPlayback: (activeFileId: number): void => {
+        this.videoPrefetch.suspendForPlayback(activeFileId);
+      },
+      resumeAfterPlayback: (): void => {
+        this.videoPrefetch.resumeFromPlayback();
+      }
     });
     this.playSlot.bind({
       // 按小窗实际要下的那一档算（多清晰度：有低清档的大视频不该被原片大小挡掉）。
@@ -2510,8 +2530,13 @@ export struct ChatPage {
     return {
       checkPermissions: (payload: SharedPayload): Promise<void> => store.checkSharePermissions(payload),
       appendMedia: (items: MediaSendItem[]): number => {
+        const beforeCount: number = this.pendingMedia.length;
         const merged: PendingMediaAppend = appendPendingMedia(this.pendingMedia, items);
         this.pendingMedia = merged.items;
+        const added: PendingMediaItem[] = merged.items.slice(beforeCount);
+        if (added.length > 0) {
+          this.preliminaryUpload.startBatch(getTdClient(), added);
+        }
         return merged.dropped;
       },
       setDraft: (text: string): void => { this.setComposePayload(text, [], true); },
@@ -3928,6 +3953,9 @@ export struct ChatPage {
     // 下载得在这里也停掉，否则回到列表页它还在后台跑。
     this.viewer.releasePlaybackRequests(this.store);
     this.playSlot.dispose();
+    this.unsubPrefetchPreempt?.();
+    this.unsubPrefetchPreempt = null;
+    this.preliminaryUpload.cancelAll();
     this.videoPrefetch.dispose();
     this.subscriptions.clear('playSlot');
     this.clearNowSecTimer();
@@ -6567,6 +6595,7 @@ export struct ChatPage {
     }
     return this.withSendLock((): Promise<boolean> => store.sendMedia(items, payload.text, replyId, payload.entities, payload.parseMarkdown).then((): boolean => {
       if (this.store !== store) { return false; }
+      this.preliminaryUpload.consume(selection.map((item: PendingMediaItem): string => item.path));
       this.pendingMedia = this.pendingMedia.filter((item: PendingMediaItem): boolean => selection.indexOf(item) < 0);
       if (this.draftSync.revision === revision && this.draft === captionSnapshot) {
         this.setComposePayload('', [], true);
@@ -7566,12 +7595,19 @@ export struct ChatPage {
       chromeIconColor: this.chromeIcon(),
       onToggleAttach: (): void => { this.toggleAttachPanel(); },
       onRemoveMedia: (index: number): void => {
+        const removed: PendingMediaItem | undefined = this.pendingMedia[index];
+        if (removed !== undefined) {
+          this.preliminaryUpload.cancel(removed.path);
+        }
         this.pendingMedia = removePendingMedia(this.pendingMedia, index);
       },
       onMoveMedia: (from: number, to: number): void => {
         this.pendingMedia = movePendingMedia(this.pendingMedia, from, to);
       },
-      onClearMedia: (): void => { this.pendingMedia = clearPendingMedia(); },
+      onClearMedia: (): void => {
+        this.preliminaryUpload.cancelAll();
+        this.pendingMedia = clearPendingMedia();
+      },
       onCancelEdit: (): void => {
         this.beginComposerResizeIntent();
         this.composer.cancelEdit();

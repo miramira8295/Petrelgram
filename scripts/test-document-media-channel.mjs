@@ -6,7 +6,7 @@ let update,requests=[],progress=[],subscriptions=0;
 function client(){return {onUpdate(_type,fn){update=fn;subscriptions++;return ()=>subscriptions--;},send(request){return new Promise((resolve,reject)=>requests.push({request,resolve,reject}));}};}
 let current=client();
 const ctx=vm.createContext({ViewV2:class{},ViewPU:class{},getTdClient:()=>current,publishProgress:(id,value)=>progress.push([id,value]),getUserStore:()=>({}),
- buildMessageEntry:()=>({}),cloneMessage:base=>({...base}),THUMBNAIL_PRIORITY:16,MEDIA_VIEWING_PRIORITY:32});
+ buildMessageEntry:()=>({}),cloneMessage:base=>({...base}),THUMBNAIL_PRIORITY:16,CHAT_AVATAR_PRIORITY:10,MEDIA_VIEWING_PRIORITY:32});
 function load(name,exports=[]){let source=fs.readFileSync('entry/src/main/ets/util/'+name+'.ets','utf8').replace(/^import\s[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,'');
  vm.runInContext(ts.transpileModule(source+exports.map(n=>`\nglobalThis.${n}=${n}`).join(';'),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);}
 load('drawnDocumentMedia');load('documentFileChannel',['watchDocumentFile','requestDocumentFile','documentFileState']);

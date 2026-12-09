@@ -22,6 +22,7 @@ import { refreshNetworkState } from '../services/NetworkStateService';
 import { logChatNavFailure, navigateToChat } from '../util/chatNav';
 import { getTdClient } from '../tdkit/Globals';
 import { resumeBackgroundCachesOnce } from '../services/BackgroundCache';
+import { uploadKeepAlive } from '../services/UploadKeepAlive';
 import { DOWNLOAD_CENTER_DEST, KEY_PENDING_DOWNLOAD_CENTER } from '../util/downloadCenterWant';
 import { navigateToSetting } from '../util/settingsNav';
 import { KEY_ARCHIVE_PANE_OPEN } from '../util/profileNav';
@@ -150,8 +151,10 @@ struct Index {
       this.consumeDownloadCenter();
       if (s === AuthStage.Ready) {
         this.hadReadySession = true;
-        // 续上上次没缓存完的后台缓存（services/BackgroundCache，每个进程只跑一次）。
-        resumeBackgroundCachesOnce(this.getUIContext().getHostContext() as common.UIAbilityContext);
+        // 续上上次没缓存完的后台缓存（services/BackgroundCache，每个进程只跑一次），并绑定活跃上传后台保活。
+        const hostCtx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+        resumeBackgroundCachesOnce(hostCtx);
+        uploadKeepAlive.bind(hostCtx, getTdClient());
       } else if (s === AuthStage.LoggedOut) {
         // 真退登：无条件抹掉磁盘上的名单。这里不能只靠"本进程写过"——
         // 退登后杀进程再开机分享，读到的会是上一个账号的联系人。

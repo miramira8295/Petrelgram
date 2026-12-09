@@ -1705,7 +1705,7 @@ export class ChatTimelineSession {
         return members[members.length - 1];
       });
     if (w.valid) {
-      store.setMediaWindow(w.fromId, w.toId);
+      store.setMediaWindow(w.fromId, w.toId, w.visibleFromId, w.visibleToId);
     }
   }
 

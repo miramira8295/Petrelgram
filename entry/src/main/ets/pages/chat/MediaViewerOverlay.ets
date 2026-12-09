@@ -40,6 +40,7 @@ import { chatEffectDurationOf } from '../../util/chatEffects';
 import { mediaEntryIsVideo } from '../../util/mediaEntryKind';
 import { str } from '../../util/strings';
 import { registerMediaCache } from '../../services/BackgroundCache';
+import { transferCoordinator } from '../../services/TransferCoordinator';
 import { CacheRecord } from '../../util/cacheRegistryModel';
 import { DC_KIND_PHOTO, DC_KIND_VIDEO } from '../../util/downloadCenterModel';
 import { firstFinger } from '../../util/firstFinger';
@@ -302,6 +303,7 @@ export struct MediaViewerOverlay {
   onClosingChanged(): void {
     if (this.closing) {
       this.disappearing = true;
+      transferCoordinator.endFullscreenFocus(this.barsOwner);
       this.forwarding.close(false);
       this.cancelInitialBarsTimer();
       this.cancelLoadingHoldTimer();
@@ -340,6 +342,17 @@ export struct MediaViewerOverlay {
         this.loadingHoldMsgId = 0;
       }
     }, 1500);
+  }
+
+  private focusedFileId(): number {
+    if (this.isVideo()) {
+      return this.playingFileId();
+    }
+    const e: MessageEntry | null = this.entry();
+    if (e === null) {
+      return 0;
+    }
+    return e.photoFullFileId !== 0 ? e.photoFullFileId : e.photoFileId;
   }
 
   // 滑到（或点开）某张未加载的图片时才启动下载并进入加载进度态，不提前预下邻图。
@@ -409,6 +422,7 @@ export struct MediaViewerOverlay {
 
   private requestClose(): void {
     this.disappearing = true;
+    transferCoordinator.endFullscreenFocus(this.barsOwner);
     this.forwarding.close(false);
     this.cancelInitialBarsTimer();
     this.cancelLoadingHoldTimer();
@@ -437,6 +451,7 @@ export struct MediaViewerOverlay {
     this.pageIdx = initialPagerIdx >= 0 ? initialPagerIdx : this.initIdx;
     this.initialViewerMsgId = this.viewerMsgId;
     this.activatePhotoLoad(this.viewerMsgId, false);
+    transferCoordinator.beginFullscreenFocus(this.barsOwner, this.focusedFileId());
     const entranceMs: number = this.effectDuration(KEY_POWER_SMOOTH_TRANSITIONS, this.underlay?.fadeOnly ? 160 : 300);
     if (this.underlay !== null && entranceMs > 0) {
       // 等入场黑幕盖住会话页后再藏系统状态栏，避免入场动画中途 TYPE_SYSTEM 变 0
@@ -455,6 +470,7 @@ export struct MediaViewerOverlay {
   // Leaving the viewer in landscape would strand the chat page sideways.
   aboutToDisappear(): void {
     this.disappearing = true;
+    transferCoordinator.endFullscreenFocus(this.barsOwner);
     this.forwarding.close(false);
     this.cancelInitialBarsTimer();
     this.cancelLoadingHoldTimer();
@@ -897,6 +913,7 @@ export struct MediaViewerOverlay {
     this.pageIdx = landingPagerIdx >= 0 ? landingPagerIdx : landingFilmIdx;
     this.ensureLiveDownload(landing);
     this.activatePhotoLoad(landing, false);
+    transferCoordinator.updateFullscreenFocusFile(this.barsOwner, this.focusedFileId());
     this.prefetchNeighbours(this.pageIdx);
     // 缩略图条的内容随 viewerMsgId 自动换掉，但滚动偏移不会——手动带回去。
     // 放在下一帧：这一帧新的那批缩略图还没挂上，量不出位置。
@@ -1287,6 +1304,7 @@ export struct MediaViewerOverlay {
     this.rebuildViewerSources();
     this.ensureLiveDownload(id);
     this.activatePhotoLoad(id, false);
+    transferCoordinator.updateFullscreenFocusFile(this.barsOwner, this.focusedFileId());
     this.prefetchNeighbours(this.pageIdx);
     // 组内翻页也把缩略图条带过去：不然翻到第七张时高亮的那一格还在条外面。
     const siblings: number[] = this.siblingIds();

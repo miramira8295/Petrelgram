@@ -1,5 +1,6 @@
 import { HomeConversationPanel } from '../chatlist/HomeConversationPanel';
-import { homeCardMarginVp } from '../../util/pageMargin';
+import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
+import { KEY_SCREEN_CORNERS_ACTIVE, homePanelTopInsetVp } from '../../util/screenCornerRadius';
 import { showToast } from '../../util/toast';
 import { ShatterDeleteOverlay } from '../common/ShatterDeleteOverlay';
 import { SearchChannelPicker } from './SearchChannelPicker';
@@ -171,6 +172,7 @@ export struct GlobalSearchPage {
   @StorageProp(KEY_APP_BG_ON) private appWallpaperOn: boolean = false;
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
+  @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
   // 窗口宽（不是屏幕宽），限宽用。平板上把结果列拉满 2880px，头像贴最左、时间
   // 贴最右，眼睛要横扫整屏才读得完一行（设备截图实测）。
   @StorageProp('screenWidthVp') screenW: number = 360;
@@ -3022,12 +3024,23 @@ export struct GlobalSearchPage {
     }.width('100%').height('100%').clip(true);
   }
 
+  private physicalEnvelope(): boolean {
+    const margin: number = homeCardMarginVp(this.widthBp);
+    return this.screenCornersActive &&
+      !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait) &&
+      this.screenW - margin * 2 <= readableContentWidth(this.screenW);
+  }
+
   @Builder
   body() {
     Stack({ alignContent: Alignment.TopStart }) {
       AppBackdrop({ split: isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait) });
       Column() {
         HomeConversationPanel({
+          topInset: this.physicalEnvelope() ? homePanelTopInsetVp(this.topSafe + 10, homeCardMarginVp(this.widthBp)) : 0,
+          matchTopCorners: this.physicalEnvelope(),
+          matchBottomCorners: this.physicalEnvelope(),
+          edgeMarginVp: homeCardMarginVp(this.widthBp),
           // Keep page ownership: BuilderParam is called on the panel instance.
           header: (): void => { this.panelHeader(); },
           content: (): void => { this.panelContent(); }
@@ -3040,8 +3053,9 @@ export struct GlobalSearchPage {
       .alignItems(HorizontalAlign.Center)
       .padding({
         left: homeCardMarginVp(this.widthBp), right: homeCardMarginVp(this.widthBp),
-        top: this.topSafe + 10,
-        bottom: Math.max(homeCardMarginVp(this.widthBp), this.bottomSafe - 8)
+        top: this.physicalEnvelope() ? homeCardMarginVp(this.widthBp) : this.topSafe + 10,
+        bottom: this.physicalEnvelope()
+          ? homeCardMarginVp(this.widthBp) : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
       });
     }
     .width('100%').height('100%')

@@ -1,9 +1,12 @@
-import { describe, it, expect } from '@ohos/hypium';
+import { describe, it, expect, beforeEach, afterEach } from '@ohos/hypium';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdBridge, TdObject } from '../main/ets/tdkit/TdTypes';
 import { VideoHeadPrefetcher, VideoPrefetchHost, VideoRef } from '../main/ets/services/VideoHeadPrefetcher';
-import { MAX_CONCURRENT_VIDEO_PREFETCH, VIDEO_PREFETCH_HEAD_BYTES } from '../main/ets/util/videoPrefetchPolicy';
+import {
+  MAX_CONCURRENT_VIDEO_PREFETCH, VIDEO_PREFETCH_BOOTSTRAP_BYTES, VIDEO_PREFETCH_HEAD_BYTES
+} from '../main/ets/util/videoPrefetchPolicy';
 import { THUMBNAIL_PRIORITY, VIDEO_HEAD_PREFETCH_PRIORITY } from '../main/ets/util/downloadPriority';
+import { transferCoordinator } from '../main/ets/services/TransferCoordinator';
 
 class FakeBridge implements TdBridge {
   onReceive: (json: string) => void = (): void => {};
@@ -43,6 +46,8 @@ class FakeHost implements VideoPrefetchHost {
   networkValue: string = 'wifi';
   saving: boolean = false;
   networkListener: ((network: string) => void) | null = null;
+  centerYValue: number | undefined = undefined;
+  viewportCenterY?: () => number;
 
   // 字段初始化器里不能引用 this（ArkTS 报成"不支持结构类型"），照 ChatStore.test
   // 的样板在构造函数里装配。
@@ -76,8 +81,10 @@ class FakeHost implements VideoPrefetchHost {
 }
 
 // 单测里驻留取 0：同步起下载，断言不用等计时器。驻留本身单独有一条用例。
+const createdPrefetchers: VideoHeadPrefetcher[] = [];
 function prefetcherOn(host: FakeHost, dwellMs: number = 0): VideoHeadPrefetcher {
   const p: VideoHeadPrefetcher = new VideoHeadPrefetcher();
+  createdPrefetchers.push(p);
   p.bind(host, dwellMs);
   return p;
 }
@@ -90,14 +97,30 @@ const MB: number = 1024 * 1024;
 
 export default function videoHeadPrefetcherTest() {
   describe('VideoHeadPrefetcher', () => {
+    beforeEach(() => {
+      transferCoordinator.reset();
+    });
+    afterEach(() => {
+      while (createdPrefetchers.length > 0) {
+        createdPrefetchers.pop()!.dispose();
+      }
+      transferCoordinator.reset();
+    });
+
     it('completed head and tail immediately free a slot for the next visible video', 0, async () => {
       const h = new FakeHost(); const p = prefetcherOn(h);
       for (let id = 1; id <= 4; id++) { h.video(id, id + 10); p.reportMedia(id, -1, 1); }
+      // Stage 1 bootstrap lands -> issues tail
       h.bridge.replyFile(11); await tick();
-      expect(h.bridge.requests('downloadFile').length).assertEqual(4); // 三个头 + 第一个尾
+      expect(h.bridge.requests('downloadFile').length).assertEqual(4); // 三个 bootstrap + 第一个 tail
       expect(p.activeCount()).assertEqual(3);
+      // Stage 2 tail lands -> issues extend (2MB..20MB)
       h.bridge.replyFile(11); await tick();
-      expect(h.bridge.requests('downloadFile')[4]['file_id']).assertEqual(14);
+      expect(h.bridge.requests('downloadFile').length).assertEqual(5);
+      expect(p.activeCount()).assertEqual(3);
+      // Stage 3 extend lands -> frees slot for 4th video
+      h.bridge.replyFile(11); await tick();
+      expect(h.bridge.requests('downloadFile')[5]['file_id']).assertEqual(14);
       expect(p.activeCount()).assertEqual(3);
       p.dispose();
     });
@@ -281,8 +304,7 @@ export default function videoHeadPrefetcherTest() {
       expect(h.bridge.requests('downloadFile').length).assertEqual(0);
       p.dispose(); expect(detached).assertTrue();
     });
-    // 视频气泡一出现，先要头块——synchronous，应答回来才发尾块。
-    // TDLib 对同一文件只保留一组 offset/limit，并发发头和尾就是尾把头顶掉。
+    // 视频气泡一出现，先要 2MB 起播头块，落地后拉 1MB 尾块，再扩充到 20MB。
     it('visible_video_requests_head_first_then_tail_after_it_lands', 0, async () => {
       const h = new FakeHost();
       h.video(100, 7, 200 * MB);
@@ -294,18 +316,46 @@ export default function videoHeadPrefetcherTest() {
       expect(dl.length).assertEqual(1);
       expect(dl[0]['file_id']).assertEqual(7);
       expect(dl[0]['offset']).assertEqual(0);
-      expect(dl[0]['limit']).assertEqual(VIDEO_PREFETCH_HEAD_BYTES);
-      // 与缩略图同档，仍低于用户主动要的 24 和正在看的 32
+      expect(dl[0]['limit']).assertEqual(VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      // 低于可见缩略图 16，高于静默预取 8
       expect(dl[0]['priority']).assertEqual(VIDEO_HEAD_PREFETCH_PRIORITY);
-      expect(VIDEO_HEAD_PREFETCH_PRIORITY).assertEqual(THUMBNAIL_PRIORITY);
+      expect(VIDEO_HEAD_PREFETCH_PRIORITY < THUMBNAIL_PRIORITY).assertTrue();
       expect(dl[0]['synchronous']).assertEqual(true);
 
       h.bridge.replyLast('downloadFile');
       await tick();
       dl = h.bridge.requests('downloadFile');
       expect(dl.length).assertEqual(2);
-      expect(dl[1]['offset'] as number > 0).assertTrue();
+      expect(dl[1]['offset']).assertEqual(199 * MB);
       expect(dl[1]['limit']).assertEqual(1 * MB);
+
+      h.bridge.replyLast('downloadFile');
+      await tick();
+      dl = h.bridge.requests('downloadFile');
+      expect(dl.length).assertEqual(3);
+      expect(dl[2]['offset']).assertEqual(VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      expect(dl[2]['limit']).assertEqual(VIDEO_PREFETCH_HEAD_BYTES - VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+    });
+
+    it('suspendForPlayback cancels other videos while keeping the playing file intact', 0, () => {
+      const h = new FakeHost();
+      h.video(100, 7);
+      h.video(101, 8);
+      h.video(102, 9);
+      const p = prefetcherOn(h);
+      p.reportMedia(100, -1, 0.6);
+      p.reportMedia(101, -1, 0.6);
+      p.reportMedia(102, -1, 0.6);
+      p.suspendForPlayback(7);
+      const cancelledIds: number[] = h.bridge.requests('cancelDownloadFile')
+        .map((r: TdObject): number => r['file_id'] as number);
+      expect(cancelledIds.indexOf(7)).assertEqual(-1);
+      expect(cancelledIds.indexOf(8) >= 0).assertTrue();
+      expect(cancelledIds.indexOf(9) >= 0).assertTrue();
+      expect(p.activeCount()).assertEqual(0);
+      p.resumeFromPlayback();
+      expect(p.activeCount()).assertEqual(3);
+      p.dispose();
     });
 
     // 头块还没回来就划走了：取消，且头块之后回来也不再发尾块。
@@ -502,6 +552,130 @@ export default function videoHeadPrefetcherTest() {
       await tick(50);
       expect(h.bridge.requests('downloadFile').length).assertEqual(1);
       expect(h.bridge.requests('downloadFile')[0]['file_id']).assertEqual(8);
+    });
+
+    it('视口缩略图忙碌时暂缓 20MB 扩充，空闲后恢复且弱网跳过扩充并限流 1 并发', 0, async () => {
+      transferCoordinator.reset();
+      const h = new FakeHost();
+      h.video(100, 7, 200 * MB);
+      h.video(101, 8, 200 * MB);
+      const p = prefetcherOn(h);
+      transferCoordinator.setViewportBusy('test', true);
+      p.reportMedia(100, -1, 0.8);
+      // 2MB bootstrap lands -> tail starts
+      h.bridge.replyFile(7); await tick();
+      // 1MB tail lands -> extend is deferred because viewport thumbnails are busy
+      h.bridge.replyFile(7); await tick();
+      expect(h.bridge.requests('downloadFile').length).assertEqual(2);
+      expect(p.activeCount()).assertEqual(0);
+      // Viewport finishes -> deferred extend resumes automatically
+      transferCoordinator.setViewportBusy('test', false);
+      expect(h.bridge.requests('downloadFile').length).assertEqual(3);
+      expect(h.bridge.requests('downloadFile')[2]['offset']).assertEqual(VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      p.dispose();
+
+      // Slow network caps concurrency at 1 and skips 18MB extend after bootstrap + tail
+      transferCoordinator.reset();
+      const now: number = Date.now();
+      transferCoordinator.downloadSpeed.recordFileBytes(999, 0, now - 1000);
+      transferCoordinator.downloadSpeed.recordFileBytes(999, 100 * 1024, now); // 100 KB/s < 512 KB/s
+      const hSlow = new FakeHost();
+      hSlow.video(200, 20, 200 * MB);
+      hSlow.video(201, 21, 200 * MB);
+      const pSlow = prefetcherOn(hSlow);
+      pSlow.reportMedia(200, -1, 0.8);
+      pSlow.reportMedia(201, -1, 0.8);
+      expect(pSlow.activeCount()).assertEqual(1);
+      expect(hSlow.bridge.requests('downloadFile').length).assertEqual(1);
+      hSlow.bridge.replyFile(20); await tick(); // bootstrap -> tail
+      hSlow.bridge.replyFile(20); await tick(); // tail -> skip extend on slow network, start queued 21
+      expect(hSlow.bridge.requests('downloadFile').length).assertEqual(3);
+      expect(hSlow.bridge.requests('downloadFile')[2]['file_id']).assertEqual(21);
+      pSlow.dispose();
+      transferCoordinator.reset();
+    });
+
+    it('排队的可见视频按距视口中心从近到远优先预取', 0, async () => {
+      transferCoordinator.reset();
+      const h = new FakeHost();
+      h.viewportCenterY = (): number => 400;
+      for (let i = 0; i < 6; i++) {
+        h.video(300 + i, 30 + i, 200 * MB);
+      }
+      const p = prefetcherOn(h);
+      // Occupy 3 active slots first
+      p.reportMedia(300, -1, 1, 100);
+      p.reportMedia(301, -1, 1, 200);
+      p.reportMedia(302, -1, 1, 300);
+      // Queue 303 (far, y=900), 304 (center, y=405), 305 (mid, y=600)
+      p.reportMedia(303, -1, 1, 900);
+      p.reportMedia(304, -1, 1, 405);
+      p.reportMedia(305, -1, 1, 600);
+      expect(h.bridge.requests('downloadFile').length).assertEqual(3);
+      // Dropping 300 frees 1 slot -> must pick 304 (closest to centerY=400), not FIFO 303
+      p.dropMedia(300, -1);
+      expect(h.bridge.requests('downloadFile').length).assertEqual(4);
+      expect(h.bridge.requests('downloadFile')[3]['file_id']).assertEqual(34);
+      p.dispose();
+    });
+
+    it('蜂窝网络限制视频预取为 2 并发且同时最多 1 路 20MB 扩充', 0, async () => {
+      transferCoordinator.reset();
+      const h = new FakeHost();
+      h.networkValue = 'mobile';
+      h.video(400, 40, 200 * MB);
+      h.video(401, 41, 200 * MB);
+      h.video(402, 42, 200 * MB);
+      const p = prefetcherOn(h);
+      p.reportMedia(400, -1, 1);
+      p.reportMedia(401, -1, 1);
+      p.reportMedia(402, -1, 1);
+      expect(p.activeCount()).assertEqual(2);
+      expect(h.bridge.requests('downloadFile').length).assertEqual(2);
+
+      // Advance 40 and 41 through bootstrap + tail into extend: only 40 enters extend, 41 is deferred until 40 finishes extend
+      h.bridge.replyFile(40); await tick(); // 40 -> tail
+      h.bridge.replyFile(40); await tick(); // 40 -> extend #1
+      h.bridge.replyFile(41); await tick(); // 41 -> tail
+      h.bridge.replyFile(41); await tick(); // 41 -> extend deferred under mobile cap=1, slot starts 42
+      const extend40 = h.bridge.requests('downloadFile')
+        .filter((r: TdObject): boolean => r['file_id'] === 40 && r['offset'] === VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      const extend41 = h.bridge.requests('downloadFile')
+        .filter((r: TdObject): boolean => r['file_id'] === 41 && r['offset'] === VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      expect(extend40.length).assertEqual(1);
+      expect(extend41.length).assertEqual(0);
+      expect(h.bridge.requests('downloadFile').some((r: TdObject): boolean => r['file_id'] === 42)).assertTrue();
+
+      // When 40 finishes extend, deferred 41 extend resumes automatically
+      h.bridge.replyFile(40); await tick();
+      const extend41After = h.bridge.requests('downloadFile')
+        .filter((r: TdObject): boolean => r['file_id'] === 41 && r['offset'] === VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+      expect(extend41After.length).assertEqual(1);
+      p.dispose();
+    });
+
+    it('弱网期间延后的 20MB 扩充在网速恢复后自动续上', 0, async () => {
+      transferCoordinator.reset();
+      const now: number = Date.now();
+      transferCoordinator.downloadSpeed.recordFileBytes(888, 0, now - 1000);
+      transferCoordinator.downloadSpeed.recordFileBytes(888, 100 * 1024, now);
+      const h = new FakeHost();
+      h.video(500, 50, 200 * MB);
+      const p = prefetcherOn(h);
+      try {
+        p.reportMedia(500, -1, 1);
+        h.bridge.replyFile(50); await tick(); // bootstrap -> tail
+        h.bridge.replyFile(50); await tick(); // tail -> extend deferred due to slow network
+        expect(h.bridge.requests('downloadFile').length).assertEqual(2);
+
+        transferCoordinator.onNetworkChanged('wifi');
+        const extendReqs = h.bridge.requests('downloadFile')
+          .filter((r: TdObject): boolean => r['file_id'] === 50 && r['offset'] === VIDEO_PREFETCH_BOOTSTRAP_BYTES);
+        expect(extendReqs.length).assertEqual(1);
+      } finally {
+        p.dispose();
+        transferCoordinator.reset();
+      }
     });
   });
 }

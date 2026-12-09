@@ -57,6 +57,11 @@ import { ColorModeBaseline } from '../util/configChange';
 import { bumpMaterialEpoch } from '../util/overlayMaterial';
 import { noteSystemTopAvoidHeight, refreshWindowTopMargin, setSystemBarsMainWindow } from '../util/systemBarsWindow';
 import {
+  KEY_SCREEN_CORNERS_ACTIVE, KEY_SCREEN_CORNER_BL_VP, KEY_SCREEN_CORNER_BR_VP,
+  KEY_SCREEN_CORNER_TL_VP, KEY_SCREEN_CORNER_TR_VP, RawRoundedCorner, ScreenCornerRadii,
+  ZERO_SCREEN_CORNERS, hasPhysicalScreenCorners, parseRoundedCornersVp
+} from '../util/screenCornerRadius';
+import {
   KEY_HEIGHT_BREAKPOINT, KEY_WIDTH_BREAKPOINT, KEY_WINDOW_PORTRAIT, heightBreakpointOfSize, widthBreakpointOfVp
 } from '../util/layoutBreakpoint';
 
@@ -88,6 +93,7 @@ export default class EntryAbility extends UIAbility {
   private downloadSubscriber: commonEventManager.CommonEventSubscriber | null = null;
   // 上一次跑缓存收缩的时间戳；配合 CACHE_TRIM_MIN_INTERVAL_MS 防止频繁切前台反复触发重操作。
   private lastCacheTrimAt: number = 0;
+  private lastScreenCornerKey: string = '';
 
   onCreate(want: Want, launchParam: AbilityConstant.LaunchParam): void {
     // Before anything that formats text: stores build chat previews during
@@ -446,6 +452,50 @@ export default class EntryAbility extends UIAbility {
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onDestroy');
   }
 
+  private publishScreenCorners(corners: ScreenCornerRadii): void {
+    const active: boolean = hasPhysicalScreenCorners(corners);
+    const key: string =
+      `${active ? 1 : 0}:${corners.topLeft}:${corners.topRight}:${corners.bottomLeft}:${corners.bottomRight}`;
+    if (this.lastScreenCornerKey === key) {
+      return;
+    }
+    this.lastScreenCornerKey = key;
+    AppStorage.setOrCreate<number>(KEY_SCREEN_CORNER_TL_VP, corners.topLeft);
+    AppStorage.setOrCreate<number>(KEY_SCREEN_CORNER_TR_VP, corners.topRight);
+    AppStorage.setOrCreate<number>(KEY_SCREEN_CORNER_BL_VP, corners.bottomLeft);
+    AppStorage.setOrCreate<number>(KEY_SCREEN_CORNER_BR_VP, corners.bottomRight);
+    AppStorage.setOrCreate<boolean>(KEY_SCREEN_CORNERS_ACTIVE, active);
+    hilog.info(DOMAIN, 'testTag', '[Layout] screenCorners %{public}s', key);
+  }
+
+  private refreshScreenCorners(win: window.Window): void {
+    try {
+      const normalWindow: boolean = win.getWindowStatus() === window.WindowStatusType.FULL_SCREEN &&
+        (deviceInfo.sdkApiVersion < 22 || !win.isInFreeWindowMode());
+      if (!normalWindow || deviceInfo.sdkApiVersion < 23 || !canIUse('SystemCapability.Window.SessionManager')) {
+        this.publishScreenCorners(ZERO_SCREEN_CORNERS);
+        return;
+      }
+      const rawDisplay: Array<display.RoundedCorner> = display.getDefaultDisplaySync().getRoundedCorner();
+      const raw: Array<RawRoundedCorner> = rawDisplay.map((item: display.RoundedCorner): RawRoundedCorner => ({
+        type: Number(item.type),
+        radius: item.radius
+      }));
+      let uiCtx: UIContext | null = null;
+      try {
+        uiCtx = win.getUIContext();
+      } catch (_e) {
+        uiCtx = null;
+      }
+      const pxToVp = (px: number): number => uiCtx !== null ? uiCtx.px2vp(px) : px2vpUI(px);
+      const corners: ScreenCornerRadii = parseRoundedCornersVp(raw, pxToVp);
+      this.publishScreenCorners(corners);
+    } catch (e) {
+      logE(`refresh screen corners failed: ${(e as Error).message}`);
+      this.publishScreenCorners(ZERO_SCREEN_CORNERS);
+    }
+  }
+
   private refreshWindowInsets(win: window.Window, modeChanged: boolean = false): void {
     try {
       const ui = win.getUIContext();
@@ -499,6 +549,7 @@ export default class EntryAbility extends UIAbility {
             const current: window.Window | null = this.mainWin;
             if (current !== null) {
               applyDefaultOrientation(current);
+              this.refreshScreenCorners(current);
             }
           };
           this.foldModeCallback = onFold;
@@ -551,6 +602,7 @@ export default class EntryAbility extends UIAbility {
         `${px2vpUI(rectPx)}vp x ${px2vpUI(heightPx)}vp`;
       hilog.info(DOMAIN, 'testTag', '[Layout] window %{public}s', metrics);
       setInlinePhotoTargetPx(mediaThumbWidth(px2vpUI(rectPx), 0) * density);
+      this.refreshScreenCorners(win);
       win.on('avoidAreaChange', (data) => {
         if (data.type === window.AvoidAreaType.TYPE_SYSTEM) {
           const topVp: number = px2vpUI(data.area.topRect.height);
@@ -580,6 +632,7 @@ export default class EntryAbility extends UIAbility {
         logW(`windowStatus ${status}`);
         this.applyImmersiveStatusBar();
         this.refreshWindowInsets(win, true);
+        this.refreshScreenCorners(win);
       });
       win.on('windowSizeChange', (size) => {
         // px2vp 依赖当前显示密度。灭屏/亮屏那一瞬间这个回调会带着尚未恢复的
@@ -616,8 +669,12 @@ export default class EntryAbility extends UIAbility {
         AppStorage.setOrCreate('screenHeightVp', px2vpUI(size.height));
         mirrorChatEnvKey('screenWidthVp', candidate);
         mirrorChatEnvKey('screenHeightVp', px2vpUI(size.height));
+        this.refreshScreenCorners(win);
       });
-      win.on('systemDensityChange', () => { this.refreshWindowInsets(win); });
+      win.on('systemDensityChange', () => {
+        this.refreshWindowInsets(win);
+        this.refreshScreenCorners(win);
+      });
     } catch (err) {
       hilog.error(DOMAIN, 'testTag', 'Failed to set full-screen layout. Cause: %{public}s', JSON.stringify(err));
     }
@@ -643,6 +700,7 @@ export default class EntryAbility extends UIAbility {
         const rect: window.Rect = loadedWin.getWindowProperties().windowRect;
         this.publishBreakpoints(loadedWin);
         this.refreshWindowInsets(loadedWin);
+        this.refreshScreenCorners(loadedWin);
         AppStorage.setOrCreate('screenWidthVp', px2vpUI(rect.width));
         AppStorage.setOrCreate('screenHeightVp', px2vpUI(rect.height));
         mirrorChatEnvKey('screenWidthVp', px2vpUI(rect.width));

@@ -1,9 +1,12 @@
-import { describe, it, expect } from '@ohos/hypium';
+import { describe, it, expect, afterEach } from '@ohos/hypium';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge } from '../main/ets/tdkit/TdTypes';
 import { UserStore } from '../main/ets/store/UserStore';
 import { MessageStore } from '../main/ets/store/MessageStore';
 import { MessageEntry } from '../main/ets/store/MessageEntry';
+import { THUMBNAIL_PRIORITY, VISIBLE_THUMBNAIL_PRIORITY } from '../main/ets/util/downloadPriority';
+import { transferCoordinator } from '../main/ets/services/TransferCoordinator';
+import { resetFileDcHints, setFileDcHint } from '../main/ets/util/fileDcHint';
 // 两条落点用例取的页大小不同：requested/resume 走 RESUME，让位给未读边界
 // 之后走的是未读那条，取 AROUND。
 import { INITIAL_AROUND_LIMIT, INITIAL_RESUME_LIMIT } from '../main/ets/util/chatPrefetch';
@@ -28,9 +31,11 @@ async function allowSendChecks(bridge: FakeBridge): Promise<void> {
     'type': { '@type': 'userTypeRegular' } as TdObject, '@extra': peer!['@extra'] } as TdObject));
   await new Promise<void>((resolve: () => void): void => { setTimeout(resolve, 0); });
 }
+const openedStores: MessageStore[] = [];
 function setup(chatId: number, historyPageSize: number = 30): Array<Object> {
   const b = new FakeBridge(); const c = new TdClient(b); const u = new UserStore(c);
   const store = new MessageStore(c, u, chatId, 0, historyPageSize); c.start();
+  openedStores.push(store);
   return [b, store];
 }
 function textMessage(id: number, chatId: number, outgoing: boolean, text: string): TdObject {
@@ -347,6 +352,14 @@ function ids(list: MessageEntry[]): number[] { return list.map((m: MessageEntry)
 
 export default function messageStoreTest() {
   describe('MessageStore', () => {
+    afterEach(() => {
+      while (openedStores.length > 0) {
+        openedStores.pop()!.close();
+      }
+      transferCoordinator.reset();
+      resetFileDcHints();
+    });
+
     it('打开和恢复会话不再批量清空未读提及', 0, () => {
       const arr = setup(5); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
       store.open(); store.suspendOpenChat(); store.resumeOpenChat();
@@ -1750,6 +1763,161 @@ export default function messageStoreTest() {
       readUpdate['unread_count'] = 0;
       b.onReceive(JSON.stringify(readUpdate));
       expect(store.getHasUnreadPinned()).assertFalse();
+    });
+
+    it('视口内缩略图以更高优先级排在缓冲区与视口中心优先下，且忽略窗外老消息', 0, async () => {
+      transferCoordinator.reset();
+      const arr = setup(5, 30); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open();
+      feedChat(b, 5);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      // Set viewport before history lands: visible [12..17], padded buffer [10..20], off-screen [1..9].
+      store.setMediaWindow(10, 20, 12, 17);
+      const msgs: TdObject[] = [];
+      for (let id = 1; id <= 25; id++) {
+        msgs.push(photoMessage(id, 5, 1000 + id * 10, 2000 + id * 10));
+      }
+      feedHistory(b, msgs);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      const dls = b.sent.map((j: string): TdObject => JSON.parse(j) as TdObject)
+        .filter((req: TdObject): boolean => req['@type'] === 'downloadFile');
+      expect(dls.length).assertEqual(6);
+      // Visible center of [12..17] is 14 -> visible photos 12..17 all have priority 20 and precede buffer/off-screen.
+      for (const req of dls) {
+        const fid: number = req['file_id'] as number;
+        const msgId: number = (fid - 1000) / 10;
+        expect(msgId >= 12 && msgId <= 17).assertTrue();
+        expect(req['priority']).assertEqual(VISIBLE_THUMBNAIL_PRIORITY);
+      }
+      expect(transferCoordinator.isViewportBusy()).assertTrue();
+      store.close();
+      transferCoordinator.reset();
+    });
+
+    it('滑出窗口的在途缩略图立即取消释放槽位，滑回时不命中 8 秒冷却', 0, async () => {
+      transferCoordinator.reset();
+      const arr = setup(5, 30); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open();
+      feedChat(b, 5);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      store.setMediaWindow(1, 6, 1, 6);
+      const msgs: TdObject[] = [];
+      for (let id = 1; id <= 20; id++) {
+        msgs.push(photoMessage(id, 5, 1000 + id * 10, 2000 + id * 10));
+      }
+      feedHistory(b, msgs);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(downloadCount(b, 1010)).assertEqual(1);
+      // Scroll away to [15..20] -> all 6 stale in-flight [1..6] must cancel and new viewport starts immediately.
+      store.setMediaWindow(15, 20, 15, 20);
+      const cancels: number[] = b.sent.map((j: string): TdObject => JSON.parse(j) as TdObject)
+        .filter((req: TdObject): boolean => req['@type'] === 'cancelDownloadFile')
+        .map((req: TdObject): number => req['file_id'] as number);
+      expect(cancels.includes(1010) && cancels.includes(1060)).assertTrue();
+      expect(downloadCount(b, 1150)).assertEqual(1);
+      // Scroll right back to [1..6] -> must immediately re-request without 8s cooldown!
+      store.setMediaWindow(1, 6, 1, 6);
+      expect(downloadCount(b, 1010)).assertEqual(2);
+      store.close();
+      transferCoordinator.reset();
+    });
+
+    it('真正在屏的新缩略图立即抢占缓冲区占满的 6 个在途槽位', 0, async () => {
+      transferCoordinator.reset();
+      const arr = setup(5, 30); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open();
+      feedChat(b, 5);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      // Initially only padded buffer [1..6] (plus empty range for visible [25..26]): 6 slots filled by buffer priority 16.
+      store.setMediaWindow(1, 26, 25, 26);
+      const msgs: TdObject[] = [];
+      for (let id = 1; id <= 6; id++) {
+        msgs.push(photoMessage(id, 5, 1000 + id * 10, 2000 + id * 10));
+      }
+      feedHistory(b, msgs);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      const initialFirst = JSON.parse(b.sent.find((j: string): boolean =>
+        (JSON.parse(j) as TdObject)['@type'] === 'downloadFile')!) as TdObject;
+      expect(initialFirst['priority']).assertEqual(THUMBNAIL_PRIORITY);
+      expect(transferCoordinator.isViewportBusy()).assertFalse();
+
+      // Now a live visible photo (id=25) arrives inside the viewport while all 6 buffer slots are busy!
+      pushNewMessage(b, photoMessage(25, 5, 1250, 2250));
+      expect(downloadCount(b, 1250)).assertEqual(1);
+      const cancels: TdObject[] = b.sent.map((j: string): TdObject => JSON.parse(j) as TdObject)
+        .filter((req: TdObject): boolean => req['@type'] === 'cancelDownloadFile');
+      expect(cancels.length >= 1).assertTrue();
+      expect(transferCoordinator.isViewportBusy()).assertTrue();
+      store.close();
+      transferCoordinator.reset();
+    });
+
+    it('缩略图支持弱网降为 3 并发且多 DC 下绕过已饱和 DC', 0, async () => {
+      transferCoordinator.reset();
+      resetFileDcHints();
+      const now: number = Date.now();
+      transferCoordinator.downloadSpeed.recordFileBytes(777, 0, now - 1000);
+      transferCoordinator.downloadSpeed.recordFileBytes(777, 100 * 1024, now);
+      const arr = setup(6, 30); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open();
+      feedChat(b, 6);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      store.setMediaWindow(1, 10, 1, 10);
+      const msgs: TdObject[] = [];
+      for (let id = 1; id <= 8; id++) {
+        setFileDcHint(1000 + id * 10, id <= 6 ? 1 : 2);
+        msgs.push(photoMessage(id, 6, 1000 + id * 10, 2000 + id * 10));
+      }
+      feedHistory(b, msgs);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      const dlsSlow = b.sent.map((j: string): TdObject => JSON.parse(j) as TdObject)
+        .filter((req: TdObject): boolean => req['@type'] === 'downloadFile')
+        .map((req: TdObject): number => req['file_id'] as number);
+      // Slow network: maxActive = 3, perDc = 2 -> first 2 from DC 1 (e.g. 1050/1060 near center) + 3rd jumps to DC 2 (1070 or 1080)
+      expect(dlsSlow.length).assertEqual(3);
+      expect(dlsSlow.some((fid: number): boolean => fid === 1070 || fid === 1080)).assertTrue();
+      store.close();
+      transferCoordinator.reset();
+      resetFileDcHints();
+    });
+
+    it('全屏预览开启时冻结气泡缩略图派发并让出非焦点在途槽位，退出后自动恢复', 0, async () => {
+      transferCoordinator.reset();
+      const arr = setup(7, 30); const b = arr[0] as FakeBridge; const store = arr[1] as MessageStore;
+      store.open();
+      try {
+        feedChat(b, 7);
+        await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+        store.setMediaWindow(1, 4, 1, 4);
+        const msgs: TdObject[] = [];
+        for (let id = 1; id <= 4; id++) {
+          msgs.push(photoMessage(id, 7, 1000 + id * 10, 2000 + id * 10));
+        }
+        feedHistory(b, msgs);
+        await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+        expect(downloadCount(b, 1010)).assertEqual(1);
+        expect(downloadCount(b, 1020)).assertEqual(1);
+
+        // Focus file 1020 -> non-focused 1010..1040 except 1020 are evicted & requeued; 1020 stays untouched.
+        transferCoordinator.beginFullscreenFocus('viewer', 1020);
+        const cancels: number[] = b.sent.map((j: string): TdObject => JSON.parse(j) as TdObject)
+          .filter((req: TdObject): boolean => req['@type'] === 'cancelDownloadFile')
+          .map((req: TdObject): number => req['file_id'] as number);
+        expect(cancels.includes(1010)).assertTrue();
+        expect(cancels.includes(1020)).assertFalse();
+
+        // New bubble photo arriving while viewer is focused must NOT trigger downloadFile yet.
+        pushNewMessage(b, photoMessage(8, 7, 1080, 2080));
+        expect(downloadCount(b, 1080)).assertEqual(0);
+
+        // Ending fullscreen focus immediately resumes both new (1080) and evicted/requeued (1010) bubble thumbs.
+        transferCoordinator.endFullscreenFocus('viewer');
+        expect(downloadCount(b, 1080)).assertEqual(1);
+        expect(downloadCount(b, 1010)).assertEqual(2);
+      } finally {
+        store.close();
+        transferCoordinator.reset();
+      }
     });
   });
 }

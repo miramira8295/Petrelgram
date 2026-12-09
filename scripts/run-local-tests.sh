@@ -94,7 +94,10 @@ set -u
 # 2026-11-26：PR55 WEB 代理密钥/路径/链接解析与远端测速目标补 9 项，实际 4300。
 # 2026-11-30：会话通知的前台抑制、缓存移除和撤回回归已纳入。
 # 2026-11-30：跨账号通知导航及资料页头像圆环回归已纳入，实际 4315 项。
-MIN_TESTS="${MIN_TESTS:-4315}"
+# 2026-12-07：PR#63 冷启动通知与双层传输加速（MP4 faststart 探测、TransferCoordinator、预上传与优先级重构）合入，实际 4396 项。
+# 2026-12-08：TargetSendFilter 优先队列与就绪判据补 2 项回归，实际 4398 项。
+# 2026-12-08：视口抢占式媒体调度（DownloadPriority/VisibleWindow/TransferCoordinator/MessageStore/VideoHeadPrefetcher/FileService）补 8 项回归，实际 4406 项。
+MIN_TESTS="${MIN_TESTS:-4430}"
 # ---------------------------------------------------------------------------
 
 # Defaults are the macOS install. On Windows (git-bash) DevEco lives elsewhere,

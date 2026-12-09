@@ -163,7 +163,7 @@ function createFixture({ beforePublish = null, interceptRequest = null } = {}) {
     Date: class extends Date { static now() { return time; } },
     setTimeout(fn, ms) { const id = ++timerId; timers.set(id, { fn, at: time + ms }); return id; }, clearTimeout: id => timers.delete(id),
     forgetCachedMedia: noop, formatPreview: () => 'Document', str: resource, $r: resource, logE: noop, logI: noop, logW: noop, showToast: noop,
-    isVideoPath: p => p.endsWith('.mp4'), publishThumbPath: noop
+    isVideoPath: p => p.endsWith('.mp4'), publishThumbPath: noop, recordFileDc: noop
   });
   vm.runInContext(program, context);
   context.manualDownloadNotifier.bind(app);
@@ -813,6 +813,7 @@ for (const withTaskId of [true, false]) {
     deferredOutgoing: [], localVideoPosters: new Map(), applyDiceLayerPath: noop,
     inlineCustomEmojiFileToId: new Map(), avatarFileToContact: new Map(),
     stickerFileToMsg: new Map(), linkFileToMsg: new Map(), fullPhotoFileToMsg: new Map(), fileToMsg: new Map(),
+    thumbInFlight: new Map(), settleThumb: noop,
     applyFile: f.context.MessageStore.prototype.applyFile,
     patchVideoEntries(id, fn) {
       for (const m of f.messages) {

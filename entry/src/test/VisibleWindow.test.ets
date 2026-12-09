@@ -72,5 +72,14 @@ export default function visibleWindowTest() {
       expect(w.fromId).assertEqual(headAt(0));
       expect(w.toId).assertEqual(lastAt(0));
     });
+
+    it('真实可见范围收紧在视口内，同时保持外扩 3 行缓冲窗口', 0, () => {
+      const w: MediaWindow = mediaWindowRange(10, 15, 40, headAt, lastAt);
+      expect(w.valid).assertTrue();
+      expect(w.visibleFromId).assertEqual(headAt(10));
+      expect(w.visibleToId).assertEqual(lastAt(15));
+      expect(w.fromId).assertEqual(headAt(10 - MEDIA_WINDOW_PAD));
+      expect(w.toId).assertEqual(lastAt(15 + MEDIA_WINDOW_PAD));
+    });
   });
 }

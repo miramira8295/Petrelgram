@@ -34,6 +34,8 @@ export interface MediaWindow {
   valid: boolean;
   fromId: number;
   toId: number;
+  visibleFromId: number;
+  visibleToId: number;
 }
 
 export function mediaWindowRange(
@@ -42,12 +44,18 @@ export function mediaWindowRange(
   lastMemberIdAt: (index: number) => number
 ): MediaWindow {
   if (rowCount <= 0) {
-    return { valid: false, fromId: 0, toId: 0 };
+    return { valid: false, fromId: 0, toId: 0, visibleFromId: 0, visibleToId: 0 };
   }
   const from: number = Math.max(0, startIdx - MEDIA_WINDOW_PAD);
   const to: number = Math.min(rowCount - 1, endIdx + MEDIA_WINDOW_PAD);
   if (from > to) {
-    return { valid: false, fromId: 0, toId: 0 };
+    return { valid: false, fromId: 0, toId: 0, visibleFromId: 0, visibleToId: 0 };
   }
-  return { valid: true, fromId: headIdAt(from), toId: lastMemberIdAt(to) };
+  const fromId: number = headIdAt(from);
+  const toId: number = lastMemberIdAt(to);
+  const visFrom: number = Math.max(0, Math.min(rowCount - 1, startIdx));
+  const visTo: number = Math.max(0, Math.min(rowCount - 1, endIdx));
+  const visibleFromId: number = visFrom <= visTo ? headIdAt(visFrom) : fromId;
+  const visibleToId: number = visFrom <= visTo ? lastMemberIdAt(visTo) : toId;
+  return { valid: true, fromId, toId, visibleFromId, visibleToId };
 }

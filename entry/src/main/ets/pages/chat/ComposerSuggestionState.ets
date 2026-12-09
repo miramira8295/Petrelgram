@@ -83,6 +83,7 @@ import {
   searchMentions, mentionOfUser, loadBotCommands, commandsFromInfo, CommandTarget, MentionItem, CommandItem
 } from '../../store/InputSuggestions';
 import { appendMention, mentionToken, mentionQueryOf } from '../../util/mentionDraft';
+import { BoundedDownloadQueue } from '../../util/boundedDownloadQueue';
 import { NameMention } from '../../util/mentionEntities';
 import { InlineQueryPage, InlineResultRow, getInlineResults } from '../../store/BotApi';
 import { getStickersForEmoji } from '../../store/StickerApi';
@@ -504,6 +505,16 @@ export class InlineQueryState {
   // 文件头「inlineSeq 是一个字段，不是两个」。
   private inlineSeq: number = 0;
   private inlineTimer: number = -1;
+  private thumbQueue: BoundedDownloadQueue = new BoundedDownloadQueue({
+    client: (): TdClient => this.host.client(),
+    maxActive: (): number => 4
+  });
+
+  private cancelInlineThumbs(seq: number): void {
+    if (this.thumbQueue.pendingCount() > 0) {
+      this.thumbQueue.cancelByTag(`inline:${seq}`, false);
+    }
+  }
 
   private host: InlineQueryHost = {
     chatId: (): number => 0,
@@ -525,11 +536,14 @@ export class InlineQueryState {
         this.inlineResults = [];
         this.inlineQueryId = '';
       }
+      this.cancelInlineThumbs(this.inlineSeq);
       return;
     }
     const username = match[1];
     const query = match[2];
+    const prevSeq: number = this.inlineSeq;
     const seq = ++this.inlineSeq;
+    this.cancelInlineThumbs(prevSeq);
     if (this.inlineTimer !== -1) { clearTimeout(this.inlineTimer); }
     this.inlineTimer = setTimeout((): void => {
       this.inlineTimer = -1;
@@ -555,23 +569,26 @@ export class InlineQueryState {
 
   downloadInlineThumb(row: InlineResultRow, seq: number): void {
     if (row.thumbFileId === 0) { return; }
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = row.thumbFileId;
-    req['priority'] = 2;
-    req['synchronous'] = true;
-    this.host.client().send(req, 15000).then((file: TdObject): void => {
-      if (seq !== this.inlineSeq) { return; }
-      const local = file['local'] as TdObject | undefined;
-      const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
-      if (path === '') { return; }
-      this.inlineResults = this.inlineResults.map(
-        (it: InlineResultRow): InlineResultRow => it.resultId === row.resultId
-          ? {
-            resultId: it.resultId, title: it.title, description: it.description,
-            thumbFileId: it.thumbFileId, thumbPath: path, kind: it.kind,
-            animationFileId: it.animationFileId
-          } : it);
-    }).catch((): void => {});
+    this.thumbQueue.enqueue({
+      fileId: row.thumbFileId,
+      priority: 2,
+      tag: `inline:${seq}`,
+      synchronous: true,
+      timeoutMs: 15000,
+      onSuccess: (file: TdObject): void => {
+        if (seq !== this.inlineSeq) { return; }
+        const local = file['local'] as TdObject | undefined;
+        const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
+        if (path === '') { return; }
+        this.inlineResults = this.inlineResults.map(
+          (it: InlineResultRow): InlineResultRow => it.resultId === row.resultId
+            ? {
+              resultId: it.resultId, title: it.title, description: it.description,
+              thumbFileId: it.thumbFileId, thumbPath: path, kind: it.kind,
+              animationFileId: it.animationFileId
+            } : it);
+      }
+    });
   }
 
   // pickInlineResult（留页面，涉及 sendInlineResult 与 composer.clearReply）
@@ -590,6 +607,7 @@ export class InlineQueryState {
   clear(): void {
     this.inlineResults = [];
     this.inlineQueryId = '';
+    this.cancelInlineThumbs(this.inlineSeq);
   }
 
   // 原 aboutToDisappear 全链路对 inlineResults/inlineQueryId/inlineSeq/
@@ -632,6 +650,16 @@ export class StickerSuggestionState {
 
   // ——— 内部机件：一律不加 @Trace ———
   private stickerSuggestSeq: number = 0;
+  private thumbQueue: BoundedDownloadQueue = new BoundedDownloadQueue({
+    client: (): TdClient => this.host.client(),
+    maxActive: (): number => 4
+  });
+
+  private cancelStickerThumbs(seq: number): void {
+    if (this.thumbQueue.pendingCount() > 0) {
+      this.thumbQueue.cancelByTag(`sticker:${seq}`, false);
+    }
+  }
 
   private host: StickerSuggestionHost = {
     // 未 bind 时的默认桩：直接回落到模块级单例，也就是搬迁前的原行为。
@@ -652,9 +680,12 @@ export class StickerSuggestionState {
       !/[A-Za-z0-9\s]/.test(text);
     if (!isEmojiOnly) {
       if (this.stickerSuggestions.length > 0) { this.stickerSuggestions = []; }
+      this.cancelStickerThumbs(this.stickerSuggestSeq);
       return;
     }
+    const prevSeq: number = this.stickerSuggestSeq;
     const seq = ++this.stickerSuggestSeq;
+    this.cancelStickerThumbs(prevSeq);
     getStickersForEmoji(text).then((raw: TdObject[]): void => {
       if (seq !== this.stickerSuggestSeq) { return; }
       const items: StickerSuggestion[] = [];
@@ -674,19 +705,22 @@ export class StickerSuggestionState {
 
   downloadSuggestionThumb(item: StickerSuggestion, seq: number): void {
     if (item.thumbId === 0) { return; }
-    const req: TdRequest = { '@type': 'downloadFile' };
-    req['file_id'] = item.thumbId;
-    req['priority'] = 2;
-    req['synchronous'] = true;
-    this.host.client().send(req, 15000).then((file: TdObject): void => {
-      if (seq !== this.stickerSuggestSeq) { return; }
-      const local = file['local'] as TdObject | undefined;
-      const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
-      if (path === '') { return; }
-      this.stickerSuggestions = this.stickerSuggestions.map(
-        (row: StickerSuggestion): StickerSuggestion => row.fileId === item.fileId
-          ? { fileId: row.fileId, thumbId: row.thumbId, thumbPath: path } : row);
-    }).catch((): void => {});
+    this.thumbQueue.enqueue({
+      fileId: item.thumbId,
+      priority: 2,
+      tag: `sticker:${seq}`,
+      synchronous: true,
+      timeoutMs: 15000,
+      onSuccess: (file: TdObject): void => {
+        if (seq !== this.stickerSuggestSeq) { return; }
+        const local = file['local'] as TdObject | undefined;
+        const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
+        if (path === '') { return; }
+        this.stickerSuggestions = this.stickerSuggestions.map(
+          (row: StickerSuggestion): StickerSuggestion => row.fileId === item.fileId
+            ? { fileId: row.fileId, thumbId: row.thumbId, thumbPath: path } : row);
+      }
+    });
   }
 
   // 现状全仓没有外部调用点会单独清 stickerSuggestions（resetComposerSession
@@ -695,6 +729,7 @@ export class StickerSuggestionState {
   // 分支的语义（该分支仍按逐字搬迁保留字面赋值，不改写成调用本方法）。
   clear(): void {
     this.stickerSuggestions = [];
+    this.cancelStickerThumbs(this.stickerSuggestSeq);
   }
 
   // sendSuggestedSticker（留页面，调用 this.store?.sendSticker(...)）发送后
@@ -704,8 +739,10 @@ export class StickerSuggestionState {
   // stickerSuggestSeq 私有，页面拿不到，因此打包成这一个方法供 sendSuggestedSticker
   // 调用。
   clearAfterSend(): void {
+    const prevSeq: number = this.stickerSuggestSeq;
     this.stickerSuggestions = [];
     this.stickerSuggestSeq++;
+    this.cancelStickerThumbs(prevSeq);
   }
 
   // 原 aboutToDisappear 全链路对 stickerSuggestions/stickerSuggestSeq 没有

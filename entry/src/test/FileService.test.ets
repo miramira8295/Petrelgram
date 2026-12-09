@@ -8,6 +8,8 @@ import { buildChatEntry } from '../main/ets/store/chatEntryFactory';
 import { FileService } from '../main/ets/services/FileService';
 import { cloneEntry } from '../main/ets/store/ChatEntry';
 import { avatarFilePathFor, resetAvatarFileChannelForTest } from '../main/ets/util/avatarFileChannel';
+import { transferCoordinator } from '../main/ets/services/TransferCoordinator';
+import { resetFileDcHints, setFileDcHint } from '../main/ets/util/fileDcHint';
 
 class FakeBridge implements TdBridge {
   onReceive: (json: string) => void = (): void => {};
@@ -354,6 +356,79 @@ export default function fileServiceTest() {
       expect(h.store.entryOf(2)!.avatarPath).assertEqual('');
       expect(avatarFilePathFor(56)).assertEqual('');
       expect(avatarFilePathFor(55)).assertEqual('');
+    });
+
+    it('启动多会话头像并发限制为 8 并在完成后补位排队的头像', 0, async () => {
+      const h = setup();
+      for (let i = 1; i <= 12; i++) {
+        seedChat(h.store, h.bridge, i, 200 + i);
+      }
+      h.timer.advance(80);
+      expect(downloads(h).length).assertEqual(8);
+      for (let i = 1; i <= 8; i++) {
+        expect(downloads(h)[i - 1]['file_id']).assertEqual(200 + i);
+      }
+      reply(h, 201, false, '/avatar_201.jpg');
+      reply(h, 202, false, '/avatar_202.jpg');
+      await microtasks();
+      expect(downloads(h).length).assertEqual(10);
+      expect(downloads(h)[8]['file_id']).assertEqual(209);
+      expect(downloads(h)[9]['file_id']).assertEqual(210);
+      expect(h.store.entryOf(1)!.avatarPath).assertEqual('/avatar_201.jpg');
+      transferCoordinator.reset();
+      resetFileDcHints();
+    });
+
+    it('弱网自动把头像并发收紧至 4，多 DC 头像跳过已饱和的 DC 优先起飞健康 DC', 0, async () => {
+      transferCoordinator.reset();
+      resetFileDcHints();
+      const now: number = Date.now();
+      transferCoordinator.downloadSpeed.recordFileBytes(99, 0, now - 1000);
+      transferCoordinator.downloadSpeed.recordFileBytes(99, 100 * 1024, now);
+      const hSlow = setup();
+      for (let i = 1; i <= 6; i++) {
+        seedChat(hSlow.store, hSlow.bridge, i, 300 + i);
+      }
+      hSlow.timer.advance(80);
+      expect(downloads(hSlow).length).assertEqual(4);
+      hSlow.files.close();
+      transferCoordinator.reset();
+      resetFileDcHints();
+
+      // Normal network + multi-DC: 4 active on DC 1 + queued DC 1 (405,406) + queued DC 2 (407) -> picks 407 ahead of 405
+      const hDc = setup();
+      for (let i = 1; i <= 6; i++) {
+        setFileDcHint(400 + i, 1);
+        seedChat(hDc.store, hDc.bridge, 20 + i, 400 + i);
+      }
+      setFileDcHint(407, 2);
+      seedChat(hDc.store, hDc.bridge, 27, 407);
+      hDc.timer.advance(80);
+      const issuedIds: number[] = downloads(hDc).map((req: TdObject): number => req['file_id'] as number);
+      expect(issuedIds.length).assertEqual(7);
+      // After DC 1 hits soft cap 4 (401..404), the 5th request picks DC 2 (407), then elastic fallback fills 405, 406.
+      expect(issuedIds[4]).assertEqual(407);
+      expect(issuedIds[5]).assertEqual(405);
+      expect(issuedIds[6]).assertEqual(406);
+      hDc.files.close();
+      transferCoordinator.reset();
+      resetFileDcHints();
+    });
+
+    it('全屏预览期间暂停头像队列派发，退出全屏后恢复下载', 0, () => {
+      transferCoordinator.reset();
+      const h = setup();
+      transferCoordinator.beginFullscreenFocus('viewer', 0);
+      seedChat(h.store, h.bridge, 1, 501);
+      seedChat(h.store, h.bridge, 2, 502);
+      h.timer.advance(80);
+      expect(downloads(h).length).assertEqual(0);
+
+      transferCoordinator.endFullscreenFocus('viewer');
+      const ids: number[] = downloads(h).map((req: TdObject): number => req['file_id'] as number);
+      expect(ids).assertDeepEquals([501, 502]);
+      h.files.close();
+      transferCoordinator.reset();
     });
   });
 

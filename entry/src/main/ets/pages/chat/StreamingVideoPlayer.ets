@@ -517,9 +517,6 @@ export struct StreamingVideoPlayer {
     this.tdSource = null;
     this.session = null;
     this.streamingFileId = 0;
-    if (streamFileId > 0) {
-      endVideoStreaming(streamFileId);
-    }
     if (player !== null) {
       this.onStatsSource(null);
     }
@@ -528,6 +525,7 @@ export struct StreamingVideoPlayer {
       if (rangeServer !== null) { closeSources.push((): void => { rangeServer.close(); }); }
       if (tdSource !== null) { closeSources.push((): void => { tdSource.close(); }); }
       if (session !== null) { closeSources.push((): void => { session.close(); }); }
+      if (streamFileId > 0) { closeSources.push((): void => { endVideoStreaming(streamFileId); }); }
       // 2026-11-09：改用**同步** release（插件 releaseAsync 的线程池回调会在实例
       // 销毁之后才执行，IjkMediaPlayer_release() 里对 id_ 的 std::string 拷贝读到
       // 已释放内存 —— 真机栈：memcpy ← IjkMediaPlayer_release+148 ← AsyncWorkCallback）。
@@ -536,6 +534,8 @@ export struct StreamingVideoPlayer {
         .catch((error: Error): void => {
           logE(`StreamingVideoPlayer.release failed: ${error}`);
         });
+    } else if (streamFileId > 0) {
+      endVideoStreaming(streamFileId);
     }
     this.isPlaying = false;
   }
@@ -873,8 +873,8 @@ export struct StreamingVideoPlayer {
     }
     const metered: boolean = networkIsMetered(AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? '');
     const bytes: number = streamReadAheadBytes(this.fileSize, player.getDuration(), metered);
-    this.session.setReadAheadBytes(bytes);
-    logW(`[VideoStart] read-ahead=${Math.round(bytes / 1024 / 1024)}MB metered=${metered}`);
+    const effective: number = this.session.setReadAheadBytes(bytes);
+    logW(`[VideoStart] read-ahead=${Math.round(effective / 1024 / 1024)}MB req=${Math.round(bytes / 1024 / 1024)}MB metered=${metered}`);
   }
 
   // 起播耗时（缓冲参数调优的基线，2026-10-10）：从 setDataSource 到 prepared / 首帧。

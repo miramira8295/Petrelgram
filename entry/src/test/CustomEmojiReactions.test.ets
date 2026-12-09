@@ -1,4 +1,5 @@
-import { describe, it, expect } from '@ohos/hypium';
+import { afterEach, describe, it, expect } from '@ohos/hypium';
+import { transferCoordinator } from '../main/ets/services/TransferCoordinator';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge } from '../main/ets/tdkit/TdTypes';
 import { UserStore } from '../main/ets/store/UserStore';
@@ -17,11 +18,13 @@ class FakeBridge implements TdBridge {
   send(json: string): void { this.sent.push(json); }
 }
 
+const openedStores: MessageStore[] = [];
 function setup(chatId: number): Array<Object> {
   const b = new FakeBridge();
   const c = new TdClient(b);
   const u = new UserStore(c);
   const store = new MessageStore(c, u, chatId, 0, 30);
+  openedStores.push(store);
   c.start();
   return [b, store];
 }
@@ -211,6 +214,12 @@ function replyCustomEmojiSticker(
 
 export default function customEmojiReactionsTest() {
   describe('CustomEmojiReactions', () => {
+    afterEach(() => {
+      while (openedStores.length > 0) {
+        openedStores.pop()!.close();
+      }
+      transferCoordinator.reset();
+    });
     it('reaction_key_round_trips_for_both_reaction_types', 0, () => {
       const customKey: string = customEmojiReactionKey('5789098845777254222');
       expect(customKey).assertEqual('ce:5789098845777254222');

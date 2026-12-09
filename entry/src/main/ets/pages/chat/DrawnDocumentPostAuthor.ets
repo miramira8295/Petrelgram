@@ -6,7 +6,7 @@ import { textMeasureEnvironment } from '../../util/textMeasureCache';
 import { documentFileId } from '../../util/drawnDocumentMedia';
 import { DrawnDocumentWidget } from '../../util/drawnDocumentWidget';
 import { documentFileState, watchDocumentFile, requestDocumentFile, DocumentFileState } from '../../util/documentFileChannel';
-import { THUMBNAIL_PRIORITY } from '../../util/downloadPriority';
+import { CHAT_AVATAR_PRIORITY } from '../../util/downloadPriority';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { fullDate } from '../../util/intlFormat';
 import { chatEnv } from '../../util/chatEnvMirror';
@@ -56,7 +56,7 @@ export struct DrawnDocumentPostAuthor {
     this.off = watchDocumentFile(file, (state: DocumentFileState): void => {
       if (owner === this.generation && this.path !== state.path) { this.path = state.path; }
     });
-    requestDocumentFile(file, THUMBNAIL_PRIORITY);
+    requestDocumentFile(file, CHAT_AVATAR_PRIORITY);
   }
   @Monitor('widget') onSourceChanged(): void { this.bind(); }
   aboutToAppear(): void { this.bind(); }

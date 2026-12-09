@@ -7,7 +7,7 @@ import { CachedImageSession } from '../../util/CachedImageSession';
 import { CachedImageSpec } from '../../util/cachedImageSpec';
 import { documentFilePath, documentFileId } from '../../util/drawnDocumentMedia';
 import { documentFileState, watchDocumentFile, requestDocumentFile, DocumentFileState } from '../../util/documentFileChannel';
-import { THUMBNAIL_PRIORITY } from '../../util/downloadPriority';
+import { CHAT_AVATAR_PRIORITY } from '../../util/downloadPriority';
 import { DrawnTextLine, DrawnTextLineCache } from './DrawnTextLine';
 import { TdObject } from '../../tdkit/TdTypes';
 
@@ -109,7 +109,7 @@ export class ReactionImage {
       if (this.active && token === this.generation && state.path !== '') { this.updatePath(state.path); }
     });
     this.updatePath(documentFilePath(file) || documentFileState(file).path || this.fallbackPath);
-    this.session.activate(this.spec()); requestDocumentFile(file, THUMBNAIL_PRIORITY, documentFileState(file).failed);
+    this.session.activate(this.spec()); requestDocumentFile(file, CHAT_AVATAR_PRIORITY, documentFileState(file).failed);
   }
   play(callback: (source: ReactionAnimationSource) => void): void {
     this.cancelAnimation();
@@ -133,7 +133,7 @@ export class ReactionImage {
     const path = documentFilePath(file) || documentFileState(file).path;
     if (path !== '') { deliver(path); return; }
     this.offAnimation = watchDocumentFile(file, (state: DocumentFileState): void => deliver(state.path));
-    requestDocumentFile(file, THUMBNAIL_PRIORITY, documentFileState(file).failed);
+    requestDocumentFile(file, CHAT_AVATAR_PRIORITY, documentFileState(file).failed);
   }
   cancelAnimation(): void {
     this.animationGeneration++; this.pendingAnimation = null; this.animationUntil = 0;
