@@ -89,6 +89,7 @@ export struct ChatTopicBar {
   // 允许用户自己建/删话题（目前只有 Bot 私聊的话题模式，issue #206）：末尾给一个「+」，
   // 长按胶囊才往上报。不允许时长按什么也不做。
   @Param canCreate: boolean = false;
+  @Param chromeGlassReady: boolean = true;
   @Event onCreate: () => void = (): void => {};
   @Event onLongPressTopic: (threadId: number) => void = (_id: number): void => {};
 
@@ -136,7 +137,7 @@ export struct ChatTopicBar {
     // 外层 Stack 只负责定位：自定义组件带尾随闭包时不能再链 .margin()。
     Stack() {
       // 系统沉浸材质玻璃外壳：材质层要绝对尺寸，卡片自己只负责排版。
-      SystemGlassSurface({ effectsEnabled: systemMaterialState.chatEnabled, surface: 'control', radius: 14, fixedHeight: CARD_HEIGHT }) {
+      SystemGlassSurface({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled, surface: 'control', radius: 14, fixedHeight: CARD_HEIGHT }) {
         List({ space: 6, scroller: this.scroller }) {
       LazyForEach(this.source, (row: ForumTopicRow) => {
         ListItem() {

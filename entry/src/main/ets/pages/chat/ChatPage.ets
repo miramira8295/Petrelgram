@@ -971,6 +971,82 @@ export struct ChatPage {
   // 本页是否真的在屏上（NavDestination.onShown/onHidden）。给 ChatBackdrop 决定
   // 整屏光栅的 pin 生命周期：隐藏即还引用（2 秒宽限期），显示即重新 retain。
   @Local private surfaceActive: boolean = true;
+  @Local private chromeGlassReady: boolean = false;
+  private chromeGlassFallbackTimer: number = -1;
+  private chromeGlassSeq: number = 0;
+
+  private isSplitChatLayout(): boolean {
+    return isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
+  }
+
+  private clearChromeGlassFallback(): void {
+    if (this.chromeGlassFallbackTimer !== -1) {
+      clearTimeout(this.chromeGlassFallbackTimer);
+      this.chromeGlassFallbackTimer = -1;
+    }
+  }
+
+  private armChromeGlassFallback(): void {
+    if (this.isSplitChatLayout()) {
+      this.chromeGlassReady = true;
+      return;
+    }
+    if (this.chromeGlassReady || this.chromeGlassFallbackTimer !== -1) {
+      return;
+    }
+    this.chromeGlassFallbackTimer = setTimeout((): void => {
+      this.chromeGlassFallbackTimer = -1;
+      if (!this.pageDisposed) {
+        this.chromeGlassReady = true;
+      }
+    }, 850);
+  }
+
+  private scheduleChromeGlassEnable(): void {
+    this.clearChromeGlassFallback();
+    if (this.chromeGlassReady) {
+      return;
+    }
+    if (this.isSplitChatLayout()) {
+      this.chromeGlassReady = true;
+      return;
+    }
+    const seq: number = ++this.chromeGlassSeq;
+    // HdsNavDestination.onShown fires at the start of the ~580ms push spring;
+    // wait 600ms so SystemGlassSurface/NativeGlassHost stay off while sliding.
+    this.chromeGlassFallbackTimer = setTimeout((): void => {
+      this.chromeGlassFallbackTimer = -1;
+      if (this.pageDisposed || seq !== this.chromeGlassSeq) {
+        return;
+      }
+      this.chromeGlassReady = true;
+    }, 600);
+  }
+
+  private prepareChromeGlassForRoute(): void {
+    if (this.isSplitChatLayout()) {
+      this.chromeGlassReady = true;
+    } else if (!this.chromeGlassReady) {
+      this.armChromeGlassFallback();
+    }
+  }
+
+  private suspendChromeGlassOnWillHide(): void {
+    if (!this.isSplitChatLayout()) {
+      this.chromeGlassSeq++;
+      this.clearChromeGlassFallback();
+      this.chromeGlassReady = false;
+    }
+  }
+
+  @Monitor('widthBp', 'heightBp', 'forceSingleColumn', 'windowPortrait')
+  private onSplitLayoutChanged(): void {
+    if (this.isSplitChatLayout() && !this.chromeGlassReady) {
+      this.chromeGlassSeq++;
+      this.clearChromeGlassFallback();
+      this.chromeGlassReady = true;
+    }
+  }
   private rowClock: MessageRowClock = new MessageRowClock();
   private get nowSec(): number { return this.rowClock.nowSec; }
   private set nowSec(value: number) {
@@ -3992,6 +4068,7 @@ export struct ChatPage {
     this.scrollResumeCapturedOnHide = false;
     markChatDestShown(this.chatDestToken);
     this.surfaceActive = true;
+    this.scheduleChromeGlassEnable();
     // 只有真正显示出来、且 chatId 已经由 applyRouteParams 赋好值时才登记；
     // 通知层会再叠加「屏幕亮」才抑制，见 NotificationService.shouldSuppress。
     if (this.chatId !== 0) {
@@ -4066,6 +4143,8 @@ export struct ChatPage {
 
   aboutToDisappear(): void {
     this.pageDisposed = true;
+    this.chromeGlassSeq++;
+    this.clearChromeGlassFallback();
     if (this.offChatShortcuts !== null) {
       this.offChatShortcuts();
       this.offChatShortcuts = null;
@@ -5992,7 +6071,7 @@ export struct ChatPage {
       isChannel: this.isChannel,
       liveLocationActive: this.liveLocationActive,
       translationActive: this.translation.active(this.translateChatsEnabled),
-      pinnedHidden: this.topCard.pinnedVisibility.hidden,
+      pinnedHidden: this.topCard.isPinnedHidden(),
       onTogglePinned: (): void => { this.togglePinnedBar(); },
       canClearHistory: this.clearHistoryChoice() !== undefined,
       canLeaveChat: this.isGroup && this.membershipState === 'writable' && this.membership.canLeaveChat(),
@@ -7733,6 +7812,7 @@ export struct ChatPage {
       emojiDrawer: this.emojiDrawer,
       sendAccess: this.sendAccess,
       appDark: this.appDark,
+      chromeGlassReady: this.chromeGlassReady,
       attachPanelOpen: this.attachPanelOpen,
       pendingMedia: this.pendingMedia,
       showEmojiPanel: this.showEmojiPanel && !this.emojiPanelClosing,
@@ -8052,6 +8132,12 @@ export struct ChatPage {
     });
   }
 
+  private togglePinnedSessionBar(): void {
+    this.animatePinnedTransition((): void => {
+      this.topCard.togglePinnedSessionVisibility();
+    });
+  }
+
   @Builder
   chatTitleBar() {
     Column() {
@@ -8076,6 +8162,7 @@ export struct ChatPage {
           onLightBg: this.chromeOnLightBg(),
           onDarkBg: this.chromeOnDarkBg(),
           appDark: this.appDark,
+          chromeGlassReady: this.chromeGlassReady,
           // B8：上面那 12 个标量 @Param 换成一个控制器引用——ChatHeader 直接
           // 持有 header、在自己的 build()/@Builder 里读 @Trace，本页不再算
           // titleText/subtitleText 等经 @Param 转手。
@@ -8094,7 +8181,7 @@ export struct ChatPage {
           pinnedBarShown: this.topCard.pinnedVisible(),
           pinnedHasUnread: this.topCard.pinnedHasUnread,
           titleButtonAvoidRightVp: this.titleButtonAvoidRightVp,
-          onTogglePinned: (): void => { this.togglePinnedBar(); }
+          onTogglePinned: (): void => { this.togglePinnedSessionBar(); }
         });
       }
     }
@@ -8116,6 +8203,7 @@ export struct ChatPage {
           rowCount: this.topicBarCount,
           scroller: this.topicBarScroller,
           canCreate: this.topicCreateAllowed,
+          chromeGlassReady: this.chromeGlassReady,
           onSelect: (threadId: number): void => { this.onTopicBarSelect(threadId); },
           onCreate: (): void => { this.onTopicCreate(); },
           onLongPressTopic: (threadId: number): void => { this.onTopicLongPress(threadId); }
@@ -8124,6 +8212,7 @@ export struct ChatPage {
       TopBanners({
       appDark: this.appDark,
       materialEpoch: this.materialEpoch,
+      chromeGlassReady: this.chromeGlassReady,
       topCard: this.topCard,
       onPinnedTap: (): void => { this.topCard.onPinnedTap(); },
       onOpenPinnedList: (): void => { this.overlayState.setSheet('pinnedList', true); },
@@ -8206,6 +8295,7 @@ export struct ChatPage {
       screenW: this.screenW,
       langEpoch: this.langEpoch,
       materialEpoch: this.materialEpoch,
+      chromeGlassReady: this.chromeGlassReady,
       timelineTopMargin: this.headerChromeHeight() + 8,
       filterFillCapped: this.filterFillCapped,
       onEmptyRetry: (): void => { this.store?.retryInitialHistory(); },
@@ -8338,6 +8428,7 @@ export struct ChatPage {
         screenW: this.screenW,
         screenH: this.screenH,
         surfaceActive: this.surfaceActive,
+        chromeGlassReady: this.chromeGlassReady,
         chatBgPattern: this.chatBgPattern,
         chatBgDim: this.chatBgDim,
         timelineContent: (): void => { this.surfaceTimeline(); },
@@ -8481,16 +8572,21 @@ export struct ChatPage {
     .onReady((ctx: NavDestinationContext): void => {
       this.navigationCoordinator.setStack(ctx.pathStack);
       this.navParams = ctx.pathInfo.param as Record<string, Object> | undefined;
+      this.prepareChromeGlassForRoute();
       // 必须在这里调而不是等 aboutToAppear：实测 onReady 晚于 aboutToAppear。
       this.applyRouteParams();
     })
 
     .onWillShow((): void => {
+      this.prepareChromeGlassForRoute();
       cancelClearChatDetailHiding(false);
       markChatDestShown(this.chatDestToken);
     })
     .onShown((): void => { this.handleShown(); })
-    .onWillHide((): void => { this.handleWillHide(); })
+    .onWillHide((): void => {
+      this.suspendChromeGlassOnWillHide();
+      this.handleWillHide();
+    })
     .onHidden((): void => { this.handleHidden(); })
     .onBackPressed((): boolean => { return collapseFloatingVideo() || this.handleBackPressed(); })
     .width('100%').height('100%');

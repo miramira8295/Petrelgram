@@ -57,6 +57,7 @@ export struct TopBanners {
   // → 宿主」，多两次 === 比较，无行为差。
   @Param materialEpoch: number = 0;
   @Param appDark: boolean = false;
+  @Param chromeGlassReady: boolean = true;
   // 这张卡的全部显示态，一个 @ObservedV2 控制器（B5 批）。置顶条读它的 pinned*
   // 五个 @Trace、直播条读 live* 七个——字段名与取值和搬之前的标量 @Param 一一对应，
   // 只是住的地方从 ChatPage 的 @Local 换成了控制器上的 @Trace。pinnedLoadState 的取值
@@ -420,7 +421,7 @@ export struct TopBanners {
     if (this.hasContent()) {
     Stack() {
     SystemGlassSurface({
-      effectsEnabled: systemMaterialState.chatEnabled,
+      effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled,
       surface: 'control',
       radius: 14,
       fill: true,

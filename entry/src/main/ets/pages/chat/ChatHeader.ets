@@ -88,6 +88,7 @@ export struct ChatHeader {
   @Param pinnedBarShown: boolean = false;
   @Param pinnedHasUnread: boolean = false;
   @Param titleButtonAvoidRightVp: number = 0;
+  @Param chromeGlassReady: boolean = true;
   // 五个回调一律 @Event：调用点传的是内联箭头函数，页面每重建一次都是新闭包，
   // 若用 @Param，那个 `!==` 恒不相等会让本层跟着页面的每一次重建白刷一遍；
   // @Event 不具备观测能力，正好复现迁移前「普通字段只在构造时赋值一次」的行为。
@@ -332,7 +333,7 @@ export struct ChatHeader {
     // backdropBlur + materialModifier + visualEffect + chromeOutline 描边——在
     // 内容区一件都画不出来，只剩一圈白描边，正是用户说的"白色轮廓线很怪"。
     Stack() {
-      NativeGlassHost({ effectsEnabled: systemMaterialState.chatEnabled,
+      NativeGlassHost({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled,
         hostWidth: CHAT_HEADER_ACTION_SIZE,
         hostHeight: CHAT_HEADER_ACTION_SIZE,
         hostRadius: CHAT_HEADER_RADIUS,
@@ -385,7 +386,7 @@ export struct ChatHeader {
   menuButton() {
     // 与返回键同一副：材质垫底，图标行只管点击与按压反馈。
     Stack() {
-      NativeGlassHost({ effectsEnabled: systemMaterialState.chatEnabled,
+      NativeGlassHost({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled,
         hostWidth: CHAT_HEADER_ACTION_SIZE,
         hostHeight: CHAT_HEADER_ACTION_SIZE,
         hostRadius: CHAT_HEADER_RADIUS,
@@ -453,7 +454,7 @@ export struct ChatHeader {
       // 材质层再由外壳自己量到的像素铺。
       Stack() {
         // 三颗胶囊共用 control 基准：厚度随设置变化，材质外投阴影统一关闭。
-        SystemGlassSurface({ effectsEnabled: systemMaterialState.chatEnabled, radius: CHAT_HEADER_RADIUS, fill: true, dark: this.appDark, surface: 'control' }) {
+        SystemGlassSurface({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled, radius: CHAT_HEADER_RADIUS, fill: true, dark: this.appDark, surface: 'control' }) {
           Row({ space: 10 }) {
       AvatarView({
         avatarPath: this.header.avatarPath,

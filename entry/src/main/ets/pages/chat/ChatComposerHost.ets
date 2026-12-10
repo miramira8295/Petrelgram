@@ -29,6 +29,7 @@ export struct ChatComposerHost {
   @Require @Param sendAccess: ChatSendAccess;
 
   @Param appDark: boolean = false;
+  @Param chromeGlassReady: boolean = true;
   @Param attachPanelOpen: boolean = false;
   @Param pendingMedia: PendingMediaItem[] = [];
   @Param showEmojiPanel: boolean = false;
@@ -86,6 +87,7 @@ export struct ChatComposerHost {
     Column() {
       ChatComposerInput({
         appDark: this.appDark,
+        chromeGlassReady: this.chromeGlassReady,
         attachPanelOpen: this.attachPanelOpen,
         pendingMedia: this.pendingMedia,
         composer: this.composer,

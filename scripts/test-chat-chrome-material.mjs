@@ -74,6 +74,9 @@ for(const level of [-4,-3,-2,-1,0,1,2,-4,0]) {
     assert.equal(ctx.timeline.edgeBlurBottomEnabled(), false);
   }
   assert.equal(ctx.composer.glassHostOn(),enabled);
+  ctx.composer.chromeGlassReady=false;assert.equal(ctx.composer.glassHostOn(),false,'slide transition gate suspends composer glass');
+  ctx.composer.chromeGlassReady=true;assert.equal(ctx.composer.glassHostOn(),enabled,'composer glass restores after landing');
+  delete ctx.composer.chromeGlassReady;
   calls.length=0;ctx.dateOverlay.initialRender();assert.equal(calls.find(c=>c[0]==='surface')[1].effectsEnabled,enabled);
   ctx.state.level=-3;ctx.applySystemMaterial(disk.get(ctx.key));assert.equal(ctx.state.level,level);
 }

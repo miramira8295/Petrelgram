@@ -34,6 +34,7 @@ export struct ScrollFab {
   @Prop busy: boolean;
   @Prop mention: boolean = false;
   @Prop active: boolean = true;
+  @Prop chromeGlassReady: boolean = true;
   // 箭头的颜色由页面按**壁纸**算好传进来（chatChrome）：这颗浮在壁纸上，
   // 跟深浅色模式取色会在"浅色模式 + 黑壁纸"下变成黑箭头压黑底。
   @Prop iconColor: ResourceColor;
@@ -69,7 +70,7 @@ export struct ScrollFab {
       // 提交版（PR #21 前）玻璃就画在按钮自身，这两者天然同层；拆成 NativeGlassHost
       // 之后玻璃变成了兄弟节点，所以要把变换上提到这层包壳。
       Stack() {
-      NativeGlassHost({ effectsEnabled: chatMaterialEnabled(this.systemMaterialLevel), surface: 'control', hostWidth: 46, hostHeight: 46, hostRadius: 23 });
+      NativeGlassHost({ effectsEnabled: this.chromeGlassReady !== false && chatMaterialEnabled(this.systemMaterialLevel), surface: 'control', hostWidth: 46, hostHeight: 46, hostRadius: 23 });
       Button({ type: ButtonType.Circle }) {
         if (this.busy) {
           LoadingProgress().width(20).height(20).color(COLOR_PRIMARY);

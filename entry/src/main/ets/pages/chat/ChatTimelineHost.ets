@@ -67,6 +67,7 @@ export struct ChatTimelineHost {
   @Param screenW: number = 360;
   @Param langEpoch: number = 0;
   @Param materialEpoch: number = 0;
+  @Param chromeGlassReady: boolean = true;
   @Param timelineTopMargin: number = 0;
   @Param filterFillCapped: boolean = false;
 
@@ -462,7 +463,7 @@ export struct ChatTimelineHost {
       )) {
         InitialLoadingHint({
           splitLayout: this.rowPageInputs.splitLayout === true,
-          immediate: this.session.timelineSnapshot.messageLoadState === 'loading',
+          immediate: false,
           isGroup: this.session.timelineSnapshot.isGroup,
           isChannel: this.session.timelineSnapshot.isChannel,
           screenW: this.screenW,
@@ -475,6 +476,7 @@ export struct ChatTimelineHost {
       FloatingDateOverlay({
         state: this.session.floatDateState,
         materialEpoch: this.materialEpoch,
+        chromeGlassReady: this.chromeGlassReady,
         topMargin: this.timelineTopMargin
       });
 

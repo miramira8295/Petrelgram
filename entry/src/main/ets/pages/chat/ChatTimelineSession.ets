@@ -2378,17 +2378,34 @@ export class ChatTimelineSession {
           return;
         }
         this.settleInitialTimelineAnchor();
-        // Reveal the complete chat surface as one visual event. Header and
-        // composer start their fade in the same frame as the first real bubble;
-        // the remaining bubbles keep their per-row stagger below.
+        // Reveal the timeline rows first, then mount optional banners/panels one
+        // VSync later so ChatTimelineHost's final rerender and TopBanners mount
+        // do not land in the same frame.
         this.cancelInitialMessageTransitionSettle();
-        this.initialMessageTransitionSettled = true;
         this.revealInitialTimeline();
         if (this.initialTimelinePresentationScheduledSeq === seq) {
           this.initialTimelinePresentationScheduledSeq = 0;
         }
+        this.scheduleInitialMessageTransitionSettleAfterReveal(seq);
       }), INITIAL_MESSAGE_RELEASE_DELAY_MS);
     }), delayMs);
+  }
+
+  private scheduleInitialMessageTransitionSettleAfterReveal(seq: number): void {
+    if (this.bindings === null || this.initialMessageTransitionSettled) {
+      return;
+    }
+    try {
+      this.bindings.getUIContext().postDelayedFrameCallback(new ChatPageFrameCallback((): void => {
+        if (this.bindings === null || seq !== this.initialTimelinePresentationSeq || !this.pageVisible ||
+          this.initialMessageTransitionSettled) {
+          return;
+        }
+        this.initialMessageTransitionSettled = true;
+      }), INITIAL_MESSAGE_RELEASE_DELAY_MS);
+    } catch (_e) {
+      this.initialMessageTransitionSettled = true;
+    }
   }
 
   releaseNextInitialMessageBatch(stageSeq: number): InitialMessageReleaseResult {

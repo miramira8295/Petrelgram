@@ -98,7 +98,8 @@ set -u
 # 2026-12-08：TargetSendFilter 优先队列与就绪判据补 2 项回归，实际 4398 项。
 # 2026-12-08：视口抢占式媒体调度（DownloadPriority/VisibleWindow/TransferCoordinator/MessageStore/VideoHeadPrefetcher/FileService）补 8 项回归，实际 4406 项。
 # 2026-12-09：PC/2in1 适配（WindowDecorPolicy 5 项、MouseInteraction 3 项、DesktopShortcuts 4 项），实际 4442 项。
-MIN_TESTS="${MIN_TESTS:-4442}"
+# 2026-12-10：顶栏置顶箭头仅本次会话临时展开不写全局开关（LiveTopCardController 4 项），实际 4446 项。
+MIN_TESTS="${MIN_TESTS:-4446}"
 # ---------------------------------------------------------------------------
 
 # Defaults are the macOS install. On Windows (git-bash) DevEco lives elsewhere,

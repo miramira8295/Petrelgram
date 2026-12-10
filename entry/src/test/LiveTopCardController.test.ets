@@ -746,5 +746,87 @@ export default function liveTopCardControllerTest() {
       controller.resetTopCardState();
       expect(controller.pinnedHasUnread).assertFalse();
     });
+
+    it('顶栏箭头临时切换置顶显隐时不改写全局默认键', 0, (): void => {
+      const saved: boolean = pinnedVisibilityDefaults.hidden;
+      try {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, true);
+        const controller: LiveTopCardController = controllerOn(new FakeHost());
+        controller.pinnedVisibility = new PinnedVisibility();
+        controller.applyPinned([pin(31, '临时置顶')], 'ready');
+        expect(controller.isPinnedHidden()).assertTrue();
+        expect(controller.pinnedVisible()).assertFalse();
+
+        controller.togglePinnedSessionVisibility();
+        expect(controller.isPinnedHidden()).assertFalse();
+        expect(controller.pinnedVisible()).assertTrue();
+        expect(pinnedVisibilityDefaults.hidden).assertTrue();
+        expect(AppStorage.get<boolean>(KEY_HIDE_PINNED_DEFAULT)).assertTrue();
+
+        controller.togglePinnedSessionVisibility();
+        expect(controller.isPinnedHidden()).assertTrue();
+        expect(controller.pinnedVisible()).assertFalse();
+        expect(pinnedVisibilityDefaults.hidden).assertTrue();
+      } finally {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, saved);
+      }
+    });
+
+    it('resetTopCardState 清空会话内临时置顶覆写并回到全局默认', 0, (): void => {
+      const saved: boolean = pinnedVisibilityDefaults.hidden;
+      try {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, true);
+        const controller: LiveTopCardController = controllerOn(new FakeHost());
+        controller.pinnedVisibility = new PinnedVisibility();
+        controller.applyPinned([pin(32, '置顶内容')], 'ready');
+        controller.togglePinnedSessionVisibility();
+        expect(controller.pinnedVisible()).assertTrue();
+
+        controller.resetTopCardState();
+        controller.applyPinned([pin(33, '再次进入')], 'ready');
+        expect(controller.isPinnedHidden()).assertTrue();
+        expect(controller.pinnedVisible()).assertFalse();
+      } finally {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, saved);
+      }
+    });
+
+    it('全局置顶默认切换后立即取代此前的会话临时覆写', 0, (): void => {
+      const saved: boolean = pinnedVisibilityDefaults.hidden;
+      try {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, true);
+        const controller: LiveTopCardController = controllerOn(new FakeHost());
+        controller.pinnedVisibility = new PinnedVisibility();
+        controller.applyPinned([pin(34, '置顶内容')], 'ready');
+        controller.togglePinnedSessionVisibility();
+        expect(controller.isPinnedHidden()).assertFalse();
+
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, false);
+        expect(controller.isPinnedHidden()).assertFalse();
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, true);
+        expect(controller.isPinnedHidden()).assertTrue();
+      } finally {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, saved);
+      }
+    });
+
+    it('菜单全局切换按当前可见态取反写入并清除会话覆写', 0, (): void => {
+      const saved: boolean = pinnedVisibilityDefaults.hidden;
+      try {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, true);
+        const controller: LiveTopCardController = controllerOn(new FakeHost());
+        controller.pinnedVisibility = new PinnedVisibility();
+        controller.applyPinned([pin(35, '置顶内容')], 'ready');
+
+        controller.togglePinnedSessionVisibility();
+        expect(controller.isPinnedHidden()).assertFalse();
+        controller.togglePinnedVisibility();
+        expect(pinnedVisibilityDefaults.hidden).assertTrue();
+        expect(controller.isPinnedHidden()).assertTrue();
+        expect(controller.pinnedVisible()).assertFalse();
+      } finally {
+        setBoolean(KEY_HIDE_PINNED_DEFAULT, saved);
+      }
+    });
   });
 }

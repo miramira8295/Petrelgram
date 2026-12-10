@@ -106,6 +106,9 @@ export class LiveTopCardController {
   // ——— 显示态：TopBanners 直接读这些 @Trace ———
 
   @Trace pinnedVisibility: PinnedVisibility = new PinnedVisibility();
+  // 顶栏箭头的当前会话临时覆写（仅内存、不写盘；重进会话或全局设置变更时让位给全局开关）。
+  @Trace private pinnedSessionOverride: boolean | null = null;
+  @Trace private pinnedOverrideRevision: number = 0;
   // pinnedPreview 字符串本身在滚动经过多条置顶消息时高频切换（1/13 → 2/13）；
   // 拆出布尔 @Trace hasPinnedPreview 专供 pinnedVisible() 订阅，避免 ChatPage.build()
   // 因置顶文案变化而整页重跑。
@@ -309,6 +312,7 @@ export class LiveTopCardController {
     this.liveGroupRequestId = 0;
     this.liveDialogOpening = false;
     this.liveNavigationBusy = false;
+    this.pinnedSessionOverride = null;
     this.clearPinnedCycle();
     if (this.livePulseTimer !== -1) { clearInterval(this.livePulseTimer); this.livePulseTimer = -1; }
     if (this.liveStateRefreshTimer !== -1) {
@@ -325,6 +329,7 @@ export class LiveTopCardController {
 
   resetTopCardState(): void {
     this.pinnedVisibility = pinnedVisibilityFor(this.host.chatId());
+    this.pinnedSessionOverride = null;
     this.liveChatResolveSeq++;
     this.liveGroupResolveSeq++;
     this.clearPinnedCycle();
@@ -346,22 +351,39 @@ export class LiveTopCardController {
     // 顶部还白白跳两下。置顶/直播是可选内容，到了再由各自的条淡入。
   }
 
-  // 搬之前叫 topCardShouldShow()。名字里的 topCard 前缀在控制器上是重复的，
-  // 按 B5 约定改叫 shouldShow()；判据一字未动。
-  // 三个入口（设置页开关 / 菜单项 / 顶栏箭头）共用这一个写点：写的是**全局**
-  // 开关——setBoolean 里一次做完 AppStorage、@Trace 镜像与磁盘持久化，所以点完
-  // 箭头，设置页那一行、每个会话的置顶条都在同一帧翻面。
-  // 不再有按会话覆写，理由见 util/pinnedVisibilityState 的注释。
+  // 设置页开关与聊天菜单「显示/隐藏置顶」写的是全局持久化键 KEY_HIDE_PINNED_DEFAULT；
+  // 顶栏箭头走 togglePinnedSessionVisibility()，仅作用于当前会话、不改写全局默认隐藏。
+  isPinnedHidden(): boolean {
+    const globalHidden: boolean = this.pinnedVisibility.hidden;
+    if (this.pinnedSessionOverride !== null && this.pinnedOverrideRevision === this.pinnedVisibility.revision) {
+      return this.pinnedSessionOverride;
+    }
+    return globalHidden;
+  }
+
+  togglePinnedSessionVisibility(): void {
+    const globalHidden: boolean = this.pinnedVisibility.hidden;
+    const nextHidden: boolean = !this.isPinnedHidden();
+    if (nextHidden === globalHidden) {
+      this.pinnedSessionOverride = null;
+    } else {
+      this.pinnedSessionOverride = nextHidden;
+      this.pinnedOverrideRevision = this.pinnedVisibility.revision;
+    }
+  }
+
   togglePinnedVisibility(): void {
+    const nextHidden: boolean = !this.isPinnedHidden();
+    this.pinnedSessionOverride = null;
     try {
-      setBoolean(KEY_HIDE_PINNED_DEFAULT, !this.pinnedVisibility.hidden);
+      setBoolean(KEY_HIDE_PINNED_DEFAULT, nextHidden);
     } catch (_) {
       logE('PinnedVisibility write failed');
     }
   }
 
   pinnedVisible(): boolean {
-    return !this.pinnedVisibility.hidden && this.hasPinnedPreview;
+    return !this.isPinnedHidden() && this.hasPinnedPreview;
   }
 
   shouldShow(): boolean {

@@ -45,17 +45,23 @@ const noop = () => {};
 function fixture() {
   const timers = new Map();
   let timerId = 0, pins = [], hasUnread = false, listener;
-  const globalPin = { hidden: false };
+  const globalPin = { hidden: false, revision: 0 };
   const state = { top: 249, groups: Array.from({ length: 401 }, (_, index) => ({
     head: { id: index + 1 }, memberIds: [index + 1]
   })) };
   class MockPinnedVisibility {
     get hidden() { return globalPin.hidden; }
+    get revision() { return globalPin.revision; }
   }
   const ctx = vm.createContext({
     ObservedV2: ctor => ctor, Trace: noop, PinnedVisibility: MockPinnedVisibility,
     pinnedVisibilityFor: () => new MockPinnedVisibility(), KEY_HIDE_PINNED_DEFAULT: 'hidePinnedByDefault',
-    setBoolean: (_key, value) => { globalPin.hidden = value; }, logE: noop,
+    setBoolean: (_key, value) => {
+      if (globalPin.hidden !== value) {
+        globalPin.hidden = value;
+        globalPin.revision++;
+      }
+    }, logE: noop,
     str: (key, arg) => arg === undefined ? key : key + ': ' + arg,
     setTimeout(fn) { timers.set(++timerId, fn); return timerId; }, clearTimeout(id) { timers.delete(id); }
   });
@@ -189,5 +195,24 @@ for (const pinsFirst of [true, false]) {
   const headerSource = source('pages/chat/ChatHeader');
   assert.ok(headerSource.includes('this.pinnedHasUnread'), 'ChatHeader must observe pinnedHasUnread');
   assert.ok(headerSource.includes('this.accent()'), 'ChatHeader must render unread dot with accent color');
+  const pageSource = source('pages/chat/ChatPage');
+  assert.ok(pageSource.includes('togglePinnedSessionBar'), 'ChatPage must wire header chevron to togglePinnedSessionBar');
 }
-console.log('Pinned banner selection passed (arrival order, refresh, traversal, manual scroll, load ownership, unread dot and album IDs).');
+{
+  const f = fixture();
+  f.viewport(400);
+  f.controller.togglePinnedVisibility(); // global hidden = true
+  f.refresh([300, 200], '', false);
+  assert.equal(f.controller.pinnedVisible(), false, 'global default starts hidden');
+  f.controller.togglePinnedSessionVisibility();
+  assert.equal(f.controller.pinnedVisible(), true, 'session chevron expands pinned banner');
+  assert.equal(f.controller.isPinnedHidden(), false, 'session state reports visible');
+  f.controller.togglePinnedVisibility(); // global toggle from menu respects live visible state -> hides globally
+  assert.equal(f.controller.pinnedVisible(), false, 'menu global toggle collapses from visible state');
+  f.controller.togglePinnedSessionVisibility();
+  assert.equal(f.controller.pinnedVisible(), true, 'session chevron expands again without changing global');
+  f.controller.resetTopCardState();
+  f.refresh([300, 200], '', false);
+  assert.equal(f.controller.pinnedVisible(), false, 're-entering chat clears session override back to global default');
+}
+console.log('Pinned banner selection passed (arrival order, refresh, traversal, manual scroll, load ownership, unread dot, session toggle and album IDs).');

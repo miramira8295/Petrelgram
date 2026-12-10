@@ -118,6 +118,7 @@ export struct FloatingDateOverlay {
   // V2 组件不能直接订阅 AppStorage；由 ChatPageChrome 现有的材质纪元一路透传。
   // 只在用户修改档位时变化，不参与滚动中的日期状态更新。
   @Require @Param materialEpoch: number = 0;
+  @Param chromeGlassReady: boolean = true;
   // 顶部 chrome 的高度由 ChatPage 算（headerChromeHeight()），这里只收结果。
   // 传数值而不是传 getter：getter 会把 ChatPage 的那几个字段拖进本组件的订阅
   // 关系里，而 ChatPage.build 本来就为 List.contentStartOffset 读了它们，多订
@@ -140,7 +141,7 @@ export struct FloatingDateOverlay {
     // effects and hit testing; the overlay does not size the message List.
     Row() {
       // 系统沉浸材质玻璃（Toggle 承载层）：与输入栏、顶栏胶囊共用 control 材质参数。
-      SystemGlassSurface({ effectsEnabled: systemMaterialState.chatEnabled, surface: 'control', radius: 14, fixedHeight: 28 }) {
+      SystemGlassSurface({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled, surface: 'control', radius: 14, fixedHeight: 28 }) {
         Row() {
           Text(this.state.label)
             .fontSize(12)

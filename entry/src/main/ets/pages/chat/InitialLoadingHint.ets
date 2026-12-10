@@ -131,7 +131,7 @@ const CHAT_SKELETON_SPECS: SkeletonBubbleSpec[] = [
 ];
 
 const PULSE_INTERVAL_MS: number = 640;
-const STAGED_REVEAL_DELAY_MS: number = 90;
+const STAGED_REVEAL_DELAY_MS: number = 260;
 
 // 会话首屏加载时的 Telegram 风格气泡骨架屏占位（#219-10）。
 // 底部对齐模拟真实消息流（区分私聊、群聊/话题头像列、频道宽卡片），带柔和波浪呼吸动画，
@@ -272,7 +272,7 @@ export struct InitialLoadingHint {
     // 骨架胶囊：宽度随内容、高度固定，普通填充与描边，不创建玻璃材质。
     // 外层 Stack 只承载外边距——带尾随闭包的组件后面不能再链通用属性。
     Stack() {
-      SystemGlassSurface({ surface: 'control', radius: 13, fixedHeight: 26, plainOutline: true }) {
+      SystemGlassSurface({ surface: 'control', radius: 13, fixedHeight: 26, effectsEnabled: false, plainOutline: true }) {
         Row() {
           Row()
             .width(56)
@@ -437,7 +437,7 @@ export struct InitialLoadingHint {
 
       if (this.statusHintShown && initialHintLabelKey(this.connectionState) !== '') {
         Row() {
-          SystemGlassSurface({ surface: 'control', radius: 15, fixedHeight: 30, plainOutline: true }) {
+          SystemGlassSurface({ surface: 'control', radius: 15, fixedHeight: 30, effectsEnabled: false, plainOutline: true }) {
             Row({ space: 6 }) {
               Text(str(initialHintLabelKey(this.connectionState)))
                 .fontSize(12.5)

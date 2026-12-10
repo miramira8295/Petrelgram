@@ -55,6 +55,7 @@ const COMPOSER_ICON_SIZE: number = 20;
 export struct ChatComposerInput {
   @Param attachPanelOpen: boolean = false;
   @Param appDark: boolean = false;
+  @Param chromeGlassReady: boolean = true;
   @Param pendingMedia: PendingMediaItem[] = [];
   // 输入条上方那一条（编辑态/回复态）的八个字段原来是八个标量 @Param，由
   // ChatPage 在 build 里逐个转手——那等于让**页面**订阅这八个 @Trace，编辑/回复
@@ -456,7 +457,7 @@ export struct ChatComposerInput {
   // 材质不可用（低于 API 26、设备自报不支持、用户把厚度调到「关闭」）时退回原来的
   // 自绘玻璃：plainGlassFill + plainBackdropBlur，观感与上一版一致。
   private glassHostOn(): boolean {
-    return systemMaterialState.chatEnabled && immersiveMaterialAvailable();
+    return this.chromeGlassReady !== false && systemMaterialState.chatEnabled && immersiveMaterialAvailable();
   }
 
   // 按下的那一刻记原点，之后每次 Move 只算与原点之差：手指来回拖时元素是黏在

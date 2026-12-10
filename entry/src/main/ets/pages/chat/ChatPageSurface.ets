@@ -54,6 +54,7 @@ export struct ChatPageSurface {
   @Param bottomChromeH: number = 0;
   @Param chromeIconColor: ResourceColor = Color.Transparent;
   @Param appDark: boolean = false;
+  @Param chromeGlassReady: boolean = true;
   @Event onDismissReplyKeyboard: () => void = (): void => {};
   @Event onPickCommand: (item: CommandItem) => void = (_item: CommandItem): void => {};
   @Event onFillCommand: (item: CommandItem) => void = (_item: CommandItem): void => {};
@@ -127,6 +128,7 @@ export struct ChatPageSurface {
     Stack({ alignContent: Alignment.BottomEnd }) {
       ScrollFab({
         active: this.hasReturnTarget && this.floatingActionsAllowed(),
+        chromeGlassReady: this.chromeGlassReady,
         unreadCount: this.unreadBadge,
         busy: this.scrollToBottomBusy,
         iconColor: this.chromeIconColor,
@@ -134,6 +136,7 @@ export struct ChatPageSurface {
       }).margin({ right: 14, bottom: this.bottomChromeH + 8 });
       if (this.unreadMentions.count > 0 && this.floatingActionsAllowed()) {
         ScrollFab({ unreadCount: 0, mention: true,
+          chromeGlassReady: this.chromeGlassReady,
           busy: this.unreadMentions.busy || this.pendingJumpId !== 0,
           iconColor: COLOR_PRIMARY, onTap: (): void => { this.unreadMentions.next(); } })
           .margin({ right: 14, bottom: this.bottomChromeH + 8 + (this.hasReturnTarget ? 60 : 0) });
