@@ -96,7 +96,7 @@ import { DrawnBubblePainter, DrawnBubbleForeground, DrawnBubbleAvatar } from './
 import { DrawnImageSlot, DrawnMediaController } from './DrawnMediaController';
 import { DrawnBubbleController } from './DrawnBubbleController';
 import { DrawnBubbleMenu } from './DrawnBubbleMenu';
-import { drawnAlbumEligible, albumRectContains } from '../../util/drawnAlbumPolicy';
+import { DrawnAlbumRect, drawnAlbumEligible, albumRectContains } from '../../util/drawnAlbumPolicy';
 import { DrawnRichHit } from '../../util/drawnRichTextPolicy';
 import { drawnTailGutter } from '../../util/drawnPlainTextPolicy';
 import { textMeasureEnvironment } from '../../util/textMeasureCache';
@@ -704,6 +704,22 @@ export struct DrawnMessageRow {
     }
 
     if (this.rowData.selectionActive) { return; }
+    if (p.degradedCount > 0 && p.footerWarningRect.width > 0) {
+      const slop = 8;
+      const wRect: DrawnAlbumRect = {
+        x: p.footerWarningRect.x - slop,
+        y: p.footerWarningRect.y - slop,
+        width: p.footerWarningRect.width + slop * 2,
+        height: p.footerWarningRect.height + slop * 2
+      };
+      if (albumRectContains(wRect, hitX, hitY)) {
+        if (!touchSource || this.touchPlan === p) {
+          this.claimed = true;
+          showToast(this.formatDegradedHint(p.degradedCount, p.degradedReason), 2800);
+        }
+        return;
+      }
+    }
     const chrome = p.chrome;
     const reaction = this.reactionAt(hitX, hitY);
     if (reaction !== null) {
@@ -784,6 +800,17 @@ export struct DrawnMessageRow {
       return;
     }
     if (messageGesturePolicy(this.env.gestureScheme).tapOpensMenu) { this.openMenu(hitX); }
+  }
+  private formatDegradedHint(count: number, reason: string): string {
+    let detail: string = reason;
+    if (detail.startsWith('structured-kind:')) {
+      detail = detail.substring('structured-kind:'.length);
+    } else if (detail.startsWith('structured-inline:')) {
+      detail = detail.substring('structured-inline:'.length);
+    }
+    return detail !== ''
+      ? str('mb_partial_unsupported', String(count), detail)
+      : str('mb_partial_unsupported_generic', String(count));
   }
   private openSwitchInline(query: string): void {
     const row = this.documentNodeId(), blocks = this.rowGroup.head.richBlocks;

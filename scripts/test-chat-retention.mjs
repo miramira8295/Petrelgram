@@ -707,14 +707,89 @@ test('SenderAnimatedLayer shares one animation slot across same-sender bubbles a
   b1.aboutToAppear();
   c1.aboutToAppear();
   assert.equal(a1.holding, true, 'first instance of sender 1 animates');
+  assert.equal(a1.isPrimary, true, 'first instance of sender 1 becomes primary');
   assert.equal(a2.holding, true, 'second instance of sender 1 shares the same slot and animates');
+  assert.equal(a2.isPrimary, false, 'second instance of sender 1 is non-primary initially');
   assert.equal(b1.holding, true, 'second distinct sender still gets the 2nd slot');
   assert.equal(c1.holding, false, 'third distinct sender waits for a distinct slot');
   a1.aboutToDisappear();
   assert.equal(a2.holding, true, 'second instance of sender 1 keeps animating');
+  assert.equal(a2.isPrimary, true, 'second instance of sender 1 is immediately promoted to primary when a1 leaves');
   assert.equal(c1.holding, false, 'slot stays held while sender 1 still has a visible avatar');
   a2.aboutToDisappear();
   assert.equal(c1.holding, true, 'third distinct sender acquires slot once last instance of sender 1 leaves');
+  assert.equal(c1.isPrimary, true, 'newly slotted sender becomes primary');
   b1.aboutToDisappear();
   c1.aboutToDisappear();
+});
+
+test('SenderAnimatedLayer visibleCallback rejects stale false while accepting visible=true after sender change, and AvatarFrameView honors primary promotion', async () => {
+  let gateCb = null;
+  const ctx = vm.createContext({
+    senderChannelKey: (id, user) => `${id}:${user}`,
+    senderAnimationFor: () => '/avatar.mp4',
+    subscribeSenderAnimation: () => noop,
+    requestSenderAnimation: noop,
+    subscribeChatAnimationGate: cb => { gateCb = cb; cb(false); return noop; },
+    subscribeSenderAnimationPark: cb => { cb(false); return noop; },
+    markSenderAnimationBroken: noop,
+    chatEnv: { animatedAvatar: true, powerSaving: false, screenHeightVp: 1000, keyboardHeightVp: 0, appIsForeground: true },
+    logW: noop,
+    setTimeout,
+    clearTimeout,
+    DrawnImageReceiver: class { setPixels() {} bind() {} },
+    trimAvatarFrames: noop,
+    stickerFrameClock: { subscribe: () => noop },
+    alphaClipFps: () => 24,
+    alphaPlayableIndex: () => 0,
+    acquireAvatarFrames: async () => ({ ready: Promise.resolve(null), release: noop })
+  });
+  const layerSrc = source('util/animationSlotPool') + '\n' +
+    source('pages/chat/SenderAnimatedLayer')
+      .replace(/\bexport struct SenderAnimatedLayer\b/, 'class SenderAnimatedLayer')
+      .replace(/@(?:ComponentV2|Param|Local|Computed|Monitor\([^)]*\))\s*/g, '')
+      .replace(/\bbuild\s*\(\)\s*\{[\s\S]*\}\s*\}\s*$/, '}');
+  const Layer = vm.runInContext(transpile(layerSrc + '\n;SenderAnimatedLayer'), ctx);
+  const inst = new Layer();
+  inst.senderId = 1;
+  inst.senderIsUser = true;
+  inst.visible = true;
+  inst.getUIContext = () => ({ px2vp: n => n, getComponentUtils: () => ({ getRectangleById: () => ({ size: { height: 38 }, windowOffset: { y: 300 } }) }) });
+  inst.aboutToAppear();
+  const oldVisCb = inst.visibleCallback();
+  inst.visible = false;
+  inst.evaluate();
+  assert.equal(inst.holding, false);
+  inst.senderId = 2;
+  inst.onSenderChanged();
+  // A visible=true delivery from an older callback must still restore visibility when attached.
+  oldVisCb(true, 1.0);
+  assert.equal(inst.visible, true);
+  assert.equal(inst.holding, true);
+  // Stale visible=false from an older epoch/sender must still be rejected.
+  inst.senderId = 3;
+  inst.onSenderChanged();
+  oldVisCb(false, 0);
+  assert.equal(inst.visible, true);
+  inst.aboutToDisappear();
+  assert.ok(gateCb !== null);
+
+  const frameSrc = source('pages/common/AvatarFrameView')
+    .replace(/\bexport struct AvatarFrameView\b/, 'class AvatarFrameView')
+    .replace(/@(?:ComponentV2|Param|Local|Computed|Monitor\([^)]*\))\s*/g, '')
+    .replace(/\bbuild\s*\(\)\s*\{[\s\S]*\}\s*\}\s*$/, '}');
+  const FrameView = vm.runInContext(transpile(frameSrc + '\n;AvatarFrameView'), ctx);
+  const fv = new FrameView();
+  fv.videoPath = '/avatar.mp4';
+  fv.avatarSize = 38;
+  fv.allowVideoFallback = false;
+  fv.getUIContext = () => ({ vp2px: n => n * 3 });
+  fv.aboutToAppear();
+  for (let i = 0; i < 6; i++) { await Promise.resolve(); }
+  assert.equal(fv.fallback, false, 'non-primary frame view stays static when framesUnavailable');
+  assert.equal(fv.framesUnavailable, true);
+  fv.allowVideoFallback = true;
+  fv.onFallbackPolicyChanged();
+  assert.equal(fv.fallback, true, 'promoted primary frame view immediately enables video fallback');
+  fv.aboutToDisappear();
 });

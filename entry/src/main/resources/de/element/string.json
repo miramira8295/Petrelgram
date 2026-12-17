@@ -109,6 +109,10 @@
       "value": "Wird angerufen…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Klingelt…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Eingehender Videoanruf"
     },
@@ -8533,6 +8537,14 @@
       "value": "Videonachricht"
     },
     {
+      "name": "cp_voice_call",
+      "value": "Sprachanruf"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Videoanruf"
+    },
+    {
       "name": "cp_dice",
       "value": "Würfel"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Im Browser öffnen"
+      "value": "In externer App öffnen"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "Ist die Option aus, öffnen Links im Systembrowser"
+      "value": "Ist die Option aus, öffnen Links in externen Apps oder im Systembrowser"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "Hier erscheinen Downloads mit bekannter Quelle. Zum gesamten Cache gehören auch Dateien wie Profilbilder und Sticker."
+      "value": "Hier erscheinen Downloads und Caches mit bekannter Quelle. Der gesamte Cache oben umfasst auch automatisch abgespielte Chat-Medien, ältere Cache-Dateien, Profilbilder und Sticker."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Standard-Videoqualität"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Bevorzugte Auflösung beim Öffnen von Videos und Vorladen im Chat (spielt das Original direkt ab, wenn es lokal zwischengespeichert ist)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Original (Höchste)"
     }
   ]
 }

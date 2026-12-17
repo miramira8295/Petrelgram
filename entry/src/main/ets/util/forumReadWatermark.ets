@@ -17,6 +17,7 @@ export type ForumTopicReadListener = (chatId: number, topicId: number, readInbox
 
 const watermarks: Map<string, number> = new Map<string, number>();
 const listeners: Set<ForumTopicReadListener> = new Set<ForumTopicReadListener>();
+const syncedChatHistoryRead: Map<number, number> = new Map<number, number>();
 
 function keyOf(chatId: number, topicId: number): string {
   return `${chatId}:${topicId}`;
@@ -65,6 +66,41 @@ export function subscribeForumTopicRead(listener: ForumTopicReadListener): () =>
   };
 }
 
+/**
+ * Claims an in-flight/completed chat-history read sync watermark for a forum chat
+ * so concurrent topic stores do not send duplicate `viewMessages` requests.
+ */
+export function claimForumChatHistorySync(chatId: number, readThroughId: number): boolean {
+  if (chatId === 0 || readThroughId <= 0) {
+    return false;
+  }
+  const prev: number = syncedChatHistoryRead.get(chatId) ?? 0;
+  if (readThroughId <= prev) {
+    return false;
+  }
+  if (syncedChatHistoryRead.has(chatId)) {
+    syncedChatHistoryRead.delete(chatId);
+  }
+  syncedChatHistoryRead.set(chatId, readThroughId);
+  if (syncedChatHistoryRead.size > MAX_WATERMARKS) {
+    const oldest = syncedChatHistoryRead.keys().next();
+    if (!oldest.done) {
+      syncedChatHistoryRead.delete(oldest.value);
+    }
+  }
+  return true;
+}
+
+/**
+ * Rolls back a claimed chat-history sync watermark if the RPC fails so the next reload can retry.
+ */
+export function rollbackForumChatHistorySync(chatId: number, readThroughId: number): void {
+  if (syncedChatHistoryRead.get(chatId) === readThroughId) {
+    syncedChatHistoryRead.delete(chatId);
+  }
+}
+
 export function clearForumReadWatermarks(): void {
   watermarks.clear();
+  syncedChatHistoryRead.clear();
 }

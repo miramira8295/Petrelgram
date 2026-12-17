@@ -31,7 +31,7 @@ import { GallerySaveEntry, saveMediaBatchToGallery } from '../util/batchGalleryS
 import {
   copyDownloadCenterItem, DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SOURCE_CACHE, DC_SOURCE_MANAGER,
   DC_STATE_COMPLETE, DC_STATE_DOWNLOADING, DC_STATE_FAILED, DC_STATE_PARTIAL, DC_STATE_PAUSED, DC_STATE_QUEUED,
-  DownloadCenterItem, kindOfTdContentType, mergeDownloadCenterItems, nextSpeed, refineKindByName,
+  DC_TAB_ALL, DownloadCenterItem, kindOfTdContentType, mergeDownloadCenterItems, nextSpeed, refineKindByName,
   SPEED_MIN_INTERVAL_MS, DC_STATE_WAITING_NETWORK, DC_STATE_WAITING_WIFI
 } from '../util/downloadCenterModel';
 import { applyDoneWatermark, DcSourceWindow, doneWatermark, oldestMtime } from '../util/downloadCenterPaging';
@@ -117,6 +117,16 @@ function refreshedMediaFileId(content: Object | undefined, currentFileId: number
 interface SpeedSample {
   bytes: number;
   at: number;
+}
+
+const MISSING_FILE_ERROR_RE: RegExp =
+  /FILE_ID_INVALID|Invalid file identifier|File identifier is invalid|Wrong file identifier|Unknown file ID|Unknown file identifier|Unknown file_id|File not found/i;
+
+function isDefinitiveMissingFileError(error: Object): boolean {
+  const tdError = error as TdError | undefined;
+  const code: number = tdError !== undefined && typeof tdError.code === 'number' ? tdError.code : 0;
+  const message: string = tdError !== undefined && typeof tdError.message === 'string' ? tdError.message : '';
+  return code === 404 || (code === 400 && MISSING_FILE_ERROR_RE.test(message));
 }
 
 function withFileState(it: DownloadCenterItem, path: string, size: number, downloaded: number,
@@ -232,6 +242,26 @@ export class DownloadCenterStore {
 
   hasListError(): boolean {
     return this.managerActiveFailed || this.managerDoneRetry !== null || this.unreadableFileIds.size > 0;
+  }
+
+  hasListErrorForTab(tab: string): boolean {
+    if (this.managerActiveFailed || this.managerDoneRetry !== null) {
+      return true;
+    }
+    if (this.unreadableFileIds.size === 0) {
+      return false;
+    }
+    if (tab === DC_TAB_ALL) {
+      return true;
+    }
+    for (const id of this.unreadableFileIds) {
+      const item: DownloadCenterItem | undefined = this.findManager(id) ??
+        this.cached.find((m: DownloadCenterItem): boolean => m.fileId === id);
+      if (item === undefined || item.kind === tab) {
+        return true;
+      }
+    }
+    return false;
   }
 
   async retryList(_context: common.Context): Promise<void> {
@@ -641,6 +671,20 @@ export class DownloadCenterStore {
     return freed;
   }
 
+  // 从「存储使用情况」返回后复刷缓存占用、剩余空间和列表状态（用户可能按类型或会话清掉了部分缓存）。
+  refreshAfterStorageVisit(context: common.Context): void {
+    if (this.disposed || this.ownerClient !== getTdClient()) { return; }
+    if (this.loading || this.loadingMore) {
+      this.loadStats();
+      return;
+    }
+    this.initialLoad = this.reload(context).then((): void => {
+      if (!this.disposed && this.ownerClient === getTdClient()) {
+        this.notifyNow();
+      }
+    });
+  }
+
   // —— 加载 ——
 
   private reload(context: common.Context): Promise<void> {
@@ -911,7 +955,8 @@ export class DownloadCenterStore {
       state: completed ? DC_STATE_COMPLETE : (entry.isPaused ? DC_STATE_PAUSED : DC_STATE_QUEUED),
       source: DC_SOURCE_MANAGER, mtime: (completed ? entry.completeDate : entry.addDate) * 1000,
       preview: entry.preview, chatId: entry.chatId, messageId: entry.messageId, mimeType: '',
-      session: '', savedLocal: false, speed: 0
+      session: '', savedLocal: false, speed: 0,
+      thumbFileId: entry.thumbFileId ?? 0, thumbPath: entry.thumbPath ?? '', miniThumb: entry.miniThumb ?? ''
     };
   }
 
@@ -986,11 +1031,16 @@ export class DownloadCenterStore {
   }
 
   private cachedItem(r: CacheRecord, prev: DownloadCenterItem | undefined): DownloadCenterItem {
+    const recordThumbId: number = r.thumbFileId ?? 0;
+    const prevThumbId: number = prev?.thumbFileId ?? 0;
     const it: DownloadCenterItem = {
       fileId: r.fileId, path: '', name: r.name !== '' ? r.name : r.preview, kind: refineKindByName(r.kind, r.name),
       size: r.size, downloaded: 0, state: DC_STATE_PARTIAL, source: DC_SOURCE_CACHE, mtime: r.addedAt,
       preview: r.preview, chatId: r.chatId, messageId: r.messageId, mimeType: r.mimeType,
-      session: '', savedLocal: false, speed: 0
+      session: '', savedLocal: false, speed: 0,
+      thumbFileId: recordThumbId > 0 ? recordThumbId : prevThumbId,
+      thumbPath: prev?.thumbPath ?? '',
+      miniThumb: prev?.miniThumb ?? ''
     };
     return prev === undefined ? it
       : withFileState(it, prev.path, prev.size > 0 ? prev.size : it.size, prev.downloaded, prev.state);
@@ -1055,12 +1105,19 @@ export class DownloadCenterStore {
           this.applyFile(f);
         } catch (error) {
           if (this.fileRequests.get(id) !== seq || client !== getTdClient()) { return; }
-          const tdError: TdError = error as TdError;
-          if (tdError.code === 400 && /FILE_ID_INVALID|Invalid file identifier|Unknown file ID/i.test(tdError.message)) {
+          if (isDefinitiveMissingFileError(error as Object)) {
             this.unreadableFileIds.delete(id);
             this.emptyCachedIds.add(id);
+            if (this.ownerClient === getTdClient() && this.findManager(id) === undefined &&
+              !isBackgroundCaching(id) && !this.backgroundIds.has(id)) {
+              forgetCachedMedia(id);
+            }
           } else {
             this.unreadableFileIds.add(id);
+            const tdError = error as TdError | undefined;
+            const code: number = tdError !== undefined && typeof tdError.code === 'number' ? tdError.code : 0;
+            const message: string = tdError !== undefined && typeof tdError.message === 'string' ? tdError.message : '';
+            logW(`DownloadCenterStore.refreshFiles(${id}) failed: code=${code} msg=${message}`);
           }
         } finally {
           if (this.fileRequests.get(id) === seq) { this.fileRequests.delete(id); }
@@ -1179,9 +1236,11 @@ export class DownloadCenterStore {
   }
 
   private cacheRecordOf(it: DownloadCenterItem): CacheRecord {
+    const thumbFileId: number = it.thumbFileId ?? 0;
     return {
       fileId: it.fileId, chatId: it.chatId, messageId: it.messageId, kind: it.kind, name: it.name, size: it.size,
-      mimeType: it.mimeType, preview: it.preview, background: true, addedAt: Date.now()
+      mimeType: it.mimeType, preview: it.preview, background: true, addedAt: Date.now(),
+      thumbFileId: thumbFileId > 0 ? thumbFileId : undefined
     };
   }
 

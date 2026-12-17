@@ -3,9 +3,9 @@ import { str } from './strings';
 // 1对1 通话页的展示纯函数（可单测）。
 
 // 通话中（active）与空闲不显示状态行，由计时/无内容代替。
-export function callPhaseLabel(phase: string, isVideo: boolean): string {
+export function callPhaseLabel(phase: string, isVideo: boolean, peerRinging: boolean = false): string {
   if (phase === 'dialing') {
-    return str('call_state_dialing');
+    return str(peerRinging ? 'call_state_ringing' : 'call_state_dialing');
   }
   if (phase === 'ringing') {
     return str(isVideo ? 'call_state_incoming_video' : 'call_state_incoming_voice');

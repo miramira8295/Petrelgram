@@ -114,5 +114,32 @@ export default function richMessageTest() {
       const f: FlatText = flattenRichMessage(message([para(inlineMath), blockMath]));
       expect(f.text).assertEqual('E=mc^2\nd = 0.1226');
     });
+
+    it('pageBlockCollage/Slideshow 优先读取 blocks 并提取嵌套说明文本', 0, () => {
+      const picCaption: TdObject = { '@type': 'pageBlockCaption' };
+      picCaption['text'] = plain('附图说明');
+      const pic: TdObject = { '@type': 'pageBlockPhoto' };
+      pic['caption'] = picCaption;
+      const docCaption: TdObject = { '@type': 'pageBlockCaption' };
+      docCaption['text'] = plain('附件说明');
+      const doc: TdObject = { '@type': 'pageBlockDocument' };
+      doc['caption'] = docCaption;
+      const collageCaption: TdObject = { '@type': 'pageBlockCaption' };
+      collageCaption['text'] = plain('合集说明');
+      const collage: TdObject = { '@type': 'pageBlockCollage' };
+      collage['blocks'] = [pic, doc];
+      collage['caption'] = collageCaption;
+      const slidePicCaption: TdObject = { '@type': 'pageBlockCaption' };
+      slidePicCaption['text'] = plain('幻灯片附图');
+      const slidePic: TdObject = { '@type': 'pageBlockPhoto' };
+      slidePic['caption'] = slidePicCaption;
+      const slideshow: TdObject = { '@type': 'pageBlockSlideshow' };
+      slideshow['blocks'] = [slidePic];
+      const f: FlatText = flattenRichMessage(message([collage, slideshow]));
+      expect(f.text.includes('附图说明')).assertTrue();
+      expect(f.text.includes('附件说明')).assertTrue();
+      expect(f.text.includes('合集说明')).assertTrue();
+      expect(f.text.includes('幻灯片附图')).assertTrue();
+    });
   });
 }

@@ -1,14 +1,12 @@
-import { common } from '@kit.AbilityKit';
 import { ComponentContent, OverlayManager, UIContext } from '@kit.ArkUI';
 import { VideoPlayerHost } from './VideoPlayerHost';
-import { setMediaViewerOrientation } from './LiveViewerUi';
+import { MessageEntry } from '../../store/MessageEntry';
 import {
   closeFloatingVideo, registerFloatingVideo, handoffVideoPlayback,
   VideoPlaybackControls, VideoPlaybackSnapshot
 } from '../../util/floatingVideoRuntime';
-import { clampFloatingTranslation } from '../../util/floatingDrag';
-import { str } from '../../util/strings';
 import { logE } from '../../util/log';
+import { systemPipManager } from '../../services/SystemPipManager';
 
 export interface FloatingVideoSource {
   fileId: number;
@@ -19,6 +17,26 @@ export interface FloatingVideoSource {
   localPath: string;
   posterPath: string;
   title: string;
+  restoreEntry?: MessageEntry | null;
+  chatId?: number;
+  chatTitle?: string;
+  messageId?: number;
+  threadRootId?: number;
+  videoQuality?: number;
+  videoQualityManual?: boolean;
+  onRestore?: (snapshot: VideoPlaybackSnapshot) => boolean;
+}
+
+export type PipFallbackViewerOpener = (
+  context: UIContext,
+  source: FloatingVideoSource,
+  snapshot: VideoPlaybackSnapshot
+) => boolean;
+
+let fallbackViewerOpener: PipFallbackViewerOpener | null = null;
+
+export function registerPipFallbackViewer(opener: PipFallbackViewerOpener): void {
+  fallbackViewerOpener = opener;
 }
 
 class FloatingVideoArgs {
@@ -46,6 +64,9 @@ export class VideoFloatingWindowController {
   private onActivate: (() => void) | null = null;
 
   show(context: UIContext, source: FloatingVideoSource, playback: VideoPlaybackControls): boolean {
+    if (!systemPipManager.isSupported()) {
+      return false;
+    }
     try {
       return handoffVideoPlayback(playback, (snapshot: VideoPlaybackSnapshot): boolean => {
         closeFloatingVideo();
@@ -90,10 +111,7 @@ export class VideoFloatingWindowController {
     this.controls?.stop();
     this.controls = null;
     this.generation++;
-    if (this.context !== null) {
-      setMediaViewerOrientation(this.context.getHostContext() as common.UIAbilityContext, false);
-      this.context = null;
-    }
+    this.context = null;
     this.collapse = (): boolean => false;
     const content = this.content;
     this.content = null;
@@ -117,153 +135,64 @@ struct FloatingVideoOverlay {
   };
   snapshot: VideoPlaybackSnapshot = { positionMs: 0, speedIndex: 1, playing: false };
   owner: number = 0;
-  @StorageProp('topSafeHeight') topSafe: number = 0;
-  @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
-  @State expanded: boolean = false;
-  @State landscape: boolean = false;
-  @State playing: boolean = false;
   @State ready: boolean = false;
-  @State large: boolean = false;
-  @State rootWidth: number = 400;
-  @State rootHeight: number = 800;
-  @State x: number = 12;
-  @State y: number = 100;
-  private placed: boolean = false;
-  private startX: number = 0;
-  private startY: number = 0;
   private controls: VideoPlaybackControls | null = null;
 
   aboutToAppear(): void {
     this.controller.bindActivation(this.owner, (): void => { this.ready = true; });
-    this.controller.bindCollapse(this.owner, (): boolean => {
-      if (!this.expanded) { return false; }
-      this.setExpanded(false);
-      return true;
-    });
-  }
-
-  aboutToDisappear(): void {
-    if (this.landscape && this.controller.isCurrent(this.owner)) { this.setLandscape(false); }
     this.controller.bindCollapse(this.owner, (): boolean => false);
   }
 
-  private setLandscape(value: boolean): void {
-    this.landscape = value;
-    setMediaViewerOrientation(this.getUIContext().getHostContext() as common.UIAbilityContext, value);
-  }
-
-  private setExpanded(value: boolean): void {
-    if (!value && this.landscape) { this.setLandscape(false); }
-    this.expanded = value;
-    this.clampPosition();
-  }
-
-  private panelWidth(): number {
-    return Math.max(120, Math.min(this.large ? 360 : 240, this.rootWidth - 24));
-  }
-
-  private panelHeight(): number {
-    const ratio = this.source.videoWidth > 0 && this.source.videoHeight > 0
-      ? this.source.videoWidth / this.source.videoHeight : 16 / 9;
-    return Math.min(Math.max(120, this.panelWidth() / ratio) + 40,
-      Math.max(120, this.rootHeight - this.topSafe - this.bottomSafe - 24));
-  }
-
-  private clampPosition(): void {
-    const point = clampFloatingTranslation(this.x, this.y - this.topSafe,
-      { x: 0, y: 0, width: this.panelWidth(), height: this.panelHeight() },
-      { width: this.rootWidth, height: this.rootHeight - this.topSafe - this.bottomSafe, margin: 8 });
-    this.x = point.x;
-    this.y = point.y + this.topSafe;
-  }
-
-  @Builder
-  action(icon: Resource, label: string, callback: () => void) {
-    Button() {
-      SymbolGlyph(icon).fontSize(18).fontColor([Color.White]);
-    }.width(36).height(36).backgroundColor(Color.Transparent)
-      .accessibilityText(label).onClick(callback);
+  aboutToDisappear(): void {
+    this.controller.bindCollapse(this.owner, (): boolean => false);
   }
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
       Column() {
-        Row() {
-          if (this.expanded) {
-            Text(this.source.title).fontSize(14).fontColor(Color.White).maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
-          } else {
-            SymbolGlyph($r('sys.symbol.line_3_horizontal')).fontSize(16).fontColor([Color.White])
-              .layoutWeight(1).height(36)
-              .gesture(PanGesture()
-                .onActionStart((): void => { this.startX = this.x; this.startY = this.y; })
-                .onActionUpdate((event: GestureEvent): void => {
-                  this.x = this.startX + event.offsetX;
-                  this.y = this.startY + event.offsetY;
-                  this.clampPosition();
-                }));
-          }
-          this.action($r(this.playing ? 'sys.symbol.pause_fill' : 'sys.symbol.play_fill'),
-            str(this.playing ? 'vf_pause' : 'vf_play'), (): void => { this.controls?.toggle(); });
-          if (!this.expanded) {
-            this.action($r('sys.symbol.arrow_up_left_and_arrow_down_right'), str('vf_resize'), (): void => {
-              this.large = !this.large;
-              this.clampPosition();
+        Stack() {
+          if (this.ready) {
+            VideoPlayerHost({
+              fileId: this.source.fileId, fileSize: this.source.fileSize, mimeType: this.source.mimeType,
+              videoWidth: this.source.videoWidth, videoHeight: this.source.videoHeight,
+              localPath: this.source.localPath, posterPath: this.source.posterPath,
+              startPositionMs: this.snapshot.positionMs, startSpeedIndex: this.snapshot.speedIndex,
+              startPaused: !this.snapshot.playing, appOnly: false,
+              showControls: false, compactMode: false, landscape: false,
+              autoEnterPipOnPrepared: true,
+              onPlaybackControls: (controls: VideoPlaybackControls | null): void => {
+                this.controls = controls;
+                this.controller.bindControls(this.owner, controls);
+              },
+              onPipStateChanged: (active: boolean, restored: boolean): void => {
+                if (!active && restored) {
+                  const snap: VideoPlaybackSnapshot = this.controls?.snapshot() ?? this.snapshot;
+                  const ui: UIContext = this.getUIContext();
+                  const src: FloatingVideoSource = this.source;
+                  this.controller.close();
+                  if (src.onRestore?.(snap) === true) {
+                    return;
+                  }
+                  fallbackViewerOpener?.(ui, src, snap);
+                }
+              },
+              onPipDismissed: (): void => { this.controller.close(); },
+              onAutoPipFailed: (): void => { this.controller.close(); }
             });
           }
-          this.action($r(this.expanded ? 'sys.symbol.arrow_down_right_and_arrow_up_left' : 'sys.symbol.arrow_up_left_and_arrow_down_right'),
-            str(this.expanded ? 'vf_minimize' : 'lv_enter_fullscreen'), (): void => { this.setExpanded(!this.expanded); });
-          this.action($r('sys.symbol.xmark'), str('close'), (): void => { this.controller.close(); });
-        }.height(40).width('100%').padding({ left: 8, right: 4 }).backgroundColor('#E6101820');
-        Stack() {
-          // Stable node across expand/resize: neither decoder nor stream restarts.
-          if (this.ready) {
-          VideoPlayerHost({
-            fileId: this.source.fileId, fileSize: this.source.fileSize, mimeType: this.source.mimeType,
-            videoWidth: this.source.videoWidth, videoHeight: this.source.videoHeight,
-            localPath: this.source.localPath, posterPath: this.source.posterPath,
-            startPositionMs: this.snapshot.positionMs, startSpeedIndex: this.snapshot.speedIndex,
-            startPaused: !this.snapshot.playing, appOnly: true,
-            showControls: this.expanded, compactMode: !this.expanded, landscape: this.landscape,
-            onPlaybackControls: (controls: VideoPlaybackControls | null): void => {
-              this.controls = controls;
-              this.controller.bindControls(this.owner, controls);
-            },
-            onPlayStateChanged: (playing: boolean): void => { this.playing = playing; },
-            onOrientationChange: (value: boolean): void => { this.setLandscape(value); }
-          });
-          }
-          if (!this.expanded) {
-            Row().width('100%').height('100%').backgroundColor(Color.Transparent)
-              .onClick((): void => { this.setExpanded(true); })
-              .gesture(PanGesture()
-                .onActionStart((): void => { this.startX = this.x; this.startY = this.y; })
-                .onActionUpdate((event: GestureEvent): void => {
-                  this.x = this.startX + event.offsetX;
-                  this.y = this.startY + event.offsetY;
-                  this.clampPosition();
-                }));
-          }
-        }.width('100%').layoutWeight(1);
+        }
+        .width(240)
+        .height(135);
       }
-      .width(this.expanded ? this.rootWidth : this.panelWidth())
-      .height(this.expanded ? Math.max(1, this.rootHeight - this.topSafe - this.bottomSafe) : this.panelHeight())
-      .position({ x: this.expanded ? 0 : this.x, y: this.expanded ? this.topSafe : this.y })
-      .backgroundColor(Color.Black).borderRadius(this.expanded ? 0 : 14).clip(true);
+      .width(240)
+      .height(135)
+      .backgroundColor(Color.Transparent)
+      .opacity(0)
+      .hitTestBehavior(HitTestMode.None);
     }
     .width('100%').height('100%')
-    .backgroundColor(this.expanded ? Color.Black : Color.Transparent)
-    .hitTestBehavior(this.expanded ? HitTestMode.Default : HitTestMode.Transparent)
-    .onAreaChange((_old: Area, area: Area): void => {
-      this.rootWidth = Number(area.width);
-      this.rootHeight = Number(area.height);
-      if (!this.placed) {
-        this.placed = true;
-        this.x = this.rootWidth - this.panelWidth() - 12;
-        this.y = this.rootHeight - this.panelHeight() - this.bottomSafe - 82;
-      }
-      this.clampPosition();
-    });
+    .backgroundColor(Color.Transparent)
+    .hitTestBehavior(HitTestMode.None);
   }
 }
 

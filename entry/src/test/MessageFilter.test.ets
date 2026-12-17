@@ -1,11 +1,16 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
-  CompiledChatFilter, FilterableMessage, MAX_FILTER_AUTO_BACKFILL, MessageFilterConfig,
-  MessageFilterRule, RuleUpdateResult, applyRuleUpdate,
-  compileFilterForChat, messageMatchesFilter, normalizeUsernamePattern,
-  parseMessageFilterConfig, serializeMessageFilterConfig, shouldAutoBackfillFilteredPage,
-  validateFilterPattern
+  CompiledChatFilter, EffectiveReadTarget, FilterableMessage, MAX_FILTER_AUTO_BACKFILL, MessageFilterConfig,
+  MessageFilterRule, ReadWatermarkCandidate, RuleUpdateResult, applyRuleUpdate,
+  compileFilterForChat, isFilterableChatKind, messageMatchesFilter, normalizeUsernamePattern,
+  parseMessageFilterConfig, resolveEffectiveReadTarget, serializeMessageFilterConfig,
+  shouldAutoBackfillFilteredPage, validateFilterPattern
 } from '../main/ets/util/messageFilter';
+import {
+  FilteredHistoryAnalysis, FilteredHistoryItem, analyzeFilteredChatHistory,
+  computeFilteredUnreadCount, extractFilterableFromTdMessage, shouldSilentReadLiveBlocked
+} from '../main/ets/util/chatFilterState';
+import { TdObject } from '../main/ets/tdkit/TdTypes';
 
 function sampleMsg(
   senderUserId: number, senderName: string, senderUsernames: string[],
@@ -181,6 +186,153 @@ export default function messageFilterTest(): void {
       expect(switchRes.rules[0].field).assertEqual('keyword');
       expect(switchRes.rules[0].userId === undefined).assertTrue();
       expect(switchRes.rules[0].note === undefined).assertTrue();
+    });
+
+    it('isFilterableChatKind 仅允许群组与频道', 0, (): void => {
+      expect(isFilterableChatKind('basicGroup')).assertTrue();
+      expect(isFilterableChatKind('supergroup')).assertTrue();
+      expect(isFilterableChatKind('channel')).assertTrue();
+      expect(isFilterableChatKind('private')).assertFalse();
+      expect(isFilterableChatKind('secret')).assertFalse();
+    });
+
+    it('resolveEffectiveReadTarget 跨被拦截尾部与 @提及推进已读水位，不越过下一条正常消息', 0, (): void => {
+      const items: ReadWatermarkCandidate[] = [
+        { id: 10, blocked: true, containsUnreadMention: true },
+        { id: 20, blocked: false, containsUnreadMention: false },
+        { id: 30, blocked: true, containsUnreadMention: true },
+        { id: 40, blocked: true, containsUnreadMention: false },
+        { id: 50, blocked: false, containsUnreadMention: true }
+      ];
+      // 停在中间可见消息 20：吞并紧邻其后的 30/40 与前置未读提及 10，但不越过未看可见消息 50
+      const mid: EffectiveReadTarget = resolveEffectiveReadTarget(items, 20, false);
+      expect(mid.readThroughId).assertEqual(40);
+      expect(mid.blockedMentionIds.length).assertEqual(2);
+      expect(mid.blockedMentionIds[0]).assertEqual(10);
+      expect(mid.blockedMentionIds[1]).assertEqual(30);
+
+      // 无被拦截后续：原样停在 50（只收集被拦截的未读提及 10 与 30）
+      const tail: EffectiveReadTarget = resolveEffectiveReadTarget(items, 50, true);
+      expect(tail.readThroughId).assertEqual(50);
+      expect(tail.blockedMentionIds.length).assertEqual(2);
+      expect(tail.blockedMentionIds[0]).assertEqual(10);
+      expect(tail.blockedMentionIds[1]).assertEqual(30);
+
+      // 尾部连续被拦截消息：读到最后一条 80
+      const trailing: EffectiveReadTarget = resolveEffectiveReadTarget([
+        { id: 60, blocked: false, containsUnreadMention: false },
+        { id: 70, blocked: true, containsUnreadMention: true },
+        { id: 80, blocked: true, containsUnreadMention: false }
+      ], 60, true);
+      expect(trailing.readThroughId).assertEqual(80);
+      expect(trailing.blockedMentionIds.length).assertEqual(1);
+      expect(trailing.blockedMentionIds[0]).assertEqual(70);
+
+      // 整段可见列表都被拦截：仅处于实时尾部时才推进到末尾
+      const allBlocked: ReadWatermarkCandidate[] = [
+        { id: 90, blocked: true, containsUnreadMention: false },
+        { id: 100, blocked: true, containsUnreadMention: true }
+      ];
+      expect(resolveEffectiveReadTarget(allBlocked, 0, false).readThroughId).assertEqual(0);
+      const allTail: EffectiveReadTarget = resolveEffectiveReadTarget(allBlocked, 0, true);
+      expect(allTail.readThroughId).assertEqual(100);
+      expect(allTail.blockedMentionIds[0]).assertEqual(100);
+    });
+
+    it('extractFilterableFromTdMessage 提取文本、媒体配文、转发与链接预览并豁免服务消息', 0, (): void => {
+      const textSender: TdObject = { '@type': 'messageSenderUser', 'user_id': 88 };
+      const textBody: TdObject = { '@type': 'formattedText', 'text': '你好广告' };
+      const textContent: TdObject = { '@type': 'messageText', 'text': textBody };
+      const textOrigin: TdObject = { '@type': 'messageOriginUser', 'sender_name': '推销号' };
+      const textFwd: TdObject = { '@type': 'messageForwardInfo', 'origin': textOrigin };
+      const textMsg: TdObject = {
+        '@type': 'message',
+        'is_outgoing': false,
+        'sender_id': textSender,
+        'content': textContent,
+        'forward_info': textFwd
+      };
+      const parsedText: FilterableMessage | null = extractFilterableFromTdMessage(textMsg, '路人', ['aduser']);
+      expect(parsedText !== null).assertTrue();
+      expect(parsedText!.isOutgoing).assertFalse();
+      expect(parsedText!.isService).assertFalse();
+      expect(parsedText!.senderUserId).assertEqual(88);
+      expect(parsedText!.text).assertEqual('你好广告');
+      expect(parsedText!.forwardFrom).assertEqual('推销号');
+
+      const photoSender: TdObject = { '@type': 'messageSenderUser', 'user_id': 89 };
+      const photoCaption: TdObject = { '@type': 'formattedText', 'text': '带图配文' };
+      const linkPreview: TdObject = { '@type': 'linkPreview', 'title': '落地页标题' };
+      const photoContent: TdObject = {
+        '@type': 'messagePhoto',
+        'caption': photoCaption,
+        'link_preview': linkPreview
+      };
+      const photoMsg: TdObject = {
+        '@type': 'message',
+        'is_outgoing': false,
+        'sender_id': photoSender,
+        'content': photoContent
+      };
+      const parsedPhoto: FilterableMessage | null = extractFilterableFromTdMessage(photoMsg, '昵称', []);
+      expect(parsedPhoto!.caption).assertEqual('带图配文');
+      expect(parsedPhoto!.linkPreviewTitle).assertEqual('落地页标题');
+
+      const svcSender: TdObject = { '@type': 'messageSenderUser', 'user_id': 90 };
+      const svcContent: TdObject = { '@type': 'messagePinMessage', 'message_id': 1 };
+      const svcMsg: TdObject = {
+        '@type': 'message',
+        'is_outgoing': false,
+        'sender_id': svcSender,
+        'content': svcContent
+      };
+      expect(extractFilterableFromTdMessage(svcMsg, '管理员', [])!.isService).assertTrue();
+    });
+
+    it('analyzeFilteredChatHistory 区分纯拦截静默已读与混合未读，并选出最近正常预览', 0, (): void => {
+      const pureBlocked: FilteredHistoryItem[] = [
+        { id: 300, isOutgoing: false, blocked: true, containsUnreadMention: true },
+        { id: 200, isOutgoing: false, blocked: true, containsUnreadMention: false },
+        { id: 100, isOutgoing: false, blocked: false, containsUnreadMention: false }
+      ];
+      const pureRes: FilteredHistoryAnalysis = analyzeFilteredChatHistory(pureBlocked, 100, 2, 30);
+      expect(pureRes.firstNormalIndex).assertEqual(2);
+      expect(pureRes.reachedReadWatermark).assertTrue();
+      expect(pureRes.normalUnreadCount).assertEqual(0);
+      expect(pureRes.blockedUnreadIds.length).assertEqual(2);
+      expect(pureRes.maxBlockedUnreadId).assertEqual(300);
+      expect(pureRes.blockedUnreadMentionIds[0]).assertEqual(300);
+      expect(pureRes.canSilentRead).assertTrue();
+
+      const mixed: FilteredHistoryItem[] = [
+        { id: 300, isOutgoing: false, blocked: true, containsUnreadMention: false },
+        { id: 200, isOutgoing: false, blocked: false, containsUnreadMention: false },
+        { id: 100, isOutgoing: false, blocked: false, containsUnreadMention: false }
+      ];
+      const mixedRes: FilteredHistoryAnalysis = analyzeFilteredChatHistory(mixed, 100, 2, 30);
+      expect(mixedRes.firstNormalIndex).assertEqual(1);
+      expect(mixedRes.normalUnreadCount).assertEqual(1);
+      expect(mixedRes.canSilentRead).assertFalse();
+
+      // 未见到已读水位（超过整页）或还有页外未读（论坛其它话题）时绝不静默已读
+      const truncated: FilteredHistoryItem[] = [
+        { id: 500, isOutgoing: false, blocked: true, containsUnreadMention: false },
+        { id: 400, isOutgoing: false, blocked: true, containsUnreadMention: false }
+      ];
+      expect(analyzeFilteredChatHistory(truncated, 100, 2, 2).canSilentRead).assertFalse();
+      expect(analyzeFilteredChatHistory(pureBlocked, 100, 5, 30).canSilentRead).assertFalse();
+    });
+
+    it('computeFilteredUnreadCount 与 shouldSilentReadLiveBlocked 混合未读扣减及实时静默判定', 0, (): void => {
+      expect(computeFilteredUnreadCount(3, 2, 1)).assertEqual(1);
+      expect(computeFilteredUnreadCount(2, 5, 1)).assertEqual(1);
+      expect(computeFilteredUnreadCount(2, 2, 0)).assertEqual(0);
+      expect(computeFilteredUnreadCount(0, 1, 0)).assertEqual(0);
+
+      expect(shouldSilentReadLiveBlocked(0, 100, 100, 100, 200)).assertTrue();
+      expect(shouldSilentReadLiveBlocked(1, 100, 150, 150, 200)).assertFalse();
+      expect(shouldSilentReadLiveBlocked(0, 100, 100, 150, 200)).assertFalse();
+      expect(shouldSilentReadLiveBlocked(0, 200, 200, 200, 200)).assertFalse();
     });
   });
 }

@@ -34,6 +34,12 @@ export class DcRowVM {
   @Trace mtime: number = 0;
   @Trace savedLocal: boolean = false;
   @Trace canJump: boolean = false;
+  @Trace fileId: number = 0;
+  @Trace chatId: number = 0;
+  @Trace messageId: number = 0;
+  @Trace thumbFileId: number = 0;
+  @Trace thumbPath: string = '';
+  @Trace miniThumb: string = '';
 
   constructor(rowId: string, layout: string) {
     this.rowId = rowId;
@@ -120,6 +126,27 @@ export class DcRowVM {
     const canJump: boolean = it.chatId !== 0 && it.messageId !== 0;
     if (this.canJump !== canJump) {
       this.canJump = canJump;
+    }
+    if (this.fileId !== it.fileId) {
+      this.fileId = it.fileId;
+    }
+    if (this.chatId !== it.chatId) {
+      this.chatId = it.chatId;
+    }
+    if (this.messageId !== it.messageId) {
+      this.messageId = it.messageId;
+    }
+    const thumbFileId: number = it.thumbFileId ?? 0;
+    if (this.thumbFileId !== thumbFileId) {
+      this.thumbFileId = thumbFileId;
+    }
+    const thumbPath: string = it.thumbPath ?? '';
+    if (this.thumbPath !== thumbPath) {
+      this.thumbPath = thumbPath;
+    }
+    const miniThumb: string = it.miniThumb ?? '';
+    if (this.miniThumb !== miniThumb) {
+      this.miniThumb = miniThumb;
     }
   }
 }

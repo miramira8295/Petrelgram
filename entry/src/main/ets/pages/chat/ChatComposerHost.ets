@@ -70,7 +70,6 @@ export struct ChatComposerHost {
   @Event onSubmit: () => void = (): void => {};
   @Event onEditorFocus: () => void = (): void => {};
   @Event onEditorBlur: () => void = (): void => {};
-  @Event onEditorAreaChange: (area: Area | undefined) => void = (): void => {};
   @Event onActivateEditor: () => void = (): void => {};
   @Event onScheduleEditorMount: () => void = (): void => {};
   @Event onToggleReplyKeyboard: () => void = (): void => {};
@@ -126,7 +125,6 @@ export struct ChatComposerHost {
         onSubmit: this.onSubmit,
         onEditorFocus: this.onEditorFocus,
         onEditorBlur: this.onEditorBlur,
-        onEditorAreaChange: this.onEditorAreaChange,
         onActivateEditor: this.onActivateEditor,
         onScheduleEditorMount: this.onScheduleEditorMount,
         onToggleReplyKeyboard: this.onToggleReplyKeyboard,
@@ -199,6 +197,7 @@ export struct ChatBottomDrawerHost {
   @Param isGroup: boolean = false;
   @Param isChannel: boolean = false;
   @Param privatePollAllowed: boolean = false;
+  @Param privateCallAllowed: boolean = false;
   @Param menuEffectDuration: (duration: number) => number = (duration: number): number => duration;
 
   @Event onAttachPick: (key: string) => void = (_key: string): void => {};
@@ -214,7 +213,7 @@ export struct ChatBottomDrawerHost {
   @LocalBuilder
   attachDrawerContent() {
     AttachPanel({
-      actions: attachActions(this.isGroup, this.isChannel, this.privatePollAllowed),
+      actions: attachActions(this.isGroup, this.isChannel, this.privatePollAllowed, this.privateCallAllowed),
       disabledKeys: this.sendAccess.disabledAttachments(),
       onPick: (key: string): void => { this.onAttachPick(key); },
       effectDuration: this.menuEffectDuration

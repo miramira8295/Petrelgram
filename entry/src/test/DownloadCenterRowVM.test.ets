@@ -47,5 +47,21 @@ export default function downloadCenterRowVMTest() {
       expect(row.rowId).assertEqual(id);
       expect(row.downloaded).assertEqual(600);
     });
+
+    it('同步消息与缩略图字段', 0, () => {
+      const it: DownloadCenterItem = item(100, 0, -42);
+      it.thumbFileId = 88;
+      it.thumbPath = '/thumb/88.jpg';
+      it.miniThumb = 'data:image/jpeg;base64,MINI';
+      const dcRows: DcRow[] = buildDownloadCenterRows([{ section: DC_SECTION_ACTIVE, items: [it] }],
+        defaultDcRowOptions());
+      const vm: DcRowVM = DcRowVM.of(dcRows[1]);
+      expect(vm.fileId).assertEqual(5);
+      expect(vm.chatId).assertEqual(-42);
+      expect(vm.messageId).assertEqual(2);
+      expect(vm.thumbFileId).assertEqual(88);
+      expect(vm.thumbPath).assertEqual('/thumb/88.jpg');
+      expect(vm.miniThumb).assertEqual('data:image/jpeg;base64,MINI');
+    });
   });
 }

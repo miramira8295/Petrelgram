@@ -1,12 +1,15 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { TdObject, TdRequest } from '../main/ets/tdkit/TdTypes';
 import {
-  ForumTopicRow, applyLocalTopicRead, applyTopicCustomEmoji, applyTopicInfoUpdate, applyTopicUpdate,
-  effectiveTopicUnread, parseForumTopic, reconcileTopicRowWithReadWatermark, replaceForumTopicRow, sortTopicRows,
-  startsWithEmojiSymbol, topicAfterDelete, topicBarShown, topicIconColor, topicIdOfMessage
+  ForumParentUnreadDecision, ForumTopicRow, ForumUnreadOverride, ForumUnreadOverrideStep,
+  applyLocalTopicRead, applyTopicCustomEmoji, applyTopicInfoUpdate, applyTopicUpdate,
+  decideForumParentUnread, effectiveTopicUnread, forumTopicsHasMore, parseForumTopic,
+  reconcileForumUnreadOverride, reconcileTopicRowWithReadWatermark, replaceForumTopicRow,
+  sortTopicRows, startsWithEmojiSymbol, topicAfterDelete, topicBarShown, topicIconColor, topicIdOfMessage
 } from '../main/ets/util/forumTopicModel';
 import {
-  clearForumReadWatermarks, knownForumTopicRead, noteForumTopicRead, subscribeForumTopicRead
+  claimForumChatHistorySync, clearForumReadWatermarks, knownForumTopicRead, noteForumTopicRead,
+  rollbackForumChatHistorySync, subscribeForumTopicRead
 } from '../main/ets/util/forumReadWatermark';
 import { BotTopicFlags, botTopicFlagsOf } from '../main/ets/util/botTopicMode';
 import {
@@ -365,6 +368,204 @@ export default function forumTopicModelTest() {
       off();
       clearForumReadWatermarks();
       expect(knownForumTopicRead(-100, 12)).assertEqual(0);
+    });
+
+    it('decides_parent_chat_read_sync_when_all_topics_are_covered_and_read', 0, () => {
+      const noMore: TdObject = { 'total_count': 2, 'next_offset_date': 0, 'next_offset_message_id': 0, 'next_offset_forum_topic_id': 0 };
+      expect(forumTopicsHasMore(noMore, 2)).assertFalse();
+      const moreOffset: TdObject = { 'total_count': 200, 'next_offset_date': 1700000000 };
+      expect(forumTopicsHasMore(moreOffset, 100)).assertTrue();
+      const moreTotal: TdObject = { 'total_count': 150 };
+      expect(forumTopicsHasMore(moreTotal, 100)).assertTrue();
+
+      const readRowA: ForumTopicRow = {
+        threadId: 1, name: 'General', iconColor: '#6FB9F0', isGeneral: true, isClosed: false, isPinned: true,
+        unreadCount: 0, lastMessageText: 'ok', lastMessageId: 500, lastReadInboxId: 500
+      };
+      const readRowB: ForumTopicRow = {
+        threadId: 2, name: 'B', iconColor: '#6FB9F0', isGeneral: false, isClosed: false, isPinned: false,
+        unreadCount: 0, lastMessageText: 'ok', lastMessageId: 300, lastReadInboxId: 300
+      };
+
+      const fullSync: ForumParentUnreadDecision = decideForumParentUnread({
+        query: '',
+        rows: [readRowA, readRowB],
+        hasMoreTopics: false,
+        hasPendingTopicRefresh: false,
+        chatRawUnreadCount: 175,
+        chatUnreadCount: 175,
+        chatLastMessageId: 500,
+        chatLastReadInboxId: 100
+      });
+      expect(fullSync.covered).assertTrue();
+      expect(fullSync.chatHistoryReadThroughId).assertEqual(500);
+      expect(fullSync.calibratedUnreadCount).assertEqual(0);
+
+      // Large forum with next page, but oldest unpinned topic is already behind chatLastReadInboxId
+      const megaCovered: ForumParentUnreadDecision = decideForumParentUnread({
+        query: '',
+        rows: [readRowA, readRowB],
+        hasMoreTopics: true,
+        hasPendingTopicRefresh: false,
+        chatRawUnreadCount: 50,
+        chatUnreadCount: 50,
+        chatLastMessageId: 500,
+        chatLastReadInboxId: 350
+      });
+      expect(megaCovered.covered).assertTrue();
+      expect(megaCovered.chatHistoryReadThroughId).assertEqual(500);
+      expect(megaCovered.calibratedUnreadCount).assertEqual(0);
+
+      // Uncovered page 2 (oldest unpinned topic is newer than chatLastReadInboxId)
+      const uncovered: ForumParentUnreadDecision = decideForumParentUnread({
+        query: '',
+        rows: [readRowA, readRowB],
+        hasMoreTopics: true,
+        hasPendingTopicRefresh: false,
+        chatRawUnreadCount: 50,
+        chatUnreadCount: 50,
+        chatLastMessageId: 500,
+        chatLastReadInboxId: 250
+      });
+      expect(uncovered.covered).assertFalse();
+      expect(uncovered.chatHistoryReadThroughId).assertEqual(0);
+      expect(uncovered.calibratedUnreadCount).assertEqual(-1);
+
+      // Active search filter suppresses parent reconciliation
+      const filtered: ForumParentUnreadDecision = decideForumParentUnread({
+        query: 'inv',
+        rows: [readRowA, readRowB],
+        hasMoreTopics: false,
+        hasPendingTopicRefresh: false,
+        chatRawUnreadCount: 175,
+        chatUnreadCount: 175,
+        chatLastMessageId: 500,
+        chatLastReadInboxId: 100
+      });
+      expect(filtered.covered).assertFalse();
+      expect(filtered.chatHistoryReadThroughId).assertEqual(0);
+
+      // Pending topic refresh suppresses premature clearing
+      const pending: ForumParentUnreadDecision = decideForumParentUnread({
+        query: '',
+        rows: [readRowA, readRowB],
+        hasMoreTopics: false,
+        hasPendingTopicRefresh: true,
+        chatRawUnreadCount: 175,
+        chatUnreadCount: 175,
+        chatLastMessageId: 500,
+        chatLastReadInboxId: 100
+      });
+      expect(pending.chatHistoryReadThroughId).assertEqual(0);
+      expect(pending.calibratedUnreadCount).assertEqual(-1);
+
+      // Racing new message on chat entry ahead of maxTopicLastMessageId clamps sync target and skips 0 override
+      const racing: ForumParentUnreadDecision = decideForumParentUnread({
+        query: '',
+        rows: [readRowA, readRowB],
+        hasMoreTopics: false,
+        hasPendingTopicRefresh: false,
+        chatRawUnreadCount: 175,
+        chatUnreadCount: 175,
+        chatLastMessageId: 520,
+        chatLastReadInboxId: 100
+      });
+      expect(racing.chatHistoryReadThroughId).assertEqual(500);
+      expect(racing.calibratedUnreadCount).assertEqual(-1);
+    });
+
+    it('calibrates_partial_forum_unread_sum_without_advancing_chat_history', 0, () => {
+      const rowA: ForumTopicRow = {
+        threadId: 1, name: 'A', iconColor: '#6FB9F0', isGeneral: false, isClosed: false, isPinned: false,
+        unreadCount: 0, lastMessageText: '', lastMessageId: 500, lastReadInboxId: 500
+      };
+      const rowB: ForumTopicRow = {
+        threadId: 2, name: 'B', iconColor: '#6FB9F0', isGeneral: false, isClosed: false, isPinned: false,
+        unreadCount: 12, lastMessageText: '', lastMessageId: 520, lastReadInboxId: 400
+      };
+      const partial: ForumParentUnreadDecision = decideForumParentUnread({
+        query: '',
+        rows: [rowA, rowB],
+        hasMoreTopics: false,
+        hasPendingTopicRefresh: false,
+        chatRawUnreadCount: 175,
+        chatUnreadCount: 175,
+        chatLastMessageId: 520,
+        chatLastReadInboxId: 100
+      });
+      expect(partial.covered).assertTrue();
+      expect(partial.topicUnreadSum).assertEqual(12);
+      expect(partial.chatHistoryReadThroughId).assertEqual(0);
+      expect(partial.calibratedUnreadCount).assertEqual(12);
+
+      // Never inflates if topic sum >= chat raw unread
+      const inflated: ForumParentUnreadDecision = decideForumParentUnread({
+        query: '',
+        rows: [rowA, rowB],
+        hasMoreTopics: false,
+        hasPendingTopicRefresh: false,
+        chatRawUnreadCount: 10,
+        chatUnreadCount: 10,
+        chatLastMessageId: 520,
+        chatLastReadInboxId: 100
+      });
+      expect(inflated.calibratedUnreadCount).assertEqual(-1);
+    });
+
+    it('reconciles_forum_unread_override_across_worker_snapshots', 0, () => {
+      const initial: ForumUnreadOverride = { unreadCount: 21, rawUnreadCount: 175, lastMessageId: 500, lastReadInboxId: 100 };
+
+      // Unrelated update retains override
+      const kept: ForumUnreadOverrideStep = reconcileForumUnreadOverride(initial, 175, 175, 500, 100);
+      expect(kept.unreadCount).assertEqual(21);
+      expect(kept.nextOverride !== null).assertTrue();
+
+      // New incoming message adds delta (+1)
+      const incoming: ForumUnreadOverrideStep = reconcileForumUnreadOverride(kept.nextOverride!, 176, 176, 505, 100);
+      expect(incoming.unreadCount).assertEqual(22);
+      expect(incoming.nextOverride!.lastMessageId).assertEqual(505);
+
+      // Deleted message reducing raw unread without read advance preserves calibrated count clamped to entryUnread
+      const deleted: ForumUnreadOverrideStep = reconcileForumUnreadOverride(incoming.nextOverride!, 18, 18, 505, 100);
+      expect(deleted.unreadCount).assertEqual(18);
+      expect(deleted.nextOverride === null).assertTrue();
+
+      // Server read watermark advancing drops override
+      const readAdvanced: ForumUnreadOverrideStep = reconcileForumUnreadOverride(initial, 10, 10, 500, 490);
+      expect(readAdvanced.unreadCount).assertEqual(10);
+      expect(readAdvanced.nextOverride === null).assertTrue();
+
+      // Zero entryUnread clears override
+      const cleared: ForumUnreadOverrideStep = reconcileForumUnreadOverride(initial, 0, 0, 500, 500);
+      expect(cleared.unreadCount).assertEqual(0);
+      expect(cleared.nextOverride === null).assertTrue();
+
+      // Zero override stays 0 until server watermark catches up
+      const zeroHold: ForumUnreadOverrideStep = reconcileForumUnreadOverride(
+        { unreadCount: 0, rawUnreadCount: 175, lastMessageId: 500, lastReadInboxId: 100 },
+        175, 175, 500, 100
+      );
+      expect(zeroHold.unreadCount).assertEqual(0);
+      expect(zeroHold.nextOverride !== null).assertTrue();
+    });
+
+    it('dedups_and_rolls_back_forum_chat_history_sync_claims', 0, () => {
+      clearForumReadWatermarks();
+      expect(claimForumChatHistorySync(0, 500)).assertFalse();
+      expect(claimForumChatHistorySync(-100, 0)).assertFalse();
+      expect(claimForumChatHistorySync(-100, 500)).assertTrue();
+      expect(claimForumChatHistorySync(-100, 500)).assertFalse();
+      expect(claimForumChatHistorySync(-100, 400)).assertFalse();
+      expect(claimForumChatHistorySync(-100, 600)).assertTrue();
+
+      // Rollback only clears matching watermark
+      rollbackForumChatHistorySync(-100, 500);
+      expect(claimForumChatHistorySync(-100, 600)).assertFalse();
+      rollbackForumChatHistorySync(-100, 600);
+      expect(claimForumChatHistorySync(-100, 600)).assertTrue();
+
+      clearForumReadWatermarks();
+      expect(claimForumChatHistorySync(-100, 500)).assertTrue();
     });
   });
 }

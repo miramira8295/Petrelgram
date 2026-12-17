@@ -109,6 +109,9 @@ export function viewerEntryFor(base: MessageEntry, it: DownloadCenterItem, messa
   const complete: boolean = it.state === DC_STATE_COMPLETE && it.path !== '';
   if (it.kind === DC_KIND_VIDEO) {
     e.contentType = 'video';
+    e.photoFileId = it.thumbFileId ?? 0;
+    e.photoPath = it.thumbPath ?? '';
+    e.photoMini = it.miniThumb ?? '';
     e.videoFileId = it.fileId;
     e.videoPath = complete ? it.path : '';
     e.videoFileSize = it.size;

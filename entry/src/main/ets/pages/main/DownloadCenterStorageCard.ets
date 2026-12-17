@@ -14,6 +14,7 @@ export struct DownloadCenterStorageCard {
   @Prop wifiOnly: boolean = true;
   onClear: () => void = (): void => {};
   onWifiOnlyChange: (on: boolean) => void = (_on: boolean): void => {};
+  onOpenStorageUsage: () => void = (): void => {};
 
   private cacheRingPercent(): number {
     if (this.cacheBytes <= 0) {
@@ -83,8 +84,13 @@ export struct DownloadCenterStorageCard {
                 Row().width(7).height(7).borderRadius(3.5).backgroundColor(COLOR_PRIMARY);
                 Text(this.cacheLabel())
                   .fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY).maxLines(1)
+                  .layoutWeight(1)
                   .textOverflow({ overflow: TextOverflow.Ellipsis });
+                SymbolGlyph($r('sys.symbol.chevron_right'))
+                  .fontSize(11).fontColor([COLOR_PRIMARY]).opacity(0.75);
               }
+              .width('100%')
+              .alignItems(VerticalAlign.Center);
               Text(this.cacheText())
                 .fontSize(13.5).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY).maxLines(1)
                 .textOverflow({ overflow: TextOverflow.Ellipsis });
@@ -93,7 +99,13 @@ export struct DownloadCenterStorageCard {
             .alignItems(HorizontalAlign.Start)
             .padding({ left: 10, right: 10, top: 7, bottom: 7 })
             .backgroundColor(accentSoft())
-            .borderRadius(10);
+            .borderRadius(10)
+            .hoverEffect(HoverEffect.Highlight)
+            .onClick((): void => {
+              if (!this.clearing) {
+                this.onOpenStorageUsage();
+              }
+            });
 
             Column({ space: 3 }) {
               Row({ space: 5 }) {

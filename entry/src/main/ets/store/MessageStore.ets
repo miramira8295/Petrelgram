@@ -3,7 +3,7 @@ import { createRichTaskEditContent, updateRichTaskChecked } from '../util/richMe
 import { parseComposeMarkdown, composeFormattedText, markdownForEditing } from '../util/composeMarkdown';
 import { ChecklistOperations } from '../util/checklistOperations';
 import { inputChecklist } from '../util/checklistRequest';
-import { getTdClient, getUiAbilityContext } from '../tdkit/Globals';
+import { getConnectionState, getTdClient, getUiAbilityContext } from '../tdkit/Globals';
 import { downloadSaveService } from '../services/DownloadSaveNotification';
 import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { pollVoteIds, pollVoteOptions } from '../util/pollVoteOptions';
@@ -41,7 +41,7 @@ import { formatPreview } from '../util/formatPreview';
 import { PinnedEntry, pinnedEntryOf, hasUnreadPinnedMessages, PINNED_FETCH_LIMIT } from '../util/pinnedEntry';
 import { unpinAllRequest } from '../util/unpinAllRequest';
 import { RecentValues } from '../util/recentValues';
-import { historyPageDetached, windowHasUnsent } from '../util/historyWindowJoin';
+import { historyPageDetached, reconcileMessagesInRange, windowHasUnsent } from '../util/historyWindowJoin';
 import { resumeBeatsUnread } from '../util/chatResume';
 import { formatMemberCount } from '../util/formatMemberCount';
 import {
@@ -79,8 +79,9 @@ import { stickerFramesCached, warmStickerFrameIndex } from '../services/stickerF
 import { ALPHA_MAX_BUCKET } from '../util/webm/alphaCacheKey';
 import { getMessageFilterStore } from './MessageFilterStore';
 import {
-  CompiledChatFilter, FilterableMessage, MAX_FILTER_AUTO_BACKFILL, MIN_VISIBLE_INITIAL_MESSAGES,
-  messageMatchesFilter, shouldAutoBackfillFilteredPage
+  CompiledChatFilter, EffectiveReadTarget, FilterableMessage, MAX_FILTER_AUTO_BACKFILL,
+  MIN_VISIBLE_INITIAL_MESSAGES, ReadWatermarkCandidate,
+  messageMatchesFilter, resolveEffectiveReadTarget, shouldAutoBackfillFilteredPage
 } from '../util/messageFilter';
 
 const PAGE: number = 30;
@@ -110,6 +111,8 @@ const THUMB_MAX_ACTIVE_PER_DC: number = 4;
 const THUMB_MAX_ACTIVE_PER_DC_SLOW: number = 2;
 const THUMB_INFLIGHT_LEASE_MS: number = 15000;
 const INITIAL_TAIL_MEDIA_LIMIT: number = 24;
+const FROM_CACHE_RECONCILE_DEBOUNCE_MS: number = 200;
+const PREFETCH_RECONCILE_DELAY_MS: number = 150;
 let nextMessageStoreViewportId: number = 0;
 
 function recordPhotoSizesDc(photo: TdObject | undefined): void {
@@ -463,6 +466,11 @@ export class MessageStore {
   // purely from history can never view it and the unread badge sticks at 1.
   // Grafted into the timeline once the loaded window reaches the live tail.
   private pendingLastMessage: TdObject | null = null;
+  private injectedTailId: number = 0;
+  private needsConnectionSync: boolean = false;
+  private fromCacheRefreshTimer: number = -1;
+  private fromCacheAnchorId: number = 0;
+  private prefetchReconcileTimer: number = -1;
   // A newly joined chat can expose its sole unread join notice only through
   // chat.last_message. Because it is guaranteed to be the initial unread
   // target, acknowledge it once the first real timeline snapshot is ready.
@@ -709,6 +717,28 @@ export class MessageStore {
     }));
     this.unsubs.push(this.client.onUpdate('updatePoll', (u: TdObject) => this.onPoll(u)));
     this.unsubs.push(this.client.onUpdate('updateDeleteMessages', (u: TdObject) => this.onDelete(u)));
+    const connState: string = getConnectionState();
+    this.needsConnectionSync = connState !== '' && connState !== 'connectionStateReady';
+    this.unsubs.push(this.client.onUpdate('updateConnectionState', (u: TdObject): void => {
+      const stateObj = u['state'] as TdObject | undefined;
+      const next: string = (stateObj?.['@type'] as string | undefined) ?? '';
+      if (next === '') { return; }
+      if (next !== 'connectionStateReady') {
+        this.needsConnectionSync = true;
+        return;
+      }
+      if (!this.needsConnectionSync || this.closed) { return; }
+      this.needsConnectionSync = false;
+      if (this.initialHistoryState !== 'ready' || this.latestPending || this.pendingAround !== null) {
+        return;
+      }
+      if (!this.hasMoreNewer) {
+        this.loadHistory(0);
+      } else if (this.messages.length > 0) {
+        const mid: number = this.messages[Math.floor(this.messages.length / 2)].id;
+        this.reconcileWindowAround(mid);
+      }
+    }));
     this.unsubs.push(this.client.onUpdate('updateChatReadInbox', (u: TdObject) => this.onReadInbox(u)));
     this.unsubs.push(this.client.onUpdate('updateChatReadOutbox', (u: TdObject) => this.onReadOutbox(u)));
     this.unsubs.push(this.client.onUpdate('updateDirectMessagesChatTopic',
@@ -838,6 +868,17 @@ export class MessageStore {
       clearTimeout(this.hydrateTimer);
       this.hydrateTimer = -1;
     }
+    if (this.fromCacheRefreshTimer !== -1) {
+      clearTimeout(this.fromCacheRefreshTimer);
+      this.fromCacheRefreshTimer = -1;
+    }
+    if (this.prefetchReconcileTimer !== -1) {
+      clearTimeout(this.prefetchReconcileTimer);
+      this.prefetchReconcileTimer = -1;
+    }
+    this.fromCacheAnchorId = 0;
+    this.needsConnectionSync = false;
+    this.injectedTailId = 0;
     this.initialPublicationReleaseAt = 0;
     this.initialPublicationKind = '';
     this.pinnedResolveSeq++;
@@ -875,6 +916,7 @@ export class MessageStore {
     this.pinnedIds = [];
     this.pinnedEntries = [];
     this.pendingLastMessage = null;
+    this.injectedTailId = 0;
     this.olderPrefetchResult = null;
     this.olderPrefetchRemainder = null;
     this.scopedUnread = null;
@@ -1958,6 +2000,10 @@ export class MessageStore {
     const seq: number = ++this.historyJumpSeq;
     this.pendingAround = null;
     this.latestPending = false;
+    if (this.prefetchReconcileTimer !== undefined && this.prefetchReconcileTimer !== -1) {
+      clearTimeout(this.prefetchReconcileTimer);
+      this.prefetchReconcileTimer = -1;
+    }
     if (this.closed || (!interruptedSendFollow && !interruptedInitialLoad)) { return; }
     // The page may start a replacement in this same turn. Let it take ownership before
     // releasing staged sends or supplying the first readable page after a canceled jump.
@@ -1988,6 +2034,10 @@ export class MessageStore {
     this.newerPending = false;
     this.initialFillTries = 0;
     this.userDrivenAppendPending = false;
+    if (this.prefetchReconcileTimer !== undefined && this.prefetchReconcileTimer !== -1) {
+      clearTimeout(this.prefetchReconcileTimer);
+      this.prefetchReconcileTimer = -1;
+    }
     this.clearOlderPrefetch();
   }
 
@@ -3485,6 +3535,8 @@ export class MessageStore {
   private loadHistory(fromId: number): void {
     if (this.latestPending || this.pendingAround !== null || this.closed) { return; }
     const seq: number = this.historyJumpSeq;
+    const tailCutoffId: number = fromId === 0 && this.messages.length > 0
+      ? this.messages[this.messages.length - 1].id : 0;
     const req = this.historyRequest(fromId, 0);
     // 首屏页刻意取小。实测把通知风暴整个压掉后首帧依然掉帧——瓶颈是一帧里
     // 构建 30 个 MessageBubble 本身。12 条铺满一屏出头；'latest' 的短页补链
@@ -3494,7 +3546,7 @@ export class MessageStore {
     }
     this.client.send(req).then((res: TdObject) => {
       if (seq !== this.historyJumpSeq) { return; }
-      this.onHistory(res, fromId === 0 ? 'latest' : 'history');
+      this.onHistory(res, fromId === 0 ? 'latest' : 'history', true, tailCutoffId);
     })
       .catch((e: TdError) => {
       if (seq !== this.historyJumpSeq) { return; }
@@ -3540,36 +3592,62 @@ export class MessageStore {
     this.notify('paginationState');
   }
 
-  private onHistory(res: TdObject, kind: string = 'history'): void {
+  private reconcileWindowAround(anchorId: number): void {
+    if (this.closed || anchorId <= 0 || this.initialHistoryState !== 'ready' || this.pendingAround !== null) {
+      return;
+    }
+    const windowSeq: number = this.historyWindowSeq;
+    const seq: number = this.historyJumpSeq;
+    const req = this.historyRequest(anchorId, -Math.floor(PAGE / 2), PAGE);
+    this.client.send(req).then((res: TdObject): void => {
+      if (this.closed || seq !== this.historyJumpSeq || windowSeq !== this.historyWindowSeq) {
+        return;
+      }
+      this.onHistory(res, 'reconcile', true, 0);
+    }).catch((e: TdError): void => {
+      logW(`MessageStore.reconcileWindowAround(${anchorId}) failed: ${e.message}`);
+    });
+  }
+
+  private onHistory(res: TdObject, kind: string = 'history',
+    reconcileRange: boolean = true, reconcileTailUpToId: number = 0): void {
     const arr = (res['messages'] as TdObject[] | undefined) ?? [];
-    if (this.initialHistoryState !== 'ready' && (kind === 'latest' || kind === 'around')) {
-      // 首页即将发布：接下来的解析回填进入宽合并窗（见 notifySoon）。
-      this.initialSettleStart = Date.now();
+    const isReconcile: boolean = kind === 'reconcile';
+    if (isReconcile && arr.length === 0) {
+      return;
     }
-    this.initialHistoryState = 'ready';
-    this.initialHistoryError = '';
-    if (kind === 'latest') {
-      // TDLib may legally return FEWER messages than requested — for a chat
-      // visited the first time, commonly just one (its newest message) — even
-      // though more history exists. Only an empty result proves the chat has
-      // no messages; a short non-empty page keeps older-paging enabled and is
-      // backfilled immediately below.
-      this.hasMoreOlder = arr.length > 0;
-      this.olderLoadState = this.hasMoreOlder ? 'idle' : 'end';
-      this.hasMoreNewer = false;
-      this.newerLoadState = 'end';
+    if (!isReconcile) {
+      if (this.initialHistoryState !== 'ready' && (kind === 'latest' || kind === 'around')) {
+        // 首页即将发布：接下来的解析回填进入宽合并窗（见 notifySoon）。
+        this.initialSettleStart = Date.now();
+      }
+      this.initialHistoryState = 'ready';
+      this.initialHistoryError = '';
+      if (kind === 'latest') {
+        // TDLib may legally return FEWER messages than requested — for a chat
+        // visited the first time, commonly just one (its newest message) — even
+        // though more history exists. Only an empty result proves the chat has
+        // no messages; a short non-empty page keeps older-paging enabled and is
+        // backfilled immediately below.
+        this.hasMoreOlder = arr.length > 0;
+        this.olderLoadState = this.hasMoreOlder ? 'idle' : 'end';
+        this.hasMoreNewer = false;
+        this.newerLoadState = 'end';
+      }
+      // Keyboard fallback is probed from the live tail separately. Scanning an
+      // arbitrary around/older page here can resurrect a stale keyboard that a
+      // newer remove marker already superseded.
+      this.ensureKeyboardHistoryProbe();
     }
-    // Keyboard fallback is probed from the live tail separately. Scanning an
-    // arbitrary around/older page here can resurrect a stale keyboard that a
-    // newer remove marker already superseded.
-    this.ensureKeyboardHistoryProbe();
     for (const m of arr) {
       recordMessageContentFileDcs(m['content'] as TdObject | undefined);
     }
     const entries: MessageEntry[] = arr.map((m: TdObject): MessageEntry => buildMessageEntry(m, this.users));
-    logI(`[StoreDiag] onHistory kind=${kind} got=${arr.length}` +
-      ` rowsBefore=${this.messages.length} oldest=${this.oldestId}`);
-    this.logWindowGap(kind);
+    if (!isReconcile) {
+      logI(`[StoreDiag] onHistory kind=${kind} got=${arr.length}` +
+        ` rowsBefore=${this.messages.length} oldest=${this.oldestId}`);
+      this.logWindowGap(kind);
+    }
     // Continuity check for the newest page. If it does not overlap the loaded
     // window — its oldest id is newer than everything we hold — then the pages
     // between were never fetched (they were delivered while the process was
@@ -3650,9 +3728,97 @@ export class MessageStore {
         this.newerGapRetries = NEWER_GAP_RETRIES;
       }
     }
+    let prunedIds: number[] = [];
+    let beforeIds: Set<number> | null = null;
+    if (isReconcile) {
+      beforeIds = new Set<number>();
+      for (const existingMsg of this.messages) {
+        beforeIds.add(existingMsg.id);
+      }
+    }
+    if (reconcileRange && entries.length > 0 && this.messages.length > 0) {
+      let pageOldest: number = entries[0].id;
+      let pageNewest: number = entries[0].id;
+      const pageIds: Set<number> = new Set<number>();
+      for (const e of entries) {
+        pageIds.add(e.id);
+        if (e.id < pageOldest) { pageOldest = e.id; }
+        if (e.id > pageNewest) { pageNewest = e.id; }
+      }
+      const rangeMaxId: number = (kind === 'latest' || isReconcile) && reconcileTailUpToId > pageNewest
+        ? reconcileTailUpToId : pageNewest;
+      const protectedIds: Set<number> = new Set<number>();
+      if (this.threadRootId !== undefined && this.threadRootId > 0) {
+        protectedIds.add(this.threadRootId);
+      }
+      if (this.initialJoinServiceReadId !== undefined && this.initialJoinServiceReadId > 0) {
+        protectedIds.add(this.initialJoinServiceReadId);
+      }
+      if (this.injectedTailId !== undefined && this.injectedTailId > 0 &&
+        this.injectedTailId === this.chatLastMessageId) {
+        protectedIds.add(this.injectedTailId);
+      }
+      const reconciled = reconcileMessagesInRange(
+        this.messages, pageIds, pageOldest, rangeMaxId, ID_STEP, protectedIds);
+      if (reconciled.removedIds.length > 0) {
+        prunedIds = reconciled.removedIds;
+        this.messages = reconciled.kept;
+        logI(`[StoreDiag] history reconcile pruned ids=${prunedIds.length}` +
+          ` kind=${kind} range=[${pageOldest}..${rangeMaxId}]`);
+        const removedSet: Set<number> = new Set<number>(prunedIds);
+        const unavailableLabel: string = str('mb_reply_unavailable');
+        for (const removedId of prunedIds) {
+          this.liveArrivals?.delete(removedId);
+          this.filterCache?.delete(removedId);
+          if (this.repliedPreview !== undefined) {
+            this.repliedPreview.set(removedId, {
+              senderName: '', text: unavailableLabel, thumbPath: '', thumbSticker: false, diceLayers: []
+            });
+          }
+        }
+        if (this.messages.some((m: MessageEntry): boolean =>
+          m.replyToMessageId > 0 && removedSet.has(m.replyToMessageId))) {
+          this.messages = this.messages.map((m: MessageEntry): MessageEntry => {
+            if (m.replyToMessageId <= 0 || !removedSet.has(m.replyToMessageId)) {
+              return m;
+            }
+            const c = cloneMessage(m);
+            c.replySenderName = '';
+            c.replyText = unavailableLabel;
+            c.replyThumbPath = '';
+            c.replyThumbSticker = false;
+            c.replyDiceLayers = [];
+            return c;
+          });
+        }
+        if (this.pinnedIds !== undefined && this.pinnedIds.some((id: number): boolean => removedSet.has(id))) {
+          this.removePinnedIds(removedSet);
+          this.resolvePinned();
+        }
+        if (this.chatLastMessageId > 0 && removedSet.has(this.chatLastMessageId) && !this.hasMoreNewer) {
+          this.chatLastMessageId = this.messages.length > 0
+            ? this.messages[this.messages.length - 1].id : 0;
+        }
+      }
+    }
     this.upsertBatch(entries);
     if (this.messages.length > 0) {
       this.oldestId = this.messages[0].id;
+    } else {
+      this.oldestId = 0;
+    }
+    if (isReconcile) {
+      const added: boolean = beforeIds !== null && entries.some((e: MessageEntry): boolean => !beforeIds!.has(e.id));
+      if (prunedIds.length > 0 || added) {
+        this.resolveReplies();
+        this.resolveForwardTitles();
+        this.requestPhotos();
+        this.resolveSenderAvatars(entries);
+        this.resolveCommentAvatars(entries);
+        this.syncTailFromChatLast();
+        this.notify('update');
+      }
+      return;
     }
     // First-visit backfill: chain one older-page request when the initial
     // response came back short, so the page fills in right after the first
@@ -3831,7 +3997,9 @@ export class MessageStore {
       logW(`[StoreDiag] inject tail id=${id} newestId=${newestId}` +
         ` skipped=${skipped} windowLen=${this.messages.length}`);
     }
-    this.upsert(buildMessageEntry(m, this.users));
+    const injected: MessageEntry = buildMessageEntry(m, this.users);
+    this.injectedTailId = injected.id;
+    this.upsert(injected);
   }
 
   // `messageChatJoinByLink` / the equivalent member-add notice can be LOCAL:
@@ -3852,6 +4020,7 @@ export class MessageStore {
        entry.systemType !== 'messageChatAddMembers')) {
       return;
     }
+    this.injectedTailId = entry.id;
     this.upsert(entry);
     this.pendingLastMessage = null;
     this.initialJoinServiceReadId = entry.id;
@@ -4412,15 +4581,50 @@ export class MessageStore {
     const fromCache = (u['from_cache'] as boolean | undefined) ?? false;
     const incoming = (u['message_ids'] as number[] | undefined) ?? [];
     if (fromCache && !permanent) {
-      // 诊断：确认"窗口被挖空"确实来自这一路。查完连同下面那条一起删。
+      // 诊断：确认"窗口被挖空"确实来自这一路。命中当前窗口或预取缓存时，触发防抖回源校验。
+      const incomingSet = new Set<number>(incoming);
       let hit: number = 0;
+      let firstHitId: number = 0;
       for (const e of this.messages) {
-        if (incoming.indexOf(e.id) >= 0) {
+        if (incomingSet.has(e.id)) {
+          if (firstHitId === 0) {
+            firstHitId = e.id;
+          }
           hit++;
+        }
+      }
+      if (this.olderPrefetchResult !== null && this.olderPrefetchResult !== undefined) {
+        const resMsgs = (this.olderPrefetchResult['messages'] as TdObject[] | undefined) ?? [];
+        if ((this.olderPrefetchAnchorId !== undefined && incomingSet.has(this.olderPrefetchAnchorId)) ||
+          resMsgs.some((m: TdObject): boolean => incomingSet.has((m['id'] as number | undefined) ?? 0))) {
+          this.clearOlderPrefetch?.();
         }
       }
       logW(`[StoreDiag] delete from_cache ids=${incoming.length}` +
         ` inWindow=${hit} rows=${this.messages.length} ignored`);
+      if (hit > 0 && !this.closed && this.initialHistoryState === 'ready') {
+        this.fromCacheAnchorId = firstHitId;
+        if (this.fromCacheRefreshTimer !== undefined && this.fromCacheRefreshTimer !== -1) {
+          clearTimeout(this.fromCacheRefreshTimer);
+        }
+        const seq: number = this.historyJumpSeq;
+        const windowSeq: number = this.historyWindowSeq;
+        this.fromCacheRefreshTimer = setTimeout((): void => {
+          this.fromCacheRefreshTimer = -1;
+          if (this.closed || seq !== this.historyJumpSeq || windowSeq !== this.historyWindowSeq ||
+            this.initialHistoryState !== 'ready') {
+            return;
+          }
+          if (!this.hasMoreNewer) {
+            this.loadHistory(0);
+          } else {
+            const anchor: number = this.fromCacheAnchorId > 0 && this.indexOf(this.fromCacheAnchorId) >= 0
+              ? this.fromCacheAnchorId
+              : (this.messages.length > 0 ? this.messages[Math.floor(this.messages.length / 2)].id : 0);
+            this.reconcileWindowAround(anchor);
+          }
+        }, FROM_CACHE_RECONCILE_DEBOUNCE_MS);
+      }
       return;
     }
     const removeIds = incoming;
@@ -4430,6 +4634,88 @@ export class MessageStore {
     }
     const set = new Set<number>(removeIds);
     this.messages = this.messages.filter((e: MessageEntry) => !set.has(e.id));
+    if (this.oldestId !== undefined) {
+      this.oldestId = this.messages.length > 0 ? this.messages[0].id : 0;
+    }
+    if (this.injectedTailId !== undefined && this.injectedTailId > 0 && set.has(this.injectedTailId)) {
+      this.injectedTailId = 0;
+    }
+    if (this.chatLastMessageId !== undefined && this.chatLastMessageId > 0 &&
+      set.has(this.chatLastMessageId) && this.hasMoreNewer !== true) {
+      this.chatLastMessageId = this.messages.length > 0 ? this.messages[this.messages.length - 1].id : 0;
+    }
+    if (this.liveArrivals !== undefined) {
+      for (const removedId of removeIds) { this.liveArrivals.delete(removedId); }
+    }
+    if (this.filterCache !== undefined) {
+      for (const removedId of removeIds) { this.filterCache.delete(removedId); }
+    }
+    if (this.pendingLastMessage !== null && this.pendingLastMessage !== undefined) {
+      const pendingId: number = (this.pendingLastMessage['id'] as number | undefined) ?? 0;
+      if (set.has(pendingId)) {
+        this.pendingLastMessage = null;
+      }
+    }
+    if (this.olderPrefetchAnchorId !== undefined && this.olderPrefetchAnchorId > 0 &&
+      set.has(this.olderPrefetchAnchorId)) {
+      this.olderPrefetchAnchorId = 0;
+      this.olderPrefetchResult = null;
+      this.olderPrefetchRemainderAnchorId = 0;
+      this.olderPrefetchRemainder = null;
+    } else {
+      if (this.olderPrefetchResult !== null && this.olderPrefetchResult !== undefined) {
+        const resArr = (this.olderPrefetchResult['messages'] as TdObject[] | undefined) ?? [];
+        const filteredRes = resArr.filter((m: TdObject): boolean => !set.has((m['id'] as number | undefined) ?? 0));
+        if (filteredRes.length !== resArr.length) {
+          if (filteredRes.length === 0) {
+            this.olderPrefetchResult = null;
+          } else {
+            const copy: TdObject = { '@type': (this.olderPrefetchResult['@type'] as string | undefined) ?? 'messages' };
+            copy['total_count'] = filteredRes.length;
+            copy['messages'] = filteredRes;
+            this.olderPrefetchResult = copy;
+          }
+        }
+      }
+      if (this.olderPrefetchRemainder !== null && this.olderPrefetchRemainder !== undefined) {
+        const remArr = (this.olderPrefetchRemainder['messages'] as TdObject[] | undefined) ?? [];
+        const filteredRem = remArr.filter((m: TdObject): boolean => !set.has((m['id'] as number | undefined) ?? 0));
+        if (filteredRem.length !== remArr.length) {
+          if (filteredRem.length === 0) {
+            this.olderPrefetchRemainder = null;
+            this.olderPrefetchRemainderAnchorId = 0;
+          } else {
+            const copy: TdObject = { '@type': (this.olderPrefetchRemainder['@type'] as string | undefined) ?? 'messages' };
+            copy['total_count'] = filteredRem.length;
+            copy['messages'] = filteredRem;
+            this.olderPrefetchRemainder = copy;
+          }
+        }
+      }
+    }
+    if (this.repliedPreview !== undefined) {
+      const unavailableLabel: string = str('mb_reply_unavailable');
+      for (const removedId of removeIds) {
+        this.repliedPreview.set(removedId, {
+          senderName: '', text: unavailableLabel, thumbPath: '', thumbSticker: false, diceLayers: []
+        });
+      }
+      if (this.messages.some((e: MessageEntry): boolean =>
+        e.replyToMessageId > 0 && set.has(e.replyToMessageId))) {
+        this.messages = this.messages.map((e: MessageEntry): MessageEntry => {
+          if (e.replyToMessageId <= 0 || !set.has(e.replyToMessageId)) {
+            return e;
+          }
+          const c = cloneMessage(e);
+          c.replySenderName = '';
+          c.replyText = unavailableLabel;
+          c.replyThumbPath = '';
+          c.replyThumbSticker = false;
+          c.replyDiceLayers = [];
+          return c;
+        });
+      }
+    }
     this.notifySoon();
     if (this.pinnedIds.some((id: number): boolean => set.has(id))) {
       this.removePinnedIds(set);
@@ -7561,7 +7847,8 @@ export class MessageStore {
         }
         return;
       }
-      this.onHistory(res, route.kind === ROUTE_AROUND ? 'around' : 'latest');
+      this.onHistory(res, route.kind === ROUTE_AROUND ? 'around' : 'latest', false, 0);
+      this.schedulePrefetchReconcile(route);
     }).catch((e: TdError): void => {
       if (seq !== this.historyJumpSeq) { return; }
       // 预取失败：按原路重来一次，用户看不出区别，只是没提速。
@@ -7573,6 +7860,34 @@ export class MessageStore {
       }
     });
     return true;
+  }
+
+  private schedulePrefetchReconcile(route: InitialPageRoute): void {
+    if (this.closed) {
+      return;
+    }
+    if (this.prefetchReconcileTimer !== -1) {
+      clearTimeout(this.prefetchReconcileTimer);
+    }
+    const seq: number = this.historyJumpSeq;
+    const windowSeq: number = this.historyWindowSeq;
+    this.prefetchReconcileTimer = setTimeout((): void => {
+      this.prefetchReconcileTimer = -1;
+      if (this.closed || seq !== this.historyJumpSeq || windowSeq !== this.historyWindowSeq ||
+        this.initialHistoryState !== 'ready') {
+        return;
+      }
+      const connState: string = getConnectionState();
+      if (connState !== '' && connState !== 'connectionStateReady') {
+        this.needsConnectionSync = true;
+        return;
+      }
+      if (route.kind === ROUTE_AROUND) {
+        this.reconcileWindowAround(route.fromMessageId);
+      } else if (!this.hasMoreNewer && !this.latestPending && this.pendingAround === null) {
+        this.loadHistory(0);
+      }
+    }, PREFETCH_RECONCILE_DELAY_MS);
   }
 
   private requestInitialPage(): void {
@@ -7808,11 +8123,30 @@ export class MessageStore {
     } finally { drawnStageMetrics.end(traced); }
   }
 
-  markViewed(maxVisibleId: number): void {
+  markViewed(maxVisibleId: number, atLiveTail: boolean = false): number {
     const traced = drawnStageMetrics.begin(DrawnStage.ReadViewed);
     try {
-      if (this.closed || maxVisibleId <= this.viewedUpTo) {
-        return;
+      let effectiveId: number = maxVisibleId;
+      if (!this.closed && (this.isGroupFlag || this.isChannel)) {
+        const compiled: CompiledChatFilter | null = getMessageFilterStore().compiledForChat(this.chatId);
+        if (compiled !== null && this.messages.length > 0) {
+          const candidates: ReadWatermarkCandidate[] = [];
+          for (const m of this.messages) {
+            candidates.push({
+              id: m.id,
+              blocked: this.isEntryBlocked(m, compiled),
+              containsUnreadMention: m.containsUnreadMention === true
+            });
+          }
+          const target: EffectiveReadTarget = resolveEffectiveReadTarget(candidates, maxVisibleId, atLiveTail);
+          effectiveId = target.readThroughId;
+          if (target.blockedMentionIds.length > 0) {
+            this.markVisibleMentions(target.blockedMentionIds);
+          }
+        }
+      }
+      if (this.closed || effectiveId <= this.viewedUpTo) {
+        return effectiveId;
       }
       if (this.viewReceiptQueue === null) {
         this.viewReceiptQueue = new ViewReceiptQueue({
@@ -7842,7 +8176,8 @@ export class MessageStore {
           }
         });
       }
-      this.viewReceiptQueue.mark(maxVisibleId);
+      this.viewReceiptQueue.mark(effectiveId);
+      return effectiveId;
     } finally { drawnStageMetrics.end(traced); }
   }
 

@@ -226,5 +226,51 @@ function setup(prefs = new Map()) {
   assert.equal(f.store.hasMore(), false);
 }
 
+// TDLib 404 Not Found and 400 missing-file variants clear list errors and prune dead non-background records.
+{
+  const prefs = new Map();
+  const f = setup(prefs);
+  for (const id of [101, 102, 103, 104, 105]) { f.note(id, false); }
+  f.note(106, true);
+  f.ctx.pause(106, true);
+  f.state.getFile = id => {
+    if (id === 101 || id === 106) throw Object.assign(new Error('Not Found'), {code: 404});
+    if (id === 102) throw Object.assign(new Error('File not found'), {code: 400});
+    if (id === 103) throw Object.assign(new Error('Wrong file identifier'), {code: 400});
+    if (id === 104) throw Object.assign(new Error('File identifier is invalid'), {code: 400});
+    if (id === 105) throw Object.assign(new Error('Unknown file identifier'), {code: 400});
+    return file(id);
+  };
+  await f.open();
+  assert.deepEqual(f.ids(), []);
+  assert.equal(f.store.hasListError(), false);
+  assert.equal(f.store.hasListErrorForTab('all'), false);
+  assert.equal(f.store.hasListErrorForTab('video'), false);
+  assert.deepEqual(Array.from(f.ctx.registered(), r => r.fileId), [106]);
+  const callsBeforeRetry = f.calls.filter(req => req['@type'] === 'getFile' && req.file_id >= 101 && req.file_id <= 106).length;
+  await f.store.retryList({});
+  const callsAfterRetry = f.calls.filter(req => req['@type'] === 'getFile' && req.file_id >= 101 && req.file_id <= 106).length;
+  assert.equal(callsAfterRetry, callsBeforeRetry);
+}
+
+// Transient getFile error only scopes list error to all and the matching kind tab; search failure scopes all tabs.
+{
+  const f = setup();
+  f.note(201, false);
+  f.state.getFile = () => { throw timeout(); };
+  await f.open();
+  assert.equal(f.store.hasListError(), true);
+  assert.equal(f.store.hasListErrorForTab('all'), true);
+  assert.equal(f.store.hasListErrorForTab('video'), true);
+  assert.equal(f.store.hasListErrorForTab('photo'), false);
+  assert.equal(f.store.hasListErrorForTab('file'), false);
+
+  const g = setup();
+  g.state.searched = () => { throw timeout(); };
+  await g.open();
+  assert.equal(g.store.hasListErrorForTab('all'), true);
+  assert.equal(g.store.hasListErrorForTab('photo'), true);
+}
+
 await testDownloadCenterPresentation();
 console.log('PASS: download provenance, transient failures/retry, paging, live list updates, refresh ownership, bounded registry and presentation.');

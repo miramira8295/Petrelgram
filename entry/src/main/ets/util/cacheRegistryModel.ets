@@ -22,6 +22,7 @@ export interface CacheRecord {
   paused?: boolean;
   // 用户对这一条点过「用流量继续」：「只在 Wi‑Fi 下后台缓存」对它不生效。只由 withCacheAllowCellular 改。
   allowCellular?: boolean;
+  thumbFileId?: number;
 }
 
 function pickText(next: string, prev: string): string {
@@ -39,6 +40,7 @@ export function upsertCacheRecord(list: CacheRecord[], rec: CacheRecord, cap: nu
   }
   const prev: CacheRecord | undefined = list.find((r: CacheRecord): boolean => r.fileId === rec.fileId);
   const hasSource: boolean = rec.chatId !== 0 && rec.messageId > 0;
+  const thumbFileId: number = pickNumber(rec.thumbFileId ?? 0, prev !== undefined ? (prev.thumbFileId ?? 0) : 0);
   const merged: CacheRecord = prev === undefined ? rec : {
     fileId: rec.fileId,
     chatId: hasSource ? rec.chatId : prev.chatId,
@@ -51,7 +53,8 @@ export function upsertCacheRecord(list: CacheRecord[], rec: CacheRecord, cap: nu
     background: rec.background || prev.background,
     addedAt: rec.addedAt,
     paused: prev.paused,
-    allowCellular: prev.allowCellular
+    allowCellular: prev.allowCellular,
+    thumbFileId: thumbFileId > 0 ? thumbFileId : undefined
   };
   const rest: CacheRecord[] = list.filter((r: CacheRecord): boolean => r.fileId !== rec.fileId);
   return [merged, ...rest].slice(0, Math.max(1, cap));
@@ -87,6 +90,7 @@ export function parseCacheRecords(json: string): CacheRecord[] {
       if (fileId <= 0) {
         continue;
       }
+      const thumbFileId: number = numberField(raw, 'thumbFileId');
       out.push({
         fileId: fileId,
         chatId: numberField(raw, 'chatId'),
@@ -99,7 +103,8 @@ export function parseCacheRecords(json: string): CacheRecord[] {
         background: (raw['background'] as boolean | undefined) === true,
         addedAt: numberField(raw, 'addedAt'),
         paused: (raw['paused'] as boolean | undefined) === true,
-        allowCellular: (raw['allowCellular'] as boolean | undefined) === true
+        allowCellular: (raw['allowCellular'] as boolean | undefined) === true,
+        thumbFileId: thumbFileId > 0 ? thumbFileId : undefined
       });
     }
     return out;
@@ -116,7 +121,7 @@ export function copyCacheRecord(r: CacheRecord): CacheRecord {
   return {
     fileId: r.fileId, chatId: r.chatId, messageId: r.messageId, kind: r.kind, name: r.name, size: r.size,
     mimeType: r.mimeType, preview: r.preview, background: r.background, addedAt: r.addedAt, paused: r.paused,
-    allowCellular: r.allowCellular
+    allowCellular: r.allowCellular, thumbFileId: r.thumbFileId
   };
 }
 

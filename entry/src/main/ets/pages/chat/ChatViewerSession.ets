@@ -10,6 +10,9 @@ import { albumCanvasTransitionFor, takeAlbumCanvasAnchor } from '../../util/albu
 import { ViewerUnderlay } from '../../util/viewerUnderlay';
 import { MessageStore } from '../../store/MessageStore';
 import { VIEWER_CHROME_ON_OPEN } from './MediaViewerOverlay';
+import { VideoPlaybackSnapshot } from '../../util/floatingVideoRuntime';
+import { DEFAULT_SPEED_IDX } from '../../util/playerChrome';
+import { QUALITY_AUTO } from '../../util/videoVariants';
 
 export interface ChatViewerSessionHost {
   onTargetChanged: () => void;
@@ -52,6 +55,11 @@ export class ChatViewerSession {
   viewerInitIdx: number = 0;
   viewerPositionMs: number = 0;
   viewerStartPositionMs: number = 0;
+  viewerStartSpeedIndex: number = DEFAULT_SPEED_IDX;
+  viewerStartPaused: boolean = false;
+  viewerStartHasQuality: boolean = false;
+  viewerStartQuality: number = QUALITY_AUTO;
+  viewerStartQualityManual: boolean = false;
 
   @Trace underlayHidden: boolean = false;
   readonly underlay: ViewerUnderlay = new ViewerUnderlay((hidden: boolean): void => {
@@ -279,6 +287,11 @@ export class ChatViewerSession {
     // 气泡播放器不会再有新的 onPositionChanged，读早读晚不影响这一次的值；
     // 保险起见仍然按“先取、后卸载”的顺序写。
     this.viewerStartPositionMs = this.host.handoffToViewer(messageId);
+    this.viewerStartSpeedIndex = DEFAULT_SPEED_IDX;
+    this.viewerStartPaused = false;
+    this.viewerStartHasQuality = false;
+    this.viewerStartQuality = QUALITY_AUTO;
+    this.viewerStartQualityManual = false;
     // ⚠️ [Viewer] 探针（S4）。删除条件见 closeViewer 里那条。
     // Position the viewer Swiper on the tapped album member.
     const sib = albumSiblingIds(this.host.groups(), messageId);
@@ -290,6 +303,29 @@ export class ChatViewerSession {
     this.viewerClosing = false;
     this.titleBarRestoreSeq++;
     this.titleBarRestoring = false;
+  }
+
+  openFromPip(messageId: number, snapshot: VideoPlaybackSnapshot,
+    quality?: number, qualityManual?: boolean): boolean {
+    if (this.host.store() === null || this.host.entryById(messageId) === null) {
+      return false;
+    }
+    this.viewerClosing = false;
+    this.host.handoffToViewer(messageId);
+    this.viewerStartPositionMs = Math.max(0, snapshot.positionMs);
+    this.viewerStartSpeedIndex = snapshot.speedIndex;
+    this.viewerStartPaused = !snapshot.playing;
+    this.viewerStartHasQuality = quality !== undefined;
+    this.viewerStartQuality = quality ?? QUALITY_AUTO;
+    this.viewerStartQualityManual = qualityManual ?? false;
+    const sib = albumSiblingIds(this.host.groups(), messageId);
+    this.viewerInitIdx = Math.max(0, sib.indexOf(messageId));
+    this.chromeVisible = VIEWER_CHROME_ON_OPEN;
+    this.viewerVideoLandscape = false;
+    this.titleBarRestoreSeq++;
+    this.titleBarRestoring = false;
+    this.setTarget(messageId);
+    return true;
   }
 
   notePlaybackRequest(messageId: number): void {

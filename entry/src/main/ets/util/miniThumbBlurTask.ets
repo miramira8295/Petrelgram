@@ -27,8 +27,10 @@ export async function blurMiniThumb(sourceUrl: string, boxW: number, boxH: numbe
     const filter = effectKit.createEffect(original);
     filtered = await filter.blur(Math.max(0.1, Math.min(64, MINI_PLACEHOLDER_BLUR / displayScale))).getEffectPixelMap();
     packer = image.createImagePacker();
-    const encoded = await packer.packing(filtered, { format: 'image/png', quality: 100 });
+    const encoded = await packer.packToData(filtered, { format: 'image/png', quality: 100 });
     return 'data:image/png;base64,' + base64.encodeToStringSync(new Uint8Array(encoded));
+  } catch (err) {
+    throw err as Error;
   } finally {
     // Results cross the TaskPool boundary as immutable text, so native ownership stays here.
     packer?.release();

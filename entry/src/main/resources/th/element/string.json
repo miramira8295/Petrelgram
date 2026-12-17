@@ -109,6 +109,10 @@
       "value": "กำลังโทร…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "กำลังดัง…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "สายวิดีโอเข้า"
     },
@@ -8533,6 +8537,14 @@
       "value": "วิดีโอวงกลม"
     },
     {
+      "name": "cp_voice_call",
+      "value": "โทรด้วยเสียง"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "วิดีโอคอล"
+    },
+    {
       "name": "cp_dice",
       "value": "ลูกเต๋า"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "เปิดในเบราว์เซอร์"
+      "value": "เปิดในแอปภายนอก"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "เมื่อปิด ลิงก์จะเปิดในเบราว์เซอร์ของระบบ"
+      "value": "เมื่อปิด ลิงก์จะเปิดในแอปภายนอกหรือเบราว์เซอร์ของระบบ"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "รายการนี้แสดงการดาวน์โหลดที่ทราบแหล่งที่มา ขนาดแคชทั้งหมดยังรวมไฟล์อื่น ๆ เช่น รูปโปรไฟล์และสติกเกอร์ด้วย"
+      "value": "รายการนี้แสดงการดาวน์โหลดและแคชที่ทราบแหล่งที่มา ขนาดแคชรวมด้านบนยังรวมถึงสื่อในแชทที่เล่นอัตโนมัติ ไฟล์แคชก่อนหน้า รูปโปรไฟล์ และสติกเกอร์ด้วย"
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "ความละเอียดวิดีโอเริ่มต้น"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "ความละเอียดที่ต้องการเมื่อเปิดวิดีโอและโหลดล่วงหน้าในแชท (เล่นไฟล์ต้นฉบับทันทีหากแคชไว้ในเครื่องแล้ว)"
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "ต้นฉบับ (สูงสุด)"
     }
   ]
 }

@@ -109,6 +109,10 @@
       "value": "전화 거는 중…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "벨이 울리는 중…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "영상 전화"
     },
@@ -8533,6 +8537,14 @@
       "value": "원형 영상"
     },
     {
+      "name": "cp_voice_call",
+      "value": "음성 통화"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "영상 통화"
+    },
+    {
       "name": "cp_dice",
       "value": "주사위"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "브라우저에서 열기"
+      "value": "외부 앱에서 열기"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "끄면 시스템 브라우저로 열립니다"
+      "value": "끄면 외부 앱이나 시스템 브라우저로 열립니다"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "이 목록에는 출처가 기록된 다운로드가 표시됩니다. 위의 캐시 사용량에는 프로필 사진과 스티커 등의 파일도 포함됩니다."
+      "value": "이 목록에는 출처가 기록된 다운로드와 캐시가 표시됩니다. 위의 전체 캐시 용량에는 채팅에서 자동 재생된 미디어, 이전 캐시 파일, 프로필 사진, 스티커 등도 포함됩니다."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "기본 동영상 화질"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "동영상을 열거나 채팅에서 미리 불러올 때 우선 사용할 해상도입니다(원본이 로컬에 캐시되어 있으면 원본을 바로 재생합니다)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "원본(최고)"
     }
   ]
 }

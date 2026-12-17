@@ -13,7 +13,7 @@ const ctx=vm.createContext({chatPlainFill:()=>({type:10001}),systemMaterialState
  TransitionEffect:{OPACITY:transition,translate:()=>transition},KEY_POWER_SMOOTH_TRANSITIONS:'smooth',
  powerAnimationDuration:(_k,n)=>n,hdsVisualEffect:()=>undefined,chromeOutline:()=>({width:1}),
  NativeGlassHost:class{constructor(_parent,p){glass.push(p);}},ViewV2:{create(){}},
- SLOT_COMMANDS:'commands',dismissTopSheet:()=>false,slotIsDrawer:()=>false});
+ SLOT_COMMANDS:'commands',SLOT_EMOJI:'emoji',SLOT_ATTACH:'attach',dismissTopSheet:()=>false,slotIsDrawer:()=>false});
 for(const name of ['Stack','Column','If','__Common__','Row'])ctx[name]=new Proxy({}, {get:(_t,k)=>(...args)=>{
  if(k==='backgroundColor'||k==='hitTestBehavior')paint.push([name,k,args[0]]);
  if(k==='onClick')clicks.push(args[0]);
@@ -32,28 +32,58 @@ for(const enabled of [false,true])for(const supported of [false,true])for(const 
  if(!glass.length)assert.notEqual(paint.find(x=>x[1]==='backgroundColor')[2],'transparent');
 }
 const p=new ctx.Panel();Object.assign(p,ui,{surfaceWidth:0,surfaceHeight:0});assert.equal(p.glassHostOn(),false);
-run(`class Surface {${methods('ChatPageSurface.ts','ChatPageSurface',['commandSuggestionsVisible','composerPopupVisible','dismissComposerPopup','floatingActionsAllowed'])}} globalThis.Surface=Surface;`);
-const surfaceAst=ast('ChatPageSurface.ts'),candidates=[];
+const candidates=[];
+const surfaceAst=ast('ChatPageSurface.ts');
 function find(n){if(ts.isCallExpression(n)&&n.expression.getText(surfaceAst)==='this.observeComponentCreation2'){
  const text=n.getText(surfaceAst);if(text.includes('if (this.composerPopupVisible())')&&text.includes('Row.onClick'))candidates.push(text);
  }ts.forEachChild(n,find);}
-find(surfaceAst);assert.ok(candidates.length);
-run(`globalThis.renderDismiss=function(){${candidates.sort((a,b)=>a.length-b.length)[0]};};`);
-let dismissed=0,active=true;
+find(surfaceAst);assert.equal(candidates.length,0,'ChatPageSurface must not render a blocking Row overlay over messages');
+run(fs.readFileSync('entry/src/main/ets/util/chatBottomDismiss.ets','utf8').replace(/^import[^\n]*\n/gm,'').replace(/\bexport /g,''));
+run(`class Surface {${methods('ChatPageSurface.ts','ChatPageSurface',['commandSuggestionsVisible','composerPopupVisible','floatingActionsAllowed'])}} globalThis.Surface=Surface;`);
+run(`class Session {${methods('ChatTimelineSession.ts','ChatTimelineSession',['interceptTimelineTouch'])}} globalThis.Session=Session;`);
+run(`class DismissPage {${methods('ChatPage.ts','ChatPage',['bottomPanelOpen','closeBottomPanels'])}} globalThis.DismissPage=DismissPage;`);
+let dismissed=0,active=true,replyDismissed=0;
 const surface=new ctx.Surface();Object.assign(surface,ui,{timeline:{initialMessageTransitionSettled:true},membershipState:'writable',
  showEmojiPanel:false,replyKeyboardVisible:false,command:{commandPanelActive:()=>active,dismissPanel:()=>{dismissed++;active=false;}},
- search:{mode:false},emojiDrawer:{shellHeight:0}});
-clicks.length=paint.length=0;ctx.renderDismiss.call(surface);
-assert.equal(clicks.length,1);assert.equal(paint.find(x=>x[1]==='hitTestBehavior')[2],1);
-assert.equal(surface.floatingActionsAllowed(),false);clicks[0]();assert.equal(dismissed,1);
-clicks.length=0;ctx.renderDismiss.call(surface);assert.equal(clicks.length,0);assert.equal(surface.floatingActionsAllowed(),true);
-// The separate four-square reply keyboard uses the same outside interception.
-let replyDismissed=0;
+ mention:{mentionItems:[]},inline:{inlineResults:[]},sticker:{stickerSuggestions:[]},
+ search:{mode:false,senders:{open:false}},emojiDrawer:{shellHeight:0}});
+assert.equal(surface.composerPopupVisible(),true);assert.equal(surface.floatingActionsAllowed(),false);
+active=false;assert.equal(surface.composerPopupVisible(),false);assert.equal(surface.floatingActionsAllowed(),true);
+surface.replyKeyboardVisible=true;assert.equal(surface.composerPopupVisible(),true);assert.equal(surface.floatingActionsAllowed(),false);
+surface.replyKeyboardVisible=false;
+surface.mention.mentionItems=[{userId:1}];assert.equal(surface.composerPopupVisible(),true);assert.equal(surface.floatingActionsAllowed(),false);
+surface.mention.mentionItems=[];
+surface.inline.inlineResults=[{resultId:'1'}];assert.equal(surface.composerPopupVisible(),true);assert.equal(surface.floatingActionsAllowed(),false);
+surface.inline.inlineResults=[];
+surface.sticker.stickerSuggestions=[{fileId:1}];assert.equal(surface.composerPopupVisible(),true);assert.equal(surface.floatingActionsAllowed(),false);
+surface.sticker.stickerSuggestions=[];
+surface.search={mode:true,senders:{open:true}};assert.equal(surface.composerPopupVisible(),true);assert.equal(surface.floatingActionsAllowed(),false);
+surface.search={mode:false,senders:{open:false}};
+// Unified timeline interception replaces the blocking Row overlay for commands and reply keyboards.
+ctx.TouchType={Down:0,Up:1,Move:2,Cancel:3};
+const dismissPage=new ctx.DismissPage();
+Object.assign(dismissPage,{keyboardH:0,bottomSlot:'none',attachPanelOpen:false,showEmojiPanel:false,emojiPanelClosing:false,
+ emojiDrawer:{shellHeight:0,activeSlot:''},membershipState:'writable',
+ command:surface.command,mention:{mentionItems:[],dismiss(){this.mentionItems=[];}},
+ inline:{inlineResults:[],dismiss(){this.inlineResults=[];}},sticker:{stickerSuggestions:[],dismiss(){this.stickerSuggestions=[];}},
+ search:{mode:false,senders:{open:false,clear(){this.open=false;}}},
+ replyKbVisible:()=>surface.replyKeyboardVisible,
+ dismissReplyKeyboard:()=>{replyDismissed++;surface.replyKeyboardVisible=false;},
+ closeCommandDrawer(){this.bottomSlot='none';this.command.dismissPanel();},
+ closeAttachPanel(){},setEmojiPanel(){},clearImeBridge(){},composerController:{stopEditing(){}},
+ getUIContext:()=>({getFocusController:()=>({clearFocus(){}})})});
+const timelineSession=new ctx.Session();
+timelineSession.bindings={bottomPanelOpen:()=>dismissPage.bottomPanelOpen()};
+active=true;
+assert.equal(timelineSession.interceptTimelineTouch({type:ctx.TouchType.Down}),ctx.HitTestMode.Block);
+dismissPage.closeBottomPanels();
+assert.equal(dismissed,1);assert.equal(active,false);
+assert.equal(timelineSession.interceptTimelineTouch({type:ctx.TouchType.Down}),ctx.HitTestMode.Default);
 surface.replyKeyboardVisible=true;
-surface.onDismissReplyKeyboard=()=>{replyDismissed++;surface.replyKeyboardVisible=false;};
-clicks.length=0;ctx.renderDismiss.call(surface);assert.equal(clicks.length,1);
-assert.equal(surface.floatingActionsAllowed(),false);clicks[0]();
+assert.equal(timelineSession.interceptTimelineTouch({type:ctx.TouchType.Down}),ctx.HitTestMode.Block);
+dismissPage.closeBottomPanels();
 assert.equal(replyDismissed,1);assert.equal(dismissed,1,'reply close must not dispatch a command action');
+assert.equal(timelineSession.interceptTimelineTouch({type:ctx.TouchType.Down}),ctx.HitTestMode.Default);
 // Real system-back dispatcher closes commands before navigation/search/selection.
 run(`class Page {${methods('ChatPage.ts','ChatPage',['handleBackPressed'])}} globalThis.Page=Page;`);
 let captures=0;

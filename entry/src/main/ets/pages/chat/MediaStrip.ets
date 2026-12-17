@@ -105,8 +105,6 @@ export struct MediaStrip {
       .width('100%').height(THUMB + 4)
       .padding({ left: 12, right: 12 })
       .scrollBar(BarState.Off)
-      // 长按拖起来换序。发送顺序就是这里的排列顺序，所以这不是装饰。
-      .editMode(true)
       .onItemDragStart((_event: ItemDragInfo, itemIndex: number): void => {
         this.dragFrom = itemIndex;
       })

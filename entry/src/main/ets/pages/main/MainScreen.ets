@@ -363,8 +363,8 @@ export struct MainScreen {
       });
     // 来电（应用存活时）：常驻订阅通话状态，响铃即弹入通话页。
     this.unsubCall = session.subscribe((s: CallSnapshot): void => {
-      // 通话期保活：接通流程开始挂 voip 长时任务，结束即释放。
-      if (s.phase === 'connecting' || s.phase === 'active') {
+      // 通话期保活：拨出等待/接通/通话期间挂 voip 长时任务，结束即释放。
+      if (s.phase === 'dialing' || s.phase === 'connecting' || s.phase === 'active') {
         callKeepAliveTask.start(this.getUIContext().getHostContext() as common.UIAbilityContext);
       } else if (s.phase === 'ended' || s.phase === 'idle') {
         callKeepAliveTask.stop();

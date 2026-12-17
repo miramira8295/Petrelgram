@@ -1,5 +1,5 @@
-import { entryPlaybackVariant, entryVideoVariants } from '../main/ets/util/entryVideoVariant';
-import { QUALITY_AUTO, variantLabel } from '../main/ets/util/videoVariants';
+import { entryPlaybackVariant, entryPrefetchFile, entryVideoVariants } from '../main/ets/util/entryVideoVariant';
+import { QUALITY_AUTO, QUALITY_ORIGINAL, variantLabel } from '../main/ets/util/videoVariants';
 import { describe, it, expect } from '@ohos/hypium';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge } from '../main/ets/tdkit/TdTypes';
@@ -59,6 +59,24 @@ export default function messageEntryTest() {
       expect(entryPlaybackVariant(e, QUALITY_AUTO, 'mobile')!.fileId).assertEqual(82);
       expect(entryPlaybackVariant(e, 1080, 'mobile')!.fileId).assertEqual(80);
       expect(entryPlaybackVariant(e, 720, 'wifi')!.fileId).assertEqual(82);
+    });
+    it('列表预取按全局默认清晰度选档且本地原片优先', 0, () => {
+      const m = msg(503, false, 7, '');
+      const file: TdObject = { '@type': 'file', 'id': 85, 'size': 90000 };
+      const video: TdObject = { '@type': 'video', 'width': 1920, 'height': 1080, 'video': file };
+      const alt: TdObject = { 'width': 1280, 'height': 720, 'codec': 'h264',
+        'video': { '@type': 'file', 'id': 86, 'size': 40000 } as TdObject };
+      m['content'] = { '@type': 'messageVideo', 'video': video, 'alternative_videos': [alt] } as TdObject;
+      const remoteEntry = buildMessageEntry(m, usersOf());
+      expect(entryPrefetchFile(remoteEntry, 'wifi', QUALITY_AUTO)!.fileId).assertEqual(85);
+      expect(entryPrefetchFile(remoteEntry, 'wifi', 720)!.fileId).assertEqual(86);
+      expect(entryPrefetchFile(remoteEntry, 'mobile', QUALITY_ORIGINAL)!.fileId).assertEqual(85);
+
+      const localEntry = cloneMessage(remoteEntry);
+      localEntry.videoPath = '/tmp/cached-1080.mp4';
+      const localRef = entryPrefetchFile(localEntry, 'wifi', 720)!;
+      expect(localRef.fileId).assertEqual(85);
+      expect(localRef.local).assertTrue();
     });
     it('竖视频原片按真实短边标清晰度且不重复原片同档', 0, () => {
       const m = msg(502, false, 7, '');

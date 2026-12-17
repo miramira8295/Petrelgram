@@ -53,6 +53,7 @@ import { NavStackLike, lastParamOfDest, stackOf } from '../../util/navStacks';
 import { logE, logI } from '../../util/log';
 import { readableContentWidth } from '../../util/contentWidth';
 import { AppBackdrop } from '../common/AppBackdrop';
+import { acquireKeyboardAvoidNone, releaseKeyboardAvoidNone } from '../../util/keyboardAvoidRuntime';
 
 interface FoundItem {
   match?: MessageMatch;
@@ -161,7 +162,7 @@ export function GlobalSearchPageBuilder(): void {
   GlobalSearchPage();
 }
 
-@Component
+@Component({ freezeWhenInactive: true })
 export struct GlobalSearchPage {
   private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
   @StorageProp(KEY_EDGE_BLUR_ON) private edgeBlurOn: boolean = EDGE_BLUR_ON_DEFAULT;
@@ -186,6 +187,11 @@ export struct GlobalSearchPage {
   @StorageProp(KEY_WIDTH_BREAKPOINT) widthBp: number = WIDTH_BP_SM;
   @StorageProp(KEY_HEIGHT_BREAKPOINT) heightBp: number = HEIGHT_BP_LG;
   @StorageProp(KEY_WINDOW_PORTRAIT) windowPortrait: boolean = true;
+  @StorageProp('keyboardHeightVp') @Watch('onRawKeyboardHeightChanged') private rawKeyboardH: number = 0;
+  @State private listKeyboardInsetVp: number = 0;
+  private pageTransitionExiting: boolean = false;
+  private pageVisible: boolean = true;
+  private openingGuardKey: string = '';
   // 下载列表和应用榜按 query 过滤，query 变了要同步它们的数据源（见 syncQueryFilteredData）。
   @State @Watch('syncQueryFilteredData') query: string = '';
   @State @Watch('syncTabFilteredData') tab: number = SEARCH_TAB_RECENT;
@@ -343,7 +349,30 @@ export struct GlobalSearchPage {
     this.runSearch();
   }
 
+  private onRawKeyboardHeightChanged(): void {
+    if (!this.pageTransitionExiting) {
+      this.listKeyboardInsetVp = this.rawKeyboardH;
+    }
+  }
+
+  private panelBottomMarginVp(): number {
+    return this.physicalEnvelope()
+      ? homeCardMarginVp(this.widthBp)
+      : homeCardBottomMarginVp(this.widthBp, this.bottomSafe);
+  }
+
+  private listBottomOffset(base: number = 8): number {
+    if (this.listKeyboardInsetVp <= 0) {
+      return base;
+    }
+    return Math.max(base, this.listKeyboardInsetVp - this.panelBottomMarginVp() + base);
+  }
+
   aboutToAppear(): void {
+    this.pageVisible = true;
+    this.pageTransitionExiting = false;
+    this.listKeyboardInsetVp = this.rawKeyboardH;
+    acquireKeyboardAvoidNone(this.chatDestToken, this.getUIContext());
     this.traceMessageSearch('open', 'diagnostics=message-search-v2');
     if (this.closeSearchTimer !== -1) {
       clearTimeout(this.closeSearchTimer);
@@ -419,6 +448,9 @@ export struct GlobalSearchPage {
   }
 
   aboutToDisappear(): void {
+    this.pageVisible = false;
+    this.pageTransitionExiting = true;
+    releaseKeyboardAvoidNone(this.chatDestToken, this.rawKeyboardH > 0 || this.searchFocused, this.getUIContext());
     markChatDestHidden(this.chatDestToken, true);
     this.traceMessageState('leave');
     // 离页不丢掉已经确认的删除操作，也不把旧动画带到下一次打开。
@@ -525,6 +557,7 @@ export struct GlobalSearchPage {
     if (this.closingSearch) {
       return;
     }
+    this.pageTransitionExiting = true;
     if (this.debounceTimer !== -1) {
       clearTimeout(this.debounceTimer);
       this.debounceTimer = -1;
@@ -1066,6 +1099,7 @@ export struct GlobalSearchPage {
   // rememberSearchSession 保留：它管的是**另一条路**——用户按取消离开搜索、
   // 稍后再点搜索时把上次的关键词端回来（issue #129），和返回栈无关。
   private openChatAndClose(params: Record<string, Object>): void {
+    this.pageTransitionExiting = true;
     navigateToChat(params, 'search').then((): void => {
       rememberSearchSession(this.query, this.tab, Date.now(), this.objectScope, this.messageScope, this.channelId, this.channelTitle);
     }).catch(logChatNavFailure);
@@ -1101,6 +1135,7 @@ export struct GlobalSearchPage {
 
   // 关闭自己：栈里就弹一层，退回整页路由的那种情况才用 this.getUIContext().getRouter().back()。
   private closeSelf(): void {
+    this.pageTransitionExiting = true;
     const stack: NavPathStack | null = this.navStack;
     if (stack !== null) {
       stack.pop(true);
@@ -1114,19 +1149,28 @@ export struct GlobalSearchPage {
       clearTimeout(this.resultOpeningTimer);
       this.resultOpeningTimer = -1;
     }
+    this.openingGuardKey = '';
     this.resultOpeningKey = '';
   }
 
-  private beginResultOpening(key: string): boolean {
-    if (this.resultOpeningKey !== '') {
+  private beginResultOpening(key: string, showSpinner: boolean = false): boolean {
+    if (this.openingGuardKey !== '') {
       return false;
     }
-    this.resultOpeningKey = key;
+    this.openingGuardKey = key;
+    if (showSpinner) {
+      this.resultOpeningKey = key;
+    }
     // Route requests normally make this page disappear and reset the guard.
     // Keep a fallback in case the router accepts no navigation.
     this.resultOpeningTimer = setTimeout((): void => {
       this.resultOpeningTimer = -1;
+      this.openingGuardKey = '';
       this.resultOpeningKey = '';
+      if (this.pageVisible) {
+        this.pageTransitionExiting = false;
+        this.listKeyboardInsetVp = this.rawKeyboardH;
+      }
     }, 900);
     return true;
   }
@@ -1149,7 +1193,7 @@ export struct GlobalSearchPage {
   // needs a WebView container we don't have yet.
   private openApp(userId: number): void {
     const openingKey = `app:${userId}`;
-    if (!this.beginResultOpening(openingKey)) {
+    if (!this.beginResultOpening(openingKey, true)) {
       return;
     }
     const req: TdRequest = { '@type': 'createPrivateChat' };
@@ -1391,7 +1435,11 @@ export struct GlobalSearchPage {
           .defaultFocus(true)
           .enabled(!this.closingSearch)
           .onFocus((): void => { this.searchFocused = true; })
-          .onBlur((): void => { this.searchFocused = false; })
+          .onBlur((): void => {
+            if (!this.pageTransitionExiting) {
+              this.searchFocused = false;
+            }
+          })
           .onChange((value: string): void => { this.onQueryChanged(value); })
           .onSubmit((): void => { this.submitSearch(); });
 
@@ -1962,11 +2010,14 @@ export struct GlobalSearchPage {
     .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.listViewH, false, edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
     .clip(true)
     .onAreaChange((_o: Area, n: Area): void => {
+      if (this.pageTransitionExiting) {
+        return;
+      }
       const h: number = n.height as number;
       if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
     })
     // 底部留白原来是内容列的 padding（随内容滚动），在 List 上对应 contentEndOffset。
-    .contentEndOffset(8);
+    .contentEndOffset(this.listBottomOffset(8));
   }
 
   @Builder
@@ -2150,7 +2201,8 @@ export struct GlobalSearchPage {
     .layoutWeight(1).width('100%')
     .edgeEffect(EdgeEffect.Spring)
     .scrollBar(BarState.Off)
-    .cachedCount(4);
+    .cachedCount(4)
+    .contentEndOffset(this.listBottomOffset(8));
   }
 
   // 应用 tab: top-grossing mini apps; a typed query filters by name.
@@ -2199,7 +2251,8 @@ export struct GlobalSearchPage {
     .layoutWeight(1).width('100%')
     .edgeEffect(EdgeEffect.Spring)
     .scrollBar(BarState.Off)
-    .cachedCount(4);
+    .cachedCount(4)
+    .contentEndOffset(this.listBottomOffset(8));
   }
 
   private filteredChatResults(): SearchRow[] {
@@ -2568,11 +2621,14 @@ export struct GlobalSearchPage {
       .layoutWeight(1)
       .width('100%')
       .margin({ top: 0, bottom: 0 })
-    .backgroundColor(Color.Transparent)
+      .backgroundColor(Color.Transparent)
       .borderRadius(0)
-      .clip(true);
+      .clip(true)
+      .contentEndOffset(this.listBottomOffset(8));
     }
   }
+
+  // 媒体 tab: 3-column photo/video thumbnail grid.
 
   // 媒体 tab: 3-column photo/video thumbnail grid.
   @Builder
@@ -2624,6 +2680,7 @@ export struct GlobalSearchPage {
       .backgroundColor(Color.Transparent)
       .borderRadius(0)
       .clip(true)
+      .padding({ bottom: this.listBottomOffset(0) })
       .onReachEnd(() => {
         if (this.nextOffset !== '' && !this.loading && !this.pagingError) {
           this.searchMessages(this.nextOffset);
@@ -2781,6 +2838,7 @@ export struct GlobalSearchPage {
     .borderRadius(0)
     .clip(true)
     .cachedCount(4)
+    .contentEndOffset(this.listBottomOffset(8))
     .onReachEnd(() => {
       if (this.nextOffset !== '' && !this.loading && !this.pagingError) {
         this.searchMessages(this.nextOffset);
@@ -2871,6 +2929,7 @@ export struct GlobalSearchPage {
       .borderRadius(0)
       .clip(true)
       .cachedCount(4)
+      .contentEndOffset(this.listBottomOffset(8))
       .divider({
         strokeWidth: 0.7,
         color: $r('app.color.divider'),
@@ -2945,7 +3004,7 @@ export struct GlobalSearchPage {
         ListItem() { Text($r('app.string.gs_no_chats')).padding(24).fontColor(COLOR_TEXT_SECONDARY); }
       }
       ListItem() { Text($r('app.string.gs_public_name_limit')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY).padding(20); }
-    }.layoutWeight(1).width('100%').cachedCount(4);
+    }.layoutWeight(1).width('100%').cachedCount(4).contentEndOffset(this.listBottomOffset(8));
   }
 
   private chooseScope(scope: string): void {
@@ -3009,9 +3068,25 @@ export struct GlobalSearchPage {
     .onReady((context: NavDestinationContext): void => {
       this.navStack = context.pathStack;
     })
-    .onWillShow((): void => { markChatDestShown(this.chatDestToken); })
+    .onWillShow((): void => {
+      this.pageVisible = true;
+      this.pageTransitionExiting = false;
+      this.resetResultOpening();
+      this.searchFocused = false;
+      this.listKeyboardInsetVp = this.rawKeyboardH;
+      acquireKeyboardAvoidNone(this.chatDestToken, this.getUIContext());
+      markChatDestShown(this.chatDestToken);
+    })
     .onShown((): void => { markChatDestShown(this.chatDestToken); })
-    .onHidden((): void => { markChatDestHidden(this.chatDestToken); })
+    .onWillHide((): void => {
+      this.pageVisible = false;
+      this.pageTransitionExiting = true;
+      releaseKeyboardAvoidNone(this.chatDestToken, this.rawKeyboardH > 0 || this.searchFocused, this.getUIContext());
+    })
+    .onHidden((): void => {
+      releaseKeyboardAvoidNone(this.chatDestToken, this.rawKeyboardH > 0 || this.searchFocused, this.getUIContext());
+      markChatDestHidden(this.chatDestToken);
+    })
     .width('100%').height('100%')
     .backgroundColor(mainPageFill(this.appWallpaperOn));
   }

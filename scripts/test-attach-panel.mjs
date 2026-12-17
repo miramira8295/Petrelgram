@@ -17,7 +17,7 @@ function load(path,name){const src=fs.readFileSync(path,'utf8').replace(/^import
   vm.runInContext(ts.transpileModule(src+`\nglobalThis.${name}=${name};`,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);}
 load('entry/src/main/ets/util/attachActions.ets','attachActions');
 load('entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/entry/src/main/ets/pages/chat/AttachPanel.ts','AttachPanel');
-for(const args of [[false,false,false],[true,false,false],[false,true,false],[false,false,true]]) {
+for(const args of [[false,false,false],[true,false,false],[false,true,false],[false,false,true],[false,false,false,true]]) {
   const panel=Object.create(ctx.AttachPanel.prototype),actions=ctx.attachActions(...args),picked=[];
   for(const [key,value] of Object.entries({actions,disabledKeys:[],pressedKey:'',onPick:key=>picked.push(key),effectDuration:x=>x}))
     Object.defineProperty(panel,key,{value,writable:true});
@@ -29,6 +29,10 @@ for(const args of [[false,false,false],[true,false,false],[false,true,false],[fa
   if(args[0]||args[2]) {
     assert.ok(labels.includes('app.string.poll_word'));
     assert.ok(labels.includes('app.string.checklist_title'));
+  }
+  if(args[3]) {
+    assert.ok(labels.includes('app.string.cp_voice_call'));
+    assert.ok(labels.includes('app.string.cp_video_call'));
   }
 }
 console.log('PASS: compiled attachment grid has room and distinct clickable cells for poll/checklist, private/group/channel/Saved or bot contexts.');

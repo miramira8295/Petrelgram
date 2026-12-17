@@ -32,3 +32,16 @@ export const EMOJI_CONTENT_HEIGHT: number = EMOJI_DRAWER_HEIGHT - EMOJI_TAB_BAR_
 export function drawerBottomInset(bottomSafe: number): number {
   return Math.max(DRAWER_INSET, Math.round(bottomSafe));
 }
+
+export function composerBottomGapForLift(
+  restGap: number,
+  tightGap: number,
+  liftHeight: number,
+  forceTight: boolean
+): number {
+  if (forceTight) {
+    return tightGap;
+  }
+  const lift: number = Number.isFinite(liftHeight) && liftHeight > 0 ? liftHeight : 0;
+  return Math.max(tightGap, restGap - lift);
+}

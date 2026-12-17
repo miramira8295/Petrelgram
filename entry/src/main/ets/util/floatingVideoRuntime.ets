@@ -9,6 +9,7 @@ export interface VideoPlaybackControls {
   snapshot: () => VideoPlaybackSnapshot | null;
   stop: () => void;
   toggle: () => void;
+  enterSystemPip?: () => Promise<boolean>;
 }
 
 interface FloatingVideoHooks {

@@ -78,6 +78,23 @@ export default function attachActionsTest() {
         expect(a.tint.length > 0).assertTrue();
       }
     });
+
+    it('offers voiceCall and videoCall only in callable private chats', 0, () => {
+      const privCall: AttachAction[] = attachActions(false, false, false, true);
+      expect(keysOf(privCall)).assertDeepEquals([
+        'media', 'file', 'audio', 'videoNote', 'location', 'contact',
+        'checklist', 'markdown', 'dice', 'voiceCall', 'videoCall'
+      ]);
+      for (const a of privCall) {
+        expect(ATTACH_KEYS.includes(a.key)).assertTrue();
+        expect(a.icon.startsWith('sys.symbol.')).assertTrue();
+        expect(a.tint.length > 0).assertTrue();
+      }
+      expect(keysOf(attachActions(true, false, false, true)).includes('voiceCall')).assertFalse();
+      expect(keysOf(attachActions(true, false, false, true)).includes('videoCall')).assertFalse();
+      expect(keysOf(attachActions(false, true, false, true)).includes('voiceCall')).assertFalse();
+      expect(keysOf(attachActions(false, true, false, true)).includes('videoCall')).assertFalse();
+    });
   });
 }
 
@@ -221,6 +238,9 @@ class FakeHost implements AttachActionsHost {
   setDiceSheetOpen: (open: boolean) => void = (open: boolean): void => {
     this.callOrder.push(`setDiceSheetOpen:${open}`);
   };
+  startCall: (isVideo: boolean) => void = (isVideo: boolean): void => {
+    this.callOrder.push(`startCall:${isVideo}`);
+  };
 }
 
 function controllerOn(host: FakeHost): AttachActions {
@@ -317,6 +337,18 @@ export function attachActionsControllerTest(): void {
       controller.runAttachAction('dice');
 
       expect(host.callOrder).assertDeepEquals(['closeAttachPanel', 'setDiceSheetOpen:true']);
+    });
+
+    it("runAttachAction('voiceCall')：收起面板并触发语音通话", 0, (): void => {
+      const host: FakeHost = new FakeHost();
+      controllerOn(host).runAttachAction('voiceCall');
+      expect(host.callOrder).assertDeepEquals(['closeAttachPanel', 'startCall:false']);
+    });
+
+    it("runAttachAction('videoCall')：收起面板并触发视频通话", 0, (): void => {
+      const host: FakeHost = new FakeHost();
+      controllerOn(host).runAttachAction('videoCall');
+      expect(host.callOrder).assertDeepEquals(['closeAttachPanel', 'startCall:true']);
     });
 
     // 防的回归：openVideoNoteRecorder 漏掉"store 是否为空"这道前置判据，

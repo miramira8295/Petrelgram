@@ -22,10 +22,10 @@ export class DrawnTextFooterCache {
   private current: DrawnTextFooter | null = null;
   private key: string = '';
   prepare(ui: UIContext, time: string, edited: string, views: string, outgoing: boolean,
-    maxPx: number, color: common2D.Color, environment: string): DrawnTextFooter {
+    maxPx: number, color: common2D.Color, environment: string, warning: boolean = false): DrawnTextFooter {
     this.units.prepare(ui, environment);
     const d = this.units.density, font = this.units.fp2px(11), small = this.units.fp2px(10.5), icon = this.units.fp2px(12);
-    const key = `${time}:${edited}:${views}:${outgoing}:${maxPx}:${d}:${font}:${small}:${icon}:${environment}:${systemFontWeightScale()}`;
+    const key = `${time}:${edited}:${views}:${outgoing}:${maxPx}:${d}:${font}:${small}:${icon}:${environment}:${systemFontWeightScale()}:${warning ? 1 : 0}`;
     if (this.current !== null && key === this.key) { this.current.line.recolor(color); return this.current; }
     const pb = new text.ParagraphBuilder({ textStyle: { fontSize: font, color,
       fontWeight: drawnWeightNormal() } }, text.FontCollection.getGlobalInstance());
@@ -36,9 +36,10 @@ export class DrawnTextFooterCache {
     pb.addText(time);
     const paragraph = pb.build(); paragraph.layoutSync(maxPx);
     const labelWidth = Math.ceil(paragraph.getMaxIntrinsicWidth());
-    const offset = views !== '' ? 13 * d : 0;
+    const warningWidth = warning ? 14 * d : 0;
+    const offset = warningWidth + (views !== '' ? 13 * d : 0);
     const width = offset + labelWidth + (outgoing ? icon * 4 / 3 + 4 * d : 0);
-    const height = Math.max(paragraph.getHeight(), outgoing ? icon : 0, views !== '' ? 12 * d : 0);
+    const height = Math.max(paragraph.getHeight(), outgoing ? icon : 0, (views !== '' || warning) ? 12 * d : 0);
     if (!Number.isFinite(width) || width <= 0 || width > maxPx || !Number.isFinite(height) || height <= 0) {
       throw new Error('invalid text footer metrics');
     }

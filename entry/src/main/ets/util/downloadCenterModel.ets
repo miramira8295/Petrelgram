@@ -49,6 +49,9 @@ export interface DownloadCenterItem {
   session: string;     // 来源会话名，查不到为空串
   savedLocal: boolean; // 存到过相册 / 下载目录（store/SavedLocalRegistry）
   speed: number;       // 字节/秒，只有正在传的才有
+  thumbFileId?: number;
+  thumbPath?: string;
+  miniThumb?: string;
 }
 
 export interface DownloadCenterSection {
@@ -60,7 +63,8 @@ export function copyDownloadCenterItem(it: DownloadCenterItem): DownloadCenterIt
   return {
     fileId: it.fileId, path: it.path, name: it.name, kind: it.kind, size: it.size, downloaded: it.downloaded,
     state: it.state, source: it.source, mtime: it.mtime, preview: it.preview, chatId: it.chatId,
-    messageId: it.messageId, mimeType: it.mimeType, session: it.session, savedLocal: it.savedLocal, speed: it.speed
+    messageId: it.messageId, mimeType: it.mimeType, session: it.session, savedLocal: it.savedLocal, speed: it.speed,
+    thumbFileId: it.thumbFileId, thumbPath: it.thumbPath, miniThumb: it.miniThumb
   };
 }
 

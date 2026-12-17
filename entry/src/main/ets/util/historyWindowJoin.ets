@@ -66,3 +66,42 @@ export function windowHasUnsent(ids: number[], idStep: number): boolean {
   }
   return ids.some((id: number): boolean => id > 0 && id % idStep !== 0);
 }
+
+export interface ReconcilableMessage {
+  id: number;
+  sendState: string;
+}
+
+export interface RangeReconcileResult<T extends ReconcilableMessage> {
+  kept: T[];
+  removedIds: number[];
+}
+
+export function reconcileMessagesInRange<T extends ReconcilableMessage>(
+  existing: T[],
+  pageIds: Set<number>,
+  rangeMinId: number,
+  rangeMaxId: number,
+  idStep: number,
+  protectedIds?: Set<number>
+): RangeReconcileResult<T> {
+  if (existing.length === 0 || rangeMinId <= 0 || rangeMaxId < rangeMinId) {
+    return { kept: existing, removedIds: [] };
+  }
+  const serverSpace: boolean = idStep > 0 && rangeMinId >= idStep && rangeMinId % idStep === 0;
+  const kept: T[] = [];
+  const removedIds: number[] = [];
+  for (const item of existing) {
+    const id: number = item.id;
+    const inRange: boolean = id >= rangeMinId && id <= rangeMaxId;
+    const isLocalPending: boolean = item.sendState === 'sending' || item.sendState === 'failed' ||
+      (serverSpace && id > 0 && id % idStep !== 0);
+    const isProtected: boolean = protectedIds !== undefined && protectedIds.has(id);
+    if (!inRange || pageIds.has(id) || isLocalPending || isProtected) {
+      kept.push(item);
+    } else {
+      removedIds.push(id);
+    }
+  }
+  return { kept: removedIds.length > 0 ? kept : existing, removedIds };
+}

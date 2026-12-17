@@ -33,6 +33,7 @@ export interface VideoPrefetchHost {
   powerSaving: () => boolean;
   subscribeEnabled?: (listener: (enabled: boolean) => void) => () => void;
   subscribeNetwork?: (listener: (network: string) => void) => () => void;
+  subscribeQuality?: (listener: (quality: number) => void) => () => void;
   viewportCenterY?: () => number;
 }
 
@@ -58,6 +59,7 @@ export class VideoHeadPrefetcher {
   private enabled: boolean = true;
   private unsubscribeEnabled: (() => void) | null = null;
   private unsubscribeNetwork: (() => void) | null = null;
+  private unsubscribeQuality: (() => void) | null = null;
   private unsubscribeViewportBusy: (() => void) | null = null;
   private unsubscribeSlowNetwork: (() => void) | null = null;
   private ownedFiles: Set<number> = new Set();
@@ -74,6 +76,8 @@ export class VideoHeadPrefetcher {
     this.unsubscribeEnabled = host.subscribeEnabled?.((enabled: boolean): void => this.setEnabled(enabled)) ?? null;
     this.unsubscribeNetwork?.();
     this.unsubscribeNetwork = host.subscribeNetwork?.((_network: string): void => this.retryVisible()) ?? null;
+    this.unsubscribeQuality?.();
+    this.unsubscribeQuality = host.subscribeQuality?.((_quality: number): void => this.retryVisible()) ?? null;
     this.unsubscribeViewportBusy?.();
     this.unsubscribeViewportBusy = transferCoordinator.subscribeViewportBusy((busy: boolean): void => {
       if (!busy) {
@@ -247,6 +251,8 @@ export class VideoHeadPrefetcher {
     this.unsubscribeEnabled = null;
     this.unsubscribeNetwork?.();
     this.unsubscribeNetwork = null;
+    this.unsubscribeQuality?.();
+    this.unsubscribeQuality = null;
     this.unsubscribeViewportBusy?.();
     this.unsubscribeViewportBusy = null;
     this.unsubscribeSlowNetwork?.();
@@ -328,8 +334,9 @@ export class VideoHeadPrefetcher {
       const albumIndex: number = Number(parts[1]);
       const ref: VideoRef | null = this.host.videoAt(messageId, albumIndex);
       if (ref === null || ref.fileId !== this.visible.get(key)) {
+        const prevCenter: number = this.centers.get(key) ?? 0;
         this.dropMedia(messageId, albumIndex);
-        this.reportMedia(messageId, albumIndex, 1, this.centers.get(key) ?? 0);
+        this.reportMedia(messageId, albumIndex, 1, prevCenter);
       } else {
         this.tryStart(ref);
       }

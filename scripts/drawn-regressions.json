@@ -160,6 +160,7 @@
   "test-message-link-scope.mjs",
   "test-download-cache-media.mjs",
   "test-download-center-list.mjs",
+  "test-download-center-thumbs.mjs",
   "test-manual-download-notifications.mjs",
   "test-export-cache-notifications.mjs",
   "test-download-center-stats.mjs",
@@ -204,5 +205,12 @@
   "test-incoming-share-files.mjs",
   "test-sticker-reply-window.mjs",
   "test-live-message-entrance.mjs",
-  "test-sender-status-header.mjs"
+  "test-sender-status-header.mjs",
+  "test-drawn-schema-coverage.mjs",
+  "test-verify-release-package.mjs",
+  "test-message-filter-unread.mjs",
+  "test-chat-live-and-animated-photo.mjs",
+  "test-message-delete-reconcile.mjs",
+  "test-tdlib-channel-delete-reconcile.mjs",
+  "test-emoji-panel-bubble-tap.mjs"
 ]

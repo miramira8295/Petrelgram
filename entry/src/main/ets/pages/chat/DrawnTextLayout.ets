@@ -18,7 +18,7 @@ import { DrawnRichSource } from '../../util/drawnRichTextPolicy';
 import { DrawnStructuredSource } from './DrawnStructuredSource';
 import { DrawnWebPreviewSource } from './DrawnWebPreviewSource';
 import { DrawnTranslatedSource } from './DrawnTranslatedSource';
-import { DrawnRouteReason, drawnSourceRouteReason } from '../../util/drawnRouteMetrics';
+import { DrawnRouteReason, drawnRouteMetrics, drawnSourceRouteReason } from '../../util/drawnRouteMetrics';
 import { TranslationStatus } from '../../util/translationChannel';
 import { DrawnRowLayoutEngine } from './DrawnLayoutWarmCache';
 import { DrawnBubbleOutlineCache, DrawnRoundRectCache } from './DrawnBubbleGeometry';
@@ -50,6 +50,7 @@ interface DrawnBodyLastLine { right: number; top: number; }
 // own caches. No text serialization, entity scans or shaping on status updates.
 export class DrawnTextLayouts implements DrawnRowLayoutEngine {
   failureReason: DrawnRouteReason = DrawnRouteReason.Drawn;
+  structuredFailureReason: string = '';
   private units: DrawnTextUnits = new DrawnTextUnits();
   private outlines: DrawnBubbleOutlineCache = new DrawnBubbleOutlineCache();
   private quoteShapes: DrawnRoundRectCache = new DrawnRoundRectCache();
@@ -102,6 +103,7 @@ export class DrawnTextLayouts implements DrawnRowLayoutEngine {
 
   prepare(ui: UIContext, group: AlbumGroup, data: MessageBubbleRenderData, style: DrawnBubbleStyle): DrawnBubblePlan | null {
     this.failureReason = DrawnRouteReason.Drawn;
+    this.structuredFailureReason = '';
     this.units.prepare(ui, style.textEnvironment);
     const m = group.head, d = this.units.density;
     const geometry = `${d}:${data.contentWidth}:${data.splitLayout === true}:${data.isGroup}:${data.isChannel}:${data.themeBubbleOut}:${data.chatId}:${data.liveSharingId}:` +
@@ -122,7 +124,16 @@ export class DrawnTextLayouts implements DrawnRowLayoutEngine {
     if (m.contentType === 'richMessage') {
       if (this.structured === null) { this.structured = new DrawnStructuredSource(); }
       const document = this.structured.prepare(m.richBlocks, style.textEnvironment, m.isOutgoing && m.richIsFull !== false && m.sendState !== 'sending' && style.replaceTranslation !== true);
-      if (document === null) { this.failureReason = DrawnRouteReason.Policy; return null; }
+      if (document === null) {
+        this.structuredFailureReason = this.structured.reason;
+        drawnRouteMetrics.recordStructuredReason(this.structured.reason);
+        this.failureReason = DrawnRouteReason.Policy;
+        return null;
+      }
+      if ((document.degradedCount ?? 0) > 0) {
+        this.structuredFailureReason = document.degradedReason ?? '';
+        drawnRouteMetrics.recordStructuredReason(this.structuredFailureReason);
+      }
       structuredSource = document;
     }
     const translatedSource = m.contentType === 'checklist' ? null : this.sources.prepare(m.text, m.textEntities, m, style.translationStatus ?? null, style.replaceTranslation === true, structuredSource);
@@ -212,15 +223,18 @@ export class DrawnTextLayouts implements DrawnRowLayoutEngine {
     // A sticker has one immutable native widget. Anchor its time to that widget,
     // not the wider sender/reply/reaction area; no scan or second measurement.
     const sticker = m.contentType === 'sticker' ? body.widgets[0] : undefined;
+    const degradedCount = structuredSource?.degradedCount ?? 0;
+    const degradedReason = structuredSource?.degradedReason ?? '';
     const secondary = drawnColor(sticker !== undefined ? Color.White : COLOR_TEXT_SECONDARY);
     const footer = this.footers.prepare(ui, formatClockTime(m.date), m.editDate > 0 ? str('mb_edited') : '',
-      style.views, m.isOutgoing, maxPx, secondary, style.environment);
+      style.views, m.isOutgoing, maxPx, secondary, style.environment, degradedCount > 0);
     const chrome = this.chrome.prepare(ui, m, data.isChannel, maxPx / d, style.environment, !data.isGroup && !data.isChannel);
     const key = `${avatarSpace}:${group.showAvatar}:${group.showSenderName}:${m.isOutgoing}:${m.senderId}:` +
       `${m.senderInitials}:${style.radius}:${style.environment}:${data.themeBubbleOut}`;
     const old = this.current;
     if (old !== null && key === this.key && old.caption === body && old.header === header &&
-      old.quote === quote && sameDrawnFooterGeometry(old.footerSlot, footer) && old.chrome?.content === chrome) {
+      old.quote === quote && old.degradedCount === degradedCount && old.degradedReason === degradedReason &&
+      sameDrawnFooterGeometry(old.footerSlot, footer) && old.chrome?.content === chrome) {
       if (old.footerSlot !== null) { old.footerSlot.line = footer.line; }
       return old;
     }
@@ -280,12 +294,23 @@ export class DrawnTextLayouts implements DrawnRowLayoutEngine {
         left, y + body.heightVp, contentWidth, p.footerWidth, footer.heightPx / d);
       p.footerY = reactionFooter.footerY; bottom = reactionFooter.bottom;
     }
+    p.degradedCount = degradedCount;
+    p.degradedReason = degradedReason;
+    const warningShift = degradedCount > 0 ? 14 : 0;
+    if (degradedCount > 0) {
+      p.footerWarningRect = {
+        x: p.footerX,
+        y: p.footerY + Math.max(0, (footer.heightPx / d - 12) / 2),
+        width: 12,
+        height: 12
+      };
+    }
     p.statusSize = footer.iconPx / d;
     p.statusX = p.footerX + p.footerWidth - p.statusSize * 4 / 3;
     p.statusY = p.footerY + (footer.heightPx - footer.iconPx) / (2 * d);
     if (p.views) {
-      p.footerEye = { left: p.footerX * d, top: (p.footerY + 3) * d,
-        right: (p.footerX + 10) * d, bottom: (p.footerY + 9) * d };
+      p.footerEye = { left: (p.footerX + warningShift) * d, top: (p.footerY + 3) * d,
+        right: (p.footerX + warningShift + 10) * d, bottom: (p.footerY + 9) * d };
     }
     p.height = placeChromeComments(p.chrome, left, bottom, contentWidth, d) + 8;
     const bubbleHeight = p.height;
@@ -312,6 +337,7 @@ export class DrawnTextLayouts implements DrawnRowLayoutEngine {
     p.height += dy; p.bubbleY = dy;
     p.headerY += dy; p.quoteRect.y += dy; p.captionY += dy;
     p.footerY += dy; p.statusY += dy;
+    if (p.footerWarningRect.height > 0) { p.footerWarningRect.y += dy; }
     p.footerEye.top += dy * p.density; p.footerEye.bottom += dy * p.density;
     if (p.chrome !== null) {
       p.chrome.forwardRect.y += dy; p.chrome.commentsRect.y += dy; p.chrome.reactionsY += dy;

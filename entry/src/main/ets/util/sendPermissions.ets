@@ -56,6 +56,7 @@ export function attachPermission(key: string): string {
 }
 
 export function canAttach(value: GroupPermissions, key: string): boolean {
+  if (key === 'voiceCall' || key === 'videoCall') { return true; }
   return key === 'media' ? value.sendPhotos || value.sendVideos : permissionValue(value, attachPermission(key));
 }
 

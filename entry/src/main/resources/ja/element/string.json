@@ -109,6 +109,10 @@
       "value": "発信中…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "呼び出し中…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "ビデオ着信"
     },
@@ -8533,6 +8537,14 @@
       "value": "丸型ビデオ"
     },
     {
+      "name": "cp_voice_call",
+      "value": "音声通話"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "ビデオ通話"
+    },
+    {
       "name": "cp_dice",
       "value": "サイコロ"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "ブラウザで開く"
+      "value": "外部アプリで開く"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "オフのときはシステムのブラウザで開きます"
+      "value": "オフのときは外部アプリまたはシステムのブラウザで開きます"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "ここには取得元が記録されているダウンロードが表示されます。上のキャッシュ使用量にはプロフィール写真やステッカーなども含まれます。"
+      "value": "ここには取得元が記録されているダウンロードとキャッシュが表示されます。上のキャッシュ合計には、チャットで自動再生されたメディア、以前のキャッシュファイル、プロフィール写真、ステッカーなども含まれます。"
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "デフォルトの動画画質"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "動画を開くときやチャットで先読みするときの優先解像度（元の動画がローカルにキャッシュ済みの場合はそのまま再生します）。"
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "オリジナル（最高）"
     }
   ]
 }

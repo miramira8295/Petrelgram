@@ -6,6 +6,8 @@ import { drawnStageMetrics } from '../util/drawnStageMetrics';
 import { DEBUG_DRAWN_KEYS, KEY_DEBUG_DRAWN_TRACE, KEY_DEBUG_DRAWN_HOME_WARMUP } from '../util/debugDrawnRenderer';
 import { KEY_HIDE_PINNED_DEFAULT, pinnedVisibilityDefaults } from '../util/pinnedVisibilityState';
 import { KEY_VIDEO_AUTO_PRELOAD, publishVideoPreload } from '../util/videoPreloadSetting';
+import { KEY_VIDEO_DEFAULT_QUALITY, publishVideoDefaultQuality } from '../util/videoDefaultQualitySetting';
+import { DEFAULT_VIDEO_QUALITY_DEFAULT, normalizeDefaultVideoQuality } from '../util/videoVariants';
 import { HOLD_SPEED_LIMIT_DEFAULT, normalizeHoldSpeedLimit } from '../util/holdSpeedLimit';
 import { preferences } from '@kit.ArkData';
 import { EXT_LINK_DEFAULT } from '../util/externalLinkPolicy';
@@ -48,6 +50,7 @@ import {
 
 export { KEY_HIDE_PINNED_DEFAULT } from '../util/pinnedVisibilityState';
 export { KEY_VIDEO_AUTO_PRELOAD } from '../util/videoPreloadSetting';
+export { KEY_VIDEO_DEFAULT_QUALITY } from '../util/videoDefaultQualitySetting';
 
 // User settings that outlive the process. Each one is mirrored into AppStorage
 // so any component can bind it with @StorageProp and re-render on change, while
@@ -672,6 +675,8 @@ export async function initSettings(context: common.Context): Promise<void> {
     AppStorage.setOrCreate(KEY_AUTOPLAY_MAX_MB, await s.get(KEY_AUTOPLAY_MAX_MB, 0) as number);
     AppStorage.setOrCreate(KEY_HOLD_SPEED_LIMIT,
       normalizeHoldSpeedLimit(await s.get(KEY_HOLD_SPEED_LIMIT, HOLD_SPEED_LIMIT_DEFAULT) as number));
+    AppStorage.setOrCreate(KEY_VIDEO_DEFAULT_QUALITY,
+      normalizeDefaultVideoQuality(await s.get(KEY_VIDEO_DEFAULT_QUALITY, DEFAULT_VIDEO_QUALITY_DEFAULT) as number));
     for (const key of DATA_STRING_KEYS) {
       AppStorage.setOrCreate(key, await s.get(key, '') as string);
     }
@@ -709,6 +714,7 @@ export async function initSettings(context: common.Context): Promise<void> {
     logE(`AppSettings.initSettings failed: ${e}`);
     // Defaults still populate AppStorage so the UI works without persistence.
     AppStorage.setOrCreate(KEY_HOLD_SPEED_LIMIT, HOLD_SPEED_LIMIT_DEFAULT);
+    AppStorage.setOrCreate(KEY_VIDEO_DEFAULT_QUALITY, DEFAULT_VIDEO_QUALITY_DEFAULT);
     AppStorage.setOrCreate(KEY_TEXT_SIZE, TEXT_SIZE_DEFAULT);
     AppStorage.setOrCreate(KEY_SPLIT_NAV_WIDTH, 0);
     seedEdgeBlurOn(EDGE_BLUR_ON_DEFAULT);
@@ -845,9 +851,13 @@ export function setNumber(key: string, value: number): void {
     value = normalizeNavigationHapticStrength(value);
   }
   if (key === KEY_HOLD_SPEED_LIMIT) { value = normalizeHoldSpeedLimit(value); }
+  if (key === KEY_VIDEO_DEFAULT_QUALITY) { value = normalizeDefaultVideoQuality(value); }
   AppStorage.setOrCreate(key, value);
   mirrorChatEnvKey(key, value);
   persist(key, value);
+  if (key === KEY_VIDEO_DEFAULT_QUALITY) {
+    publishVideoDefaultQuality(value);
+  }
   if (key === KEY_POWER_THRESHOLD) {
     refreshPowerSavingState();
   }

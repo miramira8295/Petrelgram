@@ -189,6 +189,10 @@
       "value": "正在呼叫…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "对方响铃中…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "视频来电"
     },
@@ -7681,6 +7685,14 @@
       "value": "暂不支持此消息"
     },
     {
+      "name": "mb_partial_unsupported",
+      "value": "有 %s 个区块暂不支持显示（%s）"
+    },
+    {
+      "name": "mb_partial_unsupported_generic",
+      "value": "有 %s 个区块暂不支持显示"
+    },
+    {
       "name": "mb_code",
       "value": "代码"
     },
@@ -8783,6 +8795,14 @@
     {
       "name": "cp_video_message",
       "value": "圆形视频"
+    },
+    {
+      "name": "cp_voice_call",
+      "value": "语音通话"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "视频通话"
     },
     {
       "name": "cp_dice",
@@ -10950,7 +10970,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "在浏览器中打开"
+      "value": "在外部应用中打开"
     },
     {
       "name": "web_page",
@@ -11538,7 +11558,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "关闭后交给系统浏览器打开"
+      "value": "关闭后交由系统选择外部应用或浏览器打开"
     },
     {
       "name": "cp_live_a11y",
@@ -14314,7 +14334,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "这里显示有来源记录的下载。上方的缓存占用也包括头像、贴纸等文件。"
+      "value": "这里显示有来源记录的下载与缓存。上方的缓存占用还包括聊天自动播放、历史缓存以及头像、贴纸等文件。"
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -14535,6 +14555,22 @@
     {
       "name": "session_relogin_failed",
       "value": "重新登录初始化失败，请稍后重试"
+    },
+    {
+      "name": "pip_system_window",
+      "value": "画中画"
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "默认视频清晰度"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "打开全屏视频及列表预加载时优先使用的清晰度（本地已缓存原片则直接播放）。"
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "原片（最高）"
     }
   ]
 }

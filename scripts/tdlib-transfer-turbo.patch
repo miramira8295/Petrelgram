@@ -662,11 +662,14 @@ diff --git a/td/telegram/files/ResourceManager.cpp b/td/telegram/files/ResourceM
 index d9e1b65..8736dd7 100644
 --- a/td/telegram/files/ResourceManager.cpp
 +++ b/td/telegram/files/ResourceManager.cpp
-@@ -31,6 +31,16 @@ void ResourceManager::register_worker(ActorShared<FileLoaderActor> callback, int
+@@ -31,6 +31,19 @@ void ResourceManager::register_worker(ActorShared<FileLoaderActor> callback, int
    send_closure(node->callback_, &FileLoaderActor::set_resource_manager, actor_shared(this, node_id));
  }
  
 +void ResourceManager::set_max_resource_limit(int64 max_resource_limit) {
++  if (stop_flag_) {
++    return;
++  }
 +  max_resource_limit = max(max_resource_limit, static_cast<int64>(512 << 10));
 +  if (max_resource_limit_ == max_resource_limit) {
 +    return;
@@ -679,6 +682,46 @@ index d9e1b65..8736dd7 100644
  void ResourceManager::update_priority(int8 priority) {
    if (stop_flag_) {
      return;
+@@ -113,31 +126,36 @@ bool ResourceManager::satisfy_node(NodeId file_node_id) {
+   VLOG(file_loader) << tag("need", need) << tag("part_size", part_size);
+   need = (need + part_size - 1) / part_size * part_size;
+   VLOG(file_loader) << tag("need", need);
+-  if (need == 0) {
++  if (need <= 0) {
+     return true;
+   }
+   auto give = resource_state_.unused();
++  if (give <= 0) {
++    return false;
++  }
+   give = min(need, give);
+   give -= give % part_size;
+   VLOG(file_loader) << tag("give", give);
+-  if (give == 0) {
++  if (give <= 0) {
+     return false;
+   }
+   resource_state_.start_use(give);
+   file_node->resource_state_.update_limit(give);
+   send_closure(file_node->callback_, &FileLoaderActor::update_resources, file_node->resource_state_);
+   return true;
+ }
+ 
+ void ResourceManager::loop() {
+   if (stop_flag_) {
+     if (nodes_container_.empty()) {
+       stop();
+     }
+     return;
+   }
+   auto active_limit = resource_state_.active_limit();
+-  resource_state_.update_limit(max_resource_limit_ - active_limit);
++  // Never shrink limit_ below used_ + using_ while in-flight parts are still active.
++  auto target_active_limit = max(max_resource_limit_, resource_state_.get_using());
++  resource_state_.update_limit(target_active_limit - active_limit);
+   LOG(INFO) << tag("unused", resource_state_.unused());
+ 
+   if (mode_ == Mode::Greedy) {
 diff --git a/td/telegram/files/ResourceManager.h b/td/telegram/files/ResourceManager.h
 index 3bed9c3..6b585ed 100644
 --- a/td/telegram/files/ResourceManager.h

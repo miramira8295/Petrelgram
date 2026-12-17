@@ -45,7 +45,7 @@ for(const stage of ['ok','filter','pack','oversized']){
  const releases=[],radii=[];let decodes=0;
  const original={release:()=>releases.push('original')},filtered={release:()=>releases.push('filtered')};
  const c=vm.createContext({MINI_PLACEHOLDER_BLUR:12,util:{Base64Helper:class{decodeSync(){return new Uint8Array(4);}encodeToStringSync(){return 'encoded';}}},
-  image:{PixelMapFormat:{RGBA_8888:3},createImageSource:()=>({getImageInfo:async()=>({size:{width:stage==='oversized'?257:40,height:20}}),createPixelMap:async()=>{decodes++;return original;},release:()=>releases.push('source')}),createImagePacker:()=>({packing:async()=>{if(stage==='pack')throw Error('pack');return new ArrayBuffer(4);},release:()=>releases.push('packer')})},
+  image:{PixelMapFormat:{RGBA_8888:3},createImageSource:()=>({getImageInfo:async()=>({size:{width:stage==='oversized'?257:40,height:20}}),createPixelMap:async()=>{decodes++;return original;},release:()=>releases.push('source')}),createImagePacker:()=>({packToData:async()=>{if(stage==='pack')throw Error('pack');return new ArrayBuffer(4);},release:()=>releases.push('packer')})},
   effectKit:{createEffect:()=>({blur:r=>{radii.push(r);return{getEffectPixelMap:async()=>{if(stage==='filter')throw Error('filter');return filtered;}};}})}});
  vm.runInContext(compile(worker+'\nglobalThis.run=blurMiniThumb;'),c);
  if(['filter','pack'].includes(stage))await assert.rejects(c.run(src('x'),200,100,false));

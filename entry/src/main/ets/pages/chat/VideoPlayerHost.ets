@@ -25,7 +25,12 @@ export struct VideoPlayerHost {
   @Prop startPaused: boolean = false;
   @Prop compactMode: boolean = false;
   @Prop appOnly: boolean = false;
+  @Prop autoEnterPipOnPrepared: boolean = false;
   onPlaybackControls: (controls: VideoPlaybackControls | null) => void = (): void => {};
+  onPipStateChanged: (active: boolean, restored: boolean) => void =
+    (_active: boolean, _restored: boolean): void => {};
+  onPipDismissed: () => void = (): void => {};
+  onAutoPipFailed: () => void = (): void => {};
   @Prop liveToggleSeq: number = 0;
   @Prop liveMode: boolean = false;
   onPlayStateChanged: (playing: boolean) => void = (): void => {};
@@ -58,7 +63,13 @@ export struct VideoPlayerHost {
       startPaused: this.startPaused,
       compactMode: this.compactMode,
       appOnly: this.appOnly,
+      autoEnterPipOnPrepared: this.autoEnterPipOnPrepared,
       onPlaybackControls: (controls: VideoPlaybackControls | null): void => { this.onPlaybackControls(controls); },
+      onPipStateChanged: (active: boolean, restored: boolean): void => {
+        this.onPipStateChanged(active, restored);
+      },
+      onPipDismissed: (): void => { this.onPipDismissed(); },
+      onAutoPipFailed: (): void => { this.onAutoPipFailed(); },
       onPositionChanged: (positionMs: number): void => { this.onPositionChanged(positionMs); },
       onDecoderKnown: (hardware: boolean): void => { this.onDecoderKnown(hardware); },
       onStatsSource: (source: (() => VideoStatsSnapshot) | null): void => { this.onStatsSource(source); },

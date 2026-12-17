@@ -10,21 +10,25 @@ let now=0,frames=[];
 function run(s){vm.runInContext(ts.transpileModule(s.replace(/^import[^\n]*\n/gm,'').replace(/\bexport /g,'').replace(/@(ObservedV2|Trace|Computed|Monitor\([^\n]*\))\s*/g,''),{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);}
 function member(file,name){const a=ts.createSourceFile(file,fs.readFileSync(root+'pages/chat/'+file+'.ts','utf8'),ts.ScriptTarget.Latest,true);
  const c=a.statements.find(n=>ts.isClassDeclaration(n)&&n.name.text===file);return c.members.find(n=>n.name?.getText(a)===name).getText(a);}
-for(const f of ['util/bottomFollow','util/bottomSlot','util/drawerMetrics','pages/chat/EmojiDrawerState'])run(fs.readFileSync('entry/src/main/ets/'+f+'.ets','utf8'));
+for(const f of ['util/bottomFollow','util/bottomSlot','util/chatBottomDismiss','util/drawerMetrics','pages/chat/EmojiDrawerState'])run(fs.readFileSync('entry/src/main/ets/'+f+'.ets','utf8'));
 run('globalThis.Drawer=EmojiDrawerState;');
 run(`class Page {${['toggleBotMenu','openBottomDrawer','applyBottomSlot','targetDrawerTotalHeight','targetDrawerLiftHeight','animateDrawerTo','closeCommandDrawer','onBotCommandDrawerChanged','botCommandDrawerOpen','syncOpenDrawerHeight','bottomPanelOpen','closeBottomPanels','fillCommand'].map(n=>member('ChatPage',n)).join('\n')}}globalThis.Page=Page;`);
 ctx.commandLabel=x=>'/'+x.command;
 function page(ime=0){
  const p=new ctx.Page(),command={commandMenuOpen:false,loads:0,filters:0,
+ commandPanelActive(){return this.commandMenuOpen;},
  dismissPanel(){this.commandMenuOpen=false;},closePanel(){this.commandMenuOpen=false;},
  ensureCommandsLoaded(){this.loads++;},applyCommandFilter(){this.filters++;}};
- Object.assign(p,{setComposePayload(text,entities,source){assert.deepEqual([...entities],[]);assert.equal(source,true);this.draft=text;},command,emojiDrawer:new ctx.Drawer(),inputSwitch:{cancel(){},showKeyboard(){p.focusRequests++;}},mention:{clear(){}},
- bottomSlot:'none',showEmojiPanel:false,emojiPanelClosing:false,composerFocused:false,keyboardH:ime,bottomSafe:24,
+ Object.assign(p,{setComposePayload(text,entities,source){assert.deepEqual([...entities],[]);assert.equal(source,true);this.draft=text;},command,emojiDrawer:new ctx.Drawer(),inputSwitch:{cancel(){},showKeyboard(){p.focusRequests++;}},mention:{mentionItems:[],clear(){},dismiss(){this.mentionItems=[];}},
+ inline:{inlineResults:[],dismiss(){}},sticker:{stickerSuggestions:[],dismiss(){}},search:{mode:false,senders:{open:false,clear(){}}},
+ membershipState:'writable',bottomSlot:'none',attachPanelOpen:false,showEmojiPanel:false,emojiPanelClosing:false,composerFocused:false,keyboardH:ime,bottomSafe:24,
+ replyKbVisible:()=>false,dismissReplyKeyboard(){},closeAttachPanel(){},setEmojiPanel(){},
  drawerAnimSeq:0,fullViewportH:800,focusRequests:0,viewportResizeSettleTimer:-1,
  composerViewport:{holdImeHeight(){p.held=true;}},timeline:{atBottom:false,driveVisibleWork(){}},
  beginComposerResizeIntent(){},captureImeTail:()=>false,composerController:{stopEditing(){}},currentImeOverlap:()=>ime,headerChromeHeight:()=>100,
  chatEffectDuration:(_k,n)=>n,armImeBridgeTimer(){},syncComposerBottomGap(){},viewerOpen:()=>false,
  clearImeBridge(){this.drawerClosingToIme=false;this.emojiDrawer.closingImeToDrawer=false;},
+ syncDrawerFrameScroll(){},
  startDrawerToImeBridge(slot){this.bridgeSlot=slot;this.drawerClosingToIme=true;this.emojiDrawer.closingToIme=true;},
  getUIContext:()=>({postFrameCallback:f=>frames.push(f)})});
  p.emojiDrawer.measureViewport(800);p.emojiDrawer.fullViewportH=800;p.emojiDrawer.setImeHeight(ime);

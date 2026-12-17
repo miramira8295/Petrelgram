@@ -85,6 +85,9 @@ export class DrawnBubblePlan {
   statusY: number = 0;
   footerBackdrop: drawing.RoundRect | null = null;
   footerEye: common2D.Rect = { left: 0, top: 0, right: 0, bottom: 0 };
+  degradedCount: number = 0;
+  degradedReason: string = '';
+  footerWarningRect: DrawnAlbumRect = { x: 0, y: 0, width: 0, height: 0 };
   onMedia: boolean = false;
   outgoing: boolean = false;
   views: boolean = false;

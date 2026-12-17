@@ -56,14 +56,14 @@ function harnessClass(name, methods) {
   }
   return 'class ' + name + '{' + fields.join('\n') + [...included.values()].join('\n') + extras + '}globalThis.' + name + '=' + name + ';';
 }
-const input = harnessClass('ChatPage', ['onKeyboardHeightChanged','animateDrawerTo','handleViewportHeightChange',
-  'handleResizeAreaChange','updateBottomChromeHeight','beginComposerResizeIntent','onMessagesSnapshot','onUserTimelineInput']);
+const input = harnessClass('ChatPage', ['onKeyboardHeightChanged','animateDrawerTo','syncDrawerFrameScroll','handleViewportHeightChange',
+  'handleResizeAreaChange','updateBottomChromeHeight','beginComposerResizeIntent','onMessagesSnapshot','onUserTimelineInput','captureDrawerDismissTap','hasViewportResizePopupOpen','bottomPanelOpen','closeBottomPanels','composerBottomGap']);
 const timeline = harnessClass('ChatTimelineSession', ['shouldFollowNewTail','refreshAtBottom','glueBottom',
   'prepareLiveTailEntrance','smoothFollowBottom','canSmoothFollowTail',
   'handleTimelineTouch','handleTimelineWillScroll','handleTimelineDidScroll','handleTimelineScrollStart',
   'handleTimelineScrollStop','handleTimelineAreaChange','invalidateScrollWork',
   'captureComposerResizeAnchor','composerResizeRemainder']);
-const library = ['util/bottomFollow','util/atBottom','util/drawerMetrics','util/stackFromEnd','util/liveMessageEntrance','pages/chat/ComposerViewportState','pages/chat/EmojiDrawerState']
+const library = ['util/bottomFollow','util/atBottom','util/bottomSlot','util/chatBottomDismiss','util/drawerMetrics','util/stackFromEnd','util/liveMessageEntrance','pages/chat/ComposerViewportState','pages/chat/EmojiDrawerState']
   .map(rel => read(rel).replace(/^import .*;\s*$/gm,'').replace(/^\s*@(?:Trace|ObservedV2)\s*$/gm,'').replace(/\bexport /g,''))
   .join('\n') + '\nglobalThis.Viewport=ComposerViewportState;globalThis.Drawer=EmojiDrawerState;';
 const js = ts.transpileModule(library + '\n' + input + '\n' + timeline,
@@ -84,7 +84,8 @@ function fixture() {
   }
   const runtime = vm.createContext({
     Date:{now:()=>time}, setTimeout:schedule, clearTimeout:id=>jobs.delete(id), holdPlayerJobs:noop,
-    logW:noop, isResumeFragment:()=>false, Edge:{Bottom:1}, ScrollAlign:{START:0,CENTER:1,END:2}, KEYBOARD_SETTLE_MS:250, KEY_POWER_EFFECT_MENU:'menu', KEY_POWER_EFFECT_MESSAGE:'message', SLOT_EMOJI:'emoji',SLOT_ATTACH:'attach',SLOT_COMMANDS:'commands',SLOT_NONE:'none',slotIsDrawer:s=>['emoji','attach','commands'].includes(s),
+    logW:noop, isResumeFragment:()=>false, Edge:{Bottom:1}, ScrollAlign:{START:0,CENTER:1,END:2}, KEYBOARD_SETTLE_MS:250, KEY_POWER_EFFECT_MENU:'menu', KEY_POWER_EFFECT_MESSAGE:'message', SLOT_EMOJI:'emoji',SLOT_ATTACH:'attach',SLOT_COMMANDS:'commands',SLOT_REPLY_KB:'replyKeyboard',SLOT_NONE:'none',slotIsDrawer:s=>['emoji','attach','commands'].includes(s),
+    COMPOSER_GAP_TIGHT:6, composerDockBottomGap:n=>Math.max(8,Math.round(n*0.95)),
     chatEffectDurationOf:(_reduce,_key,duration)=>duration,
     createLiveMessageEntranceModifier:(durationMs,delayMs,onFinish)=>({active:durationMs>0,durationMs,delayMs,onFinish}),
     NO_JUMP_LANDING:0,TouchType:{Down:0,Up:1,Cancel:2}, ScrollState:{Idle:0,Scroll:1},
@@ -113,11 +114,17 @@ function fixture() {
     scheduleNewerTailRefresh:noop,landPendingJump:noop,mediaSave:{onSnapshot:noop},scheduleComposerEditorMount:noop,
     publishSnapshotAndChrome(_store,_list,groups){t.groups=groups;state.bottom+=65;state.end=false;},
     viewerOpen:()=>state.viewer,jumpLandingHolding:()=>state.jump,
-    syncOpenDrawerHeight:noop,syncComposerBottomGap:noop,composerBottomGap:()=>0,
+    syncOpenDrawerHeight:noop,syncComposerBottomGap:noop,
+    attachPanelOpen:false,showEmojiPanel:false,emojiPanelClosing:false,membershipState:'writable',bottomSlot:'none',bottomSafe:32,
+    replyKbVisible:()=>false,command:{commandPanelActive:()=>false,dismissPanel:noop},
+    mention:{mentionItems:[],dismiss:noop},inline:{inlineResults:[],dismiss:noop},
+    sticker:{stickerSuggestions:[],dismiss:noop},search:{mode:false,senders:{open:false,clear:noop}},
+    closeCommandDrawer:noop,dismissReplyKeyboard:noop,closeAttachPanel:noop,setEmojiPanel:noop,
+    composerController:{stopEditing:noop},getUIContext:()=>({postFrameCallback:frame=>schedule(()=>frame.onFrame(time),16),
+      postDelayedFrameCallback:(frame,delay)=>schedule(()=>frame.onFrame(time),delay),
+      getFocusController:()=>({clearFocus:noop})}),
     composerViewport:new runtime.Viewport(),emojiDrawer:new runtime.Drawer(),
-    clearImeBridge:noop,syncReturnState:noop,closeBottomPanels:noop,capMessageReuseBuckets:noop,
-    getUIContext:()=>({postFrameCallback:frame=>schedule(()=>frame.onFrame(time),16),
-      postDelayedFrameCallback:(frame,delay)=>schedule(()=>frame.onFrame(time),delay)})});
+    clearImeBridge:noop,syncReturnState:noop,closeBottomPanels:noop,capMessageReuseBuckets:noop});
   Object.assign(t,{groups:[{head:{id:1,rowId:1}}],bindings:p.bindForTest(),pageVisible:true,didInitialScroll:true,
     initialTimelineMasked:false,atBottom:true,bottomFollowPending:false,stayAtUnread:false,indexGroupsLen:1,
     curEndIdx:0,curStartIdx:0,listTouchActive:false,listUserScrollActive:false,timelineScrollActive:false,
@@ -679,4 +686,150 @@ test('comment thread stackFromEndWanted stays false even if imeTailPinned is tru
   f.p.threadRootId = 12345;
   f.p.imeTailPinned = true;
   assert.equal(f.t.stackFromEndWanted(), false);
+});
+
+for (const settled of [true, false]) {
+  test('tapping timeline with ' + (settled ? 'settled' : 'fresh') + ' keyboard defers dismiss until Up and keeps tail following', () => {
+    const f = fixture();
+    let stopCount = 0;
+    f.p.composerController = { stopEditing: () => { stopCount++; } };
+    f.p.closeBottomPanels = () => {
+      const hadKb = f.p.keyboardH > 0;
+      if (hadKb) { f.p.composerFocused = false; f.p.composerController.stopEditing(); }
+      return hadKb;
+    };
+    f.keyboard(310);
+    if (settled) f.advance(600);
+    const stopBefore = stopCount;
+    f.t.handleTimelineTouch({ type: 0 });
+    assert.equal(stopCount, stopBefore, 'Touch.Down must not dismiss keyboard while listTouchActive freezes sync');
+    f.t.handleTimelineTouch({ type: 1 });
+    assert.equal(stopCount, stopBefore + 1, 'Touch.Up dismisses keyboard after releasing touch');
+    assert.equal(f.p.imeTailPinned, true, 'Touch.Up re-arms imeTailPinned before closing');
+    // Simulate system IME closing frame by frame after Touch.Up
+    for (const h of [210, 100, 0]) {
+      f.p.keyboardH = h;
+      f.p.onKeyboardHeightChanged();
+      f.p.handleResizeAreaChange(f.state.height, 800 - h);
+      f.state.bottom += f.state.height - (800 - h);
+      f.viewport(800 - h);
+      f.advance(16);
+    }
+    f.advance(600);
+    assert.equal(f.state.bottom, f.target(), 'tail remains flush with composer after tap-dismissing keyboard');
+  });
+}
+
+test('tapping timeline with keyboard open while reading mid-history keeps exact anchor instead of snapping to bottom', () => {
+  const m = multiRowReadingFixture();
+  let stopCount = 0;
+  m.f.p.composerController = { stopEditing: () => { stopCount++; } };
+  m.f.p.closeBottomPanels = () => {
+    const hadKb = m.f.p.keyboardH > 0;
+    if (hadKb) { m.f.p.composerFocused = false; m.f.p.composerController.stopEditing(); }
+    return hadKb;
+  };
+  const initialOffset = m.scrollOffset();
+  m.openIme(366);
+  assert.equal(m.scrollOffset(), initialOffset + 342);
+  m.f.t.handleTimelineTouch({ type: 0 });
+  assert.equal(stopCount, 0, 'Touch.Down must not dismiss while reading mid-history');
+  m.f.t.handleTimelineTouch({ type: 1 });
+  assert.equal(stopCount, 1);
+  m.closeIme();
+  assert.equal(m.scrollOffset(), initialOffset, 'mid-history reading position returns cleanly on keyboard tap-dismiss');
+  assert.equal(m.f.state.edgeCalls, 0);
+});
+
+for (const mode of ['tail', 'mid-history']) {
+  test('tapping timeline with animated emoji drawer (' + mode + ') syncs scroll in the same animation frame with zero overshoot', () => {
+    const m = multiRowReadingFixture();
+    m.f.p.syncComposerBottomGap = () => {
+      const nextChrome = 58 + m.f.p.composerBottomGap();
+      m.f.state.chrome = nextChrome;
+      m.f.p.bottomChromeH = nextChrome;
+    };
+    const restChrome = 58 + 30;
+    m.f.state.chrome = restChrome;
+    m.f.p.bottomChromeH = restChrome;
+    const origScrollBy = m.f.t.scroller.scrollBy;
+    const origScrollEdge = m.f.t.scroller.scrollEdge;
+    if (mode === 'tail') {
+      m.f.t.scroller.scrollEdge = () => {
+        origScrollEdge();
+        const maxScroll = Math.max(0, 20 * 120 + m.f.state.chrome + 2 - m.f.state.height);
+        origScrollBy(0, maxScroll - m.scrollOffset());
+      };
+      m.f.t.scroller.scrollEdge();
+      m.f.t.atBottom = true;
+    }
+    const startOffset = m.scrollOffset();
+    m.f.p.closeBottomPanels = () => {
+      m.f.p.bottomSlot = 'none';
+      m.f.p.showEmojiPanel = false;
+      m.f.p.animateDrawerTo('emoji', 0, 190, 340, 0, 18, 1, 0.82, false);
+      return true;
+    };
+    // Open drawer 0 -> 340 (outer Column stays 898; only inner Stack + List viewport shrinks to 558)
+    m.f.p.bottomSlot = 'emoji';
+    m.f.p.showEmojiPanel = true;
+    m.f.p.emojiDrawer.activeSlot = 'emoji';
+    m.f.p.animateDrawerTo('emoji', 340, 0, 0, 0, 0, 1, 1, false);
+    m.f.state.height = 558;
+    m.syncVisibleRange();
+    m.f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: 558 });
+    m.f.advance(550);
+    const openOffset = m.scrollOffset();
+    assert.equal(openOffset, startOffset + 316, 'opening 340 drawer with 24vp gap tightening lifts 316vp');
+
+    // Now tap timeline to dismiss with 190ms animation
+    const scrollDeltas = [];
+    m.f.t.scroller.scrollBy = (x, dy) => {
+      scrollDeltas.push(dy);
+      return origScrollBy(x, dy);
+    };
+    m.f.t.handleTimelineTouch({ type: 0 });
+    assert.equal(m.f.p.bottomSlot, 'emoji', 'Touch.Down must not close drawer prematurely');
+    m.f.t.handleTimelineTouch({ type: 1 });
+    assert.equal(m.f.p.bottomSlot, 'none', 'Touch.Up starts animated drawer close');
+
+    // Step through every 16ms frame checking synced movement and monotonic non-overshoot
+    for (let i = 0; i < 15; i++) {
+      m.f.advance(16);
+      const topH = m.f.p.emojiDrawer.resolvedTopHeight();
+      const curH = m.f.p.emojiDrawer.shellHeight > 0 && topH > 0 ? topH : 898;
+      if (curH !== m.f.state.height) {
+        m.f.state.height = curH;
+        m.syncVisibleRange();
+        m.f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: curH });
+      }
+      assert.ok(m.scrollOffset() >= startOffset - 0.5, 'scroll offset must never overshoot below rest floor');
+    }
+    m.f.advance(600);
+    assert.ok(scrollDeltas.some(d => d < 0), 'animated close drove negative scrollBy per VSync frame');
+    assert.ok(Math.abs(m.scrollOffset() - startOffset) < 1,
+      'drawer close settles at exact pre-open offset without bounce (got ' + m.scrollOffset() + ', want ' + startOffset + ')');
+  });
+}
+
+test('dragging timeline while keyboard or drawer is open dismisses immediately on first DRAG without fighting finger', () => {
+  for (const kind of ['keyboard', 'drawer']) {
+    const f = fixture();
+    let closed = 0;
+    f.p.closeBottomPanels = () => {
+      closed++;
+      if (kind === 'keyboard') { f.p.keyboardH = 0; } else { f.p.bottomSlot = 'none'; f.p.showEmojiPanel = false; }
+      return true;
+    };
+    if (kind === 'keyboard') f.keyboard(310); else f.drawer(310);
+    f.advance(500);
+    const callsBefore = f.state.edgeCalls;
+    f.t.handleTimelineTouch({ type: 0 });
+    assert.equal(closed, 0, kind + ' Touch.Down defers dismiss');
+    f.t.handleTimelineWillScroll(40, 1, 0);
+    assert.equal(closed, 1, kind + ' first DRAG dismisses immediately');
+    f.t.handleTimelineTouch({ type: 1 });
+    f.advance(550);
+    assert.equal(f.state.edgeCalls, callsBefore, kind + ' drag retains finger ownership without snapping back');
+  }
 });

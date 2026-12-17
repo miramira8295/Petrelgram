@@ -26,9 +26,12 @@ import {
   accentSoft, COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY
 } from '../../util/theme';
 import {
-  DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SORT_SIZE, DC_SORT_TIME, DC_SOURCE_MANAGER, DC_STATE_COMPLETE, DC_STATE_DOWNLOADING,
-  DC_TABS, DownloadCenterItem, displayNameOf, downloadCenterItemId, filterDownloadCenterItems, groupDownloadCenterItems
+  copyDownloadCenterItem, DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SORT_SIZE, DC_SORT_TIME, DC_SOURCE_MANAGER,
+  DC_STATE_COMPLETE, DC_STATE_DOWNLOADING, DC_TABS, DownloadCenterItem, displayNameOf, downloadCenterItemId,
+  filterDownloadCenterItems, groupDownloadCenterItems
 } from '../../util/downloadCenterModel';
+import { cachedMessageThumb } from '../../util/downloadCenterThumbStore';
+import { thumbPathFor } from '../../util/mediaThumbChannel';
 import { dcKindLabel } from '../../util/downloadCenterLabels';
 import {
   buildDownloadCenterRows, DC_ACTION_ALLOW_CELLULAR, DC_ACTION_CANCEL, DC_ACTION_DELETE, DC_ACTION_JUMP, DC_ACTION_OPEN,
@@ -83,7 +86,7 @@ export struct DownloadCenterPage {
   @State private currentTab: number = 0;
   @State private loading: boolean = true;
   @State private loadingMore: boolean = false;
-  @State private listLoadFailed: boolean = false;
+  @State private tabLoadFailed: boolean[] = DC_TABS.map((_t: string): boolean => false);
   @State private batch: boolean = false;
   @State private selectedCount: number = 0;
   @State private cacheBytes: number = -1;
@@ -112,6 +115,7 @@ export struct DownloadCenterPage {
   private removal: DeferredRemoval = new DeferredRemoval((): void => { this.onRemovalChanged(); });
   private deleteEffects: DownloadDeleteEffects = new DownloadDeleteEffects();
   private store: DownloadCenterStore = new DownloadCenterStore((): void => { this.onStoreChanged(); });
+  private visitedStorageUsage: boolean = false;
 
   aboutToAppear(): void {
     // 视频海报的缓存目录。组件自己不取 context，由页面初始化一次（见 util/videoPosterStore）。
@@ -130,11 +134,32 @@ export struct DownloadCenterPage {
     return this.getUIContext().getHostContext() as common.UIAbilityContext;
   }
 
+  private onPageShown(): void {
+    if (!this.visitedStorageUsage) {
+      return;
+    }
+    this.visitedStorageUsage = false;
+    this.store.refreshAfterStorageVisit(this.ctx());
+  }
+
+  private openStorageUsage(): void {
+    if (this.clearing) {
+      return;
+    }
+    this.deleteEffects.flush();
+    this.removal.flush();
+    this.visitedStorageUsage = true;
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/main/StorageUsagePage' }).catch((e: Error): void => {
+      this.visitedStorageUsage = false;
+      logE(`DownloadCenter.openStorageUsage failed: ${e.message}`);
+    });
+  }
+
   // —— 数据 ——
 
   private onStoreChanged(): void {
     this.items = this.store.items();
-    this.listLoadFailed = this.store.hasListError();
+    this.tabLoadFailed = DC_TABS.map((tab: string): boolean => this.store.hasListErrorForTab(tab));
     this.loading = this.store.loading;
     this.loadingMore = this.store.loadingMore;
     this.cacheBytes = this.store.totalCacheBytes;
@@ -560,7 +585,31 @@ export struct DownloadCenterPage {
     if (set === null) {
       return false;
     }
-    const param: Record<string, Object> = { 'items': set.items, 'startIndex': set.startIndex };
+    const viewerItems: DownloadCenterItem[] = set.items.map((item: DownloadCenterItem): DownloadCenterItem => {
+      const next: DownloadCenterItem = copyDownloadCenterItem(item);
+      const cached = item.chatId !== 0 && item.messageId !== 0
+        ? cachedMessageThumb(item.chatId, item.messageId, item.fileId) : undefined;
+      if (cached !== undefined) {
+        if ((next.thumbFileId ?? 0) === 0 && cached.thumbFileId > 0) {
+          next.thumbFileId = cached.thumbFileId;
+        }
+        if ((next.thumbPath ?? '') === '' && cached.thumbPath !== '') {
+          next.thumbPath = cached.thumbPath;
+        }
+        if ((next.miniThumb ?? '') === '' && cached.miniThumb !== '') {
+          next.miniThumb = cached.miniThumb;
+        }
+      }
+      const tid: number = next.thumbFileId ?? 0;
+      if ((next.thumbPath ?? '') === '' && tid > 0) {
+        const knownPath: string = thumbPathFor(tid);
+        if (knownPath !== '') {
+          next.thumbPath = knownPath;
+        }
+      }
+      return next;
+    });
+    const param: Record<string, Object> = { 'items': viewerItems, 'startIndex': set.startIndex };
     stack.pushPathByName('DownloadPreviewPage', param);
     return true;
   }
@@ -579,6 +628,7 @@ export struct DownloadCenterPage {
       onAction: (): void => { this.toggleBatch(); },
       onBackPressed: (): boolean => this.leaveBatchOnBack(),
       onNavStack: (stack: NavPathStack): void => { this.navStack = stack; },
+      onShown: (): void => { this.onPageShown(); },
       onRouteParams: (param: Object | undefined): void => {
         if (param === undefined || param === null) { return; }
         const query = (param as Record<string, Object>)['query'];
@@ -593,7 +643,8 @@ export struct DownloadCenterPage {
                 cacheBytes: this.cacheBytes, localBytes: this.localBytes, freeBytes: this.freeBytes,
                 clearing: this.clearing, wifiOnly: this.wifiOnly,
                 onClear: (): void => { this.askClearCache(); },
-                onWifiOnlyChange: (on: boolean): void => { this.setWifiOnly(on); }
+                onWifiOnlyChange: (on: boolean): void => { this.setWifiOnly(on); },
+                onOpenStorageUsage: (): void => { this.openStorageUsage(); }
               });
             }
             .width('100%')
@@ -625,9 +676,10 @@ export struct DownloadCenterPage {
                     batch: this.batch,
                     loading: this.loading,
                     loadingMore: this.loadingMore,
-                    loadFailed: this.listLoadFailed,
+                    loadFailed: this.tabLoadFailed[i],
                     hasCache: this.cacheBytes > 0,
                     onRetry: (): void => { this.store.retryList(this.ctx()); },
+                    onOpenStorageUsage: (): void => { this.openStorageUsage(); },
                     empty: this.tabItemCounts[i] === 0,
                     endSpace: this.listEndSpace(),
                     onRowTap: (itemId: string): void => { this.onRowTap(itemId); },

@@ -2,7 +2,10 @@ import { describe, it, expect } from '@ohos/hypium';
 import {
   PrependChunker, PrependChunkClock, PrependChunkHost, headOffsetOf, PREPEND_CHUNK_GAP_MS
 } from '../main/ets/util/prependChunker';
-import { timelinePrependRows, TIMELINE_SCROLL_CACHE_ROWS } from '../main/ets/util/timelineCacheBudget';
+import {
+  TIMELINE_ENTRY_CACHE_ROWS_LAZY, TIMELINE_ENTRY_CACHE_ROWS_REPEAT,
+  TIMELINE_SCROLL_CACHE_ROWS, activeTimelineCachedCount, timelinePrependRows
+} from '../main/ets/util/timelineCacheBudget';
 
 // 头插分批（方案 A）。背景：Repeat(reusable:false) 一次头插超过 List.cachedCount
 // 行，可视行全部新建（翻历史每页 29 行 ⇒ 每次翻页整屏重建）。分批器每次只放出
@@ -310,6 +313,23 @@ export default function prependChunkerTest(): void {
       expect(rig.clock.armed()).assertEqual(0);
       rig.clock.advance(PREPEND_CHUNK_GAP_MS * 2);
       expect(rig.host.republished).assertEqual(0);
+    });
+
+    it('进场转场期缓存窗口按惰性/Repeat 收窄并在配置为 0 时保持封顶', 0, (): void => {
+      expect(activeTimelineCachedCount(8, false, true, true)).assertEqual(TIMELINE_ENTRY_CACHE_ROWS_LAZY);
+      expect(activeTimelineCachedCount(8, false, true, false)).assertEqual(TIMELINE_ENTRY_CACHE_ROWS_REPEAT);
+      expect(activeTimelineCachedCount(0, false, true, false)).assertEqual(0);
+    });
+
+    it('快滑期优先级高于进场转场期并封顶在配置值以内', 0, (): void => {
+      expect(activeTimelineCachedCount(8, true, true, true)).assertEqual(TIMELINE_SCROLL_CACHE_ROWS);
+      expect(activeTimelineCachedCount(2, true, true, false)).assertEqual(2);
+    });
+
+    it('静止且非进场转场时返回配置的整数量 cachedCount', 0, (): void => {
+      expect(activeTimelineCachedCount(8, false, false, true)).assertEqual(8);
+      expect(activeTimelineCachedCount(6.8, false, false, false)).assertEqual(6);
+      expect(activeTimelineCachedCount(-3, false, false, true)).assertEqual(0);
     });
   });
 }

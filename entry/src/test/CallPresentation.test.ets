@@ -28,5 +28,9 @@ export default function callPresentationTest() {
       expect(callEndLabel('error', '连接失败')).assertEqual('连接失败');
       expect(callEndLabel('error', '')).assertEqual('call_ended_failed');
     });
+    it('dialing_peer_ringing_label', 0, () => {
+      expect(callPhaseLabel('dialing', false, false)).assertEqual('call_state_dialing');
+      expect(callPhaseLabel('dialing', false, true)).assertEqual('call_state_ringing');
+    });
   });
 }

@@ -47,6 +47,41 @@ class SystemCallUi {
     }
   }
 
+  // 拨出通话：向系统 CallKit 上报，锁屏/后台时可由系统胶囊或通话卡片返回。
+  reportOutgoing(callId: number, peerName: string, isVideo: boolean,
+    avatarPath: string): void {
+    if (callId === 0 || this.reportedCallId !== '') {
+      return;
+    }
+    const id: string = `tg_${callId}`;
+    try {
+      const placeholder: image.PixelMap = avatarPixelMapOrPlaceholder(avatarPath);
+      const attribute: voipCall.VoipCallAttribute = {
+        callId: id,
+        voipCallType: isVideo
+          ? voipCall.VoipCallType.VOIP_CALL_VIDEO : voipCall.VoipCallType.VOIP_CALL_VOICE,
+        userName: peerName !== '' ? peerName : str('pp_call'),
+        userProfile: placeholder,
+        abilityName: 'EntryAbility',
+        voipCallState: voipCall.VoipCallState.VOIP_CALL_STATE_DIALING,
+        showBannerForIncomingCall: false
+      };
+      this.reportedCallId = id;
+      voipCall.reportOutgoingCall(attribute).then((reason: voipCall.ErrorReason): void => {
+        logI(`[SystemCallUi] reportOutgoingCall reason=${reason}`);
+        if (reason !== voipCall.ErrorReason.ERROR_NONE) {
+          this.reportedCallId = '';
+        }
+      }).catch((e: Error): void => {
+        logE(`[SystemCallUi] reportOutgoingCall failed: ${e.message}`);
+        this.reportedCallId = '';
+      });
+    } catch (e) {
+      logE(`[SystemCallUi] reportOutgoing threw: ${(e as Error).message}`);
+      this.reportedCallId = '';
+    }
+  }
+
   // 接通：系统界面切到通话中，否则会一直停在"响铃"。
   reportActive(): void {
     if (this.reportedCallId === '') {

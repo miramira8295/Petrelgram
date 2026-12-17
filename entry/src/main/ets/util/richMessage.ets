@@ -240,7 +240,7 @@ class RichMessageFlattener {
       this.frames.push({ kind: 'table', rows: (node['cells'] as TdObject[][] | undefined) ?? [], index: 0, column: 0, start });
       this.rich(node['text']);
     } else if (type === 'pageBlockCollage' || type === 'pageBlockSlideshow') {
-      this.caption(node['caption'], start); this.blocks(node['page_blocks'] ?? node['items']); this.rich(node['text']);
+      this.caption(node['caption'], start); this.blocks(node['blocks'] ?? node['page_blocks'] ?? node['items']); this.rich(node['text']);
     } else if (type === 'pageBlockMathematicalExpression' || type === 'pageBlockMath') {
       const rawExpr = node['expression'] ?? node['source'];
       if (rawExpr !== undefined && typeof rawExpr !== 'string') { this.valid = false; return; }

@@ -109,6 +109,10 @@
       "value": "Appel en cours…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Ça sonne…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Appel vidéo entrant"
     },
@@ -8533,6 +8537,14 @@
       "value": "Message vidéo circulaire"
     },
     {
+      "name": "cp_voice_call",
+      "value": "Appel vocal"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Appel vidéo"
+    },
+    {
       "name": "cp_dice",
       "value": "Dé"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Ouvrir dans le navigateur"
+      "value": "Ouvrir dans une application externe"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "Désactivé, les liens s'ouvrent dans le navigateur du système"
+      "value": "Désactivé, les liens s'ouvrent dans les applications externes ou le navigateur du système"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "Cette liste affiche les téléchargements dont la source est connue. Le cache comprend aussi des fichiers tels que les photos de profil et les autocollants."
+      "value": "Cette liste affiche les téléchargements et caches dont la source est connue. Le total du cache ci-dessus inclut aussi les médias lus automatiquement dans les discussions, les anciens fichiers en cache, les photos de profil et les autocollants."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Qualité vidéo par défaut"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Résolution préférée à l’ouverture des vidéos et lors du préchargement dans la discussion (lit l’original s’il est déjà en cache)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Original (Max)"
     }
   ]
 }

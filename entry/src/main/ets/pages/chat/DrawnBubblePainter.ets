@@ -196,6 +196,7 @@ export class DrawnBubbleForeground extends DrawModifier {
       }
       if (p.footer !== null) {
         p.footer.paragraph.paint(c, (p.footerX + p.footerTextOffset) * d, p.footerY * d);
+        if ((p.degradedCount ?? 0) > 0) { this.degradedWarning(c, p); }
         if (p.views) { this.eye(c, p); }
         if (p.outgoing && this.sendState !== '' && this.sendState !== 'none') { this.status(c, p); }
       }
@@ -260,8 +261,26 @@ export class DrawnBubbleForeground extends DrawModifier {
     this.pressRects = group;
     this.press(hit);
   }
+  private degradedWarning(c: drawing.Canvas, p: DrawnBubblePlan): void {
+    const d = p.density;
+    const rect = p.footerWarningRect;
+    const w = rect !== undefined && rect.width > 0 ? rect.width : 12;
+    const r = w * d / 2;
+    const cx = (rect !== undefined && rect.width > 0 ? rect.x + rect.width / 2 : p.footerX + 6) * d;
+    const cy = (rect !== undefined && rect.height > 0 ? rect.y + rect.height / 2 : p.footerY + 6) * d;
+    this.statusPen.setColor(p.onMedia
+      ? { alpha: 255, red: 255, green: 193, blue: 7 }
+      : { alpha: 255, red: 217, green: 130, blue: 43 });
+    c.attachPen(this.statusPen);
+    c.drawCircle(cx, cy, r * 0.8);
+    c.drawLine(cx, cy - r * 0.42, cx, cy + r * 0.14);
+    c.drawLine(cx, cy + r * 0.42, cx, cy + r * 0.44);
+    c.detachPen();
+  }
   private eye(c: drawing.Canvas, p: DrawnBubblePlan): void {
-    const d = p.density, x = (p.footerX + 5) * d, y = (p.footerY + 6) * d;
+    const d = p.density;
+    const eyeShift = (p.degradedCount ?? 0) > 0 ? 14 : 0;
+    const x = (p.footerX + eyeShift + 5) * d, y = (p.footerY + 6) * d;
     this.pen.setColor(p.secondary);
     c.attachPen(this.pen);
     c.drawOval(p.footerEye);

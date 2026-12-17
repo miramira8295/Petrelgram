@@ -29,6 +29,7 @@ export default function chatEnvMirrorTest() {
       const constants: string[] = [
         APPEARANCE_EPOCH, MATERIAL_EPOCH, LANGUAGE_EPOCH, KEY_BUBBLE_GLASS_ON,
         CHAT_CONTENT_WIDTH_KEY, 'keyboardHeightVp', 'screenWidthVp', 'screenHeightVp',
+        'cutoutLeftSafeWidth', 'cutoutRightSafeWidth',
         KEY_TEXT_SIZE, KEY_BUBBLE_RADIUS, KEY_REDUCE_ANIM, KEY_POWER_ACTIVE,
         KEY_POWER_CHAT_EFFECTS, KEY_POWER_EFFECT_MESSAGE, KEY_POWER_EFFECT_REACTION,
         KEY_POWER_EMOJI, KEY_POWER_EMOJI_REACTIONS, KEY_MSG_GESTURE,
@@ -68,6 +69,12 @@ export default function chatEnvMirrorTest() {
       expect(chatEnv.animatedAvatar).assertFalse();
       mirrorChatEnvKey(APPEARANCE_EPOCH, 7);
       expect(chatEnv.appearanceEpoch).assertEqual(7);
+      mirrorChatEnvKey('cutoutLeftSafeWidth', 36);
+      mirrorChatEnvKey('cutoutRightSafeWidth', 18);
+      expect(chatEnv.cutoutLeftSafeWidth).assertEqual(36);
+      expect(chatEnv.cutoutRightSafeWidth).assertEqual(18);
+      mirrorChatEnvKey('cutoutLeftSafeWidth', 0);
+      mirrorChatEnvKey('cutoutRightSafeWidth', 0);
       // 未列管的键静默忽略，不抛不写。
       mirrorChatEnvKey('someUnrelatedKey', 42);
       expect(chatEnv.msgTextSize).assertEqual(19);

@@ -2,7 +2,13 @@ import { searchSegments, SearchSegment, searchHit, searchExcerpt } from '../../u
 import { DownloadDeleteEffects } from '../../util/downloadDeleteEffects';
 import { DissolveDeleteEffect } from '../common/DissolveDeleteEffect';
 import { CachedImage } from '../common/CachedImage';
+import { StaticMiniThumbnail } from '../common/StaticMiniThumbnail';
 import { CachedImageSpecCache } from '../../util/cachedImageSpec';
+import {
+  isThumbFileFailed, requestMessageThumb, requestThumbFile, ResolvedMsgThumb, subscribeMessageThumb,
+  subscribeThumbFileFailed
+} from '../../util/downloadCenterThumbStore';
+import { publishThumbPath, subscribeThumbPath, thumbPathFor } from '../../util/mediaThumbChannel';
 import { formatDuration } from '../../store/StorageApi';
 import { formatFileSize } from '../../util/formatFileSize';
 import { formatTime } from '../../util/formatTime';
@@ -49,43 +55,48 @@ export struct DownloadCenterRow {
   @Param batch: boolean = false;
   @Event onAction: (itemId: string, action: string) => void = (_itemId: string, _action: string): void => {};
 
-  // 视频的首帧海报。DC 条目没有任何缩略图来源（preview 是文本、磁盘条目 fileId 为 0），
-  // 海报是我们自己从本地文件抽的，通道按**路径**索引（util/videoPosterStore）。
-  @Local private poster: string = '';
+  // 条目缩略图：优先用消息缩略图（含内联 minithumbnail + 按需 downloadFile），
+  // 若消息本身没有缩略图且视频已完整落盘，再回退到 videoPosterStore 本地抽首帧。
+  @Local private thumbPath: string = '';
+  @Local private miniThumb: string = '';
+  private unsubThumb: (() => void) | null = null;
+  private unsubThumbFail: (() => void) | null = null;
+  private unsubMsgThumb: (() => void) | null = null;
   private unsubPoster: (() => void) | null = null;
-  private attachedPath: string = '';
+  private attachedThumbKey: string = '';
+  private activeThumbFileId: number = 0;
+  private messageFallbackStarted: boolean = false;
 
   aboutToAppear(): void {
     this.attachDelete();
-    this.attachPoster();
+    this.attachThumb();
   }
 
   aboutToDisappear(): void {
     this.detachDelete();
-    this.detachPoster();
+    this.detachThumb();
   }
 
   // 【两条复用路径都要覆盖】本组件是 @ReusableV2：行滑出屏幕是**进复用池**而不是
   // 销毁，aboutToDisappear 根本不会来；而复用重置期间 @Monitor 又是静默的
   // （同 CachedImage 文件头记着的那条坑）。只挂 @Monitor 的后果正是用户 2026-09-16
   // 报的：「滑到底部之外再回来就没有缩略图了，刚滑进屏幕内的也没有」——行被复用时
-  // 既不重挂订阅、也不再发抽帧请求。
+  // 既不重挂订阅、也不再发请求。
   aboutToRecycle(): void {
     this.detachDelete();
-    this.detachPoster();
+    this.detachThumb();
   }
 
   aboutToReuse(): void {
     this.attachDelete();
-    // @Param 已是新值；@Local poster 已被框架重置。按新路径重新播种 + 订阅。
-    this.attachPoster();
+    this.attachThumb();
   }
 
-  // 复用换行、以及同一个 VM 原地改 path，都要重挂。
-  @Monitor('row', 'row.path', 'listIndex')
+  // 复用换行、以及同一个 VM 原地改缩略图/状态/路径，都要重挂。
+  @Monitor('row', 'row.path', 'row.thumbFileId', 'row.thumbPath', 'row.miniThumb', 'row.state', 'listIndex')
   onRowChanged(): void {
     this.attachDelete();
-    this.attachPoster();
+    this.attachThumb();
   }
 
   private attachDelete(): void {
@@ -107,31 +118,152 @@ export struct DownloadCenterRow {
     this.attachedDeleteKey = '';
   }
 
-  private attachPoster(): void {
-    const eligible: boolean = posterEligible(this.row.kind, this.row.state, this.row.path);
-    const path: string = eligible ? this.row.path : '';
-    if (path === this.attachedPath) {
+  private attachThumb(): void {
+    const key: string = `${this.row.itemId}|${this.row.path}|${this.row.thumbFileId}|${this.row.thumbPath}|` +
+      `${this.row.miniThumb}|${this.row.state}|${this.row.chatId}|${this.row.messageId}`;
+    if (key === this.attachedThumbKey) {
       return;
     }
-    this.detachPoster();
-    this.attachedPath = path;
-    if (path === '') {
-      this.poster = '';
+    this.detachThumb();
+    this.attachedThumbKey = key;
+    this.miniThumb = this.row.miniThumb;
+    if (this.row.kind === DC_KIND_PHOTO && this.row.path !== '') {
       return;
     }
-    this.poster = posterFor(path);
-    this.unsubPoster = subscribePoster(path, (jpg: string): void => { this.poster = jpg; });
+    if (this.row.thumbPath !== '') {
+      this.thumbPath = this.row.thumbPath;
+      if (this.row.thumbFileId > 0) {
+        publishThumbPath(this.row.thumbFileId, this.row.thumbPath);
+      }
+      return;
+    }
+    if (this.row.thumbFileId > 0) {
+      this.bindThumbFile(this.row.thumbFileId, true);
+      return;
+    }
+    if (this.row.chatId !== 0 && this.row.messageId > 0) {
+      if (posterEligible(this.row.kind, this.row.state, this.row.path)) {
+        const cachedPoster: string = posterFor(this.row.path);
+        if (cachedPoster !== '') {
+          this.thumbPath = cachedPoster;
+        }
+      }
+      this.startMessageLookup();
+      return;
+    }
+    this.startPosterFallback();
+  }
+
+  private bindThumbFile(thumbFileId: number, allowMessageFallback: boolean): void {
+    if (thumbFileId <= 0) {
+      if (allowMessageFallback && !this.messageFallbackStarted) {
+        this.startMessageLookup();
+      } else {
+        this.startPosterFallback();
+      }
+      return;
+    }
+    this.unsubThumb?.();
+    this.unsubThumb = null;
+    this.unsubThumbFail?.();
+    this.unsubThumbFail = null;
+    this.activeThumbFileId = thumbFileId;
+    const known: string = thumbPathFor(thumbFileId);
+    if (known !== '') {
+      this.thumbPath = known;
+      return;
+    }
+    if (isThumbFileFailed(thumbFileId)) {
+      this.handleThumbFileFailure(allowMessageFallback);
+      return;
+    }
+    this.unsubThumb = subscribeThumbPath(thumbFileId, (path: string): void => {
+      if (this.activeThumbFileId === thumbFileId && path !== '') {
+        this.thumbPath = path;
+      }
+    });
+    this.unsubThumbFail = subscribeThumbFileFailed(thumbFileId, (failedId: number): void => {
+      if (this.activeThumbFileId === failedId && this.thumbPath === '') {
+        this.handleThumbFileFailure(allowMessageFallback);
+      }
+    });
+    requestThumbFile(thumbFileId);
+  }
+
+  private handleThumbFileFailure(allowMessageFallback: boolean): void {
+    if (allowMessageFallback && !this.messageFallbackStarted && this.row.chatId !== 0 && this.row.messageId > 0) {
+      this.startMessageLookup();
+    } else {
+      this.startPosterFallback();
+    }
+  }
+
+  private startMessageLookup(): void {
+    if (this.messageFallbackStarted || this.row.chatId === 0 || this.row.messageId === 0) {
+      this.startPosterFallback();
+      return;
+    }
+    this.messageFallbackStarted = true;
+    const chatId: number = this.row.chatId;
+    const messageId: number = this.row.messageId;
+    const fileId: number = this.row.fileId;
+    this.unsubMsgThumb?.();
+    this.unsubMsgThumb = subscribeMessageThumb(chatId, messageId, fileId, (info: ResolvedMsgThumb): void => {
+      if (info.miniThumb !== '' && this.miniThumb === '') {
+        this.miniThumb = info.miniThumb;
+      }
+      if (info.thumbPath !== '') {
+        this.thumbPath = info.thumbPath;
+        if (info.thumbFileId > 0) {
+          publishThumbPath(info.thumbFileId, info.thumbPath);
+        }
+        return;
+      }
+      if (info.thumbFileId > 0 && info.thumbFileId !== this.activeThumbFileId && !isThumbFileFailed(info.thumbFileId)) {
+        this.bindThumbFile(info.thumbFileId, false);
+        return;
+      }
+      if (this.thumbPath === '') {
+        this.startPosterFallback();
+      }
+    });
+    requestMessageThumb(chatId, messageId, fileId);
+  }
+
+  private startPosterFallback(): void {
+    if (!posterEligible(this.row.kind, this.row.state, this.row.path) || this.unsubPoster !== null) {
+      return;
+    }
+    const path: string = this.row.path;
+    const existing: string = posterFor(path);
+    if (existing !== '') {
+      this.thumbPath = existing;
+      return;
+    }
+    this.unsubPoster = subscribePoster(path, (jpg: string): void => {
+      if (jpg !== '' && this.thumbPath === '') {
+        this.thumbPath = jpg;
+      }
+    });
     // mtime 按**整秒**传：查看器那侧只能从 entry.date（秒）还原，两边不一致会算出
     // 两个签名、白抽两次。
     requestPoster(path, this.row.sizeBytes, Math.floor(this.row.mtime / 1000) * 1000);
   }
 
-  private detachPoster(): void {
-    if (this.unsubPoster !== null) {
-      this.unsubPoster();
-      this.unsubPoster = null;
-    }
-    this.attachedPath = '';
+  private detachThumb(): void {
+    this.unsubThumb?.();
+    this.unsubThumb = null;
+    this.unsubThumbFail?.();
+    this.unsubThumbFail = null;
+    this.unsubMsgThumb?.();
+    this.unsubMsgThumb = null;
+    this.unsubPoster?.();
+    this.unsubPoster = null;
+    this.attachedThumbKey = '';
+    this.activeThumbFileId = 0;
+    this.messageFallbackStarted = false;
+    this.thumbPath = '';
+    this.miniThumb = '';
   }
 
   private done(): boolean {
@@ -276,14 +408,28 @@ export struct DownloadCenterRow {
           }
           if (this.row.kind === DC_KIND_PHOTO && this.row.path !== '') {
             CachedImage({ spec: this.imageCache.prepare({
-              path: this.row.path, boxWidth: 44, boxHeight: 44, radius: 12, fit: ImageFit.Cover
+              path: this.row.path, boxWidth: 44, boxHeight: 44, radius: 12, fit: ImageFit.Cover,
+              backdropImage: this.miniThumb
             }) });
-          } else if (this.poster !== '') {
+          } else if (this.thumbPath !== '') {
             Stack() {
               CachedImage({ spec: this.imageCache.prepare({
-                path: this.poster, boxWidth: 44, boxHeight: 44, radius: 12, fit: ImageFit.Cover
+                path: this.thumbPath, boxWidth: 44, boxHeight: 44, radius: 12, fit: ImageFit.Cover,
+                backdropImage: this.miniThumb
               }) });
-              SymbolGlyph($r('sys.symbol.play_fill')).fontSize(14).fontColor([Color.White]);
+              if (this.row.kind === DC_KIND_VIDEO) {
+                SymbolGlyph($r('sys.symbol.play_fill')).fontSize(14).fontColor([Color.White]);
+              }
+            }
+            .width(44).height(44);
+          } else if (this.miniThumb !== '') {
+            Stack() {
+              StaticMiniThumbnail({ source: this.miniThumb, boxW: 44, boxH: 44, imageFit: ImageFit.Cover })
+                .borderRadius(12)
+                .clip(true);
+              if (this.row.kind === DC_KIND_VIDEO) {
+                SymbolGlyph($r('sys.symbol.play_fill')).fontSize(14).fontColor([Color.White]);
+              }
             }
             .width(44).height(44);
           } else {

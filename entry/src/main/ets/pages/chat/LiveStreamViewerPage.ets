@@ -1,5 +1,7 @@
-import { display, router } from '@kit.ArkUI';
+import { display, PiPWindow, router } from '@kit.ArkUI';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
+import { systemPipManager } from '../../services/SystemPipManager';
+import { shouldBindLivePageSurface } from '../../util/systemPipPolicy';
 import { LiveStreamStore } from '../../store/LiveStreamStore';
 import { GroupCallParticipantsStore } from '../../store/GroupCallParticipantsStore';
 import {
@@ -433,6 +435,9 @@ struct LiveStreamViewerPage {
   private off: (() => void) | null = null;
   private offParticipants: (() => void) | null = null;
   private offInteractionMessages: (() => void) | null = null;
+  private pipActive: boolean = false;
+  private pipSurfaceBinding: LiveVideoSurfaceBinding | null = null;
+  private pipPrimaryEndpoint: string = '';
   private offInteractionError: (() => void) | null = null;
   private tgcallsSession: TgcallsGroupSession | null = null;
   private requestedEndpoints: Set<string> = new Set();
@@ -599,6 +604,7 @@ struct LiveStreamViewerPage {
     this.participantStore?.load(100).catch((caught: Error): void => {
       logE(`LiveStreamViewer.adopt load participants failed: ${caught.message}`);
     });
+    this.syncSystemPip();
   }
 
   onPageShow(): void {
@@ -627,6 +633,7 @@ struct LiveStreamViewerPage {
       this.clearRecoveryUi();
       this.setMediaStatus(str('lfw_ended'));
       setLiveStreamKeepScreenOn(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
+      this.syncSystemPip();
       return;
     }
     if (value.needRejoin) {
@@ -636,6 +643,7 @@ struct LiveStreamViewerPage {
       this.showRecoveryUi(0);
       this.scheduleRecovery(500, '直播成员状态已断开'); // i18n-exempt: diagnostic trace tag, console only
     }
+    this.syncSystemPip();
   }
 
   private interactionArrival(key: string): number {
@@ -828,6 +836,7 @@ struct LiveStreamViewerPage {
       this.setMediaStatus(result.isBroadcast
         ? (result.isUnifiedBroadcast ? str('lv_rtmp_connected') : str('lv_av_connected'))
         : str('lv_connecting_media'));
+      this.syncSystemPip();
       const unifiedVideoIds: number[] = [];
       const seenUnifiedVideoIds: Set<number> = new Set();
       for (const stream of result.streams) {
@@ -1265,6 +1274,10 @@ struct LiveStreamViewerPage {
     this.videoSources = ordered;
     this.refreshPrimaryVideoAspect();
     this.applyVideoSources(ordered);
+    this.syncSystemPip();
+    if (this.pipActive) {
+      this.bindPipSurface();
+    }
   }
 
   private applyVideoSources(sources: GroupCallVideoSource[]): void {
@@ -1285,14 +1298,18 @@ struct LiveStreamViewerPage {
       width: surfaceWidth,
       height: surfaceHeight
     });
-    this.tgcallsSession?.setVideoSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight);
+    if (shouldBindLivePageSurface(this.pipActive)) {
+      this.tgcallsSession?.setVideoSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight);
+    }
   }
 
   private clearSurface(endpointId: string, surfaceId: string): void {
     const current = this.surfaceBindings.get(endpointId);
     if (current !== undefined && current.surfaceId !== surfaceId) { return; }
     this.surfaceBindings.delete(endpointId);
-    this.tgcallsSession?.setVideoSurface(endpointId, '0');
+    if (shouldBindLivePageSurface(this.pipActive)) {
+      this.tgcallsSession?.setVideoSurface(endpointId, '0');
+    }
   }
 
   private isLocalCameraActive(): boolean {
@@ -1312,9 +1329,33 @@ struct LiveStreamViewerPage {
     this.tgcallsSession?.setLocalVideoSurface('0');
   }
 
+  private bindPipSurface(): void {
+    if (!this.pipActive || this.tgcallsSession === null || this.pipSurfaceBinding === null) {
+      return;
+    }
+    const primary = this.videoSources.length > 0 ? this.videoSources[0] : null;
+    const nextEndpoint = primary !== null ? primary.endpointId : '';
+    if (this.pipPrimaryEndpoint !== '' && this.pipPrimaryEndpoint !== nextEndpoint) {
+      this.tgcallsSession.setVideoSurface(this.pipPrimaryEndpoint, '0');
+    }
+    this.pipPrimaryEndpoint = nextEndpoint;
+    if (nextEndpoint !== '') {
+      this.tgcallsSession.setVideoSurface(
+        nextEndpoint,
+        this.pipSurfaceBinding.surfaceId,
+        this.pipSurfaceBinding.width,
+        this.pipSurfaceBinding.height
+      );
+    }
+  }
+
   private restoreSurfaceBindings(): void {
     const session = this.tgcallsSession;
     if (session === null) { return; }
+    if (!shouldBindLivePageSurface(this.pipActive)) {
+      this.bindPipSurface();
+      return;
+    }
     for (const entry of this.surfaceBindings.entries()) {
       const binding = entry[1];
       session.setVideoSurface(entry[0], binding.surfaceId, binding.width, binding.height);
@@ -1335,6 +1376,7 @@ struct LiveStreamViewerPage {
           });
         }
       }
+      this.syncSystemPip();
       return;
     }
     try {
@@ -1357,6 +1399,7 @@ struct LiveStreamViewerPage {
       } else {
         this.setMediaStatus(str('lv_mic_start_failed'));
       }
+      this.syncSystemPip();
     } catch (error) {
       this.setMediaStatus(str('lv_mic_unavailable', error));
     }
@@ -1653,7 +1696,8 @@ struct LiveStreamViewerPage {
     this.getUIContext().getRouter().back();
   }
 
-  private minimizeToFloating(): void {
+  private async minimizeToPip(): Promise<void> {
+    if (!systemPipManager.isSupported()) { return; }
     const session = this.tgcallsSession;
     if (session === null) {
       this.setMediaStatus(str('lv_not_ready'));
@@ -1686,11 +1730,19 @@ struct LiveStreamViewerPage {
       screenShareDesired: this.screenShareDesired
     };
     const abilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const shown = floatingLiveWindow.showSeamless(
-      this.getUIContext(), abilityContext, handoff
-    );
-    if (!shown) {
+    await systemPipManager.unregisterAsync('live_viewer');
+    if (!this.pageActive || this.tgcallsSession !== session || this.endingLive) {
       this.minimizeInProgress = false;
+      return;
+    }
+    this.pipActive = false;
+    this.pipSurfaceBinding = null;
+    this.pipPrimaryEndpoint = '';
+    const started = await floatingLiveWindow.startSystemPipSeamless(abilityContext, handoff);
+    if (!started) {
+      this.minimizeInProgress = false;
+      this.restoreSurfaceBindings();
+      this.syncSystemPip();
       this.setMediaStatus(str('lv_no_floating_window'));
       return;
     }
@@ -1854,16 +1906,96 @@ struct LiveStreamViewerPage {
   @Builder
   headerMoreMenu() {
     Menu() {
-      MenuItem({ content: $r('app.string.lv_minimise') })
-        .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress)
-        .onClick((): void => this.minimizeToFloating());
+      if (systemPipManager.isSupported()) {
+        MenuItem({ content: $r('app.string.pip_system_window') })
+          .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress && !this.leaveDialogOpen)
+          .onClick((): void => { this.minimizeToPip(); });
+      }
       MenuItem({ content: this.canManageLive ? $r('app.string.lv_manage_or_leave') : $r('app.string.lv_leave') })
         .enabled(!this.leaveDialogOpen && !this.endingLive)
         .onClick((): void => this.leave());
     }
   }
 
+  private syncSystemPip(): void {
+    if (
+      !this.pageActive ||
+      this.tgcallsSession === null ||
+      this.groupCallId <= 0 ||
+      this.leavingForFloating ||
+      this.endingLive ||
+      (this.headerStateResolved && !this.state.isActive)
+    ) {
+      systemPipManager.unregister('live_viewer');
+      return;
+    }
+    const primary = this.videoSources.length > 0 ? this.videoSources[0] : null;
+    const hasVideo = primary !== null && this.hasJoinedOnce;
+    const ratio = this.primaryVideoAspectRatio > 0 ? this.primaryVideoAspectRatio : (16 / 9);
+    systemPipManager.registerOrUpdate({
+      ownerId: 'live_viewer',
+      kind: hasVideo ? 'live_video' : 'live_audio',
+      templateType: PiPWindow.PiPTemplateType.VIDEO_MEETING,
+      controlGroups: [
+        PiPWindow.VideoMeetingControlGroup.MICROPHONE_SWITCH,
+        PiPWindow.VideoMeetingControlGroup.HANG_UP_BUTTON
+      ],
+      contentWidth: hasVideo ? Math.round(720 * Math.max(0.5, ratio)) : 640,
+      contentHeight: hasVideo ? 720 : 360,
+      autoStartEnabled: this.hasJoinedOnce,
+      audioCard: hasVideo ? undefined : {
+        title: this.displayTitle(),
+        subtitle: this.headerPresentation().statusText,
+        badge: 'AUDIO',
+        accentColor: '#FF39D98A'
+      },
+      initialControlStatuses: [
+        {
+          controlType: PiPWindow.PiPControlType.MICROPHONE_SWITCH,
+          status: this.isMuted ? PiPWindow.PiPControlStatus.CLOSE : PiPWindow.PiPControlStatus.OPEN
+        }
+      ],
+      onAttachPipSurface: (surfaceId: string, width: number, height: number): void => {
+        this.pipSurfaceBinding = { surfaceId, width, height };
+        this.bindPipSurface();
+      },
+      onPipSizeChanged: (width: number, height: number): void => {
+        if (this.pipSurfaceBinding !== null && width > 0 && height > 0) {
+          this.pipSurfaceBinding = { surfaceId: this.pipSurfaceBinding.surfaceId, width, height };
+          this.bindPipSurface();
+        }
+      },
+      onDetachPipSurface: (): void => {
+        this.pipActive = false;
+        this.pipSurfaceBinding = null;
+        this.pipPrimaryEndpoint = '';
+        this.restoreSurfaceBindings();
+      },
+      onPipActiveChanged: (active: boolean): void => {
+        this.pipActive = active;
+        if (!active) {
+          this.pipSurfaceBinding = null;
+          this.pipPrimaryEndpoint = '';
+          this.restoreSurfaceBindings();
+        }
+      },
+      onPipDismissed: (): void => {
+        this.leaveNow();
+      },
+      onControlEvent: (event: PiPWindow.ControlEventParam): void => {
+        if (event.controlType === PiPWindow.PiPControlType.MICROPHONE_SWITCH) {
+          this.toggleMuted();
+        } else if (event.controlType === PiPWindow.PiPControlType.HANG_UP_BUTTON) {
+          this.leaveNow();
+        }
+      }
+    });
+  }
+
   onBackPress(): boolean {
+    if (this.minimizeInProgress) {
+      return true;
+    }
     if (this.interactionDrawerOpen) {
       this.closeInteractionDrawer();
       return true;
@@ -1899,6 +2031,10 @@ struct LiveStreamViewerPage {
         (source: GroupCallVideoSource): boolean => source.endpointId !== endpointId
       )];
       this.refreshPrimaryVideoAspect();
+      this.syncSystemPip();
+      if (this.pipActive) {
+        this.bindPipSurface();
+      }
       this.getUIContext().animateTo({
         duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 210), curve: Curve.FastOutSlowIn
       }, (): void => {
@@ -1952,6 +2088,7 @@ struct LiveStreamViewerPage {
   }
 
   aboutToDisappear(): void {
+    systemPipManager.unregister('live_viewer');
     this.interactionDrawerOpen = false;
     this.interactionSnapshotReady = false;
     if (!this.leavingForFloating) {
@@ -2046,19 +2183,21 @@ struct LiveStreamViewerPage {
         .onClick((): void => this.retryLiveConnection());
       }
       .layoutWeight(1).alignItems(HorizontalAlign.Start);
-      Row() {
-        SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(19).fontColor([CALL_TEXT]);
+      if (systemPipManager.isSupported()) {
+        Row() {
+          SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(19).fontColor([CALL_TEXT]);
+        }
+        .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
+        .backgroundColor('#26323C')
+        .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+        .animation({
+          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
+        })
+        .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
+          !this.leaveDialogOpen)
+        .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.pip_system_window'))
+        .onClick((): void => { this.minimizeToPip(); });
       }
-      .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-      .backgroundColor('#26323C')
-      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
-      })
-      .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
-        !this.leaveDialogOpen)
-      .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.lv_minimise'))
-      .onClick((): void => this.minimizeToFloating());
       Row() {
         SymbolGlyph($r('sys.symbol.more')).fontSize(22).fontColor([CALL_TEXT]);
       }

@@ -109,6 +109,10 @@
       "value": "Đang gọi…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Đang đổ chuông…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Cuộc gọi video đến"
     },
@@ -8533,6 +8537,14 @@
       "value": "Video tròn"
     },
     {
+      "name": "cp_voice_call",
+      "value": "Gọi thoại"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Gọi video"
+    },
+    {
       "name": "cp_dice",
       "value": "Xúc xắc"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Mở trong trình duyệt"
+      "value": "Mở trong ứng dụng bên ngoài"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "Khi tắt, liên kết mở bằng trình duyệt hệ thống"
+      "value": "Khi tắt, liên kết mở bằng ứng dụng bên ngoài hoặc trình duyệt hệ thống"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "Danh sách này hiển thị các tệp tải xuống có nguồn xác định. Tổng dung lượng bộ nhớ đệm cũng bao gồm ảnh đại diện, nhãn dán và các tệp khác."
+      "value": "Danh sách này hiển thị các tệp tải xuống và bộ nhớ đệm có nguồn xác định. Tổng bộ nhớ đệm ở trên cũng bao gồm nội dung đa phương tiện tự phát trong cuộc trò chuyện, các tệp đệm trước đó, ảnh đại diện và nhãn dán."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Chất lượng video mặc định"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Độ phân giải ưu tiên khi mở video và tải trước trong trò chuyện (phát bản gốc nếu đã lưu đệm cục bộ)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Gốc (Cao nhất)"
     }
   ]
 }

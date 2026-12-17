@@ -157,7 +157,6 @@ export struct ChatComposerInput {
   @Event onSubmit: () => void = (): void => {};
   @Event onEditorFocus: () => void = (): void => {};
   @Event onEditorBlur: () => void = (): void => {};
-  @Event onEditorAreaChange: (area: Area | undefined) => void = (): void => {};
   @Event onActivateEditor: () => void = (): void => {};
   @Event onScheduleEditorMount: () => void = (): void => {};
   @Event onToggleReplyKeyboard: () => void = (): void => {};
@@ -319,7 +318,6 @@ export struct ChatComposerInput {
   }
 
   aboutToDisappear(): void {
-    this.onEditorAreaChange(undefined);
     this.layoutActive = false;
     this.layoutGeneration++;
     this.layoutRefreshPending = false;
@@ -877,10 +875,9 @@ export struct ChatComposerInput {
                 })
                 .barState(BarState.Auto)
                 .backgroundColor(Color.Transparent)
-                .key('chat_composer')
+                .id('chat_composer')
                 .allowDrop(null)
                 .onAreaChange((old: Area, area: Area): void => {
-                  this.onEditorAreaChange(area);
                   // 盒子高度刚变过 = 刚重排过，这时问到的行数才是新的。
                   if (Math.abs((area.height as number) - (old.height as number)) > 0.5) {
                     this.scheduleLinesRefresh();
@@ -943,7 +940,7 @@ export struct ChatComposerInput {
                   top: COMPOSER_EDITOR_PADDING, bottom: COMPOSER_EDITOR_PADDING
                 })
                 .backgroundColor(Color.Transparent)
-                .key('chat_composer_placeholder')
+                .id('chat_composer_placeholder')
                 .accessibilityText(this.composerPlaceholder)
                 .onClick((): void => { this.onActivateEditor(); })
                 .gesture(

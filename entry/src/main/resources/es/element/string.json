@@ -109,6 +109,10 @@
       "value": "Llamando…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Sonando…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Videollamada entrante"
     },
@@ -8533,6 +8537,14 @@
       "value": "Mensaje de video"
     },
     {
+      "name": "cp_voice_call",
+      "value": "Llamada de voz"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Videollamada"
+    },
+    {
       "name": "cp_dice",
       "value": "Dado"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Abrir en el navegador"
+      "value": "Abrir en una aplicación externa"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "Si está desactivado, los enlaces se abren en el navegador del sistema"
+      "value": "Si está desactivado, los enlaces se abren en aplicaciones externas o en el navegador del sistema"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "Esta lista muestra las descargas de origen conocido. El tamaño total de la caché también incluye archivos como fotos de perfil y stickers."
+      "value": "Esta lista muestra las descargas y cachés de origen conocido. El total de caché superior también incluye contenido multimedia reproducido automáticamente en los chats, archivos de caché anteriores, fotos de perfil y stickers."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Calidad de vídeo predeterminada"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Resolución preferida al abrir vídeos y precargar en el chat (reproduce el original directamente si ya está en caché local)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Original (Máxima)"
     }
   ]
 }

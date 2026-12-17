@@ -63,7 +63,7 @@ export class SystemNotificationPublisher implements NotificationPublisher {
   private isLegacyCandidate(request: notificationManager.NotificationRequest, groupName: string): boolean {
     const id = request.id ?? 0;
     const group = request.groupName ?? '';
-    const slot = request.notificationSlotType ?? request.slotType;
+    const slot = request.notificationSlotType;
     return slot === notificationManager.SlotType.SOCIAL_COMMUNICATION && id >= 1000 && id < 901000 &&
       (group === '' || group === groupName);
   }

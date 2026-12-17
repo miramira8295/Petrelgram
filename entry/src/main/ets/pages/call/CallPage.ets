@@ -1,7 +1,8 @@
-import { router } from '@kit.ArkUI';
+import { PiPWindow, router } from '@kit.ArkUI';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
 import { getCallSession } from '../../tdkit/Globals';
 import { CallSession, CallSnapshot } from '../../services/CallSession';
+import { systemPipManager } from '../../services/SystemPipManager';
 import { AvatarView } from '../chatlist/AvatarView';
 import {
   callPhaseLabel, callDurationLabel, callEndLabel
@@ -25,6 +26,7 @@ struct CallPage {
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
   @State snap: CallSnapshot | null = null;
   @State nowMs: number = 0;
+  @State pipActive: boolean = false;
   private unsub: (() => void) | null = null;
   private tickTimer: number = -1;
   private closeTimer: number = -1;
@@ -39,7 +41,9 @@ struct CallPage {
     const session: CallSession = getCallSession();
     this.unsub = session.subscribe((s: CallSnapshot): void => {
       this.snap = s;
+      this.syncSystemPip();
       if (s.phase === 'ended' && this.closeTimer === -1) {
+        systemPipManager.stopOwner('call_page');
         this.closeTimer = setTimeout((): void => {
           this.getUIContext().getRouter().back();
         }, 1500);
@@ -47,6 +51,7 @@ struct CallPage {
     });
     this.tickTimer = setInterval((): void => {
       this.nowMs = Date.now();
+      this.syncSystemPip();
     }, 1000);
     this.requestCallPermissions();
   }
@@ -71,6 +76,7 @@ struct CallPage {
   }
 
   aboutToDisappear(): void {
+    systemPipManager.unregister('call_page');
     if (this.unsub !== null) {
       this.unsub();
       this.unsub = null;
@@ -111,13 +117,77 @@ struct CallPage {
     if (s.phase === 'active') {
       return callDurationLabel(s.startedAtMs, this.nowMs === 0 ? Date.now() : this.nowMs);
     }
-    return callPhaseLabel(s.phase, s.isVideo);
+    return callPhaseLabel(s.phase, s.isVideo, s.peerRinging);
   }
 
   private videoActive(): boolean {
     const s = this.snap;
     return s !== null && s.phase === 'active' &&
       (s.remoteVideoActive || s.localVideoMode !== CALL_VIDEO_OFF);
+  }
+
+  private syncSystemPip(): void {
+    const s = this.snap;
+    if (s === null || s.phase === 'ended' || s.phase === 'idle' || s.callId === 0) {
+      systemPipManager.unregister('call_page');
+      return;
+    }
+    const isVideoSurface = this.videoActive();
+    systemPipManager.registerOrUpdate({
+      ownerId: 'call_page',
+      kind: isVideoSurface ? 'call_video' : 'call_voice',
+      templateType: PiPWindow.PiPTemplateType.VIDEO_CALL,
+      controlGroups: [
+        PiPWindow.VideoCallControlGroup.MICROPHONE_SWITCH,
+        PiPWindow.VideoCallControlGroup.CAMERA_SWITCH,
+        PiPWindow.VideoCallControlGroup.HANG_UP_BUTTON
+      ],
+      contentWidth: isVideoSurface ? 720 : 640,
+      contentHeight: isVideoSurface ? 1280 : 360,
+      autoStartEnabled: true,
+      audioCard: isVideoSurface ? undefined : {
+        title: s.peerName !== '' ? s.peerName : str('pp_call'),
+        subtitle: this.statusLine(),
+        badge: str('pp_call'),
+        accentColor: '#FF31C48D'
+      },
+      initialControlStatuses: [
+        {
+          controlType: PiPWindow.PiPControlType.MICROPHONE_SWITCH,
+          status: s.muted ? PiPWindow.PiPControlStatus.CLOSE : PiPWindow.PiPControlStatus.OPEN
+        },
+        {
+          controlType: PiPWindow.PiPControlType.CAMERA_SWITCH,
+          status: s.localVideoMode !== CALL_VIDEO_OFF
+            ? PiPWindow.PiPControlStatus.OPEN : PiPWindow.PiPControlStatus.CLOSE
+        }
+      ],
+      onAttachPipSurface: (surfaceId: string): void => {
+        if (this.videoActive()) {
+          getCallSession().setRemoteSurface(surfaceId);
+        }
+      },
+      onDetachPipSurface: (): void => {
+        if (this.boundRemoteSurface !== '0') {
+          getCallSession().setRemoteSurface(this.boundRemoteSurface);
+        }
+      },
+      onPipActiveChanged: (active: boolean): void => {
+        this.pipActive = active;
+      },
+      onControlEvent: (event: PiPWindow.ControlEventParam): void => {
+        const cur = this.snap;
+        if (event.controlType === PiPWindow.PiPControlType.MICROPHONE_SWITCH) {
+          getCallSession().toggleMute();
+        } else if (event.controlType === PiPWindow.PiPControlType.CAMERA_SWITCH && cur !== null) {
+          getCallSession().setVideoMode(
+            cur.localVideoMode === CALL_VIDEO_OFF ? CALL_VIDEO_FRONT : CALL_VIDEO_OFF
+          );
+        } else if (event.controlType === PiPWindow.PiPControlType.HANG_UP_BUTTON) {
+          getCallSession().hangup();
+        }
+      }
+    });
   }
 
   // 图标一律用仓库其它页面验证过的符号名（无效符号名会静默画成空白）。
@@ -274,7 +344,9 @@ struct CallPage {
             const surfaceId: string = this.remoteController.getXComponentSurfaceId();
             this.boundRemoteSurface = surfaceId;
             logI(`CallPage remote surface bind ${surfaceId}`);
-            getCallSession().setRemoteSurface(surfaceId);
+            if (!this.pipActive) {
+              getCallSession().setRemoteSurface(surfaceId);
+            }
           })
           .onDestroy((): void => {
             // 仅当仍绑定着本组件的 surface 时才清除，避免抹掉重挂后的新绑定。
@@ -328,6 +400,20 @@ struct CallPage {
           .borderRadius(10)
           .clip(true)
           .position({ x: '68%', y: this.topSafe + 12 });
+      }
+      if (systemPipManager.isSupported() && this.snap !== null &&
+        this.snap.phase !== 'ended' && this.snap.phase !== 'idle') {
+        Button() {
+          SymbolGlyph($r('sys.symbol.plus_square_on_square'))
+            .fontSize(20).fontColor([Color.White]);
+        }
+        .width(40).height(40).borderRadius(20)
+        .backgroundColor(CONTROL_BG)
+        .position({ x: 16, y: this.topSafe + 12 })
+        .onClick((): void => {
+          this.syncSystemPip();
+          systemPipManager.startManual('call_page');
+        });
       }
     }
     .width('100%').height('100%');

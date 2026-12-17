@@ -18,7 +18,7 @@ import { SelectionSession } from './SelectionSession';
 import { RowPageInputs } from '../../util/rowPageInputs';
 import { canRenderLightweightPlainTextRow } from '../../util/messageBubbleReuse';
 import { ChatTimelineSession } from './ChatTimelineSession';
-import { TIMELINE_SCROLL_CACHE_ROWS } from '../../util/timelineCacheBudget';
+import { activeTimelineCachedCount } from '../../util/timelineCacheBudget';
 import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import { edgeBlurPageBottomOn, edgeBlurPageTopOn, edgeBlurSwitch } from '../../util/edgeBlurSetting';
@@ -79,8 +79,6 @@ export struct ChatTimelineHost {
   // 一起建出来（实测单帧峰值 23~30 行、约 30ms）。滑动中收到 3，停稳再放回
   // 用户设置值——停稳那一帧会补建缓存行，但那时是静止态、有余量。
   @Local private fastScroll: boolean = false;
-  // 滑动中保留的缓存行数（可视区上下各 3 行，够接住 120Hz 的连续滚动）。
-  private static readonly FAST_SCROLL_CACHED: number = TIMELINE_SCROLL_CACHE_ROWS;
 
   @Event onEmptyRetry: () => void = (): void => {};
   // 【第二轮第 12 项】签名从 `() => void` 改成带 mode。
@@ -223,9 +221,8 @@ export struct ChatTimelineHost {
     // 已包含输入框自身上内边距（6vp）及展开时的抽屉高度；按 1:1 让出 bottomChromeH
     // 并留 2vp 余量（算上输入框上内边距 6vp 与消息行下内边距后视觉间距约 10~12vp）。
     .contentEndOffset(this.bottomChromeH + 2)
-    .cachedCount(this.fastScroll
-      ? Math.min(ChatTimelineHost.FAST_SCROLL_CACHED, this.listCachedCount)
-      : this.listCachedCount)
+    .cachedCount(activeTimelineCachedCount(
+      this.listCachedCount, this.fastScroll, !this.chromeGlassReady, this.session.lazyTimelineEnabled))
     // Media-heavy frames can make a short release look like an 8-9k vp/s
     // fling. Cap only the inertial phase; direct finger tracking is unchanged.
     .flingSpeedLimit(CHAT_TIMELINE_FLING_SPEED_LIMIT_VP_S)
@@ -239,6 +236,7 @@ export struct ChatTimelineHost {
         this.session.maybeLoadOlder();
       }
     })
+    .onTouchIntercept((event: TouchEvent): HitTestMode => this.session.interceptTimelineTouch(event))
     .onTouch((event: TouchEvent): void => { this.session.handleTimelineTouch(event); })
     .onScrollIndex((start: number, end: number): void => {
       this.session.handleTimelineScrollIndex(start, end);
@@ -438,7 +436,10 @@ export struct ChatTimelineHost {
             isChannel: this.session.timelineSnapshot.isChannel,
             isGroup: this.session.timelineSnapshot.isGroup,
             screenW: this.screenW,
-            onRetry: (): void => { this.onEmptyRetry(); }
+            onRetry: (): void => {
+              if (this.session.dismissBottomPopupIfOpen()) { return; }
+              this.onEmptyRetry();
+            }
           });
         }
         .width('100%').height('100%')
@@ -452,7 +453,10 @@ export struct ChatTimelineHost {
           topInset: this.headerStartOffset,
           mode: this.timelinePillMode(),
           label: this.timelinePillLabel(),
-          onRetry: (): void => { this.onTimelinePillRetry(this.timelinePillMode()); }
+          onRetry: (): void => {
+            if (this.session.dismissBottomPopupIfOpen()) { return; }
+            this.onTimelinePillRetry(this.timelinePillMode());
+          }
         });
       }
 
@@ -496,7 +500,11 @@ export struct ChatTimelineHost {
           .backgroundColor($r('app.color.surface'))
           .border({ width: 0.7, color: $r('app.color.divider') })
           .shadow({ radius: 10, color: '#1A000000', offsetX: 0, offsetY: 2 })
-          .onClick((): void => { this.onContinuePastFilter(); });
+          .onTouchIntercept((event: TouchEvent): HitTestMode => this.session.interceptTimelineOverlayTouch(event))
+          .onClick((): void => {
+            if (this.session.dismissBottomPopupIfOpen()) { return; }
+            this.onContinuePastFilter();
+          });
         }
         .width('100%')
         .justifyContent(FlexAlign.Center)

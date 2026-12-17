@@ -37,6 +37,8 @@ export class ChatEnvMirror {
   @Trace keyboardHeightVp: number = 0;
   @Trace screenWidthVp: number = 360;
   @Trace screenHeightVp: number = 780;
+  @Trace cutoutLeftSafeWidth: number = 0;
+  @Trace cutoutRightSafeWidth: number = 0;
   @Trace msgTextSize: number = 0;
   @Trace bubbleRadius: number = 0;
   @Trace reduceAnim: boolean = false;
@@ -79,6 +81,7 @@ const MIRRORED_KEYS: string[] = [
 
   'appearanceEpoch', 'materialEpoch', 'languageEpoch', 'bubbleGlassOn',
   'chatContentWidthVp', 'keyboardHeightVp', 'screenWidthVp', 'screenHeightVp',
+  'cutoutLeftSafeWidth', 'cutoutRightSafeWidth',
   'msgTextSize', 'bubbleRadius', 'reduceAnimations', 'powerSavingActive',
   'powerChatEffects', 'powerEffectMessage', 'powerEffectReaction',
   'powerAnimatedEmoji', 'powerEmojiReactions', 'msgGestureScheme',
@@ -167,6 +170,12 @@ export function mirrorChatEnvKey(key: string, value: number | boolean | string):
       break;
     case 'screenHeightVp':
       if (chatEnv.screenHeightVp !== (value as number)) { chatEnv.screenHeightVp = value as number; }
+      break;
+    case 'cutoutLeftSafeWidth':
+      if (chatEnv.cutoutLeftSafeWidth !== (value as number)) { chatEnv.cutoutLeftSafeWidth = value as number; }
+      break;
+    case 'cutoutRightSafeWidth':
+      if (chatEnv.cutoutRightSafeWidth !== (value as number)) { chatEnv.cutoutRightSafeWidth = value as number; }
       break;
     // 消息字号 = 设置原值 × 断点倍数（SPEC-13）。两个输入各自记住，任何一个变了都重算。
     case 'msgTextSize':

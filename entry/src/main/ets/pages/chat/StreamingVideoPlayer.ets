@@ -1,6 +1,9 @@
 import { VideoPlaybackControls, VideoPlaybackSnapshot } from '../../util/floatingVideoRuntime';
 import { setScreenAwakeFor } from './LiveViewerUi';
 import { videoAwakeOwner } from '../../util/screenAwake';
+import { PiPWindow } from '@kit.ArkUI';
+import { systemPipManager, VideoSurfaceNodeController } from '../../services/SystemPipManager';
+import { shouldKeepVideoPlayingInBackground } from '../../util/systemPipPolicy';
 import {
   IjkMediaPlayer,
   OnBufferingUpdateListener,
@@ -19,10 +22,12 @@ import { shouldShowPlayerStatus } from '../../util/playerStatusGate';
 import {
   AUTO_RETRY_DELAYS_MS, CONTROL_ACCENT, CONTROL_BAR_BG, CONTROL_TEXT_SOFT,
   CONTROL_TRACK, CONTROL_TRACK_SOFT, CONTROL_TRACK_SOFT_FILL, DEFAULT_SPEED_IDX,
-  HEADSET_DEVICE_TYPES, HOLD_SPEED_TICK_MS, LONG_PRESS_SEEK_MS, holdSpeedAt, holdSpeedCap, holdSpeedMuted,
+  HEADSET_DEVICE_TYPES, HOLD_SPEED_TICK_MS, LONG_PRESS_SEEK_MS, SEEK_BAR_HEIGHT_VP, SEEK_THUMB_DIAMETER_VP,
+  SEEK_THUMB_RADIUS_VP, SEEK_TRACK_HEIGHT_VP, holdSpeedAt, holdSpeedCap, holdSpeedMuted,
   QUICK_SEEK_MS, SPEEDS,
   SPEED_LABELS, STATUS_DELAY_MS,
-  formatMs, formatSpeed, nextSeekFeedbackMs
+  formatMs, formatSpeed, nextSeekFeedbackMs, playerControlBarBottomMarginVp, playerControlBarHorizontalMarginVp,
+  seekBarInsetVp, seekProgressRatio, seekThumbLeftVp
 } from '../../util/playerChrome';
 import { HoldRewindState } from '../../util/holdRewind';
 import { chatAnimationSuspended, subscribeChatAnimationGate } from '../../util/chatAnimationGate';
@@ -107,7 +112,12 @@ export struct StreamingVideoPlayer {
   @Prop startPaused: boolean = false;
   @Prop compactMode: boolean = false;
   @Prop appOnly: boolean = false;
+  @Prop autoEnterPipOnPrepared: boolean = false;
   onPlaybackControls: (controls: VideoPlaybackControls | null) => void = (): void => {};
+  onPipStateChanged: (active: boolean, restored: boolean) => void =
+    (_active: boolean, _restored: boolean): void => {};
+  onPipDismissed: () => void = (): void => {};
+  onAutoPipFailed: () => void = (): void => {};
   // ── 实况照片模式 ──────────────────────────────────────────────────────
   // 查看器把 PG 发的实况（见 util/livePhoto）渲染成 iOS 那样：进来自动播一遍，
   // 左下角一枚「实况」胶囊可以随时暂停/重播。标准控制栏那时是关掉的，所以需要
@@ -152,6 +162,8 @@ export struct StreamingVideoPlayer {
   }
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
+  @StorageProp('cutoutLeftSafeWidth') private cutoutLeftSafe: number = 0;
+  @StorageProp('cutoutRightSafeWidth') private cutoutRightSafe: number = 0;
   onBackgroundTap: () => void = (): void => {};
   onSwipeNext: () => void = (): void => {};
   onSwipePrev: () => void = (): void => {};
@@ -185,6 +197,10 @@ export struct StreamingVideoPlayer {
   private autoRetries: number = 0;
   private firstFrameTimer: number = -1;
   private surfaceContext: object | null = null;
+  private boundSurfaceId: string = '';
+  private surfaceNodeController: VideoSurfaceNodeController | null = null;
+  @State pipActive: boolean = false;
+  private autoPipTriggered: boolean = false;
   private active: boolean = true;
   private readonly playerInstanceId: number = nextPlayerInstanceId++;
   @State status: string = str('player_buffering_dots');
@@ -209,6 +225,7 @@ export struct StreamingVideoPlayer {
   @State durationMs: number = 0;
   @State dragging: boolean = false;
   @State dragValueMs: number = 0;
+  @State private seekBarWidth: number = 0;
   @State speedIdx: number = DEFAULT_SPEED_IDX;
   @State isCompleted: boolean = false;
   @State decodedAspectRatio: number = 0;
@@ -229,6 +246,7 @@ export struct StreamingVideoPlayer {
 
   aboutToAppear(): void {
     this.active = true;
+    this.autoPipTriggered = false;
     this.speedIdx = this.startSpeedIndex >= 0 && this.startSpeedIndex < SPEEDS.length
       ? this.startSpeedIndex : DEFAULT_SPEED_IDX;
     this.onPlaybackControls({
@@ -239,8 +257,20 @@ export struct StreamingVideoPlayer {
           speedIndex: this.speedIdx, playing: this.isPlaying };
       },
       stop: (): void => { this.deactivate(); },
-      toggle: (): void => { this.togglePlay(); }
+      toggle: (): void => { this.togglePlay(); },
+      enterSystemPip: (): Promise<boolean> => this.enterSystemPip()
     });
+    if (!this.embedded) {
+      this.surfaceNodeController = new VideoSurfaceNodeController(
+        this.componentId(),
+        (sid: string): void => {
+          this.onSurfaceNodeReady(sid);
+        },
+        (w: number, h: number): void => {
+          this.player?.setSurfaceSize(w, h);
+        }
+      );
+    }
     this.armStatusDelay();
     if (this.embedded) {
       // 订阅时立刻回调一次当前值：滑动中途挂载的行不能默认"门是开的"。
@@ -248,7 +278,7 @@ export struct StreamingVideoPlayer {
         this.onGateChanged(suspended);
       }, (): boolean => this.active);
     }
-    if (this.surfaceContext !== null && this.player === null) {
+    if (this.embedded && this.surfaceContext !== null && this.player === null) {
       this.retryTimer = setTimeout((): void => {
         this.retryTimer = -1;
         if (this.active && this.surfaceContext !== null) {
@@ -260,6 +290,9 @@ export struct StreamingVideoPlayer {
 
   aboutToDisappear(): void {
     this.deactivate();
+    this.surfaceNodeController?.dispose();
+    this.surfaceNodeController = null;
+    this.boundSurfaceId = '';
   }
 
   aboutToRecycle(): void {
@@ -269,13 +302,21 @@ export struct StreamingVideoPlayer {
   aboutToReuse(_params: Record<string, Object>): void {
     this.release();
     this.autoRetries = 0;
+    this.autoPipTriggered = false;
     this.resetReusedUi();
     this.active = true;
-    if (this.surfaceContext !== null) {
+    if (this.embedded && this.surfaceContext !== null) {
       this.retryTimer = setTimeout((): void => {
         this.retryTimer = -1;
         if (this.active && this.surfaceContext !== null) {
           this.initPlayer(this.surfaceContext);
+        }
+      }, 0);
+    } else if (!this.embedded && this.boundSurfaceId !== '') {
+      this.retryTimer = setTimeout((): void => {
+        this.retryTimer = -1;
+        if (this.active && this.boundSurfaceId !== '') {
+          this.initPlayer(null, this.boundSurfaceId);
         }
       }, 0);
     }
@@ -293,12 +334,116 @@ export struct StreamingVideoPlayer {
   // 真正推给窗口的值由 util/screenAwake 仲裁：直播观看页/悬浮窗可能同时持有
   // 同一个窗口开关，各调各的会互相掐。
   private syncScreenAwake(): void {
+    this.syncSystemPip();
     const context = getUiAbilityContext();
     if (context === null) {
       return;
     }
     setScreenAwakeFor(context, this.awakeOwner,
       this.isPlaying && !this.embedded && this.appIsForeground);
+  }
+
+  private pipOwnerId(): string {
+    return `video_${this.playerInstanceId}`;
+  }
+
+  private onSurfaceNodeReady(surfaceId: string): void {
+    if (surfaceId === '') {
+      return;
+    }
+    this.boundSurfaceId = surfaceId;
+    if (this.player !== null) {
+      this.player.setSurfaceId(this.componentId(), surfaceId);
+      return;
+    }
+    if (this.active) {
+      logW(`[VideoSurface] created engine=ijk-surfaceId sid=${surfaceId} viewport=${Math.round(this.viewportWidth)}x` +
+        `${Math.round(this.viewportHeight)} embedded=${this.embedded}`);
+      this.initPlayer(null, surfaceId);
+    }
+  }
+
+  private maybeAutoEnterSystemPip(): void {
+    if (!this.autoEnterPipOnPrepared || this.autoPipTriggered || this.embedded) {
+      return;
+    }
+    this.autoPipTriggered = true;
+    this.enterSystemPip().then((started: boolean): void => {
+      if (!started && this.active) {
+        this.onAutoPipFailed();
+      }
+    }).catch((): void => {
+      if (this.active) {
+        this.onAutoPipFailed();
+      }
+    });
+  }
+
+  private async enterSystemPip(): Promise<boolean> {
+    if (this.embedded || this.surfaceNodeController === null) {
+      return false;
+    }
+    this.syncSystemPip();
+    return systemPipManager.startManual(this.pipOwnerId());
+  }
+
+  private syncSystemPip(): void {
+    const ownerId: string = this.pipOwnerId();
+    if (this.embedded || !this.active || this.player === null || !this.isPrepared ||
+      this.hasError || this.surfaceNodeController === null) {
+      systemPipManager.unregister(ownerId);
+      return;
+    }
+    const aspect: number = this.displayAspectRatio();
+    const contentWidth: number = aspect >= 1 ? 1280 : Math.max(360, Math.round(720 * aspect));
+    const contentHeight: number = aspect >= 1 ? Math.max(360, Math.round(1280 / aspect)) : 720;
+    systemPipManager.registerOrUpdate({
+      ownerId,
+      kind: 'video',
+      templateType: PiPWindow.PiPTemplateType.VIDEO_PLAY,
+      controlGroups: [PiPWindow.VideoPlayControlGroup.FAST_FORWARD_BACKWARD],
+      contentWidth,
+      contentHeight,
+      sharedNodeController: this.surfaceNodeController,
+      autoStartEnabled: this.isPlaying && !this.liveMode,
+      initialControlStatuses: [
+        {
+          controlType: PiPWindow.PiPControlType.VIDEO_PLAY_PAUSE,
+          status: this.isPlaying ? PiPWindow.PiPControlStatus.PLAY : PiPWindow.PiPControlStatus.PAUSE
+        }
+      ],
+      onPipActiveChanged: (active: boolean, restored: boolean): void => {
+        this.pipActive = active;
+        if (active && this.isPlaying && !this.embedded && this.keepAliveToken === null) {
+          const ctx = getUiAbilityContext();
+          if (ctx !== null) {
+            this.keepAliveToken = mediaPlaybackKeepAlive.acquire(ctx, 'video');
+          }
+        } else if (!active && !this.isPlaying) {
+          this.releaseKeepAlive();
+        }
+        this.onPipStateChanged(active, restored);
+      },
+      onPipSizeChanged: (w: number, h: number): void => {
+        this.player?.setSurfaceSize(w, h);
+      },
+      onPipDismissed: (): void => {
+        if (this.isPlaying && this.player !== null) {
+          this.player.pause();
+          this.isPlaying = false;
+        }
+        this.onPipDismissed();
+      },
+      onControlEvent: (event: PiPWindow.ControlEventParam): void => {
+        if (event.controlType === PiPWindow.PiPControlType.VIDEO_PLAY_PAUSE) {
+          this.togglePlay();
+        } else if (event.controlType === PiPWindow.PiPControlType.FAST_FORWARD) {
+          this.seekBy(QUICK_SEEK_MS);
+        } else if (event.controlType === PiPWindow.PiPControlType.FAST_BACKWARD) {
+          this.seekBy(-QUICK_SEEK_MS);
+        }
+      }
+    });
   }
 
   // 自己持有的后台播放保活令牌：内嵌实例从不申请，退出时也就不会误撤别人的。
@@ -404,7 +549,7 @@ export struct StreamingVideoPlayer {
       this.releaseKeepAlive();
       return;
     }
-    if (this.isPlaying && !this.appOnly && (AppStorage.get<boolean>(KEY_BG_PLAY_VIDEO) ?? false)) {
+    if (this.isPlaying && (this.pipActive === true || (!this.appOnly && (AppStorage.get<boolean>(KEY_BG_PLAY_VIDEO) ?? false)))) {
       const context = getUiAbilityContext();
       if (context !== null && this.keepAliveToken === null) {
         this.keepAliveToken = mediaPlaybackKeepAlive.acquire(context, 'video');
@@ -472,6 +617,8 @@ export struct StreamingVideoPlayer {
   }
 
   private release(): void {
+    systemPipManager.unregister(this.pipOwnerId());
+    this.pipActive = false;
     this.playbackGeneration++;
     this.stopHold(false);
     this.holdRewind.reset();
@@ -564,10 +711,13 @@ export struct StreamingVideoPlayer {
     this.syncAudioFocus();
   }
 
-  private async initPlayer(context: object): Promise<void> {
+  private async initPlayer(context: object | null, surfaceId: string = ''): Promise<void> {
     const generation: number = this.playbackGeneration;
     await this.pendingRelease;
-    if (generation !== this.playbackGeneration || this.surfaceContext !== context) {
+    if (generation !== this.playbackGeneration) {
+      return;
+    }
+    if (this.embedded ? this.surfaceContext !== context : this.boundSurfaceId !== surfaceId) {
       return;
     }
     if (!this.active || this.player !== null || this.session !== null) {
@@ -641,7 +791,19 @@ export struct StreamingVideoPlayer {
       const componentId = this.componentId();
       const player = new IjkMediaPlayer(componentId);
       this.player = player;
-      player.setContext(context, componentId);
+      if (this.embedded && context !== null) {
+        player.setContext(context, componentId);
+      } else if (surfaceId !== '') {
+        player.setSurfaceId(componentId, surfaceId);
+        try {
+          const rect = this.surfaceNodeController?.xComponentController.getXComponentSurfaceRect();
+          if (rect !== undefined && rect.surfaceWidth > 0 && rect.surfaceHeight > 0) {
+            player.setSurfaceSize(Math.round(rect.surfaceWidth), Math.round(rect.surfaceHeight));
+          }
+        } catch (_) {}
+      } else if (context !== null) {
+        player.setContext(context, componentId);
+      }
       if (session !== null && sourceUrl === '') {
         // 直读：播放器在原生层读 TDLib 的文件，不再经本机 HTTP（见 services/VideoTdSource）。
         const tdSource = new VideoTdSource(player, session, this.fileSize);
@@ -694,6 +856,10 @@ export struct StreamingVideoPlayer {
             player.setVolume('0.0', '0.0');
             player.start();
             // isPlaying 故意**不**置真：胶囊图标跟着它走，预热期间画面是静止的。
+            if (!this.liveMode) {
+              this.syncSystemPip();
+              this.maybeAutoEnterSystemPip();
+            }
             return;
           }
           this.pendingPlayRequest = false;
@@ -705,6 +871,8 @@ export struct StreamingVideoPlayer {
           player.start();
           this.isPlaying = true;
           this.syncProgressPolling();
+          this.syncSystemPip();
+          this.maybeAutoEnterSystemPip();
         }
       };
       const completionListener: OnCompletionListener = {
@@ -949,14 +1117,40 @@ export struct StreamingVideoPlayer {
       // 内嵌模式（气泡播放位）：不展示重试 UI，直接把播放位让出去，回落到
       // 封面 + 播放按钮。点开全屏才是这里的重试入口。
       this.onFailed();
+    } else if (this.autoEnterPipOnPrepared && !this.autoPipTriggered) {
+      this.autoPipTriggered = true;
+      this.onAutoPipFailed();
     }
   }
 
   private retry(): void {
-    if (this.surfaceContext === null || !this.active) {
+    if (!this.active) {
       return;
     }
-    const context = this.surfaceContext;
+    if (this.embedded) {
+      if (this.surfaceContext === null) {
+        return;
+      }
+      const context = this.surfaceContext;
+      this.release();
+      this.hasError = false;
+      this.errorDetail = '';
+      this.status = str('player_reconnecting');
+      this.isCompleted = false;
+      this.currentTimeMs = 0;
+      this.retryTimer = setTimeout((): void => {
+        this.retryTimer = -1;
+        if (this.active) {
+          this.initPlayer(context);
+        }
+      }, 100);
+      return;
+    }
+    const sid = this.boundSurfaceId !== '' ? this.boundSurfaceId : (this.surfaceNodeController?.surfaceId() ?? '');
+    if (sid === '') {
+      return;
+    }
+    this.boundSurfaceId = sid;
     this.release();
     this.hasError = false;
     this.errorDetail = '';
@@ -966,7 +1160,7 @@ export struct StreamingVideoPlayer {
     this.retryTimer = setTimeout((): void => {
       this.retryTimer = -1;
       if (this.active) {
-        this.initPlayer(context);
+        this.initPlayer(null, sid);
       }
     }, 100);
   }
@@ -988,15 +1182,25 @@ export struct StreamingVideoPlayer {
     if (this.appIsForeground) { this.refreshProgress(); }
     if (!this.appIsForeground) {
       if (this.appOnly) { this.pendingPlayRequest = false; this.pausedByFocusLoss = false; }
-      const keepPlaying: boolean = !this.embedded && !this.appOnly && (AppStorage.get<boolean>(KEY_BG_PLAY_VIDEO) ?? false);
+      const keepPlaying: boolean = shouldKeepVideoPlayingInBackground(
+        this.embedded,
+        this.appOnly,
+        AppStorage.get<boolean>(KEY_BG_PLAY_VIDEO) ?? false,
+        this.pipActive
+      );
       this.stopHold(keepPlaying);
     }
     this.syncScreenAwake();
     if (this.appIsForeground || !this.isPlaying || this.player === null) {
       return;
     }
-    // 内嵌播放位是列表里的静音预览，切后台没有任何理由继续解码。
-    if (!this.embedded && !this.appOnly && (AppStorage.get<boolean>(KEY_BG_PLAY_VIDEO) ?? false)) {
+    // 内嵌播放位是列表里的静音预览，切后台没有任何理由继续解码；系统画中画期间保持解码。
+    if (shouldKeepVideoPlayingInBackground(
+      this.embedded,
+      this.appOnly,
+      AppStorage.get<boolean>(KEY_BG_PLAY_VIDEO) ?? false,
+      this.pipActive
+    )) {
       return;
     }
     // 不标记 pausedByFocusLoss：这不是音频打断，别让打断恢复的逻辑接管它。
@@ -1196,21 +1400,43 @@ export struct StreamingVideoPlayer {
     }, 520);
   }
 
+  private displayedSeekMs(): number {
+    if (this.durationMs <= 0) {
+      return 0;
+    }
+    return Math.max(0, Math.min(this.durationMs, this.dragging ? this.dragValueMs : this.currentTimeMs));
+  }
+
+  private displayedSeekRatio(): number {
+    return seekProgressRatio(this.displayedSeekMs(), this.durationMs);
+  }
+
+  private currentSeekInsetVp(): number {
+    return seekBarInsetVp(this.seekBarWidth, SEEK_THUMB_RADIUS_VP);
+  }
+
   // Drag the seek bar: track the dragged position live (without fighting the
   // player's own timeUpdate events); commit the seek only once the user
   // releases (End) or taps a new spot (Click).
   private onSeekChange(value: number, mode: SliderChangeMode): void {
     this.stopHold();
+    if (this.durationMs <= 0) {
+      return;
+    }
+    const clamped: number = Math.max(0, Math.min(this.durationMs, value));
     if (mode === SliderChangeMode.Begin || mode === SliderChangeMode.Moving) {
       this.dragging = true;
-      this.dragValueMs = value;
+      this.dragValueMs = clamped;
       this.clearAutoHideControls();
       return;
     }
     this.dragging = false;
-    this.currentTimeMs = value;
+    this.currentTimeMs = clamped;
+    if (clamped < this.durationMs) {
+      this.isCompleted = false;
+    }
     if (this.player !== null) {
-      this.seekPlayerTo(value);
+      this.seekPlayerTo(clamped);
     }
     this.syncAutoHideControls();
   }
@@ -1471,7 +1697,8 @@ export struct StreamingVideoPlayer {
       return;
     }
     if (!this.dragging && !this.holdRewind.active && Date.now() >= this.progressSeekUntil) {
-      this.currentTimeMs = Math.max(0, this.player.getCurrentPosition());
+      const pos: number = Math.max(0, this.player.getCurrentPosition());
+      this.currentTimeMs = this.durationMs > 0 ? Math.min(this.durationMs, pos) : pos;
       this.onPositionChanged(this.currentTimeMs);
     }
     // Metadata comes from prepared/size events. Playback state comes from
@@ -1495,6 +1722,7 @@ export struct StreamingVideoPlayer {
       logI(`[VideoRot] decoded=${width}x${height} sar=${sarNum}/${sarDen}` +
         ` rot=${this.videoRotationDeg} declared=${this.videoWidth}x${this.videoHeight}`);
       this.decodedAspectRatio = aspect;
+      this.syncSystemPip();
     }
   }
 
@@ -1831,32 +2059,40 @@ export struct StreamingVideoPlayer {
           // 淡入的真首帧显得跳一下；普通视频保持原样（它本来就要被播放盖住）。
           .opacity(this.hasError ? 0.54 : (this.liveMode ? 1 : 0.88));
       }
-      XComponent({ id: this.componentId(), type: XComponentType.SURFACE, libraryname: 'ijkplayer_napi' })
-        .opacity(this.videoVisible ? 1 : 0)
-        .animation({ duration: 180, curve: Curve.EaseOut })
-        // ── 下面这三样**故意写在 .animation() 之后**，不进动画 ──────────────
-        //
-        // .animation() 的作用域是它**上面**的属性。旋转角是首帧解出来之后
-        // （ijk 的 info 10001）才知道的，是一次 0 → 90 的跳变；写在动画上面
-        // 这一跳就被动画成 180ms 的转场，而那时画面还没解出来——屏幕上就是
-        // 一块黑色的面在转（用户实测「实况照片打开有个旋转的黑块」）。
-        // 尺寸同理：转 90° 时宽高要互换，跟着动画就是一块黑面边转边变形。
-        //
-        // 绕自身中心转（ArkUI 默认轴心就是中心），父级 Stack 居中，转完与框重合。
-        .width(this.surfaceNodeWidth()).height(this.surfaceNodeHeight())
-        .rotate({ angle: this.videoRotationDeg })
-        .onLoad((context: object) => {
-          // 平板分栏黑屏（#201）的第一个岔口，与 AvVideoPlayer 同名同格式：surface 建没建、视口多大。
-          // 那两条探针原来只在 AVPlayer 那一路，09-14 的平板日志走的是 ijk，一条都没打到。
-          logW(`[VideoSurface] created engine=ijk viewport=${Math.round(this.viewportWidth)}x` +
-            `${Math.round(this.viewportHeight)} embedded=${this.embedded}`);
-          this.surfaceContext = context;
-          this.initPlayer(context);
-        })
-        .onDestroy(() => {
-          this.release();
-          this.surfaceContext = null;
-        });
+      if (this.embedded) {
+        XComponent({ id: this.componentId(), type: XComponentType.SURFACE, libraryname: 'ijkplayer_napi' })
+          .opacity(this.videoVisible ? 1 : 0)
+          .animation({ duration: 180, curve: Curve.EaseOut })
+          // ── 下面这三样**故意写在 .animation() 之后**，不进动画 ──────────────
+          //
+          // .animation() 的作用域是它**上面**的属性。旋转角是首帧解出来之后
+          // （ijk 的 info 10001）才知道的，是一次 0 → 90 的跳变；写在动画上面
+          // 这一跳就被动画成 180ms 的转场，而那时画面还没解出来——屏幕上就是
+          // 一块黑色的面在转（用户实测「实况照片打开有个旋转的黑块」）。
+          // 尺寸同理：转 90° 时宽高要互换，跟着动画就是一块黑面边转边变形。
+          //
+          // 绕自身中心转（ArkUI 默认轴心就是中心），父级 Stack 居中，转完与框重合。
+          .width(this.surfaceNodeWidth()).height(this.surfaceNodeHeight())
+          .rotate({ angle: this.videoRotationDeg })
+          .onLoad((context: object) => {
+            // 平板分栏黑屏（#201）的第一个岔口，与 AvVideoPlayer 同名同格式：surface 建没建、视口多大。
+            // 那两条探针原来只在 AVPlayer 那一路，09-14 的平板日志走的是 ijk，一条都没打到。
+            logW(`[VideoSurface] created engine=ijk viewport=${Math.round(this.viewportWidth)}x` +
+              `${Math.round(this.viewportHeight)} embedded=${this.embedded}`);
+            this.surfaceContext = context;
+            this.initPlayer(context);
+          })
+          .onDestroy(() => {
+            this.release();
+            this.surfaceContext = null;
+          });
+      } else if (this.surfaceNodeController !== null) {
+        NodeContainer(this.surfaceNodeController)
+          .opacity(this.videoVisible ? 1 : 0)
+          .animation({ duration: 180, curve: Curve.EaseOut })
+          .width(this.surfaceNodeWidth()).height(this.surfaceNodeHeight())
+          .rotate({ angle: this.videoRotationDeg });
+      }
       // 纯装饰的 seek 反馈必须位于 tapZone 之下：它用 opacity 隐藏（始终在树上），
       // 而 HitTestMode.None 只让自身不响应、子节点仍参与命中测试，叠在上面时
       // 会永久吞掉左右两块圆形区域的点击（表现为"单击唤起控制器没反应"）。
@@ -2016,33 +2252,64 @@ export struct StreamingVideoPlayer {
               this.playControl();
               Text(formatMs(this.dragging ? this.dragValueMs : this.currentTimeMs))
                 .fontSize(11).fontColor(CONTROL_TEXT_SOFT).fontWeight(FontWeight.Medium);
-              // Alignment.Start = left edge, vertically centered. With Center the
-              // partial-width fill rows get centered in the track and appear to
-              // grow outward from the middle instead of filling left-to-right.
+              // Alignment.Start = left edge, vertically centered. Both the painted tracks
+              // and the Slider(NONE) share the same explicit horizontal thumb-radius inset
+              // so 0%..100% track geometry matches thumb center & touch coordinates 1:1.
               Stack() {
-                Row()
-                  .width('100%').height(3).borderRadius(1.5).backgroundColor(CONTROL_TRACK_SOFT);
-                // Downloaded/buffered span — grey, behind the played fill.
-                Row()
-                  .width(`${Math.max(0, Math.min(100, this.bufferedPercent))}%`)
-                  .height(3).borderRadius(1.5).backgroundColor(CONTROL_TRACK_SOFT_FILL);
-                Row()
-                  .width(this.durationMs > 0
-                    ? `${Math.max(0, Math.min(100, ((this.dragging ? this.dragValueMs : this.currentTimeMs) / this.durationMs) * 100))}%`
-                    : '0%')
-                  .height(3).borderRadius(1.5).backgroundColor(CONTROL_TRACK);
+                Stack() {
+                  Row()
+                    .width('100%').height(SEEK_TRACK_HEIGHT_VP).borderRadius(SEEK_TRACK_HEIGHT_VP / 2)
+                    .backgroundColor(CONTROL_TRACK_SOFT);
+                  // Downloaded/buffered span — grey, behind the played fill.
+                  Row()
+                    .width(`${Math.max(0, Math.min(100, this.bufferedPercent))}%`)
+                    .height(SEEK_TRACK_HEIGHT_VP).borderRadius(SEEK_TRACK_HEIGHT_VP / 2)
+                    .backgroundColor(CONTROL_TRACK_SOFT_FILL);
+                  Row()
+                    .width(`${this.displayedSeekRatio() * 100}%`)
+                    .height(SEEK_TRACK_HEIGHT_VP).borderRadius(SEEK_TRACK_HEIGHT_VP / 2)
+                    .backgroundColor(CONTROL_TRACK);
+                }
+                .width('100%')
+                .height(SEEK_BAR_HEIGHT_VP)
+                .padding({ left: this.currentSeekInsetVp(), right: this.currentSeekInsetVp() })
+                .align(Alignment.Start)
+                .hitTestBehavior(HitTestMode.None);
+
+                if (this.seekBarWidth > 0) {
+                  Row()
+                    .width(SEEK_THUMB_DIAMETER_VP)
+                    .height(SEEK_THUMB_DIAMETER_VP)
+                    .borderRadius(SEEK_THUMB_RADIUS_VP)
+                    .backgroundColor(CONTROL_ACCENT)
+                    .position({
+                      x: seekThumbLeftVp(this.seekBarWidth, this.displayedSeekRatio(), SEEK_THUMB_RADIUS_VP),
+                      y: (SEEK_BAR_HEIGHT_VP - SEEK_THUMB_DIAMETER_VP) / 2
+                    })
+                    .hitTestBehavior(HitTestMode.None);
+                }
+
                 Slider({
-                  value: this.dragging ? this.dragValueMs : this.currentTimeMs,
-                  min: 0, max: this.durationMs > 0 ? this.durationMs : 1, step: 1
+                  value: this.displayedSeekMs(),
+                  min: 0, max: this.durationMs > 0 ? this.durationMs : 1, step: 1,
+                  style: SliderStyle.NONE
                 })
                   .width('100%')
-                  .trackColor('#00000000').selectedColor('#00000000').blockColor(CONTROL_ACCENT)
-                  .blockSize({ width: 12, height: 12 })
+                  .height(SEEK_BAR_HEIGHT_VP)
+                  .padding({ left: this.currentSeekInsetVp(), right: this.currentSeekInsetVp() })
+                  .trackColor('#00000000').selectedColor('#00000000')
+                  .trackThickness(SEEK_TRACK_HEIGHT_VP)
                   .onChange((value: number, mode: SliderChangeMode) => { this.onSeekChange(value, mode); });
               }
               .layoutWeight(1)
-              .height(20)
-              .align(Alignment.Start);
+              .height(SEEK_BAR_HEIGHT_VP)
+              .align(Alignment.Start)
+              .onAreaChange((_old: Area, area: Area): void => {
+                const w: number = Number(area.width);
+                if (Number.isFinite(w) && w > 0 && Math.abs(w - this.seekBarWidth) > 0.5) {
+                  this.seekBarWidth = w;
+                }
+              });
               Text(formatMs(this.durationMs))
                 .fontSize(11).fontColor(CONTROL_TEXT_SOFT).fontWeight(FontWeight.Medium);
               this.speedControl();
@@ -2070,9 +2337,9 @@ export struct StreamingVideoPlayer {
             .borderRadius(22);
           }
           .margin({
-            left: 12,
-            right: 12,
-            bottom: Math.max(12, this.bottomSafe + 6)
+            left: playerControlBarHorizontalMarginVp(this.landscape, this.cutoutLeftSafe),
+            right: playerControlBarHorizontalMarginVp(this.landscape, this.cutoutRightSafe),
+            bottom: playerControlBarBottomMarginVp(this.landscape, this.bottomSafe)
           })
           .transition(TransitionEffect.OPACITY
             .combine(TransitionEffect.translate({ y: 10 }))

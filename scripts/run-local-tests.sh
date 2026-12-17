@@ -99,7 +99,19 @@ set -u
 # 2026-12-08：视口抢占式媒体调度（DownloadPriority/VisibleWindow/TransferCoordinator/MessageStore/VideoHeadPrefetcher/FileService）补 8 项回归，实际 4406 项。
 # 2026-12-09：PC/2in1 适配（WindowDecorPolicy 5 项、MouseInteraction 3 项、DesktopShortcuts 4 项），实际 4442 项。
 # 2026-12-10：顶栏置顶箭头仅本次会话临时展开不写全局开关（LiveTopCardController 4 项），实际 4446 项。
-MIN_TESTS="${MIN_TESTS:-4446}"
+# 2026-12-14：1对1呼出通话协议版本降序、响铃态与提前挂断回归（CallSession 3 项、CallPresentation 1 项），实际 4450 项。
+# 2026-12-14：聊天回形针附件面板新增语音/视频通话两格与权限放行（AttachActions 3 项、SendPermissions 1 项），实际 4454 项。
+# 2026-12-14：富文本消息 pageBlockCollage/Slideshow blocks 兼容与嵌套文案提取（RichMessage 1 项），实际 4455 项。
+# 2026-12-14：论坛话题全已读推进父会话水位与部分已读实时对账（ForumTopicModel 4 项、ChatMirror 1 项），实际 4471 项。
+# 2026-12-16：群聊本地拦截列表预览/未读扣减/会话内已读水位推进回归（MessageFilter 5 项），实际 4481 项。
+# 2026-12-16：视频默认清晰度选档/预取同步/菜单勾选回归（VideoVariants 4 项、MessageEntry 1 项），实际 4486 项。
+# 2026-12-16：视频进度条轨道与拇指端点几何对齐回归（PlayerChrome 2 项），实际 4488 项。
+# 2026-12-16：外链跳转（#247）openUrl.ets 补 3 项，基线升至 4491。
+# 2026-12-16：横屏视频挖孔避让与底栏下边距（#244）playerChrome.ets 补 2 项，基线升至 4493。
+# 2026-12-17：直播无界面系统画中画决策与页面 Surface 防抢占保护（SystemPipPolicy 2 项），基线升至 4503。
+# 2026-12-17：聊天底部弹出统一收起判据与建议条非重开收起（ChatBottomDismiss 5 项、ComposerSuggestionState 3 项），基线升至 4511。
+# 2026-12-17：连续底距无过冲收尾与抽屉帧同步步进增量（DrawerMetrics 2 项、EmojiDrawer 2 项），基线升至 4515。
+MIN_TESTS="${MIN_TESTS:-4515}"
 # ---------------------------------------------------------------------------
 
 # Defaults are the macOS install. On Windows (git-bash) DevEco lives elsewhere,

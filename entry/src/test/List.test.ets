@@ -423,6 +423,9 @@ import folderNewChatsTest from './FolderNewChats.test';
 import liveMessageEntranceTest from './LiveMessageEntrance.test';
 import senderStatusChannelTest from './SenderStatusChannel.test';
 import screenCornerRadiusTest from './ScreenCornerRadius.test';
+import keyboardAvoidPolicyTest from './KeyboardAvoidPolicy.test';
+import systemPipPolicyTest from './SystemPipPolicy.test';
+import chatBottomDismissTest from './ChatBottomDismiss.test';
 
 export default function testsuite() {
   // 既有用例验证的是 V1（喂 update → store 怎么变）。V2 的用例在自己内部
@@ -854,4 +857,7 @@ export default function testsuite() {
   windowDecorPolicyTest();
   mouseInteractionTest();
   desktopShortcutsTest();
+  keyboardAvoidPolicyTest();
+  systemPipPolicyTest();
+  chatBottomDismissTest();
 }

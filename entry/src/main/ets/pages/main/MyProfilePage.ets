@@ -2412,7 +2412,7 @@ export struct MyProfilePage {
       .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
       .scrollBar(BarState.Off)
       // 下拉放大头像：越界下拉（yOffset<0）由它驱动，见 handleProfileScroll。
-      .onScroll((): void => {
+      .onDidScroll((): void => {
         this.handleProfileScroll();
       })
       // 边缘渐变虚化：全应用同一套参数（顶/底 118vp、峰 22px），半径只由开关算。

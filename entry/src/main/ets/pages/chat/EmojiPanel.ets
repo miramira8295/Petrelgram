@@ -120,6 +120,7 @@ export struct EmojiPanel {
 
   private onActiveChanged(): void {
     if (!this.active) {
+      this.autoExpandedForSearch = false;
       pauseStickerPanelForScroll();
     } else {
       resumeStickerPanelAfterScroll();

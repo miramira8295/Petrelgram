@@ -388,3 +388,66 @@ export function shouldAutoBackfillFilteredPage(
   }
   return visibleAdded === 0;
 }
+
+/** Returns true when local message filters apply to this chat kind. */
+export function isFilterableChatKind(kind: string): boolean {
+  return kind === 'basicGroup' || kind === 'supergroup' || kind === 'channel';
+}
+
+export interface ReadWatermarkCandidate {
+  id: number;
+  blocked: boolean;
+  containsUnreadMention: boolean;
+}
+
+export interface EffectiveReadTarget {
+  readThroughId: number;
+  blockedMentionIds: number[];
+}
+
+/**
+ * Advances the read watermark past blocked messages immediately following `maxVisibleId`
+ * (stopping before the next visible message), and collects covered blocked unread mentions.
+ */
+export function resolveEffectiveReadTarget(
+  rawMessages: ReadWatermarkCandidate[],
+  maxVisibleId: number,
+  atLiveTail: boolean
+): EffectiveReadTarget {
+  if (rawMessages.length === 0) {
+    return { readThroughId: maxVisibleId, blockedMentionIds: [] };
+  }
+  let readThroughId: number = 0;
+  if (maxVisibleId > 0) {
+    readThroughId = maxVisibleId;
+    let i: number = 0;
+    while (i < rawMessages.length && rawMessages[i].id <= maxVisibleId) {
+      i++;
+    }
+    while (i < rawMessages.length && rawMessages[i].blocked) {
+      readThroughId = rawMessages[i].id;
+      i++;
+    }
+  } else if (atLiveTail) {
+    let allBlocked: boolean = true;
+    for (const m of rawMessages) {
+      if (!m.blocked) {
+        allBlocked = false;
+        break;
+      }
+    }
+    if (allBlocked) {
+      readThroughId = rawMessages[rawMessages.length - 1].id;
+    }
+  }
+  if (readThroughId <= 0) {
+    return { readThroughId: 0, blockedMentionIds: [] };
+  }
+  const blockedMentionIds: number[] = [];
+  for (const m of rawMessages) {
+    if (m.id > 0 && m.id <= readThroughId && m.blocked && m.containsUnreadMention) {
+      blockedMentionIds.push(m.id);
+    }
+  }
+  return { readThroughId, blockedMentionIds };
+}

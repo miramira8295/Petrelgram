@@ -189,6 +189,10 @@
       "value": "Calling…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Ringing…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Incoming video call"
     },
@@ -7621,6 +7625,14 @@
       "value": "This message is not supported"
     },
     {
+      "name": "mb_partial_unsupported",
+      "value": "%s block(s) cannot be displayed (%s)"
+    },
+    {
+      "name": "mb_partial_unsupported_generic",
+      "value": "%s block(s) cannot be displayed"
+    },
+    {
       "name": "mb_code",
       "value": "Code"
     },
@@ -8723,6 +8735,14 @@
     {
       "name": "cp_video_message",
       "value": "Video message"
+    },
+    {
+      "name": "cp_voice_call",
+      "value": "Voice Call"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Video Call"
     },
     {
       "name": "cp_dice",
@@ -10890,7 +10910,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Open in a browser"
+      "value": "Open in external app"
     },
     {
       "name": "web_page",
@@ -11478,7 +11498,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "When off, links open in the system browser"
+      "value": "When off, links open in external apps or the system browser"
     },
     {
       "name": "cp_live_a11y",
@@ -14190,7 +14210,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "This list shows downloads with a known source. The cache total also includes files such as profile photos and stickers."
+      "value": "This list shows downloads and caches with a known source. The cache total above also includes auto-played chat media, earlier cache files, profile photos, and stickers."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -14475,6 +14495,22 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "pip_system_window",
+      "value": "Picture-in-Picture"
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Default video quality"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Preferred resolution when opening videos and prefetching in chat (plays locally cached original when available)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Original (Highest)"
     }
   ]
 }

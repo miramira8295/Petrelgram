@@ -1,7 +1,7 @@
 import { pushUrl, showActionMenu } from './uiContext';
 import { promptAction, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
-import { normalizeExternalUrl, openUrl } from './openUrl';
+import { normalizeExternalUrl, openUrl, tryOpenAppLinking } from './openUrl';
 import { KEY_EXTERNAL_LINK_ACTION, KEY_IN_APP_BROWSER } from '../store/AppSettings';
 import {
   EXT_LINK_ASK, EXT_LINK_COPY, EXT_LINK_DEFAULT, externalLinkDecision
@@ -32,15 +32,37 @@ export function webBrowserTarget(url: string): string {
 // 标题截断到 60 是给长网址留的：ActionMenu 的标题不换行，太长会把按钮挤没。
 function askBeforeOpen(context: common.UIAbilityContext, url: string,
   onFailed: () => void): void {
-  showActionMenu({
-    title: url.length > 60 ? url.substring(0, 57) + '…' : url,
-    buttons: [
-      { text: $r('app.string.lk_open'), color: '#3390EC' },
-      { text: $r('app.string.mb_copy_url'), color: '#3390EC' }
-    ]
-  }).then((result: promptAction.ActionMenuSuccessResponse): void => {
+  const target: string = webBrowserTarget(url);
+  const showExternalOption: boolean = target !== '' && (AppStorage.get<boolean>(KEY_IN_APP_BROWSER) ?? true);
+  const title: string = url.length > 60 ? url.substring(0, 57) + '…' : url;
+  const menuPromise: Promise<promptAction.ActionMenuSuccessResponse> = showExternalOption
+    ? showActionMenu({
+        title: title,
+        buttons: [
+          { text: $r('app.string.lk_open'), color: '#3390EC' },
+          { text: $r('app.string.web_open_external'), color: '#3390EC' },
+          { text: $r('app.string.mb_copy_url'), color: '#3390EC' }
+        ]
+      })
+    : showActionMenu({
+        title: title,
+        buttons: [
+          { text: $r('app.string.lk_open'), color: '#3390EC' },
+          { text: $r('app.string.mb_copy_url'), color: '#3390EC' }
+        ]
+      });
+  menuPromise.then((result: promptAction.ActionMenuSuccessResponse): void => {
     if (result.index === 0) {
       openResolvedWebUrl(context, url, onFailed);
+      return;
+    }
+    if (showExternalOption && result.index === 1) {
+      openUrl(context, target, (): void => {
+        endLinkNav();
+        onFailed();
+      }, (): void => {
+        endLinkNav();
+      });
       return;
     }
     copyPlainText(url, str('link_copied'));
@@ -90,22 +112,33 @@ function openResolvedWebUrl(
     endLinkNav();
     onFailedOuter();
   };
+  const onOpened = (): void => {
+    endLinkNav();
+  };
   const target = webBrowserTarget(url);
   if (target === '') {
-    openUrl(context, url, onFailed);
+    openUrl(context, url, onFailed, onOpened);
     return;
   }
-  // 设置里选了系统浏览器就直接交出去。这是唯一的分叉点，所以所有入口
-  // （消息里的链接、资料页、Telegram 深链接…）都跟着这一个开关走。
+  // 设置里关闭内置浏览器时直接交给系统（App Linking / Deep Linking / 系统浏览器）。
   if (!(AppStorage.get<boolean>(KEY_IN_APP_BROWSER) ?? true)) {
-    openUrl(context, target, onFailed);
+    openUrl(context, target, onFailed, onOpened);
     return;
   }
-  const params: Record<string, Object> = { 'url': target };
-  pushUrl({ url: 'pages/web/InAppBrowserPage', params }).catch((e: Object): void => {
-    logE(`openWebUrl push failed for ${target}: ${JSON.stringify(e)}`);
-    // The in-app page failing must never eat the tap — degrade to the browser.
-    openUrl(context, target, onFailed);
+  const openInAppBrowser = (): void => {
+    const params: Record<string, Object> = { 'url': target };
+    pushUrl({ url: 'pages/web/InAppBrowserPage', params }).catch((e: Object): void => {
+      logE(`openWebUrl push failed for ${target}: ${JSON.stringify(e)}`);
+      // The in-app page failing must never eat the tap — degrade to the system handler.
+      openUrl(context, target, onFailed, onOpened);
+    });
+  };
+  tryOpenAppLinking(context, target).then((opened: boolean): void => {
+    if (opened) {
+      endLinkNav();
+      return;
+    }
+    openInAppBrowser();
   });
 }
 

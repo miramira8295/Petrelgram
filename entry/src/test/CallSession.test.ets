@@ -2,7 +2,10 @@ import { describe, it, expect } from '@ohos/hypium';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge } from '../main/ets/tdkit/TdTypes';
 import { UserStore } from '../main/ets/store/UserStore';
-import { CallSession, CallSnapshot } from '../main/ets/services/CallSession';
+import {
+  CallSession, CallSnapshot, CALL_LIBRARY_VERSIONS, getCallLibraryVersions,
+  setCallLibraryVersions, sortCallLibraryVersions
+} from '../main/ets/services/CallSession';
 import { CallMediaBridge, CallMediaConfig } from '../main/ets/services/CallMediaBridge';
 
 class FakeBridge implements TdBridge {
@@ -281,6 +284,61 @@ export default function callSessionTest() {
       s.toggleMute();
       expect(m.mutedCalls.join(',')).assertEqual('true,false');
       expect(snapshotOf(s).muted).assertFalse();
+    });
+    it('sort_call_library_versions_descending', 0, () => {
+      const sorted = sortCallLibraryVersions(['10.0.0', '11.0.0', '2.7.7', '5.0.0', '7.0.0', '8.0.0', '9.0.0', '8.0.0']);
+      expect(sorted.join(',')).assertEqual('11.0.0,10.0.0,9.0.0,8.0.0,7.0.0,5.0.0,2.7.7');
+      const prev = getCallLibraryVersions();
+      try {
+        setCallLibraryVersions(['2.7.7', '11.0.0', '8.0.0']);
+        const arr = setup(); const b = arr[0] as FakeBridge; const s = arr[1] as CallSession;
+        s.startCall(7, false);
+        const req = lastRequest(b, 'createCall');
+        const protocol = req!['protocol'] as TdObject;
+        expect((protocol['library_versions'] as string[]).join(',')).assertEqual('11.0.0,8.0.0,2.7.7');
+      } finally {
+        setCallLibraryVersions(prev.length > 0 ? prev : CALL_LIBRARY_VERSIONS);
+      }
+    });
+    it('outgoing_pending_tracks_is_received', 0, () => {
+      const arr = setup(); const b = arr[0] as FakeBridge; const s = arr[1] as CallSession;
+      s.startCall(7, false);
+      expect(snapshotOf(s).peerRinging).assertFalse();
+      feedCall(b, 11, 7, true, false, callState('callStatePending', {
+        'is_created': true,
+        'is_received': false
+      } as TdObject));
+      expect(snapshotOf(s).phase).assertEqual('dialing');
+      expect(snapshotOf(s).peerRinging).assertFalse();
+      feedCall(b, 11, 7, true, false, callState('callStatePending', {
+        'is_created': true,
+        'is_received': true
+      } as TdObject));
+      expect(snapshotOf(s).phase).assertEqual('dialing');
+      expect(snapshotOf(s).peerRinging).assertTrue();
+      feedCall(b, 11, 7, true, false, callState('callStateExchangingKeys'));
+      expect(snapshotOf(s).phase).assertEqual('connecting');
+      expect(snapshotOf(s).peerRinging).assertFalse();
+    });
+    it('hangup_before_callId_ends_and_discards_late_createCall', 0, async () => {
+      const arr = setup(); const b = arr[0] as FakeBridge; const s = arr[1] as CallSession;
+      s.startCall(7, false);
+      const req = lastRequest(b, 'createCall');
+      const extra = req!['@extra'] as string;
+      s.hangup();
+      const ended = snapshotOf(s);
+      expect(ended.phase).assertEqual('ended');
+      expect(ended.endReason).assertEqual('hangup');
+      const lateResp: TdObject = { '@type': 'callId', '@extra': extra, 'id': 99 };
+      b.onReceive(JSON.stringify(lateResp));
+      for (let i: number = 0; i < 6; i++) {
+        await Promise.resolve();
+      }
+      const discard = lastRequest(b, 'discardCall');
+      expect(discard !== undefined).assertTrue();
+      expect(discard!['call_id']).assertEqual(99);
+      s.startCall(8, false);
+      expect(snapshotOf(s).phase).assertEqual('dialing');
     });
   });
 }

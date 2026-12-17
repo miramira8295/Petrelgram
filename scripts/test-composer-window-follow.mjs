@@ -80,8 +80,12 @@ check('tight gap is shared by IME/drawer/open/close; idle keeps current dock ins
   if(state==='keyboard')p.keyboardH=300;if(state==='shell')p.emojiDrawer.shellHeight=1;
   if(state==='slot')p.emojiDrawer.activeSlot='emoji';if(state==='toIme')p.drawerClosingToIme=true;
   if(state==='fromIme')p.emojiDrawer.closingImeToDrawer=true;
-  assert.equal(p.composerBottomGap(),state==='idle'?21:6);
+  const expected = state==='idle' || state==='slot' ? 21 : (state==='shell' ? 20 : 6);
+  assert.equal(p.composerBottomGap(),expected);
  }
+ const openShell=new c.Page();Object.assign(openShell,{emojiDrawer:new c.Drawer(),keyboardH:0,drawerClosingToIme:false,bottomSafe:30});
+ openShell.emojiDrawer.shellHeight=20;
+ assert.equal(openShell.composerBottomGap(),6);
 });
 check('compact retains height across drafts; tall drafts and expansion stay bounded',()=>{
  const d=new c.Drawer();d.measureViewport(800);d.setImeHeight(350);d.measureComposer(76);

@@ -33,7 +33,7 @@ import {
 // 仅在帧解码失败需要回退到 AvLoopVideo 时限制单实例播放。
 export const SENDER_AVATAR_ANIMATION_SLOTS: number = 2;
 const senderAvatarSlots: AnimationSlotPool = new AnimationSlotPool(SENDER_AVATAR_ANIMATION_SLOTS);
-const activeSenderCounts: Map<string, number> = new Map<string, number>();
+const activeSenderNodes: Map<string, Map<string, () => void>> = new Map<string, Map<string, () => void>>();
 const primarySenderNodes: Map<string, string> = new Map<string, string>();
 const sameSenderWaiters: Map<string, Set<() => void>> = new Map<string, Set<() => void>>();
 
@@ -65,6 +65,7 @@ export struct SenderAnimatedLayer {
   // （见 util/senderAnimationPark）。和 gateSuspended 不是一回事：那个只暂停。
   @Local private parked: boolean = false;
   @Local private shown: boolean = false;
+  @Local private isPrimary: boolean = false;
   private readonly nodeId: string = `sender_anim_${++nextSenderAnimNodeSeq}`;
   private env: ChatEnvMirror = chatEnv;
   private visible: boolean = false;
@@ -118,6 +119,16 @@ export struct SenderAnimatedLayer {
 
   @Monitor('playbackEnvironmentKey')
   onPowerChanged(): void {
+    this.evaluate();
+  }
+
+  @Computed
+  private get viewportGuardKey(): number {
+    return Math.round(this.env.screenHeightVp) * 10000 + Math.round(this.env.keyboardHeightVp);
+  }
+
+  @Monitor('viewportGuardKey')
+  onViewportGuardChanged(): void {
     this.evaluate();
   }
 
@@ -239,20 +250,15 @@ export struct SenderAnimatedLayer {
     }
     // 同屏同一发送者的多条气泡共享同 1 个动画名额与 AvatarFrameStore 共享帧池，
     // 让同一人的多个头像同步播放而不额外占名额；仅主持有者允许回退到 AvLoopVideo。
-    const activeCount: number = activeSenderCounts.get(this.attachedKey) ?? 0;
-    if (activeCount > 0) {
+    const existingNodes: Map<string, () => void> | undefined = activeSenderNodes.get(this.attachedKey);
+    if (existingNodes !== undefined && existingNodes.size > 0) {
       this.unregisterSameSenderWaiter();
-      this.holding = true;
-      this.holdingKey = this.attachedKey;
-      activeSenderCounts.set(this.holdingKey, activeCount + 1);
+      this.joinActiveSender(this.attachedKey);
       return;
     }
     this.unregisterSameSenderWaiter();
     if (senderAvatarSlots.tryAcquire()) {
-      this.holding = true;
-      this.holdingKey = this.attachedKey;
-      activeSenderCounts.set(this.holdingKey, 1);
-      primarySenderNodes.set(this.holdingKey, this.nodeId);
+      this.joinActiveSender(this.attachedKey);
       notifySameSenderWaiter(this.holdingKey);
       return;
     }
@@ -267,21 +273,39 @@ export struct SenderAnimatedLayer {
         senderAvatarSlots.release();
         return;
       }
-      const sharedCount: number = activeSenderCounts.get(this.attachedKey) ?? 0;
-      if (sharedCount > 0) {
+      const sharedNodes: Map<string, () => void> | undefined = activeSenderNodes.get(this.attachedKey);
+      if (sharedNodes !== undefined && sharedNodes.size > 0) {
         // 已有同发送者实例拿到名额，归还多余名额并直接共享其名额。
         senderAvatarSlots.release();
-        this.holding = true;
-        this.holdingKey = this.attachedKey;
-        activeSenderCounts.set(this.holdingKey, sharedCount + 1);
+        this.joinActiveSender(this.attachedKey);
         return;
       }
-      this.holding = true;
-      this.holdingKey = this.attachedKey;
-      activeSenderCounts.set(this.holdingKey, 1);
-      primarySenderNodes.set(this.holdingKey, this.nodeId);
+      this.joinActiveSender(this.attachedKey);
       notifySameSenderWaiter(this.holdingKey);
     });
+  }
+
+  private joinActiveSender(key: string): void {
+    let nodes: Map<string, () => void> | undefined = activeSenderNodes.get(key);
+    if (nodes === undefined) {
+      nodes = new Map<string, () => void>();
+      activeSenderNodes.set(key, nodes);
+    }
+    const epoch: number = this.attachmentEpoch;
+    const nodeId: string = this.nodeId;
+    nodes.set(nodeId, (): void => {
+      if (this.acceptsAttachment(epoch, key) && this.holding && this.holdingKey === key) {
+        this.isPrimary = true;
+      }
+    });
+    this.holding = true;
+    this.holdingKey = key;
+    if (!primarySenderNodes.has(key) || primarySenderNodes.get(key) === nodeId) {
+      primarySenderNodes.set(key, nodeId);
+      this.isPrimary = true;
+    } else {
+      this.isPrimary = false;
+    }
   }
 
   private registerSameSenderWaiter(): void {
@@ -330,17 +354,34 @@ export struct SenderAnimatedLayer {
       this.cancelWait();
       this.cancelWait = null;
     }
+    this.isPrimary = false;
     const releasedKey: string = this.holdingKey;
     let releasePoolSlot: boolean = false;
     if (this.holdingKey !== '') {
-      const remaining: number = (activeSenderCounts.get(this.holdingKey) ?? 1) - 1;
-      if (primarySenderNodes.get(this.holdingKey) === this.nodeId) {
+      const nodes: Map<string, () => void> | undefined = activeSenderNodes.get(this.holdingKey);
+      if (nodes !== undefined) {
+        nodes.delete(this.nodeId);
+      }
+      const wasPrimary: boolean = primarySenderNodes.get(this.holdingKey) === this.nodeId;
+      if (wasPrimary) {
         primarySenderNodes.delete(this.holdingKey);
       }
-      if (remaining > 0) {
-        activeSenderCounts.set(this.holdingKey, remaining);
+      if (nodes !== undefined && nodes.size > 0) {
+        if (wasPrimary || !primarySenderNodes.has(this.holdingKey)) {
+          let nextId: string = '';
+          let nextPromote: (() => void) | null = null;
+          nodes.forEach((promote: () => void, id: string): void => {
+            nextId = id;
+            nextPromote = promote;
+          });
+          if (nextPromote !== null) {
+            primarySenderNodes.set(this.holdingKey, nextId);
+            (nextPromote as () => void)();
+          }
+        }
       } else {
-        activeSenderCounts.delete(this.holdingKey);
+        activeSenderNodes.delete(this.holdingKey);
+        primarySenderNodes.delete(this.holdingKey);
         releasePoolSlot = true;
       }
       this.holdingKey = '';
@@ -387,8 +428,12 @@ export struct SenderAnimatedLayer {
   private visibleCallback(): (visible: boolean, ratio: number) => void {
     const epoch = this.attachmentEpoch, key = this.attachedKey;
     return (visible: boolean, ratio: number): void => {
-      if (!this.acceptsAttachment(epoch, key)) { return; }
       const next = visible && ratio > 0;
+      if (!next) {
+        if (!this.acceptsAttachment(epoch, key)) { return; }
+      } else if (this.disposed || this.attachedKey === '') {
+        return;
+      }
       if (this.visible !== next) { this.visible = next; this.evaluate(); }
     };
   }
@@ -400,7 +445,7 @@ export struct SenderAnimatedLayer {
           videoPath: this.videoPath,
           avatarSize: this.avatarSize,
           paused: this.gateSuspended,
-          allowVideoFallback: primarySenderNodes.get(this.holdingKey) === this.nodeId,
+          allowVideoFallback: this.isPrimary,
           onWorking: this.workingCallback(),
           onFailed: this.failedCallback()
         })

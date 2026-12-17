@@ -109,6 +109,10 @@
       "value": "Aranıyor…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Çalıyor…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Görüntülü arama"
     },
@@ -8533,6 +8537,14 @@
       "value": "Video mesajı"
     },
     {
+      "name": "cp_voice_call",
+      "value": "Sesli Arama"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Görüntülü Arama"
+    },
+    {
       "name": "cp_dice",
       "value": "Zar"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Tarayıcıda aç"
+      "value": "Harici uygulamada aç"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "Kapalıyken bağlantılar sistem tarayıcısında açılır"
+      "value": "Kapalıyken bağlantılar harici uygulamalarda veya sistem tarayıcısında açılır"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "Bu listede kaynağı bilinen indirmeler gösterilir. Toplam önbellek boyutuna profil fotoğrafları ve çıkartmalar gibi dosyalar da dahildir."
+      "value": "Bu listede kaynağı bilinen indirmeler ve önbellekler gösterilir. Yukarıdaki toplam önbelleğe sohbetlerde otomatik oynatılan medyalar, önceki önbellek dosyaları, profil fotoğrafları ve çıkartmalar da dahildir."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Varsayılan video kalitesi"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Videoları açarken ve sohbette ön yükleme yaparken tercih edilen çözünürlük (orijinali yerel önbellekte varsa doğrudan oynatılır)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Orijinal (En yüksek)"
     }
   ]
 }

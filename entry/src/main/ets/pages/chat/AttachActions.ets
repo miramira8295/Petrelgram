@@ -241,6 +241,7 @@ export interface AttachActionsHost {
   // showDiceMenu 传 `true`、sendDiceEmoji 传 `false`，一读一写对称成一个
   // setter，不拆成 open/close 两个方法。
   setDiceSheetOpen: (open: boolean) => void;
+  startCall?: (isVideo: boolean) => void;
 }
 
 export class AttachActions {
@@ -718,6 +719,10 @@ export class AttachActions {
       this.openPollComposer();
     } else if (key === 'dice') {
       this.showDiceMenu();
+    } else if (key === 'voiceCall') {
+      this.host.startCall?.(false);
+    } else if (key === 'videoCall') {
+      this.host.startCall?.(true);
     }
   }
 

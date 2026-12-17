@@ -482,6 +482,45 @@ export default function composerSuggestionStateTest() {
       expect(b.mentionItems).assertDeepEquals([]); // a.clear() 没有波及 b
     });
 
+    it('MentionSuggestionState.dismiss()：清空面板并使在途响应失效，不再重新弹出', 0,
+      async (): Promise<void> => {
+        const host: MentionFakeHost = new MentionFakeHost();
+        host.chatIdValue = 42;
+        host.draftValue = '@al';
+        const controller: MentionSuggestionState = mentionControllerOn(host);
+        controller.mentionItems = [aliceWithUsername];
+
+        controller.refreshMentions('al');
+        await sleep(0);
+        expect(host.wired.bridge.sent.length).assertEqual(1);
+
+        controller.dismiss();
+        expect(controller.mentionItems).assertDeepEquals([]);
+
+        const sender: TdObject = { '@type': 'messageSenderUser' };
+        sender['user_id'] = 7;
+        const member: TdObject = { '@type': 'chatMember' };
+        member['member_id'] = sender;
+        const membersRes: TdObject = { '@type': 'chatMembers' };
+        membersRes['total_count'] = 1;
+        membersRes['members'] = [member];
+        host.wired.respond(0, membersRes);
+        await sleep(0);
+        if (host.wired.bridge.sent.length >= 2) {
+          const userRes: TdObject = { '@type': 'user' };
+          userRes['id'] = 7;
+          userRes['first_name'] = 'Bob';
+          userRes['last_name'] = '';
+          const usernames: TdObject = { '@type': 'usernames' };
+          usernames['active_usernames'] = ['bob'];
+          userRes['usernames'] = usernames;
+          host.wired.respond(1, userRes);
+          await sleep(0);
+        }
+
+        expect(controller.mentionItems).assertDeepEquals([]);
+      });
+
     // ========================================================================
     // CommandSuggestionState
     // ========================================================================
@@ -956,6 +995,33 @@ export default function composerSuggestionStateTest() {
       expect(controller.inlineResults).assertDeepEquals([]);
     });
 
+    it('InlineQueryState.dismiss()：取消防抖定时器并作废在途缩略图回填', 0,
+      async (): Promise<void> => {
+        const host: InlineFakeHost = new InlineFakeHost();
+        host.chatIdValue = 42;
+        const controller: InlineQueryState = inlineControllerOn(host);
+
+        controller.refreshInlineQuery('@somebot hello');
+        controller.downloadInlineThumb(inlineRow('r1', 123), 1);
+        expect(host.wired.bridge.sent.length).assertEqual(1);
+        controller.inlineResults = [inlineRow('r1', 123)];
+
+        controller.dismiss();
+        expect(controller.inlineResults).assertDeepEquals([]);
+
+        controller.inlineResults = [inlineRow('r1', 123)];
+        const file: TdObject = { '@type': 'file' };
+        const local: TdObject = { '@type': 'localFile' };
+        local['path'] = '/dismissed/inline.jpg';
+        file['local'] = local;
+        host.wired.respond(0, file);
+        await sleep(0);
+        expect(controller.inlineResults[0].thumbPath).assertEqual('');
+
+        await sleep(350);
+        expect(host.wired.bridge.sent.length).assertEqual(1);
+      });
+
     it('queryId()：初始值为空串', 0, (): void => {
       const controller: InlineQueryState = inlineControllerOn(new InlineFakeHost());
       expect(controller.queryId()).assertEqual('');
@@ -1052,6 +1118,27 @@ export default function composerSuggestionStateTest() {
 
       expect(controller.stickerSuggestions).assertDeepEquals([]);
     });
+
+    it('StickerSuggestionState.dismiss()：清空并作废在途缩略图回填', 0,
+      async (): Promise<void> => {
+        const host: StickerFakeHost = new StickerFakeHost();
+        const controller: StickerSuggestionState = stickerControllerOn(host);
+        controller.downloadSuggestionThumb(stickerSuggestion(1, 5), 0);
+        expect(host.wired.bridge.sent.length).assertEqual(1);
+        controller.stickerSuggestions = [stickerSuggestion(1, 5)];
+
+        controller.dismiss();
+        expect(controller.stickerSuggestions).assertDeepEquals([]);
+
+        controller.stickerSuggestions = [stickerSuggestion(1, 5)];
+        const file: TdObject = { '@type': 'file' };
+        const local: TdObject = { '@type': 'localFile' };
+        local['path'] = '/dismissed/sticker.webp';
+        file['local'] = local;
+        host.wired.respond(0, file);
+        await sleep(0);
+        expect(controller.stickerSuggestions[0].thumbPath).assertEqual('');
+      });
 
     // clearAfterSend() 对外可观察的效果与 clear() 一致（stickerSuggestions
     // 清空）；两者唯一的差异是私有的 stickerSuggestSeq 是否 ++，那个字段没有

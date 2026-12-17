@@ -32,7 +32,7 @@ manifest = "package/oh-package.json5"
 native_dir = "package/libs/arm64-v8a/"
 player = native_dir + "libijkplayer.so"
 required = {manifest, player}
-if version == "2.0.14-pg.14":
+if version in ("2.0.14-pg.14", "2.0.14-pg.15", "2.0.16-pg.16"):
     required.update(native_dir + name for name in (
         "libijkplayer_napi.so", "libijkplayer_audio_napi.so", "libijksdl.so", "libc++_shared.so",
         "libavcodec.so", "libavformat.so", "libavfilter.so", "libavdevice.so", "libavutil.so",
@@ -56,11 +56,16 @@ try:
                 header = data.read(64)
                 if len(header) != 64 or header[:7] != b"\x7fELF\x02\x01\x01" or header[16:20] != b"\x03\x00\xb7\x00":
                     raise ValueError("invalid arm64 shared library " + member.name)
-                if member.name == player and version == "2.0.14-pg.14":
+                if member.name == player and version in ("2.0.14-pg.14", "2.0.14-pg.15", "2.0.16-pg.16"):
                     image = data.read()
                     for symbol in (b"ffpipeline_acquire_surface\0", b"ffpipeline_release_surface\0"):
                         if symbol not in image:
                             raise ValueError("missing pg.14 native window code")
+                if member.name == native_dir + "libijkplayer_audio_napi.so" and version in ("2.0.14-pg.15", "2.0.16-pg.16"):
+                    image = data.read()
+                    for symbol in (b"_setSurfaceId\0", b"_setSurfaceSize\0"):
+                        if symbol not in image:
+                            raise ValueError("missing pg.15 surface id exports")
         # A tar reader can stop at its end marker before validating the gzip CRC and length.
         while stream.read(65536):
             pass
@@ -92,9 +97,9 @@ if curl -fsSL -o "$STAGE/ijkplayer.har" "$URL" && verify_har "$STAGE/ijkplayer.h
   exit 0
 fi
 
-# Until pg.14 is available as a published HAR, rebuild the pg.13 source plus
-# the window lifetime patch. Leave an existing developer checkout untouched.
-if [ "$VERSION" = "2.0.14-pg.14" ] && ! grep -q '"version": "2.0.14-pg.14"' "$FORK_DIR/ijkplayer/oh-package.json5" 2>/dev/null; then
+# Until pg.14/pg.15 is available as a published HAR, rebuild the pg.13 source plus
+# local patches. Leave an existing developer checkout untouched.
+if ( [ "$VERSION" = "2.0.14-pg.14" ] || [ "$VERSION" = "2.0.14-pg.15" ] ) && ! grep -q "\"version\": \"$VERSION\"" "$FORK_DIR/ijkplayer/oh-package.json5" 2>/dev/null; then
   PREVIOUS_FORK="$FORK_DIR"
   mkdir -p "$ROOT/build"
   IJK_BUILD_TMP="$(mktemp -d "$ROOT/build/ijk-pg14.XXXXXX")"
@@ -107,6 +112,9 @@ if [ "$VERSION" = "2.0.14-pg.14" ] && ! grep -q '"version": "2.0.14-pg.14"' "$FO
   fi
   git -C "$FORK_DIR" checkout --quiet --detach "$PG13_COMMIT"
   git -C "$FORK_DIR" apply "$ROOT/scripts/ijkplayer-pg14-window-lifetime.patch"
+  if [ "$VERSION" = "2.0.14-pg.15" ]; then
+    git -C "$FORK_DIR" apply "$ROOT/scripts/ijkplayer-pg15-surface-id.patch"
+  fi
   THIRD_PARTY="ijkplayer/src/main/cpp/third_party"
   if [ -f "$PREVIOUS_FORK/.deps/full-codecs/manifest.json" ] &&
       [ -d "$PREVIOUS_FORK/$THIRD_PARTY/ffmpeg/ffmpeg" ]; then

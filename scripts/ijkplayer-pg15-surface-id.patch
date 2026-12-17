@@ -1,0 +1,441 @@
+diff --git a/ijkplayer/oh-package.json5 b/ijkplayer/oh-package.json5
+index 5c60364..de4b1a0 100644
+--- a/ijkplayer/oh-package.json5
++++ b/ijkplayer/oh-package.json5
+@@ -15,7 +15,7 @@
+   "main": "index.ets",
+   "type": "module",
+   "repository": "https://gitcode.com/CPF-ApplicationTPC/ohos_ijkplayer",
+-  "version": "2.0.14-pg.14",
++  "version": "2.0.14-pg.15",
+   "tags": [
+     "Media"
+   ],
+diff --git a/ijkplayer/src/main/cpp/CMakeLists.txt b/ijkplayer/src/main/cpp/CMakeLists.txt
+index 32a0e11..4717b71 100644
+--- a/ijkplayer/src/main/cpp/CMakeLists.txt
++++ b/ijkplayer/src/main/cpp/CMakeLists.txt
+@@ -72,6 +72,7 @@ target_link_libraries(ijkplayer_napi PUBLIC hilog_ndk.z)
+ target_link_libraries(ijkplayer_napi PUBLIC ace_ndk.z)
+ target_link_libraries(ijkplayer_napi PUBLIC ace_napi.z)
+ target_link_libraries(ijkplayer_napi PUBLIC uv)
++target_link_libraries(ijkplayer_napi PUBLIC native_window)
+ 
+ target_link_libraries(ijkplayer_audio_napi PUBLIC ijkplayer)
+ target_link_libraries(ijkplayer_audio_napi PUBLIC ijksdl)
+@@ -81,6 +82,7 @@ target_link_libraries(ijkplayer_audio_napi PUBLIC hilog_ndk.z)
+ target_link_libraries(ijkplayer_audio_napi PUBLIC ace_ndk.z)
+ target_link_libraries(ijkplayer_audio_napi PUBLIC ace_napi.z)
+ target_link_libraries(ijkplayer_audio_napi PUBLIC uv)
++target_link_libraries(ijkplayer_audio_napi PUBLIC native_window)
+ 
+ if(CMAKE_BUILD_TYPE STREQUAL "Release")
+ target_compile_options(ijkplayer_napi PRIVATE $<$<CONFIG:Release>:-O3 -DNDEBUG -flto=thin>)
+diff --git a/ijkplayer/src/main/cpp/napi/ijkplayer_napi.cpp b/ijkplayer/src/main/cpp/napi/ijkplayer_napi.cpp
+index d3544b6..3df2d51 100644
+--- a/ijkplayer/src/main/cpp/napi/ijkplayer_napi.cpp
++++ b/ijkplayer/src/main/cpp/napi/ijkplayer_napi.cpp
+@@ -612,7 +612,18 @@ napi_value IJKPlayerNapi::release(napi_env env, napi_callback_info info)
+     if (xcomponentId == "") {
+         xcomponentId = IJKPlayerNapi::getXComponentId(env, info);
+     }
+-    IJKPlayerNapi::getInstance(xcomponentId)->ijkPlayerNapiProxy_->IjkMediaPlayer_release();
++    IJKPlayerNapi *existing = nullptr;
++    {
++        std::lock_guard<std::mutex> lock(mapMutex_);
++        auto it = ijkPlayerNapi_.find(xcomponentId);
++        if (it != ijkPlayerNapi_.end()) {
++            existing = it->second;
++        }
++    }
++    if (existing != nullptr && existing->ijkPlayerNapiProxy_ != nullptr) {
++        existing->ijkPlayerNapiProxy_->IjkMediaPlayer_release();
++    }
++    cleanupSurfaceIdInstance(xcomponentId);
+     return nullptr;
+ }
+ 
+@@ -1153,11 +1164,21 @@ napi_value IJKPlayerNapi::releaseAsync(napi_env env, napi_callback_info info)
+         env, nullptr, resourceName,
+         [](napi_env env, void *data) {
+             CommonCallBackInfo *commonCallBackInfo = (CommonCallBackInfo *)data;
+-            IJKPlayerNapi::getInstance(commonCallBackInfo->xcomponentId)->
+-            ijkPlayerNapiProxy_->IjkMediaPlayer_release();
++            IJKPlayerNapi *existing = nullptr;
++            {
++                std::lock_guard<std::mutex> lock(IJKPlayerNapi::mapMutex_);
++                auto it = IJKPlayerNapi::ijkPlayerNapi_.find(commonCallBackInfo->xcomponentId);
++                if (it != IJKPlayerNapi::ijkPlayerNapi_.end()) {
++                    existing = it->second;
++                }
++            }
++            if (existing != nullptr && existing->ijkPlayerNapiProxy_ != nullptr) {
++                existing->ijkPlayerNapiProxy_->IjkMediaPlayer_release();
++            }
+         },
+         [](napi_env env, napi_status status, void *data) {
+             CommonCallBackInfo *commonCallBackInfo = (CommonCallBackInfo *)data;
++            IJKPlayerNapi::cleanupSurfaceIdInstance(commonCallBackInfo->xcomponentId);
+             napi_value result;
+             napi_create_int32(env, 1, &result);
+             napi_resolve_deferred(commonCallBackInfo->env, commonCallBackInfo->deferred, result);
+@@ -1457,6 +1478,146 @@ napi_value IJKPlayerNapi::setDisplayRefreshRate(napi_env env, napi_callback_info
+     return result;
+ }
+ 
++void IJKPlayerNapi::cleanupSurfaceIdInstance(const std::string &id)
++{
++    IJKPlayerNapi *instance = nullptr;
++    napi_env savedEnv = nullptr;
++    napi_ref savedRef = nullptr;
++    OHNativeWindow *ownedWindow = nullptr;
++    {
++        std::lock_guard<std::mutex> lock(IJKPlayerNapi::mapMutex_);
++        auto it = IJKPlayerNapi::ijkPlayerNapi_.find(id);
++        if (it == IJKPlayerNapi::ijkPlayerNapi_.end()) {
++            return;
++        }
++        instance = it->second;
++        if (instance == nullptr || !instance->surfaceIdMode_) {
++            return;
++        }
++        if (instance->callBackRefMessage_ != nullptr && instance->envMessage_ != nullptr) {
++            savedEnv = instance->envMessage_;
++            savedRef = instance->callBackRefMessage_;
++            instance->callBackRefMessage_ = nullptr;
++            instance->envMessage_ = nullptr;
++        }
++        ownedWindow = instance->ownedSurfaceWindow_;
++        instance->ownedSurfaceWindow_ = nullptr;
++        instance->nativeWindowMap_[id] = nullptr;
++        IJKPlayerNapi::ijkPlayerNapi_.erase(it);
++    }
++    if (savedRef != nullptr && savedEnv != nullptr) {
++        doomMessageRef(savedEnv, savedRef);
++    }
++    if (instance != nullptr) {
++        delete instance->ijkPlayerNapiProxy_;
++        instance->ijkPlayerNapiProxy_ = nullptr;
++        delete instance;
++    }
++    if (ownedWindow != nullptr) {
++        OH_NativeWindow_DestroyNativeWindow(ownedWindow);
++    }
++}
++
++napi_value IJKPlayerNapi::setSurfaceId(napi_env env, napi_callback_info info)
++{
++    size_t argc = PARAM_COUNT_2;
++    napi_value args[PARAM_COUNT_2] = {nullptr, nullptr};
++    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
++    std::string id;
++    std::string surfaceIdStr;
++    if (argc >= PARAM_COUNT_2) {
++        NapiUtil::JsValueToString(env, args[INDEX_0], STR_DEFAULT_SIZE, id);
++        NapiUtil::JsValueToString(env, args[INDEX_1], STR_DEFAULT_SIZE, surfaceIdStr);
++    }
++    if (id.empty()) {
++        return NapiUtil::SetNapiCallBool(env, false);
++    }
++    if (surfaceIdStr.empty() || surfaceIdStr == "0") {
++        IJKPlayerNapi *existing = nullptr;
++        OHNativeWindow *oldWin = nullptr;
++        {
++            std::lock_guard<std::mutex> lock(mapMutex_);
++            auto it = ijkPlayerNapi_.find(id);
++            if (it != ijkPlayerNapi_.end() && it->second != nullptr) {
++                existing = it->second;
++                oldWin = existing->ownedSurfaceWindow_;
++                existing->ownedSurfaceWindow_ = nullptr;
++                existing->surfaceIdStr_.clear();
++                existing->nativeWindowMap_[id] = nullptr;
++            }
++        }
++        if (existing != nullptr && existing->ijkPlayerNapiProxy_ != nullptr) {
++            existing->ijkPlayerNapiProxy_->IjkMediaPlayer_setSurface(nullptr, false);
++        }
++        if (oldWin != nullptr) {
++            OH_NativeWindow_DestroyNativeWindow(oldWin);
++        }
++        return NapiUtil::SetNapiCallBool(env, true);
++    }
++    char *endPtr = nullptr;
++    uint64_t sid = std::strtoull(surfaceIdStr.c_str(), &endPtr, 10);
++    if (endPtr == surfaceIdStr.c_str() || *endPtr != '\0' || sid == 0) {
++        return NapiUtil::SetNapiCallBool(env, false);
++    }
++    {
++        std::lock_guard<std::mutex> lock(mapMutex_);
++        auto it = ijkPlayerNapi_.find(id);
++        if (it != ijkPlayerNapi_.end() && it->second != nullptr &&
++            it->second->surfaceIdMode_ && it->second->surfaceIdStr_ == surfaceIdStr &&
++            it->second->ownedSurfaceWindow_ != nullptr) {
++            it->second->nativeWindowMap_[id] = it->second->ownedSurfaceWindow_;
++            return NapiUtil::SetNapiCallBool(env, true);
++        }
++    }
++    OHNativeWindow *newWin = nullptr;
++    int32_t ret = OH_NativeWindow_CreateNativeWindowFromSurfaceId(sid, &newWin);
++    if (ret != 0 || newWin == nullptr) {
++        LOGE("napi-->setSurfaceId CreateNativeWindowFromSurfaceId failed ret=%d sid=%s",
++            ret, surfaceIdStr.c_str());
++        return NapiUtil::SetNapiCallBool(env, false);
++    }
++    IJKPlayerNapi *instance = IJKPlayerNapi::getInstance(id);
++    OHNativeWindow *oldWin = instance->ownedSurfaceWindow_;
++    instance->surfaceIdMode_ = true;
++    instance->surfaceIdStr_ = surfaceIdStr;
++    instance->ownedSurfaceWindow_ = newWin;
++    instance->setXComponentAndNativeWindow(id, nullptr, newWin);
++    if (instance->ijkPlayerNapiProxy_ != nullptr) {
++        bool useSurface = instance->ijkPlayerNapiProxy_->nativeSetupDone_
++            ? instance->ijkPlayerNapiProxy_->isSurfaceMode_ : true;
++        instance->ijkPlayerNapiProxy_->IjkMediaPlayer_setSurface(newWin, useSurface);
++    }
++    if (oldWin != nullptr && oldWin != newWin) {
++        OH_NativeWindow_DestroyNativeWindow(oldWin);
++    }
++    return NapiUtil::SetNapiCallBool(env, true);
++}
++
++napi_value IJKPlayerNapi::setSurfaceSize(napi_env env, napi_callback_info info)
++{
++    size_t argc = PARAM_COUNT_3;
++    napi_value args[PARAM_COUNT_3] = {nullptr, nullptr, nullptr};
++    napi_get_cb_info(env, info, &argc, args, nullptr, nullptr);
++    std::string id;
++    int32_t width = 0;
++    int32_t height = 0;
++    if (argc >= PARAM_COUNT_3) {
++        NapiUtil::JsValueToString(env, args[INDEX_0], STR_DEFAULT_SIZE, id);
++        napi_get_value_int32(env, args[INDEX_1], &width);
++        napi_get_value_int32(env, args[INDEX_2], &height);
++    }
++    if (!id.empty() && width > 0 && height > 0) {
++        std::lock_guard<std::mutex> lock(mapMutex_);
++        auto it = ijkPlayerNapi_.find(id);
++        if (it != ijkPlayerNapi_.end() && it->second != nullptr &&
++            it->second->ownedSurfaceWindow_ != nullptr) {
++            OH_NativeWindow_NativeWindowHandleOpt(
++                it->second->ownedSurfaceWindow_, SET_BUFFER_GEOMETRY, width, height);
++        }
++    }
++    return nullptr;
++}
++
+ napi_value IJKPlayerNapi::Export(napi_env env, napi_value exports)
+ {
+     LOGI("IJKPlayerNapi::Export");
+@@ -1489,6 +1650,8 @@ napi_value IJKPlayerNapi::Export(napi_env env, napi_value exports)
+         DECLARE_NAPI_FUNCTION("_getMediaMeta", IJKPlayerNapi::getMediaMeta),
+         DECLARE_NAPI_FUNCTION("_getPlaybackStats", IJKPlayerNapi::getPlaybackStats),
+         DECLARE_NAPI_FUNCTION("_setDisplayRefreshRate", IJKPlayerNapi::setDisplayRefreshRate),
++        DECLARE_NAPI_FUNCTION("_setSurfaceId", IJKPlayerNapi::setSurfaceId),
++        DECLARE_NAPI_FUNCTION("_setSurfaceSize", IJKPlayerNapi::setSurfaceSize),
+         DECLARE_NAPI_FUNCTION("_nativeOpenlog", IJKPlayerNapi::nativeOpenlog),
+         DECLARE_NAPI_FUNCTION("_native_setup", IJKPlayerNapi::native_setup),
+         DECLARE_NAPI_FUNCTION("_startRecord", IJKPlayerNapi::startRecord),
+diff --git a/ijkplayer/src/main/cpp/napi/ijkplayer_napi.h b/ijkplayer/src/main/cpp/napi/ijkplayer_napi.h
+index 2ddb7da..ef029a0 100644
+--- a/ijkplayer/src/main/cpp/napi/ijkplayer_napi.h
++++ b/ijkplayer/src/main/cpp/napi/ijkplayer_napi.h
+@@ -19,6 +19,7 @@
+ #include <unordered_map>
+ #include <mutex>
+ #include <ace/xcomponent/native_interface_xcomponent.h>
++#include <native_window/external_window.h>
+ #include <napi/native_api.h>
+ #include "../proxy/ijkplayer_napi_proxy.h"
+ #include "../utils/napi/napi_utils.h"
+@@ -59,6 +60,9 @@ public:
+     bool refreshCallbackRegistered_ = false;
+     int32_t requestedRefreshRate_ = 0;
+     static napi_value getPlaybackStats(napi_env env, napi_callback_info info);
++    static napi_value setSurfaceId(napi_env env, napi_callback_info info);
++    static napi_value setSurfaceSize(napi_env env, napi_callback_info info);
++    static void cleanupSurfaceIdInstance(const std::string &id);
+     static napi_value nativeOpenlog(napi_env env, napi_callback_info info);
+     static napi_value native_setup(napi_env env, napi_callback_info info);
+     static napi_value native_setup_audio(napi_env env, napi_callback_info info);
+@@ -99,6 +103,9 @@ public:
+     static bool gIsVideo;
+     napi_env envMessage_ = nullptr;
+     napi_ref callBackRefMessage_ = nullptr;
++    bool surfaceIdMode_ = false;
++    std::string surfaceIdStr_;
++    OHNativeWindow *ownedSurfaceWindow_ = nullptr;
+ };
+ 
+ #endif //ijkplayer_ijkplayer_napi.h_H
+diff --git a/ijkplayer/src/main/cpp/napi/ijkplayer_napi_audio_init.cpp b/ijkplayer/src/main/cpp/napi/ijkplayer_napi_audio_init.cpp
+index a0c2263..9488a1c 100644
+--- a/ijkplayer/src/main/cpp/napi/ijkplayer_napi_audio_init.cpp
++++ b/ijkplayer/src/main/cpp/napi/ijkplayer_napi_audio_init.cpp
+@@ -13,6 +13,7 @@
+  * limitations under the License.
+  */
+ 
++#include "ijk_td_stream_napi.h"
+ #include "ijkplayer_napi.h"
+ 
+ EXTERN_C_START
+@@ -45,6 +46,10 @@ static napi_value Init(napi_env env, napi_value exports)
+         DECLARE_NAPI_FUNCTION("_getAudioCodecInfo", IJKPlayerNapi::getAudioCodecInfo),
+         DECLARE_NAPI_FUNCTION("_setStreamSelected", IJKPlayerNapi::setStreamSelected),
+         DECLARE_NAPI_FUNCTION("_getMediaMeta", IJKPlayerNapi::getMediaMeta),
++        DECLARE_NAPI_FUNCTION("_getPlaybackStats", IJKPlayerNapi::getPlaybackStats),
++        DECLARE_NAPI_FUNCTION("_setDisplayRefreshRate", IJKPlayerNapi::setDisplayRefreshRate),
++        DECLARE_NAPI_FUNCTION("_setSurfaceId", IJKPlayerNapi::setSurfaceId),
++        DECLARE_NAPI_FUNCTION("_setSurfaceSize", IJKPlayerNapi::setSurfaceSize),
+         DECLARE_NAPI_FUNCTION("_nativeOpenlog", IJKPlayerNapi::nativeOpenlog),
+         DECLARE_NAPI_FUNCTION("_native_setup", IJKPlayerNapi::native_setup),
+         DECLARE_NAPI_FUNCTION("_native_setup_audio", IJKPlayerNapi::native_setup_audio),
+@@ -58,6 +63,7 @@ static napi_value Init(napi_env env, napi_value exports)
+                       desc, &ijkAudio);
+     napi_set_named_property(env, exports, "newIjkPlayerAudio", ijkAudio);
+     napi_define_properties(env, exports, sizeof(desc) / sizeof(desc[0]), desc);
++    IjkTdStreamNapiExport(env, exports);
+     
+     return exports;
+ }
+diff --git a/ijkplayer/src/main/cpp/proxy/ijkplayer_napi_proxy.cpp b/ijkplayer/src/main/cpp/proxy/ijkplayer_napi_proxy.cpp
+index 888e6d0..f9e899b 100644
+--- a/ijkplayer/src/main/cpp/proxy/ijkplayer_napi_proxy.cpp
++++ b/ijkplayer/src/main/cpp/proxy/ijkplayer_napi_proxy.cpp
+@@ -309,6 +309,8 @@ void IJKPlayerNapiProxy::IjkMediaPlayer_native_setup(void *weakThis, void *nativ
+     }
+ 
+     IJKMP_GLOABL_INIT = true;
++    isSurfaceMode_ = isSurface;
++    nativeSetupDone_ = true;
+     GLOBAL_NATIVE_WINDOW = nativeWindow;
+     IjkMediaPlayer *mp = ijkmp_android_create(message_loop);
+     IJKPlayerNapiProxy::set_media_player(id_, mp);
+@@ -320,6 +322,20 @@ void IJKPlayerNapiProxy::IjkMediaPlayer_native_setup(void *weakThis, void *nativ
+     ijkmp_dec_ref_p(&mp);
+ }
+ 
++void IJKPlayerNapiProxy::IjkMediaPlayer_setSurface(void *nativeWindow, bool isSurface)
++{
++    GLOBAL_NATIVE_WINDOW = nativeWindow;
++    if (nativeWindow != nullptr) {
++        isSurfaceMode_ = isSurface;
++    }
++    IjkMediaPlayer *mp = IJKPlayerNapiProxy::get_media_player(id_);
++    if (!mp) {
++        return;
++    }
++    ijkmp_android_set_surface(mp, nativeWindow, isSurface);
++    ijkmp_dec_ref_p(&mp);
++}
++
+ void IJKPlayerNapiProxy::IjkMediaPlayer_native_setup_audio()
+ {
+     LOGI("napi_proxy-->IjkMediaPlayer_native_setup_audio");
+diff --git a/ijkplayer/src/main/cpp/proxy/ijkplayer_napi_proxy.h b/ijkplayer/src/main/cpp/proxy/ijkplayer_napi_proxy.h
+index d75a3bd..7bebbae 100644
+--- a/ijkplayer/src/main/cpp/proxy/ijkplayer_napi_proxy.h
++++ b/ijkplayer/src/main/cpp/proxy/ijkplayer_napi_proxy.h
+@@ -35,6 +35,7 @@ class IJKPlayerNapiProxy {
+     explicit IJKPlayerNapiProxy(std::string &id) : id_(id){};
+     void message_loop_callback(void (*pe)(int what, int arg1, int arg2, char *obj, std::string id));
+     void IjkMediaPlayer_native_setup(void *weakThis, void *nativeWindow, bool isSurface);
++    void IjkMediaPlayer_setSurface(void *nativeWindow, bool isSurface);
+     void IjkMediaPlayer_native_setup_audio();
+     void IjkMediaPlayer_setDataSource(char *url);
+     void IjkMediaPlayer_setOption(int category, char *name, char *value);
+@@ -77,6 +78,8 @@ class IJKPlayerNapiProxy {
+     std::string id_;
+     void *GLOBAL_NATIVE_WINDOW = nullptr;
+     bool IJKMP_GLOABL_INIT = false;
++    bool isSurfaceMode_ = false;
++    bool nativeSetupDone_ = false;
+     typedef struct player_fields_t {
+         pthread_mutex_t mutex;
+     } player_fields_t;
+diff --git a/ijkplayer/src/main/cpp/types/ijkplayer_audio_napi/index.d.ts b/ijkplayer/src/main/cpp/types/ijkplayer_audio_napi/index.d.ts
+index 88ff9d0..2528440 100644
+--- a/ijkplayer/src/main/cpp/types/ijkplayer_audio_napi/index.d.ts
++++ b/ijkplayer/src/main/cpp/types/ijkplayer_audio_napi/index.d.ts
+@@ -44,7 +44,17 @@ export declare class newIjkPlayerAudio {
+   _getVideoCodecInfo(xcomponentId: string): string;
+   _getAudioCodecInfo(xcomponentId: string): string;
+   _getMediaMeta(xcomponentId: string): string;
+-  _native_setup(xcomponentId: string): void;
++  _getPlaybackStats(xcomponentId: string): string;
++  _setDisplayRefreshRate(xcomponentId: string, rate: number): boolean;
++  _setSurfaceId(xcomponentId: string, surfaceId: string): boolean;
++  _setSurfaceSize(xcomponentId: string, width: number, height: number): void;
++  _native_setup(xcomponentId: string, isSurface?: boolean): void;
+   _stopAsync(xcomponentId: string): Promise<boolean>;
+   _releaseAsync(xcomponentId: string): Promise<boolean>;
+-}
+\ No newline at end of file
++}
++
++export const _setSurfaceId: (xcomponentId: string, surfaceId: string) => boolean;
++export const _setSurfaceSize: (xcomponentId: string, width: number, height: number) => void;
++export const _tdStreamCreate: (totalSize: number, onNeed: (offset: number, urgent: boolean) => void) => number;
++export const _tdStreamUpdate: (id: number, path: string, totalSize: number, ranges: number[]) => void;
++export const _tdStreamClose: (id: number) => void;
+\ No newline at end of file
+diff --git a/ijkplayer/src/main/ets/ijkplayer/IjkMediaPlayer.ets b/ijkplayer/src/main/ets/ijkplayer/IjkMediaPlayer.ets
+index 8d9f9d7..75bc569 100644
+--- a/ijkplayer/src/main/ets/ijkplayer/IjkMediaPlayer.ets
++++ b/ijkplayer/src/main/ets/ijkplayer/IjkMediaPlayer.ets
+@@ -28,7 +28,7 @@ import display from '@ohos.display';
+ import { VideoRefreshRate, videoSourceFrameRate } from './utils/VideoRefreshRate';
+ import { IjkPlayerNapi } from "./utils/IjkPlayerNapi";
+ import { BusinessError, Callback } from '@ohos.base';
+-import { newIjkPlayerAudio } from 'libijkplayer_audio_napi.so';
++import ijkAudioModule, { newIjkPlayerAudio } from 'libijkplayer_audio_napi.so';
+ import { UIContext } from '@ohos.arkui.UIContext';
+ 
+ /** 音频中断事件订阅类型（用于 {@link IjkMediaPlayer.on} / {@link IjkMediaPlayer.off}）。 */
+@@ -252,6 +252,34 @@ export class IjkMediaPlayer {
+     }
+   }
+ 
++  /**
++   * Bind an ArkUI SurfaceId (for detached `typeNode.XComponent` / Picture-in-Picture rendering)
++   * without using `XComponent({ libraryname: 'ijkplayer_napi' })`.
++   */
++  setSurfaceId(id: string, surfaceId: string): boolean {
++    this.id = id;
++    const bridge: object = ijkAudioModule;
++    this.ijkplayer_napi = bridge as IjkPlayerNapi;
++    if (typeof this.ijkplayer_napi._setSurfaceId === 'function') {
++      return this.ijkplayer_napi._setSurfaceId(id, surfaceId);
++    }
++    return false;
++  }
++
++  /**
++   * Update the native window buffer geometry when the host container resizes (e.g., PiP ↔ fullscreen).
++   */
++  setSurfaceSize(width: number, height: number): void {
++    const w = Math.floor(width);
++    const h = Math.floor(height);
++    if (w <= 0 || h <= 0) {
++      return;
++    }
++    if (!!this.ijkplayer_napi && typeof this.ijkplayer_napi._setSurfaceSize === 'function') {
++      this.ijkplayer_napi._setSurfaceSize(this.id, w, h);
++    }
++  }
++
+   /**
+    * 设置音频实例标识并创建音频 native 实例（纯音频场景）。
+    *
+diff --git a/ijkplayer/src/main/ets/ijkplayer/utils/IjkPlayerNapi.d.ets b/ijkplayer/src/main/ets/ijkplayer/utils/IjkPlayerNapi.d.ets
+index 0792b88..7ad44b4 100644
+--- a/ijkplayer/src/main/ets/ijkplayer/utils/IjkPlayerNapi.d.ets
++++ b/ijkplayer/src/main/ets/ijkplayer/utils/IjkPlayerNapi.d.ets
+@@ -55,4 +55,6 @@ export declare class IjkPlayerNapi {
+   // Petrelgram fork：播放统计 JSON（容器 / 视频 / 音频），见 cpp/ijkplayer/stats/。
+   _getPlaybackStats(xcomponentId: string): string;
+   _setDisplayRefreshRate(xcomponentId: string, rate: number): boolean;
++  _setSurfaceId(xcomponentId: string, surfaceId: string): boolean;
++  _setSurfaceSize(xcomponentId: string, width: number, height: number): void;
+ }
+\ No newline at end of file

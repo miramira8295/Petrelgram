@@ -4,7 +4,7 @@ import { DownloadCenterRow } from './DownloadCenterRow';
 import { formatBytes } from '../../store/StorageApi';
 import { guardKey } from '../../util/keyGuard';
 import { str } from '../../util/strings';
-import { COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import { accentSoft, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import {
   DC_SECTION_ACTIVE, DC_SORT_SIZE, DC_STATE_COMPLETE, DC_STATE_WAITING_WIFI
 } from '../../util/downloadCenterModel';
@@ -48,6 +48,7 @@ export struct DownloadCenterList {
   @Event onToggleGroup: () => void = (): void => {};
   @Event onListEnd: () => void = (): void => {};
   @Event onRetry: () => void = (): void => {};
+  @Event onOpenStorageUsage: () => void = (): void => {};
   @Local private menuItemId: string = '';
   @Local private contextMenuShown: boolean = false;
 
@@ -188,6 +189,17 @@ export struct DownloadCenterList {
           if (this.hasCache) {
             Text($r('app.string.dc_cache_without_downloads'))
               .fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
+            Row({ space: 4 }) {
+              Text($r('app.string.storage_title'))
+                .fontSize(13.5).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY);
+              SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(13).fontColor([COLOR_PRIMARY]);
+            }
+            .padding({ left: 14, right: 12, top: 8, bottom: 8 })
+            .margin({ top: 10 })
+            .borderRadius(18)
+            .backgroundColor(accentSoft())
+            .hoverEffect(HoverEffect.Highlight)
+            .onClick((): void => { this.onOpenStorageUsage(); });
           }
         } else {
           Text($r('app.string.dc_empty_title')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });

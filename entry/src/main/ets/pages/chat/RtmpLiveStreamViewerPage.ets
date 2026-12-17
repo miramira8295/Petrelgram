@@ -1,5 +1,7 @@
-import { router } from '@kit.ArkUI';
+import { PiPWindow, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
+import { systemPipManager } from '../../services/SystemPipManager';
+import { shouldBindLivePageSurface } from '../../util/systemPipPolicy';
 import { LiveStreamStore } from '../../store/LiveStreamStore';
 import {
   GroupCallMessageEntry, GroupCallMessageStore
@@ -378,6 +380,8 @@ struct RtmpLiveStreamViewerPage {
   private hasJoinedOnce: boolean = false;
   private sessionSequence: number = 0;
   private recoveryInFlight: boolean = false;
+  private pipActive: boolean = false;
+  private pipSurfaceBinding: RtmpSurfaceBinding | null = null;
   private reconnectAttempt: number = 0;
   private reconnectTimer: number = -1;
   private reconnectDueAt: number = 0;
@@ -523,6 +527,7 @@ struct RtmpLiveStreamViewerPage {
     } else {
       this.setMediaStatus(str('lfw_audio_playing'), LIVE_PHASE_AUDIO);
     }
+    this.syncSystemPip();
   }
 
   onPageShow(): void {
@@ -560,6 +565,7 @@ struct RtmpLiveStreamViewerPage {
       this.clearRecoveryUi();
       setLiveStreamKeepScreenOn(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
     }
+    this.syncSystemPip();
   }
 
   private onMessages(next: GroupCallMessageEntry[]): void {
@@ -843,6 +849,7 @@ struct RtmpLiveStreamViewerPage {
         this.setMediaStatus(str('lv_waiting_host_stream'), LIVE_PHASE_WAITING);
       }
       this.refreshGroupCall('加入完成'); // i18n-exempt: diagnostic trace tag, console only
+      this.syncSystemPip();
     }).catch((caught: Error): void => {
       if (!this.isCurrent(session, sequence)) { return; }
       session.stop();
@@ -906,6 +913,10 @@ struct RtmpLiveStreamViewerPage {
     } else {
       this.setMediaStatus(str('lfw_playing'));
     }
+    this.syncSystemPip();
+    if (this.pipActive) {
+      this.bindPipSurface();
+    }
   }
 
   private onBroadcastActivity(received: boolean): void {
@@ -963,13 +974,17 @@ struct RtmpLiveStreamViewerPage {
 
   private setSurface(surfaceId: string, width: number, height: number): void {
     this.surfaceBinding = { surfaceId, width, height };
-    this.session?.setVideoSurface('unified', surfaceId, width, height);
+    if (shouldBindLivePageSurface(this.pipActive)) {
+      this.session?.setVideoSurface('unified', surfaceId, width, height);
+    }
   }
 
   private clearSurface(surfaceId: string): void {
     if (this.surfaceBinding === null || this.surfaceBinding.surfaceId !== surfaceId) { return; }
     this.surfaceBinding = null;
-    this.session?.setVideoSurface('unified', '0');
+    if (shouldBindLivePageSurface(this.pipActive)) {
+      this.session?.setVideoSurface('unified', '0');
+    }
   }
 
   private onVideoGeometry(
@@ -979,6 +994,7 @@ struct RtmpLiveStreamViewerPage {
     const aspectRatio = width / height;
     if (Math.abs(this.videoAspectRatio - aspectRatio) < 0.01) { return; }
     this.videoAspectRatio = aspectRatio;
+    this.syncSystemPip();
     if (this.isFullscreen) {
       setLiveStreamFullscreen(
         this.getUIContext().getHostContext() as common.UIAbilityContext, true, this.videoAspectRatio
@@ -986,7 +1002,21 @@ struct RtmpLiveStreamViewerPage {
     }
   }
 
+  private bindPipSurface(): void {
+    if (!this.pipActive || this.pipSurfaceBinding === null) { return; }
+    this.session?.setVideoSurface(
+      'unified',
+      this.pipSurfaceBinding.surfaceId,
+      this.pipSurfaceBinding.width,
+      this.pipSurfaceBinding.height
+    );
+  }
+
   private restoreSurface(): void {
+    if (!shouldBindLivePageSurface(this.pipActive)) {
+      this.bindPipSurface();
+      return;
+    }
     const binding = this.surfaceBinding;
     if (binding !== null) {
       this.session?.setVideoSurface('unified', binding.surfaceId, binding.width, binding.height);
@@ -1234,7 +1264,8 @@ struct RtmpLiveStreamViewerPage {
     this.getUIContext().getRouter().back();
   }
 
-  private minimizeToFloating(): void {
+  private async minimizeToPip(): Promise<void> {
+    if (!systemPipManager.isSupported()) { return; }
     const session = this.session;
     if (session === null) {
       this.setMediaStatus(str('lv_not_ready'));
@@ -1267,11 +1298,18 @@ struct RtmpLiveStreamViewerPage {
       screenShareDesired: false
     };
     const abilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
-    const shown = floatingLiveWindow.showSeamless(
-      this.getUIContext(), abilityContext, handoff
-    );
-    if (!shown) {
+    await systemPipManager.unregisterAsync('rtmp_live_viewer');
+    if (!this.pageActive || this.session !== session || this.endingLive) {
       this.minimizeInProgress = false;
+      return;
+    }
+    this.pipActive = false;
+    this.pipSurfaceBinding = null;
+    const started = await floatingLiveWindow.startSystemPipSeamless(abilityContext, handoff);
+    if (!started) {
+      this.minimizeInProgress = false;
+      this.restoreSurface();
+      this.syncSystemPip();
       this.setMediaStatus(str('lv_no_floating_window'));
       return;
     }
@@ -1456,16 +1494,78 @@ struct RtmpLiveStreamViewerPage {
   @Builder
   headerMoreMenu() {
     Menu() {
-      MenuItem({ content: $r('app.string.lv_minimise') })
-        .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress)
-        .onClick((): void => this.minimizeToFloating());
+      if (systemPipManager.isSupported()) {
+        MenuItem({ content: $r('app.string.pip_system_window') })
+          .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress && !this.leaveDialogOpen)
+          .onClick((): void => { this.minimizeToPip(); });
+      }
       MenuItem({ content: this.canManageLive ? $r('app.string.lv_manage_or_leave') : $r('app.string.lv_leave') })
         .enabled(!this.leaveDialogOpen && !this.endingLive)
         .onClick((): void => this.leave());
     }
   }
 
+  private syncSystemPip(): void {
+    if (
+      !this.pageActive ||
+      this.session === null ||
+      this.groupCallId <= 0 ||
+      this.leavingForFloating ||
+      this.endingLive ||
+      this.terminalError ||
+      (this.hasJoinedOnce && this.headerStateResolved && !this.state.isActive)
+    ) {
+      systemPipManager.unregister('rtmp_live_viewer');
+      return;
+    }
+    const hasVideo = this.hasVideo || this.state.streams.length > 0;
+    const ratio = this.videoAspectRatio > 0 ? this.videoAspectRatio : (16 / 9);
+    systemPipManager.registerOrUpdate({
+      ownerId: 'rtmp_live_viewer',
+      kind: hasVideo ? 'live_video' : 'live_audio',
+      templateType: PiPWindow.PiPTemplateType.VIDEO_LIVE,
+      controlGroups: [],
+      contentWidth: hasVideo ? Math.round(720 * Math.max(0.5, ratio)) : 640,
+      contentHeight: hasVideo ? 720 : 360,
+      autoStartEnabled: this.hasJoinedOnce,
+      audioCard: hasVideo ? undefined : {
+        title: this.displayTitle(),
+        subtitle: this.headerPresentation().statusText,
+        badge: 'LIVE',
+        accentColor: '#FFFF405C'
+      },
+      onAttachPipSurface: (surfaceId: string, width: number, height: number): void => {
+        this.pipSurfaceBinding = { surfaceId, width, height };
+        this.bindPipSurface();
+      },
+      onPipSizeChanged: (width: number, height: number): void => {
+        if (this.pipSurfaceBinding !== null && width > 0 && height > 0) {
+          this.pipSurfaceBinding = { surfaceId: this.pipSurfaceBinding.surfaceId, width, height };
+          this.bindPipSurface();
+        }
+      },
+      onDetachPipSurface: (): void => {
+        this.pipActive = false;
+        this.pipSurfaceBinding = null;
+        this.restoreSurface();
+      },
+      onPipActiveChanged: (active: boolean): void => {
+        this.pipActive = active;
+        if (!active) {
+          this.pipSurfaceBinding = null;
+          this.restoreSurface();
+        }
+      },
+      onPipDismissed: (): void => {
+        this.leaveNow();
+      }
+    });
+  }
+
   onBackPress(): boolean {
+    if (this.minimizeInProgress) {
+      return true;
+    }
     if (this.fullscreenPanelOpen) {
       this.fullscreenPanelOpen = false;
       return true;
@@ -1479,6 +1579,7 @@ struct RtmpLiveStreamViewerPage {
   }
 
   aboutToDisappear(): void {
+    systemPipManager.unregister('rtmp_live_viewer');
     this.interactionSnapshotReady = false;
     if (!this.leavingForFloating) {
       setLiveStreamKeepScreenOn(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
@@ -1566,19 +1667,21 @@ struct RtmpLiveStreamViewerPage {
         }
         .onClick((): void => this.retryLiveConnection());
       }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-      Row() {
-        SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(18).fontColor([LIVE_TEXT]);
+      if (systemPipManager.isSupported()) {
+        Row() {
+          SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(18).fontColor([LIVE_TEXT]);
+        }
+        .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
+        .backgroundColor(LIVE_PANEL_ALT)
+        .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+        .animation({
+          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
+        })
+        .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
+          !this.leaveDialogOpen)
+        .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.pip_system_window'))
+        .onClick((): void => { this.minimizeToPip(); });
       }
-      .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-      .backgroundColor(LIVE_PANEL_ALT)
-      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
-      })
-      .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
-        !this.leaveDialogOpen)
-      .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.lv_minimise'))
-      .onClick((): void => this.minimizeToFloating());
       Row() {
         SymbolGlyph($r('sys.symbol.more')).fontSize(22).fontColor([LIVE_TEXT]);
       }
@@ -1854,15 +1957,17 @@ struct RtmpLiveStreamViewerPage {
           .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
           .accessibilityText($r('app.string.lv_exit_fullscreen'))
           .onClick((): void => this.toggleFullscreen());
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(18).fontColor([Color.White]);
+          if (systemPipManager.isSupported()) {
+            Button({ type: ButtonType.Circle }) {
+              SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(18).fontColor([Color.White]);
+            }
+            .width(44).height(44).backgroundColor('#B63390EC')
+            .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
+              !this.leaveDialogOpen && !this.fullscreenTransitioning)
+            .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+            .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.pip_system_window'))
+            .onClick((): void => { this.minimizeToPip(); });
           }
-          .width(44).height(44).backgroundColor('#B63390EC')
-          .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
-            !this.leaveDialogOpen && !this.fullscreenTransitioning)
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.lv_minimise'))
-          .onClick((): void => this.minimizeToFloating());
           Row({ space: 6 }) {
             Circle({ width: 7, height: 7 }).fill(this.headerDotColor())
               .opacity(this.headerPresentation().pulse && this.pulseExpanded ? 1 : 0.62);

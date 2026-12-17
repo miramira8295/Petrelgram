@@ -22,10 +22,11 @@ export function testDownloadCenterPresentation() {
   const widget = overrides => new Proxy(overrides, {get: (target, key) => target[key] ?? noop});
   function render(props) {
     const labels = [];
-    let buttonClick, retries = 0, inItem = false;
+    let buttonClick, rowClick, retries = 0, storageOpens = 0, inItem = false;
     const label = res => labels.push(names.get(res.id));
     const context = vm.createContext({
-      List: widget({}), Column: widget({}), If: widget({}), LazyForEach: widget({}),
+      List: widget({}), Column: widget({}), Row: widget({onClick: fn => { rowClick = fn; }}),
+      If: widget({}), LazyForEach: widget({}),
       ListItem: widget({create(renderCell) {
         if (inItem) return;
         inItem = true;
@@ -34,17 +35,21 @@ export function testDownloadCenterPresentation() {
       }}),
       Text: widget({create: label}), Button: widget({createWithLabel: label, onClick: fn => { buttonClick = fn; }}),
       SymbolGlyph: widget({}), LoadingProgress: widget({}), ViewStackProcessor: widget({}), Color: {},
-      BarState: {}, EdgeEffect: {}, NestedScrollMode: {}, TextAlign: {}, COLOR_TEXT_SECONDARY: 0, COLOR_PRIMARY: 0
+      BarState: {}, EdgeEffect: {}, FlexAlign: {}, FontWeight: {}, HoverEffect: {}, NestedScrollMode: {}, TextAlign: {},
+      accentSoft: () => 0, COLOR_TEXT_SECONDARY: 0, COLOR_PRIMARY: 0
     });
     vm.runInContext(program, context);
     Object.assign(new context.ListView(), {empty: true, query: '', listIndex: 0, loading: false, loadingMore: false,
-      onRetry: () => { retries++; }, ifElseBranchUpdateFunction: (_, fn) => fn(),
-      observeComponentCreation2: fn => fn(1, true), ...props
+      onRetry: () => { retries++; }, onOpenStorageUsage: () => { storageOpens++; },
+      ifElseBranchUpdateFunction: (_, fn) => fn(), observeComponentCreation2: fn => fn(1, true), ...props
     }).initialRender();
     if (buttonClick) buttonClick();
-    return {labels, retries};
+    if (rowClick) rowClick();
+    return {labels, retries, storageOpens};
   }
-  assert.deepEqual(render({hasCache:true}).labels, ['gs_no_downloads','dc_cache_without_downloads']);
+  const cacheEmpty = render({hasCache:true});
+  assert.deepEqual(cacheEmpty.labels, ['gs_no_downloads','dc_cache_without_downloads','storage_title']);
+  assert.equal(cacheEmpty.storageOpens, 1);
   assert.deepEqual(render({hasCache:false}).labels, ['gs_no_downloads']);
   for (const props of [{query:'video'}, {listIndex:3}]) {
     assert.deepEqual(render({...props,hasCache:true}).labels, ['dc_empty_title','dc_empty_sub']);

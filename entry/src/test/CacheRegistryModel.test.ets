@@ -51,5 +51,16 @@ export default function cacheRegistryModelTest() {
       expect(parseCacheRecords('').length).assertEqual(0);
       expect(parseCacheRecords('[{"fileId":0},{"fileId":"x"},{"fileId":5,"name":"ok"}]').length).assertEqual(1);
     });
+
+    it('缩略图 fileId 往返序列化并被后续缺省 upsert 保留', 0, () => {
+      const initial: CacheRecord = rec(9, 'vid.mp4', true, 10, 2048);
+      initial.thumbFileId = 77;
+      let list: CacheRecord[] = upsertCacheRecord([], initial, 10);
+      const back: CacheRecord[] = parseCacheRecords(serializeCacheRecords(list));
+      expect(back.length).assertEqual(1);
+      expect(back[0].thumbFileId).assertEqual(77);
+      list = upsertCacheRecord(back, rec(9, '', false, 20), 10);
+      expect(list[0].thumbFileId).assertEqual(77);
+    });
   });
 }

@@ -236,6 +236,13 @@ export class MentionSuggestionState {
     this.mentionItems = [];
   }
 
+  dismiss(): void {
+    this.mentionSeq++;
+    if (this.mentionItems.length > 0) {
+      this.mentionItems = [];
+    }
+  }
+
   // 原 aboutToDisappear 全链路对 mentionItems/pendingNameMentions/mentionSeq
   // 没有任何清理动作（见文件头「为什么四个 dispose() 都是空实现」），本类同样
   // 不新增。
@@ -610,6 +617,20 @@ export class InlineQueryState {
     this.cancelInlineThumbs(this.inlineSeq);
   }
 
+  dismiss(): void {
+    if (this.inlineTimer !== -1) {
+      clearTimeout(this.inlineTimer);
+      this.inlineTimer = -1;
+    }
+    const prevSeq: number = this.inlineSeq;
+    this.inlineSeq++;
+    this.cancelInlineThumbs(prevSeq);
+    if (this.inlineResults.length > 0) {
+      this.inlineResults = [];
+    }
+    this.inlineQueryId = '';
+  }
+
   // 原 aboutToDisappear 全链路对 inlineResults/inlineQueryId/inlineSeq/
   // inlineTimer 没有任何清理动作——包括那个眼看着像该清的 320ms 防抖定时器，
   // 见文件头「为什么四个 dispose() 都是空实现」。
@@ -730,6 +751,15 @@ export class StickerSuggestionState {
   clear(): void {
     this.stickerSuggestions = [];
     this.cancelStickerThumbs(this.stickerSuggestSeq);
+  }
+
+  dismiss(): void {
+    const prevSeq: number = this.stickerSuggestSeq;
+    this.stickerSuggestSeq++;
+    this.cancelStickerThumbs(prevSeq);
+    if (this.stickerSuggestions.length > 0) {
+      this.stickerSuggestions = [];
+    }
   }
 
   // sendSuggestedSticker（留页面，调用 this.store?.sendSticker(...)）发送后

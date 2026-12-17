@@ -1,6 +1,7 @@
 import { MessageEntry } from '../store/MessageEntry';
 import {
-  QUALITY_AUTO, VideoVariant, networkIsMetered, pickInlineSource, pickVideoVariant, playableVariants, variantsOwnFile
+  QUALITY_AUTO, VideoVariant, networkIsMetered, normalizeDefaultVideoQuality,
+  pickInlineSource, pickVideoVariant, playableVariants, variantsOwnFile
 } from './videoVariants';
 
 // 消息条目上的多清晰度（2026-10-10）。查看器、列表的头部预取共用这几个入口——
@@ -16,13 +17,15 @@ export function entryVideoVariants(e: MessageEntry): VideoVariant[] {
   return playableVariants(original, e.videoVariants);
 }
 
-// 这一条按 quality 该播哪一档；原片已在本地的话「自动」直接用原片。没有视频返回 null。
-export function entryPlaybackVariant(e: MessageEntry, quality: number, network: string): VideoVariant | null {
+// 这一条按 quality 该播哪一档；原片已在本地时，「自动」与全局默认档（preferLocalOriginal=true）
+// 直接用本地原片，避免重复流式下载；查看器内手动选档传 false。没有视频返回 null。
+export function entryPlaybackVariant(e: MessageEntry, quality: number, network: string,
+  preferLocalOriginal: boolean = false): VideoVariant | null {
   const list: VideoVariant[] = entryVideoVariants(e);
   if (list.length === 0) {
     return null;
   }
-  return pickVideoVariant(list, quality, networkIsMetered(network), e.videoPath !== '');
+  return pickVideoVariant(list, quality, networkIsMetered(network), e.videoPath !== '', preferLocalOriginal);
 }
 
 export interface EntryVideoFileRef {
@@ -32,9 +35,11 @@ export interface EntryVideoFileRef {
   local: boolean;
 }
 
-// 列表头部预取该预取哪一档：与查看器「自动」档一致。
-export function entryPrefetchFile(e: MessageEntry, network: string): EntryVideoFileRef | null {
-  const v: VideoVariant | null = entryPlaybackVariant(e, QUALITY_AUTO, network);
+// 列表头部预取该预取哪一档：与查看器全局默认清晰度一致（原片已在本地时优先本地原片）。
+export function entryPrefetchFile(e: MessageEntry, network: string,
+  defaultQuality: number = QUALITY_AUTO): EntryVideoFileRef | null {
+  const v: VideoVariant | null = entryPlaybackVariant(
+    e, normalizeDefaultVideoQuality(defaultQuality), network, true);
   if (v === null || v.fileId === 0) {
     return null;
   }

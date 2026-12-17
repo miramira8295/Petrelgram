@@ -29,8 +29,14 @@ const g=group('preview only');g.head.contentType='richMessage';g.head.richBlocks
 assert.equal(ctx.drawnTextRowEligible(g,data,false,false),true);
 const rowPlan=new ctx.DrawnTextLayouts().prepare(ui,g,data,style);assert.ok(rowPlan);
 assert.ok(rowPlan.caption.accessibilityText.includes('Native title alias'));assert.ok(!rowPlan.caption.accessibilityText.includes('preview only'));
-// Unsupported blocks must reject atomically, never publish only the surviving text.
-assert.equal(sources.prepare([p('before'),{'@type':'pageBlockPhoto',photo:{}},p('after')]),null);
+// Single broken block degrades locally without dropping surviving paragraphs.
+const partialMissingMedia = sources.prepare([p('before'),{'@type':'pageBlockPhoto',photo:{}},p('after')]);
+assert.ok(partialMissingMedia,'broken photo must not reject surviving paragraphs');
+assert.equal(partialMissingMedia.degradedCount,1);
+assert.equal(partialMissingMedia.degradedReason,'structured-media-missing-file');
+assert.equal(partialMissingMedia.blocks.length,2);
+assert.equal(partialMissingMedia.blocks[0].source.content,'before');
+assert.equal(partialMissingMedia.blocks[1].source.content,'after');
 assert.equal(sources.reason,'structured-media-missing-file');
 const row=Object.create(ctx.DrawnMessageRow.prototype);row.group=g;row.data=data;row.kind='text';row.toggleDrawnQuote(details.offset);
 assert.deepEqual(Array.from(row.rowExpandedBlocks()),[details.offset]);
@@ -107,8 +113,12 @@ assert.deepEqual(Array.from(galleryPlan.media[3].slides,p=>p.index),[3,4]);
 assert.ok(galleryPlan.media.every(p=>p.x>=0&&p.x+p.width<=galleryPlan.widthVp));
 const galleryWarm=layoutCounters();for(let i=0;i<1000;i++)assert.equal(engine.prepare(ui,{...spec,source:gallerySource}),galleryPlan);
 assert.deepEqual(layoutCounters(),galleryWarm);
-assert.equal(sources.prepare([{'@type':'pageBlockCollage',page_blocks:[photo,p('cannot drop me')]}]),null);
-console.log('PASS: linear collage packing, nested slideshow members, captions, malformed-member atomic rejection and 1000 hot gallery reuses.');
+const mixedMemberCollage = sources.prepare([{'@type':'pageBlockCollage',page_blocks:[photo,p('cannot drop me')]}]);
+assert.ok(mixedMemberCollage);
+assert.equal(mixedMemberCollage.mediaItems.length,1);
+assert.equal(mixedMemberCollage.blocks.at(-1).source.content,'cannot drop me');
+assert.equal(mixedMemberCollage.degradedCount,undefined);
+console.log('PASS: linear collage packing, nested slideshow members, captions, mixed members and 1000 hot gallery reuses.');
 const icon={'@type':'richTextIcon',document:{document:file(90)},width:24,height:18};
 const inlineSource=sources.prepare([p({'@type':'richTexts',texts:[plain('a'),{'@type':'richTextUrl',url:'https://icon.test',text:icon},plain('😀end'),icon]}),
  {'@type':'pageBlockTable',cells:[[cell(icon)]]},
@@ -119,8 +129,11 @@ assert.equal(inlinePlan.icons.length,3);assert.equal(inlinePlan.tables[0].layout
 assert.equal(inlinePlan.icons[2].x,24,'details header icon aligns with its paragraph after the disclosure arrow');
 assert.equal(inlinePlan.hits.filter(h=>h.link.url==='https://icon.test').length,1);
 assert.ok(inlinePlan.icons.every(i=>i.width>0&&i.width<=24&&i.height>0));
-assert.equal(sources.prepare([p({'@type':'richTextIcon',document:{},width:20,height:20})]),null);
-console.log('PASS: inline document placeholders, mixed UTF-16 link mapping, table/details offsets and malformed icon rejection.');
+const badIconSource = sources.prepare([p({'@type':'richTextIcon',document:{},width:20,height:20})]);
+assert.ok(badIconSource);
+assert.equal(badIconSource.degradedCount,1);
+assert.equal(badIconSource.degradedReason,'structured-inline:richTextIcon');
+console.log('PASS: inline document placeholders, mixed UTF-16 link mapping, table/details offsets and malformed icon degradation.');
 const widgetSource=sources.prepare([{'@type':'pageBlockMap',location:{latitude:0,longitude:0},width:400,height:200,zoom:15,
  caption:{text:plain('map caption')}},{'@type':'pageBlockBlockQuote',page_blocks:[
  {'@type':'pageBlockDocument',document:{document:file(71),file_name:'file.pdf',mime_type:'application/pdf'}},
@@ -131,11 +144,13 @@ assert.ok(widgetPlan.widgets[1].x>0);assert.equal(widgetPlan.widgets[2].widget.d
 assert.ok(widgetPlan.widgetOwners.has(widgetPlan.widgets[1].widget));
 assert.ok(widgetPlan.accessibilityText.includes('map caption'));
 assert.equal(widgetPlan.widgets[0].height,140);
-assert.equal(sources.prepare([{'@type':'pageBlockMap',location:{latitude:91,longitude:0}}]),null);
-assert.equal(sources.prepare([{'@type':'pageBlockDocument',document:{document:file(0)}}]),null);
+const badMapSource = sources.prepare([{'@type':'pageBlockMap',location:{latitude:91,longitude:0}}]);
+assert.ok(badMapSource);assert.equal(badMapSource.degradedCount,1);assert.equal(badMapSource.degradedReason,'structured-widget-invalid');
+const badDocSource = sources.prepare([{'@type':'pageBlockDocument',document:{document:file(0)}}]);
+assert.ok(badDocSource);assert.equal(badDocSource.degradedCount,1);assert.equal(badDocSource.degradedReason,'structured-widget-invalid');
 const widgetsWarm=layoutCounters();for(let i=0;i<1000;i++)assert.equal(engine.prepare(ui,{...spec,source:widgetSource}),widgetPlan);
 assert.deepEqual(layoutCounters(),widgetsWarm);
-console.log('PASS: nested map/file/voice widgets, caption preservation, constant-time owner membership, invalid source rejection and 1000 retained geometries.');
+console.log('PASS: nested map/file/voice widgets, caption preservation, constant-time owner membership, invalid widget degradation and 1000 retained geometries.');
 const musicSource=sources.prepare([{'@type':'pageBlockAudio',audio:{audio:file(73),title:'Track',performer:'Artist',duration:42},caption:{text:plain('audio caption')}}]);
 assert.ok(musicSource);const musicPlan=engine.prepare(ui,{...spec,source:musicSource});
 assert.equal(musicPlan.widgets.length,1);assert.equal(musicPlan.widgets[0].widget.kind,'audio');
@@ -160,8 +175,11 @@ assert.ok(embedPlan.hits.some(h=>h.link.url==='https://body.test'));assert.ok(em
 assert.ok(embedPlan.anchors.get('inside')>0);
 const embedWarm=layoutCounters();for(let i=0;i<1000;i++){assert.equal(sources.prepare(embeddedNodes),embedded);assert.equal(engine.prepare(ui,{...spec,source:embedded}),embedPlan);}assert.deepEqual(layoutCounters(),embedWarm);
 assert.ok(sources.prepare([{'@type':'pageBlockEmbeddedPost',author:'No photo',page_blocks:[],caption:{text:plain('caption only')}}]));
-assert.equal(sources.prepare([{'@type':'pageBlockEmbeddedPost',page_blocks:[{'@type':'not-supported'}]}]),null,'must not silently omit post members');
-console.log('PASS: embedded-post author/avatar selection, nested audio/links/anchors/caption/credit, geometry and 1000 cached preparations; unsupported children reject atomically.');
+const badPost = sources.prepare([{'@type':'pageBlockEmbeddedPost',page_blocks:[{'@type':'not-supported'}]}]);
+assert.ok(badPost,'embedded post must degrade unknown child locally');
+assert.equal(badPost.degradedCount,1);
+assert.equal(badPost.degradedReason,'structured-kind:not-supported');
+console.log('PASS: embedded-post author/avatar selection, nested audio/links/anchors/caption/credit, geometry and 1000 cached preparations; unsupported children degrade locally.');
 // Author/date preserves rich links and parses only when source/environment changes.
 ctx.Date = Date; ctx.fullDate = date => 'date-' + date.getUTCFullYear();
 const metaEngine=new ctx.DrawnStructuredSource();
@@ -178,7 +196,8 @@ ctx.fullDate=()=> '新日期';const localized=metaEngine.prepare(metaNodes,'zh')
 const noDate=metaEngine.prepare([{'@type':'pageBlockAuthorDate',author:plain('Author'),publish_date:0}]);assert.equal(noDate.blocks[0].source.content,'Author');
 const noAuthor=metaEngine.prepare([{'@type':'pageBlockAuthorDate',publish_date:1700000000}]);assert.equal(noAuthor.blocks[0].source.content,'新日期');
 const badDate=metaEngine.prepare([{'@type':'pageBlockAuthorDate',author:plain('A'),publish_date:Infinity}]);assert.equal(badDate.blocks[0].source.content,'A');
-assert.equal(metaEngine.prepare([{'@type':'pageBlockChatLink',username:'evil.test/x'}]),null);
+const badChatLink = metaEngine.prepare([{'@type':'pageBlockChatLink',username:'evil.test/x'}]);
+assert.ok(badChatLink);assert.equal(badChatLink.degradedCount,1);assert.equal(badChatLink.degradedReason,'structured-widget-invalid');
 const metaLayout=engine.prepare(ui,{...spec,source:localized});assert.ok(metaLayout.widgets.some(w=>w.widget.kind==='chat-link'&&w.height===56));
 console.log('PASS: author/date rich spans and offset, locale/source caching, channel link/avatar/geometry, invalid fields rejected.');
 const metaGroup=group('flattened preview');metaGroup.head.contentType='richMessage';metaGroup.head.richBlocks=metaNodes;
@@ -212,7 +231,8 @@ assert.equal(embed.blocks[0].widget.allowScrolling,true);assert.equal(embed.bloc
 const embedLayout=engine.prepare(ui,{...spec,source:embed});assert.equal(embedLayout.widgets[0].height,280*180/320);
 for(let i=0;i<1000;i++)assert.equal(embeds.prepare(embedNodes),embed);
 for(const override of [{url:'tg-widget:42'},{width:-1},{height:Infinity},{html:'',url:'file:///private'},{html:'x'.repeat(131073)}]){
- assert.equal(embeds.prepare([{...embedNodes[0],...override}]),null);
+ const degradedEmbed = embeds.prepare([{...embedNodes[0],...override}]);
+ assert.ok(degradedEmbed);assert.equal(degradedEmbed.degradedCount,1);assert.equal(degradedEmbed.degradedReason,'structured-widget-invalid');
 }
 console.log('PASS: fixed HTML source/geometry, caption/credit, cache and explicit unsupported/oversized embed boundaries.');
 const urlEmbedNodes=[{'@type':'pageBlockEmbedded',html:'',url:'https://example.test/player',width:640,height:360,
@@ -279,3 +299,94 @@ assert.equal(tallMathPlan.tables[0].layout.maths.length,1,'tall formula bitmap m
 assert.ok(tallMathPlan.tables[0].layout.maths[0].rect.top>=0);
 assert.ok(tallMathPlan.tables[0].height>=40);
 console.log('PASS: pageBlockMathematicalExpression centered layout, tall formula expansion, pageBlockThinking, richTextReference/ReferenceLink and richText interactive entities.');
+
+// TDLib 1.8.63+ pageBlockCollage/pageBlockSlideshow use `blocks` and can carry
+// documents/audio/voice alongside photos with explicit `null` captions.
+const tdGalleryDoc=sources.prepare([
+  {'@type':'pageBlockCollage',blocks:[photo,video],caption:null},
+  {'@type':'pageBlockSlideshow',blocks:[video,photo]}
+]);
+assert.ok(tdGalleryDoc,'pageBlockCollage/Slideshow with TDLib blocks field and null caption must be accepted');
+assert.equal(tdGalleryDoc.mediaItems.length,4);
+const tdGalleryPlan=engine.prepare(ui,{...spec,source:tdGalleryDoc});
+assert.equal(tdGalleryPlan.media.length,3);
+const docBlock1={'@type':'pageBlockDocument',document:{document:file(171),file_name:'Hills-v1.12.0.apk',mime_type:'application/vnd.android.package-archive'}};
+const docBlock2={'@type':'pageBlockDocument',document:{document:file(172),file_name:'Hills-v1.12.0-arm64.apk',mime_type:'application/vnd.android.package-archive'}};
+const mixedCollageNodes=[
+  {'@type':'pageBlockCollage',blocks:[photo,photo,docBlock1,docBlock2],caption:null},
+  p('Changelog')
+];
+const mixedCollage=sources.prepare(mixedCollageNodes);
+assert.ok(mixedCollage,'mixed photo+document collage using blocks field must be accepted');
+assert.equal(mixedCollage.mediaItems.length,2);
+const mixedPlan=engine.prepare(ui,{...spec,source:mixedCollage});
+assert.equal(mixedPlan.media.length,2);
+assert.equal(mixedPlan.widgets.length,2);
+assert.deepEqual(Array.from(mixedPlan.widgets,w=>w.widget.kind),['file','file']);
+assert.ok(mixedPlan.widgets[0].y>mixedPlan.media[0].y,'files follow preceding collage photos in source order');
+assert.ok(mixedPlan.widgets[1].y>mixedPlan.widgets[0].y);
+const mixedGroup=group('Changelog');mixedGroup.head.contentType='richMessage';mixedGroup.head.richBlocks=mixedCollageNodes;
+const mixedRow=new ctx.DrawnTextLayouts().prepare(ui,mixedGroup,data,style);
+assert.ok(mixedRow&&mixedRow.caption.media.length===2&&mixedRow.caption.widgets.length===2);
+const docsOnlyCollage=sources.prepare([{'@type':'pageBlockCollage',blocks:[docBlock1,docBlock2]}]);
+assert.ok(docsOnlyCollage,'document-only collage using blocks field must be accepted');
+assert.equal(docsOnlyCollage.mediaItems.length,0);
+const docsOnlyPlan=engine.prepare(ui,{...spec,source:docsOnlyCollage});
+assert.equal(docsOnlyPlan.widgets.length,2);
+
+// Invalid document inside collage degrades locally while preserving valid sibling photo and recording footer warning.
+ctx.drawnRouteMetrics.reset();
+const badDocCollage=[{'@type':'pageBlockCollage',blocks:[photo,{'@type':'pageBlockDocument',document:{document:file(0)}}]}];
+const partialCollage=sources.prepare(badDocCollage);
+assert.ok(partialCollage,'valid photo in collage must survive bad sibling document');
+assert.equal(partialCollage.mediaItems.length,1);
+assert.equal(partialCollage.degradedCount,1);
+assert.equal(partialCollage.degradedReason,'structured-gallery-member');
+const badGroup=group('fallback');badGroup.head.contentType='richMessage';badGroup.head.richBlocks=badDocCollage;
+const badTextLayouts=new ctx.DrawnTextLayouts();
+const badPlan=badTextLayouts.prepare(ui,badGroup,data,{...style,views:'12'});
+assert.ok(badPlan,'partial collage must stay on drawn path');
+assert.equal(badPlan.degradedCount,1);
+assert.equal(badPlan.degradedReason,'structured-gallery-member');
+assert.ok(badPlan.footerWarningRect.width>0);
+assert.ok(badPlan.footerEye.left>(badPlan.footerX+13)*badPlan.density,'views icon must shift right of warning badge');
+assert.equal(badTextLayouts.structuredFailureReason,'structured-gallery-member');
+assert.match(ctx.drawnRouteMetrics.summary(),/structured=structured-gallery-member\b/);
+ctx.drawnRouteMetrics.reset();
+
+// Unknown future pageBlock alongside valid paragraph degrades locally.
+const unknownWithPara=sources.prepare([{'@type':'pageBlockFutureWidget'},p('survived')]);
+assert.ok(unknownWithPara);
+assert.equal(unknownWithPara.degradedCount,1);
+assert.equal(unknownWithPara.degradedReason,'structured-kind:pageBlockFutureWidget');
+assert.equal(unknownWithPara.blocks.length,1);
+assert.equal(unknownWithPara.blocks[0].source.content,'survived');
+
+// Document with only unknown empty blocks still yields a non-empty fallback text block.
+const allUnknown=sources.prepare([{'@type':'pageBlockFutureUnknown'}]);
+assert.ok(allUnknown);
+assert.equal(allUnknown.degradedCount,1);
+assert.equal(allUnknown.degradedReason,'structured-kind:pageBlockFutureUnknown');
+assert.equal(allUnknown.blocks.length,1);
+assert.equal(allUnknown.blocks[0].source.content,'mb_unsupported');
+
+// Mixed collage containing paragraph + photo renders both without degradation.
+const mixedChildCollage=sources.prepare([{'@type':'pageBlockCollage',blocks:[p('inside collage'),photo]}]);
+assert.ok(mixedChildCollage);
+assert.equal(mixedChildCollage.degradedCount,undefined);
+assert.equal(mixedChildCollage.mediaItems.length,1);
+assert.equal(mixedChildCollage.blocks.length,2);
+assert.equal(mixedChildCollage.blocks[0].source.content,'inside collage');
+
+// Extra heading1..6 and ordered list variants render cleanly without degradation.
+const extraVariants=sources.prepare([
+  {'@type':'pageBlockHeading1',text:plain('H1')},
+  {'@type':'pageBlockHeading6',text:plain('H6')},
+  {'@type':'pageBlockOrderedList',items:[{label:'1.',blocks:[p('item one')]}]}
+]);
+assert.ok(extraVariants);
+assert.equal(extraVariants.degradedCount,undefined);
+assert.equal(extraVariants.blocks.length,3);
+assert.equal(extraVariants.blocks[0].source.content,'H1');
+assert.equal(extraVariants.blocks[2].kind,'list-item');
+console.log('PASS: block-level graceful degradation, footer warning geometry, TDLib blocks collage/slideshow and variants.');

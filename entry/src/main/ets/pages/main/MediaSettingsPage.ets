@@ -1,4 +1,8 @@
 import { HOLD_SPEED_LIMIT_OPTIONS, HOLD_SPEED_LIMIT_DEFAULT, normalizeHoldSpeedLimit } from '../../util/holdSpeedLimit';
+import {
+  DEFAULT_VIDEO_QUALITY_DEFAULT, DEFAULT_VIDEO_QUALITY_OPTIONS,
+  QUALITY_AUTO, QUALITY_ORIGINAL, normalizeDefaultVideoQuality
+} from '../../util/videoVariants';
 import { router } from '@kit.ArkUI';
 import { HdsSubDestination } from '../common/HdsSubDestination';
 import { BLUR_MAX_VP, EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
@@ -9,7 +13,7 @@ import {
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
 import {
-  setBoolean, setNumber, KEY_VIDEO_AUTO_PRELOAD,
+  setBoolean, setNumber, KEY_VIDEO_AUTO_PRELOAD, KEY_VIDEO_DEFAULT_QUALITY,
   KEY_POWER_AUTOPLAY_VIDEO, KEY_POWER_AUTOPLAY_GIF, KEY_AUTOPLAY_MUTED,
   KEY_AUTOPLAY_MAX_MB, AUTOPLAY_MAX_MB_OPTIONS, KEY_HOLD_SPEED_LIMIT,
   KEY_BG_PLAY_MUSIC, KEY_BG_PLAY_VOICE, KEY_BG_PLAY_VIDEO, KEY_BG_PLAY_LIVE
@@ -52,6 +56,7 @@ export struct MediaSettingsPage {
   @StorageProp(KEY_AUTOPLAY_MUTED) autoplayMuted: boolean = true;
   @StorageProp(KEY_AUTOPLAY_MAX_MB) autoplayMaxMb: number = 0;
   @StorageProp(KEY_HOLD_SPEED_LIMIT) holdSpeedLimit: number = HOLD_SPEED_LIMIT_DEFAULT;
+  @StorageProp(KEY_VIDEO_DEFAULT_QUALITY) defaultVideoQuality: number = DEFAULT_VIDEO_QUALITY_DEFAULT;
   @StorageProp(KEY_BG_PLAY_MUSIC) bgMusic: boolean = true;
   @StorageProp(KEY_BG_PLAY_VOICE) bgVoice: boolean = true;
   @StorageProp(KEY_BG_PLAY_VIDEO) bgVideo: boolean = false;
@@ -103,6 +108,37 @@ export struct MediaSettingsPage {
         }, (mb: number): string => `${mb}`);
       }.width('100%');
     }.width('100%').padding({ left: 14, right: 14, top: 10, bottom: 12 });
+  }
+
+  private defaultVideoQualityLabel(quality: number): string {
+    if (quality === QUALITY_AUTO) {
+      return str('mv_quality_auto');
+    }
+    if (quality === QUALITY_ORIGINAL) {
+      return str('ms_video_quality_original');
+    }
+    return `${quality}p`;
+  }
+
+  @Builder
+  defaultVideoQualityCard() {
+    Column({ space: 8 }) {
+      Row({ space: 12 }) {
+        Text(str('ms_video_default_quality')).fontSize(15).fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1);
+        Select(DEFAULT_VIDEO_QUALITY_OPTIONS.map((q: number): SelectOption => ({
+          value: this.defaultVideoQualityLabel(q)
+        })))
+          .selected(DEFAULT_VIDEO_QUALITY_OPTIONS.indexOf(normalizeDefaultVideoQuality(this.defaultVideoQuality)))
+          .value(this.defaultVideoQualityLabel(normalizeDefaultVideoQuality(this.defaultVideoQuality)))
+          .fontColor(COLOR_PRIMARY)
+          .onSelect((index: number): void => {
+            const q = DEFAULT_VIDEO_QUALITY_OPTIONS[index];
+            if (q !== undefined) { setNumber(KEY_VIDEO_DEFAULT_QUALITY, q); }
+          });
+      }.width('100%');
+      Text(str('ms_video_default_quality_sub')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+        .width('100%');
+    }.width('100%').padding(14).backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
   }
 
   @Builder
@@ -176,6 +212,7 @@ export struct MediaSettingsPage {
       Scroll(this.pageScroller) {
         Column({ space: 12 }) {
           this.holdSpeedCard();
+          this.defaultVideoQualityCard();
           Text(str('ms_autoplay_group')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
             .width('100%').padding({ left: 4, top: 4 });
           this.autoplayCard();

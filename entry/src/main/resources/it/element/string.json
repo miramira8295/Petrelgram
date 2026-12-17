@@ -109,6 +109,10 @@
       "value": "Chiamata in corso…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Squilla…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Videochiamata in arrivo"
     },
@@ -8533,6 +8537,14 @@
       "value": "Video circolare"
     },
     {
+      "name": "cp_voice_call",
+      "value": "Chiamata vocale"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Videochiamata"
+    },
+    {
       "name": "cp_dice",
       "value": "Dado"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Apri nel browser"
+      "value": "Apri in un'app esterna"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "Se disattivato, i link si aprono nel browser di sistema"
+      "value": "Se disattivato, i link si aprono in app esterne o nel browser di sistema"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "Questo elenco mostra i download di origine nota. La dimensione totale della cache include anche file come foto del profilo e adesivi."
+      "value": "Questo elenco mostra i download e le cache di origine nota. Il totale della cache sopra include anche i media delle chat riprodotti automaticamente, i file di cache precedenti, le foto del profilo e gli adesivi."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Qualità video predefinita"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Risoluzione preferita all’apertura dei video e nel precaricamento in chat (riproduce l’originale se già nella cache locale)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Originale (Massima)"
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { str } from '../../util/strings';
 import {
-  QUALITY_AUTO, VideoVariant, variantLabel, variantLabelHeight
+  QUALITY_AUTO, QUALITY_ORIGINAL, VideoVariant, isVariantQualitySelected, variantLabel, variantLabelHeight
 } from '../../util/videoVariants';
 
 const CHIP_HEIGHT: number = 24;
@@ -20,6 +20,7 @@ export struct ViewerVideoChips {
   @Param quality: number = QUALITY_AUTO;
   // 这次实际在播的那一档（自动档时用来显示「自动（720p）」）。
   @Param playing: VideoVariant | null = null;
+  @Param pipAvailable: boolean = false;
   @Event onPickQuality: (quality: number) => void = (_q: number): void => {};
   // 点「ⓘ 硬解」打开详细统计信息面板（VideoStatsPanel）。
   @Event onMinimize: () => void = (): void => {};
@@ -51,11 +52,12 @@ export struct ViewerVideoChips {
         });
       ForEach(this.variants, (v: VideoVariant, index: number) => {
         MenuItem({ content: this.optionText(v, index) })
-          .selected(this.quality !== QUALITY_AUTO && this.quality === variantLabelHeight(v))
+          .selected(isVariantQualitySelected(this.quality, this.playing, v))
           .selectIcon(true)
           .onChange((selected: boolean): void => {
             if (selected) {
-              this.onPickQuality(variantLabelHeight(v));
+              const h: number = variantLabelHeight(v);
+              this.onPickQuality(index === 0 && h <= 0 ? QUALITY_ORIGINAL : h);
             }
           });
       }, (v: VideoVariant): string => `${v.fileId}`);
@@ -64,9 +66,11 @@ export struct ViewerVideoChips {
 
   build() {
     Row({ space: 6 }) {
-      Text(str('vf_minimize')).fontSize(11).fontColor(CHIP_TEXT)
-        .height(CHIP_HEIGHT).padding({ left: 8, right: 8 }).borderRadius(CHIP_HEIGHT / 2)
-        .backgroundColor(CHIP_BG).onClick((): void => { this.onMinimize(); });
+      if (this.pipAvailable) {
+        Text(str('vf_minimize')).fontSize(11).fontColor(CHIP_TEXT)
+          .height(CHIP_HEIGHT).padding({ left: 8, right: 8 }).borderRadius(CHIP_HEIGHT / 2)
+          .backgroundColor(CHIP_BG).onClick((): void => { this.onMinimize(); });
+      }
       if (this.decoder !== '') {
         Row({ space: 3 }) {
           SymbolGlyph($r('sys.symbol.exclamationmark_circle')).fontSize(12).fontColor([CHIP_TEXT]);

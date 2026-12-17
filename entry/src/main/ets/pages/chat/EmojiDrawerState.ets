@@ -1,4 +1,4 @@
-import { EMOJI_DRAWER_HEIGHT, drawerBottomInset } from '../../util/drawerMetrics';
+import { EMOJI_DRAWER_HEIGHT, composerBottomGapForLift, drawerBottomInset } from '../../util/drawerMetrics';
 
 // 抽屉给输入栏预留的高度上限。**不能直接扣实测的 composer**：草稿行数越多输入栏
 // 越高，扣掉它面板就一路变矮——表现就是「输入框里面写得越多，打开表情面板看到的
@@ -61,6 +61,7 @@ export class EmojiDrawerState {
   @Trace imeBridgeSlot: string = '';
   // 系统键盘占用高度（含安全区）。较高键盘用于抬高紧凑面板，较矮键盘保留默认网格。
   @Trace imeHeight: number = 0;
+  @Trace imeOverlap: number = 0;
   setImeHeight(height: number): void {
     const next: number = Number.isFinite(height) && height > 0 ? Math.round(height) : 0;
     if (next !== this.imeHeight) { this.imeHeight = next; }
@@ -97,15 +98,40 @@ export class EmojiDrawerState {
     }
     return this.height(header, bottomSafe);
   }
-  topViewportHeight(): Length {
-    if (this.shellHeight <= 0 || this.fullViewportH <= 0) {
-      return '100%';
+  resolvedTopHeight(shellH: number = this.shellHeight): number {
+    if (this.fullViewportH <= 0) {
+      return 0;
     }
-    const desired: number = Math.max(0, this.fullViewportH - this.shellHeight);
+    const desired: number = Math.max(0, this.fullViewportH - Math.max(0, shellH));
     if (this.curResizeH > 0 && this.curResizeH < desired && !this.closingImeToDrawer) {
       return this.curResizeH;
     }
     return desired;
+  }
+  drawerStepScrollDelta(
+    prevShellH: number,
+    nextShellH: number,
+    restGap: number,
+    tightGap: number,
+    forceTight: boolean
+  ): number {
+    const prevTop: number = this.resolvedTopHeight(prevShellH);
+    const nextTop: number = this.resolvedTopHeight(nextShellH);
+    if (prevTop <= 0 || nextTop <= 0) {
+      return 0;
+    }
+    const overlap: number = Math.max(0, this.imeOverlap);
+    const prevGap: number = composerBottomGapForLift(
+      restGap, tightGap, Math.max(Math.max(0, prevShellH), overlap), forceTight);
+    const nextGap: number = composerBottomGapForLift(
+      restGap, tightGap, Math.max(Math.max(0, nextShellH), overlap), forceTight);
+    return (prevTop - prevGap) - (nextTop - nextGap);
+  }
+  topViewportHeight(): Length {
+    if (this.shellHeight <= 0 || this.fullViewportH <= 0) {
+      return '100%';
+    }
+    return this.resolvedTopHeight(this.shellHeight);
   }
   setImeOverlapRatio(ratio: number): void {
     const clamped: number = Math.min(1, Math.max(0, Number.isFinite(ratio) ? ratio : 0));

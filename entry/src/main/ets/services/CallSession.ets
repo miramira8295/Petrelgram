@@ -3,7 +3,7 @@ import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { UserStore } from '../store/UserStore';
 import { CallMediaBridge, CallMediaConfig, CALL_VIDEO_OFF } from './CallMediaBridge';
 import { str } from '../util/strings';
-import { logE } from '../util/log';
+import { logE, logI } from '../util/log';
 
 // TDLib callProtocol 的 min/max_layer 取官方移动端长期使用的取值。
 const CALL_MIN_LAYER: number = 65;
@@ -12,14 +12,54 @@ const CALL_MAX_LAYER: number = 92;
 // tgcalls 支持的协议版本；应用启动时由 Globals 用原生 callVersions() 覆盖，
 // 此静态列表仅作原生不可用时的回退（顺序即偏好，服务端协商取交集）。
 export const CALL_LIBRARY_VERSIONS: string[] =
-  ['2.7.7', '5.0.0', '7.0.0', '8.0.0', '9.0.0', '10.0.0', '11.0.0'];
+  ['11.0.0', '10.0.0', '9.0.0', '8.0.0', '7.0.0', '5.0.0', '2.7.7'];
 
-let libraryVersions: string[] = CALL_LIBRARY_VERSIONS;
+let libraryVersions: string[] = CALL_LIBRARY_VERSIONS.slice();
+
+/**
+ * Normalizes and sorts tgcalls library version strings in descending preference order.
+ */
+export function sortCallLibraryVersions(versions: string[]): string[] {
+  const seen: Set<string> = new Set<string>();
+  const list: string[] = [];
+  for (const raw of versions) {
+    const trimmed: string = raw.trim();
+    if (trimmed !== '' && !seen.has(trimmed)) {
+      seen.add(trimmed);
+      list.push(trimmed);
+    }
+  }
+  list.sort((a: string, b: string): number => {
+    const pa: string[] = a.split('.');
+    const pb: string[] = b.split('.');
+    const len: number = Math.max(pa.length, pb.length);
+    for (let i = 0; i < len; i++) {
+      const sa: string = i < pa.length ? pa[i] : '0';
+      const sb: string = i < pb.length ? pb[i] : '0';
+      const na: number = /^\d+$/.test(sa) ? Number(sa) : -1;
+      const nb: number = /^\d+$/.test(sb) ? Number(sb) : -1;
+      if (na >= 0 && nb >= 0) {
+        if (na !== nb) {
+          return nb - na;
+        }
+      } else if (sa !== sb) {
+        return sb.localeCompare(sa);
+      }
+    }
+    return b.localeCompare(a);
+  });
+  return list;
+}
 
 export function setCallLibraryVersions(versions: string[]): void {
-  if (versions.length > 0) {
-    libraryVersions = versions;
+  const sorted: string[] = sortCallLibraryVersions(versions);
+  if (sorted.length > 0) {
+    libraryVersions = sorted;
   }
+}
+
+export function getCallLibraryVersions(): string[] {
+  return libraryVersions.slice();
 }
 
 export interface CallSnapshot {
@@ -29,6 +69,7 @@ export interface CallSnapshot {
   peerName: string;
   isVideo: boolean;
   isOutgoing: boolean;
+  peerRinging: boolean;
   muted: boolean;
   speakerOn: boolean;
   localVideoMode: number;
@@ -55,6 +96,7 @@ export class CallSession {
   private peerUserId: number = 0;
   private isVideo: boolean = false;
   private isOutgoing: boolean = false;
+  private peerRinging: boolean = false;
   private muted: boolean = false;
   private speakerOn: boolean = false;
   private localVideoMode: number = CALL_VIDEO_OFF;
@@ -65,6 +107,7 @@ export class CallSession {
   private endReason: string = '';
   private errorText: string = '';
   private mediaStarted: boolean = false;
+  private callSeq: number = 0;
 
   constructor(client: TdClient, users: UserStore, media: CallMediaBridge) {
     this.client = client;
@@ -97,17 +140,37 @@ export class CallSession {
       return; // 已有通话在进行
     }
     this.resetState();
+    const seq: number = ++this.callSeq;
     this.phase = 'dialing';
     this.peerUserId = userId;
     this.isVideo = isVideo;
     this.isOutgoing = true;
+    logI(`[CallSession] startCall seq=${seq} userId=${userId} isVideo=${isVideo} ` +
+      `layers=${CALL_MIN_LAYER}..${CALL_MAX_LAYER} versions=${libraryVersions.join(',')}`);
     const req: TdRequest = { '@type': 'createCall' };
     req['user_id'] = userId;
     req['protocol'] = this.protocol();
     req['is_video'] = isVideo;
-    this.client.send(req).catch((e: TdError): void => {
-      logE(`CallSession.createCall failed: ${e.message}`);
-      this.endWith('error', e.message);
+    this.client.send(req).then((res: TdObject): void => {
+      const returnedId: number = (res['id'] as number | undefined) ?? 0;
+      logI(`[CallSession] createCall ok seq=${seq} curSeq=${this.callSeq} ` +
+        `callId=${returnedId} phase=${this.phase}`);
+      if (returnedId <= 0) {
+        return;
+      }
+      if (seq !== this.callSeq || this.phase === 'ended' || this.phase === 'idle') {
+        this.sendDiscard(returnedId, 0, isVideo);
+        return;
+      }
+      if (this.callId === 0) {
+        this.callId = returnedId;
+        this.publish();
+      }
+    }).catch((e: TdError): void => {
+      logE(`CallSession.createCall failed: ${e.message} (code=${e.code}, seq=${seq}, curSeq=${this.callSeq})`);
+      if (seq === this.callSeq) {
+        this.endWith('error', e.message);
+      }
     });
     this.publish();
   }
@@ -116,6 +179,7 @@ export class CallSession {
     if (this.phase !== 'ringing' || this.callId === 0) {
       return;
     }
+    logI(`[CallSession] accept callId=${this.callId} versions=${libraryVersions.join(',')}`);
     const req: TdRequest = { '@type': 'acceptCall' };
     req['call_id'] = this.callId;
     req['protocol'] = this.protocol();
@@ -131,17 +195,21 @@ export class CallSession {
     if (this.phase !== 'ringing' || this.callId === 0) {
       return;
     }
+    logI(`[CallSession] decline callId=${this.callId}`);
     this.sendDiscard(this.callId, 0);
     this.endWith('declined', '');
   }
 
   hangup(): void {
-    if (this.callId === 0 || this.phase === 'idle' || this.phase === 'ended') {
+    if (this.phase === 'idle' || this.phase === 'ended') {
       return;
     }
     const duration: number = this.startedAtMs > 0
       ? Math.max(0, Math.round((Date.now() - this.startedAtMs) / 1000)) : 0;
-    this.sendDiscard(this.callId, duration);
+    logI(`[CallSession] hangup callId=${this.callId} phase=${this.phase} duration=${duration}`);
+    if (this.callId !== 0) {
+      this.sendDiscard(this.callId, duration);
+    }
     this.endWith('hangup', '');
   }
 
@@ -194,16 +262,18 @@ export class CallSession {
     p['udp_reflector'] = true;
     p['min_layer'] = CALL_MIN_LAYER;
     p['max_layer'] = CALL_MAX_LAYER;
-    p['library_versions'] = libraryVersions;
+    p['library_versions'] = libraryVersions.slice();
     return p;
   }
 
-  private sendDiscard(callId: number, duration: number): void {
+  private sendDiscard(callId: number, duration: number, isVideoOverride?: boolean): void {
+    const isVideo: boolean = isVideoOverride !== undefined ? isVideoOverride : this.isVideo;
+    logI(`[CallSession] sendDiscard callId=${callId} duration=${duration} isVideo=${isVideo}`);
     const req: TdRequest = { '@type': 'discardCall' };
     req['call_id'] = callId;
     req['is_disconnected'] = false;
     req['duration'] = duration;
-    req['is_video'] = this.isVideo;
+    req['is_video'] = isVideo;
     this.client.send(req).catch((e: TdError): void => {
       logE(`CallSession.discardCall failed: ${e.message}`);
     });
@@ -215,6 +285,7 @@ export class CallSession {
       return;
     }
     const id: number = (call['id'] as number | undefined) ?? 0;
+    const callUserId: number = (call['user_id'] as number | undefined) ?? 0;
     const state = call['state'] as TdObject | undefined;
     const stateType: string = state !== undefined
       ? ((state['@type'] as string | undefined) ?? '') : '';
@@ -222,6 +293,27 @@ export class CallSession {
       return;
     }
     const isOutgoing: boolean = (call['is_outgoing'] as boolean | undefined) ?? false;
+    if (stateType === 'callStatePending') {
+      const isCreated: boolean = (state!['is_created'] as boolean | undefined) ?? false;
+      const isReceived: boolean = (state!['is_received'] as boolean | undefined) ?? false;
+      logI(`[CallSession] updateCall id=${id} user=${callUserId} outgoing=${isOutgoing} ` +
+        `state=${stateType} created=${isCreated} received=${isReceived} curId=${this.callId} phase=${this.phase}`);
+    } else if (stateType === 'callStateDiscarded') {
+      const reason = state!['reason'] as TdObject | undefined;
+      const reasonType: string = reason !== undefined
+        ? ((reason['@type'] as string | undefined) ?? '') : '';
+      logI(`[CallSession] updateCall id=${id} user=${callUserId} outgoing=${isOutgoing} ` +
+        `state=${stateType} reason=${reasonType} curId=${this.callId} phase=${this.phase}`);
+    } else if (stateType === 'callStateError') {
+      const err = state!['error'] as TdObject | undefined;
+      const code: number = err !== undefined ? ((err['code'] as number | undefined) ?? 0) : 0;
+      const msg: string = err !== undefined ? ((err['message'] as string | undefined) ?? '') : '';
+      logI(`[CallSession] updateCall id=${id} user=${callUserId} outgoing=${isOutgoing} ` +
+        `state=${stateType} code=${code} err=${msg} curId=${this.callId} phase=${this.phase}`);
+    } else {
+      logI(`[CallSession] updateCall id=${id} user=${callUserId} outgoing=${isOutgoing} ` +
+        `state=${stateType} curId=${this.callId} phase=${this.phase}`);
+    }
     // 会话绑定：首个与本机相关的 call 进入跟踪；其余来电忙线拒接。
     if (this.callId === 0 && (this.phase === 'dialing' || this.phase === 'idle' ||
       this.phase === 'ended')) {
@@ -229,8 +321,9 @@ export class CallSession {
         (this.phase === 'idle' || this.phase === 'ended')) {
         // 来电
         this.resetState();
+        this.callSeq++;
         this.callId = id;
-        this.peerUserId = (call['user_id'] as number | undefined) ?? 0;
+        this.peerUserId = callUserId;
         this.isVideo = (call['is_video'] as boolean | undefined) ?? false;
         this.isOutgoing = false;
         this.phase = 'ringing';
@@ -238,8 +331,13 @@ export class CallSession {
         return;
       }
       if (isOutgoing && this.phase === 'dialing') {
+        if (callUserId > 0 && this.peerUserId > 0 && callUserId !== this.peerUserId) {
+          logI(`[CallSession] ignore outgoing mismatch id=${id} callUser=${callUserId} peer=${this.peerUserId}`);
+          return;
+        }
         this.callId = id; // 拨出回执，继续走下方状态处理
       } else {
+        logI(`[CallSession] ignore unbound update id=${id} state=${stateType} phase=${this.phase}`);
         return;
       }
     }
@@ -249,15 +347,24 @@ export class CallSession {
       const inCall: boolean = this.phase === 'dialing' || this.phase === 'ringing' ||
         this.phase === 'connecting' || this.phase === 'active';
       if (inCall && stateType === 'callStatePending' && !isOutgoing) {
+        logI(`[CallSession] reject busy incoming id=${id} activeId=${this.callId}`);
         this.sendDiscard(id, 0); // 忙线：拒接第二路来电
+      } else {
+        logI(`[CallSession] ignore foreign update id=${id} activeId=${this.callId} state=${stateType}`);
       }
       return;
     }
     if (stateType === 'callStatePending') {
-      return; // 已在 dialing/ringing
+      const isReceived: boolean = (state!['is_received'] as boolean | undefined) ?? false;
+      if (this.isOutgoing && this.phase === 'dialing' && this.peerRinging !== isReceived) {
+        this.peerRinging = isReceived;
+        this.publish();
+      }
+      return;
     }
     if (stateType === 'callStateExchangingKeys') {
       if (this.phase === 'dialing' || this.phase === 'ringing') {
+        this.peerRinging = false;
         this.phase = 'connecting';
         this.publish();
       }
@@ -296,12 +403,16 @@ export class CallSession {
     if (this.mediaStarted) {
       return; // ready 重复推送（如 custom_parameters 更新）不重启媒体
     }
+    this.peerRinging = false;
     this.emojis = (state['emojis'] as string[] | undefined) ?? [];
     const key: string = (state['encryption_key'] as string | undefined) ?? '';
     const servers: TdObject[] = (state['servers'] as TdObject[] | undefined) ?? [];
     const readyProtocol = state['protocol'] as TdObject | undefined;
     const remoteVersions: string[] = readyProtocol !== undefined
       ? ((readyProtocol['library_versions'] as string[] | undefined) ?? []) : [];
+    const allowP2p: boolean = (state['allow_p2p'] as boolean | undefined) ?? false;
+    logI(`[CallSession] onReady callId=${this.callId} outgoing=${this.isOutgoing} isVideo=${this.isVideo} ` +
+      `servers=${servers.length} allowP2p=${allowP2p} remoteVersions=${remoteVersions.join(',')}`);
     const config: CallMediaConfig = {
       encryptionKeyBase64: key,
       isOutgoing: this.isOutgoing,
@@ -335,6 +446,7 @@ export class CallSession {
   }
 
   private onMediaState(state: string): void {
+    logI(`[CallSession] mediaState=${state} callId=${this.callId} phase=${this.phase}`);
     if (this.phase === 'ended' || this.phase === 'idle') {
       return;
     }
@@ -391,10 +503,13 @@ export class CallSession {
     if (this.phase === 'ended' || this.phase === 'idle') {
       return;
     }
+    logI(`[CallSession] endWith reason=${reason} err=${errorText} prevPhase=${this.phase} callId=${this.callId}`);
     if (this.mediaStarted) {
       this.media.stop();
       this.mediaStarted = false;
     }
+    this.callSeq++;
+    this.peerRinging = false;
     this.phase = 'ended';
     this.endReason = reason;
     this.errorText = errorText;
@@ -410,6 +525,7 @@ export class CallSession {
     this.peerUserId = 0;
     this.isVideo = false;
     this.isOutgoing = false;
+    this.peerRinging = false;
     this.muted = false;
     this.speakerOn = false;
     this.localVideoMode = CALL_VIDEO_OFF;
@@ -430,6 +546,7 @@ export class CallSession {
       peerName: this.users.displayName(this.peerUserId),
       isVideo: this.isVideo,
       isOutgoing: this.isOutgoing,
+      peerRinging: this.peerRinging,
       muted: this.muted,
       speakerOn: this.speakerOn,
       localVideoMode: this.localVideoMode,
@@ -461,6 +578,8 @@ export class CallSession {
       this.media.stop();
       this.mediaStarted = false;
     }
+    this.callSeq++;
+    this.peerRinging = false;
     this.callId = 0;
     this.phase = 'ended';
     for (const un of this.unsubs) {

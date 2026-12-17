@@ -1,6 +1,7 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
-  QUALITY_AUTO, VideoVariant, pickVideoVariant, playableVariants, variantLabelHeight, variantsOwnFile, pickInlineVariant
+  QUALITY_AUTO, QUALITY_ORIGINAL, VideoVariant, isVariantQualitySelected, normalizeDefaultVideoQuality,
+  pickVideoVariant, playableVariants, variantLabelHeight, variantsOwnFile, pickInlineVariant
 } from '../main/ets/util/videoVariants';
 
 function v(fileId: number, w: number, h: number, size: number, codec: string): VideoVariant {
@@ -78,6 +79,48 @@ export default function videoVariantsTest() {
       expect(pickInlineVariant(noLow, false).fileId).assertEqual(2);
       const onlyTiny: VideoVariant[] = playableVariants(v(1, 400, 300, 1, ''), [v(5, 320, 240, 1, 'h264')]);
       expect(pickInlineVariant(onlyTiny, false).fileId).assertEqual(1);
+    });
+
+    it('默认清晰度归一化只接受预设档位其余回退自动', 0, (): void => {
+      expect(normalizeDefaultVideoQuality(QUALITY_AUTO)).assertEqual(QUALITY_AUTO);
+      expect(normalizeDefaultVideoQuality(QUALITY_ORIGINAL)).assertEqual(QUALITY_ORIGINAL);
+      expect(normalizeDefaultVideoQuality(1080)).assertEqual(1080);
+      expect(normalizeDefaultVideoQuality(720)).assertEqual(720);
+      expect(normalizeDefaultVideoQuality(480)).assertEqual(480);
+      expect(normalizeDefaultVideoQuality(360)).assertEqual(360);
+      expect(normalizeDefaultVideoQuality(240)).assertEqual(QUALITY_AUTO);
+      expect(normalizeDefaultVideoQuality(-99)).assertEqual(QUALITY_AUTO);
+    });
+
+    it('原片档在 Wi-Fi 与流量下始终优先播原片', 0, (): void => {
+      const list: VideoVariant[] = playableVariants(ORIGINAL,
+        [v(2, 1280, 720, 9_000_000, 'h264'), v(5, 640, 360, 2_000_000, 'h264')]);
+      expect(pickVideoVariant(list, QUALITY_ORIGINAL, false, false, false).fileId).assertEqual(1);
+      expect(pickVideoVariant(list, QUALITY_ORIGINAL, true, false, false).fileId).assertEqual(1);
+      expect(pickVideoVariant(list, QUALITY_ORIGINAL, true, false, true).fileId).assertEqual(1);
+    });
+
+    it('全局默认档遇本地原片优先直播本地原片，手动选档仍可强制流式', 0, (): void => {
+      const list: VideoVariant[] = playableVariants(ORIGINAL,
+        [v(2, 1280, 720, 9_000_000, 'h264'), v(5, 640, 360, 2_000_000, 'h264')]);
+      expect(pickVideoVariant(list, 720, false, false, true).fileId).assertEqual(2);
+      expect(pickVideoVariant(list, 720, false, true, true).fileId).assertEqual(1);
+      expect(pickVideoVariant(list, 720, false, true, false).fileId).assertEqual(2);
+    });
+
+    it('菜单勾选匹配当前实际在播档位含降级与原片回退', 0, (): void => {
+      const list: VideoVariant[] = playableVariants(ORIGINAL,
+        [v(3, 854, 480, 4_000_000, 'h264')]);
+      const degraded: VideoVariant = pickVideoVariant(list, 720, false, false, true);
+      expect(degraded.fileId).assertEqual(3);
+      expect(isVariantQualitySelected(QUALITY_AUTO, list[0], list[0])).assertFalse();
+      expect(isVariantQualitySelected(QUALITY_ORIGINAL, list[0], list[0])).assertTrue();
+      expect(isVariantQualitySelected(QUALITY_ORIGINAL, list[0], list[1])).assertFalse();
+      expect(isVariantQualitySelected(720, degraded, list[1])).assertTrue();
+      expect(isVariantQualitySelected(720, degraded, list[0])).assertFalse();
+      const localFallback: VideoVariant = pickVideoVariant(list, 720, false, true, true);
+      expect(isVariantQualitySelected(720, localFallback, list[0])).assertTrue();
+      expect(isVariantQualitySelected(720, localFallback, list[1])).assertFalse();
     });
   });
 }

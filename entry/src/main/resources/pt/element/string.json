@@ -109,6 +109,10 @@
       "value": "Discando…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Tocando…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Chamada de vídeo recebida"
     },
@@ -8533,6 +8537,14 @@
       "value": "Mensagem de vídeo"
     },
     {
+      "name": "cp_voice_call",
+      "value": "Chamada de voz"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Chamada de vídeo"
+    },
+    {
       "name": "cp_dice",
       "value": "Dado"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Abrir no navegador"
+      "value": "Abrir em app externo"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "Quando desativado, os links abrem no navegador do sistema"
+      "value": "Quando desativado, os links abrem em apps externos ou no navegador do sistema"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "Esta lista mostra os downloads de origem conhecida. O tamanho total do cache também inclui arquivos como fotos de perfil e figurinhas."
+      "value": "Esta lista mostra os downloads e caches com origem conhecida. O total de cache acima também inclui mídias reproduzidas automaticamente nos chats, arquivos de cache anteriores, fotos de perfil e figurinhas."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Qualidade de vídeo padrão"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Resolução preferida ao abrir vídeos e pré-carregar no chat (reproduz o original se já estiver em cache local)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Original (Máxima)"
     }
   ]
 }

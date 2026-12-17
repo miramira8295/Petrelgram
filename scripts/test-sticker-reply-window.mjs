@@ -42,6 +42,7 @@ const program = ts.transpileModule([
   productionFunction('util/messageTopicScope', 'messageTopicObject', compiled),
   productionFunction('util/messageTopicScope', 'applyMessageTopicScope', compiled),
   read('util/liveTail', compiled).replace(/^export /gm, ''),
+  read('util/historyWindowJoin', compiled).replace(/^export /gm, ''),
   'globalThis.MessageStore = class MessageStore {' + realStore.map(k => store.get(k).getText()).join('\n') + '}',
   'globalThis.Page = class {' + realPage.filter(k => page.has(k)).map(k => page.get(k).getText()).join('\n')
   + callback('stickerSetSheet', 'onPick') + ['onStickerPick', 'onCustomEmojiPick', 'onGifPick']

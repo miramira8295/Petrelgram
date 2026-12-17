@@ -55,7 +55,6 @@ export struct ChatPageSurface {
   @Param chromeIconColor: ResourceColor = Color.Transparent;
   @Param appDark: boolean = false;
   @Param chromeGlassReady: boolean = true;
-  @Event onDismissReplyKeyboard: () => void = (): void => {};
   @Event onPickCommand: (item: CommandItem) => void = (_item: CommandItem): void => {};
   @Event onFillCommand: (item: CommandItem) => void = (_item: CommandItem): void => {};
   @Event onPickMention: (item: MentionItem) => void = (_item: MentionItem): void => {};
@@ -106,13 +105,16 @@ export struct ChatPageSurface {
   }
 
   private composerPopupVisible(): boolean {
-    return this.commandSuggestionsVisible() ||
-      (this.membershipState === 'writable' && !this.showEmojiPanel && this.replyKeyboardVisible);
-  }
-
-  private dismissComposerPopup(): void {
-    if (this.replyKeyboardVisible) { this.onDismissReplyKeyboard(); }
-    else { this.command.dismissPanel(); }
+    const writableSuggestions: boolean = this.timeline.initialMessageTransitionSettled &&
+      this.membershipState === 'writable' && !this.showEmojiPanel && !this.replyKeyboardVisible &&
+      ((this.mention !== undefined && this.mention.mentionItems.length > 0) ||
+        (this.inline !== undefined && this.inline.inlineResults.length > 0) ||
+        (this.sticker !== undefined && this.sticker.stickerSuggestions.length > 0));
+    const searchSenders: boolean = this.search !== undefined && this.search.mode &&
+      this.search.senders !== undefined && this.search.senders.open;
+    return this.commandSuggestionsVisible() || writableSuggestions ||
+      (this.membershipState === 'writable' && !this.showEmojiPanel && this.replyKeyboardVisible) ||
+      searchSenders;
   }
 
   private commandSuggestionsVisible(): boolean {
@@ -163,15 +165,6 @@ export struct ChatPageSurface {
       Column() {
         Stack() {
           this.timelineContent();
-          if (this.composerPopupVisible()) {
-            // Behind the suggestions/composer but above messages: outside
-            // taps dismiss once and never activate the message underneath.
-            Row()
-              .width('100%').height('100%')
-              .backgroundColor(Color.Transparent)
-              .hitTestBehavior(HitTestMode.Block)
-              .onClick((): void => { this.dismissComposerPopup(); });
-          }
           Column() {
             this.bottomSuggestions();
             this.bottomContent();

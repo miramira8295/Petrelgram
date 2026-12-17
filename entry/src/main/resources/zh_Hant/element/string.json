@@ -109,6 +109,10 @@
       "value": "正在呼叫…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "對方響鈴中…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "視訊來電"
     },
@@ -8533,6 +8537,14 @@
       "value": "圓形視訊"
     },
     {
+      "name": "cp_voice_call",
+      "value": "語音通話"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "視訊通話"
+    },
+    {
       "name": "cp_dice",
       "value": "骰子"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "在瀏覽器中開啟"
+      "value": "在外部應用程式中開啟"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "關閉後交給系統瀏覽器開啟"
+      "value": "關閉後交由系統選擇外部應用程式或瀏覽器開啟"
     },
     {
       "name": "cp_live_a11y",
@@ -13466,7 +13478,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "這裡顯示有來源記錄的下載。上方的快取用量也包括頭像、貼圖等檔案。"
+      "value": "這裡顯示有來源記錄的下載與快取。上方的快取用量還包括聊天自動播放、歷史快取以及頭像、貼圖等檔案。"
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13755,6 +13767,18 @@
     {
       "name": "session_relogin_failed",
       "value": "重新登入初始化失敗，請稍後再試"
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "預設影片畫質"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "開啟全螢幕影片與列表預載時優先使用的畫質（本機已快取原片則直接播放）。"
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "原片（最高）"
     }
   ]
 }

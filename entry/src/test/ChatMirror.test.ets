@@ -73,5 +73,34 @@ export default function chatMirrorTest() {
       expect(mirror.size()).assertEqual(0);
       expect(mirror.apply([entryOf(2, 'c', 0)]).length).assertEqual(1);
     });
+
+    it('markRead 与 setUnreadCount 会推进 revision 且值不变时不重复变更', 0, (): void => {
+      const mirror = new ChatMirror();
+      const first = entryOf(1, 'a', 10);
+      first.unreadCount = 5;
+      first.isMarkedUnread = true;
+      mirror.apply([first]);
+      expect(mirror.get(1)!.revision).assertEqual(0);
+
+      expect(mirror.setUnreadCount(1, 3)).assertTrue();
+      expect(mirror.get(1)!.unreadCount).assertEqual(3);
+      expect(mirror.get(1)!.revision).assertEqual(1);
+
+      expect(mirror.setUnreadCount(1, 3)).assertFalse();
+      expect(mirror.get(1)!.revision).assertEqual(1);
+
+      expect(mirror.setUnreadCount(1, -2)).assertTrue();
+      expect(mirror.get(1)!.unreadCount).assertEqual(0);
+      expect(mirror.get(1)!.revision).assertEqual(2);
+
+      const second = entryOf(2, 'b', 0);
+      second.unreadCount = 12;
+      second.isMarkedUnread = true;
+      mirror.apply([second]);
+      mirror.markRead(2);
+      expect(mirror.get(2)!.unreadCount).assertEqual(0);
+      expect(mirror.get(2)!.isMarkedUnread).assertFalse();
+      expect(mirror.get(2)!.revision).assertEqual(1);
+    });
   });
 }

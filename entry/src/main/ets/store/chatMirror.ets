@@ -56,7 +56,24 @@ export class ChatMirror {
     const next: ChatEntry = cloneEntry(entry);
     next.unreadCount = 0;
     next.isMarkedUnread = false;
+    next.revision = entry.revision + 1;
     this.entries.set(chatId, next);
+  }
+
+  /**
+   * Updates the mirrored unread count for a chat and increments revision when changed.
+   */
+  setUnreadCount(chatId: number, unreadCount: number): boolean {
+    const entry: ChatEntry | undefined = this.entries.get(chatId);
+    const clamped: number = Math.max(0, unreadCount);
+    if (entry === undefined || entry.unreadCount === clamped) {
+      return false;
+    }
+    const next: ChatEntry = cloneEntry(entry);
+    next.unreadCount = clamped;
+    next.revision = entry.revision + 1;
+    this.entries.set(chatId, next);
+    return true;
   }
 
   setTyping(chatId: number, text: string): void {

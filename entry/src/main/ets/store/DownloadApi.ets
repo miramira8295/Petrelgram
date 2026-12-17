@@ -31,6 +31,15 @@ export interface DownloadEntry {
   isPaused: boolean;
   // 来源消息的内容类型（message.content['@type']），下载中心据此分类；取不到为空串。
   contentType?: string;
+  thumbFileId?: number;
+  thumbPath?: string;
+  miniThumb?: string;
+}
+
+export interface DownloadThumbInfo {
+  fileId: number;
+  path: string;
+  miniThumb: string;
 }
 
 export interface DownloadPage {
@@ -172,10 +181,264 @@ export function downloadFileName(message: TdObject | undefined, fileId: number =
   return '';
 }
 
+const EMPTY_THUMB_INFO: DownloadThumbInfo = { fileId: 0, path: '', miniThumb: '' };
+
+function thumbFileIdOf(file: TdObject | undefined): number {
+  const id = file !== undefined ? (file['id'] as number | undefined) : undefined;
+  return typeof id === 'number' && Number.isSafeInteger(id) && id > 0 ? id : 0;
+}
+
+function localCompletedPath(file: TdObject | undefined): string {
+  const local = file !== undefined ? (file['local'] as TdObject | undefined) : undefined;
+  if (local === undefined || (local['is_downloading_completed'] as boolean | undefined) !== true) {
+    return '';
+  }
+  const path = local['path'] as string | undefined;
+  return typeof path === 'string' && path !== '' ? path : '';
+}
+
+function miniUrlOf(holder: TdObject | undefined, field: string = 'minithumbnail'): string {
+  const mini = holder !== undefined ? (holder[field] as TdObject | undefined) : undefined;
+  const data = mini !== undefined ? (mini['data'] as string | undefined) : undefined;
+  return typeof data === 'string' && data !== '' ? `data:image/jpeg;base64,${data}` : '';
+}
+
+function isRasterThumbnailFormat(thumb: TdObject): boolean {
+  const format = thumb['format'] as TdObject | undefined;
+  const type = format !== undefined ? ((format['@type'] as string | undefined) ?? '') : '';
+  return type === '' || type === 'thumbnailFormatJpeg' || type === 'thumbnailFormatPng' ||
+    type === 'thumbnailFormatWebp' || type === 'thumbnailFormatGif';
+}
+
+function thumbFromThumbnail(thumb: TdObject | undefined): DownloadThumbInfo {
+  if (thumb === undefined || !isRasterThumbnailFormat(thumb)) {
+    return EMPTY_THUMB_INFO;
+  }
+  const file = (thumb['file'] ?? thumb['photo'] ?? thumb['thumbnail']) as TdObject | undefined;
+  const id: number = thumbFileIdOf(file);
+  if (id === 0) {
+    return EMPTY_THUMB_INFO;
+  }
+  return { fileId: id, path: localCompletedPath(file), miniThumb: '' };
+}
+
+function thumbFromPhoto(photo: TdObject | undefined): DownloadThumbInfo {
+  if (photo === undefined) {
+    return EMPTY_THUMB_INFO;
+  }
+  const mini: string = miniUrlOf(photo);
+  const sizes = photo['sizes'] as TdObject[] | undefined;
+  if (!Array.isArray(sizes) || sizes.length === 0) {
+    return mini !== '' ? { fileId: 0, path: '', miniThumb: mini } : EMPTY_THUMB_INFO;
+  }
+  let localPreferred: DownloadThumbInfo | null = null;
+  let localFallback: DownloadThumbInfo | null = null;
+  for (let i = 0; i < sizes.length; i++) {
+    const size = sizes[i];
+    const file = size['photo'] as TdObject | undefined;
+    const id: number = thumbFileIdOf(file);
+    const path: string = localCompletedPath(file);
+    if (id === 0 || path === '') {
+      continue;
+    }
+    const w: number = (size['width'] as number | undefined) ?? 0;
+    const h: number = (size['height'] as number | undefined) ?? 0;
+    const info: DownloadThumbInfo = { fileId: id, path: path, miniThumb: mini };
+    if (localPreferred === null && Math.max(w, h) >= 120) {
+      localPreferred = info;
+    }
+    localFallback = info;
+  }
+  if (localPreferred !== null) {
+    return localPreferred;
+  }
+  if (localFallback !== null) {
+    return localFallback;
+  }
+  let picked: TdObject = sizes[sizes.length - 1];
+  for (let i = 0; i < sizes.length; i++) {
+    const size = sizes[i];
+    const w: number = (size['width'] as number | undefined) ?? 0;
+    const h: number = (size['height'] as number | undefined) ?? 0;
+    if (Math.max(w, h) >= 120 && thumbFileIdOf(size['photo'] as TdObject | undefined) > 0) {
+      picked = size;
+      break;
+    }
+  }
+  const file = picked['photo'] as TdObject | undefined;
+  return { fileId: thumbFileIdOf(file), path: localCompletedPath(file), miniThumb: mini };
+}
+
+function videoThumbObject(video: TdObject | undefined): TdObject | undefined {
+  if (video === undefined) {
+    return undefined;
+  }
+  const direct = video['thumbnail'] as TdObject | undefined;
+  if (direct !== undefined) {
+    return direct;
+  }
+  const nested = video['video'] as TdObject | undefined;
+  if (nested !== undefined) {
+    const inner = nested['thumbnail'] as TdObject | undefined;
+    if (inner !== undefined) {
+      return inner;
+    }
+  }
+  return video['thumb'] as TdObject | undefined;
+}
+
+function withMiniThumb(info: DownloadThumbInfo, mini: string): DownloadThumbInfo {
+  if (info.miniThumb !== '' || mini === '') {
+    return info;
+  }
+  return { fileId: info.fileId, path: info.path, miniThumb: mini };
+}
+
+function thumbFromVideoOrCover(node: TdObject, video: TdObject | undefined): DownloadThumbInfo {
+  const cover = node['cover'] as TdObject | undefined;
+  const coverInfo: DownloadThumbInfo = thumbFromPhoto(cover);
+  const videoMini: string = miniUrlOf(video);
+  const fallbackMini: string = coverInfo.miniThumb !== '' ? coverInfo.miniThumb : videoMini;
+  if (coverInfo.fileId !== 0) {
+    return withMiniThumb(coverInfo, fallbackMini);
+  }
+  const videoThumb: DownloadThumbInfo = thumbFromThumbnail(videoThumbObject(video));
+  if (videoThumb.fileId !== 0) {
+    return withMiniThumb(videoThumb, fallbackMini);
+  }
+  return fallbackMini !== '' ? { fileId: 0, path: '', miniThumb: fallbackMini } : EMPTY_THUMB_INFO;
+}
+
+function hasThumbInfo(info: DownloadThumbInfo): boolean {
+  return info.fileId !== 0 || info.path !== '' || info.miniThumb !== '';
+}
+
+function nodeMatchesFileId(node: TdObject | undefined, fileId: number, depth: number = 0): boolean {
+  if (node === undefined || (node as Object | null) === null || typeof node !== 'object' || depth > 6) {
+    return false;
+  }
+  if (Array.isArray(node)) {
+    for (const child of (node as Object[])) {
+      if (nodeMatchesFileId(child as TdObject | undefined, fileId, depth + 1)) { return true; }
+    }
+    return false;
+  }
+  if ((node['@type'] as string | undefined) === 'file' && (node['id'] as number | undefined) === fileId) {
+    return true;
+  }
+  for (const key of Object.keys(node)) {
+    const child = node[key] as Object | undefined;
+    if (child !== undefined && typeof child === 'object' &&
+      nodeMatchesFileId(child as TdObject, fileId, depth + 1)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function thumbFromPaidMediaItem(item: TdObject): DownloadThumbInfo {
+  const type = (item['@type'] as string | undefined) ?? '';
+  if (type === 'paidMediaPhoto' || item['photo'] !== undefined) {
+    return thumbFromPhoto(item['photo'] as TdObject | undefined);
+  }
+  if (type === 'paidMediaVideo' || item['video'] !== undefined) {
+    return thumbFromVideoOrCover(item, item['video'] as TdObject | undefined);
+  }
+  const mini: string = miniUrlOf(item);
+  return mini !== '' ? { fileId: 0, path: '', miniThumb: mini } : EMPTY_THUMB_INFO;
+}
+
+function thumbFromContentNode(node: TdObject, fileId: number): DownloadThumbInfo {
+  const type = (node['@type'] as string | undefined) ?? '';
+  if (type === 'messagePhoto' || type === 'paidMediaPhoto' || type === 'pageBlockPhoto' || node['photo'] !== undefined) {
+    const photoThumb = thumbFromPhoto(node['photo'] as TdObject | undefined);
+    if (hasThumbInfo(photoThumb)) { return photoThumb; }
+  }
+  if (type === 'messageVideo' || type === 'paidMediaVideo' || type === 'pageBlockVideo' || node['video'] !== undefined) {
+    const videoThumb = thumbFromVideoOrCover(node, node['video'] as TdObject | undefined);
+    if (hasThumbInfo(videoThumb)) { return videoThumb; }
+  }
+  if (type === 'messageAnimation' || type === 'pageBlockAnimation' || node['animation'] !== undefined) {
+    const anim = node['animation'] as TdObject | undefined;
+    const animThumb = withMiniThumb(
+      thumbFromThumbnail(anim !== undefined ? (anim['thumbnail'] as TdObject | undefined) : undefined),
+      miniUrlOf(anim)
+    );
+    if (hasThumbInfo(animThumb)) { return animThumb; }
+  }
+  if (type === 'messageVideoNote' || node['video_note'] !== undefined) {
+    const vn = node['video_note'] as TdObject | undefined;
+    const vnThumb = withMiniThumb(
+      thumbFromThumbnail(vn !== undefined ? (vn['thumbnail'] as TdObject | undefined) : undefined),
+      miniUrlOf(vn)
+    );
+    if (hasThumbInfo(vnThumb)) { return vnThumb; }
+  }
+  if (type === 'messageDocument' || node['document'] !== undefined) {
+    const doc = node['document'] as TdObject | undefined;
+    const docThumb = withMiniThumb(
+      thumbFromThumbnail(doc !== undefined ? (doc['thumbnail'] as TdObject | undefined) : undefined),
+      miniUrlOf(doc)
+    );
+    if (hasThumbInfo(docThumb)) { return docThumb; }
+  }
+  if (type === 'messageAudio' || type === 'pageBlockAudio' || node['audio'] !== undefined) {
+    const audio = node['audio'] as TdObject | undefined;
+    const audioThumb = withMiniThumb(
+      thumbFromThumbnail(audio !== undefined ? (audio['album_cover_thumbnail'] as TdObject | undefined) : undefined),
+      miniUrlOf(audio, 'album_cover_minithumbnail')
+    );
+    if (hasThumbInfo(audioThumb)) { return audioThumb; }
+  }
+  if (type === 'messagePaidMedia') {
+    const media = node['media'] as TdObject[] | undefined;
+    if (Array.isArray(media)) {
+      for (const item of media) {
+        if (fileId <= 0 || nodeMatchesFileId(item, fileId)) {
+          const itemThumb = thumbFromPaidMediaItem(item);
+          if (hasThumbInfo(itemThumb)) { return itemThumb; }
+        }
+      }
+    }
+  }
+  if (type === 'messageRichMessage') {
+    const rich = node['message'] as TdObject | undefined;
+    const pending = ((rich?.['blocks'] as TdObject[] | undefined) ?? []).slice();
+    for (let block = pending.pop(); block !== undefined; block = pending.pop()) {
+      const matched: boolean = fileId <= 0 || nodeMatchesFileId(block, fileId);
+      if (matched) {
+        const blockCover = thumbFromPhoto(block['cover'] as TdObject | undefined);
+        if (hasThumbInfo(blockCover)) { return blockCover; }
+        const blockThumb = thumbFromContentNode(block, fileId);
+        if (hasThumbInfo(blockThumb)) { return blockThumb; }
+      }
+      const cover = block['cover'] as TdObject | undefined;
+      if (cover !== undefined) { pending.push(cover); }
+      const children = (block['blocks'] ?? block['items'] ?? block['page_blocks']) as TdObject[] | undefined;
+      if (children !== undefined) {
+        for (const child of children) { pending.push(child); }
+      }
+    }
+  }
+  if (node['cover'] !== undefined) {
+    return thumbFromPhoto(node['cover'] as TdObject | undefined);
+  }
+  return EMPTY_THUMB_INFO;
+}
+
+export function extractDownloadThumb(message: TdObject | undefined, fileId: number = 0): DownloadThumbInfo {
+  const content = message?.['content'] as TdObject | undefined;
+  if (content === undefined) {
+    return EMPTY_THUMB_INFO;
+  }
+  return thumbFromContentNode(content, fileId);
+}
+
 export function parseDownloadEntry(raw: TdObject): DownloadEntry {
   const message = raw['message'] as TdObject | undefined;
   const content = message !== undefined ? (message['content'] as TdObject | undefined) : undefined;
   const fileId = (raw['file_id'] as number | undefined) ?? 0;
+  const thumb: DownloadThumbInfo = extractDownloadThumb(message, fileId);
   return {
     fileName: downloadFileName(message, fileId),
     contentType: content !== undefined ? ((content['@type'] as string | undefined) ?? '') : '',
@@ -185,7 +448,10 @@ export function parseDownloadEntry(raw: TdObject): DownloadEntry {
     preview: message !== undefined ? formatPreview(message) : '',
     addDate: safeCount(raw['add_date']),
     completeDate: safeCount(raw['complete_date']),
-    isPaused: (raw['is_paused'] as boolean | undefined) ?? false
+    isPaused: (raw['is_paused'] as boolean | undefined) ?? false,
+    thumbFileId: thumb.fileId,
+    thumbPath: thumb.path,
+    miniThumb: thumb.miniThumb
   };
 }
 

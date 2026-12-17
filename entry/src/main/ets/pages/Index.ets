@@ -1,5 +1,6 @@
 import { showToast } from '../util/toast';
 import { collapseFloatingVideo } from '../util/floatingVideoRuntime';
+import { installPipFallbackViewer } from './chat/VideoPipRestoreOverlay';
 import { accountRegistry, TdAccountSummary } from '../tdkit/AccountRegistry';
 import { notifySlotAction, NOTIFY_DROP, NOTIFY_SWITCH } from '../util/notifySlot';
 import { switchAccountWithLiveWindow } from '../util/accountSwitch';
@@ -88,6 +89,7 @@ struct Index {
   private deepLinkTimer: number = -1;
 
   aboutToAppear(): void {
+    installPipFallbackViewer();
     this.bindAuthService();
     this.offConn = getTdClient().onUpdate('updateConnectionState', (u: TdObject): void => {
       const st: TdObject | undefined = u['state'] as TdObject | undefined;

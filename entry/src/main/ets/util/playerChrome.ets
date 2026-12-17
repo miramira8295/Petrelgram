@@ -25,6 +25,54 @@ export const CONTROL_TRACK_SOFT: string = '#804C5259';
 export const CONTROL_TRACK_SOFT_FILL: string = '#8E969E';
 // 已播放段和拇指同色。
 export const CONTROL_TRACK: ResourceColor = '#FFFFFF';
+export const SEEK_BAR_HEIGHT_VP: number = 20;
+export const SEEK_TRACK_HEIGHT_VP: number = 3;
+export const SEEK_THUMB_DIAMETER_VP: number = 12;
+export const SEEK_THUMB_RADIUS_VP: number = SEEK_THUMB_DIAMETER_VP / 2;
+
+export function seekProgressRatio(positionMs: number, durationMs: number): number {
+  if (!Number.isFinite(positionMs) || !Number.isFinite(durationMs) || durationMs <= 0) {
+    return 0;
+  }
+  return Math.max(0, Math.min(1, positionMs / durationMs));
+}
+
+export function seekBarInsetVp(containerWidthVp: number,
+  thumbRadiusVp: number = SEEK_THUMB_RADIUS_VP): number {
+  if (!Number.isFinite(containerWidthVp) || containerWidthVp <= 0) {
+    return thumbRadiusVp;
+  }
+  return Math.min(thumbRadiusVp, containerWidthVp / 2);
+}
+
+export function seekTrackWidthVp(containerWidthVp: number,
+  thumbRadiusVp: number = SEEK_THUMB_RADIUS_VP): number {
+  if (!Number.isFinite(containerWidthVp) || containerWidthVp <= 0) {
+    return 0;
+  }
+  return Math.max(0, containerWidthVp - seekBarInsetVp(containerWidthVp, thumbRadiusVp) * 2);
+}
+
+export function seekThumbLeftVp(containerWidthVp: number, ratio: number,
+  thumbRadiusVp: number = SEEK_THUMB_RADIUS_VP): number {
+  const clamped: number = Number.isFinite(ratio) ? Math.max(0, Math.min(1, ratio)) : 0;
+  return seekTrackWidthVp(containerWidthVp, thumbRadiusVp) * clamped;
+}
+
+export function landscapeHorizontalInsetVp(cutoutSafeVp: number): number {
+  const safe: number = Number.isFinite(cutoutSafeVp) && cutoutSafeVp > 0 ? cutoutSafeVp : 0;
+  return Math.max(12, safe + 6);
+}
+
+export function playerControlBarHorizontalMarginVp(landscape: boolean, cutoutSafeVp: number): number {
+  return landscape ? landscapeHorizontalInsetVp(cutoutSafeVp) : 12;
+}
+
+// 横屏下系统栏已隐藏，bottomSafeHeight 常保留竖屏导航条高度；压紧到 10vp 避免底栏浮得过高。
+export function playerControlBarBottomMarginVp(landscape: boolean, bottomSafeVp: number): number {
+  const safe: number = Number.isFinite(bottomSafeVp) && bottomSafeVp > 0 ? bottomSafeVp : 0;
+  return landscape ? 10 : Math.max(12, safe + 6);
+}
 
 export const SPEEDS: string[] = ['0.5', '1.0', '1.5', '2.0'];
 export const SPEED_LABELS: string[] = ['0.5x', '1.0x', '1.5x', '2.0x'];

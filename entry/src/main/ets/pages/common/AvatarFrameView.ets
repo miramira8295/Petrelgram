@@ -24,6 +24,7 @@ export struct AvatarFrameView {
   private generation: number = 0;
   private active: boolean = false;
   private loading: boolean = false;
+  private framesUnavailable: boolean = false;
   private lease: AvatarFrameLease<image.PixelMap> | null = null;
   private asset: AvatarFrameAsset<image.PixelMap> | null = null;
   private timesMs: number[] = [];
@@ -58,9 +59,25 @@ export struct AvatarFrameView {
     if (this.active) {
       if (this.asset !== null) {
         this.startClock();
+      } else if (this.framesUnavailable) {
+        if (this.allowVideoFallback && !this.fallback) {
+          this.fallback = true;
+        }
       } else {
         this.load();
       }
+    }
+  }
+
+  @Monitor('allowVideoFallback')
+  onFallbackPolicyChanged(): void {
+    if (!this.active) { return; }
+    if (this.allowVideoFallback) {
+      if (this.framesUnavailable && !this.fallback) {
+        this.fallback = true;
+      }
+    } else if (this.fallback) {
+      this.fallback = false;
     }
   }
 
@@ -87,6 +104,7 @@ export struct AvatarFrameView {
     this.reportedWorking = false;
     this.fallback = false;
     this.loading = false;
+    this.framesUnavailable = false;
     if (held !== null) {
       held.release();
       if (!chatEnv.appIsForeground) { trimAvatarFrames(); }
@@ -153,6 +171,7 @@ export struct AvatarFrameView {
           if (asset === null || asset.frames.length === 0) {
             held.release();
             this.lease = null;
+            this.framesUnavailable = true;
             if (this.allowVideoFallback) {
               this.fallback = true;
             }

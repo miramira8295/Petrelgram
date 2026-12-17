@@ -152,5 +152,10 @@ export default function sendPermissionsTest() {
       const port = new PermissionPort(); port.types = [];
       expect(await denied(() => requireForwardPermissions(port.send, 10, 20, [1]))).assertTrue();
     });
+    it('1对1语音和视频通话附件不受消息发送权限限制', 0, () => {
+      const deniedAll = allPermissions(false);
+      expect(canAttach(deniedAll, 'voiceCall')).assertTrue();
+      expect(canAttach(deniedAll, 'videoCall')).assertTrue();
+    });
   });
 }

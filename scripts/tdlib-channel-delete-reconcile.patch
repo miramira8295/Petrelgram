@@ -1,0 +1,243 @@
+diff --git a/td/telegram/MessagesManager.cpp b/td/telegram/MessagesManager.cpp
+index 4cf810102..d2d3f75b9 100644
+--- a/td/telegram/MessagesManager.cpp
++++ b/td/telegram/MessagesManager.cpp
+@@ -3605,7 +3605,7 @@ MessagesManager::~MessagesManager() {
+       message_to_replied_media_timestamp_messages_, story_to_replied_media_timestamp_messages_,
+       notification_group_id_to_dialog_id_, pending_get_channel_differences_, active_get_channel_differences_,
+       get_channel_difference_to_log_event_id_, channel_get_difference_retry_timeouts_, is_channel_difference_finished_,
+-      expected_channel_pts_, expected_channel_max_message_id_, dialog_bot_command_message_ids_,
++      expected_channel_pts_, expected_channel_max_message_id_, last_channel_tail_verify_time_, dialog_bot_command_message_ids_,
+       message_full_id_to_file_source_id_, last_outgoing_forwarded_message_date_, dialog_viewed_messages_,
+       previous_repaired_read_inbox_max_message_id_, failed_to_load_dialogs_);
+   LOG(DEBUG) << "Complete MessagesManager destructor";
+@@ -35405,7 +35405,10 @@ void MessagesManager::on_get_channel_dialog(DialogId dialog_id, MessageId last_m
+       set_dialog_last_new_message_id(d, last_message_id,
+                                      "on_get_channel_dialog 40");  // skip updates about some messages
+     }
++  } else if (!td_->auth_manager_->is_bot() && d->last_new_message_id.is_valid()) {
++    delete_stale_channel_tail_messages(d, last_message_id);
+   }
++  last_channel_tail_verify_time_.erase(dialog_id);
+ 
+   if (d->last_read_inbox_message_id.is_valid() && !d->last_read_inbox_message_id.is_server() &&
+       read_inbox_max_message_id == d->last_read_inbox_message_id.get_prev_server_message_id()) {
+@@ -35827,6 +35830,191 @@ void MessagesManager::after_get_channel_difference(DialogId dialog_id, bool succ
+     d->pending_order = DEFAULT_ORDER;
+     update_dialog_pos(d, "after_get_channel_difference 3");
+   }
++  if (success && d != nullptr && have_access && d->open_count > 0 && !td_->auth_manager_->is_bot()) {
++    maybe_verify_channel_tail_messages_on_server(dialog_id);
++  }
++}
++
++void MessagesManager::delete_stale_channel_tail_messages(Dialog *d, MessageId server_last_message_id) {
++  CHECK(d != nullptr);
++  CHECK(!td_->auth_manager_->is_bot());
++  if (d->dialog_id.get_type() != DialogType::Channel ||
++      (server_last_message_id.is_valid() && !server_last_message_id.is_server())) {
++    return;
++  }
++
++  vector<MessageId> stale_ids;
++  auto mem_ids = d->ordered_messages.find_newer_messages(server_last_message_id);
++  for (auto id : mem_ids) {
++    if (id.is_server() && !is_deleted_message(d, id)) {
++      stale_ids.push_back(id);
++    }
++  }
++  if (d->last_message_id.is_server() && d->last_message_id > server_last_message_id &&
++      !is_deleted_message(d, d->last_message_id)) {
++    stale_ids.push_back(d->last_message_id);
++  }
++  if (G()->use_message_database() && d->last_database_message_id.is_valid() &&
++      d->last_database_message_id > server_last_message_id) {
++    if (auto *message_db = G()->td_db()->get_message_db_sync()) {
++      MessageId cursor = MessageId::max();
++      for (int32 batch = 0; batch < 10; batch++) {
++        MessageDbMessagesQuery db_query;
++        db_query.dialog_id = d->dialog_id;
++        db_query.filter = MessageSearchFilter::Empty;
++        db_query.from_message_id = cursor;
++        db_query.offset = 0;
++        db_query.limit = 200;
++        auto db_messages = message_db->get_messages(std::move(db_query));
++        if (db_messages.empty()) {
++          break;
++        }
++        MessageId oldest_in_batch;
++        bool reached_cutoff = false;
++        for (const auto &db_msg : db_messages) {
++          if (db_msg.message_id <= server_last_message_id) {
++            reached_cutoff = true;
++            break;
++          }
++          if (db_msg.message_id.is_server() && !is_deleted_message(d, db_msg.message_id)) {
++            stale_ids.push_back(db_msg.message_id);
++          }
++          if (!oldest_in_batch.is_valid() || db_msg.message_id < oldest_in_batch) {
++            oldest_in_batch = db_msg.message_id;
++          }
++        }
++        if (reached_cutoff || !oldest_in_batch.is_valid() || oldest_in_batch >= cursor) {
++          break;
++        }
++        cursor = oldest_in_batch;
++      }
++    }
++  }
++  if (stale_ids.empty()) {
++    return;
++  }
++  std::sort(stale_ids.begin(), stale_ids.end(), std::greater<MessageId>());
++  stale_ids.erase(std::unique(stale_ids.begin(), stale_ids.end()), stale_ids.end());
++
++  LOG(WARNING) << "Petrelgram delete " << stale_ids.size() << " stale channel tail messages newer than "
++               << server_last_message_id << " in " << d->dialog_id;
++  do_delete_dialog_messages(d, stale_ids, false, "on_get_channel_dialog_stale_tail");
++}
++
++void MessagesManager::maybe_verify_channel_tail_messages_on_server(DialogId dialog_id) {
++  static constexpr double CHANNEL_TAIL_VERIFY_COOLDOWN = 120.0;
++  static constexpr int32 CHANNEL_TAIL_VERIFY_LIMIT = 30;
++
++  if (G()->close_flag() || td_->auth_manager_->is_bot() || dialog_id.get_type() != DialogType::Channel ||
++      td_->dialog_manager_->is_monoforum_channel(dialog_id) || running_get_channel_difference(dialog_id)) {
++    return;
++  }
++  const Dialog *d = get_dialog(dialog_id);
++  if (d == nullptr || d->open_count == 0 || d->is_empty || is_dialog_sponsored(d) ||
++      !d->last_new_message_id.is_valid()) {
++    return;
++  }
++  if (!td_->dialog_manager_->have_input_peer(dialog_id, false, AccessRights::Read) ||
++      !td_->chat_manager_->have_channel(dialog_id.get_channel_id())) {
++    return;
++  }
++
++  double now = Time::now();
++  auto time_it = last_channel_tail_verify_time_.find(dialog_id);
++  if (time_it != last_channel_tail_verify_time_.end() && now - time_it->second < CHANNEL_TAIL_VERIFY_COOLDOWN) {
++    return;
++  }
++  last_channel_tail_verify_time_[dialog_id] = now;
++
++  if (G()->use_message_database() && G()->td_db()->get_message_db_async() != nullptr) {
++    MessageDbMessagesQuery db_query;
++    db_query.dialog_id = dialog_id;
++    db_query.filter = MessageSearchFilter::Empty;
++    db_query.from_message_id = MessageId::max();
++    db_query.offset = 0;
++    db_query.limit = CHANNEL_TAIL_VERIFY_LIMIT;
++    G()->td_db()->get_message_db_async()->get_messages(
++        std::move(db_query),
++        PromiseCreator::lambda([actor_id = actor_id(this), dialog_id](Result<vector<MessageDbDialogMessage>> r_messages) {
++          if (r_messages.is_error()) {
++            return;
++          }
++          send_closure(actor_id, &MessagesManager::on_get_channel_tail_messages_from_database, dialog_id,
++                       r_messages.move_as_ok());
++        }));
++  } else {
++    send_verify_channel_tail_messages_on_server(dialog_id, {});
++  }
++}
++
++void MessagesManager::on_get_channel_tail_messages_from_database(DialogId dialog_id,
++                                                                  vector<MessageDbDialogMessage> messages) {
++  vector<MessageId> db_ids;
++  db_ids.reserve(messages.size());
++  for (const auto &m : messages) {
++    if (m.message_id.is_server()) {
++      db_ids.push_back(m.message_id);
++    }
++  }
++  send_verify_channel_tail_messages_on_server(dialog_id, std::move(db_ids));
++}
++
++void MessagesManager::send_verify_channel_tail_messages_on_server(DialogId dialog_id,
++                                                                  vector<MessageId> candidate_message_ids) {
++  static constexpr int32 CHANNEL_TAIL_VERIFY_LIMIT = 30;
++
++  if (G()->close_flag() || td_->auth_manager_->is_bot() || dialog_id.get_type() != DialogType::Channel ||
++      td_->dialog_manager_->is_monoforum_channel(dialog_id)) {
++    return;
++  }
++  const Dialog *d = get_dialog(dialog_id);
++  if (d == nullptr || d->open_count == 0 || d->is_empty || is_dialog_sponsored(d) ||
++      !d->last_new_message_id.is_valid()) {
++    return;
++  }
++  if (!td_->dialog_manager_->have_input_peer(dialog_id, false, AccessRights::Read) ||
++      !td_->chat_manager_->have_channel(dialog_id.get_channel_id())) {
++    return;
++  }
++
++  if (d->last_message_id.is_server()) {
++    candidate_message_ids.push_back(d->last_message_id);
++  }
++  auto it = d->ordered_messages.get_const_iterator(MessageId::max());
++  int32 walked = 0;
++  while (*it != nullptr && walked < CHANNEL_TAIL_VERIFY_LIMIT) {
++    MessageId id = (*it)->get_message_id();
++    if (id.is_server()) {
++      candidate_message_ids.push_back(id);
++      walked++;
++    }
++    --it;
++  }
++
++  vector<MessageId> ids;
++  ids.reserve(candidate_message_ids.size());
++  for (auto id : candidate_message_ids) {
++    if (id.is_server() && id <= d->last_new_message_id && !is_deleted_message(d, id)) {
++      ids.push_back(id);
++    }
++  }
++  if (ids.empty()) {
++    return;
++  }
++  std::sort(ids.begin(), ids.end(), std::greater<MessageId>());
++  ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
++  if (static_cast<int32>(ids.size()) > CHANNEL_TAIL_VERIFY_LIMIT) {
++    ids.resize(CHANNEL_TAIL_VERIFY_LIMIT);
++  }
++
++  vector<MessageFullId> full_ids;
++  full_ids.reserve(ids.size());
++  for (auto id : ids) {
++    full_ids.emplace_back(dialog_id, id);
++  }
++  LOG(INFO) << "Petrelgram verify channel tail messages on server: count=" << full_ids.size()
++            << " in " << dialog_id;
++  get_messages_from_server(std::move(full_ids), Promise<Unit>(), "verify_channel_tail_messages");
+ }
+ 
+ bool MessagesManager::need_reload_message_from_server(DialogId dialog_id, const Message *m) const {
+diff --git a/td/telegram/MessagesManager.h b/td/telegram/MessagesManager.h
+index 2095ef9c3..d5fde726c 100644
+--- a/td/telegram/MessagesManager.h
++++ b/td/telegram/MessagesManager.h
+@@ -3172,6 +3172,14 @@ class MessagesManager final : public Actor {
+ 
+   void after_get_channel_difference(DialogId dialog_id, bool success);
+ 
++  void delete_stale_channel_tail_messages(Dialog *d, MessageId server_last_message_id);
++
++  void maybe_verify_channel_tail_messages_on_server(DialogId dialog_id);
++
++  void on_get_channel_tail_messages_from_database(DialogId dialog_id, vector<MessageDbDialogMessage> messages);
++
++  void send_verify_channel_tail_messages_on_server(DialogId dialog_id, vector<MessageId> candidate_message_ids);
++
+   static void on_channel_get_difference_timeout_callback(void *messages_manager_ptr, int64 dialog_id_int);
+ 
+   static void on_pending_message_views_timeout_callback(void *messages_manager_ptr, int64 dialog_id_int);
+@@ -3495,6 +3503,7 @@ class MessagesManager final : public Actor {
+   FlatHashSet<DialogId, DialogIdHash> is_channel_difference_finished_;
+   FlatHashMap<DialogId, int32, DialogIdHash> expected_channel_pts_;
+   FlatHashMap<DialogId, MessageId, DialogIdHash> expected_channel_max_message_id_;
++  FlatHashMap<DialogId, double, DialogIdHash> last_channel_tail_verify_time_;
+ 
+   MultiTimeout channel_get_difference_timeout_{"ChannelGetDifferenceTimeout"};
+   MultiTimeout channel_get_difference_retry_timeout_{"ChannelGetDifferenceRetryTimeout"};

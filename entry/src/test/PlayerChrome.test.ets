@@ -2,8 +2,11 @@ import { HOLD_SPEED_LIMIT_OPTIONS, normalizeHoldSpeedLimit } from '../main/ets/u
 import { describe, expect, it } from '@ohos/hypium';
 import holdRewindTest from './HoldRewind.test';
 import {
-  DEFAULT_SPEED_IDX, QUICK_SEEK_MS, holdSpeedAt, holdSpeedCap, holdSpeedMuted, SPEEDS, SPEED_LABELS,
-  formatMs, formatSpeed, nextSeekFeedbackMs
+  DEFAULT_SPEED_IDX, QUICK_SEEK_MS, SEEK_THUMB_DIAMETER_VP, SEEK_THUMB_RADIUS_VP,
+  holdSpeedAt, holdSpeedCap, holdSpeedMuted, SPEEDS, SPEED_LABELS,
+  formatMs, formatSpeed, landscapeHorizontalInsetVp, nextSeekFeedbackMs,
+  playerControlBarBottomMarginVp, playerControlBarHorizontalMarginVp,
+  seekBarInsetVp, seekProgressRatio, seekThumbLeftVp, seekTrackWidthVp
 } from '../main/ets/util/playerChrome';
 
 export default function playerChromeTest() {
@@ -124,6 +127,52 @@ export default function playerChromeTest() {
       expect(holdSpeedMuted(8)).assertFalse();
       expect(holdSpeedMuted(16)).assertTrue();
       expect(holdSpeedMuted(32)).assertTrue();
+    });
+
+    it('进度比例钳位非有限值与越界时长', 0, () => {
+      expect(seekProgressRatio(0, 0)).assertEqual(0);
+      expect(seekProgressRatio(500, -10)).assertEqual(0);
+      expect(seekProgressRatio(-100, 1000)).assertEqual(0);
+      expect(seekProgressRatio(500, 1000)).assertEqual(0.5);
+      expect(seekProgressRatio(1200, 1000)).assertEqual(1);
+      expect(seekProgressRatio(Number.NaN, 1000)).assertEqual(0);
+    });
+
+    it('进度条左右内缩与拇指在0%/50%/100%处严格对齐轨道端点', 0, () => {
+      const widthVp: number = 212;
+      const inset: number = seekBarInsetVp(widthVp);
+      const trackW: number = seekTrackWidthVp(widthVp);
+      expect(inset).assertEqual(SEEK_THUMB_RADIUS_VP);
+      expect(trackW).assertEqual(widthVp - SEEK_THUMB_DIAMETER_VP);
+      // 0%：拇指圆心落在轨道左端 inset 处（left = 0）
+      expect(seekThumbLeftVp(widthVp, 0) + SEEK_THUMB_RADIUS_VP).assertEqual(inset);
+      // 50%：拇指圆心落在容器正中
+      expect(seekThumbLeftVp(widthVp, 0.5) + SEEK_THUMB_RADIUS_VP).assertEqual(widthVp / 2);
+      // 100%：拇指圆心落在轨道右端 widthVp - inset 处，右缘贴齐 widthVp 无溢出
+      expect(seekThumbLeftVp(widthVp, 1) + SEEK_THUMB_RADIUS_VP).assertEqual(widthVp - inset);
+      expect(seekThumbLeftVp(widthVp, 1) + SEEK_THUMB_DIAMETER_VP).assertEqual(widthVp);
+      // 极窄或 0 宽安全兜底
+      expect(seekBarInsetVp(8)).assertEqual(4);
+      expect(seekTrackWidthVp(8)).assertEqual(0);
+      expect(seekThumbLeftVp(0, 1)).assertEqual(0);
+    });
+
+    it('横屏左右安全区避让挖孔并下限为12vp', 0, () => {
+      expect(landscapeHorizontalInsetVp(0)).assertEqual(12);
+      expect(landscapeHorizontalInsetVp(-5)).assertEqual(12);
+      expect(landscapeHorizontalInsetVp(Number.NaN)).assertEqual(12);
+      expect(landscapeHorizontalInsetVp(4)).assertEqual(12);
+      expect(landscapeHorizontalInsetVp(32)).assertEqual(38);
+      expect(playerControlBarHorizontalMarginVp(false, 32)).assertEqual(12);
+      expect(playerControlBarHorizontalMarginVp(true, 32)).assertEqual(38);
+    });
+
+    it('横屏压紧底栏下边距且竖屏保留导航条安全区', 0, () => {
+      expect(playerControlBarBottomMarginVp(true, 28)).assertEqual(10);
+      expect(playerControlBarBottomMarginVp(true, 0)).assertEqual(10);
+      expect(playerControlBarBottomMarginVp(false, 28)).assertEqual(34);
+      expect(playerControlBarBottomMarginVp(false, 0)).assertEqual(12);
+      expect(playerControlBarBottomMarginVp(false, Number.NaN)).assertEqual(12);
     });
   });
 }

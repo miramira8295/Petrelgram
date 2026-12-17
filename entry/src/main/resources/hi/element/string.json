@@ -109,6 +109,10 @@
       "value": "कॉल हो रही है…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "घंटी बज रही है…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "वीडियो कॉल"
     },
@@ -8533,6 +8537,14 @@
       "value": "गोल वीडियो"
     },
     {
+      "name": "cp_voice_call",
+      "value": "वॉइस कॉल"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "वीडियो कॉल"
+    },
+    {
       "name": "cp_dice",
       "value": "पासा"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "ब्राउज़र में खोलें"
+      "value": "बाहरी ऐप में खोलें"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "बंद होने पर लिंक सिस्टम ब्राउज़र में खुलते हैं"
+      "value": "बंद होने पर लिंक बाहरी ऐप या सिस्टम ब्राउज़र में खुलते हैं"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "इस सूची में वे डाउनलोड दिखते हैं जिनका स्रोत दर्ज है। कैश के कुल आकार में प्रोफ़ाइल फ़ोटो और स्टिकर जैसी फ़ाइलें भी शामिल हैं।"
+      "value": "इस सूची में वे डाउनलोड और कैश दिखते हैं जिनका स्रोत दर्ज है। ऊपर दिखाए गए कुल कैश में चैट में अपने आप चलने वाले मीडिया, पुराने कैश फ़ाइलें, प्रोफ़ाइल फ़ोटो और स्टिकर भी शामिल हैं।"
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "डिफ़ॉल्ट वीडियो गुणवत्ता"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "वीडियो खोलते और चैट में प्रीफ़ेच करते समय पसंदीदा रिज़ॉल्यूशन (यदि मूल फ़ाइल स्थानीय कैश में है तो वही चलती है)।"
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "मूल (उच्चतम)"
     }
   ]
 }

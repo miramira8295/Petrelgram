@@ -22,14 +22,19 @@ const ROUTE_TRACE_NAMES: string[] = ROUTE_NAMES.map((name: string): string => `P
 export class DrawnRouteMetrics {
   epoch: number = 0;
   private counts: number[] = new Array<number>(ROUTE_NAMES.length).fill(0);
+  private lastStructuredReason: string = '';
   record(reason: DrawnRouteReason): void {
     if (this.counts[reason] < 2147483647) { this.counts[reason]++; }
     drawnStageMetrics.markRoute(ROUTE_TRACE_NAMES[reason]);
   }
-  reset(): void { this.counts.fill(0); this.epoch++; }
+  recordStructuredReason(reason: string): void {
+    if (reason !== '') { this.lastStructuredReason = reason; }
+  }
+  reset(): void { this.counts.fill(0); this.lastStructuredReason = ''; this.epoch++; }
   summary(): string {
     let result = '[DrawnRoute] scope=process_since_log_clear unit=route_entry_or_change includes_predict=true';
     for (let i = 0; i < ROUTE_NAMES.length; i++) { result += ` ${ROUTE_NAMES[i]}=${this.counts[i]}`; }
+    if (this.lastStructuredReason !== '') { result += ` structured=${this.lastStructuredReason}`; }
     return result + '\n';
   }
 }

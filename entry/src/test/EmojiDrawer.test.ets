@@ -114,5 +114,28 @@ export default function emojiDrawerTest() {
       state.closingToIme = true;
       expect(state.topOverlap(28)).assertEqual(0);
     });
+    it('resolved_top_height_respects_cur_resize_clamp', 0, (): void => {
+      const state = new EmojiDrawerState();
+      expect(state.resolvedTopHeight(0)).assertEqual(0);
+      state.fullViewportH = 800;
+      state.curResizeH = 500;
+      expect(state.resolvedTopHeight(100)).assertEqual(500);
+      expect(state.resolvedTopHeight(350)).assertEqual(450);
+      state.closingImeToDrawer = true;
+      expect(state.resolvedTopHeight(100)).assertEqual(700);
+    });
+    it('drawer_step_scroll_delta_tracks_open_close_and_clamps_rest_floor', 0, (): void => {
+      const state = new EmojiDrawerState();
+      state.fullViewportH = 800;
+      // Opening 0 -> 100 moves top down by 100 while bottomGap shrinks 24 (30 -> 6): net +76.
+      expect(state.drawerStepScrollDelta(0, 100, 30, 6, false)).assertEqual(76);
+      // Closing 100 -> 24 moves bubbles down cleanly: (700 - 6) - (776 - 6) = -76.
+      expect(state.drawerStepScrollDelta(100, 24, 30, 6, false)).assertEqual(-76);
+      // Closing through the final [24, 0] ramp absorbs the gap expansion 1:1 -> zero delta.
+      expect(state.drawerStepScrollDelta(24, 0, 30, 6, false)).assertEqual(0);
+      // While curResizeH clamps both heights, net scroll delta is zero.
+      state.curResizeH = 500;
+      expect(state.drawerStepScrollDelta(200, 100, 30, 6, false)).assertEqual(0);
+    });
   });
 }

@@ -1,19 +1,43 @@
 import { TdClient } from '../tdkit/TdClient';
 import { getChatStore } from '../tdkit/Globals';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
+import { ChatEntry } from './ChatEntry';
+import { ChatStore } from './ChatStore';
+import { lastMessageSendStateFrom } from './ChatEntry';
 import { formatPreview, previewThumbOf } from '../util/formatPreview';
 import {
-  ForumTopicRow, applyLocalTopicRead, applyTopicCustomEmoji, applyTopicInfoUpdate, applyTopicUpdate,
-  parseForumTopic, reconcileTopicRowWithReadWatermark, replaceForumTopicRow, sortTopicRows, topicIdOfMessage
+  FilteredHistoryAnalysis, FilteredHistoryItem, analyzeFilteredChatHistory, computeFilteredUnreadCount
+} from '../util/chatFilterState';
+import {
+  ForumParentUnreadDecision, ForumTopicRow, applyLocalTopicRead, applyTopicCustomEmoji, applyTopicInfoUpdate,
+  applyTopicUpdate, decideForumParentUnread, forumTopicsHasMore, parseForumTopic, reconcileTopicRowWithReadWatermark,
+  replaceForumTopicRow, sortTopicRows, topicIdOfMessage
 } from '../util/forumTopicModel';
 import {
-  knownForumTopicRead, noteForumTopicRead, subscribeForumTopicRead
+  claimForumChatHistorySync, knownForumTopicRead, noteForumTopicRead, rollbackForumChatHistorySync,
+  subscribeForumTopicRead
 } from '../util/forumReadWatermark';
+import { SOURCE_CHAT_HISTORY, SOURCE_FORUM_TOPIC } from '../util/viewMessageSource';
 import { str } from '../util/strings';
 import { logE } from '../util/log';
 
 const PARTIAL_READ_REFRESH_MS: number = 600;
 const NEW_MESSAGE_REFRESH_MS: number = 350;
+const TOPIC_FILTER_PROBE_LIMIT: number = 20;
+
+interface TopicNormalPreview {
+  messageId: number;
+  text: string;
+  senderName: string;
+  thumb: string;
+  date: number;
+  sendState: string;
+}
+
+interface TopicUnreadDeduction {
+  blockedCount: number;
+  normalCount: number;
+}
 
 function staticEmojiFileOf(sticker: TdObject): TdObject | undefined {
   const thumb = sticker['thumbnail'] as TdObject | undefined;
@@ -79,8 +103,15 @@ export class ForumTopicsStore {
   private unsubs: Array<() => void> = [];
   private topicRefreshTimers: Map<number, number> = new Map<number, number>();
   private topicRefreshInFlight: Set<number> = new Set<number>();
+  private topicNormalPreviews: Map<number, TopicNormalPreview> = new Map<number, TopicNormalPreview>();
+  private topicFilterProbeSig: Map<number, string> = new Map<number, string>();
+  private topicFilterProbing: Set<number> = new Set<number>();
+  private topicSilentReadSentUpTo: Map<number, number> = new Map<number, number>();
+  private topicUnreadDeduct: Map<number, TopicUnreadDeduction> = new Map<number, TopicUnreadDeduction>();
   // 作废在途请求：换会话或关闭之后回来的那一发不能再写进 rows。
   private loadSeq: number = 0;
+  private hasMoreTopics: boolean = false;
+  private reconcilingReload: boolean = false;
 
   constructor(client: TdClient) {
     this.client = client;
@@ -131,6 +162,12 @@ export class ForumTopicsStore {
     this.query = '';
     this.rows = [];
     this.state = 'loading';
+    this.hasMoreTopics = false;
+    this.topicNormalPreviews.clear();
+    this.topicFilterProbeSig.clear();
+    this.topicFilterProbing.clear();
+    this.topicSilentReadSentUpTo.clear();
+    this.topicUnreadDeduct.clear();
     if (chatId === 0) {
       this.state = 'error';
       this.notify();
@@ -176,6 +213,7 @@ export class ForumTopicsStore {
         !this.topicRefreshInFlight.has(topicId)) {
         this.scheduleTopicRefresh(topicId, PARTIAL_READ_REFRESH_MS);
       }
+      this.reconcileParentChatUnread();
     }));
     this.unsubs.push(this.client.onUpdate('updateNewMessage', (u: TdObject): void => {
       const msg = u['message'] as TdObject | undefined;
@@ -200,7 +238,21 @@ export class ForumTopicsStore {
         !this.topicRefreshInFlight.has(topicId)) {
         this.scheduleTopicRefresh(topicId, PARTIAL_READ_REFRESH_MS);
       }
+      this.reconcileParentChatUnread();
     }));
+    try {
+      const chatStore = getChatStore();
+      if (typeof chatStore.subscribeFilterChanges === 'function') {
+        this.unsubs.push(chatStore.subscribeFilterChanges((): void => {
+          this.topicNormalPreviews.clear();
+          this.topicFilterProbeSig.clear();
+          this.topicFilterProbing.clear();
+          this.topicSilentReadSentUpTo.clear();
+          this.topicUnreadDeduct.clear();
+          this.reload();
+        }));
+      }
+    } catch (_e) {}
     this.notify();
     this.reload();
   }
@@ -224,35 +276,42 @@ export class ForumTopicsStore {
         return;
       }
       const topics: TdObject[] = (res['topics'] as TdObject[] | undefined) ?? [];
+      this.hasMoreTopics = forumTopicsHasMore(res, topics.length);
       const stalePartialTopics: number[] = [];
-      this.rows = sortTopicRows(topics
-        .map((topic: TdObject): ForumTopicRow => {
-          const parsed: ForumTopicRow = this.parse(topic);
-          if (parsed.threadId <= 0) {
-            return parsed;
-          }
-          const serverRead: number = parsed.lastReadInboxId ?? 0;
-          const knownRead: number = knownForumTopicRead(chatId, parsed.threadId);
-          if (serverRead > knownRead) {
-            noteForumTopicRead(chatId, parsed.threadId, serverRead);
-            return parsed;
-          }
-          if (knownRead > serverRead) {
-            const reconciled: ForumTopicRow = reconcileTopicRowWithReadWatermark(parsed, knownRead);
-            if ((reconciled.lastMessageId ?? 0) > 0 && knownRead < (reconciled.lastMessageId ?? 0)) {
-              stalePartialTopics.push(parsed.threadId);
+      this.reconcilingReload = true;
+      try {
+        this.rows = sortTopicRows(topics
+          .map((topic: TdObject): ForumTopicRow => {
+            const parsed: ForumTopicRow = this.parse(topic);
+            if (parsed.threadId <= 0) {
+              return parsed;
             }
-            return reconciled;
-          }
-          return parsed;
-        })
-        .filter((row: ForumTopicRow): boolean => row.threadId > 0));
+            const serverRead: number = parsed.lastReadInboxId ?? 0;
+            const knownRead: number = knownForumTopicRead(chatId, parsed.threadId);
+            if (serverRead > knownRead) {
+              noteForumTopicRead(chatId, parsed.threadId, serverRead);
+              return parsed;
+            }
+            if (knownRead > serverRead) {
+              const reconciled: ForumTopicRow = reconcileTopicRowWithReadWatermark(parsed, knownRead);
+              if ((reconciled.lastMessageId ?? 0) > 0 && knownRead < (reconciled.lastMessageId ?? 0)) {
+                stalePartialTopics.push(parsed.threadId);
+              }
+              return reconciled;
+            }
+            return parsed;
+          })
+          .filter((row: ForumTopicRow): boolean => row.threadId > 0));
+      } finally {
+        this.reconcilingReload = false;
+      }
       this.state = 'ready';
       this.notify();
       this.resolveTopicCustomEmojis(seq, chatId);
       for (const topicId of stalePartialTopics) {
         this.scheduleTopicRefresh(topicId, PARTIAL_READ_REFRESH_MS);
       }
+      this.reconcileParentChatUnread();
     }).catch((e: TdError): void => {
       if (seq !== this.loadSeq || chatId !== this.chatId) {
         return;
@@ -308,6 +367,7 @@ export class ForumTopicsStore {
       if ((reconciled.iconCustomEmojiId ?? '') !== '' && (reconciled.iconCustomEmojiPath ?? '') === '') {
         this.resolveTopicCustomEmojis(seq, chatId);
       }
+      this.reconcileParentChatUnread();
     }).catch((_e: TdError): void => {
       this.topicRefreshInFlight.delete(topicId);
     });
@@ -372,25 +432,265 @@ export class ForumTopicsStore {
     this.unsubscribe();
     this.listeners = [];
     this.rows = [];
+    this.hasMoreTopics = false;
     this.chatId = 0;
     this.query = '';
+    this.topicNormalPreviews.clear();
+    this.topicFilterProbeSig.clear();
+    this.topicFilterProbing.clear();
+    this.topicSilentReadSentUpTo.clear();
+    this.topicUnreadDeduct.clear();
+  }
+
+  private reconcileParentChatUnread(): void {
+    if (this.chatId === 0 || this.state !== 'ready' || this.reconcilingReload ||
+      this.topicRefreshTimers.size > 0 || this.topicRefreshInFlight.size > 0) {
+      return;
+    }
+    let chatStore: ChatStore | undefined = undefined;
+    let entry: ChatEntry | undefined = undefined;
+    try {
+      chatStore = getChatStore();
+      entry = chatStore.entryOf(this.chatId);
+    } catch (_e) {
+      return;
+    }
+    if (chatStore === undefined || entry === undefined) {
+      return;
+    }
+    const decision: ForumParentUnreadDecision = decideForumParentUnread({
+      query: this.query,
+      rows: this.rows,
+      hasMoreTopics: this.hasMoreTopics,
+      hasPendingTopicRefresh: false,
+      chatRawUnreadCount: entry.rawUnreadCount,
+      chatUnreadCount: entry.unreadCount,
+      chatLastMessageId: entry.lastMessageId,
+      chatLastReadInboxId: entry.lastReadInboxId
+    });
+    if (!decision.covered) {
+      return;
+    }
+    chatStore.calibrateForumUnread(this.chatId, decision.calibratedUnreadCount);
+    if (decision.chatHistoryReadThroughId > 0) {
+      const targetChatId: number = this.chatId;
+      const readThroughId: number = decision.chatHistoryReadThroughId;
+      if (!claimForumChatHistorySync(targetChatId, readThroughId)) {
+        return;
+      }
+      const req: TdRequest = { '@type': 'viewMessages' };
+      req['chat_id'] = targetChatId;
+      req['message_ids'] = [readThroughId];
+      req['source'] = { '@type': SOURCE_CHAT_HISTORY } as TdObject;
+      req['force_read'] = true;
+      this.client.send(req).catch((e: TdError): void => {
+        rollbackForumChatHistorySync(targetChatId, readThroughId);
+        logE(`ForumTopicsStore.syncChatRead failed: ${e.message}`);
+      });
+    }
   }
 
   private parse(topic: TdObject): ForumTopicRow {
+    const info = topic['info'] as TdObject | undefined;
+    const threadId: number = info !== undefined
+      ? ((info['forum_topic_id'] as number | undefined) ?? 0) : 0;
     const last = topic['last_message'] as TdObject | undefined;
+    const lastId: number = last !== undefined && last !== null
+      ? ((last['id'] as number | undefined) ?? 0) : 0;
+    let chatStore: ChatStore | undefined = undefined;
     let senderName: string = '';
     try {
-      senderName = getChatStore().senderNameOf(last);
+      chatStore = getChatStore();
+      senderName = chatStore.senderNameOf(last);
     } catch (_e) {
       senderName = '';
     }
-    return parseForumTopic(
-      topic,
-      str('ft_topics'),
-      formatPreview(last ?? null),
-      senderName,
-      previewThumbOf(last ?? null)
-    );
+    const filtered: boolean = chatStore !== undefined &&
+      typeof chatStore.isMessageFiltered === 'function' &&
+      chatStore.isMessageFiltered(this.chatId, last);
+    if (!filtered) {
+      if (threadId > 0 && last !== undefined && last !== null) {
+        this.topicNormalPreviews.set(threadId, {
+          messageId: lastId,
+          text: formatPreview(last),
+          senderName,
+          thumb: previewThumbOf(last),
+          date: (last['date'] as number | undefined) ?? 0,
+          sendState: lastMessageSendStateFrom(
+            last, (topic['last_read_outbox_message_id'] as number | undefined) ?? 0, false, 'supergroup')
+        });
+      }
+      return parseForumTopic(
+        topic,
+        str('ft_topics'),
+        formatPreview(last ?? null),
+        senderName,
+        previewThumbOf(last ?? null)
+      );
+    }
+
+    const row: ForumTopicRow = parseForumTopic(topic, str('ft_topics'), '', '', '');
+    const cached: TopicNormalPreview | undefined = threadId > 0
+      ? this.topicNormalPreviews.get(threadId) : undefined;
+    if (cached !== undefined && cached.messageId !== lastId) {
+      row.lastMessageText = cached.text;
+      row.lastSenderName = cached.senderName;
+      row.lastMessageThumb = cached.thumb;
+      row.lastMessageDate = cached.date;
+      row.lastMessageSendState = cached.sendState;
+    }
+    if (row.unreadCount > 0 && threadId > 0) {
+      const silentReadUpTo: number = this.topicSilentReadSentUpTo.get(threadId) ?? 0;
+      const deduct: TopicUnreadDeduction | undefined = this.topicUnreadDeduct.get(threadId);
+      if (lastId > 0 && silentReadUpTo >= lastId) {
+        row.unreadCount = 0;
+      } else if (deduct !== undefined && deduct.blockedCount > 0) {
+        row.unreadCount = computeFilteredUnreadCount(row.unreadCount, deduct.blockedCount, deduct.normalCount);
+      }
+    }
+    if (threadId > 0) {
+      const readInbox: number = row.lastReadInboxId ?? 0;
+      const rawUnread: number = (topic['unread_count'] as number | undefined) ?? row.unreadCount;
+      const sig: string = `${lastId}:${readInbox}:${rawUnread}`;
+      if (this.topicFilterProbeSig.get(threadId) !== sig && !this.topicFilterProbing.has(threadId)) {
+        this.probeTopicHistory(threadId, readInbox, rawUnread, sig);
+      }
+    }
+    return row;
+  }
+
+  private probeTopicHistory(topicId: number, lastReadInboxId: number, rawUnread: number, sig: string): void {
+    const seq: number = this.loadSeq;
+    const chatId: number = this.chatId;
+    if (chatId === 0 || topicId <= 0 || this.topicFilterProbing.has(topicId)) {
+      return;
+    }
+    this.topicFilterProbing.add(topicId);
+    const req: TdRequest = { '@type': 'getForumTopicHistory' };
+    req['chat_id'] = chatId;
+    req['forum_topic_id'] = topicId;
+    req['from_message_id'] = 0;
+    req['offset'] = 0;
+    req['limit'] = TOPIC_FILTER_PROBE_LIMIT;
+    this.client.send(req).then((res: TdObject): void => {
+      this.topicFilterProbing.delete(topicId);
+      if (seq !== this.loadSeq || chatId !== this.chatId) {
+        return;
+      }
+      let chatStore: ChatStore | undefined = undefined;
+      try {
+        chatStore = getChatStore();
+      } catch (_e) {
+        return;
+      }
+      if (typeof chatStore.isMessageFiltered !== 'function') {
+        return;
+      }
+      const messages: TdObject[] = (res['messages'] as TdObject[] | undefined) ?? [];
+      const items: FilteredHistoryItem[] = [];
+      for (const msg of messages) {
+        items.push({
+          id: (msg['id'] as number | undefined) ?? 0,
+          isOutgoing: msg['is_outgoing'] === true,
+          blocked: chatStore.isMessageFiltered(chatId, msg),
+          containsUnreadMention: msg['contains_unread_mention'] === true
+        });
+      }
+      const analysis: FilteredHistoryAnalysis = analyzeFilteredChatHistory(
+        items, lastReadInboxId, rawUnread, TOPIC_FILTER_PROBE_LIMIT);
+      this.topicFilterProbeSig.set(topicId, sig);
+      if (analysis.firstNormalIndex >= 0 && analysis.firstNormalIndex < messages.length) {
+        const normalMsg: TdObject = messages[analysis.firstNormalIndex];
+        const normalId: number = (normalMsg['id'] as number | undefined) ?? 0;
+        const rowNow: ForumTopicRow | undefined = this.rows.find(
+          (r: ForumTopicRow): boolean => r.threadId === topicId);
+        this.topicNormalPreviews.set(topicId, {
+          messageId: normalId,
+          text: formatPreview(normalMsg),
+          senderName: chatStore.senderNameOf(normalMsg),
+          thumb: previewThumbOf(normalMsg),
+          date: (normalMsg['date'] as number | undefined) ?? 0,
+          sendState: lastMessageSendStateFrom(
+            normalMsg, rowNow !== undefined ? (rowNow.lastReadOutboxId ?? 0) : 0, false, 'supergroup')
+        });
+      }
+      if (analysis.canSilentRead && analysis.maxBlockedUnreadId > 0) {
+        this.topicUnreadDeduct.set(topicId, {
+          blockedCount: analysis.blockedUnreadIds.length,
+          normalCount: 0
+        });
+        const prevSent: number = this.topicSilentReadSentUpTo.get(topicId) ?? 0;
+        if (analysis.maxBlockedUnreadId > prevSent) {
+          this.topicSilentReadSentUpTo.set(topicId, analysis.maxBlockedUnreadId);
+          noteForumTopicRead(chatId, topicId, analysis.maxBlockedUnreadId);
+          const messageIds: number[] = [analysis.maxBlockedUnreadId];
+          for (const mid of analysis.blockedUnreadMentionIds) {
+            if (mid > 0 && messageIds.indexOf(mid) < 0) {
+              messageIds.push(mid);
+            }
+          }
+          const viewReq: TdRequest = { '@type': 'viewMessages' };
+          viewReq['chat_id'] = chatId;
+          viewReq['message_ids'] = messageIds;
+          viewReq['source'] = { '@type': SOURCE_FORUM_TOPIC } as TdObject;
+          viewReq['force_read'] = true;
+          this.client.send(viewReq).catch((err: TdError): void => {
+            logE(`ForumTopicsStore.silentTopicRead failed: ${err.message}`);
+          });
+        }
+      } else if (analysis.blockedUnreadIds.length > 0) {
+        this.topicUnreadDeduct.set(topicId, {
+          blockedCount: analysis.blockedUnreadIds.length,
+          normalCount: analysis.normalUnreadCount
+        });
+      }
+
+      let changed: boolean = false;
+      const preview: TopicNormalPreview | undefined = this.topicNormalPreviews.get(topicId);
+      const deduct: TopicUnreadDeduction | undefined = this.topicUnreadDeduct.get(topicId);
+      const updatedRows: ForumTopicRow[] = this.rows.map((row: ForumTopicRow): ForumTopicRow => {
+        if (row.threadId !== topicId) {
+          return row;
+        }
+        changed = true;
+        const nextUnread: number = analysis.canSilentRead
+          ? 0
+          : (deduct !== undefined && row.unreadCount > 0
+            ? computeFilteredUnreadCount(row.unreadCount, deduct.blockedCount, deduct.normalCount)
+            : row.unreadCount);
+        const nextReadInbox: number = analysis.canSilentRead
+          ? Math.max(row.lastReadInboxId ?? 0, analysis.maxBlockedUnreadId)
+          : (row.lastReadInboxId ?? 0);
+        return {
+          threadId: row.threadId,
+          name: row.name,
+          iconColor: row.iconColor,
+          iconCustomEmojiId: row.iconCustomEmojiId ?? '',
+          iconCustomEmojiPath: row.iconCustomEmojiPath ?? '',
+          iconEmoji: row.iconEmoji ?? '',
+          isGeneral: row.isGeneral,
+          isClosed: row.isClosed,
+          isPinned: row.isPinned,
+          unreadCount: nextUnread,
+          lastMessageText: preview !== undefined ? preview.text : row.lastMessageText,
+          lastMessageDate: preview !== undefined ? preview.date : (row.lastMessageDate ?? 0),
+          lastMessageId: row.lastMessageId ?? 0,
+          lastReadInboxId: nextReadInbox,
+          lastReadOutboxId: row.lastReadOutboxId ?? 0,
+          lastMessageSendState: preview !== undefined ? preview.sendState : (row.lastMessageSendState ?? 'none'),
+          lastSenderName: preview !== undefined ? preview.senderName : (row.lastSenderName ?? ''),
+          lastMessageThumb: preview !== undefined ? preview.thumb : (row.lastMessageThumb ?? ''),
+          isMuted: row.isMuted ?? false
+        };
+      });
+      if (changed) {
+        this.rows = updatedRows;
+        this.notify();
+        this.reconcileParentChatUnread();
+      }
+    }).catch((_e: TdError): void => {
+      this.topicFilterProbing.delete(topicId);
+    });
   }
 
   // 不是本会话的更新，应用器会原样把同一个数组还回来——据此跳过一次无谓的发布。

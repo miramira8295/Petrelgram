@@ -109,6 +109,10 @@
       "value": "Memanggil…"
     },
     {
+      "name": "call_state_ringing",
+      "value": "Berdering…"
+    },
+    {
       "name": "call_state_incoming_video",
       "value": "Panggilan video masuk"
     },
@@ -8533,6 +8537,14 @@
       "value": "Video melingkar"
     },
     {
+      "name": "cp_voice_call",
+      "value": "Panggilan Suara"
+    },
+    {
+      "name": "cp_video_call",
+      "value": "Panggilan Video"
+    },
+    {
       "name": "cp_dice",
       "value": "Dadu"
     },
@@ -10698,7 +10710,7 @@
     },
     {
       "name": "web_open_external",
-      "value": "Buka di browser"
+      "value": "Buka di aplikasi eksternal"
     },
     {
       "name": "web_page",
@@ -11286,7 +11298,7 @@
     },
     {
       "name": "chat_settings_in_app_browser_sub",
-      "value": "Jika nonaktif, tautan dibuka di peramban sistem"
+      "value": "Jika nonaktif, tautan dibuka di aplikasi eksternal atau peramban sistem"
     },
     {
       "name": "cp_live_a11y",
@@ -13462,7 +13474,7 @@
     },
     {
       "name": "dc_cache_without_downloads",
-      "value": "Daftar ini menampilkan unduhan yang sumbernya diketahui. Total cache juga mencakup file seperti foto profil dan stiker."
+      "value": "Daftar ini menampilkan unduhan dan cache yang sumbernya diketahui. Total cache di atas juga mencakup media obrolan yang diputar otomatis, file cache sebelumnya, foto profil, dan stiker."
     },
     {
       "name": "dc_notify_tap_for_controls",
@@ -13751,6 +13763,18 @@
     {
       "name": "session_relogin_failed",
       "value": "Failed to reset session. Please try again."
+    },
+    {
+      "name": "ms_video_default_quality",
+      "value": "Kualitas video default"
+    },
+    {
+      "name": "ms_video_default_quality_sub",
+      "value": "Resolusi pilihan saat membuka video dan pramuat di chat (memutar video asli jika sudah tersimpan di cache lokal)."
+    },
+    {
+      "name": "ms_video_quality_original",
+      "value": "Asli (Tertinggi)"
     }
   ]
 }

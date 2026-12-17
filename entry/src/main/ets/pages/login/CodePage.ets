@@ -239,7 +239,7 @@ export struct CodePage {
           .padding({ left: 4, right: 4 });
 
           TextInput({ text: this.code })
-            .key('telegram_login_code')
+            .id('telegram_login_code')
             .type(InputType.Number)
             .maxLength(this.codeLength)
             .fontColor(Color.Transparent)

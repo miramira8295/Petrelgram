@@ -6,8 +6,10 @@
 
 // 面板格子的标识。分发靠它，所以这份表是全集——列表里冒出表外的 key，
 // 就是一个点了没反应的格子。
-export const ATTACH_KEYS: string[] =
-  ['media', 'file', 'audio', 'videoNote', 'location', 'contact', 'poll', 'dice', 'checklist', 'markdown'];
+export const ATTACH_KEYS: string[] = [
+  'media', 'file', 'audio', 'videoNote', 'location', 'contact',
+  'poll', 'dice', 'checklist', 'markdown', 'voiceCall', 'videoCall'
+];
 
 export interface AttachAction {
   key: string;
@@ -36,19 +38,27 @@ const ORDER: AttachAction[] = [
   { key: 'poll', icon: 'sys.symbol.data_proportion', label: $r('app.string.poll_word'), tint: '#EE7AAE' },
   { key: 'checklist', icon: 'sys.symbol.checkmark_circle', label: $r('app.string.checklist_title'), tint: '#65AADD' },
   { key: 'markdown', icon: 'sys.symbol.doc', label: $r('app.string.compose_markdown_rich'), tint: '#7BC862' },
-  { key: 'dice', icon: 'sys.symbol.gamecontroller', label: $r('app.string.cp_dice'), tint: '#FAA774' }
+  { key: 'dice', icon: 'sys.symbol.gamecontroller', label: $r('app.string.cp_dice'), tint: '#FAA774' },
+  { key: 'voiceCall', icon: 'sys.symbol.phone_fill', label: $r('app.string.cp_voice_call'), tint: '#31C48D' },
+  { key: 'videoCall', icon: 'sys.symbol.video_fill', label: $r('app.string.cp_video_call'), tint: '#4E8DF5' }
 ];
 
-// TDLib 允许群、频道、机器人私聊及收藏夹发投票；普通私聊仍不允许。
-function allowed(action: AttachAction, isGroup: boolean, isChannel: boolean, privatePollAllowed: boolean): boolean {
+// TDLib 允许群、频道、机器人私聊及收藏夹发投票；普通私聊仍不允许；通话仅限可呼叫的私聊。
+function allowed(action: AttachAction, isGroup: boolean, isChannel: boolean, privatePollAllowed: boolean,
+  privateCallAllowed: boolean): boolean {
   if (action.key === 'checklist') { return !isChannel; }
   if (action.key === 'poll') {
     return isGroup || isChannel || privatePollAllowed;
+  }
+  if (action.key === 'voiceCall' || action.key === 'videoCall') {
+    return !isGroup && !isChannel && privateCallAllowed;
   }
   return true;
 }
 
 // 这个会话能用的格子，按固定顺序。
-export function attachActions(isGroup: boolean, isChannel: boolean, privatePollAllowed: boolean = false): AttachAction[] {
-  return ORDER.filter((a: AttachAction): boolean => allowed(a, isGroup, isChannel, privatePollAllowed));
+export function attachActions(isGroup: boolean, isChannel: boolean, privatePollAllowed: boolean = false,
+  privateCallAllowed: boolean = false): AttachAction[] {
+  return ORDER.filter((a: AttachAction): boolean =>
+    allowed(a, isGroup, isChannel, privatePollAllowed, privateCallAllowed));
 }

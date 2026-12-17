@@ -83,6 +83,8 @@ export interface DrawnRichTable {
 
 export interface DrawnAnchorBranch { offset: number; initiallyOpen: boolean; parent: DrawnAnchorBranch | null; }
 export interface DrawnRichSource {
+  degradedCount?: number;
+  degradedReason?: string;
   nestingDepth?: number;
   hasEmbed?: boolean;
   anchorNames?: string[];

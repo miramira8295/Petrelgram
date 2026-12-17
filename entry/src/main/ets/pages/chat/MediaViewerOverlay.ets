@@ -1,6 +1,6 @@
 import { showToast } from '../../util/toast';
 import { floatingVideoWindow, FloatingVideoSource } from './VideoFloatingWindow';
-import { closeFloatingVideo, VideoPlaybackControls } from '../../util/floatingVideoRuntime';
+import { closeFloatingVideo, VideoPlaybackControls, VideoPlaybackSnapshot } from '../../util/floatingVideoRuntime';
 import { common } from '@kit.AbilityKit';
 import { batteryInfo } from '@kit.BasicServicesKit';
 import { viewerSystemBarsOwner } from '../../util/systemBarsHidden';
@@ -46,11 +46,14 @@ import { DC_KIND_PHOTO, DC_KIND_VIDEO } from '../../util/downloadCenterModel';
 import { firstFinger } from '../../util/firstFinger';
 import { ViewerVideoChips } from './ViewerVideoChips';
 import { QUALITY_AUTO, VideoVariant, variantLabel } from '../../util/videoVariants';
+import { readDefaultVideoQuality } from '../../util/videoDefaultQualitySetting';
 import { entryPlaybackVariant, entryVideoVariants } from '../../util/entryVideoVariant';
 import { VideoStatsPanel } from './VideoStatsPanel';
+import { systemPipManager } from '../../services/SystemPipManager';
 import { VideoStatsSnapshot } from '../../util/videoStats';
 import { ViewerUnderlay } from '../../util/viewerUnderlay';
-import { formatSpeed } from '../../util/playerChrome';
+import { DEFAULT_SPEED_IDX, formatSpeed, landscapeHorizontalInsetVp } from '../../util/playerChrome';
+import { chatEnv, ChatEnvMirror } from '../../util/chatEnvMirror';
 import { getTdClient } from '../../tdkit/Globals';
 import { TdObject, TdRequest } from '../../tdkit/TdTypes';
 import { ForwardSheet } from './ForwardSheet';
@@ -156,6 +159,14 @@ export struct MediaViewerOverlay {
   // reached by swiping starts at 0, since it never had a bubble play slot in
   // this session.
   @Param initStartPositionMs: number = 0;
+  @Param initStartSpeedIndex: number = DEFAULT_SPEED_IDX;
+  @Param initStartPaused: boolean = false;
+  @Param initHasVideoQuality: boolean = false;
+  @Param initVideoQuality: number = QUALITY_AUTO;
+  @Param initVideoQualityManual: boolean = false;
+  @Param skipCloseFloatingOnAppear: boolean = false;
+  @Event onRestoreFromPip: (messageId: number, snapshot: VideoPlaybackSnapshot,
+    quality?: number, qualityManual?: boolean) => boolean = (): boolean => false;
   @Param store: MessageStore | null = null;
   // 会话 id。**只用于 geometryTransition 的 id 作用域**（见 :1064 那行的说明）：
   // TDLib 的 message id 是会话内 id，跨会话重合，而本仓允许多个 ChatPage 同时
@@ -169,6 +180,7 @@ export struct MediaViewerOverlay {
   @Param threadRootId: number = 0;
   @Event resolveForwardSource: (viewerId: number) => ViewerForwardSource | null = (): null => null;
   @Local private forwarding: ViewerForwardSession = new ViewerForwardSession();
+  private env: ChatEnvMirror = chatEnv;
   // 这一条能不能「在聊天中显示」。判据与列表长按菜单一致（downloadCenterRowVM 的
   // canJump：chatId !== 0 && messageId !== 0）——下载中心磁盘扫出来的条目两者都是 0，
   // 菜单还照常列出来的话，点了就是**静默无反应**（用户 2026-09-16 报）。
@@ -438,7 +450,9 @@ export struct MediaViewerOverlay {
   }
 
   aboutToAppear(): void {
-    closeFloatingVideo();
+    if (!this.skipCloseFloatingOnAppear) {
+      closeFloatingVideo();
+    }
     setWindowDecorDarkOverride(true);
     if (this.offViewerShortcut !== null) {
       this.offViewerShortcut();
@@ -467,6 +481,8 @@ export struct MediaViewerOverlay {
       }
     };
     this.continuousHop = AppStorage.get<boolean>(KEY_VIEWER_CONTINUOUS_HOP) ?? true;
+    this.videoQuality = this.initHasVideoQuality ? this.initVideoQuality : readDefaultVideoQuality();
+    this.videoQualityManual = this.initHasVideoQuality ? this.initVideoQualityManual : false;
     this.rebuildViewerSources();
     const initialPagerIdx: number = indexOfId(this.pagerIndex, this.viewerMsgId);
     this.pageIdx = initialPagerIdx >= 0 ? initialPagerIdx : this.initIdx;
@@ -567,12 +583,24 @@ export struct MediaViewerOverlay {
   }
 
   private minimizeVideo(): void {
+    if (!systemPipManager.isSupported()) { return; }
     const controls = this.playbackControls;
     if (controls === null || this.isLiveNow() || !this.isVideo()) { return; }
+    const minimizedQuality: number = this.videoQuality;
+    const minimizedManual: boolean = this.videoQualityManual;
     const source: FloatingVideoSource = {
       fileId: this.playingFileId(), fileSize: this.playingFileSize(),
       mimeType: this.videoMimeType(), videoWidth: this.playingWidth(), videoHeight: this.playingHeight(),
-      localPath: this.playingLocalPath(), posterPath: this.siblingPath(this.viewerMsgId), title: this.infoTitle()
+      localPath: this.playingLocalPath(), posterPath: this.siblingPath(this.viewerMsgId), title: this.infoTitle(),
+      restoreEntry: this.entry(),
+      chatId: this.chatId,
+      chatTitle: this.chatTitle,
+      messageId: this.viewerMsgId,
+      threadRootId: this.threadRootId,
+      videoQuality: minimizedQuality,
+      videoQualityManual: minimizedManual,
+      onRestore: (snapshot: VideoPlaybackSnapshot): boolean =>
+        this.onRestoreFromPip(this.viewerMsgId, snapshot, minimizedQuality, minimizedManual)
     };
     if (!floatingVideoWindow.show(this.getUIContext(), source, controls)) {
       this.getUIContext().getPromptAction().showToast({ message: str('player_preparing') });
@@ -1470,7 +1498,8 @@ export struct MediaViewerOverlay {
       kind: video ? DC_KIND_VIDEO : DC_KIND_PHOTO,
       name: name, size: variant !== undefined ? variant.size : (video ? e.videoFileSize : 0),
       mimeType: variant !== undefined ? 'video/mp4' : (video ? e.videoMimeType : ''),
-      preview: e.text, background: background, addedAt: Date.now()
+      preview: e.text, background: background, addedAt: Date.now(),
+      thumbFileId: e.photoFileId > 0 ? e.photoFileId : undefined
     };
   }
 
@@ -1629,7 +1658,8 @@ export struct MediaViewerOverlay {
   private playingVariant(): VideoVariant | null {
     const e = this.entry();
     return e !== null
-      ? entryPlaybackVariant(e, this.videoQuality, AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? '')
+      ? entryPlaybackVariant(
+          e, this.videoQuality, AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? '', !this.videoQualityManual)
       : null;
   }
 
@@ -1663,12 +1693,16 @@ export struct MediaViewerOverlay {
   }
 
   private onPickQuality(quality: number): void {
-    if (quality === this.videoQuality) {
+    if (quality === this.videoQuality && this.videoQualityManual) {
       return;
     }
-    this.qualityResumeMsgId = this.viewerMsgId;
-    this.qualityResumeMs = this.lastVideoPositionMs;
+    const prevFileId: number = this.playingFileId();
     this.videoQuality = quality;
+    this.videoQualityManual = true;
+    if (this.playingFileId() !== prevFileId) {
+      this.qualityResumeMsgId = this.viewerMsgId;
+      this.qualityResumeMs = this.lastVideoPositionMs;
+    }
   }
 
   // 统计面板 Quality 那一行：原片还是哪一档。
@@ -1703,8 +1737,10 @@ export struct MediaViewerOverlay {
   // 别的客户端发的视频一概不走这条路——判定要文件名标记 + 时长 ≤10s 同时成立。
   @Local private liveToggleSeq: number = 0;
   // 视频清晰度与解码器（2026-10-10；规则在 util/videoVariants，标签在 ViewerVideoChips）。
-  // 选的档跨条目沿用（看完这条翻下一条还是 480p）；解码器按文件记，换档/换条自然失效。
+  // 打开查看器时从全局默认初始化，查看器内手动切档跨条目沿用但只在本次打开内有效（不改全局默认）；
+  // 解码器按文件记，换档/换条自然失效。
   @Local private videoQuality: number = QUALITY_AUTO;
+  @Local private videoQualityManual: boolean = false;
   // 解码器标签属于哪一路播放：文件 id，没有 id（下载中心 / 磁盘扫出来的本地视频）就用本地路径。
   @Local private decoderKey: string = '';
   @Local private decoderHardware: boolean = false;
@@ -2067,6 +2103,10 @@ export struct MediaViewerOverlay {
                     ? this.qualityResumeMs
                     : ((vm.id === this.initialViewerMsgId && !this.isLiveEntry(vm.id))
                       ? this.initStartPositionMs : 0),
+                  startSpeedIndex: (vm.id === this.initialViewerMsgId && !this.isLiveEntry(vm.id))
+                    ? this.initStartSpeedIndex : DEFAULT_SPEED_IDX,
+                  startPaused: (vm.id === this.initialViewerMsgId && !this.isLiveEntry(vm.id))
+                    ? this.initStartPaused : false,
                   onPositionChanged: (positionMs: number): void => {
                     this.lastVideoPositionMs = positionMs;
                     this.speedTick = (this.speedTick + 1) & 0x7fffffff;
@@ -2470,6 +2510,7 @@ export struct MediaViewerOverlay {
             variants: this.videoVariantList(),
             quality: this.videoQuality,
             playing: this.playingVariant(),
+            pipAvailable: systemPipManager.isSupported(),
             onPickQuality: (quality: number): void => { this.onPickQuality(quality); },
             onShowStats: (): void => { this.statsOpen = true; },
             onMinimize: (): void => { this.minimizeVideo(); }
@@ -2512,10 +2553,10 @@ export struct MediaViewerOverlay {
       .height(this.videoLandscape ? 44 : CHROME_BAR_ROW_H)
       .padding({
         left: this.videoLandscape
-          ? Math.max(12, (AppStorage.get<number>('cutoutLeftSafeWidth') ?? 0) + 6)
+          ? landscapeHorizontalInsetVp(this.env.cutoutLeftSafeWidth)
           : 6,
         right: this.videoLandscape
-          ? Math.max(12, (AppStorage.get<number>('cutoutRightSafeWidth') ?? 0) + 6)
+          ? landscapeHorizontalInsetVp(this.env.cutoutRightSafeWidth)
           : 6 + this.titleButtonAvoidRightVp
       })
       .alignItems(VerticalAlign.Center);

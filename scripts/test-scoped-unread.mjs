@@ -154,15 +154,21 @@ assert.deepEqual(badge,[999]); assert.equal(timers.size,0);
 //    race protection, partial-read single follow-up without looping, and
 //    updateNewMessage live topic refresh.
 {
-  load('util/forumReadWatermark.ets', ['knownForumTopicRead', 'noteForumTopicRead', 'subscribeForumTopicRead', 'clearForumReadWatermarks']);
+  load('util/viewMessageSource.ets', ['SOURCE_CHAT_HISTORY']);
+  load('util/forumReadWatermark.ets', [
+    'knownForumTopicRead', 'noteForumTopicRead', 'subscribeForumTopicRead',
+    'claimForumChatHistorySync', 'rollbackForumChatHistorySync', 'clearForumReadWatermarks'
+  ]);
   ctx.lastMessageSendStateFrom = () => 'none';
   ctx.refreshOutboxSendState = s => s || 'none';
+  ctx.logE = () => {};
   load('util/forumTopicModel.ets', [
     'effectiveTopicUnread', 'topicIdOfMessage', 'parseForumTopic', 'sortTopicRows',
     'applyTopicInfoUpdate', 'applyTopicUpdate', 'reconcileTopicRowWithReadWatermark',
-    'applyLocalTopicRead', 'replaceForumTopicRow', 'applyTopicCustomEmoji'
+    'applyLocalTopicRead', 'replaceForumTopicRow', 'applyTopicCustomEmoji',
+    'decideForumParentUnread', 'forumTopicsHasMore'
   ]);
-  ctx.getChatStore = () => ({ senderNameOf: () => 'Alice' });
+  ctx.getChatStore = () => ({ senderNameOf: () => 'Alice', entryOf: () => undefined, calibrateForumUnread: () => {} });
   ctx.formatPreview = m => (m && m.text) || '';
   ctx.previewThumbOf = () => '';
   ctx.str = k => k;
@@ -282,6 +288,109 @@ assert.deepEqual(badge,[999]); assert.equal(timers.size,0);
 
   tsStore.close();
   ctx.clearForumReadWatermarks();
+
+  // Part A + Part B end-to-end: partial unread calibration + all-topics-read single viewMessages sync + retry on failure
+  {
+    const syncReqs = [];
+    const syncEv = new Map();
+    const calibratedCalls = [];
+    let parentEntry = {
+      rawUnreadCount: 175, unreadCount: 175, lastMessageId: 200, lastReadInboxId: 10
+    };
+    ctx.getChatStore = () => ({
+      senderNameOf: () => 'Alice',
+      entryOf: cid => (cid === -600 ? parentEntry : undefined),
+      calibrateForumUnread: (cid, count) => calibratedCalls.push({ cid, count })
+    });
+    const syncClient = {
+      send: req => new Promise((resolve, reject) => syncReqs.push({ req, resolve, reject })),
+      onUpdate: (type, fn) => {
+        const list = syncEv.get(type) || [];
+        list.push(fn);
+        syncEv.set(type, list);
+        return () => {
+          const cur = syncEv.get(type) || [];
+          syncEv.set(type, cur.filter(x => x !== fn));
+        };
+      }
+    };
+    const makeForumTopic = (id, unread, lastId, readInbox) => ({
+      info: { chat_id: -600, forum_topic_id: id, name: `T${id}`, icon: { color: 0x6FB9F0 }, is_general: false, is_closed: false },
+      is_pinned: false,
+      unread_count: unread,
+      last_read_inbox_message_id: readInbox,
+      last_read_outbox_message_id: 0,
+      last_message: { id: lastId, date: 1700000000, text: 'hi' }
+    });
+
+    const s1 = new ctx.ForumTopicsStore(syncClient);
+    const s2 = new ctx.ForumTopicsStore(syncClient);
+    s1.open(-600);
+    s2.open(-600);
+    assert.equal(syncReqs.length, 2);
+    syncReqs.shift().resolve({
+      total_count: 2, next_offset_date: 0,
+      topics: [makeForumTopic(10, 5, 100, 50), makeForumTopic(20, 8, 200, 10)]
+    });
+    syncReqs.shift().resolve({
+      total_count: 2, next_offset_date: 0,
+      topics: [makeForumTopic(10, 5, 100, 50), makeForumTopic(20, 8, 200, 10)]
+    });
+    await flush();
+    assert.deepEqual(calibratedCalls.at(-1), { cid: -600, count: 13 },
+      'partial topics load calibrates parent chat unread to sum of topic unread counts');
+    assert.equal(syncReqs.length, 0, 'partial unread must not emit chatHistory viewMessages');
+
+    // Reading first topic reduces parent calibrated count to remaining topic sum (8)
+    ctx.noteForumTopicRead(-600, 10, 100);
+    assert.deepEqual(calibratedCalls.at(-1), { cid: -600, count: 8 });
+    assert.equal(syncReqs.length, 0, 'still unread topic must not emit chatHistory viewMessages');
+
+    // Reading last topic clears parent display count to 0 and sends ONE deduped messageSourceChatHistory viewMessages
+    ctx.noteForumTopicRead(-600, 20, 200);
+    assert.deepEqual(calibratedCalls.at(-1), { cid: -600, count: 0 });
+    assert.equal(syncReqs.length, 1, 'concurrent ForumTopicsStore instances send only one deduped viewMessages');
+    const syncVm = syncReqs.shift();
+    assert.equal(syncVm.req['@type'], 'viewMessages');
+    assert.equal(syncVm.req.chat_id, -600);
+    assert.equal(syncVm.req.message_ids.length, 1);
+    assert.equal(syncVm.req.message_ids[0], 200);
+    assert.equal(syncVm.req.source['@type'], 'messageSourceChatHistory');
+    assert.equal(syncVm.req.force_read, true);
+
+    // Rejecting viewMessages rolls back dedup claim so next reload retries
+    syncVm.reject(new Error('network'));
+    await flush();
+    s1.reload();
+    assert.equal(syncReqs.length, 1);
+    syncReqs.shift().resolve({
+      total_count: 2, next_offset_date: 0,
+      topics: [makeForumTopic(10, 0, 100, 100), makeForumTopic(20, 0, 200, 200)]
+    });
+    await flush();
+    assert.equal(syncReqs.length, 1, 'failed viewMessages rollback retries on next reload');
+    assert.equal(syncReqs[0].req['@type'], 'viewMessages');
+    syncReqs.shift().resolve({ '@type': 'ok' });
+    await flush();
+
+    // Uncovered mega-forum (hasMoreTopics=true & oldestUnpinnedLastMessageId > chatLastReadInboxId) must not clear parent
+    s2.close();
+    ctx.clearForumReadWatermarks();
+    const beforeUncoveredCalls = calibratedCalls.length;
+    s1.reload();
+    assert.equal(syncReqs.length, 1);
+    syncReqs.shift().resolve({
+      total_count: 200, next_offset_date: 1700000000,
+      topics: [makeForumTopic(10, 0, 100, 100), makeForumTopic(20, 0, 200, 200)]
+    });
+    await flush();
+    assert.equal(calibratedCalls.length, beforeUncoveredCalls,
+      'uncovered paginated forum must not overwrite parent chat unread');
+    assert.equal(syncReqs.length, 0, 'uncovered paginated forum must not send chatHistory viewMessages');
+
+    s1.close();
+    ctx.clearForumReadWatermarks();
+  }
 }
 
 // 4. DirectMessagesTopicStore: monotonic read watermark & phantom unread clamping

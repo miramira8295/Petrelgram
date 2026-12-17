@@ -22,6 +22,7 @@ export function cacheRecordFromMessage(entry: MessageEntry, chatId: number): Cac
   return {
     fileId: entry.videoFileId, chatId: chatId, messageId: entry.id, kind: DC_KIND_VIDEO,
     name: entry.videoFileName, size: entry.videoFileSize, mimeType: entry.videoMimeType, preview: entry.text,
-    background: true, addedAt: Date.now()
+    background: true, addedAt: Date.now(),
+    thumbFileId: entry.photoFileId > 0 ? entry.photoFileId : undefined
   };
 }

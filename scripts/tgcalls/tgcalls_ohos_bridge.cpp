@@ -2185,8 +2185,47 @@ __attribute__((visibility("default"))) void tgcalls_call_set_remote_surface(
 __attribute__((visibility("default"))) const char *tgcalls_call_versions_json(void) {
     EnsureCallImplementationsRegistered();
     if (g_callVersionsJson.empty()) {
+        std::vector<std::string> versions = tgcalls::Meta::Versions();
+        const auto parseParts = [](const std::string &v) {
+            std::vector<int> parts;
+            size_t start = 0;
+            while (start <= v.size()) {
+                const size_t dot = v.find('.', start);
+                const std::string seg = dot == std::string::npos
+                    ? v.substr(start) : v.substr(start, dot - start);
+                int value = 0;
+                if (!seg.empty()) {
+                    for (const char ch : seg) {
+                        if (ch < '0' || ch > '9') {
+                            value = -1;
+                            break;
+                        }
+                        value = value * 10 + (ch - '0');
+                    }
+                }
+                parts.push_back(value);
+                if (dot == std::string::npos) {
+                    break;
+                }
+                start = dot + 1;
+            }
+            return parts;
+        };
+        std::sort(versions.begin(), versions.end(),
+                  [&parseParts](const std::string &a, const std::string &b) {
+            const std::vector<int> pa = parseParts(a);
+            const std::vector<int> pb = parseParts(b);
+            const size_t n = std::max(pa.size(), pb.size());
+            for (size_t i = 0; i < n; ++i) {
+                const int va = i < pa.size() ? pa[i] : 0;
+                const int vb = i < pb.size() ? pb[i] : 0;
+                if (va != vb) {
+                    return va > vb;
+                }
+            }
+            return a > b;
+        });
         std::string json = "[";
-        const std::vector<std::string> versions = tgcalls::Meta::Versions();
         for (size_t i = 0; i < versions.size(); ++i) {
             if (i > 0) {
                 json += ",";

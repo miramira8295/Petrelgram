@@ -2,6 +2,7 @@ import { forgetSearchSession } from '../util/searchSession';
 import { attachRecentChatHistory, detachRecentChatHistory } from '../services/RecentChatHistoryService';
 import { attachProxyMigration, ensureProxyMigration, detachProxyMigration } from '../services/ProxyMigration';
 import { closeFloatingVideo } from '../util/floatingVideoRuntime';
+import { systemPipManager } from '../services/SystemPipManager';
 import { downloadSaveService } from '../services/DownloadSaveNotification';
 import { resetBackgroundCacheSession } from '../services/BackgroundCache';
 import { uploadKeepAlive } from '../services/UploadKeepAlive';
@@ -28,7 +29,7 @@ import { FolderStore } from '../store/FolderStore';
 import { UnreadCountStore } from '../store/UnreadCountStore';
 import { ChatThemeStore } from '../store/ChatThemeStore';
 import { AccentColorStore } from '../store/AccentColorStore';
-import { CallSession, setCallLibraryVersions } from '../services/CallSession';
+import { CallSession, getCallLibraryVersions, setCallLibraryVersions } from '../services/CallSession';
 import { NativeCallMedia, nativeCallVersionsJson } from '../services/NativeCallMedia';
 import { AccountMessageNotices, NotificationService } from '../services/NotificationService';
 import { SystemNotificationPublisher } from '../services/SystemNotificationPublisher';
@@ -275,6 +276,7 @@ function createRuntime(slotId: string): void {
   } catch (e) {
     logE('call versions parse failed, using fallback list');
   }
+  logI(`[CallSession] libraryVersions=${getCallLibraryVersions().join(',')}`);
   // 上一次运行时若没走 stopRuntime（异常路径），旧会话要先真正关掉，
   // 否则直接覆盖会把它连同原生媒体一起丢在后台。
   callSession?.close();
@@ -352,6 +354,7 @@ function createRuntime(slotId: string): void {
     detachProxyMigration(client);
     detachRecentChatHistory(client);
     files?.close();
+    chats?.close();
     client.dispose();
     client = undefined;
     auth = undefined;
@@ -515,6 +518,7 @@ export function resetDownloadSession(): void {
 async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
   resetDownloadSession();
   clearForumReadWatermarks();
+  await systemPipManager.stopAll();
   closeFloatingVideo();
   sessionSecurity?.close();
   sessionSecurity = undefined;
@@ -527,6 +531,7 @@ async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
   // 停止运行时同步关闭本地通知服务，避免来电通知残留或切账号建库失败时悬空。
   notifications?.close();
   notifications = undefined;
+  chats?.close();
   // 通话中切账号/退登：必须真正 stop 原生媒体（麦克风/摄像头）并解绑 callId。
   callSession?.close();
   callSession = undefined;

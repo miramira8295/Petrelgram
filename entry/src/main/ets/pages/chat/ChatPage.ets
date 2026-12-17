@@ -19,7 +19,7 @@ import { ChatTimelineBindings, ChatTimelineSession, ComposerResizeAnchor } from 
 import { timelinePrependRows } from '../../util/timelineCacheBudget';
 import { subscribeVideoPreload } from '../../util/videoPreloadSetting';
 import { initVideoPosterStore } from '../../util/videoPosterStore';
-import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
+import { collapseFloatingVideo, VideoPlaybackSnapshot } from '../../util/floatingVideoRuntime';
 import { ChatDropReceiver } from './ChatDropReceiver';
 import { CHAT_DROP_TYPES } from '../../services/DropData';
 import { EmojiDrawerState, drawerTopOverlap } from './EmojiDrawerState';
@@ -76,7 +76,7 @@ import { chatMotionAllowed, chatTimelineSuspended } from '../../util/chatMotionP
 import { parkSenderAnimations } from '../../util/senderAnimationPark';
 import { AudioSource, getVoicePlayback, streamAudioSource } from '../../services/VoicePlayback';
 import { openLocalFile } from '../../util/openLocalFile';
-import { getTdClient, getUserStore, getChatStore, getChatThemeStore } from '../../tdkit/Globals';
+import { getTdClient, getUserStore, getChatStore, getChatThemeStore, getCallSession } from '../../tdkit/Globals';
 import { getMessageFilterStore } from '../../store/MessageFilterStore';
 import { AvatarView } from '../chatlist/AvatarView';
 import { SystemGlassSurface } from './SystemGlassSurface';
@@ -150,7 +150,7 @@ import {
 import { SharedPayload } from '../../util/sharedContent';
 import { onShareTargeted, takePendingShare } from '../../services/ShareInbox';
 import { ChatComposerHost, ChatBottomDrawerHost } from './ChatComposerHost';
-import { BOTTOM_DRAWER_HEIGHT, drawerBottomInset } from '../../util/drawerMetrics';
+import { BOTTOM_DRAWER_HEIGHT, composerBottomGapForLift, drawerBottomInset } from '../../util/drawerMetrics';
 import { ChatSessionLifecycle } from './ChatSessionLifecycle';
 import { ChatViewerSession } from './ChatViewerSession';
 import { ChatMessageActionCoordinator } from './ChatMessageActionCoordinator';
@@ -239,6 +239,7 @@ import { MembershipSession } from './MembershipSession';
 import { ScrollAnchorController } from './ScrollAnchorController';
 import { leaveOrDeleteChat, leaveChatFully, setInFolder, showChatFolderPicker } from '../../store/ChatActions';
 import { openJoinFolderMenu } from './JoinFolderMenu';
+import { hasDismissibleBottomPopup } from '../../util/chatBottomDismiss';
 import { openReactorsMenu } from './ReactorsMenu';
 import { liveLocation, LiveLocationState } from '../../services/LiveLocationService';
 import { plural, str } from '../../util/strings';
@@ -345,6 +346,8 @@ import {
   NO_JUMP_LANDING, chunkPrependAllowed, jumpLandingDeadline, jumpLandingHolds
 } from '../../util/jumpLandingOwner';
 import { entryInlineSize, entryOwnsVideoFile, entryPrefetchFile } from '../../util/entryVideoVariant';
+import { readDefaultVideoQuality, subscribeVideoDefaultQuality } from '../../util/videoDefaultQualitySetting';
+import { ensureKeyboardAvoidResizeNow } from '../../util/keyboardAvoidRuntime';
 
 // B14 的四个建议控制器经宿主取值器拿 TDLib 客户端（缝的理由见
 // ComposerSuggestionState.ets 文件里 client 取值器上方那段），这里只需要类型。
@@ -1363,7 +1366,6 @@ export struct ChatPage {
   private richEditorPreferSource: boolean = false;
   @Local composerSending: boolean = false;
   @Local composerFocused: boolean = false;
-  private composerEditorArea: Area | undefined = undefined;
   // 首帧直接挂载真实 TextArea，避免进场后从 Text 替身切换到 TextArea 导致占位文字基线/颜色跳动与主线程二次重排。
   @Local composerEditorReady: boolean = true;
   private composerMountScheduled: boolean = false;
@@ -1892,6 +1894,8 @@ export struct ChatPage {
       syncReturnState: (): void => { this.syncReturnState(); },
       markVisibleRead: (end: number): void => { this.markVisibleRead(end); },
       closeBottomPanels: (): void => { this.closeBottomPanels(); },
+      bottomPanelOpen: (): boolean => this.bottomPanelOpen(),
+      beginComposerResizeIntent: (): void => { this.beginComposerResizeIntent(); },
       dismissKeyboardOnUserScroll: (): void => { this.dismissKeyboardOnUserScroll(); },
       keyboardVisible: (): boolean => this.keyboardH > 0,
       capMessageReuseBuckets: (): void => { this.capMessageReuseBuckets(); },
@@ -2165,7 +2169,8 @@ export struct ChatPage {
       setSheet: (kind: ChatOverlaySheetKind, show: boolean): void => {
         this.overlayState.setSheet(kind, show);
       },
-      setDiceSheetOpen: (open: boolean): void => { this.diceSheetOpen = open; }
+      setDiceSheetOpen: (open: boolean): void => { this.diceSheetOpen = open; },
+      startCall: (isVideo: boolean): void => { this.startPrivateCall(isVideo); }
     });
     // 跳转目标高亮控制器接上宿主（B13）。scroller/groups 是页面独有/共享滚动
     // 真源，只经取值器只读现取，不缓存；effectDuration 转发
@@ -2365,8 +2370,12 @@ export struct ChatPage {
         if (m === undefined || m.videoFileId === 0 || m.isAnimation) {
           return null;
         }
-        // 预取查看器「自动」点开要播的那一档（多清晰度，见 util/entryVideoVariant）。
-        const f = entryPrefetchFile(m, AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? 'other');
+        // 预取查看器当前全局默认清晰度要播的那一档（多清晰度，见 util/entryVideoVariant）。
+        const f = entryPrefetchFile(
+          m,
+          AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? 'other',
+          readDefaultVideoQuality()
+        );
         return f !== null ? { fileId: f.fileId, fileSize: f.fileSize, local: f.local } : null;
       },
       // store 还没就绪就当作已被认领：宁可不预取，也别夹了别人的下载。
@@ -2378,6 +2387,7 @@ export struct ChatPage {
           e.id === this.viewer.viewerMsgId && entryOwnsVideoFile(e, fileId)),
       subscribeEnabled: subscribeVideoPreload,
       subscribeNetwork: subscribeNetworkType,
+      subscribeQuality: subscribeVideoDefaultQuality,
       network: (): string => AppStorage.get<string>(KEY_CURRENT_NETWORK_TYPE) ?? 'other',
       powerSaving: (): boolean => powerSavingActive(),
       viewportCenterY: (): number => (AppStorage.get<number>('screenHeightVp') ?? 800) / 2
@@ -3737,36 +3747,6 @@ export struct ChatPage {
     }
   }
 
-  private interceptKeyboardDismiss(event: TouchEvent): HitTestMode {
-    if (event.type !== TouchType.Down || this.keyboardH <= 0 || !this.composerFocused) {
-      return HitTestMode.Default;
-    }
-    const area: Area | undefined = this.composerEditorArea;
-    const touches: TouchObject[] = event.changedTouches.length > 0 ? event.changedTouches : event.touches;
-    if (area === undefined || touches.length === 0) { return HitTestMode.Default; }
-    // Area.globalPosition 与 windowX/windowY 都是窗口内 vp 坐标，适用于分栏与自由窗口。
-    const top: number = Number(area.globalPosition.y);
-    const height: number = Number(area.height);
-    if (!Number.isFinite(top) || !Number.isFinite(height) || height <= 0) {
-      return HitTestMode.Default;
-    }
-    const touch: TouchObject = touches[0];
-    // 【判据按 y 轴，不再按编辑框矩形】底栏上除了输入框还有附件、表情、发送这些
-    // 按钮：它们的中心和编辑框同一条水平带，可横向就在编辑框之外。原来只认编辑框
-    // 矩形，于是键盘立着时点发送是"第一下收键盘、第二下才发"，点表情/附件同理。
-    // 现在：编辑行上沿往上留一条容差，容差以下整条底栏都放行；容差以上（消息
-    // 列表、顶栏）才收键盘并拦截。容差 16vp 盖住比编辑框更高的圆钮（46vp）。
-    if (touch.windowY >= top - COMPOSER_TAP_BAND_TOLERANCE) {
-      return HitTestMode.Default;
-    }
-    this.beginComposerResizeIntent();
-    this.composerController.stopEditing();
-    this.composerFocused = false;
-    // 在 DOWN 的命中测试阶段阻断子树；这整次触摸都不会交给菜单、媒体或按钮。
-    // 不在冒泡 onTouch/onClick 中收键盘，避免子节点已经响应或收起后 UP 穿透。
-    return HitTestMode.Block;
-  }
-
   // 手动滑动消息列表就收起键盘。
   //
   // 判据是 listTouchActive（手指正按在列表上），不是"发生了滚动"——程序性
@@ -3785,6 +3765,9 @@ export struct ChatPage {
     }
     this.composerController.stopEditing();
     this.composerFocused = false;
+    try {
+      this.getUIContext().getFocusController().clearFocus();
+    } catch (_) {}
   }
 
   private scheduleComposerEditorMount(): void {
@@ -3879,21 +3862,73 @@ export struct ChatPage {
     if (this.captureImeTail() || this.composerResizeReading) { this.onViewportResizeFrame(); }
   }
 
+  private hasViewportResizePopupOpen(): boolean {
+    return this.keyboardH > 0 ||
+      slotIsDrawer(this.bottomSlot) ||
+      this.bottomSlot === SLOT_REPLY_KB ||
+      this.attachPanelOpen ||
+      this.showEmojiPanel ||
+      this.emojiPanelClosing ||
+      this.emojiDrawer.shellHeight > 0 ||
+      this.emojiDrawer.activeSlot !== '' ||
+      this.replyKbVisible() ||
+      (this.search.mode && this.search.senders.open);
+  }
+
   private captureDrawerDismissTap(): (() => void) | undefined {
-    const drawer = slotIsDrawer(this.bottomSlot);
-    const settledKeyboard = this.keyboardH > 0 && this.timeline.composerAtTail && !this.imeTailPinned;
-    if ((!drawer && !settledKeyboard) || !this.captureImeTail()) { return undefined; }
+    if (!this.bottomPanelOpen()) { return undefined; }
+    const resizePopup: boolean = this.hasViewportResizePopupOpen();
+    let capturedTail: boolean = false;
+    let capturedAnchor: ComposerResizeAnchor | null = null;
+    if (resizePopup) {
+      if (this.imeFollowInterrupted() && this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP)) {
+        this.imeFollowInterruptedUntil = 0;
+      }
+      if (this.imeTailPinned) {
+        capturedTail = true;
+      } else if (this.composerResizeReading && this.composerResizeAnchor !== null) {
+        capturedAnchor = this.composerResizeAnchor;
+      } else if (this.captureImeTail()) {
+        capturedTail = true;
+      } else if (this.composerResizeReading) {
+        capturedAnchor = this.composerResizeAnchor;
+      }
+    }
     const store: MessageStore | null = this.store;
     return (): void => {
       // A drag or cancellation discards this callback before the finger is lifted.
-      if (this.store !== store || !this.canAdjustComposerViewport() ||
-        this.timeline.stayAtUnread || !this.timeline.canFollowTail()) { return; }
-      this.imeFollowInterruptedUntil = 0;
-      this.timeline.composerAtTail = true;
-      if (!drawer && this.keyboardH > 0) { return; }
-      this.pendingClosedTailCheck = true;
-      this.imeTailPinned = true;
-      this.onViewportResizeFrame();
+      if (this.store !== store) { return; }
+      const seqBefore: number = this.drawerAnimSeq;
+      const savedInterruptedUntil: number = this.imeFollowInterruptedUntil;
+      let armedViewport: boolean = false;
+      if (resizePopup && this.canAdjustComposerViewport()) {
+        this.imeFollowInterruptedUntil = 0;
+        if (capturedTail && !this.timeline.stayAtUnread && this.timeline.canFollowTail()) {
+          this.timeline.composerAtTail = true;
+          this.imeTailPinned = true;
+          this.composerResizeReading = false;
+          this.composerResizeAnchor = null;
+          armedViewport = true;
+        } else if (capturedAnchor !== null) {
+          this.timeline.composerAtTail = false;
+          this.imeTailPinned = false;
+          this.composerResizeReading = true;
+          this.composerResizeAnchor = capturedAnchor;
+          armedViewport = true;
+        }
+      }
+      const dismissedResize: boolean = this.closeBottomPanels();
+      const startedResize: boolean = dismissedResize === true || this.drawerAnimSeq !== seqBefore;
+      if (armedViewport && startedResize) {
+        if (this.imeTailPinned) { this.pendingClosedTailCheck = true; }
+        this.onViewportResizeFrame();
+      } else if (armedViewport) {
+        this.imeFollowInterruptedUntil = savedInterruptedUntil;
+        this.timeline.composerAtTail = false;
+        this.imeTailPinned = false;
+        this.composerResizeReading = false;
+        this.composerResizeAnchor = null;
+      }
     };
   }
 
@@ -4439,6 +4474,7 @@ export struct ChatPage {
     this.emojiDrawer.curResizeH = this.curViewportH;
     this.emojiDrawer.measureViewport(this.fullViewportH);
     this.emojiDrawer.setImeHeight(this.knownImeH);
+    this.emojiDrawer.imeOverlap = this.composerViewport.overlap();
   }
 
   @Monitor('screenW', 'screenH')
@@ -4584,6 +4620,29 @@ export struct ChatPage {
     }
   }
 
+  private syncDrawerFrameScroll(prevShellH: number, nextShellH: number, closingToIme: boolean): void {
+    if (closingToIme || this.imeFollowInterrupted() || !this.canAdjustComposerViewport() ||
+      (!this.imeTailPinned && !this.composerResizeReading)) {
+      return;
+    }
+    const scrollableWindow: boolean = this.timeline.indexGroupsLen > 0 &&
+      this.timeline.curStartIdx >= 0 &&
+      (this.timeline.curStartIdx > 0 ||
+        this.timeline.curEndIdx < this.timeline.indexGroupsLen - 1 ||
+        (this.store !== null && this.store.getHasMoreNewer()));
+    if (this.timeline.scroller === undefined || !scrollableWindow) {
+      return;
+    }
+    const restGap: number = composerDockBottomGap(this.bottomSafe);
+    const forceTight: boolean = this.keyboardH > 0 || this.drawerClosingToIme ||
+      this.emojiDrawer.closingToIme || this.emojiDrawer.closingImeToDrawer;
+    const deltaLift: number = this.emojiDrawer.drawerStepScrollDelta(
+      prevShellH, nextShellH, restGap, COMPOSER_GAP_TIGHT, forceTight);
+    if (Math.abs(deltaLift) > 0.25) {
+      this.timeline.scroller.scrollBy(0, deltaLift);
+    }
+  }
+
   private animateDrawerTo(
     slot: string,
     targetH: number,
@@ -4612,14 +4671,17 @@ export struct ChatPage {
     holdPlayerJobs(Math.max(KEYBOARD_SETTLE_MS, durationMs + 80));
     if (durationMs <= 0 || (Math.abs(targetH - startH) < 0.5 &&
       Math.abs(toOffsetY - fromOffsetY) < 0.5 && Math.abs(toOpacity - fromOpacity) < 0.01)) {
-      this.emojiDrawer.shellHeight = Math.max(0, targetH);
+      const prevShellH: number = this.emojiDrawer.shellHeight;
+      const clampedTargetH: number = Math.max(0, targetH);
+      this.emojiDrawer.shellHeight = clampedTargetH;
       this.emojiDrawer.cardOffsetY = toOffsetY;
       this.emojiDrawer.cardOpacity = toOpacity;
       this.emojiDrawer.closingExpanded = false;
       if (!closingToIme && targetH <= 0) {
         this.emojiDrawer.activeSlot = '';
-        this.syncComposerBottomGap();
       }
+      this.syncComposerBottomGap();
+      this.syncDrawerFrameScroll(prevShellH, clampedTargetH, closingToIme);
       if (onDone !== undefined) {
         onDone();
       }
@@ -4637,9 +4699,13 @@ export struct ChatPage {
       const elapsed: number = Date.now() - startMs;
       const u: number = Math.min(1, Math.max(0, elapsed / durationMs));
       const eased: number = 1 - Math.pow(1 - u, 3.2);
-      this.emojiDrawer.shellHeight = Math.max(0, startH + (targetH - startH) * eased);
+      const prevShellH: number = this.emojiDrawer.shellHeight;
+      const nextShellH: number = Math.max(0, startH + (targetH - startH) * eased);
+      this.emojiDrawer.shellHeight = nextShellH;
       this.emojiDrawer.cardOffsetY = fromOffsetY + (toOffsetY - fromOffsetY) * eased;
       this.emojiDrawer.cardOpacity = fromOpacity + (toOpacity - fromOpacity) * eased;
+      this.syncComposerBottomGap();
+      this.syncDrawerFrameScroll(prevShellH, nextShellH, closingToIme);
       if (u < 1) {
         this.getUIContext().postFrameCallback(new ChatPageFrameCallback(step));
         return;
@@ -4678,6 +4744,7 @@ export struct ChatPage {
     this.composerViewport.resize(newH);
     this.publishComposerViewport();
     this.syncOpenDrawerHeight();
+    this.syncComposerBottomGap();
     const overlap: number = this.currentImeOverlap();
     if (this.emojiDrawer.closingImeToDrawer && overlap <= 1 && this.keyboardH <= 0) {
       this.imeClosingToDrawer = false;
@@ -5256,7 +5323,21 @@ export struct ChatPage {
   private visibleMembersAt = (index: number): number[] => this.timeline.groups[index].memberIds;
 
   private markVisibleRead(end: number): void {
-    if (this.store === null || end < 0 || end >= this.timeline.groups.length) {
+    if (this.store === null) {
+      return;
+    }
+    if (this.timeline.groups.length === 0) {
+      if (this.timeline.pageVisible && this.appIsForeground && !this.viewerOpen() &&
+        this.store.getFilteredHiddenCount() > 0 && !this.store.getHasMoreNewer()) {
+        const effectiveReadId: number = this.store.markViewed(0, true);
+        if (effectiveReadId > 0 &&
+          this.forumTopicId === 0 && this.threadRootId === 0 && this.directMessagesTopicId === 0) {
+          getChatStore().markReadLocally(this.chatId, effectiveReadId);
+        }
+      }
+      return;
+    }
+    if (end < 0 || end >= this.timeline.groups.length) {
       return;
     }
     if (this.timeline.pageVisible && this.appIsForeground && !this.viewerOpen()) {
@@ -5265,10 +5346,11 @@ export struct ChatPage {
     }
     // 往回找第一条"真实"消息行、以及"是不是实时尾部"，两个判定都在
     // util/readMarking（8 条测）——已读是高水位，报高了就吞掉没看过的消息。
+    const atLiveTail: boolean = isAtLiveTail(end, this.timeline.groups.length, this.store.getHasMoreNewer());
     const maxId: number = newestVisibleMessageId(
       this.timeline.groups.length, (index: number): number[] => this.timeline.groups[index].memberIds, end);
     if (maxId > 0) {
-      this.store.markViewed(maxId);
+      const effectiveReadId: number = this.store.markViewed(maxId, atLiveTail);
       // 本地摘角标只在**确实站在实时尾部**时做。
       //
       // markReadLocally 自己只能拿会话列表快照里的 lastMessageId 作参照，那个
@@ -5281,8 +5363,8 @@ export struct ChatPage {
       // 仅整个会话主时间线才允许本地清整群未读角标；单个论坛话题/私信分区/评论串
       // 读到底只代表该分区已读，不能把其他分区的未读也一并清零（issue #255）。
       if (this.forumTopicId === 0 && this.threadRootId === 0 && this.directMessagesTopicId === 0 &&
-        isAtLiveTail(end, this.timeline.groups.length, this.store.getHasMoreNewer())) {
-        getChatStore().markReadLocally(this.chatId, maxId);
+        atLiveTail) {
+        getChatStore().markReadLocally(this.chatId, effectiveReadId);
       }
     }
   }
@@ -6294,20 +6376,19 @@ export struct ChatPage {
   }
 
   private composerBottomGap(): number {
-    // 键盘起来、或底部抽屉（表情/附件）打开/正在开合时，一律贴住下方那条边。
-    // **面板打开时也要走 6vp**：抽屉不再向上叠（drawerTopOverlap 恒 0），面板
-    // 卡片顶沿与键盘顶沿落在同一条线上，如果这时候还用 25vp 的悬浮导航栏基准，
-    // 输入栏到面板的缝就比到键盘的缝宽 19vp，来回切时会一跳一跳。
-    const drawerActive: boolean = this.emojiDrawer.shellHeight > 0 ||
-      this.emojiDrawer.activeSlot !== '' || this.drawerClosingToIme ||
-      this.emojiDrawer.closingImeToDrawer;
-    if (this.keyboardH > 0 || drawerActive) {
-      // 键盘/抽屉起来时贴住它们，不留安全区（原因见 util/composerChrome 的注释）。
-      return COMPOSER_GAP_TIGHT;
-    }
-    // 和悬浮导航栏贴底的距离对齐：dock 用的是 max(DOCK_GAP=6, round(bottomSafe*0.7))，
-    // 输入栏原来吃整条 bottomSafe，会比导航栏高约 8vp，收起底栏时看着就不在一条线上。
-    return composerDockBottomGap(this.bottomSafe);
+    const restGap: number = composerDockBottomGap(this.bottomSafe);
+    const forceTight: boolean = this.keyboardH > 0 || this.drawerClosingToIme ||
+      this.emojiDrawer.closingToIme || this.emojiDrawer.closingImeToDrawer;
+    const trackedOverlap: number = this.emojiDrawer.imeOverlap;
+    const imeOverlap: number = this.composerViewport !== undefined
+      ? this.composerViewport.overlap() : trackedOverlap;
+    const activeLift: number = Math.max(this.emojiDrawer.shellHeight, imeOverlap);
+    return composerBottomGapForLift(restGap, COMPOSER_GAP_TIGHT, activeLift, forceTight);
+  }
+
+  @Computed
+  private get activeComposerBottomGap(): number {
+    return this.composerBottomGap();
   }
 
   private syncComposerBottomGap(): void {
@@ -6317,10 +6398,14 @@ export struct ChatPage {
       return;
     }
     const deltaGap: number = nextGap - this.lastComposerBottomGap;
-    this.lastComposerBottomGap = nextGap;
-    if (!this.bottomChromeMeasured || Math.abs(deltaGap) < 0.5) {
+    if (!this.bottomChromeMeasured) {
+      this.lastComposerBottomGap = nextGap;
       return;
     }
+    if (Math.abs(deltaGap) < 0.5) {
+      return;
+    }
+    this.lastComposerBottomGap = nextGap;
     const pinned = this.captureImeTail();
     this.bottomChromeH = Math.max(0, this.bottomChromeH + deltaGap);
     if (pinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
@@ -6345,6 +6430,7 @@ export struct ChatPage {
     const pinned = this.captureImeTail();
     this.bottomChromeH = height;
     if (pinned) { this.syncTailOnImeFrame(); }
+    else if (this.composerResizeReading) { this.restoreComposerReading(this.timeline.listViewportHeight, 0.5); }
     if (pinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
   }
 
@@ -7553,7 +7639,21 @@ export struct ChatPage {
   // 那个高度得在内容挂上来之前就确定，否则第一帧会先塌一下再弹开。
 
   private bottomPanelOpen(): boolean {
-    return this.bottomSlot === SLOT_COMMANDS || this.attachPanelOpen || (this.showEmojiPanel && this.membershipState === 'writable');
+    return hasDismissibleBottomPopup({
+      keyboardVisible: this.keyboardH > 0,
+      bottomSlot: this.bottomSlot,
+      attachPanelOpen: this.attachPanelOpen,
+      emojiPanelVisible: this.showEmojiPanel,
+      emojiPanelClosing: this.emojiPanelClosing,
+      drawerShellHeight: this.emojiDrawer.shellHeight,
+      replyKeyboardVisible: this.replyKbVisible(),
+      commandPanelActive: this.command.commandPanelActive(),
+      mentionOpen: this.mention.mentionItems.length > 0,
+      inlineResultsOpen: this.inline.inlineResults.length > 0,
+      stickerSuggestionsOpen: this.sticker.stickerSuggestions.length > 0,
+      searchSendersOpen: this.search.mode && this.search.senders.open,
+      writable: this.membershipState === 'writable'
+    });
   }
 
   // 底部那块高度的归属，状态机在 util/bottomSlot（有单测）。所有开关都经过
@@ -7568,11 +7668,48 @@ export struct ChatPage {
     this.replyKbCollapsed = next !== SLOT_REPLY_KB;
   }
 
-  private closeBottomPanels(): void {
-    if (this.bottomSlot === SLOT_COMMANDS) { this.closeCommandDrawer(); return; }
-    this.clearImeBridge(true);
-    this.closeAttachPanel(true);
-    this.setEmojiPanel(false);
+  private closeBottomPanels(): boolean {
+    const hadKeyboard: boolean = this.keyboardH > 0;
+    const closingCommands: boolean = this.bottomSlot === SLOT_COMMANDS;
+    const closingReplyKb: boolean = !closingCommands && this.replyKbVisible();
+    const closingAttach: boolean = !closingCommands &&
+      (this.attachPanelOpen || this.emojiDrawer.activeSlot === SLOT_ATTACH);
+    const closingEmoji: boolean = this.showEmojiPanel || this.emojiPanelClosing ||
+      this.emojiDrawer.activeSlot === SLOT_EMOJI;
+    const closingSearchSenders: boolean = this.search.senders.open;
+    if (closingCommands) {
+      this.closeCommandDrawer();
+    } else {
+      if (closingReplyKb) {
+        this.dismissReplyKeyboard();
+      }
+      if (closingAttach) {
+        this.clearImeBridge(true);
+        this.closeAttachPanel(true);
+      }
+      if (closingEmoji) {
+        this.clearImeBridge(true);
+        this.setEmojiPanel(false);
+      }
+    }
+    if (this.command.commandPanelActive()) {
+      this.command.dismissPanel();
+    }
+    this.mention.dismiss();
+    this.inline.dismiss();
+    this.sticker.dismiss();
+    if (closingSearchSenders) {
+      this.search.senders.clear();
+    }
+    if (hadKeyboard || closingEmoji) {
+      this.composerFocused = false;
+      this.composerController.stopEditing();
+      try {
+        this.getUIContext().getFocusController().clearFocus();
+      } catch (_) {}
+    }
+    return hadKeyboard || closingCommands || closingReplyKb ||
+      closingAttach || closingEmoji || closingSearchSenders;
   }
 
   private toggleAttachPanel(): void {
@@ -7619,6 +7756,36 @@ export struct ChatPage {
     this.syncComposerBottomGap();
     const targetH: number = this.targetDrawerLiftHeight(slot);
     this.animateDrawerTo(slot, targetH, settle, startH, fromOffsetY, 0, fromOpacity, 1, false);
+  }
+
+  private callPeerUserId(): number {
+    if (this.isGroup || this.isChannel || this.isBotChat) {
+      return 0;
+    }
+    const peerId: number = this.header.currentPeerUserId();
+    if (peerId > 0) {
+      return peerId;
+    }
+    return !this.header.isSecretChat() && this.chatId > 0 ? this.chatId : 0;
+  }
+
+  private canStartPrivateCall(): boolean {
+    const uid: number = this.callPeerUserId();
+    return uid > 0 && uid !== getActiveTdUserId() && this.membershipState !== 'deletedUser';
+  }
+
+  private startPrivateCall(isVideo: boolean): void {
+    const userId: number = this.callPeerUserId();
+    if (userId <= 0 || userId === getActiveTdUserId() || this.membershipState === 'deletedUser') {
+      return;
+    }
+    this.composerController.stopEditing();
+    this.composerFocused = false;
+    this.recording.cancel();
+    getCallSession().startCall(userId, isVideo);
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/call/CallPage' }).catch((error: Error): void => {
+      logE(`ChatPage.startPrivateCall navigation failed: ${error.message}`);
+    });
   }
 
   private closeAttachPanel(animate: boolean = false): void {
@@ -7732,7 +7899,7 @@ export struct ChatPage {
   private searchDock() {
     SearchBottomBar({
       search: this.search,
-      bottomGap: this.composerBottomGap(),
+      bottomGap: this.activeComposerBottomGap,
       onOlder: (): void => { this.search.older(); },
       onNewer: (): void => { this.search.newer(); },
       onPublicPosts: (tag: string): void => {
@@ -7754,7 +7921,7 @@ export struct ChatPage {
       joining: this.joiningChat,
       joinByRequest: this.joinByRequest,
       secretOutbound: this.header.secretOutbound,
-      bottomGap: this.composerBottomGap(),
+      bottomGap: this.activeComposerBottomGap,
       onJoin: (): void => { this.joinCurrentChat(); },
       onJoinToFolder: (anchorId: string): void => {
         openJoinFolderMenu(this.getUIContext(), anchorId, (folderId: number): void => {
@@ -7829,7 +7996,7 @@ export struct ChatPage {
       composerSending: this.composerSending,
       replyKeyboardVisible: this.replyKbVisible(),
       replyKeyboardSendingKey: this.replyKeyboardSendingKey,
-      bottomGap: this.composerBottomGap(),
+      bottomGap: this.activeComposerBottomGap,
       hasDraft: pendingMediaCanSend(this.pendingMedia, this.draft),
       accentColor: this.accent(),
       chromeIconColor: this.chromeIcon(),
@@ -7887,6 +8054,7 @@ export struct ChatPage {
         if (this.sendByEnter) { this.doSend(); }
       },
       onEditorFocus: (): void => {
+        ensureKeyboardAvoidResizeNow(this.getUIContext());
         this.beginComposerResizeIntent();
         this.composerFocused = true;
         holdPlayerJobs(KEYBOARD_SETTLE_MS);
@@ -7908,8 +8076,10 @@ export struct ChatPage {
         if (this.composerFocused) { this.inputSwitch.cancel(); }
         this.composerFocused = false;
       },
-      onEditorAreaChange: (area: Area | undefined): void => { this.composerEditorArea = area; },
-      onActivateEditor: (): void => { this.inputSwitch.showKeyboard(); },
+      onActivateEditor: (): void => {
+        ensureKeyboardAvoidResizeNow(this.getUIContext());
+        this.inputSwitch.showKeyboard();
+      },
       onScheduleEditorMount: (): void => { this.scheduleComposerEditorMount(); },
       onToggleReplyKeyboard: (): void => { this.toggleReplyKeyboard(); },
       onOpenMiniApp: (): void => { this.openBotMiniApp(); },
@@ -7959,6 +8129,7 @@ export struct ChatPage {
         isGroup: this.isGroup,
         isChannel: this.isChannel,
         privatePollAllowed: this.isBotChat || (this.chatId > 0 && this.chatId === getActiveTdUserId()),
+        privateCallAllowed: this.canStartPrivateCall(),
         onAttachPick: (key: string): void => { this.attach.runAttachAction(key); },
         onEmojiPick: (emoji: string): void => { this.insertEmoji(emoji); },
         onCustomEmojiPick: (emoji: string, customEmojiId: string): void => {
@@ -8252,6 +8423,11 @@ export struct ChatPage {
       },
       initIdx: this.viewer.viewerInitIdx,
       initStartPositionMs: this.viewer.viewerStartPositionMs,
+      initStartSpeedIndex: this.viewer.viewerStartSpeedIndex,
+      initStartPaused: this.viewer.viewerStartPaused,
+      initHasVideoQuality: this.viewer.viewerStartHasQuality,
+      initVideoQuality: this.viewer.viewerStartQuality,
+      initVideoQualityManual: this.viewer.viewerStartQualityManual,
       threadRootId: this.threadRootId,
       store: this.store,
       chatId: this.chatId,
@@ -8273,7 +8449,14 @@ export struct ChatPage {
       onSaveMediaToFiles: (): void => { this.saveCurrentViewerMedia(true); },
       onShowInChat: (): void => { this.showViewerMediaInChat(); },
       onShowAllMedia: (): void => { this.showAllChatMedia(); },
-      onPositionChanged: (positionMs: number): void => { this.viewer.viewerPositionMs = positionMs; }
+      onPositionChanged: (positionMs: number): void => { this.viewer.viewerPositionMs = positionMs; },
+      onRestoreFromPip: (messageId: number, snapshot: VideoPlaybackSnapshot,
+        quality?: number, qualityManual?: boolean): boolean => {
+        if (this.pageDisposed || !this.surfaceActive) {
+          return false;
+        }
+        return this.viewer.openFromPip(messageId, snapshot, quality, qualityManual);
+      }
     });
   }
 
@@ -8446,7 +8629,6 @@ export struct ChatPage {
         showEmojiPanel: this.showEmojiPanel,
         replyKeyboardVisible: this.replyKbVisible(),
         hasReturnTarget: this.returnTarget().kind !== RETURN_NONE,
-        onDismissReplyKeyboard: (): void => { this.dismissReplyKeyboard(); },
         pendingJumpId: this.pendingJumpId,
         unreadBadge: this.unreadBadge,
         scrollToBottomBusy: this.scrollToBottomBusy,
@@ -8562,7 +8744,6 @@ export struct ChatPage {
     .hideTitleBar(true)
     // 统一背景在 MainScreen 底下；框架默认的目的页底色也必须让位。
     .backgroundColor(Color.Transparent)
-    .onTouchIntercept((event: TouchEvent): HitTestMode => { return this.interceptKeyboardDismiss(event); })
     .bindToScrollable([])
     // 查看器**不走 bindContentCover**：全模态里视频画面显示不出来（#201，平板分栏黑屏）。
     // 分栏下盖满窗口改由收左栏 + 侧边页签实现，见 util/viewerWindowCover。
@@ -8591,6 +8772,5 @@ export struct ChatPage {
     .onBackPressed((): boolean => { return collapseFloatingVideo() || this.handleBackPressed(); })
     .width('100%').height('100%');
   }
-}// 底栏放行带：编辑行上沿往上留这么多 vp，仍算「点在底栏上」（不拦、不收起键盘）。
-const COMPOSER_TAP_BAND_TOLERANCE: number = 16;
+}
 

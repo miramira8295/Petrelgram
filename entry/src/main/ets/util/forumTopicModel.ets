@@ -441,3 +441,155 @@ export function topicAfterDelete(rows: ForumTopicRow[], deletedId: number, curre
     rows.find((row: ForumTopicRow): boolean => row.threadId !== deletedId);
   return next !== undefined ? next.threadId : 0;
 }
+
+export interface ForumParentUnreadSyncInput {
+  query: string;
+  rows: ForumTopicRow[];
+  hasMoreTopics: boolean;
+  hasPendingTopicRefresh: boolean;
+  chatRawUnreadCount: number;
+  chatUnreadCount: number;
+  chatLastMessageId: number;
+  chatLastReadInboxId: number;
+}
+
+export interface ForumParentUnreadDecision {
+  covered: boolean;
+  topicUnreadSum: number;
+  chatHistoryReadThroughId: number;
+  calibratedUnreadCount: number;
+}
+
+export interface ForumUnreadOverride {
+  unreadCount: number;
+  rawUnreadCount: number;
+  lastMessageId: number;
+  lastReadInboxId: number;
+}
+
+export interface ForumUnreadOverrideStep {
+  unreadCount: number;
+  nextOverride: ForumUnreadOverride | null;
+}
+
+/**
+ * Determines whether a `getForumTopics` response has remaining un-fetched pages.
+ */
+export function forumTopicsHasMore(res: TdObject, returnedCount: number): boolean {
+  const nextDate: number = (res['next_offset_date'] as number | undefined) ?? 0;
+  const nextMsgId: number = (res['next_offset_message_id'] as number | undefined) ?? 0;
+  const nextTopicId: number = (res['next_offset_forum_topic_id'] as number | undefined) ?? 0;
+  if (nextDate > 0 || nextMsgId > 0 || nextTopicId > 0) {
+    return true;
+  }
+  const totalCount: number = (res['total_count'] as number | undefined) ?? 0;
+  return totalCount > 0 && returnedCount < totalCount;
+}
+
+/**
+ * Decides whether a forum supergroup's parent unread count should be calibrated
+ * from topic counts or synced up to the chat history read watermark via TDLib.
+ */
+export function decideForumParentUnread(input: ForumParentUnreadSyncInput): ForumParentUnreadDecision {
+  if (input.query.trim() !== '' || input.rows.length === 0) {
+    return {
+      covered: false,
+      topicUnreadSum: 0,
+      chatHistoryReadThroughId: 0,
+      calibratedUnreadCount: -1
+    };
+  }
+  let topicUnreadSum: number = 0;
+  let maxTopicLastMessageId: number = 0;
+  let oldestUnpinnedLastMessageId: number = 0;
+  for (const row of input.rows) {
+    topicUnreadSum += Math.max(0, row.unreadCount);
+    const lastId: number = row.lastMessageId ?? 0;
+    if (lastId > maxTopicLastMessageId) {
+      maxTopicLastMessageId = lastId;
+    }
+    if (!row.isPinned && lastId > 0 &&
+      (oldestUnpinnedLastMessageId === 0 || lastId < oldestUnpinnedLastMessageId)) {
+      oldestUnpinnedLastMessageId = lastId;
+    }
+  }
+  const covered: boolean = !input.hasMoreTopics ||
+    (oldestUnpinnedLastMessageId > 0 && input.chatLastReadInboxId > 0 &&
+      oldestUnpinnedLastMessageId <= input.chatLastReadInboxId);
+  if (!covered) {
+    return {
+      covered: false,
+      topicUnreadSum,
+      chatHistoryReadThroughId: 0,
+      calibratedUnreadCount: -1
+    };
+  }
+  if (input.hasPendingTopicRefresh) {
+    return {
+      covered: true,
+      topicUnreadSum,
+      chatHistoryReadThroughId: 0,
+      calibratedUnreadCount: -1
+    };
+  }
+  const baseRaw: number = Math.max(input.chatRawUnreadCount, input.chatUnreadCount);
+  if (topicUnreadSum === 0) {
+    if (baseRaw <= 0 || input.chatLastMessageId <= 0 || maxTopicLastMessageId <= 0) {
+      return {
+        covered: true,
+        topicUnreadSum: 0,
+        chatHistoryReadThroughId: 0,
+        calibratedUnreadCount: -1
+      };
+    }
+    const targetReadId: number = Math.min(input.chatLastMessageId, maxTopicLastMessageId);
+    const chatHistoryReadThroughId: number = targetReadId > input.chatLastReadInboxId ? targetReadId : 0;
+    const calibratedUnreadCount: number = maxTopicLastMessageId >= input.chatLastMessageId ? 0 : -1;
+    return {
+      covered: true,
+      topicUnreadSum: 0,
+      chatHistoryReadThroughId,
+      calibratedUnreadCount
+    };
+  }
+  const rawUnread: number = input.chatRawUnreadCount > 0 ? input.chatRawUnreadCount : input.chatUnreadCount;
+  const calibratedUnreadCount: number = (rawUnread > 0 && topicUnreadSum < rawUnread) ? topicUnreadSum : -1;
+  return {
+    covered: true,
+    topicUnreadSum,
+    chatHistoryReadThroughId: 0,
+    calibratedUnreadCount
+  };
+}
+
+/**
+ * Reconciles a locally calibrated forum unread override across incoming worker chat snapshots.
+ */
+export function reconcileForumUnreadOverride(
+  override: ForumUnreadOverride,
+  entryUnread: number,
+  entryRawUnread: number,
+  entryLastMessageId: number,
+  entryLastReadInboxId: number
+): ForumUnreadOverrideStep {
+  if (entryUnread <= 0 || entryLastReadInboxId > override.lastReadInboxId) {
+    return { unreadCount: entryUnread, nextOverride: null };
+  }
+  let nextCount: number = override.unreadCount;
+  if (entryLastMessageId > override.lastMessageId && entryRawUnread > override.rawUnreadCount) {
+    nextCount += (entryRawUnread - override.rawUnreadCount);
+  }
+  if (nextCount >= entryUnread) {
+    return { unreadCount: entryUnread, nextOverride: null };
+  }
+  const clamped: number = Math.max(0, Math.min(nextCount, entryUnread));
+  return {
+    unreadCount: clamped,
+    nextOverride: {
+      unreadCount: clamped,
+      rawUnreadCount: entryRawUnread,
+      lastMessageId: Math.max(override.lastMessageId, entryLastMessageId),
+      lastReadInboxId: entryLastReadInboxId
+    }
+  };
+}

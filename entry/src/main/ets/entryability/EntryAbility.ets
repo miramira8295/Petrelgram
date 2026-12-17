@@ -14,7 +14,10 @@ import { MANUAL_DOWNLOAD_EVENT_SUFFIX, manualDownloadNotifier } from '../service
 import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { isHandledDeepLinkUri } from '../util/deepLink';
 import { hilog } from '@kit.PerformanceAnalysisKit';
-import { display, window, KeyboardAvoidMode, UIContext } from '@kit.ArkUI';
+import { display, window, UIContext } from '@kit.ArkUI';
+import {
+  initKeyboardAvoidMode, notifyKeyboardHeightForAvoidMode, teardownKeyboardAvoidMode
+} from '../util/keyboardAvoidRuntime';
 import { bindUIContext, px2vpUI } from '../util/uiContext';
 import { showToast } from '../util/toast';
 import { applyDefaultOrientation } from '../util/appOrientation';
@@ -39,6 +42,7 @@ import { proxyAutoSwitchService } from '../services/ProxyAutoSwitchService';
 import { updateChecker } from '../services/UpdateChecker';
 import { syncWebBridgeFromTd } from '../services/WebProxyBridge';
 import { liveLocation } from '../services/LiveLocationService';
+import { floatingLiveWindow } from '../pages/chat/LiveFloatingWindow';
 import { setInlinePhotoTargetPx } from '../util/formatMsgContent';
 import { trimPixelCache } from '../util/pixelCache';
 import { settleParkedWallpaperPins } from '../util/wallpaperPins';
@@ -623,9 +627,13 @@ export default class EntryAbility extends UIAbility {
       const navAvoid = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_NAVIGATION_INDICATOR);
       AppStorage.setOrCreate('bottomSafeHeight', px2vpUI(navAvoid.bottomRect.height));
       const cutoutAvoid = win.getWindowAvoidArea(window.AvoidAreaType.TYPE_CUTOUT);
+      const cutoutLeftVp: number = px2vpUI(cutoutAvoid.leftRect.width);
+      const cutoutRightVp: number = px2vpUI(cutoutAvoid.rightRect.width);
       AppStorage.setOrCreate('cutoutTopSafeHeight', px2vpUI(cutoutAvoid.topRect.height));
-      AppStorage.setOrCreate('cutoutLeftSafeWidth', px2vpUI(cutoutAvoid.leftRect.width));
-      AppStorage.setOrCreate('cutoutRightSafeWidth', px2vpUI(cutoutAvoid.rightRect.width));
+      AppStorage.setOrCreate('cutoutLeftSafeWidth', cutoutLeftVp);
+      AppStorage.setOrCreate('cutoutRightSafeWidth', cutoutRightVp);
+      mirrorChatEnvKey('cutoutLeftSafeWidth', cutoutLeftVp);
+      mirrorChatEnvKey('cutoutRightSafeWidth', cutoutRightVp);
       // 断点先于尺寸写：页面挂在尺寸上的 @Watch（onWindowResized 等）触发时要读到新断点。
       // 这里是 loadContent 之前，系统断点接口还不可信，按官方阈值从尺寸推一个初值，
       // 免得平板第一帧按默认 sm 画成单栏；loadContent 回调里立刻换成系统值。
@@ -669,16 +677,22 @@ export default class EntryAbility extends UIAbility {
             refreshWindowTopMargin();
           }
         } else if (data.type === window.AvoidAreaType.TYPE_CUTOUT) {
+          const cutoutLeftVp: number = px2vpUI(data.area.leftRect.width);
+          const cutoutRightVp: number = px2vpUI(data.area.rightRect.width);
           AppStorage.setOrCreate('cutoutTopSafeHeight', px2vpUI(data.area.topRect.height));
-          AppStorage.setOrCreate('cutoutLeftSafeWidth', px2vpUI(data.area.leftRect.width));
-          AppStorage.setOrCreate('cutoutRightSafeWidth', px2vpUI(data.area.rightRect.width));
+          AppStorage.setOrCreate('cutoutLeftSafeWidth', cutoutLeftVp);
+          AppStorage.setOrCreate('cutoutRightSafeWidth', cutoutRightVp);
+          mirrorChatEnvKey('cutoutLeftSafeWidth', cutoutLeftVp);
+          mirrorChatEnvKey('cutoutRightSafeWidth', cutoutRightVp);
         }
       });
       // Keyboard height: when the IME is up the window is already resized
       // above it, so pages must drop their gesture-bar bottom padding.
       win.on('keyboardHeightChange', (h: number) => {
-        AppStorage.setOrCreate('keyboardHeightVp', px2vpUI(h));
-        mirrorChatEnvKey('keyboardHeightVp', px2vpUI(h));
+        const hVp: number = px2vpUI(h);
+        AppStorage.setOrCreate('keyboardHeightVp', hVp);
+        mirrorChatEnvKey('keyboardHeightVp', hVp);
+        notifyKeyboardHeightForAvoidMode(hVp);
       });
       // 悬浮小窗 ↔ 全屏来回时系统会重置状态栏的内容色，而上面那套只在启动和
       // 配置变更时设过一次——从小窗恢复后图标就不是白的了（issue #136）。
@@ -745,7 +759,7 @@ export default class EntryAbility extends UIAbility {
       // headers (chat title bar) stay put and only the scrolling content and
       // input bar move. The default OFFSET translates the WHOLE page up.
       try {
-        windowStage.getMainWindowSync().getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
+        initKeyboardAvoidMode(windowStage.getMainWindowSync().getUIContext());
       } catch (e) {
         hilog.error(DOMAIN, 'testTag', 'setKeyboardAvoidMode failed: %{public}s', JSON.stringify(e));
       }
@@ -831,6 +845,7 @@ export default class EntryAbility extends UIAbility {
       win.off('windowStatusDidChange');
       win.off('avoidAreaChange');
       win.off('keyboardHeightChange');
+      teardownKeyboardAvoidMode();
       win.off('systemDensityChange');
       try {
         win.off('windowTitleButtonRectChange');
@@ -889,6 +904,7 @@ export default class EntryAbility extends UIAbility {
     // 回前台：释放短时任务配额（下次切后台再申请）。
     backgroundGraceTask.end();
     AppStorage.setOrCreate('appForegroundEpoch', Date.now());
+    floatingLiveWindow.resumeMedia();
     setTdOnlineState(true);
     // 1.5.5 在这里挂过一个看门狗：卡在连接中就把回前台之前建的中继隧道掐掉，
     // 逼 TDLib 立刻重拨。中继层删掉之后没有隧道可掐了，看门狗随之删除——重拨

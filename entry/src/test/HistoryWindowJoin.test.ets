@@ -1,6 +1,7 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  WINDOW_JOIN_TOLERANCE, historyPageDetached, messagesBetween, windowHasUnsent
+  ReconcilableMessage, RangeReconcileResult, WINDOW_JOIN_TOLERANCE, historyPageDetached,
+  messagesBetween, reconcileMessagesInRange, windowHasUnsent
 } from '../main/ets/util/historyWindowJoin';
 
 const STEP: number = 1048576;
@@ -63,6 +64,71 @@ export default function historyWindowJoinTest() {
       expect(windowHasUnsent([id(10), id(11) + 7], STEP)).assertTrue();
       expect(windowHasUnsent([], STEP)).assertFalse();
       expect(windowHasUnsent([id(10)], 0)).assertFalse();
+    });
+
+    it('reconcile_prunes_missing_server_messages_within_range_only', 0, () => {
+      const existing: ReconcilableMessage[] = [
+        { id: id(9), sendState: 'sent' },
+        { id: id(10), sendState: 'sent' },
+        { id: id(11), sendState: 'sent' },
+        { id: id(12), sendState: 'sent' },
+        { id: id(13), sendState: 'sent' }
+      ];
+      const pageIds: Set<number> = new Set<number>([id(10), id(12)]);
+      const res: RangeReconcileResult<ReconcilableMessage> =
+        reconcileMessagesInRange(existing, pageIds, id(10), id(12), STEP);
+      expect(res.removedIds.join(',')).assertEqual(`${id(11)}`);
+      expect(res.kept.map((m: ReconcilableMessage): number => m.id).join(','))
+        .assertEqual(`${id(9)},${id(10)},${id(12)},${id(13)}`);
+    });
+
+    it('reconcile_keeps_sending_failed_and_local_unsent_ids', 0, () => {
+      const existing: ReconcilableMessage[] = [
+        { id: id(10), sendState: 'sent' },
+        { id: id(11), sendState: 'sent' },
+        { id: id(11) + 5, sendState: 'sending' },
+        { id: id(11) + 9, sendState: 'sent' },
+        { id: id(12), sendState: 'failed' },
+        { id: id(13), sendState: 'sent' }
+      ];
+      const pageIds: Set<number> = new Set<number>([id(10), id(13)]);
+      const res: RangeReconcileResult<ReconcilableMessage> =
+        reconcileMessagesInRange(existing, pageIds, id(10), id(13), STEP);
+      expect(res.removedIds.join(',')).assertEqual(`${id(11)}`);
+      expect(res.kept.map((m: ReconcilableMessage): number => m.id).join(','))
+        .assertEqual(`${id(10)},${id(11) + 5},${id(11) + 9},${id(12)},${id(13)}`);
+    });
+
+    it('reconcile_keeps_protected_ids', 0, () => {
+      const existing: ReconcilableMessage[] = [
+        { id: id(10), sendState: 'sent' },
+        { id: id(11), sendState: 'sent' },
+        { id: id(12), sendState: 'sent' },
+        { id: id(13), sendState: 'sent' }
+      ];
+      const pageIds: Set<number> = new Set<number>([id(10), id(13)]);
+      const protectedIds: Set<number> = new Set<number>([id(12)]);
+      const res: RangeReconcileResult<ReconcilableMessage> =
+        reconcileMessagesInRange(existing, pageIds, id(10), id(13), STEP, protectedIds);
+      expect(res.removedIds.join(',')).assertEqual(`${id(11)}`);
+      expect(res.kept.map((m: ReconcilableMessage): number => m.id).join(','))
+        .assertEqual(`${id(10)},${id(12)},${id(13)}`);
+    });
+
+    it('reconcile_preserves_live_arrivals_newer_than_range_max', 0, () => {
+      const existing: ReconcilableMessage[] = [
+        { id: id(10), sendState: 'sent' },
+        { id: id(11), sendState: 'sent' },
+        { id: id(12), sendState: 'sent' },
+        { id: id(13), sendState: 'sent' }
+      ];
+      const pageIds: Set<number> = new Set<number>([id(10)]);
+      // tailCutoff was 12 (so 11 and 12 were deleted), while 13 arrived live after request start.
+      const res: RangeReconcileResult<ReconcilableMessage> =
+        reconcileMessagesInRange(existing, pageIds, id(10), id(12), STEP);
+      expect(res.removedIds.join(',')).assertEqual(`${id(11)},${id(12)}`);
+      expect(res.kept.map((m: ReconcilableMessage): number => m.id).join(','))
+        .assertEqual(`${id(10)},${id(13)}`);
     });
   });
 }

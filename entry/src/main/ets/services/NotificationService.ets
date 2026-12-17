@@ -780,6 +780,9 @@ export class NotificationService {
     if (!isNotifiableIncomingMessage(message, selfId)) {
       return;
     }
+    if (typeof this.chats.isMessageFiltered === 'function' && this.chats.isMessageFiltered(chatId, message)) {
+      return;
+    }
     if (this.shouldSuppress(chatId)) {
       return;
     }
@@ -913,6 +916,10 @@ export class NotificationService {
       // 私聊 chatId 即对端 userId，头像由 ChatStore 同步下载后给出本地路径。
       const peer = this.chats.entryOf(s.peerUserId);
       systemCallUi.reportIncoming(s.callId, s.peerName, s.isVideo,
+        peer !== undefined ? peer.avatarPath : '');
+    } else if (s.phase === 'dialing' && s.isOutgoing) {
+      const peer = this.chats.entryOf(s.peerUserId);
+      systemCallUi.reportOutgoing(s.callId, s.peerName, s.isVideo,
         peer !== undefined ? peer.avatarPath : '');
     } else if (s.phase === 'active') {
       systemCallUi.reportActive();

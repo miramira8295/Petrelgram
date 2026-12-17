@@ -2,8 +2,8 @@ import { describe, expect, it } from '@ohos/hypium';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge, TdError } from '../main/ets/tdkit/TdTypes';
 import {
-  buildAddToDownloadsRequest, defaultDownloadQuery, downloadErrorMessage, downloadFileName,
-  parseDownloadCounts, parseDownloadPage, removeAllDownloads, removeDownload, searchDownloads,
+  buildAddToDownloadsRequest, defaultDownloadQuery, downloadErrorMessage, downloadFileName, extractDownloadThumb,
+  parseDownloadCounts, parseDownloadEntry, parseDownloadPage, removeAllDownloads, removeDownload, searchDownloads,
   setAllDownloadsPaused, setDownloadPaused, DownloadQuery
 } from '../main/ets/store/DownloadApi';
 
@@ -45,6 +45,48 @@ function fileDownload(fileId: number, paused: boolean, fileName: string): TdObje
   entry['complete_date'] = 0;
   entry['is_paused'] = paused;
   return entry;
+}
+
+function tdFile(id: number, completed: boolean = false, path: string = ''): TdObject {
+  const local: TdObject = { '@type': 'localFile' };
+  local['is_downloading_completed'] = completed;
+  local['path'] = path;
+  const f: TdObject = { '@type': 'file' };
+  f['id'] = id;
+  f['local'] = local;
+  return f;
+}
+
+function tdMini(data: string): TdObject {
+  const m: TdObject = { '@type': 'minithumbnail' };
+  m['data'] = data;
+  return m;
+}
+
+function tdPhotoSize(w: number, h: number, fileObj: TdObject): TdObject {
+  const s: TdObject = { '@type': 'photoSize' };
+  s['width'] = w;
+  s['height'] = h;
+  s['photo'] = fileObj;
+  return s;
+}
+
+function tdThumb(fileObj: TdObject, formatType: string = ''): TdObject {
+  const t: TdObject = { '@type': 'thumbnail' };
+  t['file'] = fileObj;
+  if (formatType !== '') {
+    const fmt: TdObject = { '@type': formatType };
+    t['format'] = fmt;
+  }
+  return t;
+}
+
+function tdMsg(content: TdObject, id: number = 0, chatId: number = 0): TdObject {
+  const m: TdObject = { '@type': 'message' };
+  m['id'] = id;
+  m['chat_id'] = chatId;
+  m['content'] = content;
+  return m;
 }
 
 export default function downloadApiTest() {
@@ -197,6 +239,137 @@ export default function downloadApiTest() {
       replyOk(bridge, 0);
       await pending;
       expect(bridge.sent.length).assertEqual(1);
+    });
+
+    it('extracts_thumbnails_from_all_media_messages', 0, (): void => {
+      // photo: prefers locally completed >=120px size over remote sizes
+      const photoObj: TdObject = { '@type': 'photo' };
+      photoObj['minithumbnail'] = tdMini('PHOTO_MINI');
+      const photoSizes: TdObject[] = [
+        tdPhotoSize(90, 90, tdFile(10, true, '/p/s.jpg')),
+        tdPhotoSize(320, 240, tdFile(11, true, '/p/m.jpg')),
+        tdPhotoSize(1280, 960, tdFile(12, false, ''))
+      ];
+      photoObj['sizes'] = photoSizes;
+      const photoContent: TdObject = { '@type': 'messagePhoto' };
+      photoContent['photo'] = photoObj;
+      const photoThumb = extractDownloadThumb(tdMsg(photoContent));
+      expect(photoThumb.fileId).assertEqual(11);
+      expect(photoThumb.path).assertEqual('/p/m.jpg');
+      expect(photoThumb.miniThumb).assertEqual('data:image/jpeg;base64,PHOTO_MINI');
+
+      // video: cover takes priority over video.thumbnail; otherwise falls back to video.thumbnail + minithumbnail
+      const coverPhoto: TdObject = { '@type': 'photo' };
+      coverPhoto['minithumbnail'] = tdMini('COVER_MINI');
+      const coverSizes: TdObject[] = [tdPhotoSize(320, 180, tdFile(21))];
+      coverPhoto['sizes'] = coverSizes;
+      const vidWithCover: TdObject = { '@type': 'video' };
+      vidWithCover['minithumbnail'] = tdMini('VID_MINI');
+      vidWithCover['thumbnail'] = tdThumb(tdFile(22));
+      const videoCoverContent: TdObject = { '@type': 'messageVideo' };
+      videoCoverContent['cover'] = coverPhoto;
+      videoCoverContent['video'] = vidWithCover;
+      const coverRes = extractDownloadThumb(tdMsg(videoCoverContent));
+      expect(coverRes.fileId).assertEqual(21);
+      expect(coverRes.miniThumb).assertEqual('data:image/jpeg;base64,COVER_MINI');
+
+      const vidWithThumb: TdObject = { '@type': 'video' };
+      vidWithThumb['minithumbnail'] = tdMini('VID_MINI');
+      vidWithThumb['thumbnail'] = tdThumb(tdFile(23), 'thumbnailFormatJpeg');
+      const videoThumbContent: TdObject = { '@type': 'messageVideo' };
+      videoThumbContent['video'] = vidWithThumb;
+      const vidRes = extractDownloadThumb(tdMsg(videoThumbContent));
+      expect(vidRes.fileId).assertEqual(23);
+      expect(vidRes.miniThumb).assertEqual('data:image/jpeg;base64,VID_MINI');
+
+      // audio: album_cover_thumbnail + album_cover_minithumbnail
+      const audioObj: TdObject = { '@type': 'audio' };
+      audioObj['album_cover_minithumbnail'] = tdMini('AUDIO_MINI');
+      audioObj['album_cover_thumbnail'] = tdThumb(tdFile(31, true, '/a/cover.jpg'));
+      const audioContent: TdObject = { '@type': 'messageAudio' };
+      audioContent['audio'] = audioObj;
+      const audioRes = extractDownloadThumb(tdMsg(audioContent));
+      expect(audioRes.fileId).assertEqual(31);
+      expect(audioRes.path).assertEqual('/a/cover.jpg');
+      expect(audioRes.miniThumb).assertEqual('data:image/jpeg;base64,AUDIO_MINI');
+
+      // document: rejects thumbnailFormatTgs while keeping minithumbnail
+      const docObj: TdObject = { '@type': 'document' };
+      docObj['minithumbnail'] = tdMini('DOC_MINI');
+      docObj['thumbnail'] = tdThumb(tdFile(41), 'thumbnailFormatTgs');
+      const docContent: TdObject = { '@type': 'messageDocument' };
+      docContent['document'] = docObj;
+      const tgsRes = extractDownloadThumb(tdMsg(docContent));
+      expect(tgsRes.fileId).assertEqual(0);
+      expect(tgsRes.miniThumb).assertEqual('data:image/jpeg;base64,DOC_MINI');
+
+      // animation & video_note
+      const animObj: TdObject = { '@type': 'animation' };
+      animObj['minithumbnail'] = tdMini('ANIM');
+      animObj['thumbnail'] = tdThumb(tdFile(51));
+      const animContent: TdObject = { '@type': 'messageAnimation' };
+      animContent['animation'] = animObj;
+      const animRes = extractDownloadThumb(tdMsg(animContent));
+      expect(animRes.fileId).assertEqual(51);
+      expect(animRes.miniThumb).assertEqual('data:image/jpeg;base64,ANIM');
+
+      const vnObj: TdObject = { '@type': 'videoNote' };
+      vnObj['minithumbnail'] = tdMini('VN');
+      vnObj['thumbnail'] = tdThumb(tdFile(61));
+      const vnContent: TdObject = { '@type': 'messageVideoNote' };
+      vnContent['video_note'] = vnObj;
+      const vnRes = extractDownloadThumb(tdMsg(vnContent));
+      expect(vnRes.fileId).assertEqual(61);
+      expect(vnRes.miniThumb).assertEqual('data:image/jpeg;base64,VN');
+
+      // paidMedia & richMessage matching by fileId
+      const pmPhoto: TdObject = { '@type': 'photo' };
+      const pmPhotoSizes: TdObject[] = [tdPhotoSize(320, 320, tdFile(70))];
+      pmPhoto['sizes'] = pmPhotoSizes;
+      const pmItemPhoto: TdObject = { '@type': 'paidMediaPhoto' };
+      pmItemPhoto['photo'] = pmPhoto;
+      const pmVid: TdObject = { '@type': 'video' };
+      pmVid['video'] = tdFile(77);
+      pmVid['thumbnail'] = tdThumb(tdFile(71));
+      const pmItemVid: TdObject = { '@type': 'paidMediaVideo' };
+      pmItemVid['video'] = pmVid;
+      const pmMedia: TdObject[] = [pmItemPhoto, pmItemVid];
+      const paidContent: TdObject = { '@type': 'messagePaidMedia' };
+      paidContent['media'] = pmMedia;
+      const paidRes = extractDownloadThumb(tdMsg(paidContent), 77);
+      expect(paidRes.fileId).assertEqual(71);
+
+      const richDoc: TdObject = { '@type': 'document' };
+      richDoc['document'] = tdFile(88);
+      richDoc['thumbnail'] = tdThumb(tdFile(81));
+      const richBlock: TdObject = { '@type': 'pageBlockDocument' };
+      richBlock['document'] = richDoc;
+      const richBlocks: TdObject[] = [richBlock];
+      const richInner: TdObject = { '@type': 'richMessage' };
+      richInner['blocks'] = richBlocks;
+      const richContent: TdObject = { '@type': 'messageRichMessage' };
+      richContent['message'] = richInner;
+      const richRes = extractDownloadThumb(tdMsg(richContent), 88);
+      expect(richRes.fileId).assertEqual(81);
+    });
+
+    it('parseDownloadEntry_populates_thumbnail_fields', 0, (): void => {
+      const vid: TdObject = { '@type': 'video' };
+      vid['file_name'] = 'demo.mp4';
+      vid['minithumbnail'] = tdMini('MINI90');
+      vid['thumbnail'] = tdThumb(tdFile(91, true, '/t/91.jpg'));
+      const content: TdObject = { '@type': 'messageVideo' };
+      content['video'] = vid;
+      const raw: TdObject = { '@type': 'fileDownload' };
+      raw['file_id'] = 90;
+      raw['add_date'] = 100;
+      raw['complete_date'] = 0;
+      raw['is_paused'] = false;
+      raw['message'] = tdMsg(content, 500, -10);
+      const entry = parseDownloadEntry(raw);
+      expect(entry.thumbFileId).assertEqual(91);
+      expect(entry.thumbPath).assertEqual('/t/91.jpg');
+      expect(entry.miniThumb).assertEqual('data:image/jpeg;base64,MINI90');
     });
   });
 }

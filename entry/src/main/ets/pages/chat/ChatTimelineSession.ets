@@ -112,6 +112,8 @@ export interface ChatTimelineBindings {
   syncReturnState: () => void;
   markVisibleRead: (end: number) => void;
   closeBottomPanels: () => void;
+  bottomPanelOpen?: () => boolean;
+  beginComposerResizeIntent?: () => void;
   captureDrawerDismissTap: () => (() => void) | undefined;
   dismissKeyboardOnUserScroll: () => void;
   keyboardVisible: () => boolean;
@@ -187,6 +189,7 @@ export class ChatTimelineSession {
   // atBottom is the latest geometry verdict and can legitimately flip during that session.
   composerAtTail: boolean = false;
   private finishDrawerDismissTap?: () => void;
+  private dismissBottomOnDrag: boolean = false;
 
   jumpLandingHolding(): boolean { return this.bindings !== null && this.bindings.jumpLandingHolding(); }
 
@@ -196,6 +199,7 @@ export class ChatTimelineSession {
     this.followIntentEpoch++;
     this.composerAtTail = false;
     this.finishDrawerDismissTap = undefined;
+    this.dismissBottomOnDrag = false;
     this.bindings?.cancelImeFollow();
     this.clearSelfSendFollow();
     this.endProgrammaticTailScroll();
@@ -1146,11 +1150,43 @@ export class ChatTimelineSession {
     return raw < 0 ? raw : powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, raw);
   }
 
+  interceptTimelineTouch(e: TouchEvent): HitTestMode {
+    if (e.type !== TouchType.Down) {
+      return HitTestMode.Default;
+    }
+    const bindings = this.bindings;
+    if (bindings === null || bindings.bottomPanelOpen === undefined) {
+      return HitTestMode.Default;
+    }
+    // 表情/附件/命令抽屉打开时，点击消息流只收起抽屉、不穿透到气泡菜单或媒体/链接。
+    // 返回 HitTestMode.Block 让 List 自身继续接收 DOWN/UP/滑动（handleTimelineTouch
+    // 负责收起抽屉、维护贴底锚点并允许直接拖拽滚动），同时阻断所有 ListItem 子节点命中测试。
+    return bindings.bottomPanelOpen() ? HitTestMode.Block : HitTestMode.Default;
+  }
+
+  dismissBottomPopupIfOpen(): boolean {
+    const bindings = this.bindings;
+    if (bindings === null || bindings.bottomPanelOpen === undefined || !bindings.bottomPanelOpen()) {
+      return false;
+    }
+    bindings.beginComposerResizeIntent?.();
+    bindings.closeBottomPanels();
+    return true;
+  }
+
+  interceptTimelineOverlayTouch(e: TouchEvent): HitTestMode {
+    if (e.type !== TouchType.Down) {
+      return HitTestMode.Default;
+    }
+    return this.dismissBottomPopupIfOpen() ? HitTestMode.Block : HitTestMode.Default;
+  }
+
   handleTimelineTouch(e: TouchEvent): void {
     const bindings = this.bindings;
     if (bindings === null) { return; }
     if (e.type === TouchType.Down) {
       this.finishDrawerDismissTap = bindings.captureDrawerDismissTap();
+      this.dismissBottomOnDrag = bindings.bottomPanelOpen !== undefined ? bindings.bottomPanelOpen() : false;
       this.userTouchSeq++;
       this.scrollActionSeq++;
       bindings.onUserTimelineInput();
@@ -1168,10 +1204,10 @@ export class ChatTimelineSession {
       this.keyboardUpAtTouchDown = bindings.keyboardVisible();
       this.olderArmed = true;
       bindings.flash.cancelFlash();
-      bindings.closeBottomPanels();
     } else if (e.type === TouchType.Up || e.type === TouchType.Cancel) {
       this.listTouchActive = false;
       this.keyboardUpAtTouchDown = false;
+      this.dismissBottomOnDrag = false;
       const finishTap = this.finishDrawerDismissTap;
       this.finishDrawerDismissTap = undefined;
       // A real drag clears this tap in onWillScroll. listUserScrollActive can
@@ -1256,6 +1292,10 @@ export class ChatTimelineSession {
     if (_offset !== 0 && (source === ScrollSource.DRAG || source === ScrollSource.OTHER_USER_INPUT ||
       source === ScrollSource.SCROLL_BAR)) {
       this.finishDrawerDismissTap = undefined;
+      if (this.dismissBottomOnDrag) {
+        this.dismissBottomOnDrag = false;
+        bindings.closeBottomPanels();
+      }
       bindings.topCard.onPinnedUserScroll();
       if (!this.listTouchActive) {
         // Wheel and scrollbar input can take over without a preceding Touch.Down.
@@ -1713,7 +1753,11 @@ export class ChatTimelineSession {
   // 数据变化时由这里按"当前视口"调用一次 —— 否则进页面不滑动就什么都不发生。
   driveVisibleWork(settlePlayback: boolean = true): void {
     const bindings = this.bindings;
-    if (bindings === null || this.groups.length === 0) {
+    if (bindings === null) {
+      return;
+    }
+    if (this.groups.length === 0) {
+      bindings.markVisibleRead(-1);
       return;
     }
     const bottom = drawnStageMetrics.begin(DrawnStage.VisibleBottom);
