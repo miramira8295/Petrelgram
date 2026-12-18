@@ -1,11 +1,12 @@
 import { HomeConversationPanel } from '../chatlist/HomeConversationPanel';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
-import { KEY_SCREEN_CORNERS_ACTIVE, homePanelTopInsetVp } from '../../util/screenCornerRadius';
 import { KEY_WINDOW_TITLE_AVOID_RIGHT_VP } from '../../util/windowDecorPolicy';
 import { contentSideGutter } from '../../util/contentWidth';
 import { showToast } from '../../util/toast';
 import { ShatterDeleteOverlay } from '../common/ShatterDeleteOverlay';
 import { SearchChannelPicker } from './SearchChannelPicker';
+import { GlobalSearchBar } from './GlobalSearchBar';
+import { SearchScopeBar } from './SearchScopeBar';
 import { messageScopeRequest, channelSearchCursor, messageMatch, MessageMatch, SEARCH_TAB_RECENT, searchTabForQuery } from '../../util/searchPresentation';
 import { emptySearchPageAction, SEARCH_PAGE_EMPTY, SEARCH_PAGE_FETCH, SEARCH_PAGE_MORE } from '../../util/searchPresentation';
 import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
@@ -29,7 +30,7 @@ import {
   COLOR_PRIMARY,
   COLOR_TEXT_PRIMARY,
   COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY,
-  mainCardFill, mainPageFill, COLOR_ON_PRIMARY
+  mainCardFill, mainPageFill
 } from '../../util/theme';
 import {
   KEY_APP_BG_ON, KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration, KEY_FORCE_SINGLE_COLUMN
@@ -70,11 +71,12 @@ interface FoundItem {
   avatarPath: string;
   initials: string;
   isChannelChat: boolean; // resolved chat type — 频道 tab filters messages by it
+  isGroupChat: boolean;
 }
 
 // Telegram global-search categories. Public post search belongs to 帖子;
 // hashtag search is a mode of that tab, not a second visible category.
-const TABS: string[] = [str('gs_objects'), str('cps_messages'), str('gs_apps'), str('gs_public_posts'), str('cpp_media'), str('cpp_links'), str('storage_file'), str('storage_audio'), str('storage_voice'), str('gs_downloads')];
+const TAB_COUNT: number = 10;
 const TAB_CHATS: number = 0;
 const TAB_MESSAGES: number = 1;
 const TAB_DOWNLOADS: number = 9;
@@ -87,7 +89,8 @@ const TAB_FILES: number = 6;
 const TAB_AUDIO: number = 7;
 const TAB_VOICE: number = 8;
 const SEARCH_PAGE_INSET: number = 12;
-const SEARCH_RESULT_DIVIDER_INSET: number = 72;
+const SEARCH_RESULT_DIVIDER_INSET: number = 81;
+const SEARCH_MSG_DIVIDER_INSET: number = 77;
 
 // TDLib message filter for the typed-message tabs ('' = no filter).
 function filterTypeForTab(tab: number): string {
@@ -175,7 +178,6 @@ export struct GlobalSearchPage {
   @StorageProp(KEY_APP_BG_ON) private appWallpaperOn: boolean = false;
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
-  @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
   @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
   // 窗口宽（不是屏幕宽），限宽用。平板上把结果列拉满 2880px，头像贴最左、时间
   // 贴最右，眼睛要横扫整屏才读得完一行（设备截图实测）。
@@ -201,11 +203,11 @@ export struct GlobalSearchPage {
   @State messageScope: string = 'all';
   @State channelId: number = 0;
   @State channelTitle: string = '';
+  @State channelAvatarPath: string = '';
+  @State channelInitials: string = '';
   @State channelPickerOpen: boolean = false;
-  @State searchFocused: boolean = false;
+  private searchFocused: boolean = false;
   @State searchPending: boolean = false;
-  @State clearPressed: boolean = false;
-  @State cancelPressed: boolean = false;
   @State closingSearch: boolean = false;
   @State searchHeaderVisible: boolean = false;
   @State resultOpeningKey: string = '';
@@ -309,14 +311,14 @@ export struct GlobalSearchPage {
 
   @Styles
   retryActionNormalStyle() {
-    .backgroundColor(mainCardFill(this.appWallpaperOn, true))
+    .backgroundColor($r('app.color.search_chip_bg'))
     .opacity(1)
   }
 
   @Styles
   retryActionPressedStyle() {
-    .backgroundColor('#18229ED9')
-    .opacity(0.72)
+    .backgroundColor($r('app.color.press_overlay'))
+    .opacity(0.78)
   }
 
   private traceMessageSearch(event: string, detail: string = ''): void {
@@ -443,6 +445,7 @@ export struct GlobalSearchPage {
       this.tab = searchTabForQuery(restored.query, restored.tab);
       this.objectScope = restored.objectScope ?? 'all'; this.messageScope = restored.messageScope ?? 'all';
       this.channelId = restored.channelId ?? 0; this.channelTitle = restored.channelTitle ?? '';
+      this.channelAvatarPath = ''; this.channelInitials = '';
       this.runSearch();
     }
   }
@@ -472,8 +475,6 @@ export struct GlobalSearchPage {
     this.postsQuotaSeq++;
     this.searchPending = false;
     this.searchFocused = false;
-    this.clearPressed = false;
-    this.cancelPressed = false;
     this.clearingRecent = false;
     this.clearRecentDialogOpen = false;
     this.clearOpenedDialogOpen = false;
@@ -572,7 +573,6 @@ export struct GlobalSearchPage {
     // 点「取消」是明确要离开搜索，别在下次打开时把上次的关键词又端上来。
     forgetSearchSession();
     this.closingSearch = true;
-    this.cancelPressed = false;
     this.closeSearchTimer = setTimeout((): void => {
       this.closeSearchTimer = -1;
       this.closingSearch = false;
@@ -914,7 +914,8 @@ export struct GlobalSearchPage {
       thumbPath: '', isVideo: false, duration: '',
       avatarPath: this.avatarCache.get(chatId) ?? '',
       initials: cachedTitle.length > 0 ? cachedTitle.substring(0, 1).toUpperCase() : '?',
-      isChannelChat: this.channelFlags.get(chatId) ?? false
+      isChannelChat: this.channelFlags.get(chatId) ?? false,
+      isGroupChat: this.groupFlags.get(chatId) ?? false
     };
   }
 
@@ -997,7 +998,8 @@ export struct GlobalSearchPage {
           chatId: it.chatId, messageId: it.messageId, chatTitle: it.chatTitle,
           preview: it.preview, match: it.match, date: it.date,
           thumbPath: path, isVideo: it.isVideo, duration: it.duration,
-          avatarPath: it.avatarPath, initials: it.initials, isChannelChat: it.isChannelChat
+          avatarPath: it.avatarPath, initials: it.initials,
+          isChannelChat: it.isChannelChat, isGroupChat: it.isGroupChat
         } : it);
     }).catch((e: TdError) => {
       logE(`GlobalSearchPage.mediaThumb failed: ${e.message}`);
@@ -1012,6 +1014,7 @@ export struct GlobalSearchPage {
   private titles: Map<number, string> = new Map();
   private avatarCache: Map<number, string> = new Map();
   private channelFlags: Map<number, boolean> = new Map();
+  private groupFlags: Map<number, boolean> = new Map();
 
   private resolveTitle(chatId: number): void {
     if (this.titles.has(chatId)) {
@@ -1026,17 +1029,20 @@ export struct GlobalSearchPage {
       this.traceMessageSearch('chat-resolved', `hasTitle=${title !== ''} ` +
         `affected=${this.items.filter((it: FoundItem): boolean => it.chatId === chatId).length}`);
       const type = chat['type'] as TdObject | undefined;
-      const isChannel = type !== undefined
-        && ((type['@type'] as string | undefined) ?? '') === 'chatTypeSupergroup'
-        && (((type as TdObject)['is_channel'] as boolean | undefined) ?? false);
+      const typeName = (type?.['@type'] as string | undefined) ?? '';
+      const isChannel = typeName === 'chatTypeSupergroup' &&
+        (((type as TdObject)['is_channel'] as boolean | undefined) ?? false);
+      const isGroup = typeName === 'chatTypeBasicGroup' || (typeName === 'chatTypeSupergroup' && !isChannel);
       this.channelFlags.set(chatId, isChannel);
+      this.groupFlags.set(chatId, isGroup);
       this.patchItems(chatId, (it: FoundItem): FoundItem => ({
         chatId: it.chatId, messageId: it.messageId, chatTitle: title,
         preview: it.preview, match: it.match, date: it.date,
         thumbPath: it.thumbPath, isVideo: it.isVideo, duration: it.duration,
         avatarPath: it.avatarPath,
         initials: title.length > 0 ? title.substring(0, 1).toUpperCase() : '?',
-        isChannelChat: isChannel
+        isChannelChat: isChannel,
+        isGroupChat: isGroup
       }));
       this.maybeAutoPage();
       const photo = chat['photo'] as TdObject | undefined;
@@ -1056,7 +1062,8 @@ export struct GlobalSearchPage {
               chatId: it.chatId, messageId: it.messageId, chatTitle: it.chatTitle,
               preview: it.preview, match: it.match, date: it.date,
               thumbPath: it.thumbPath, isVideo: it.isVideo, duration: it.duration,
-              avatarPath: path, initials: it.initials, isChannelChat: it.isChannelChat
+              avatarPath: path, initials: it.initials,
+              isChannelChat: it.isChannelChat, isGroupChat: it.isGroupChat
             }));
           }
         }).catch((e: TdError) => {
@@ -1071,6 +1078,7 @@ export struct GlobalSearchPage {
         `dropped=${this.items.filter((it: FoundItem): boolean => it.chatId === chatId).length}`);
       this.titles.delete(chatId);
       this.channelFlags.delete(chatId);
+      this.groupFlags.delete(chatId);
       this.items = this.items.filter((it: FoundItem) => it.chatId !== chatId);
       this.hashtagPosts = this.hashtagPosts.filter((it: FoundItem) => it.chatId !== chatId);
       this.maybeAutoPage();
@@ -1391,189 +1399,120 @@ export struct GlobalSearchPage {
       : Math.max(0, this.titleButtonAvoidRightVp - contentSideGutter(this.screenW));
   }
 
+  private tabLabel(index: number): string {
+    if (this.langEpoch < 0) {
+      return '';
+    }
+    if (index === SEARCH_TAB_RECENT) {
+      return str('gs_tab_recent');
+    }
+    if (index === TAB_CHATS) {
+      return str('gs_tab_names');
+    }
+    if (index === TAB_MESSAGES) {
+      return str('cps_messages');
+    }
+    if (index === TAB_APPS) {
+      return str('gs_apps');
+    }
+    if (index === TAB_POSTS) {
+      return str('gs_public_posts');
+    }
+    if (index === TAB_MEDIA) {
+      return str('cpp_media');
+    }
+    if (index === TAB_LINKS) {
+      return str('cpp_links');
+    }
+    if (index === TAB_FILES) {
+      return str('storage_file');
+    }
+    if (index === TAB_AUDIO) {
+      return str('storage_audio');
+    }
+    if (index === TAB_VOICE) {
+      return str('storage_voice');
+    }
+    return str('gs_downloads');
+  }
+
+  private tabA11yLabel(index: number): string {
+    if (index === TAB_CHATS) {
+      return str('gs_objects');
+    }
+    return this.tabLabel(index);
+  }
+
   @Builder
   searchBar() {
-    Row({ space: 10 }) {
-      Row({ space: 8 }) {
-        Stack({ alignContent: Alignment.Center }) {
-          if (this.searchBusy()) {
-            LoadingProgress()
-              .width(18)
-              .height(18)
-              .color(COLOR_PRIMARY)
-              .transition(TransitionEffect.OPACITY
-                .combine(TransitionEffect.scale({ x: 0.72, y: 0.72 }))
-                .animation({
-                  duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 150),
-                  curve: Curve.EaseOut
-                }));
-          } else {
-            SymbolGlyph($r('sys.symbol.magnifyingglass'))
-              .fontSize(18)
-              .fontColor([this.searchFocused ? COLOR_PRIMARY : COLOR_ICON_SECONDARY])
-              .transition(TransitionEffect.OPACITY
-                .combine(TransitionEffect.scale({ x: 0.84, y: 0.84 }))
-                .animation({
-                  duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 150),
-                  curve: Curve.EaseOut
-                }));
-          }
-        }
-        .width(22)
-        .height(22);
-
-        TextInput({ text: this.query, placeholder: this.searchPlaceholder() })
-          .layoutWeight(1)
-          .height(44)
-          .fontSize(16)
-          .backgroundColor(Color.Transparent)
-          .padding(0)
-          .borderRadius(0)
-          .placeholderColor(COLOR_TEXT_SECONDARY)
-          .caretColor(COLOR_PRIMARY)
-          .enterKeyType(EnterKeyType.Search)
-          .defaultFocus(true)
-          .enabled(!this.closingSearch)
-          .onFocus((): void => { this.searchFocused = true; })
-          .onBlur((): void => {
-            if (!this.pageTransitionExiting) {
-              this.searchFocused = false;
-            }
-          })
-          .onChange((value: string): void => { this.onQueryChanged(value); })
-          .onSubmit((): void => { this.submitSearch(); });
-
-        if (this.query !== '') {
-          Row() {
-            SymbolGlyph($r('sys.symbol.xmark_circle'))
-              .fontSize(19)
-              .fontColor([COLOR_ICON_SECONDARY]);
-          }
-          .width(32)
-          .height(32)
-          .borderRadius(16)
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor(this.clearPressed
-            ? $r('app.color.selected_pill') : Color.Transparent)
-          .scale({
-            x: this.clearPressed ? 0.9 : 1,
-            y: this.clearPressed ? 0.9 : 1
-          })
-          .animation({
-            duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 110),
-            curve: Curve.EaseOut
-          })
-          .accessibilityText($r('app.string.clear_search'))
-          .onTouch((event: TouchEvent): void => {
-            if (event.type === TouchType.Down) {
-              this.clearPressed = true;
-            } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-              this.clearPressed = false;
-            }
-          })
-          .onClick((): void => {
-            this.clearPressed = false;
-            this.clearSearch();
-          })
-          .transition(TransitionEffect.OPACITY
-            .combine(TransitionEffect.scale({ x: 0.72, y: 0.72 }))
-            .animation({
-              duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 150),
-              curve: Curve.EaseOut
-            }));
+    GlobalSearchBar({
+      query: this.query,
+      placeholder: this.searchPlaceholder(),
+      busy: this.searchBusy(),
+      closing: this.closingSearch,
+      rightAvoidVp: this.topBarRightAvoid(),
+      headerVisible: this.searchHeaderVisible,
+      onQueryChange: (value: string): void => { this.onQueryChanged(value); },
+      onSubmitSearch: (): void => { this.submitSearch(); },
+      onClearSearch: (): void => { this.clearSearch(); },
+      onCancel: (): void => { this.closeSearch(); },
+      onFocusChange: (focused: boolean): void => {
+        if (focused) {
+          this.searchFocused = true;
+        } else if (!this.pageTransitionExiting) {
+          this.searchFocused = false;
         }
       }
-      .layoutWeight(1)
-      .height(48)
-      .padding({ left: 13, right: 8 })
-    .backgroundColor(Color.Transparent)
-      .borderRadius(24)
-      .border({
-        width: this.searchFocused ? 1.5 : 0.5,
-        color: this.searchFocused ? COLOR_PRIMARY : $r('app.color.divider')
-      })
-      .shadow({
-        radius: this.searchFocused ? 6 : 0,
-        color: this.searchFocused ? '#18000000' : '#00000000',
-        offsetX: 0,
-        offsetY: 2
-      })
-      .alignItems(VerticalAlign.Center)
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
-        curve: Curve.EaseOut
-      });
-
-      Text(this.closingSearch ? $r('app.string.gs_closing') : $r('app.string.cancel'))
-        .width(50)
-        .height(44)
-        .fontSize(15)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.closingSearch ? COLOR_TEXT_SECONDARY : COLOR_PRIMARY)
-        .textAlign(TextAlign.Center)
-        .opacity(this.cancelPressed ? 0.55 : 1)
-        .scale({
-          x: this.cancelPressed ? 0.94 : 1,
-          y: this.cancelPressed ? 0.94 : 1
-        })
-        .animation({
-          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 110),
-          curve: Curve.EaseOut
-        })
-        .enabled(!this.closingSearch)
-        .accessibilityText($r('app.string.gs_close_search'))
-        .onTouch((event: TouchEvent): void => {
-          if (event.type === TouchType.Down && !this.closingSearch) {
-            this.cancelPressed = true;
-          } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-            this.cancelPressed = false;
-          }
-        })
-        .onClick((): void => {
-          this.closeSearch();
-        });
-    }
-    .width('100%')
-    .height(52)
-    .padding({ right: this.topBarRightAvoid() })
-    .alignItems(VerticalAlign.Center)
-    .opacity(this.searchHeaderVisible ? 1 : 0)
-    .translate({ y: this.searchHeaderVisible ? 0 : -8 })
-    .animation({
-      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 200),
-      curve: Curve.EaseOut
     });
   }
 
   private categoryIds(showRecent: boolean): number[] {
     const ids: number[] = showRecent ? [SEARCH_TAB_RECENT] : [];
-    for (let i = 0; i < TABS.length; i++) { ids.push(i); }
+    for (let i = 0; i < TAB_COUNT; i++) { ids.push(i); }
     return ids;
   }
 
   @Builder
   searchCategoryTabs(showRecent: boolean) {
-    List({ space: 8, initialIndex: Math.max(0, this.tab + (showRecent ? 1 : 0)) }) {
+    List({ space: 4, initialIndex: Math.max(0, this.tab + (showRecent ? 1 : 0)) }) {
       ForEach(this.categoryIds(showRecent), (index: number) => {
         ListItem() {
-          Text(index === SEARCH_TAB_RECENT ? str('gs_tab_recent') : TABS[index])
-            .fontSize(14)
-            .fontWeight(this.tab === index ? FontWeight.Medium : FontWeight.Normal)
-            .fontColor(this.tab === index ? COLOR_PRIMARY : COLOR_TEXT_SECONDARY)
-            .maxLines(1)
-            .height(36)
-            .padding({ left: 12, right: 12 })
-            .borderRadius(18)
-            .backgroundColor(this.tab === index ? $r('app.color.selected_pill') : Color.Transparent);
+          Column() {
+            Text(this.tabLabel(index))
+              .fontSize(this.tab === index ? 19 : 15)
+              .fontWeight(this.tab === index ? FontWeight.Bold : FontWeight.Normal)
+              .fontColor(this.tab === index ? COLOR_TEXT_PRIMARY : $r('app.color.home_preview_text'))
+              .maxLines(1)
+              .animation({
+                duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
+                curve: Curve.EaseOut
+              });
+            Row()
+              .width(24)
+              .height(3)
+              .borderRadius(1.5)
+              .backgroundColor(this.tab === index ? COLOR_TEXT_PRIMARY : Color.Transparent)
+              .animation({
+                duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
+                curve: Curve.EaseOut
+              });
+          }
+          .height(48)
+          .padding({ left: 8, right: 8, top: 8, bottom: 2 })
+          .justifyContent(FlexAlign.SpaceBetween)
+          .alignItems(HorizontalAlign.Center);
         }
+        .accessibilityText(this.tabA11yLabel(index))
         .accessibilitySelected(this.tab === index)
         .onClick((): void => { if (index !== this.tab) { this.onTabSelected(index); } });
       }, (index: number): string => String(index));
     }
     .listDirection(Axis.Horizontal)
     .scrollBar(BarState.Off)
-    .width('100%').height(40)
-    .margin({ top: 8 });
+    .width('100%')
+    .height(50)
+    .margin({ top: 6 })
+    .contentEndOffset(12);
   }
 
   @Builder
@@ -1617,17 +1556,22 @@ export struct GlobalSearchPage {
   @Builder
   frequentSection() {
     Column() {
-      Row() {
+      Row({ space: 12 }) {
         Text($r('app.string.gs_frequent_contacts'))
-          .fontSize(14)
+          .fontSize(13.5)
           .fontWeight(FontWeight.Medium)
-          .fontColor(COLOR_TEXT_PRIMARY);
+          .fontColor($r('app.color.home_preview_text'));
+        Row()
+          .layoutWeight(1)
+          .height(0.65)
+          .backgroundColor($r('app.color.home_row_divider'));
       }
       .width('100%')
-      .padding({ left: 14, right: 14, top: 12, bottom: 4 });
+      .padding({ left: 20, right: 20, top: 10, bottom: 6 })
+      .alignItems(VerticalAlign.Center);
 
       // 横向 List + LazyForEach + 复用格（SearchFrequentCell）；点击和按压态挂在 ListItem 上。
-      List({ space: 4 }) {
+      List({ space: 10 }) {
         LazyForEach(this.topUsersData, (row: SearchRow) => {
           ListItem() {
             SearchFrequentCell({
@@ -1647,14 +1591,13 @@ export struct GlobalSearchPage {
           guardKey(this.topUsersData.keyTableId, index, frequentCellKey(row)));
       }
       .listDirection(Axis.Horizontal)
-      // 高 100 = 格高 92 + 原来横排下边距 8；左右 8 原来是横排的内边距，现在是内容偏移。
-      .width('100%').height(100)
-      .contentStartOffset(8).contentEndOffset(8)
+      .width('100%').height(96)
+      .contentStartOffset(16).contentEndOffset(16)
       .scrollBar(BarState.Off)
       .cachedCount(4);
     }
     .width('100%')
-    .margin({ top: 8 })
+    .margin({ top: 4 })
     .backgroundColor(Color.Transparent)
     .borderRadius(0)
     .clip(true)
@@ -1666,54 +1609,46 @@ export struct GlobalSearchPage {
       }));
   }
 
-  // 卡片标题（含下面那条分隔线）放在 ListItemGroup 的 header 里；组的 divider 只画在行与行之间。
+  // 卡片标题放在 ListItemGroup 的 header 里；组的 divider 只画在行与行之间。
   @Builder
   recentHeader() {
-    Column() {
+    Row({ space: 12 }) {
+      Text($r('app.string.gs_recent'))
+        .fontSize(13.5)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.home_preview_text'));
+      Row()
+        .layoutWeight(1)
+        .height(0.65)
+        .backgroundColor($r('app.color.home_row_divider'));
+
       Row() {
-        Row({ space: 6 }) {
-          SymbolGlyph($r('sys.symbol.clock'))
-            .fontSize(16)
-            .fontColor([COLOR_ICON_SECONDARY]);
-          Text($r('app.string.gs_recent'))
-            .fontSize(14)
+        if (this.clearingRecent) {
+          LoadingProgress().width(16).height(16).color(COLOR_PRIMARY);
+        } else {
+          Text($r('app.string.clear_all'))
+            .fontSize(13.5)
             .fontWeight(FontWeight.Medium)
-            .fontColor(COLOR_TEXT_PRIMARY);
+            .fontColor(COLOR_PRIMARY);
         }
-        .layoutWeight(1);
-
-        Row() {
-          if (this.clearingRecent) {
-            LoadingProgress().width(16).height(16).color(COLOR_PRIMARY);
-          } else {
-            Text($r('app.string.clear_all'))
-              .fontSize(14)
-              .fontWeight(FontWeight.Medium)
-              .fontColor(COLOR_PRIMARY);
-          }
-        }
-        .width(58)
-        .height(32)
-        .borderRadius(16)
-        .justifyContent(FlexAlign.Center)
-        .stateStyles({
-          normal: this.landingActionNormalStyle,
-          pressed: this.landingActionPressedStyle
-        })
-        .enabled(!this.clearingRecent)
-        .accessibilityText($r('app.string.gs_clear_recent'))
-        .onClick((): void => { this.confirmClearRecent(); });
       }
-      .width('100%')
-      .height(46)
-      .padding({ left: 14, right: 8 });
-
-      Divider()
-        .color($r('app.color.divider'))
-        .strokeWidth(0.7)
-        .margin({ left: 14 });
+      .height(38)
+      .padding({ left: 8, right: 8 })
+      .margin({ right: -8 })
+      .borderRadius(16)
+      .justifyContent(FlexAlign.Center)
+      .stateStyles({
+        normal: this.landingActionNormalStyle,
+        pressed: this.landingActionPressedStyle
+      })
+      .enabled(!this.clearingRecent)
+      .accessibilityText($r('app.string.gs_clear_recent'))
+      .onClick((): void => { this.confirmClearRecent(); });
     }
-    .width('100%');
+    .width('100%')
+    .height(38)
+    .padding({ left: 20, right: 20 })
+    .alignItems(VerticalAlign.Center);
   }
 
   @Builder
@@ -1723,7 +1658,7 @@ export struct GlobalSearchPage {
         ListItem() {
           Stack({ alignContent: Alignment.TopStart }) {
           Row() {
-            SearchChatRow({ continuousPanel: true,
+            SearchChatRow({ continuousPanel: true, compactPaddingRight: true,
               query: this.query,
               chatId: r.chatId, title: r.title, subtitle: r.subtitle, avatarPath: r.avatarPath,
               initials: r.initials, savedMessages: this.isSavedMessagesChat(r.chatId),
@@ -1733,11 +1668,11 @@ export struct GlobalSearchPage {
               .onClick((): void => { this.openChat(r.chatId); });
             Button({ type: ButtonType.Circle }) {
               SymbolGlyph($r('sys.symbol.xmark'))
-                .fontSize(16)
-                .fontColor([COLOR_ICON_SECONDARY]);
+                .fontSize(15)
+                .fontColor([$r('app.color.home_meta_text')]);
             }
-            .width(40).height(40)
-            .margin({ right: 6 })
+            .width(43).height(43)
+            .margin({ right: 8 })
             .backgroundColor(Color.Transparent)
             .enabled(!this.clearingRecent)
             .accessibilityText(str('delete') + ' ' + str('gs_recent') + ' ' + r.title)
@@ -1764,9 +1699,9 @@ export struct GlobalSearchPage {
       }, (r: SearchRow, index: number): string =>
         guardKey(this.recentData.keyTableId, index, searchRowKey(r)));
     }
-    .divider({ strokeWidth: 0.7, color: $r('app.color.divider'), startMargin: SEARCH_RESULT_DIVIDER_INSET })
+    .divider({ strokeWidth: 0.5, color: $r('app.color.home_row_divider'), startMargin: SEARCH_RESULT_DIVIDER_INSET, endMargin: 20 })
     .width('100%')
-    .margin({ top: 0, bottom: 0 })
+    .margin({ top: 4, bottom: 0 })
     .backgroundColor(Color.Transparent)
     .borderRadius(0)
     .clip(!this.deleteEffectVisible)
@@ -1778,36 +1713,38 @@ export struct GlobalSearchPage {
 
   @Builder
   recentlyOpenedHeader() {
-    Column() {
-      Row() {
-        Row({ space: 6 }) {
-          SymbolGlyph($r('sys.symbol.clock'))
-            .fontSize(16)
-            .fontColor([COLOR_ICON_SECONDARY]);
-          Text($r('app.string.gs_recent_chats'))
-            .fontSize(14)
-            .fontWeight(FontWeight.Medium)
-            .fontColor(COLOR_TEXT_PRIMARY);
-        }
-        .layoutWeight(1);
-        Button($r('app.string.clear_all'))
-          .fontSize(14)
-          .fontColor(COLOR_PRIMARY)
-          .backgroundColor(Color.Transparent)
-          .height(32)
-          .accessibilityText($r('app.string.gs_clear_opened'))
-          .onClick((): void => { this.confirmClearOpened(); });
-      }
-      .width('100%')
-      .height(46)
-      .padding({ left: 14, right: 14 });
+    Row({ space: 12 }) {
+      Text($r('app.string.gs_recent_chats'))
+        .fontSize(13.5)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.home_preview_text'));
+      Row()
+        .layoutWeight(1)
+        .height(0.65)
+        .backgroundColor($r('app.color.home_row_divider'));
 
-      Divider()
-        .color($r('app.color.divider'))
-        .strokeWidth(0.7)
-        .margin({ left: 14 });
+      Row() {
+        Text($r('app.string.clear_all'))
+          .fontSize(13.5)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(COLOR_PRIMARY);
+      }
+      .height(38)
+      .padding({ left: 8, right: 8 })
+      .margin({ right: -8 })
+      .borderRadius(16)
+      .justifyContent(FlexAlign.Center)
+      .stateStyles({
+        normal: this.landingActionNormalStyle,
+        pressed: this.landingActionPressedStyle
+      })
+      .accessibilityText($r('app.string.gs_clear_opened'))
+      .onClick((): void => { this.confirmClearOpened(); });
     }
-    .width('100%');
+    .width('100%')
+    .height(38)
+    .padding({ left: 20, right: 20 })
+    .alignItems(VerticalAlign.Center);
   }
 
   @Builder
@@ -1817,7 +1754,7 @@ export struct GlobalSearchPage {
         ListItem() {
           Stack({ alignContent: Alignment.TopStart }) {
           Row() {
-            SearchChatRow({ continuousPanel: true,
+            SearchChatRow({ continuousPanel: true, compactPaddingRight: true,
               query: this.query,
               chatId: r.chatId, title: r.title, subtitle: r.subtitle, avatarPath: r.avatarPath,
               initials: r.initials, savedMessages: this.isSavedMessagesChat(r.chatId),
@@ -1827,11 +1764,11 @@ export struct GlobalSearchPage {
               .onClick((): void => { this.openChat(r.chatId); });
             Button({ type: ButtonType.Circle }) {
               SymbolGlyph($r('sys.symbol.xmark'))
-                .fontSize(16)
-                .fontColor([COLOR_ICON_SECONDARY]);
+                .fontSize(15)
+                .fontColor([$r('app.color.home_meta_text')]);
             }
-            .width(40).height(40)
-            .margin({ right: 6 })
+            .width(43).height(43)
+            .margin({ right: 8 })
             .backgroundColor(Color.Transparent)
             .accessibilityText(str('gs_remove_opened') + ' ' + r.title)
             .onClick((): void => { this.removeOpened(r.chatId); });
@@ -1858,9 +1795,9 @@ export struct GlobalSearchPage {
       }, (r: SearchRow, index: number): string =>
         guardKey(this.recentlyOpenedData.keyTableId, index, searchRowKey(r)));
     }
-    .divider({ strokeWidth: 0.7, color: $r('app.color.divider'), startMargin: SEARCH_RESULT_DIVIDER_INSET })
+    .divider({ strokeWidth: 0.5, color: $r('app.color.home_row_divider'), startMargin: SEARCH_RESULT_DIVIDER_INSET, endMargin: 20 })
     .width('100%')
-    .margin({ top: 0, bottom: 0 })
+    .margin({ top: 4, bottom: 0 })
     .backgroundColor(Color.Transparent)
     .borderRadius(0)
     .clip(!this.deleteEffectVisible)
@@ -1871,100 +1808,135 @@ export struct GlobalSearchPage {
   }
 
   @Builder
+  searchStateCard(
+    symbol: Resource,
+    title: ResourceStr,
+    detail: ResourceStr,
+    primaryLabel: ResourceStr = '',
+    hasPrimaryIcon: boolean = false,
+    primaryIcon: Resource = $r('sys.symbol.magnifyingglass'),
+    primaryChevron: boolean = false,
+    onPrimary: () => void = (): void => {},
+    footnote: ResourceStr = '',
+    isError: boolean = false
+  ) {
+    Column({ space: 10 }) {
+      Stack({ alignContent: Alignment.Center }) {
+        Row()
+          .width(74)
+          .height(74)
+          .borderRadius(26)
+          .backgroundColor(isError ? '#18E64646' : $r('app.color.search_chip_bg'));
+        SymbolGlyph(symbol)
+          .fontSize(30)
+          .fontColor([isError ? '#E64646' : COLOR_PRIMARY]);
+      }
+      .margin({ bottom: 4 });
+
+      Text(title)
+        .fontSize(19)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(COLOR_TEXT_PRIMARY)
+        .textAlign(TextAlign.Center);
+
+      if (detail !== '') {
+        Text(detail)
+          .fontSize(14)
+          .lineHeight(22)
+          .fontColor($r('app.color.home_preview_text'))
+          .textAlign(TextAlign.Center)
+          .constraintSize({ maxWidth: 270 });
+      }
+
+      if (primaryLabel !== '') {
+        Row({ space: 8 }) {
+          if (hasPrimaryIcon) {
+            SymbolGlyph(primaryIcon)
+              .fontSize(17)
+              .fontColor([$r('app.color.surface')]);
+          }
+          Text(primaryLabel)
+            .fontSize(15)
+            .fontWeight(FontWeight.Medium)
+            .fontColor($r('app.color.surface'))
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .constraintSize({ maxWidth: 210 });
+          if (primaryChevron) {
+            SymbolGlyph($r('sys.symbol.chevron_right'))
+              .fontSize(14)
+              .fontColor([$r('app.color.surface')]);
+          }
+        }
+        .height(45)
+        .padding({ left: 22, right: 22 })
+        .borderRadius(22.5)
+        .backgroundColor(COLOR_TEXT_PRIMARY)
+        .margin({ top: 8 })
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+        .onClick((): void => { onPrimary(); });
+      }
+
+      if (footnote !== '') {
+        Text(footnote)
+          .fontSize(13)
+          .lineHeight(19)
+          .fontColor($r('app.color.home_meta_text'))
+          .textAlign(TextAlign.Center)
+          .margin({ top: 2 });
+      }
+    }
+    .layoutWeight(1)
+    .width('100%')
+    .padding({ left: 26, right: 26, top: 24, bottom: this.listBottomOffset(32) })
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+    .backgroundColor(Color.Transparent)
+    .transition(TransitionEffect.OPACITY
+      .combine(TransitionEffect.scale({ x: 0.97, y: 0.97 }))
+      .animation({
+        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
+        curve: Curve.EaseOut
+      }));
+  }
+
+  @Builder
   landingLoadingState() {
     Row({ space: 10 }) {
       LoadingProgress().width(22).height(22).color(COLOR_PRIMARY);
       Text($r('app.string.gs_loading_recent'))
         .fontSize(14)
-        .fontColor(COLOR_TEXT_SECONDARY);
+        .fontColor($r('app.color.home_preview_text'));
     }
     .width('100%')
-    .height(116)
+    .height(140)
     .justifyContent(FlexAlign.Center);
   }
 
   @Builder
   landingEmptyState() {
-    Column({ space: 9 }) {
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 62, height: 62 }).fill($r('app.color.surface_alt'));
-        SymbolGlyph($r('sys.symbol.magnifyingglass'))
-          .fontSize(28)
-          .fontColor([COLOR_ICON_SECONDARY]);
-      }
-      Text($r('app.string.gs_search_chats'))
-        .fontSize(17)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(COLOR_TEXT_PRIMARY);
-      Text($r('app.string.gs_empty_hint'))
-        .fontSize(13)
-        .lineHeight(19)
-        .fontColor(COLOR_TEXT_SECONDARY)
-        .textAlign(TextAlign.Center)
-        .constraintSize({ maxWidth: 250 });
-    }
-    .width('100%')
-    .height(214)
-    .margin({ top: 12 })
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(Color.Transparent)
-    .borderRadius(0)
-    .transition(TransitionEffect.OPACITY
-      .combine(TransitionEffect.scale({ x: 0.97, y: 0.97 }))
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
-        curve: Curve.EaseOut
-      }));
+    this.searchStateCard(
+      $r('sys.symbol.magnifyingglass'),
+      $r('app.string.gs_search_chats'),
+      $r('app.string.gs_empty_hint')
+    );
   }
 
   @Builder
   landingErrorState() {
-    Column({ space: 8 }) {
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 58, height: 58 }).fill('#18E64646');
-        SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
-          .fontSize(28)
-          .fontColor(['#E64646']);
-      }
-      Text($r('app.string.gs_recent_failed'))
-        .fontSize(17)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(COLOR_TEXT_PRIMARY);
-      Text($r('app.string.ct_service_unavailable'))
-        .fontSize(13)
-        .fontColor(COLOR_TEXT_SECONDARY);
-      Row({ space: 6 }) {
-        SymbolGlyph($r('sys.symbol.arrow_clockwise'))
-          .fontSize(15)
-          .fontColor([COLOR_PRIMARY]);
-        Text($r('app.string.settings_reload'))
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(COLOR_PRIMARY);
-      }
-      .height(38)
-      .padding({ left: 16, right: 16 })
-      .margin({ top: 4 })
-      .borderRadius(19)
-      .stateStyles({
-        normal: this.retryActionNormalStyle,
-        pressed: this.retryActionPressedStyle
-      })
-      .accessibilityText($r('app.string.gs_reload_recent'))
-      .onClick((): void => { this.retryLanding(); });
-    }
-    .width('100%')
-    .height(220)
-    .margin({ top: 12 })
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(Color.Transparent)
-    .borderRadius(0)
-    .transition(TransitionEffect.OPACITY
-      .combine(TransitionEffect.scale({ x: 0.97, y: 0.97 }))
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
-        curve: Curve.EaseOut
-      }));
+    this.searchStateCard(
+      $r('sys.symbol.exclamationmark_circle'),
+      $r('app.string.gs_recent_failed'),
+      $r('app.string.ct_service_unavailable'),
+      $r('app.string.settings_reload'),
+      true,
+      $r('sys.symbol.arrow_clockwise'),
+      false,
+      (): void => { this.retryLanding(); },
+      '',
+      true
+    );
   }
 
   // Empty-query landing: frequent contacts, recently searched chats and a
@@ -2022,8 +1994,19 @@ export struct GlobalSearchPage {
 
   @Builder
   sectionHeader(label: string) {
-    Text(label).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_SECONDARY)
-      .width('100%').padding({ left: 16, right: 16, top: 12, bottom: 6 });
+    Row({ space: 12 }) {
+      Text(label)
+        .fontSize(13.5)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.home_preview_text'));
+      Row()
+        .layoutWeight(1)
+        .height(0.65)
+        .backgroundColor($r('app.color.home_row_divider'));
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 12, bottom: 4 })
+    .alignItems(VerticalAlign.Center);
   }
 
   @Builder
@@ -2032,7 +2015,7 @@ export struct GlobalSearchPage {
       LoadingProgress().width(32).height(32).color(COLOR_PRIMARY);
       Text(label)
         .fontSize(14)
-        .fontColor(COLOR_TEXT_SECONDARY);
+        .fontColor($r('app.color.home_preview_text'));
     }
     .width('100%')
     .height(170)
@@ -2045,90 +2028,29 @@ export struct GlobalSearchPage {
 
   @Builder
   catalogErrorState(title: string, tab: number) {
-    Column({ space: 8 }) {
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 56, height: 56 }).fill('#18E64646');
-        SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
-          .fontSize(27)
-          .fontColor(['#E64646']);
-      }
-      Text(title)
-        .fontSize(17)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(COLOR_TEXT_PRIMARY);
-      Text($r('app.string.ct_service_unavailable'))
-        .fontSize(13)
-        .fontColor(COLOR_TEXT_SECONDARY);
-      Row({ space: 6 }) {
-        SymbolGlyph($r('sys.symbol.arrow_clockwise'))
-          .fontSize(15)
-          .fontColor([COLOR_PRIMARY]);
-        Text($r('app.string.settings_reload'))
-          .fontSize(14)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(COLOR_PRIMARY);
-      }
-      .height(38)
-      .padding({ left: 16, right: 16 })
-      .margin({ top: 4 })
-      .borderRadius(19)
-      .stateStyles({
-        normal: this.retryActionNormalStyle,
-        pressed: this.retryActionPressedStyle
-      })
-      .accessibilityText(title)
-      .onClick((): void => {
+    this.searchStateCard(
+      $r('sys.symbol.exclamationmark_circle'),
+      title,
+      $r('app.string.ct_service_unavailable'),
+      $r('app.string.settings_reload'),
+      true,
+      $r('sys.symbol.arrow_clockwise'),
+      false,
+      (): void => {
         if (tab === TAB_MESSAGES) {
           this.retryChannels();
         } else {
           this.retryApps();
         }
-      });
-    }
-    .width('100%')
-    .height(214)
-    .margin({ top: 12 })
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(Color.Transparent)
-    .borderRadius(0)
-    .transition(TransitionEffect.OPACITY
-      .combine(TransitionEffect.scale({ x: 0.97, y: 0.97 }))
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
-        curve: Curve.EaseOut
-      }));
+      },
+      '',
+      true
+    );
   }
 
   @Builder
   catalogEmptyState(title: string, detail: string, symbol: Resource) {
-    Column({ space: 8 }) {
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 58, height: 58 }).fill($r('app.color.surface_alt'));
-        SymbolGlyph(symbol)
-          .fontSize(27)
-          .fontColor([COLOR_ICON_SECONDARY]);
-      }
-      Text(title)
-        .fontSize(17)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(COLOR_TEXT_PRIMARY);
-      Text(detail)
-        .fontSize(13)
-        .fontColor(COLOR_TEXT_SECONDARY)
-        .textAlign(TextAlign.Center);
-    }
-    .width('100%')
-    .height(194)
-    .margin({ top: 12 })
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(Color.Transparent)
-    .borderRadius(0)
-    .transition(TransitionEffect.OPACITY
-      .combine(TransitionEffect.scale({ x: 0.97, y: 0.97 }))
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
-        curve: Curve.EaseOut
-      }));
+    this.searchStateCard(symbol, title, detail);
   }
 
   // 频道 tab landing: joined channels + server-recommended channels.
@@ -2227,7 +2149,7 @@ export struct GlobalSearchPage {
         }, (r: SearchRow, index: number): string =>
           guardKey(this.appsData.keyTableId, index, appRowKey(r) + this.query + JSON.stringify(r.identity)));
       }
-      .divider({ strokeWidth: 0.7, color: $r('app.color.divider'), startMargin: SEARCH_RESULT_DIVIDER_INSET })
+      .divider({ strokeWidth: 0.5, color: $r('app.color.home_row_divider'), startMargin: SEARCH_RESULT_DIVIDER_INSET, endMargin: 20 })
       .backgroundColor(Color.Transparent);
       if (this.query.trim() !== '' && (this.chatSearching || this.chatSearchFailed)) {
         ListItem() { this.chatSearchInlineState(); }
@@ -2252,6 +2174,13 @@ export struct GlobalSearchPage {
     .edgeEffect(EdgeEffect.Spring)
     .scrollBar(BarState.Off)
     .cachedCount(4)
+    .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.listViewH, false, edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
+    .clip(true)
+    .onAreaChange((_o: Area, n: Area): void => {
+      if (this.pageTransitionExiting) { return; }
+      const h: number = n.height as number;
+      if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
+    })
     .contentEndOffset(this.listBottomOffset(8));
   }
 
@@ -2371,16 +2300,13 @@ export struct GlobalSearchPage {
       if (!compact) {
         Text($r('app.string.gs_finding_messages'))
           .fontSize(13)
-          .fontColor(COLOR_TEXT_SECONDARY);
+          .fontColor($r('app.color.home_preview_text'));
       }
     }
     .layoutWeight(compact ? 0 : 1)
     .width('100%')
     .height(compact ? 106 : '100%')
-    .margin({
-      top: compact ? 0 : 12,
-      bottom: compact ? 0 : 12
-    })
+    .padding({ bottom: compact ? 0 : this.listBottomOffset(24) })
     .justifyContent(FlexAlign.Center)
     .backgroundColor(Color.Transparent)
     .borderRadius(0)
@@ -2394,56 +2320,65 @@ export struct GlobalSearchPage {
 
   @Builder
   messageErrorState(compact: boolean) {
-    Column({ space: 8 }) {
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: compact ? 46 : 58, height: compact ? 46 : 58 }).fill('#18E64646');
-        SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
-          .fontSize(compact ? 23 : 28)
-          .fontColor(['#E64646']);
-      }
-      Text(compact ? $r('app.string.gs_message_search_failed') : $r('app.string.search_failed'))
-        .fontSize(compact ? 15 : 17)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(COLOR_TEXT_PRIMARY);
-      Text(this.messageError !== '' ? this.messageError : $r('app.string.ct_service_unavailable'))
-        .fontSize(13)
-        .fontColor(COLOR_TEXT_SECONDARY);
-      Row({ space: 6 }) {
-        SymbolGlyph($r('sys.symbol.arrow_clockwise'))
+    if (compact) {
+      Column({ space: 8 }) {
+        Stack({ alignContent: Alignment.Center }) {
+          Circle({ width: 46, height: 46 }).fill('#18E64646');
+          SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
+            .fontSize(23)
+            .fontColor(['#E64646']);
+        }
+        Text($r('app.string.gs_message_search_failed'))
           .fontSize(15)
-          .fontColor([COLOR_PRIMARY]);
-        Text($r('app.string.gs_search_again'))
-          .fontSize(14)
           .fontWeight(FontWeight.Medium)
-          .fontColor(COLOR_PRIMARY);
+          .fontColor(COLOR_TEXT_PRIMARY);
+        Text(this.messageError !== '' ? this.messageError : $r('app.string.ct_service_unavailable'))
+          .fontSize(13)
+          .fontColor($r('app.color.home_preview_text'));
+        Row({ space: 6 }) {
+          SymbolGlyph($r('sys.symbol.arrow_clockwise'))
+            .fontSize(15)
+            .fontColor([COLOR_PRIMARY]);
+          Text($r('app.string.gs_search_again'))
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(COLOR_PRIMARY);
+        }
+        .height(38)
+        .padding({ left: 16, right: 16 })
+        .margin({ top: 3 })
+        .borderRadius(19)
+        .stateStyles({
+          normal: this.retryActionNormalStyle,
+          pressed: this.retryActionPressedStyle
+        })
+        .accessibilityText($r('app.string.gs_search_again'))
+        .onClick((): void => { this.retryMessageSearch(); });
       }
-      .height(38)
-      .padding({ left: 16, right: 16 })
-      .margin({ top: 3 })
-      .borderRadius(19)
-      .stateStyles({
-        normal: this.retryActionNormalStyle,
-        pressed: this.retryActionPressedStyle
-      })
-      .accessibilityText($r('app.string.gs_search_again'))
-      .onClick((): void => { this.retryMessageSearch(); });
+      .width('100%')
+      .height(166)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(Color.Transparent)
+      .transition(TransitionEffect.OPACITY
+        .combine(TransitionEffect.translate({ y: 3 }))
+        .animation({
+          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
+          curve: Curve.EaseOut
+        }));
+    } else {
+      this.searchStateCard(
+        $r('sys.symbol.exclamationmark_circle'),
+        $r('app.string.gs_message_search_failed'),
+        this.messageError !== '' ? this.messageError : $r('app.string.ct_service_unavailable'),
+        $r('app.string.gs_search_again'),
+        true,
+        $r('sys.symbol.arrow_clockwise'),
+        false,
+        (): void => { this.retryMessageSearch(); },
+        '',
+        true
+      );
     }
-    .layoutWeight(compact ? 0 : 1)
-    .width('100%')
-    .height(compact ? 166 : '100%')
-    .margin({
-      top: compact ? 0 : 12,
-      bottom: compact ? 0 : 12
-    })
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(Color.Transparent)
-    .borderRadius(0)
-    .transition(TransitionEffect.OPACITY
-      .combine(TransitionEffect.translate({ y: 3 }))
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
-        curve: Curve.EaseOut
-      }));
   }
 
   @Builder
@@ -2849,29 +2784,17 @@ export struct GlobalSearchPage {
   // 帖子 tab prompt: explicit search button (each run burns server quota).
   @Builder
   postsPrompt() {
-    Column({ space: 10 }) {
-      Text($r('app.string.cl_global_search')).fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
-      Text($r('app.string.gs_search_public_hint'))
-        .fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
-      if (this.query.trim() !== '') {
-        Row({ space: 6 }) {
-          SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(16).fontColor([COLOR_ON_PRIMARY]);
-          Text(str('gs_search_for', this.query.trim()))
-            .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_ON_PRIMARY)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-            .constraintSize({ maxWidth: 200 });
-          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([COLOR_ON_PRIMARY]);
-        }
-        .backgroundColor(COLOR_PRIMARY).borderRadius(24)
-        .padding({ left: 22, right: 22, top: 12, bottom: 12 })
-        .margin({ top: 6 })
-        .onClick(() => { this.searchMessages(''); });
-      }
-      if (this.postsQuota !== '') {
-        Text(this.postsQuota).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-      }
-    }
-    .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
+    this.searchStateCard(
+      $r('sys.symbol.magnifyingglass'),
+      $r('app.string.cl_global_search'),
+      $r('app.string.gs_search_public_hint'),
+      this.query.trim() !== '' ? str('gs_search_for', this.query.trim()) : '',
+      this.query.trim() !== '',
+      $r('sys.symbol.magnifyingglass'),
+      this.query.trim() !== '',
+      (): void => { this.searchMessages(''); },
+      this.postsQuota
+    );
   }
 
   @Builder
@@ -2881,31 +2804,34 @@ export struct GlobalSearchPage {
     } else if (this.loading || (this.resolvingMessageRows() && this.visibleItems().length === 0)) {
       this.messageLoadingState(false);
     } else if (this.emptyPageAction() === SEARCH_PAGE_FETCH || this.emptyPageAction() === SEARCH_PAGE_MORE) {
-      Column({ space: 12 }) {
-        Text($r('app.string.gs_finding_messages')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
-        Button($r('app.string.gs_show_more')).onClick((): void => { this.continueEmptySearch(); });
-      }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center).padding(24);
+      this.searchStateCard(
+        $r('sys.symbol.magnifyingglass'),
+        $r('app.string.gs_finding_messages'),
+        '',
+        $r('app.string.gs_show_more'),
+        false,
+        $r('sys.symbol.magnifyingglass'),
+        false,
+        (): void => { this.continueEmptySearch(); }
+      );
     } else if (this.visibleItems().length === 0 && this.searchedOnce && this.searchExhausted()) {
-      Column() {
-        Text(this.tab === TAB_LINKS ? $r('app.string.gs_no_links')
+      this.searchStateCard(
+        $r('sys.symbol.magnifyingglass'),
+        this.tab === TAB_LINKS ? $r('app.string.gs_no_links')
           : (this.tab === TAB_FILES ? $r('app.string.gs_no_files')
             : (this.tab === TAB_AUDIO ? $r('app.string.gs_no_music')
-              : (this.tab === TAB_VOICE ? $r('app.string.gs_no_voice') : $r('app.string.cp_no_messages_found')))))
-          .fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
-      }
-      .layoutWeight(1)
-      .width('100%')
-      .margin({ top: 0, bottom: 0 })
-      .justifyContent(FlexAlign.Center)
-      .backgroundColor(Color.Transparent)
-      .borderRadius(0);
+              : (this.tab === TAB_VOICE ? $r('app.string.gs_no_voice') : $r('app.string.cp_no_messages_found')))),
+        $r('app.string.gs_empty_hint')
+      );
     } else {
       List() {
         // LazyForEach + 复用行（SearchMessageRow）：翻页结果不设上限，原来 ForEach 一次全建。
         LazyForEach(this.messageItemsData, (it: FoundItem) => {
           ListItem() {
             SearchMessageRow({ continuousPanel: true,
-              chatId: it.chatId, chatTitle: it.chatTitle, avatarPath: it.avatarPath, initials: it.initials,
+              chatId: it.chatId, chatTitle: it.chatTitle,
+              chatKind: it.isChannelChat ? 'channel' : (it.isGroupChat ? 'group' : ''),
+              avatarPath: it.avatarPath, initials: it.initials,
               match: it.match, query: this.query, preview: it.preview, timeLabel: formatTime(it.date, this.nowSec),
               opening: this.resultOpeningKey === `message:${it.chatId}:${it.messageId}`,
               wallpaperOn: this.appWallpaperOn
@@ -2927,14 +2853,22 @@ export struct GlobalSearchPage {
       .margin({ top: 0, bottom: 0 })
       .backgroundColor(Color.Transparent)
       .borderRadius(0)
-      .clip(true)
+      .edgeEffect(EdgeEffect.Spring)
+      .scrollBar(BarState.Off)
       .cachedCount(4)
+      .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.listViewH, false, edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
+      .clip(true)
+      .onAreaChange((_o: Area, n: Area): void => {
+        if (this.pageTransitionExiting) { return; }
+        const h: number = n.height as number;
+        if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
+      })
       .contentEndOffset(this.listBottomOffset(8))
       .divider({
-        strokeWidth: 0.7,
-        color: $r('app.color.divider'),
-        startMargin: SEARCH_RESULT_DIVIDER_INSET,
-        endMargin: 0
+        strokeWidth: 0.5,
+        color: $r('app.color.home_row_divider'),
+        startMargin: SEARCH_MSG_DIVIDER_INSET,
+        endMargin: 20
       })
       // Prefetch the next page a few rows before the bottom (no tap needed).
       .onScrollIndex((_start: number, end: number) => {
@@ -2952,16 +2886,24 @@ export struct GlobalSearchPage {
     if (this.tab === SEARCH_TAB_RECENT) {
       this.landing();
     } else if (this.query.trim() === '' && this.tab !== TAB_APPS && this.tab !== TAB_DOWNLOADS && this.tab !== TAB_POSTS) {
-      Column() {
-        Text($r('app.string.gs_empty_hint')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
-      }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center).padding(24);
+      this.searchStateCard(
+        $r('sys.symbol.magnifyingglass'),
+        this.tabLabel(this.tab),
+        $r('app.string.gs_empty_hint')
+      );
     } else if (this.tab === TAB_DOWNLOADS) {
-      Column({ space: 14 }) {
-        Text($r('app.string.gs_download_scope')).fontColor(COLOR_TEXT_SECONDARY).fontSize(14);
-        Button($r('app.string.dc_title')).onClick((): void => {
+      this.searchStateCard(
+        $r('sys.symbol.arrow_down_circle'),
+        $r('app.string.gs_downloads'),
+        $r('app.string.gs_download_scope'),
+        $r('app.string.dc_title'),
+        true,
+        $r('sys.symbol.arrow_down_to_line'),
+        false,
+        (): void => {
           this.navStack?.pushPathByName('DownloadCenterPage', { 'query': this.query } as Record<string, Object>);
-        });
-      }.layoutWeight(1).justifyContent(FlexAlign.Center).padding(24);
+        }
+      );
     } else if (this.tab === TAB_APPS) {
       this.appsList();
     } else if (this.tab === TAB_MEDIA) {
@@ -2979,16 +2921,19 @@ export struct GlobalSearchPage {
 
   @Builder
   nameGroup(publicResults: boolean) {
-    ListItemGroup() {
-      ListItem() { this.sectionHeader(str(publicResults ? 'gs_public_names' : 'gs_existing_chats')); }
+    ListItemGroup({ header: this.sectionHeader(str(publicResults ? 'gs_public_names' : 'gs_existing_chats')) }) {
       LazyForEach(publicResults ? this.publicNamesData : this.localNamesData, (row: SearchRow) => {
         ListItem() {
           SearchChatRow({ continuousPanel: true, chatId: row.chatId, title: row.title, subtitle: row.subtitle,
             avatarPath: row.avatarPath, initials: row.initials, query: this.query, identity: row.identity,
             wallpaperOn: this.appWallpaperOn, savedMessages: this.isSavedMessagesChat(row.chatId) });
         }.onClick((): void => this.openChat(row.chatId));
-      }, (row: SearchRow): string => searchRowKey(row) + this.query + JSON.stringify(row.identity));
+      }, (row: SearchRow, index: number): string => guardKey(
+        publicResults ? this.publicNamesData.keyTableId : this.localNamesData.keyTableId,
+        index, searchRowKey(row) + this.query + JSON.stringify(row.identity)));
     }
+    .divider({ strokeWidth: 0.5, color: $r('app.color.home_row_divider'), startMargin: SEARCH_RESULT_DIVIDER_INSET, endMargin: 20 })
+    .backgroundColor(Color.Transparent);
   }
 
   @Builder
@@ -3001,60 +2946,87 @@ export struct GlobalSearchPage {
       }
       if (!this.chatSearching && !this.searchPending && !this.chatSearchFailed &&
         !this.chatResults.some((r: SearchRow): boolean => r.title === '') && this.filteredChatResults().length === 0) {
-        ListItem() { Text($r('app.string.gs_no_chats')).padding(24).fontColor(COLOR_TEXT_SECONDARY); }
+        ListItem() {
+          this.searchStateCard(
+            $r('sys.symbol.magnifyingglass'),
+            $r('app.string.gs_no_chats'),
+            $r('app.string.gs_empty_hint')
+          );
+        }
       }
-      ListItem() { Text($r('app.string.gs_public_name_limit')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY).padding(20); }
-    }.layoutWeight(1).width('100%').cachedCount(4).contentEndOffset(this.listBottomOffset(8));
+      ListItem() {
+        Text($r('app.string.gs_public_name_limit'))
+          .width('100%')
+          .textAlign(TextAlign.Center)
+          .fontSize(12)
+          .lineHeight(18)
+          .fontColor($r('app.color.home_meta_text'))
+          .padding({ left: 24, right: 24, top: 18, bottom: 16 });
+      }
+    }
+    .layoutWeight(1).width('100%')
+    .edgeEffect(EdgeEffect.Spring)
+    .scrollBar(BarState.Off)
+    .cachedCount(4)
+    .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.listViewH, false, edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
+    .clip(true)
+    .onAreaChange((_o: Area, n: Area): void => {
+      if (this.pageTransitionExiting) { return; }
+      const h: number = n.height as number;
+      if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
+    })
+    .contentEndOffset(this.listBottomOffset(8));
   }
 
   private chooseScope(scope: string): void {
     if (this.tab === TAB_CHATS) { this.objectScope = scope; this.syncChatResultsData(); this.runSearch(); }
     else {
       this.messageScope = scope;
-      if (scope !== 'channel') { this.channelId = 0; this.channelTitle = ''; }
+      if (scope !== 'channel') {
+        this.channelId = 0;
+        this.channelTitle = '';
+        this.channelAvatarPath = '';
+        this.channelInitials = '';
+      }
       this.runSearch();
     }
   }
 
   @Builder
   channelPicker() {
-    SearchChannelPicker({ onPick: (id: number, title: string): void => {
-      this.channelId = id; this.channelTitle = title; this.messageScope = 'channel';
-      this.channelPickerOpen = false; this.runSearch();
+    SearchChannelPicker({ onPick: (id: number, title: string, avatarPath?: string, initials?: string): void => {
+      this.channelId = id;
+      this.channelTitle = title;
+      this.channelAvatarPath = avatarPath ?? '';
+      this.channelInitials = initials ?? '';
+      this.messageScope = 'channel';
+      this.channelPickerOpen = false;
+      this.runSearch();
     } });
   }
 
   @Builder
   scopeControls() {
     if (this.tab === TAB_CHATS || this.tab === TAB_MESSAGES) {
-      Column({ space: 8 }) {
-        Text(this.tab === TAB_CHATS ? str('gs_name_scope') :
-          (this.channelId !== 0 ? str('gs_channel_scope', this.channelTitle) : str('gs_message_scope')))
-          .fontSize(12).lineHeight(16).maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .fontColor(COLOR_TEXT_SECONDARY).width('100%');
-        Row({ space: 8 }) {
-          ForEach(['all', 'user', 'group', 'channel'], (scope: string) => {
-            Button(str(scope === 'all' ? 'gs_scope_all' : scope === 'user' ?
-              (this.tab === TAB_MESSAGES ? 'gs_scope_private' : 'gs_scope_user') : scope === 'group' ? 'gn_group' : 'gn_channel'))
-              .fontSize(12).height(30)
-              .fontColor((this.tab === TAB_CHATS ? this.objectScope : this.messageScope) === scope ? COLOR_PRIMARY : COLOR_TEXT_SECONDARY)
-              .backgroundColor((this.tab === TAB_CHATS ? this.objectScope : this.messageScope) === scope ? '#183D8BFF' : Color.Transparent)
-              .onClick((): void => this.chooseScope(scope));
-          });
-        }.width('100%');
-        if (this.tab === TAB_MESSAGES && this.messageScope === 'channel') {
-          Row({ space: 8 }) {
-            Button(this.channelId !== 0 ? this.channelTitle : str('gs_choose_channel'))
-              .fontSize(12).height(32).constraintSize({ maxWidth: '80%' })
-              .onClick((): void => { this.channelPickerOpen = true; });
-            if (this.channelId !== 0) {
-              Button('×').height(32).width(32).accessibilityText(str('gs_all_channels'))
-                .onClick((): void => { this.channelId = 0; this.channelTitle = ''; this.runSearch(); });
-            }
-          }.width('100%');
+      SearchScopeBar({
+        isMessageTab: this.tab === TAB_MESSAGES,
+        activeScope: this.tab === TAB_CHATS ? this.objectScope : this.messageScope,
+        helperText: this.tab === TAB_CHATS ? str('gs_name_scope')
+          : (this.channelId !== 0 ? str('gs_channel_scope', this.channelTitle) : str('gs_message_scope')),
+        channelId: this.channelId,
+        channelTitle: this.channelTitle,
+        channelAvatarPath: this.channelAvatarPath,
+        channelInitials: this.channelInitials,
+        onSelectScope: (scope: string): void => { this.chooseScope(scope); },
+        onOpenChannelPicker: (): void => { this.channelPickerOpen = true; },
+        onClearChannel: (): void => {
+          this.channelId = 0;
+          this.channelTitle = '';
+          this.channelAvatarPath = '';
+          this.channelInitials = '';
+          this.runSearch();
         }
-      }.padding({ top: 8, bottom: 8 }).width('100%');
+      });
     }
   }
 
@@ -3115,10 +3087,8 @@ export struct GlobalSearchPage {
   }
 
   private physicalEnvelope(): boolean {
-    const margin: number = homeCardMarginVp(this.widthBp);
-    return this.screenCornersActive &&
-      !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait) &&
-      this.screenW - margin * 2 <= readableContentWidth(this.screenW);
+    return !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait) &&
+      this.screenW <= readableContentWidth(this.screenW);
   }
 
   @Builder
@@ -3127,10 +3097,11 @@ export struct GlobalSearchPage {
       AppBackdrop({ split: isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait) });
       Column() {
         HomeConversationPanel({
-          topInset: this.physicalEnvelope() ? homePanelTopInsetVp(this.topSafe + 10, homeCardMarginVp(this.widthBp)) : 0,
-          matchTopCorners: this.physicalEnvelope(),
-          matchBottomCorners: this.physicalEnvelope(),
-          edgeMarginVp: homeCardMarginVp(this.widthBp),
+          fullBleed: this.physicalEnvelope(),
+          topInset: this.physicalEnvelope() ? this.topSafe + 8 : 0,
+          matchTopCorners: false,
+          matchBottomCorners: false,
+          edgeMarginVp: this.physicalEnvelope() ? 0 : homeCardMarginVp(this.widthBp),
           // Keep page ownership: BuilderParam is called on the panel instance.
           header: (): void => { this.panelHeader(); },
           content: (): void => { this.panelContent(); }
@@ -3142,10 +3113,10 @@ export struct GlobalSearchPage {
       .width('100%').height('100%')
       .alignItems(HorizontalAlign.Center)
       .padding({
-        left: homeCardMarginVp(this.widthBp), right: homeCardMarginVp(this.widthBp),
-        top: this.physicalEnvelope() ? homeCardMarginVp(this.widthBp) : this.topSafe + 10,
-        bottom: this.physicalEnvelope()
-          ? homeCardMarginVp(this.widthBp) : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
+        left: this.physicalEnvelope() ? 0 : homeCardMarginVp(this.widthBp),
+        right: this.physicalEnvelope() ? 0 : homeCardMarginVp(this.widthBp),
+        top: this.physicalEnvelope() ? 0 : this.topSafe + 10,
+        bottom: this.physicalEnvelope() ? 0 : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
       });
     }
     .width('100%').height('100%')

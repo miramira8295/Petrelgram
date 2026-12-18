@@ -34,7 +34,10 @@ import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { image } from '@kit.ImageKit';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { StickerPicker, StickerItem } from '../chat/StickerPicker';
-import { getTdClient } from '../../tdkit/Globals';
+import { getTdClient, updateActiveTdAccountProfile } from '../../tdkit/Globals';
+import { TdClient } from '../../tdkit/TdClient';
+import { ProfilePhotoTaskGuard, ProfilePhotoTicket } from '../../util/profilePhotoGuard';
+import { isOnlineStatusText } from '../../util/formatUserStatus';
 import { ProfileStore, StoryItem } from '../../store/ProfileStore';
 import { AvatarView } from '../chatlist/AvatarView';
 import { TopGlassAction } from '../chatlist/TopGlassAction';
@@ -48,10 +51,10 @@ import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration, KEY_FORCE_SINGLE_
 import { plural, str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import {
-  overlayBackdropBlur, overlayGlassFill, MATERIAL_EPOCH
+  MATERIAL_EPOCH
 } from '../../util/overlayMaterial';
-import { materialModifier } from '../../util/materialModifier';
 import { SystemGlassSurface } from '../chat/SystemGlassSurface';
+import { ProfileActionTile, ProfileHeroScrim } from '../profile/ProfileActionTile';
 import { logE } from '../../util/log';
 import { registerStack, unregisterStack, NavStackLike, snapshotOf, stackOf } from '../../util/navStacks';
 import { decidePush, StackAction, StackFrame } from '../../util/splitRouting';
@@ -71,8 +74,7 @@ import {
 
 // 卡片与消息气泡使用同档透明度的颜色填充；关闭整体材质时保持实色。
 const CARD_BG: ResourceColor = $r('app.color.surface');
-const CARD_RADIUS: number = 14;
-const PAGE_BG: ResourceColor = $r('app.color.page_bg');
+const CARD_RADIUS: number = 24;
 const TOP_ACTION_SIZE: number = 44;
 const PROFILE_LOAD_TIMEOUT_MS: number = 8000;
 // ── 个人资料页「下拉放大头像」──────────────────────────────────────────────
@@ -160,6 +162,7 @@ export struct MyProfilePage {
   // 左栏壳实测的内容列宽度：三宫格、限宽都按它算（页签壳下等于 readableContentWidth）。
   @State private profileContentWidth: number = 0;
   onOpenSettings: () => void = (): void => {};
+  onBack?: () => void;
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
   // 玻璃按钮的深色染色（只影响材质不可用时的降级路径）。
@@ -219,12 +222,9 @@ export struct MyProfilePage {
   @State private profileViewH: number = 0;
   @State photoMenuOpen: boolean = false;
   @State switchingToSettings: boolean = false;
-  @State pressedQuickAction: string = '';
   @State pressedInfoKey: string = '';
   @State copyingInfoKey: string = '';
   @State copiedInfoKey: string = '';
-  @State pressedPostTab: number = -1;
-  @State postTabsWidth: number = 0;
   @State pressedPostStateAction: string = '';
   @State storyPickerOpen: boolean = false;
   @State storyPosting: boolean = false;
@@ -241,11 +241,13 @@ export struct MyProfilePage {
   private editorNavigationTimer: number = -1;
   private settingsNavigationTimer: number = -1;
   private copiedInfoTimer: number = -1;
-  private photoUploadSequence: number = 0;
+  private photoGuard: ProfilePhotoTaskGuard = new ProfilePhotoTaskGuard();
+  private disposed: boolean = false;
   private storyUploadSequence: number = 0;
   private storyChatId: number = 0;
 
   aboutToAppear(): void {
+    this.disposed = false;
     // 全局注册表取栈：与聊天/联系人/设置三个页签同构。本页目前只有一个入口
     //（openEditor），注册进去主要是为了让 openEditor 和将来页面之外的触发点
     // 共用同一条栈。见 util/navStacks.ets 的说明。
@@ -267,6 +269,8 @@ export struct MyProfilePage {
 
   private loadProfile(): void {
     const sequence = ++this.profileLoadSequence;
+    this.photoGuard.invalidate();
+    this.photoUploading = false;
     this.closeProfileStore();
     this.clearProfileLoadTimer();
     this.profileLoading = true;
@@ -322,6 +326,7 @@ export struct MyProfilePage {
   private qrScanner: TelegramQrScanner = new TelegramQrScanner();
 
   aboutToDisappear(): void {
+    this.disposed = true;
     unregisterStack('profile', this.profileStack as NavStackLike);
     if (!this.paneMode) {
       AppStorage.setOrCreate<boolean>(PROFILE_NAV_BAR_VISIBLE_KEY, false);
@@ -329,7 +334,8 @@ export struct MyProfilePage {
     this.qrScanner.cancel();
     this.closeQr();
     this.profileLoadSequence++;
-    this.photoUploadSequence++;
+    this.photoGuard.invalidate();
+    this.photoUploading = false;
     this.storyUploadSequence++;
     this.clearProfileLoadTimer();
     this.closeProfileStore();
@@ -354,11 +360,9 @@ export struct MyProfilePage {
     this.openingEditor = false;
     this.photoMenuOpen = false;
     this.switchingToSettings = false;
-    this.pressedQuickAction = '';
     this.pressedInfoKey = '';
     this.copyingInfoKey = '';
     this.copiedInfoKey = '';
-    this.pressedPostTab = -1;
     this.pressedPostStateAction = '';
     this.storyPickerOpen = false;
     this.storyPosting = false;
@@ -483,7 +487,6 @@ export struct MyProfilePage {
       return;
     }
     this.switchingToSettings = true;
-    this.pressedQuickAction = '';
     this.settingsNavigationTimer = setTimeout((): void => {
       this.settingsNavigationTimer = -1;
       this.switchingToSettings = false;
@@ -528,17 +531,26 @@ export struct MyProfilePage {
     });
   }
 
+  private isPhotoTicketActive(ticket: ProfilePhotoTicket): boolean {
+    return !this.disposed && this.store !== null &&
+      this.photoGuard.isCurrent(ticket, this.myId, getTdClient() as Object);
+  }
+
   private async photoFromCamera(): Promise<void> {
+    const ticket: ProfilePhotoTicket = this.photoGuard.begin(this.myId, getTdClient() as Object);
     try {
       const profile: cameraPicker.PickerProfile = {
         cameraPosition: camera.CameraPosition.CAMERA_POSITION_FRONT
       };
       const res = await cameraPicker.pick(this.getUIContext().getHostContext() as common.Context,
         [cameraPicker.PickerMediaType.PHOTO], profile);
+      if (!this.isPhotoTicketActive(ticket)) {
+        return;
+      }
       if (res.resultCode === 0 && res.resultUri !== '') {
         const path = this.copyUriToCache(res.resultUri);
         if (path !== '') {
-          this.uploadPhoto(path);
+          this.uploadPhoto(path, ticket);
         }
       }
     } catch (e) {
@@ -547,16 +559,20 @@ export struct MyProfilePage {
   }
 
   private photoFromGallery(): void {
+    const ticket: ProfilePhotoTicket = this.photoGuard.begin(this.myId, getTdClient() as Object);
     const picker = new photoAccessHelper.PhotoViewPicker();
     const opts = new photoAccessHelper.PhotoSelectOptions();
     opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
     opts.maxSelectNumber = 1;
     picker.select(opts).then((res: photoAccessHelper.PhotoSelectResult) => {
+      if (!this.isPhotoTicketActive(ticket)) {
+        return;
+      }
       const uris = res.photoUris;
       if (uris.length > 0) {
         const path = this.copyUriToCache(uris[0]);
         if (path !== '') {
-          this.uploadPhoto(path);
+          this.uploadPhoto(path, ticket);
         }
       }
     }).catch((e: Object) => {
@@ -568,33 +584,41 @@ export struct MyProfilePage {
   // directly; animated formats fall back to their raster thumbnail).
   private onStickerPicked(st: StickerItem): void {
     this.stickerCtrl.close();
+    const client: TdClient = getTdClient();
+    const ticket: ProfilePhotoTicket = this.photoGuard.begin(this.myId, client as Object);
     if (st.format === 'webp') {
       const req: TdRequest = { '@type': 'downloadFile' };
       req['file_id'] = st.fileId;
       req['priority'] = 1;
       req['synchronous'] = true;
-      getTdClient().send(req).then((f: TdObject) => {
+      client.send(req).then((f: TdObject) => {
+        if (!this.isPhotoTicketActive(ticket)) {
+          return;
+        }
         const local = f['local'] as TdObject | undefined;
         const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
         if (path !== '') {
-          this.uploadPhotoScaled(path);
+          this.uploadPhotoScaled(path, ticket);
         }
       }).catch((e: TdError) => {
         logE(`MyProfilePage sticker download failed: ${e.message}`);
       });
     } else if (st.thumbPath !== '') {
-      this.uploadPhotoScaled(st.thumbPath);
+      this.uploadPhotoScaled(st.thumbPath, ticket);
     } else if (st.thumbFileId > 0) {
       // Thumbnail wasn't downloaded yet (cell showed the fallback character).
       const req: TdRequest = { '@type': 'downloadFile' };
       req['file_id'] = st.thumbFileId;
       req['priority'] = 1;
       req['synchronous'] = true;
-      getTdClient().send(req).then((f: TdObject) => {
+      client.send(req).then((f: TdObject) => {
+        if (!this.isPhotoTicketActive(ticket)) {
+          return;
+        }
         const local = f['local'] as TdObject | undefined;
         const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
         if (path !== '') {
-          this.uploadPhotoScaled(path);
+          this.uploadPhotoScaled(path, ticket);
         }
       }).catch((e: TdError) => {
         logE(`MyProfilePage thumb download failed: ${e.message}`);
@@ -636,15 +660,21 @@ export struct MyProfilePage {
     }
   }
 
-  private async uploadPhotoScaled(path: string): Promise<void> {
-    this.uploadPhoto(await this.upscaleForAvatar(path));
-  }
-
-  private uploadPhoto(path: string): void {
-    if (path === '' || this.photoUploading) {
+  private async uploadPhotoScaled(path: string, ticket: ProfilePhotoTicket): Promise<void> {
+    if (!this.isPhotoTicketActive(ticket)) {
       return;
     }
-    const sequence = ++this.photoUploadSequence;
+    const scaled: string = await this.upscaleForAvatar(path);
+    if (!this.isPhotoTicketActive(ticket)) {
+      return;
+    }
+    this.uploadPhoto(scaled, ticket);
+  }
+
+  private uploadPhoto(path: string, ticket: ProfilePhotoTicket): void {
+    if (path === '' || this.photoUploading || !this.isPhotoTicketActive(ticket)) {
+      return;
+    }
     this.photoUploading = true;
     const inputFile: TdObject = { '@type': 'inputFileLocal' };
     inputFile['path'] = path;
@@ -653,8 +683,8 @@ export struct MyProfilePage {
     const req: TdRequest = { '@type': 'setProfilePhoto' };
     req['photo'] = photo;
     req['is_public'] = false;
-    getTdClient().send(req).then(() => {
-      if (sequence !== this.photoUploadSequence) {
+    (ticket.client as TdClient).send(req).then(() => {
+      if (!this.isPhotoTicketActive(ticket)) {
         return;
       }
       this.photoUploading = false;
@@ -663,7 +693,7 @@ export struct MyProfilePage {
         this.store.reload();
       }
     }).catch((e: TdError) => {
-      if (sequence !== this.photoUploadSequence) {
+      if (!this.isPhotoTicketActive(ticket)) {
         return;
       }
       this.photoUploading = false;
@@ -723,6 +753,19 @@ export struct MyProfilePage {
       this.clearProfileLoadTimer();
       this.profileLoading = false;
       this.profileError = '';
+      if (this.myId > 0) {
+        updateActiveTdAccountProfile(
+          this.myId,
+          this.name,
+          this.phone,
+          this.usernames.length > 0 ? this.usernames[0] : '',
+          this.avatarPath
+        );
+      }
+    }
+    if (!this.canMorphAvatar() && (this.avatarExpanded || this.avatarPull !== 0)) {
+      this.avatarExpanded = false;
+      this.avatarPull = 0;
     }
   }
 
@@ -884,7 +927,6 @@ export struct MyProfilePage {
   }
 
   private selectPostTab(index: number): void {
-    this.pressedPostTab = -1;
     if (index < 0 || index > 1 || this.postTab === index) {
       return;
     }
@@ -907,19 +949,11 @@ export struct MyProfilePage {
     this.selectPostTab(offsetX < 0 ? 1 : 0);
   }
 
-  private postTabIcon(index: number): string {
-    return index === 0 ? 'sys.symbol.camera' : 'sys.symbol.archivebox';
-  }
-
-  private postIndicatorWidth(): number {
-    return Math.max(0, (this.postTabsWidth - 6) / 2);
-  }
-
   private storyCell(): number {
     // 三宫格铺满的是**内容列**，不是窗口。限宽之后仍拿 screenW 去除，格子会比
     // 内容列宽出一截、右边一列被裁掉。
     return Math.max(0, (Math.min(readableContentWidth(this.screenW),
-      this.profileContentWidth > 0 ? this.profileContentWidth : this.screenW) - this.pageMargin() * 2 - 2) / 3);
+      this.profileContentWidth > 0 ? this.profileContentWidth : this.screenW) - this.pageMargin() * 2 - 28) / 3);
   }
 
   private openProfileStory(item: StoryItem, snapshotIds?: number[]): void {
@@ -1224,125 +1258,38 @@ export struct MyProfilePage {
     }
   }
 
-  @Styles
-  topActionNormalStyle() {
-    .backgroundColor(this.cardFill())
-    .opacity(1)
-    .scale({ x: 1, y: 1 })
-  }
-
-  @Styles
-  topActionPressedStyle() {
-    .backgroundColor($r('app.color.surface_alt'))
-    .opacity(0.72)
-    .scale({ x: 0.92, y: 0.92 })
-  }
-
-
   @Builder
-  actionButton(symbol: string, label: string, key: string, accent: string, onTap: () => void) {
-    Column({ space: 5 }) {
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 36, height: 36 })
-          .fill(key === 'settings' ? '#147D69D9' : '#143478F6');
-        if (this.quickActionBusy(key)) {
-          LoadingProgress()
-            .width(21)
-            .height(21)
-            .color(accent)
-            .transition(TransitionEffect.OPACITY
-              .combine(TransitionEffect.scale({ x: 0.7, y: 0.7 }))
-              .animation({
-                duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 140),
-                curve: Curve.EaseOut
-              }));
-        } else {
-          SymbolGlyph($r(symbol))
-            .fontSize(20)
-            .fontColor([accent])
-            .scale({
-              x: this.pressedQuickAction === key ? 0.84 : 1,
-              y: this.pressedQuickAction === key ? 0.84 : 1
-            })
-            .animation({
-              duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 110),
-              curve: Curve.EaseOut
-            });
-        }
-      }
-      .width(36)
-      .height(36);
-      Text(this.quickActionLabel(key, label))
-        .fontSize(12)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(accent);
-    }
+  actionButton(symbol: string, label: string, key: string, onTap: () => void) {
+    ProfileActionTile({
+      icon: symbol,
+      label: this.quickActionLabel(key, label),
+      fillColor: this.cardFill(),
+      iconColor: COLOR_TEXT_PRIMARY,
+      labelColor: COLOR_TEXT_PRIMARY,
+      accentColor: this.accent(),
+      busy: this.quickActionBusy(key),
+      tileEnabled: this.quickActionEnabled(key),
+      tileOpacity: this.quickActionEnabled(key) || this.quickActionBusy(key) ? 1 : 0.46,
+      onTap: (): void => { onTap(); }
+    })
     .layoutWeight(1)
-    .height(76)
-    .justifyContent(FlexAlign.Center)
-    .backgroundColor(this.pressedQuickAction === key
-      ? $r('app.color.surface_alt') : this.cardFill())
-    .borderRadius(CARD_RADIUS)
-    .border({ width: 0.5, color: $r('app.color.divider') })
-    .scale({
-      x: this.pressedQuickAction === key ? 0.96 : 1,
-      y: this.pressedQuickAction === key ? 0.96 : 1
-    })
-    .opacity(this.quickActionEnabled(key) || this.quickActionBusy(key) ? 1 : 0.46)
-    .animation({
-      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 120),
-      curve: Curve.EaseOut
-    })
-    .enabled(this.quickActionEnabled(key))
     .accessibilityText(this.quickActionBusy(key)
-      ? this.quickActionLabel(key, label) : label)
-    .onTouch((event: TouchEvent): void => {
-      if (event.type === TouchType.Down && this.quickActionEnabled(key)) {
-        this.pressedQuickAction = key;
-      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-        if (this.pressedQuickAction === key) {
-          this.pressedQuickAction = '';
-        }
-      }
-    })
-    .onClick((): void => {
-      this.pressedQuickAction = '';
-      if (this.quickActionEnabled(key)) {
-        onTap();
-      }
-    });
+      ? this.quickActionLabel(key, label) : label);
   }
 
   @Builder
   infoRow(key: string) {
     Row({ space: 12 }) {
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 38, height: 38 })
-          .fill(this.infoTint(key));
-        SymbolGlyph($r(this.infoIcon(key)))
-          .fontSize(18)
-          .fontColor([this.infoColor(key)])
-          .scale({
-            x: this.pressedInfoKey === key ? 0.86 : 1,
-            y: this.pressedInfoKey === key ? 0.86 : 1
-          })
-          .animation({
-            duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 110),
-            curve: Curve.EaseOut
-          });
-      }
-      .width(38)
-      .height(38);
       Column({ space: 3 }) {
         Text(this.infoValue(key))
-          .fontSize(16)
+          .fontSize(15.5)
           .fontWeight(FontWeight.Medium)
           .fontColor(COLOR_TEXT_PRIMARY)
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis });
         Text(`${this.infoTitle(key)} · ${this.infoHint(key)}`)
-          .fontSize(12)
-          .fontColor(COLOR_TEXT_SECONDARY)
+          .fontSize(12.5)
+          .fontColor($r('app.color.home_preview_text'))
           .maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis });
       }
@@ -1357,7 +1304,7 @@ export struct MyProfilePage {
         } else if (this.copiedInfoKey === key) {
           SymbolGlyph($r('sys.symbol.checkmark'))
             .fontSize(17)
-            .fontColor(['#34C759'])
+            .fontColor(['#25A473'])
             .transition(TransitionEffect.OPACITY
               .combine(TransitionEffect.scale({ x: 0.7, y: 0.7 }))
               .animation({
@@ -1370,21 +1317,16 @@ export struct MyProfilePage {
             .fontColor([COLOR_ICON_SECONDARY]);
         }
       }
-      .width(34)
-      .height(34)
-      .borderRadius(17)
-      .backgroundColor($r('app.color.surface_alt'));
+      .width(44)
+      .height(44)
+      .margin({ right: -9 });
     }
     .width('100%')
-    .height(66)
-    .padding({ left: 12, right: 10 })
+    .constraintSize({ minHeight: 60 })
+    .padding({ left: 18, right: 18, top: 8, bottom: 8 })
     .alignItems(VerticalAlign.Center)
     .backgroundColor(this.pressedInfoKey === key
-      ? $r('app.color.surface_alt') : Color.Transparent)
-    .scale({
-      x: this.pressedInfoKey === key ? 0.986 : 1,
-      y: this.pressedInfoKey === key ? 0.98 : 1
-    })
+      ? $r('app.color.home_search_fill') : Color.Transparent)
     .animation({
       duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 110),
       curve: Curve.EaseOut
@@ -1586,8 +1528,10 @@ export struct MyProfilePage {
         Stack({ alignContent: Alignment.BottomEnd }) {
           Stack({ alignContent: Alignment.Center }) {
             if (this.profileLoading) {
-              Circle({ width: this.avatarPhotoW(), height: this.avatarPhotoH() })
-                .fill($r('app.color.surface_alt'));
+              Row()
+                .width(this.avatarPhotoW())
+                .height(this.avatarPhotoH())
+                .backgroundColor($r('app.color.surface_alt'));
               LoadingProgress()
                 .width(28)
                 .height(28)
@@ -1605,9 +1549,12 @@ export struct MyProfilePage {
                 decodeHeight: this.avatarDecodeH()
               });
             }
+            ProfileHeroScrim({ visible: this.isAvatarExpanded() });
             if (this.photoUploading) {
-              Circle({ width: this.avatarPhotoW(), height: this.avatarPhotoH() })
-                .fill('#66000000');
+              Row()
+                .width(this.avatarPhotoW())
+                .height(this.avatarPhotoH())
+                .backgroundColor('#66000000');
               LoadingProgress()
                 .width(30)
                 .height(30)
@@ -1626,13 +1573,13 @@ export struct MyProfilePage {
                 ? $r('sys.symbol.exclamationmark_circle')
                 : $r('sys.symbol.camera'))
                 .fontSize(this.profileError !== '' ? 16 : 15)
-                .fontColor([Color.White]);
+                .fontColor([this.profileError !== '' ? Color.White : COLOR_TEXT_PRIMARY]);
             }
-            .width(31)
-            .height(31)
-            .borderRadius(15.5)
-            .backgroundColor(this.profileError !== '' ? '#E64646' : this.accent())
-            .border({ width: 2.5, color: PAGE_BG })
+            .width(33)
+            .height(33)
+            .borderRadius(16.5)
+            .backgroundColor(this.profileError !== '' ? '#E64646' : this.cardFill())
+            .border({ width: 1.5, color: '#29000000' })
             .justifyContent(FlexAlign.Center)
             .hitTestBehavior(HitTestMode.None)
             .transition(TransitionEffect.OPACITY
@@ -1692,11 +1639,11 @@ export struct MyProfilePage {
       // 我们不做逐帧位移（会抖），只在展开提交的那一刻翻转对齐方式，
       // 由 animateTo 把 20vp 的缩进和整块文字一起补间过去。
       Column({ space: 8 }) {
-        Row({ space: 5 }) {
+        Row({ space: 6 }) {
           Text(this.profileLoading
             ? $r('app.string.mp_loading')
             : (this.profileError !== '' ? $r('app.string.tab_profile') : (this.name !== '' ? this.name : $r('app.string.settings_telegram_account'))))
-            .fontSize(20).fontWeight(FontWeight.Bold)
+            .fontSize(24).fontWeight(FontWeight.Bold)
             .fontColor(this.isAvatarExpanded() ? Color.White : COLOR_TEXT_PRIMARY)
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
             .flexShrink(1);
@@ -1715,16 +1662,18 @@ export struct MyProfilePage {
               .fill(this.profileError !== ''
                 ? '#E64646'
                 : (this.isAvatarExpanded() ? '#EBFFFFFF'
-                : (this.displayedStatusText() === str('status_online') ? '#34C759' : COLOR_TEXT_SECONDARY)));
+                : (isOnlineStatusText(this.displayedStatusText()) ? '#25A473' : COLOR_TEXT_SECONDARY)));
           }
           Text(this.profileLoading
             ? $r('app.string.mp_syncing')
             : (this.profileError !== ''
               ? $r('app.string.mp_tap_photo_reload')
               : this.displayedStatusText()))
-            .fontSize(13)
+            .fontSize(13.5)
             .fontColor(this.isAvatarExpanded() ? '#E6FFFFFF'
-              : (this.profileError !== '' ? '#E64646' : COLOR_TEXT_SECONDARY));
+              : (this.profileError !== '' ? '#E64646'
+              : (isOnlineStatusText(this.displayedStatusText())
+                ? $r('app.color.home_online_text') : $r('app.color.home_preview_text'))));
         }
         .height(22)
         .alignItems(VerticalAlign.Center);
@@ -1759,20 +1708,20 @@ export struct MyProfilePage {
   actionsRow() {
     Row({ space: 8 }) {
       this.actionButton(
-        'sys.symbol.camera', str('mp_set_photo_title'), 'photo', '#3478F6',
+        'sys.symbol.camera', str('mp_set_photo_title'), 'photo',
         (): void => { this.setPhotoMenu(); }
       );
       this.actionButton(
-        'sys.symbol.pencil_line', str('mp_edit_info'), 'edit', '#3478F6',
+        'sys.symbol.pencil_line', str('mp_edit_info'), 'edit',
         (): void => { this.openEditor(); }
       );
       this.actionButton(
-        'sys.symbol.gearshape', str('settings_title'), 'settings', '#7D69D9',
+        'sys.symbol.gearshape', str('settings_title'), 'settings',
         (): void => { this.openSettings(); }
       );
     }
     .width('100%')
-    .padding({ left: 12, right: 12, top: 14 })
+    .padding({ left: this.pageMargin(), right: this.pageMargin(), top: 14 })
     .opacity(this.active ? 1 : 0)
     .translate({ y: this.active ? 0 : 8 })
     .animation({
@@ -1783,130 +1732,113 @@ export struct MyProfilePage {
 
   @Builder
   infoCard() {
-    Column({ space: 5 }) {
+    Column() {
       Row() {
         Text($r('app.string.mp_account_info'))
           .fontSize(13)
           .fontWeight(FontWeight.Medium)
-          .fontColor(COLOR_TEXT_SECONDARY)
+          .fontColor($r('app.color.home_meta_text'))
           .layoutWeight(1);
         Text(this.profileLoading
           ? $r('app.string.syncing_short')
           : (this.profileError !== '' ? $r('app.string.unavailable') : plural('mp_item_count', this.infoItemCount(), this.infoItemCount())))
           .fontSize(12)
-          .fontColor(this.profileError !== '' ? '#E64646' : COLOR_TEXT_SECONDARY);
+          .fontColor(this.profileError !== '' ? '#E64646' : $r('app.color.home_meta_text'));
       }
       .width('100%')
-      .height(26)
-      .padding({ left: 4, right: 4 });
+      .padding({ left: 18, right: 18, top: 14, bottom: 6 });
 
-      Column() {
-        if (this.profileLoading) {
-          Row({ space: 12 }) {
-            Circle({ width: 38, height: 38 }).fill($r('app.color.surface_alt'));
-            Column({ space: 8 }) {
-              Rect({ width: 132, height: 12, radius: 6 })
-                .fill($r('app.color.surface_alt'));
-              Rect({ width: 196, height: 9, radius: 4.5 })
-                .fill($r('app.color.surface_alt'));
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1);
-            LoadingProgress().width(20).height(20).color(this.accent());
+      if (this.profileLoading) {
+        Row({ space: 12 }) {
+          Column({ space: 8 }) {
+            Rect({ width: 132, height: 12, radius: 6 })
+              .fill($r('app.color.home_search_fill'));
+            Rect({ width: 196, height: 9, radius: 4.5 })
+              .fill($r('app.color.home_search_fill'));
           }
-          .width('100%')
-          .height(76)
-          .padding({ left: 12, right: 14 })
-          .alignItems(VerticalAlign.Center);
-        } else if (this.profileError !== '') {
-          Row({ space: 12 }) {
-            Stack({ alignContent: Alignment.Center }) {
-              Circle({ width: 38, height: 38 }).fill('#18E64646');
-              SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
-                .fontSize(19)
-                .fontColor(['#E64646']);
-            }
-            Column({ space: 3 }) {
-              Text($r('app.string.mp_account_info_unavailable'))
-                .fontSize(15)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(COLOR_TEXT_PRIMARY);
-              Text($r('app.string.tap_to_reload'))
-                .fontSize(12)
-                .fontColor(this.accent());
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1);
-            SymbolGlyph($r('sys.symbol.arrow_clockwise'))
-              .fontSize(17)
-              .fontColor([this.accent()]);
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+          LoadingProgress().width(20).height(20).color(this.accent());
+        }
+        .width('100%')
+        .height(72)
+        .padding({ left: 18, right: 18 })
+        .alignItems(VerticalAlign.Center);
+      } else if (this.profileError !== '') {
+        Row({ space: 12 }) {
+          Column({ space: 3 }) {
+            Text($r('app.string.mp_account_info_unavailable'))
+              .fontSize(15)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(COLOR_TEXT_PRIMARY);
+            Text($r('app.string.tap_to_reload'))
+              .fontSize(12.5)
+              .fontColor(this.accent());
           }
-          .width('100%')
-          .height(76)
-          .padding({ left: 12, right: 14 })
-          .alignItems(VerticalAlign.Center)
-          .accessibilityText($r('app.string.mp_account_info_failed'))
-          .onClick((): void => { this.retryProfile(); });
-        } else if (this.infoItemCount() === 0) {
-          Row({ space: 12 }) {
-            Stack({ alignContent: Alignment.Center }) {
-              Circle({ width: 38, height: 38 }).fill('#143478F6');
-              SymbolGlyph($r('sys.symbol.person_fill'))
-                .fontSize(18)
-                .fontColor([this.accent()]);
-            }
-            Column({ space: 3 }) {
-              Text($r('app.string.mp_account_info_empty'))
-                .fontSize(15)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(COLOR_TEXT_PRIMARY);
-              Text($r('app.string.mp_account_info_empty_sub'))
-                .fontSize(12)
-                .fontColor(COLOR_TEXT_SECONDARY);
-            }
-            .alignItems(HorizontalAlign.Start)
-            .layoutWeight(1);
-            SymbolGlyph($r('sys.symbol.chevron_right'))
-              .fontSize(16)
-              .fontColor([COLOR_ICON_SECONDARY]);
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+          SymbolGlyph($r('sys.symbol.arrow_clockwise'))
+            .fontSize(17)
+            .fontColor([this.accent()]);
+        }
+        .width('100%')
+        .height(72)
+        .padding({ left: 18, right: 18 })
+        .alignItems(VerticalAlign.Center)
+        .accessibilityText($r('app.string.mp_account_info_failed'))
+        .onClick((): void => { this.retryProfile(); });
+      } else if (this.infoItemCount() === 0) {
+        Row({ space: 12 }) {
+          Column({ space: 3 }) {
+            Text($r('app.string.mp_account_info_empty'))
+              .fontSize(15)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(COLOR_TEXT_PRIMARY);
+            Text($r('app.string.mp_account_info_empty_sub'))
+              .fontSize(12.5)
+              .fontColor($r('app.color.home_preview_text'));
           }
-          .width('100%')
-          .height(76)
-          .padding({ left: 12, right: 14 })
-          .alignItems(VerticalAlign.Center)
-          .accessibilityText($r('app.string.mp_account_info_empty_a11y'))
-          .onClick((): void => { this.openEditor(); });
-        } else {
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1);
+          SymbolGlyph($r('sys.symbol.chevron_right'))
+            .fontSize(16)
+            .fontColor([COLOR_ICON_SECONDARY]);
+        }
+        .width('100%')
+        .height(72)
+        .padding({ left: 18, right: 18 })
+        .alignItems(VerticalAlign.Center)
+        .accessibilityText($r('app.string.mp_account_info_empty_a11y'))
+        .onClick((): void => { this.openEditor(); });
+      } else {
+        if (this.phone !== '') {
+          this.infoRow('phone');
+        }
+        if (this.usernames.length > 0) {
           if (this.phone !== '') {
-            this.infoRow('phone');
+            Divider()
+              .color($r('app.color.home_row_divider'))
+              .strokeWidth(0.5)
+              .margin({ left: 18, right: 18 });
           }
-          if (this.usernames.length > 0) {
-            if (this.phone !== '') {
-              Divider()
-                .color($r('app.color.divider'))
-                .strokeWidth(0.7)
-                .margin({ left: 62, right: 10 });
-            }
-            this.infoRow('username');
+          this.infoRow('username');
+        }
+        if (this.birthday !== '') {
+          if (this.phone !== '' || this.usernames.length > 0) {
+            Divider()
+              .color($r('app.color.home_row_divider'))
+              .strokeWidth(0.5)
+              .margin({ left: 18, right: 18 });
           }
-          if (this.birthday !== '') {
-            if (this.phone !== '' || this.usernames.length > 0) {
-              Divider()
-                .color($r('app.color.divider'))
-                .strokeWidth(0.7)
-                .margin({ left: 62, right: 10 });
-            }
-            this.infoRow('birthday');
-          }
+          this.infoRow('birthday');
         }
       }
-      .width('100%')
-      .backgroundColor(this.cardFill())
-      .borderRadius(CARD_RADIUS)
-      .border({ width: 0.5, color: $r('app.color.divider') })
-      .clip(true);
     }
-    .margin({ left: this.pageMargin(), right: this.pageMargin(), top: 12 })
+    .backgroundColor(this.cardFill())
+    .borderRadius(CARD_RADIUS)
+    .border({ width: 0.7, color: $r('app.color.home_row_divider') })
+    .clip(true)
+    .margin({ left: this.pageMargin(), right: this.pageMargin(), top: 14 })
     .opacity(this.active ? 1 : 0)
     .translate({ y: this.active ? 0 : 10 })
     .animation({
@@ -1917,55 +1849,37 @@ export struct MyProfilePage {
 
   @Builder
   postTabPill(label: string, index: number) {
-    Row({ space: 6 }) {
-      if (index === 0 && (this.storyPickerOpen || this.storyPosting)) {
-        LoadingProgress()
-          .width(16)
-          .height(16)
-          .color(this.accent());
-      } else {
-        SymbolGlyph($r(this.postTabIcon(index)))
-          .fontSize(16)
-          .fontColor([this.postTab === index ? this.accent() : COLOR_ICON_SECONDARY])
-          .scale({
-            x: this.pressedPostTab === index ? 0.9 : 1,
-            y: this.pressedPostTab === index ? 0.9 : 1
-          })
-          .animation({
-            duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 110),
-            curve: Curve.EaseOut
-          });
-      }
-      Text(label)
-        .fontSize(14)
-        .fontWeight(FontWeight.Medium)
-        .fontColor(this.postTab === index ? this.accent() : COLOR_TEXT_SECONDARY)
-        .maxLines(1);
-    }
-    .layoutWeight(1)
-    .height(40)
-    .justifyContent(FlexAlign.Center)
-    .borderRadius(13)
-    .backgroundColor(this.pressedPostTab === index
-      ? $r('app.color.selected_pill') : Color.Transparent)
-    .scale({
-      x: this.pressedPostTab === index ? 0.975 : 1,
-      y: this.pressedPostTab === index ? 0.96 : 1
-    })
-    .animation({
-      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 120),
-      curve: Curve.EaseOut
-    })
-    .accessibilityText(str('a11y_option_state', label, this.postTab === index ? str('a11y_selected') : ''))
-    .onTouch((event: TouchEvent): void => {
-      if (event.type === TouchType.Down) {
-        this.pressedPostTab = index;
-      } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
-        if (this.pressedPostTab === index) {
-          this.pressedPostTab = -1;
+    Column() {
+      Row({ space: 6 }) {
+        if (index === 0 && (this.storyPickerOpen || this.storyPosting)) {
+          LoadingProgress()
+            .width(15)
+            .height(15)
+            .color(this.accent());
         }
+        Text(label)
+          .fontSize(14.5)
+          .fontWeight(this.postTab === index ? FontWeight.Bold : FontWeight.Medium)
+          .fontColor(this.postTab === index ? COLOR_TEXT_PRIMARY : $r('app.color.home_meta_text'))
+          .maxLines(1);
       }
-    })
+      .layoutWeight(1)
+      .alignItems(VerticalAlign.Center);
+
+      Row()
+        .width(28)
+        .height(3)
+        .borderRadius(1.5)
+        .backgroundColor(this.postTab === index ? COLOR_TEXT_PRIMARY : Color.Transparent)
+        .animation({
+          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
+          curve: Curve.EaseOut
+        });
+    }
+    .height(50)
+    .alignItems(HorizontalAlign.Center)
+    .justifyContent(FlexAlign.SpaceBetween)
+    .accessibilityText(str('a11y_option_state', label, this.postTab === index ? str('a11y_selected') : ''))
     .onClick((): void => {
       if (index === 0 && this.postTab === 0) {
         this.openStoryComposer();
@@ -1978,47 +1892,20 @@ export struct MyProfilePage {
   @Builder
   postsTabs() {
     Column() {
-      Stack({ alignContent: Alignment.Start }) {
-        Row()
-          .width(this.postIndicatorWidth())
-          .height(40)
-          .borderRadius(13)
-          .backgroundColor(this.cardFill())
-          .border({ width: 0.5, color: $r('app.color.divider') })
-          .position({ x: 3, y: 3 })
-          .translate({
-            x: this.postTab === 0 ? 0 : this.postIndicatorWidth()
-          })
-          .opacity(this.postTabsWidth > 0 ? 1 : 0)
-          .animation({
-            duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 220),
-            curve: Curve.EaseOut
-          });
-
-        Row() {
-          this.postTabPill(str('mp_stories'), 0);
-          this.postTabPill(str('mp_archived_stories'), 1);
-        }
-        .width('100%')
-        .height(46)
-        .padding(3)
-        .alignItems(VerticalAlign.Center);
+      Row({ space: 22 }) {
+        this.postTabPill(str('mp_stories'), 0);
+        this.postTabPill(str('mp_archived_stories'), 1);
       }
       .width('100%')
-      .height(46)
-      .backgroundColor($r('app.color.surface_alt'))
-      .borderRadius(16)
-      .border({ width: 0.5, color: $r('app.color.divider') })
-      .onAreaChange((_old: Area, area: Area): void => {
-        const width = area.width as number;
-        if (width > 0 && width !== this.postTabsWidth) {
-          this.postTabsWidth = width;
-        }
-      });
+      .height(50)
+      .padding({ left: 18, right: 18 })
+      .alignItems(VerticalAlign.Center);
+
+      Divider()
+        .color($r('app.color.home_row_divider'))
+        .strokeWidth(0.5);
     }
     .width('100%')
-    .padding({ left: 12, right: 12 })
-    .margin({ top: 16, bottom: 8 })
     .opacity(this.active ? 1 : 0)
     .translate({ y: this.active ? 0 : 8 })
     .animation({
@@ -2030,19 +1917,19 @@ export struct MyProfilePage {
   @Builder
   postLoadingState(enterX: number) {
     Column({ space: 12 }) {
-      Row({ space: 3 }) {
-        Rect({ height: 128, radius: 10 })
-          .fill($r('app.color.surface_alt'))
+      Row({ space: 4 }) {
+        Rect({ height: 128, radius: 9 })
+          .fill($r('app.color.home_search_fill'))
           .layoutWeight(1);
-        Rect({ height: 128, radius: 10 })
-          .fill($r('app.color.surface_alt'))
+        Rect({ height: 128, radius: 9 })
+          .fill($r('app.color.home_search_fill'))
           .layoutWeight(1);
-        Rect({ height: 128, radius: 10 })
-          .fill($r('app.color.surface_alt'))
+        Rect({ height: 128, radius: 9 })
+          .fill($r('app.color.home_search_fill'))
           .layoutWeight(1);
       }
       .width('100%')
-      .padding({ left: 2, right: 2 });
+      .padding({ left: 9, right: 9 });
       Row({ space: 7 }) {
         LoadingProgress()
           .width(16)
@@ -2050,13 +1937,13 @@ export struct MyProfilePage {
           .color(this.accent());
         Text(this.postTab === 0 ? $r('app.string.mp_syncing_stories') : $r('app.string.mp_loading_archived'))
           .fontSize(13)
-          .fontColor(COLOR_TEXT_SECONDARY);
+          .fontColor($r('app.color.home_preview_text'));
       }
       .height(26)
       .alignItems(VerticalAlign.Center);
     }
     .width('100%')
-    .padding({ top: 8, bottom: 30 })
+    .padding({ top: 10, bottom: 26 })
     .transition(TransitionEffect.OPACITY
       .combine(TransitionEffect.translate({ x: enterX }))
       .animation({
@@ -2218,23 +2105,25 @@ export struct MyProfilePage {
           if (item.isVideo) {
             Text(`▶ ${this.formatStoryDuration(item.duration)}`)
               .fontSize(11)
+              .fontWeight(FontWeight.Medium)
               .fontColor(Color.White)
-              .backgroundColor('#80000000')
-              .borderRadius(5)
-              .padding({ left: 5, right: 5, top: 2, bottom: 2 })
+              .backgroundColor('#840B1218')
+              .borderRadius(6)
+              .padding({ left: 6, right: 6, top: 2, bottom: 2 })
               .margin({ left: 6, bottom: 6 });
           }
         }
         .width(this.storyCell())
         .height(this.storyCell() * 1.33)
-        .margin({ right: index % 3 === 2 ? 0 : 1, bottom: 1 })
+        .borderRadius(9)
+        .margin({ right: index % 3 === 2 ? 0 : 4, bottom: 4 })
         .clip(true)
         .onClick((): void => { this.openProfileStory(item); })
         .gesture(LongPressGesture().onAction((): void => { this.manageProfileStory(item); }));
       }, (item: StoryItem): string => `my_story_${this.postTab}_${item.id}_${item.thumbPath}`);
     }
     .width('100%')
-    .padding({ left: this.pageMargin(), right: this.pageMargin(), top: 2, bottom: 28 })
+    .padding({ left: 9, right: 9, top: 8, bottom: 16 })
     .transition(TransitionEffect.OPACITY
       .combine(TransitionEffect.translate({ x: this.postTab === 0 ? -12 : 12 }))
       .animation({
@@ -2297,7 +2186,11 @@ export struct MyProfilePage {
       this.postsTabs();
       this.postsContent();
     }
-    .width('100%')
+    .backgroundColor(this.cardFill())
+    .borderRadius(CARD_RADIUS)
+    .border({ width: 0.7, color: $r('app.color.home_row_divider') })
+    .clip(true)
+    .margin({ left: this.pageMargin(), right: this.pageMargin(), top: 14 })
     .priorityGesture(
       PanGesture({ fingers: 1, direction: PanDirection.Horizontal, distance: 12 })
         .onActionEnd((event: GestureEvent): void => {
@@ -2327,6 +2220,12 @@ export struct MyProfilePage {
   private titleBarContent(): TitleBarContentOptions {
     // 两颗钮改成页面自绘的玻璃按钮（见 headerActions）：HDS 的菜单项由平台绘制，
     // 挂不上系统材质，只有自绘的 TopGlassAction 才和顶栏/输入栏是同一块玻璃。
+    if (this.onBack !== undefined) {
+      return {
+        title: { mainTitle: $r('app.string.tab_profile') },
+        backIcon: { action: (): void => { this.onBack?.(); } }
+      };
+    }
     return {
       title: { mainTitle: $r('app.string.tab_profile') }
     };
@@ -2347,7 +2246,8 @@ export struct MyProfilePage {
         icon: 'sys.symbol.qrcode',
         label: $r('app.string.mp_show_profile_qr'),
         dark: this.appDark,
-        iconColor: COLOR_TEXT_PRIMARY,
+        overPhoto: Boolean(this.avatarExpanded && (this.avatarPath !== '' || this.avatarAnimPath !== '')),
+        iconColor: Boolean(this.avatarExpanded && (this.avatarPath !== '' || this.avatarAnimPath !== '')) ? '#FFFFFF' : COLOR_TEXT_PRIMARY,
         accentColor: this.accent(),
         interactive: !this.profileLoading && !this.openingEditor && !this.switchingToSettings,
         onTap: (): void => { this.openQr(); }
@@ -2357,7 +2257,8 @@ export struct MyProfilePage {
         icon: 'sys.symbol.line_viewfinder',
         label: $r('app.string.qr_scan'),
         dark: this.appDark,
-        iconColor: COLOR_TEXT_PRIMARY,
+        overPhoto: Boolean(this.avatarExpanded && (this.avatarPath !== '' || this.avatarAnimPath !== '')),
+        iconColor: Boolean(this.avatarExpanded && (this.avatarPath !== '' || this.avatarAnimPath !== '')) ? '#FFFFFF' : COLOR_TEXT_PRIMARY,
         accentColor: this.accent(),
         interactive: !this.profileLoading && !this.openingEditor && !this.switchingToSettings,
         onTap: (): void => {
@@ -2457,11 +2358,12 @@ export struct MyProfilePage {
       // 展开态照片一直铺到屏幕顶；ArkGram 那会儿没有标题文字（只有右上角 •••），
       // 所以形变期间把标题字也隐掉，免得「个人资料」四个字压在照片上。
       style: titleBarStyle(Color.Transparent,
-        this.avatarMorphing() ? Color.Transparent : $r('app.color.text_primary'), false, false),
+        this.isAvatarExpanded() ? '#FFFFFF' : (this.avatarMorphing() ? Color.Transparent : $r('app.color.text_primary')),
+        false, false),
       content: this.titleBarContent()
     })
     // 一级页签，没有返回键。
-    .hideBackButton(true)
+    .hideBackButton(this.onBack === undefined)
     // 强制单栏：HdsNavigation 在宽屏（平板/横屏）会自动进分栏模式，我们只拿
     // 它当标题栏容器、不用 NavDestination——分栏的结果是整页内容挤进左列、
     // 右边一片空白（平板用户报"没法用了"）。

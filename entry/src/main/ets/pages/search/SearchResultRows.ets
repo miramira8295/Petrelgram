@@ -2,8 +2,9 @@ import { SearchHitText } from './SearchHitText';
 import { SearchIdentity, MessageMatch, searchHit, searchExcerpt } from '../../util/searchPresentation';
 import { AvatarView } from '../chatlist/AvatarView';
 import {
-  COLOR_ICON_SECONDARY, COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, mainCardFill
+  COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, mainCardFill
 } from '../../util/theme';
+import { isOnlineStatusText } from '../../util/formatUserStatus';
 import { str } from '../../util/strings';
 
 // 全局搜索页的结果行（原 GlobalSearchPage 里的 chatRow / msgRow / 媒体格 / downloadRow builder）。
@@ -33,20 +34,8 @@ export struct SearchChatRow {
   @Prop savedMessages: boolean = false;
   @Prop opening: boolean = false;
   @Prop wallpaperOn: boolean = false;
-
-  private matchLabel(): string {
-    const labels: string[] = [];
-    if (searchHit(this.title, this.query)) {
-      labels.push(str(this.identity?.kind === 'channel' ? 'gs_hit_channel' :
-        (this.identity?.kind === 'group' ? 'gs_hit_group' : 'gs_hit_name')));
-    }
-    if (this.identity?.usernames.some((name: string): boolean => searchHit('@' + name, this.query))) {
-      labels.push(str('gs_hit_username'));
-    }
-    return labels.join(' · ');
-  }
-
   @Prop continuousPanel: boolean = false;
+  @Prop compactPaddingRight: boolean = false;
 
   @Styles
   normalStyle() {
@@ -59,36 +48,85 @@ export struct SearchChatRow {
   }
 
   build() {
-    Row({ space: 12 }) {
+    Row({ space: 13 }) {
       AvatarView({
         avatarPath: this.avatarPath, initials: this.initials, colorSeed: this.chatId, avatarSize: 48,
         savedMessages: this.savedMessages
       });
       Column({ space: 3 }) {
-        SearchHitText({ text: this.title !== '' ? this.title : '…', query: this.query, textSize: 16, lines: 1 });
+        Row({ space: 8 }) {
+          Row({ space: 5 }) {
+            SearchHitText({
+              text: this.title !== '' ? this.title : '…',
+              query: this.query,
+              textSize: 16,
+              lines: 1,
+              baseWeight: FontWeight.Medium,
+              highlightBg: true
+            })
+              .flexShrink(1);
+            if (this.identity?.kind === 'channel' || this.identity?.kind === 'group') {
+              SymbolGlyph($r(this.identity.kind === 'channel' ? 'sys.symbol.megaphone' : 'sys.symbol.person_2'))
+                .fontSize(14)
+                .fontColor([$r('app.color.home_preview_text')]);
+            }
+          }
+          .layoutWeight(1)
+          .alignItems(VerticalAlign.Center);
+
+          if (this.identity?.joined !== undefined && (this.query ?? '').trim() !== '') {
+            Text(membershipLabel(this.identity?.joined))
+              .fontSize(12)
+              .fontColor(COLOR_TEXT_SECONDARY);
+          }
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center);
+
         if ((this.identity?.usernames.length ?? 0) > 0 && (this.query ?? '').trim() !== '') {
-          SearchHitText({ text: this.identity?.usernames.map((name: string): string => '@' + name).join(' · ') ?? '',
-            query: this.query, textSize: 12, lines: 2, color: COLOR_TEXT_SECONDARY });
+          SearchHitText({
+            text: this.identity?.usernames.map((name: string): string => '@' + name).join(' · ') ?? '',
+            query: this.query,
+            textSize: 13.5,
+            lines: 2,
+            color: COLOR_TEXT_SECONDARY,
+            highlightBg: true,
+            lineHeightVp: 19
+          });
         }
-        if (this.matchLabel() !== '') {
-          Text(this.matchLabel()).fontSize(11).fontColor(COLOR_PRIMARY);
+
+        if (this.subtitle !== '' && ((this.query ?? '').trim() === '' ||
+          (this.identity?.usernames.length ?? 0) === 0 || this.identity?.kind === 'user')) {
+          if (isOnlineStatusText(this.subtitle)) {
+            Row({ space: 5 }) {
+              Circle({ width: 6, height: 6 })
+                .fill($r('app.color.home_online_dot'));
+              Text(this.subtitle)
+                .fontSize(13.5)
+                .fontColor($r('app.color.home_online_text'))
+                .maxLines(1)
+                .textOverflow({ overflow: TextOverflow.Ellipsis });
+            }
+            .alignItems(VerticalAlign.Center);
+          } else {
+            Text(this.subtitle)
+              .fontSize(13.5)
+              .fontColor($r('app.color.home_preview_text'))
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis });
+          }
         }
-        if (this.identity?.joined !== undefined && (this.query ?? '').trim() !== '') {
-          Text(membershipLabel(this.identity?.joined))
-            .fontSize(11).fontColor(COLOR_TEXT_SECONDARY);
-        }
-        if (this.subtitle !== '') {
-          Text(this.subtitle).fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        }
-      }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1);
+
       if (this.opening) {
         LoadingProgress().width(18).height(18).color(COLOR_PRIMARY);
       }
     }
     .width('100%')
-    .constraintSize({ minHeight: 64 })
-    .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+    .constraintSize({ minHeight: 68 })
+    .padding({ left: 20, right: this.compactPaddingRight ? 4 : 20, top: 11, bottom: 11 })
     .alignItems(VerticalAlign.Center)
     .stateStyles({ normal: this.normalStyle, pressed: this.pressedStyle });
   }
@@ -102,13 +140,13 @@ export struct SearchMessageRow {
   @Prop match: MessageMatch | undefined = undefined;
   @Prop chatId: number = 0;
   @Prop chatTitle: string = '';
+  @Prop chatKind: string = '';
   @Prop avatarPath: string = '';
   @Prop initials: string = '';
   @Prop preview: string = '';
   @Prop timeLabel: string = '';
   @Prop opening: boolean = false;
   @Prop wallpaperOn: boolean = false;
-
   @Prop continuousPanel: boolean = false;
 
   @Styles
@@ -122,40 +160,83 @@ export struct SearchMessageRow {
   }
 
   build() {
-    Row({ space: 12 }) {
-      AvatarView({ avatarPath: this.avatarPath, initials: this.initials, colorSeed: this.chatId, avatarSize: 44 });
-      Column({ space: 3 }) {
-        Row() {
-          Text(this.chatTitle !== '' ? this.chatTitle : '...')
-            .fontSize(15).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1);
+    Row({ space: 13 }) {
+      AvatarView({ avatarPath: this.avatarPath, initials: this.initials, colorSeed: this.chatId, avatarSize: 44 })
+        .margin({ top: 2 });
+      Column({ space: 4 }) {
+        Row({ space: 8 }) {
+          Row({ space: 5 }) {
+            Text(this.chatTitle !== '' ? this.chatTitle : '...')
+              .fontSize(15.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(COLOR_TEXT_PRIMARY)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .flexShrink(1);
+            if (this.chatKind === 'channel' || this.chatKind === 'group') {
+              SymbolGlyph($r(this.chatKind === 'channel' ? 'sys.symbol.megaphone' : 'sys.symbol.person_2'))
+                .fontSize(13.5)
+                .fontColor([$r('app.color.home_preview_text')]);
+            }
+          }
+          .layoutWeight(1)
+          .alignItems(VerticalAlign.Center);
+
           if (this.opening) {
             LoadingProgress().width(16).height(16).color(COLOR_PRIMARY);
           } else {
-            Text(this.timeLabel).fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+            Text(this.timeLabel)
+              .fontSize(12)
+              .fontColor($r('app.color.home_meta_text'));
           }
-        }.width('100%');
-        SearchHitText({ text: searchExcerpt(this.match?.body || this.preview, this.query),
-          query: this.match?.body ? this.query : '', textSize: 14, color: COLOR_TEXT_SECONDARY });
-        if (this.match !== undefined && this.match.fileName !== '') {
-          SearchHitText({ text: searchExcerpt(this.match.fileName, this.query), query: this.query,
-            textSize: 13, lines: 2, color: COLOR_TEXT_SECONDARY });
         }
-        if (searchHit(this.match?.body ?? '', this.query) || searchHit(this.match?.fileName ?? '', this.query)) {
+        .width('100%')
+        .alignItems(VerticalAlign.Center);
+
+        SearchHitText({
+          text: searchExcerpt(this.match?.body || this.preview, this.query),
+          query: this.match?.body ? this.query : '',
+          textSize: 14,
+          color: $r('app.color.home_preview_text'),
+          highlightBg: true,
+          lineHeightVp: 20
+        });
+
+        if (this.match !== undefined && this.match.fileName !== '') {
+          Row({ space: 6 }) {
+            SymbolGlyph($r('sys.symbol.doc_text'))
+              .fontSize(14)
+              .fontColor([COLOR_PRIMARY]);
+            SearchHitText({
+              text: searchExcerpt(this.match.fileName, this.query),
+              query: this.query,
+              textSize: 13,
+              lines: 2,
+              color: $r('app.color.home_preview_text'),
+              highlightBg: true,
+              lineHeightVp: 18
+            })
+              .layoutWeight(1);
+          }
+          .width('100%')
+          .alignItems(VerticalAlign.Center);
+        }
+
+        if (searchHit(this.match?.fileName ?? '', this.query)) {
           Text([searchHit(this.match?.body ?? '', this.query) ? str('gs_hit_message') : '',
-            searchHit(this.match?.fileName ?? '', this.query) ? str('gs_hit_filename') : '']
+            str('gs_hit_filename')]
             .filter((label: string): boolean => label !== '').join(' · '))
-            .fontSize(11).fontColor(COLOR_PRIMARY);
+            .fontSize(11.5)
+            .fontColor(COLOR_PRIMARY);
         }
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1);
     }
     .width('100%')
-    .alignItems(VerticalAlign.Center)
-    .padding({ left: 14, right: 14, top: 10, bottom: 10 })
-    .constraintSize({ minHeight: 66 })
+    .alignItems(VerticalAlign.Top)
+    .padding({ left: 20, right: 20, top: 13, bottom: 13 })
+    .constraintSize({ minHeight: 68 })
     .stateStyles({ normal: this.normalStyle, pressed: this.pressedStyle });
   }
 }
@@ -216,19 +297,6 @@ export struct SearchAppRow {
   @Prop initials: string = '';
   @Prop opening: boolean = false;
   @Prop wallpaperOn: boolean = false;
-
-  private matchLabel(): string {
-    const labels: string[] = [];
-    if (searchHit(this.title, this.query)) {
-      labels.push(str(this.identity?.kind === 'channel' ? 'gs_hit_channel' :
-        (this.identity?.kind === 'group' ? 'gs_hit_group' : 'gs_hit_name')));
-    }
-    if (this.identity?.usernames.some((name: string): boolean => searchHit('@' + name, this.query))) {
-      labels.push(str('gs_hit_username'));
-    }
-    return labels.join(' · ');
-  }
-
   @Prop continuousPanel: boolean = false;
 
   @Styles
@@ -242,41 +310,62 @@ export struct SearchAppRow {
   }
 
   build() {
-    Row({ space: 12 }) {
+    Row({ space: 13 }) {
       AvatarView({ avatarPath: this.avatarPath, initials: this.initials, colorSeed: this.userId, avatarSize: 48 });
       Column({ space: 3 }) {
-        SearchHitText({ text: this.title !== '' ? this.title : '…', query: this.query, textSize: 16, lines: 1 });
+        SearchHitText({
+          text: this.title !== '' ? this.title : '…',
+          query: this.query,
+          textSize: 16,
+          lines: 1,
+          baseWeight: FontWeight.Medium,
+          highlightBg: true
+        });
         if ((this.identity?.usernames.length ?? 0) > 0 && (this.query ?? '').trim() !== '') {
-          SearchHitText({ text: this.identity?.usernames.map((name: string): string => '@' + name).join(' · ') ?? '',
-            query: this.query, textSize: 12, lines: 2, color: COLOR_TEXT_SECONDARY });
-        }
-        if (this.matchLabel() !== '') {
-          Text(this.matchLabel()).fontSize(11).fontColor(COLOR_PRIMARY);
+          SearchHitText({
+            text: this.identity?.usernames.map((name: string): string => '@' + name).join(' · ') ?? '',
+            query: this.query,
+            textSize: 13.5,
+            lines: 2,
+            color: COLOR_TEXT_SECONDARY,
+            highlightBg: true,
+            lineHeightVp: 19
+          });
         }
         if (this.identity?.joined !== undefined && (this.query ?? '').trim() !== '') {
           Text(membershipLabel(this.identity?.joined))
-            .fontSize(11).fontColor(COLOR_TEXT_SECONDARY);
+            .fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
         }
         if (this.subtitle !== '') {
-          Text(this.subtitle).fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        }
-      }.alignItems(HorizontalAlign.Start).layoutWeight(1);
-      Row() {
-        if (this.opening) {
-          LoadingProgress().width(16).height(16).color(Color.White);
-        } else {
-          Text($r('app.string.open')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_ON_PRIMARY);
+          Text(this.subtitle)
+            .fontSize(13.5)
+            .fontColor($r('app.color.home_preview_text'))
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis });
         }
       }
-      .width(58).height(30)
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1);
+
+      Row() {
+        if (this.opening) {
+          LoadingProgress().width(16).height(16).color(COLOR_PRIMARY);
+        } else {
+          Text($r('app.string.open'))
+            .fontSize(14)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(COLOR_PRIMARY);
+        }
+      }
+      .width(61)
+      .height(32)
       .justifyContent(FlexAlign.Center)
-      .backgroundColor(COLOR_PRIMARY)
-      .borderRadius(15);
+      .backgroundColor($r('app.color.search_chip_bg'))
+      .borderRadius(16);
     }
     .width('100%')
-    .constraintSize({ minHeight: 64 })
-    .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+    .constraintSize({ minHeight: 68 })
+    .padding({ left: 20, right: 20, top: 11, bottom: 11 })
     .alignItems(VerticalAlign.Center)
     .stateStyles({ normal: this.normalStyle, pressed: this.pressedStyle });
   }
@@ -294,7 +383,7 @@ export struct SearchFrequentCell {
   @Prop opening: boolean = false;
 
   build() {
-    Column({ space: 6 }) {
+    Column({ space: 7 }) {
       Stack({ alignContent: Alignment.Center }) {
         AvatarView({
           avatarPath: this.avatarPath,
@@ -304,20 +393,25 @@ export struct SearchFrequentCell {
           savedMessages: this.savedMessages
         });
         if (this.opening) {
-          Circle({ width: 58, height: 58 }).fill('#66000000');
+          Row()
+            .width(58)
+            .height(58)
+            .borderRadius(58 / 3)
+            .backgroundColor('#66000000');
           LoadingProgress().width(20).height(20).color(Color.White);
         }
       }
       Text(this.title)
         .fontSize(13)
+        .fontWeight(FontWeight.Medium)
         .fontColor(COLOR_TEXT_PRIMARY)
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .width(68)
+        .width(66)
         .textAlign(TextAlign.Center);
     }
-    .width(78)
-    .height(92)
-    .padding({ top: 6 });
+    .width(68)
+    .height(90)
+    .padding({ top: 4 });
   }
 }

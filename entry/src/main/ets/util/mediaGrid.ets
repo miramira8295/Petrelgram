@@ -53,3 +53,9 @@ export function mediaCellSize(contentWidth: number): number {
 export function mediaFallbackContentWidth(screenW: number): number {
   return screenW - MEDIA_CARD_MARGIN * 2 - GLASS_BORDER_W * 2;
 }
+
+// 与 ProfileMediaRow 一致的单行总高（含 4vp 下间距）：左右 9vp 内边距 + 两处 4vp 间距 = 26vp。
+export function mediaRowHeight(contentWidth: number): number {
+  const usable: number = Math.max(120, contentWidth) - 26;
+  return usable / MEDIA_GRID_COLS + 4;
+}

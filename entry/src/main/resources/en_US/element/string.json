@@ -13445,6 +13445,10 @@
       "value": "Users / Groups / Channels"
     },
     {
+      "name": "gs_tab_names",
+      "value": "Names"
+    },
+    {
       "name": "gs_choose_channel",
       "value": "Choose a channel"
     },
@@ -13983,6 +13987,22 @@
     {
       "name": "mf_chat_profile_sub",
       "value": "Configure custom filter rules for this group or channel"
+    },
+    {
+      "name": "mf_channel_title",
+      "value": "Channel Message Filtering"
+    },
+    {
+      "name": "mf_channel_profile_sub",
+      "value": "Configure filtering rules for this channel"
+    },
+    {
+      "name": "mf_group_title",
+      "value": "Group Message Filtering"
+    },
+    {
+      "name": "mf_group_profile_sub",
+      "value": "Configure filtering rules for this group"
     },
     {
       "name": "mf_status_off",

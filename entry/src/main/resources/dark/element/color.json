@@ -191,6 +191,54 @@
     {
       "name": "editor_error",
       "value": "#FFB4AB"
+    },
+    {
+      "name": "home_row_divider",
+      "value": "#16FFFFFF"
+    },
+    {
+      "name": "home_preview_text",
+      "value": "#CCD3DC"
+    },
+    {
+      "name": "home_meta_text",
+      "value": "#BCC7D3"
+    },
+    {
+      "name": "home_draft_text",
+      "value": "#FF9275"
+    },
+    {
+      "name": "home_online_dot",
+      "value": "#6ED29A"
+    },
+    {
+      "name": "home_unread_dot",
+      "value": "#FF895F"
+    },
+    {
+      "name": "home_search_fill",
+      "value": "#CC3E4C60"
+    },
+    {
+      "name": "home_search_border",
+      "value": "#20FFFFFF"
+    },
+    {
+      "name": "home_online_text",
+      "value": "#8DD4AE"
+    },
+    {
+      "name": "search_hit_bg",
+      "value": "#19483C"
+    },
+    {
+      "name": "search_chip_bg",
+      "value": "#273631"
+    },
+    {
+      "name": "search_track_bg",
+      "value": "#262B2A"
     }
   ]
 }

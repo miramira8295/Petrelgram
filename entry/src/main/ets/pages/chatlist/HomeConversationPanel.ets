@@ -22,6 +22,7 @@ export struct HomeConversationPanel {
   @Prop topInset: number = 0;
   @Prop matchTopCorners: boolean = false;
   @Prop matchBottomCorners: boolean = false;
+  @Prop fullBleed: boolean = false;
   @Prop edgeMarginVp: number = 0;
   @BuilderParam header: () => void;
   @BuilderParam content: () => void;
@@ -31,6 +32,9 @@ export struct HomeConversationPanel {
   }
 
   private panelRadii(): BorderRadiuses {
+    if (this.fullBleed) {
+      return { topLeft: 0, topRight: 0, bottomLeft: 0, bottomRight: 0 };
+    }
     const radii: ScreenCornerRadii = homePanelBorderRadii(
       this.cornerTopLeftVp, this.cornerTopRightVp, this.cornerBottomLeftVp, this.cornerBottomRightVp,
       this.edgeMarginVp, this.matchTopCorners, this.matchBottomCorners
@@ -59,7 +63,7 @@ export struct HomeConversationPanel {
     .height('100%')
     .padding({ top: this.topInset })
     .backgroundColor(this.panelFill(this.glassEpoch, this.dark))
-    .border({ width: this.glassOn ? 0.5 : 0, color: GLASS_OUTLINE_COLOR, radius: this.panelRadii() })
+    .border({ width: !this.fullBleed && this.glassOn ? 0.5 : 0, color: GLASS_OUTLINE_COLOR, radius: this.panelRadii() })
     .borderRadius(this.panelRadii())
     // Cached rows and spring overscroll cannot paint into the folder rail.
     .clip(true);

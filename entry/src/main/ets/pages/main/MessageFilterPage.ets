@@ -24,6 +24,7 @@ const CARD_RADIUS: number = 14;
 export interface MessageFilterRouteParam {
   chatId: number;
   chatTitle?: string;
+  isChannel?: boolean;
 }
 
 @Builder
@@ -49,6 +50,7 @@ export struct MessageFilterPage {
 
   @State private scopeChatId: number = 0;
   @State private scopeChatTitle: string = '';
+  @State private scopeIsChannel: boolean = false;
   @State private masterEnabled: boolean = true;
   @State private globalDisabledHere: boolean = false;
   @State private rules: MessageFilterRule[] = [];
@@ -105,6 +107,7 @@ export struct MessageFilterPage {
       if (typeof p.chatTitle === 'string') {
         this.scopeChatTitle = p.chatTitle;
       }
+      this.scopeIsChannel = p.isChannel === true;
     }
     this.reload();
   }
@@ -454,7 +457,9 @@ export struct MessageFilterPage {
 
   build() {
     HdsSubDestination({
-      title: this.scopeChatId !== 0 ? $r('app.string.mf_chat_title') : $r('app.string.mf_title'),
+      title: this.scopeChatId !== 0
+        ? (this.scopeIsChannel ? $r('app.string.mf_channel_title') : $r('app.string.mf_group_title'))
+        : $r('app.string.mf_title'),
       subTitle: this.scopeChatId !== 0 ? this.scopeChatTitle : '',
       actionIcon: $r('sys.symbol.plus'),
       actionLabel: $r('app.string.mf_add_rule'),

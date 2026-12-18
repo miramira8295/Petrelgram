@@ -1,11 +1,13 @@
 import { HomeConversationPanel } from '../chatlist/HomeConversationPanel';
 import { TopGlassAction } from '../chatlist/TopGlassAction';
+import { ContactsSearchBar } from './ContactsSearchBar';
 import { showToast } from '../../util/toast';
 import { SplitPanePlaceholder } from '../common/SplitPanePlaceholder';
 import { ContactAlphabetIndex } from '../../services/ContactAlphabetIndex';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
-import { KEY_SCREEN_CORNERS_ACTIVE } from '../../util/screenCornerRadius';
-import { KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane } from '../../util/windowDecorPolicy';
+import {
+  KEY_WINDOW_DECOR_IMMERSIVE, KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane
+} from '../../util/windowDecorPolicy';
 import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -22,15 +24,11 @@ import {
   surfaceGlassFill
 } from '../../util/surfaceGlass';
 import { ContactsStore, ContactItem } from '../../store/ContactsStore';
-import {
-  cardDividerStartVp, HOME_CARD_INSET_VP, LIST_CARD_INSET_VP, LIST_CARD_TRAIL_VP
-} from '../../util/listCardGeometry';
 import { ContactRowView } from './ContactRowView';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
 import { guardKey } from '../../util/keyGuard';
 import {
-  COLOR_DIVIDER, COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY,
-  ROW_PAD_H
+  COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY
 } from '../../util/theme';
 import { TdRequest, TdObject, TdError } from '../../tdkit/TdTypes';
 import {
@@ -72,7 +70,8 @@ import { KEY_APP_BG_ON } from '../../store/AppSettings';
 const CARD_BG: ResourceColor = $r('app.color.surface');
 // 行共用首页同款面板；仅长按预览保留独立圆角。
 const CONTACT_CARD_RADIUS: number = 16;
-const SEARCH_BAR_HEIGHT: number = 46;
+const TOP_BAR_HEIGHT: number = 60;
+const TOP_ACTION_SIZE: number = 46;
 const SEARCH_DELAY_MS: number = 350;
 const CONTACT_LONG_PRESS_MS: number = 500;
 // 可视区外多备的行数。联系人行没有逐行玻璃，建一行很便宜（首页会话行有玻璃，只备 2 行）。
@@ -133,7 +132,7 @@ export struct ContactsPage {
   // 档位走 epoch（surfaceGlass 是 util，订阅不了 AppStorage，同 MATERIAL_EPOCH 的做法）。
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlassOn: boolean = SURFACE_GLASS_ON_DEFAULT;
   @StorageProp(SURFACE_GLASS_EPOCH) private surfaceGlassEpoch: number = 0;
-  @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
+  @StorageProp(KEY_WINDOW_DECOR_IMMERSIVE) private windowDecorImmersive: boolean = false;
   @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
 
   // `this.surfaceGlassEpoch >= 0` 恒真，**但不能删**：@StorageProp 只有在 build
@@ -146,16 +145,14 @@ export struct ContactsPage {
     return this.glassOn() ? surfaceGlassFill(CARD_BG) : CARD_BG;
   }
 
-  private physicalBottomEnvelope(): boolean {
-    return this.screenCornersActive &&
-      !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
+  private isSplitLayout(): boolean {
+    return isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
   }
 
   private topBarRightAvoid(): number {
     return rightCornerAvoidForPane(
       this.titleButtonAvoidRightVp,
-      !this.paneMode &&
-        !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait)
+      !this.paneMode && !this.isSplitLayout()
     );
   }
 
@@ -202,7 +199,8 @@ export struct ContactsPage {
   @State @Watch('onContactListInputChanged') query: string = '';
   @State @Watch('onContactListInputChanged') remoteUsers: ContactItem[] = [];
   @State remoteLoading: boolean = false;
-  @State searchFocused: boolean = false;
+  @State private titleBarWidthVp: number = 0;
+  @State private visibleCount: number = 0;
   @State pressedContactId: number = 0;
   @State openingContactId: number = 0;
   @State deletingContactId: number = 0;
@@ -226,6 +224,7 @@ export struct ContactsPage {
   private unsub: (() => void) | null = null;
   private searchTimer: number = -1;
   private searchSequence: number = 0;
+  private remoteUsersQuery: string = '';
   private actionUnlockTimer: number = -1;
   private actionNavigationLocked: boolean = false;
   private chatOpenSequence: number = 0;
@@ -348,8 +347,8 @@ export struct ContactsPage {
     this.detachContactLeaving();
     this.addContactSequence++;
     this.searchSequence++;
+    this.remoteUsersQuery = '';
     this.remoteLoading = false;
-    this.searchFocused = false;
     if (this.searchTimer !== -1) {
       clearTimeout(this.searchTimer);
       this.searchTimer = -1;
@@ -363,14 +362,25 @@ export struct ContactsPage {
     this.scheduleRemoteSearch(value, SEARCH_DELAY_MS);
   }
 
+  private normalizedRemoteQuery(value: string): string {
+    return value.trim().replace(/^@/, '').toLowerCase();
+  }
+
   private scheduleRemoteSearch(value: string, delayMs: number): void {
     const sequence = ++this.searchSequence;
     if (this.searchTimer !== -1) {
       clearTimeout(this.searchTimer);
       this.searchTimer = -1;
     }
-    const normalized = value.trim().replace(/^@/, '');
+    const normalized = this.normalizedRemoteQuery(value);
+    if (normalized !== this.remoteUsersQuery) {
+      this.remoteUsersQuery = '';
+      if (this.remoteUsers.length > 0) {
+        this.remoteUsers = [];
+      }
+    }
     if (normalized.length < 2) {
+      this.remoteUsersQuery = '';
       this.remoteUsers = [];
       this.remoteLoading = false;
       return;
@@ -379,9 +389,11 @@ export struct ContactsPage {
     const run = (): void => {
       this.searchTimer = -1;
       searchPublicUsers(getTdClient(), value).then((users: ContactItem[]): void => {
-        if (sequence !== this.searchSequence) {
+        if (sequence !== this.searchSequence ||
+          normalized !== this.normalizedRemoteQuery(this.query)) {
           return;
         }
+        this.remoteUsersQuery = normalized;
         this.remoteUsers = users;
         this.remoteLoading = false;
       }).catch((error: TdError): void => {
@@ -389,6 +401,7 @@ export struct ContactsPage {
           return;
         }
         logW(`ContactsPage.searchPublicUsers failed: ${error.message}`);
+        this.remoteUsersQuery = '';
         this.remoteUsers = [];
         this.remoteLoading = false;
       });
@@ -699,6 +712,10 @@ export struct ContactsPage {
   // 不是屏幕宽（AppStorage 'screenWidthVp'，见字段处的注释），分屏/悬浮窗下才不会
   // 与组件实际的单双栏状态相反。
   private openContact(contact: ContactItem): void {
+    if (this.query.trim() !== '' && this.findLocalContact(contact.id) === undefined &&
+      this.remoteUsersQuery !== this.normalizedRemoteQuery(this.query)) {
+      return;
+    }
     if (!isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait)) {
       this.openChatWith(contact.id);
       return;
@@ -761,7 +778,26 @@ export struct ContactsPage {
   }
 
   private contactListVersion(contact: ContactItem): string {
-    return `${this.contactVersion(contact)}_${this.query.trim() === '' ? this.alphabet.heading(contact.id) : ''}`;
+    const heading: string = this.query.trim() === '' ? this.alphabet.heading(contact.id) : '';
+    const firstMark: string = heading !== '' && this.isFirstLetterGroup(heading) ? '1' : '0';
+    return `${this.contactVersion(contact)}_${heading}_${firstMark}`;
+  }
+
+  private isFirstLetterGroup(heading: string): boolean {
+    return heading !== '' && this.alphabet.positions.length > 0 && this.alphabet.positions[0].letter === heading;
+  }
+
+  private contactCountLabel(count: number): string {
+    void this.langEpoch;
+    return plural('ct_result_count', count, count);
+  }
+
+  private compactTitleBar(): boolean {
+    return this.titleBarWidthVp > 0 && this.titleBarWidthVp < 280;
+  }
+
+  private findLocalContact(userId: number): ContactItem | undefined {
+    return this.contacts.find((item: ContactItem): boolean => item.id === userId);
   }
 
   private visibleContactIndex(userId: number): number {
@@ -775,7 +811,7 @@ export struct ContactsPage {
     if (this.contextMenuShown) {
       this.onContactMenuDisappear();
     }
-    const local = this.contacts.find((item: ContactItem): boolean => item.id === contact.id);
+    const local = this.findLocalContact(contact.id);
     this.contactPressConsumedByMenu = false;
     this.contactPressActive = local !== undefined && this.deletingContactId === 0;
     this.contactPressId = contact.id;
@@ -819,7 +855,7 @@ export struct ContactsPage {
   }
 
   private openContactMenuIfCurrent(contact: ContactItem): void {
-    const current = this.contacts.find((item: ContactItem): boolean => item.id === contact.id);
+    const current = this.findLocalContact(contact.id);
     const unchanged = this.contactPressActive
       && this.contactPressId === contact.id
       && current !== undefined
@@ -842,12 +878,16 @@ export struct ContactsPage {
   }
 
   private openContactMenuByMouse(contact: ContactItem): void {
-    const current = this.contacts.find((item: ContactItem): boolean => item.id === contact.id);
+    const current = this.findLocalContact(contact.id);
     this.contactPressActive = false;
     this.pressedContactId = 0;
+    if (current === undefined || this.deletingContactId !== 0) {
+      this.contactPressConsumedByMenu = false;
+      return;
+    }
     this.contactPressConsumedByMenu = true;
-    this.menuContactId = contact.id;
-    this.menuContactName = current !== undefined ? current.name : contact.name;
+    this.menuContactId = current.id;
+    this.menuContactName = current.name;
     this.deleteTargetId = this.menuContactId;
     this.deleteTargetName = this.menuContactName;
     this.contextMenuShown = true;
@@ -867,7 +907,7 @@ export struct ContactsPage {
     // onDisappear 可能先于这里的 onClick 跑完并把 menuContactId 清零，删除就静默没了。
     const userId = this.deleteTargetId;
     const name = this.deleteTargetName;
-    if (userId <= 0 || name === '') {
+    if (userId <= 0 || name === '' || this.findLocalContact(userId) === undefined) {
       return;
     }
     // 走 showMenuDialog：菜单收起过程中直接调全局 promptAction.showDialog 会静默
@@ -889,7 +929,7 @@ export struct ContactsPage {
   // 确认删除：先让这一行消散（与会话列表同一套粒子），动画结束再提交请求；
   // 请求失败把行复原并提示，不留一个已经"看上去没了"却还在的联系人。
   private deleteContact(userId: number, name: string): void {
-    if (this.store === null || this.deleteInFlight) {
+    if (this.store === null || this.deleteInFlight || this.findLocalContact(userId) === undefined) {
       return;
     }
     const store = this.store;
@@ -958,9 +998,12 @@ export struct ContactsPage {
       c.name.toLowerCase().includes(localQuery) ||
         c.statusText.toLowerCase().includes(q)
     );
-    for (const user of this.remoteUsers) {
-      if (!result.some((item: ContactItem): boolean => item.id === user.id)) {
-        result.push(user);
+    const normalized = this.normalizedRemoteQuery(this.query);
+    if (normalized.length >= 2 && this.remoteUsersQuery === normalized) {
+      for (const user of this.remoteUsers) {
+        if (!result.some((item: ContactItem): boolean => item.id === user.id)) {
+          result.push(user);
+        }
       }
     }
     return result;
@@ -977,6 +1020,7 @@ export struct ContactsPage {
     }
     this.orderedContacts = this.alphabet.sort(this.contacts);
     const list: ContactItem[] = this.filtered();
+    this.visibleCount = list.length;
     this.contactsData.update(list,
       list.map((c: ContactItem): string => `${c.id}`),
       list.map((c: ContactItem): string => this.contactListVersion(c)));
@@ -984,71 +1028,13 @@ export struct ContactsPage {
 
   @Builder
   searchBox() {
-    Row({ space: 8 }) {
-      SymbolGlyph($r('sys.symbol.magnifyingglass'))
-        .fontSize(18)
-        .fontColor([this.searchFocused ? this.accent() : COLOR_ICON_SECONDARY])
-        .animation({
-          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
-          curve: Curve.EaseOut
-        });
-      TextInput({ text: this.query, placeholder: $r('app.string.ct_search_hint') })
-        .layoutWeight(1).height(38).fontSize(16)
-        .backgroundColor(Color.Transparent).padding(0).borderRadius(0)
-        .placeholderColor(COLOR_TEXT_SECONDARY)
-        .caretColor(this.accent())
-        .enterKeyType(EnterKeyType.Search)
-        .onFocus((): void => { this.searchFocused = true; })
-        .onBlur((): void => { this.searchFocused = false; })
-        .onSubmit((): void => { this.submitSearch(); })
-        .onChange((v: string): void => { this.onQueryChanged(v); });
-      if (this.remoteLoading) {
-        LoadingProgress()
-          .width(18).height(18)
-          .color(this.accent())
-          .transition(TransitionEffect.OPACITY
-            .combine(TransitionEffect.scale({ x: 0.72, y: 0.72 }))
-            .animation({
-              duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
-              curve: Curve.EaseOut
-            }));
-      } else if (this.query !== '') {
-        Row() {
-          SymbolGlyph($r('sys.symbol.xmark_circle'))
-            .fontSize(19).fontColor([COLOR_ICON_SECONDARY]);
-        }
-        .width(32).height(32)
-        .borderRadius(16)
-        .justifyContent(FlexAlign.Center)
-        .stateStyles({
-          normal: this.topActionNormalStyle,
-          pressed: this.topActionPressedStyle
-        })
-        .accessibilityText($r('app.string.clear_search'))
-        .onClick((): void => { this.clearSearch(); })
-        .transition(TransitionEffect.OPACITY
-          .combine(TransitionEffect.scale({ x: 0.72, y: 0.72 }))
-          .animation({
-            duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
-            curve: Curve.EaseOut
-          }));
-      }
-    }
-    .width('calc(100% - 2vp)')
-    .height(SEARCH_BAR_HEIGHT)
-    .padding({ left: 13, right: 9 })
-    .backgroundColor(Color.Transparent)
-    .borderRadius(SEARCH_BAR_HEIGHT / 2)
-    .border({
-      width: this.searchFocused ? 1.5 : 0,
-      color: this.searchFocused ? this.accent() : COLOR_DIVIDER
-    })
-    .alignItems(VerticalAlign.Center)
-    // 搜索栏内嵌共享面板，与首页文件夹轨道同样左右留 1vp。
-    .margin({ left: 1, right: 1, top: 4 })
-    .animation({
-      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
-      curve: Curve.EaseOut
+    ContactsSearchBar({
+      query: this.query,
+      remoteLoading: this.remoteLoading,
+      accentColor: this.accent(),
+      onQueryChange: (v: string): void => { this.onQueryChanged(v); },
+      onSubmitSearch: (): void => { this.submitSearch(); },
+      onClearSearch: (): void => { this.clearSearch(); }
     });
   }
 
@@ -1056,53 +1042,53 @@ export struct ContactsPage {
   contactContextMenu() {
     Menu() {
       MenuItem({
-        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.trash')).fontColor([Color.Red]),
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.trash')).fontColor([$r('app.color.home_draft_text')]),
         content: $r('app.string.ct_delete')
       })
+        .contentFontColor($r('app.color.home_draft_text'))
         .onClick((): void => { this.confirmDeleteContact(); });
     }
   }
 
   @Builder
   skeletonRow(index: number) {
-    Row({ space: 12 }) {
-      Circle({ width: 46, height: 46 })
-        .fill($r('app.color.surface_alt'));
+    Row({ space: 14 }) {
+      Row()
+        .width(48)
+        .height(48)
+        .borderRadius(16)
+        .backgroundColor($r('app.color.surface_alt'));
       Column({ space: 8 }) {
-        Rect({ width: index % 2 === 0 ? 142 : 108, height: 12, radius: 6 })
+        Rect({ width: index % 2 === 0 ? 142 : 108, height: 13, radius: 6.5 })
           .fill($r('app.color.surface_alt'));
-        Rect({ width: index % 3 === 0 ? 196 : 158, height: 9, radius: 4.5 })
+        Rect({ width: index % 3 === 0 ? 196 : 158, height: 10, radius: 5 })
           .fill($r('app.color.surface_alt'));
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1);
     }
     .width('100%')
-    .height(60)
-    .padding({ left: LIST_CARD_INSET_VP, right: LIST_CARD_TRAIL_VP });
+    .height(64)
+    .padding({ left: 17, right: 17 });
   }
 
   @Builder
   loadingCard() {
     Column() {
-      Row({ space: 6 }) {
-        Circle({ width: 13, height: 13 }).fill($r('app.color.surface_alt'));
-        Rect({ width: 118, height: 10, radius: 5 }).fill($r('app.color.surface_alt'));
+      Row() {
+        Rect({ width: 16, height: 11, radius: 4 })
+          .fill($r('app.color.surface_alt'));
       }
       .width('100%')
-      .height(36)
-      .padding({ left: LIST_CARD_INSET_VP, right: LIST_CARD_TRAIL_VP });
-      Divider().color(COLOR_DIVIDER).strokeWidth(0.7).margin({ left: LIST_CARD_INSET_VP, right: LIST_CARD_TRAIL_VP });
+      .height(28)
+      .padding({ left: 17, right: 17, top: 4 })
+      .alignItems(VerticalAlign.Center);
       ForEach(SKELETON_ROWS, (index: number): void => {
-        if (index > 0) {
-          Divider().color(COLOR_DIVIDER).strokeWidth(0.7)
-            .margin({ left: cardDividerStartVp(46, 12), right: LIST_CARD_TRAIL_VP });
-        }
         this.skeletonRow(index);
       }, (index: number): string => `${index}`);
     }
     .width('100%')
-    .margin({ top: 12 })
+    .margin({ top: 4 })
     .padding({ bottom: 4 })
     .backgroundColor(Color.Transparent)
     .opacity(this.skeletonBright ? 0.56 : 0.92)
@@ -1120,7 +1106,11 @@ export struct ContactsPage {
   emptyContactsCard() {
     Column({ space: 8 }) {
       Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 58, height: 58 }).fill($r('app.color.surface_alt'));
+        Row()
+          .width(58)
+          .height(58)
+          .borderRadius(58 / 3)
+          .backgroundColor($r('app.color.surface_alt'));
         SymbolGlyph($r('sys.symbol.person_2'))
           .fontSize(28)
           .fontColor([COLOR_ICON_SECONDARY]);
@@ -1131,7 +1121,7 @@ export struct ContactsPage {
         .fontColor(COLOR_TEXT_PRIMARY);
       Text($r('app.string.ct_empty_sub'))
         .fontSize(13)
-        .fontColor(COLOR_TEXT_SECONDARY)
+        .fontColor($r('app.color.home_preview_text'))
         .textAlign(TextAlign.Center);
     }
     .width('100%')
@@ -1151,7 +1141,11 @@ export struct ContactsPage {
   errorContactsCard() {
     Column({ space: 8 }) {
       Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 58, height: 58 }).fill('#18E64646');
+        Row()
+          .width(58)
+          .height(58)
+          .borderRadius(58 / 3)
+          .backgroundColor('#18E64646');
         SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
           .fontSize(28)
           .fontColor(['#E64646']);
@@ -1162,7 +1156,7 @@ export struct ContactsPage {
         .fontColor(COLOR_TEXT_PRIMARY);
       Text($r('app.string.ct_service_unavailable'))
         .fontSize(13)
-        .fontColor(COLOR_TEXT_SECONDARY);
+        .fontColor($r('app.color.home_preview_text'));
       Row({ space: 6 }) {
         SymbolGlyph($r('sys.symbol.arrow_clockwise'))
           .fontSize(15)
@@ -1208,7 +1202,7 @@ export struct ContactsPage {
         .fontColor(COLOR_TEXT_PRIMARY);
       Text($r('app.string.ct_no_results_sub'))
         .fontSize(12)
-        .fontColor(COLOR_TEXT_SECONDARY);
+        .fontColor($r('app.color.home_preview_text'));
     }
     .width('100%')
     .height(116)
@@ -1221,40 +1215,26 @@ export struct ContactsPage {
       }));
   }
 
-  // 联系人卡片的标题行（排序说明 + 结果数），ListItemGroup 的 header。
+  // 搜索结果标题行：仅在输入检索词时作为首行提示展示，常态直接进入字母分组。
   @Builder
   listCardHeader() {
-    Column() {
-      // 说明行是静态文案（不可点），所以整行走次要色：强调色留给「在线」、FAB 那些
-      // 真能点的东西。原来这一行是蓝色 13sp，和下面的字母分组撞成同一个层级，
-      // 卡片里三项蓝色抢眼（2026-10-29）。
-      //
-      // 底下那条分隔线也拆了：它从卡片内缩起、行分隔线却从名字列起，同一张卡里两套
-      // 缩进；而且紧接着就是分组字母，多一条线只会把头和身切得更碎。头与身靠留白分。
-      Row({ space: 6 }) {
-        SymbolGlyph(this.query.trim() === ''
-          ? $r('sys.symbol.clock')
-          : $r('sys.symbol.magnifyingglass'))
-          .fontSize(12)
-          .fontColor([COLOR_TEXT_SECONDARY]);
-        Text(this.query.trim() === '' ? $r('app.string.ct_sort_by_last_seen') : $r('app.string.ct_contacts_and_global'))
-          .fontSize(12)
-          .fontColor(COLOR_TEXT_SECONDARY)
-          .fontWeight(FontWeight.Medium)
-          .layoutWeight(1);
-        Text(this.remoteLoading
-          ? $r('app.string.searching')
-          : plural('ct_result_count', this.filtered().length, this.filtered().length))
-          .fontSize(12)
-          .fontColor(COLOR_TEXT_SECONDARY);
-      }
-      .width('100%')
-      .height(34)
-      // 面板已承担外边距，这里仅保留行内缩。
-      .padding({ left: HOME_CARD_INSET_VP, right: ROW_PAD_H })
-      .alignItems(VerticalAlign.Center);
+    Row({ space: 8 }) {
+      Text($r('app.string.ct_contacts_and_global'))
+        .fontSize(13)
+        .fontColor($r('app.color.home_meta_text'))
+        .fontWeight(FontWeight.Medium)
+        .layoutWeight(1);
+      Text(this.remoteLoading
+        ? $r('app.string.searching')
+        : this.contactCountLabel(this.visibleCount))
+        .fontSize(13)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.home_meta_text'));
     }
-    .width('100%');
+    .width('100%')
+    .height(34)
+    .padding({ left: 17, right: 17 })
+    .alignItems(VerticalAlign.Center);
   }
 
   // 联系人列表：透明行连续排列，共用固定面板底色。
@@ -1267,41 +1247,46 @@ export struct ContactsPage {
   // 点击、按压、长按菜单继续挂在 ListItem 上，避免复用旧闭包。
   @Builder
   listCard() {
-    // 标题行（排序说明 + 结果数）。它自己也占一行 ListItem，缩进对齐卡片内的文字列。
-    ListItem() {
-      this.listCardHeader();
+    if (this.query.trim() !== '') {
+      ListItem() {
+        this.listCardHeader();
+      }
+      .width('100%');
     }
-    .width('100%');
     LazyForEach(this.contactsData, (c: ContactItem) => {
       ListItem() {
         Column() {
-          // 字母分组：共享面板内的一行路标，缩进与联系人头像对齐，
-          // 与卡片里的头像同一条线。11sp 次要色——分组是「路标」不是内容。
+          // 字母分组：第二组起先放一条 0.5vp 细分隔线，缩进对齐头像左沿。
           if (this.query.trim() === '' && this.alphabet.heading(c.id) !== '') {
-            Text(this.alphabet.heading(c.id)).fontSize(11).fontWeight(FontWeight.Medium)
-              .fontColor(COLOR_TEXT_SECONDARY).width('100%').height(26)
-              .padding({ left: HOME_CARD_INSET_VP, top: 4 })
+            if (!this.isFirstLetterGroup(this.alphabet.heading(c.id))) {
+              Row()
+                .width('calc(100% - 34vp)')
+                .height(0.5)
+                .backgroundColor($r('app.color.home_row_divider'))
+                .margin({ left: 17, right: 17, top: 6, bottom: 2 });
+            }
+            Text(this.alphabet.heading(c.id))
+              .fontSize(13.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.home_preview_text'))
+              .width('100%')
+              .height(28)
+              .padding({ left: 17, right: 17, top: 4 })
               .textAlign(TextAlign.Start);
           }
           // 删除时这一张卡片整体消散：与会话列表同一套（DissolveDeleteEffect +
-          // 页面上的 RowLeaveChannel）。包的是卡片这一层，不是外面的 Column——
-          // 字母分组标题是路标，不该跟着一起碎。
+          // 页面上的 RowLeaveChannel）。包的是联系人这一行，字母分组标题不跟着碎。
           DissolveDeleteEffect({
             instanceKey: 'contacts',
             rowId: c.id,
             leaving: this.deleteLeavingId === c.id ? this.deleteLeavingStrength : 0,
             channel: this.contactRemoval.channel
           }) {
-            Column() {
-              ContactRowView({
-                contact: c,
-                pressed: this.pressedContactId === c.id,
-                busy: this.openingContactId === c.id || this.deletingContactId === c.id
-              });
-            }
-            .width('100%')
-            .backgroundColor(Color.Transparent)
-            .clip(true);
+            ContactRowView({
+              contact: c,
+              pressed: this.pressedContactId === c.id,
+              busy: this.openingContactId === c.id || this.deletingContactId === c.id
+            });
           }
         }
         .width('100%');
@@ -1380,7 +1365,7 @@ export struct ContactsPage {
       ListItem() {
         Row({ space: 8 }) {
           LoadingProgress().width(18).height(18).color(this.accent());
-          Text($r('app.string.ct_searching_global')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+          Text($r('app.string.ct_searching_global')).fontSize(13).fontColor($r('app.color.home_preview_text'));
         }
         .width('100%')
         .height(48)
@@ -1388,7 +1373,7 @@ export struct ContactsPage {
         .backgroundColor(Color.Transparent);
       }
       .width('100%');
-    } else if (this.query.trim() !== '' && this.filtered().length === 0) {
+    } else if (this.query.trim() !== '' && this.visibleCount === 0) {
       ListItem() {
         Column() {
           this.searchEmptyState();
@@ -1411,15 +1396,15 @@ export struct ContactsPage {
             .fontWeight(FontWeight.Bold)
             .fontColor(COLOR_TEXT_PRIMARY);
           Text($r('app.string.ct_new_contact_sub'))
-            .fontSize(12)
-            .fontColor(COLOR_TEXT_SECONDARY);
+            .fontSize(13.5)
+            .fontColor($r('app.color.home_preview_text'));
         }
         .alignItems(HorizontalAlign.Start)
         .layoutWeight(1);
         Row() {
           SymbolGlyph($r('sys.symbol.xmark'))
             .fontSize(18)
-            .fontColor([COLOR_ICON_SECONDARY]);
+            .fontColor([COLOR_TEXT_PRIMARY]);
         }
         .width(38)
         .height(38)
@@ -1440,63 +1425,68 @@ export struct ContactsPage {
       Column({ space: 6 }) {
         Text($r('app.string.ct_name'))
           .width('100%')
-          .fontSize(12)
-          .fontColor(COLOR_TEXT_SECONDARY)
-          .padding({ left: 4 });
-        TextInput({ text: this.addFirstName, placeholder: $r('app.string.ct_first_name') })
-          .width('100%')
-          .height(48)
-          .fontSize(16)
-          .fontColor(COLOR_TEXT_PRIMARY)
-          .placeholderColor(COLOR_TEXT_SECONDARY)
-          .caretColor(this.accent())
-          .backgroundColor($r('app.color.surface_alt'))
-          .borderRadius(12)
-          .padding({ left: 14, right: 14 })
-          .maxLength(64)
-          .enabled(!this.addContactSaving)
-          .enterKeyType(EnterKeyType.Next)
-          .onChange((value: string): void => {
-            this.addFirstName = value;
-            this.addContactError = '';
-          });
-        TextInput({ text: this.addLastName, placeholder: $r('app.string.ct_last_name') })
-          .width('100%')
-          .height(48)
-          .fontSize(16)
-          .fontColor(COLOR_TEXT_PRIMARY)
-          .placeholderColor(COLOR_TEXT_SECONDARY)
-          .caretColor(this.accent())
-          .backgroundColor($r('app.color.surface_alt'))
-          .borderRadius(12)
-          .padding({ left: 14, right: 14 })
-          .maxLength(64)
-          .enabled(!this.addContactSaving)
-          .enterKeyType(EnterKeyType.Next)
-          .onChange((value: string): void => {
-            this.addLastName = value;
-            this.addContactError = '';
-          });
+          .fontSize(13.5)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.home_preview_text'))
+          .padding({ left: 2 });
+        Row({ space: 8 }) {
+          TextInput({ text: this.addFirstName, placeholder: $r('app.string.ct_first_name') })
+            .layoutWeight(1)
+            .height(48)
+            .fontSize(15)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .placeholderColor($r('app.color.home_meta_text'))
+            .caretColor(this.accent())
+            .backgroundColor(this.appDark ? $r('app.color.surface_alt') : '#E8EBEC')
+            .borderRadius(15)
+            .padding({ left: 14, right: 14 })
+            .maxLength(64)
+            .enabled(!this.addContactSaving)
+            .enterKeyType(EnterKeyType.Next)
+            .onChange((value: string): void => {
+              this.addFirstName = value;
+              this.addContactError = '';
+            });
+          TextInput({ text: this.addLastName, placeholder: $r('app.string.ct_last_name') })
+            .layoutWeight(1)
+            .height(48)
+            .fontSize(15)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .placeholderColor($r('app.color.home_meta_text'))
+            .caretColor(this.accent())
+            .backgroundColor(this.appDark ? $r('app.color.surface_alt') : '#E8EBEC')
+            .borderRadius(15)
+            .padding({ left: 14, right: 14 })
+            .maxLength(64)
+            .enabled(!this.addContactSaving)
+            .enterKeyType(EnterKeyType.Next)
+            .onChange((value: string): void => {
+              this.addLastName = value;
+              this.addContactError = '';
+            });
+        }
+        .width('100%');
       }
       .width('100%')
-      .margin({ top: 12 });
+      .margin({ top: 14 });
 
       Column({ space: 6 }) {
         Text($r('app.string.ct_phone'))
           .width('100%')
-          .fontSize(12)
-          .fontColor(COLOR_TEXT_SECONDARY)
-          .padding({ left: 4 });
+          .fontSize(13.5)
+          .fontWeight(FontWeight.Medium)
+          .fontColor($r('app.color.home_preview_text'))
+          .padding({ left: 2 });
         Row({ space: 8 }) {
-          SymbolGlyph($r('sys.symbol.phone_fill'))
+          SymbolGlyph($r('sys.symbol.phone'))
             .fontSize(17)
-            .fontColor([this.accent()]);
+            .fontColor([$r('app.color.home_preview_text')]);
           TextInput({ text: this.addPhone, placeholder: '+86 138 0000 0000' })
             .layoutWeight(1)
             .height(46)
             .fontSize(16)
             .fontColor(COLOR_TEXT_PRIMARY)
-            .placeholderColor(COLOR_TEXT_SECONDARY)
+            .placeholderColor($r('app.color.home_meta_text'))
             .caretColor(this.accent())
             .backgroundColor(Color.Transparent)
             .padding(0)
@@ -1513,15 +1503,15 @@ export struct ContactsPage {
         .width('100%')
         .height(48)
         .padding({ left: 14, right: 12 })
-        .backgroundColor($r('app.color.surface_alt'))
-        .borderRadius(12)
+        .backgroundColor(this.appDark ? $r('app.color.surface_alt') : '#E8EBEC')
+        .borderRadius(15)
         .border({
           width: this.addContactError !== '' ? 1 : 0,
           color: this.addContactError !== '' ? '#E64646' : Color.Transparent
         });
       }
       .width('100%')
-      .margin({ top: 12 });
+      .margin({ top: 14 });
 
       if (this.addContactError !== '') {
         Row({ space: 6 }) {
@@ -1547,10 +1537,6 @@ export struct ContactsPage {
         Row({ space: 8 }) {
           if (this.addContactSaving) {
             LoadingProgress().width(18).height(18).color(Color.White);
-          } else {
-            SymbolGlyph($r('sys.symbol.person_badge_plus'))
-              .fontSize(18)
-              .fontColor([Color.White]);
           }
           Text(this.addContactSaving ? $r('app.string.adding') : $r('app.string.ct_add_contact'))
             .fontSize(16)
@@ -1560,9 +1546,14 @@ export struct ContactsPage {
       }
       .width('100%')
       .height(50)
-      .margin({ top: 18 })
+      .margin({ top: 20 })
       .backgroundColor(this.accent())
-      .borderRadius(14)
+      .opacity(this.addContactSaving ? 0.72 : 1)
+      .borderRadius(25)
+      .animation({
+        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
+        curve: Curve.EaseOut
+      })
       .enabled(!this.addContactSaving)
       .onClick((): void => { this.submitNewContact(); });
     }
@@ -1578,35 +1569,109 @@ export struct ContactsPage {
 
   @Builder
   contactsTitle() {
-    Row({ space: 8 }) {
-      Column() {
-        Text($r('app.string.tab_contacts'))
-          .fontSize(25).fontWeight(FontWeight.Bold).fontColor(this.accent())
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        if (this.loading) {
-          Text($r('app.string.refreshing')).fontSize(11).lineHeight(14)
-            .fontColor(COLOR_TEXT_SECONDARY).maxLines(1);
+    Row({ space: this.compactTitleBar() ? 6 : 10 }) {
+      if (this.compactTitleBar()) {
+        Column({ space: 1 }) {
+          Text($r('app.string.tab_contacts'))
+            .fontSize(20)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis });
+          if (this.loading) {
+            Text($r('app.string.refreshing'))
+              .fontSize(11.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.home_preview_text'))
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis });
+          } else if (this.query.trim() === '' && this.contacts.length > 0) {
+            Text(this.contactCountLabel(this.contacts.length))
+              .fontSize(11.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.home_preview_text'))
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis });
+          }
         }
+        .alignItems(HorizontalAlign.Start)
+        .layoutWeight(1);
+      } else {
+        Row({ space: 10 }) {
+          Text($r('app.string.tab_contacts'))
+            .fontSize(26)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .flexShrink(0);
+          if (this.loading) {
+            Text($r('app.string.refreshing'))
+              .fontSize(13.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.home_preview_text'))
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ bottom: 2 })
+              .flexShrink(1);
+          } else if (this.query.trim() === '' && this.contacts.length > 0) {
+            Text(this.contactCountLabel(this.contacts.length))
+              .fontSize(14)
+              .fontWeight(FontWeight.Medium)
+              .fontColor($r('app.color.home_preview_text'))
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .margin({ bottom: 2 })
+              .flexShrink(1);
+          }
+        }
+        .layoutWeight(1)
+        .alignItems(VerticalAlign.Bottom);
       }
-      .alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Center)
-      .height(56).layoutWeight(1);
       TopGlassAction({
-        actionSize: 40,
-        icon: 'sys.symbol.person_badge_plus', dark: this.appDark,
-        iconColor: COLOR_ICON_SECONDARY, accentColor: this.accent(),
+        actionSize: this.compactTitleBar() ? 38 : TOP_ACTION_SIZE,
+        icon: 'sys.symbol.person_badge_plus',
+        dark: this.appDark,
+        iconColor: COLOR_TEXT_PRIMARY,
+        accentColor: this.accent(),
         label: $r('app.string.ct_new_contact'),
         onTap: (): void => { this.openAddContactSheet(); }
       });
       TopGlassAction({
-        actionSize: 40,
-        icon: 'sys.symbol.phone_arrow_up_right_fill', dark: this.appDark,
-        iconColor: COLOR_ICON_SECONDARY, accentColor: this.accent(),
+        actionSize: this.compactTitleBar() ? 38 : TOP_ACTION_SIZE,
+        icon: 'sys.symbol.phone_arrow_up_right_fill',
+        dark: this.appDark,
+        iconColor: COLOR_TEXT_PRIMARY,
+        accentColor: this.accent(),
         label: $r('app.string.ct_recent_calls'),
         onTap: (): void => { this.openRecentCalls(); }
       });
     }
-    .width('100%').height(56).padding({ left: 16, right: 16 + this.topBarRightAvoid() })
-    .alignItems(VerticalAlign.Center);
+    .width('100%')
+    .constraintSize({ minHeight: TOP_BAR_HEIGHT })
+    .padding({
+      left: this.compactTitleBar() ? 12 : 17,
+      right: (this.compactTitleBar() ? 12 : 17) + this.topBarRightAvoid(),
+      top: this.compactTitleBar() ? 6 : 0,
+      bottom: this.compactTitleBar() ? 6 : 0
+    })
+    .alignItems(VerticalAlign.Center)
+    .onAreaChange((_old: Area, area: Area): void => {
+      const w: number = Number(area.width);
+      if (w > 0 && Math.abs(w - this.titleBarWidthVp) > 0.5) {
+        this.titleBarWidthVp = w;
+      }
+    });
+  }
+
+  @Builder
+  contactsPanelHeader() {
+    Column() {
+      this.contactsTitle();
+      this.searchBox();
+    }
+    .width('100%')
+    .alignItems(HorizontalAlign.Start);
   }
 
   @Builder
@@ -1644,18 +1709,13 @@ export struct ContactsPage {
 
   @Builder
   contactsPaneBody() {
-    // 左栏壳：与页签同一份标题 + 面板（HomeConversationPanel 管虚化头与卡片
-    // 边距），不包 HdsNavigation——那带着页签级分栏模式与 navBar 宽度键。
-    Column() {
-      this.contactsTitle();
-      HomeConversationPanel({
-        header: (): void => { this.searchBox(); },
-        content: (): void => { this.contactsList(); }
-      })
-      .width('100%')
-      .layoutWeight(1);
-    }
-    .width('100%').height('100%');
+    // 左栏壳：标题、搜索与列表共用连续面板（HomeConversationPanel），对齐分栏会话页。
+    HomeConversationPanel({
+      header: (): void => { this.contactsPanelHeader(); },
+      content: (): void => { this.contactsList(); }
+    })
+    .width('100%')
+    .height('100%');
   }
 
   build() {
@@ -1665,21 +1725,22 @@ export struct ContactsPage {
       } else {
       HdsNavigation(this.contactsStack) {
         Column() {
-          this.contactsTitle();
           HomeConversationPanel({
-            matchBottomCorners: this.physicalBottomEnvelope(),
-            edgeMarginVp: homeCardMarginVp(this.widthBp),
-            header: (): void => { this.searchBox(); },
+            fullBleed: !this.isSplitLayout(),
+            topInset: !this.isSplitLayout() ? (this.windowDecorImmersive ? 4 : this.topSafe) : 0,
+            matchTopCorners: false,
+            matchBottomCorners: false,
+            edgeMarginVp: this.isSplitLayout() ? homeCardMarginVp(this.widthBp) : 0,
+            header: (): void => { this.contactsPanelHeader(); },
             content: (): void => { this.contactsList(); }
           })
-          .width(`calc(100% - ${homeCardMarginVp(this.widthBp) * 2}vp)`)
+          .width(this.isSplitLayout() ? `calc(100% - ${homeCardMarginVp(this.widthBp) * 2}vp)` : '100%')
           .layoutWeight(1);
         }
         .width('100%').height('100%')
         .padding({
-          top: this.topSafe,
-          bottom: this.physicalBottomEnvelope()
-            ? homeCardMarginVp(this.widthBp) : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
+          top: this.isSplitLayout() ? (this.windowDecorImmersive ? 4 : this.topSafe) : 0,
+          bottom: this.isSplitLayout() ? homeCardBottomMarginVp(this.widthBp, this.bottomSafe) : 0
         })
         .onAreaChange((_old: Area, area: Area): void => {
           // Dock/split navigation follows the full pane, never the inset panel.

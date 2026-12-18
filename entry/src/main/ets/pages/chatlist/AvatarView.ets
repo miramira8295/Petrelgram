@@ -38,7 +38,7 @@ export struct AvatarView {
   // 其余 30 多处调用点**零变化**。
   //   boxWidth/boxHeight  实际绘制尺寸，下拉过程中逐帧变——所以故意**不带**
   //                       @Watch：它只影响布局，不该每次触发一遍解码规格重算。
-  //   boxRadius           实际圆角；-1 表示沿用圆形（min(w,h)/2）。
+  //   boxRadius           实际圆角；-1 表示沿用默认圆角方形（min(w,h)/3）。
   //   decodeWidth/Height  解码分辨率，只在收起/展开两个稳定态之间切换一次。
   @Prop boxWidth: number = 0;
   @Prop boxHeight: number = 0;
@@ -105,12 +105,12 @@ export struct AvatarView {
     return this.boxHeight > 0 ? this.boxHeight : this.avatarSize;
   }
 
-  // -1 = 圆形（与历史行为逐像素相同）；>=0 用调用方给的值。
+  // -1 = 默认圆角方形（min(w,h)/3）；>=0 用调用方给的值。
   private boxR(): number {
     if (this.boxRadius >= 0) {
       return this.boxRadius;
     }
-    return Math.min(this.boxW(), this.boxH()) / 2;
+    return Math.min(this.boxW(), this.boxH()) / 3;
   }
 
   private currentImageSpec(): CachedImageSpec {
@@ -123,7 +123,7 @@ export struct AvatarView {
       sourceKey: `${this.colorSeed}:${this.avatarPath}`,
       boxWidth: dw,
       boxHeight: dh,
-      radius: Math.min(dw, dh) / 2,
+      radius: this.boxRadius >= 0 ? this.boxRadius : Math.min(dw, dh) / 3,
       fit: ImageFit.Cover,
       pinBounded: true,
     };

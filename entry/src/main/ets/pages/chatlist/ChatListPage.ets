@@ -44,9 +44,10 @@ import {
   KEY_ACTIVE_FORUM_OPEN
 } from '../../util/forumDrawerState';
 import { CHAT_LIST_NOW } from './ChatListFreeze';
-import { ComponentContent, FrameCallback, LengthMetrics } from '@kit.ArkUI';
+import { ComponentContent, curves, FrameCallback, LengthMetrics, SymbolGlyphModifier } from '@kit.ArkUI';
 import { HdsNavigation, HdsNavigationAttribute } from '@kit.UIDesignKit';
 import { HomeConversationPanel } from './HomeConversationPanel';
+import { HomeIdentityHeader } from './HomeIdentityHeader';
 import { KEY_SURFACE_GLASS_ON, SURFACE_GLASS_ON_DEFAULT, SURFACE_GLASS_EPOCH, surfaceGlassFill } from '../../util/surfaceGlass';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
 import { KEY_SCREEN_CORNERS_ACTIVE, homePanelTopInsetVp } from '../../util/screenCornerRadius';
@@ -54,7 +55,7 @@ import {
   KEY_WINDOW_DECOR_IMMERSIVE, KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane
 } from '../../util/windowDecorPolicy';
 import { APPEARANCE_EPOCH, KEY_STATUS_FOLLOW_TITLE, currentAccentHex } from '../../util/appearance';
-import { COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, COLOR_TAB_SELECTED, COLOR_TAB_UNSELECTED, COLOR_BADGE_BG, COLOR_TAB_PILL_BG } from '../../util/theme';
+import { accentSoftOf, COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_TAB_SELECTED, COLOR_TAB_UNSELECTED, COLOR_BADGE_BG, COLOR_TAB_PILL_BG } from '../../util/theme';
 import { router } from '@kit.ArkUI';
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration, KEY_SPLIT_NAV_WIDTH, KEY_FORCE_SINGLE_COLUMN
 } from '../../store/AppSettings';
@@ -103,14 +104,16 @@ interface TabSpec {
   plainTitle: string;
 }
 
-const TOP_BAR_HEIGHT: number = 56;
-const TOP_ACTION_SIZE: number = 40;
+const TOP_BAR_HEIGHT: number = 60;
+const TOP_ACTION_SIZE: number = 46;
 const TAB_BADGE_MAX: number = 99;
-const FOLDER_BAR_HEIGHT: number = 36;
-// 文件夹项与选中指示器共用这一个高度。未选项不再各画一块玻璃，只让滑动
-// 指示器托住当前项，避免“外层横条 + 一排胶囊 + 会话卡片”叠出三层容器。
-const FOLDER_CHIP_HEIGHT: number = 28;
+const FOLDER_BAR_HEIGHT: number = 32;
 const FOLDER_SWITCH_DURATION: number = 250;
+// 文件夹切换字号放大缩小走 AppStorage 旁路，避免横向跟手滑动期间触发整页重渲染。
+const FOLDER_TAB_POS: string = 'folderTabPos';
+const FOLDER_TAB_ANIMATE: string = 'folderTabAnimate';
+const FOLDER_TAB_SCALE_UNSELECTED: number = 0.90;
+const FOLDER_TAB_SCALE_SELECTED: number = 1.16;
 // 邻居页签预载（见 util/tabPreload 的说明）的两个延时。preloadItems 是调用即
 // 一次性构建（单个页签实测 ~60ms），时机全靠这里挑：
 //   切页后：等 onAnimationEnd 确认动画落定，再留 120ms 给尾帧和图片交接；不能
@@ -124,20 +127,6 @@ const TAB_PRELOAD_IDLE_MS: number = 800;
 // 涨。cachedMaxCount(2) 封顶为 当前±2（最多 5 棵）；预载在来路上永远领先一
 // 步，缓存上限管住身后不堆树。账本要跟着失效，见 util/tabPreload.pruneBuiltKeys。
 const TAB_KEEP_RANGE: number = 2;
-// 指示器胶囊的位置/宽度走 AppStorage 旁路而不是页面 @State：moveIndicatorTo
-// 在拖动时每帧更新，@State 的话每帧都是一次整页 ExecuteRerender（Frame 录制
-// 实测 13 次 >1ms、最大 14.8ms）；旁路后脏区只剩 FolderPill 一个组件。
-const FOLDER_PILL_X: string = 'folderPillX';
-const FOLDER_PILL_W: string = 'folderPillW';
-// 胶囊这一帧该不该"滑过去"。**必须是显式开关**：动画挂在 FolderPill 自己的
-// 隐式 `.animation()` 上（见那里），时长由这个开关决定——拖动时必须关掉（每帧
-// 一个新目标再配 250ms 缓动，胶囊会一直追在手指屁股后面），切页/松手落定时打开。
-// 原来这里是靠页面两处 `animateTo` 包着 moveIndicatorTo 来"滑"的，用户看到的却是
-// 瞬移（2026-10-30 报的「直接跳过去」）。
-//
-// 别拿 uitest dumpLayout 去验这个动画：它读的是**布局结果**，动画帧里量到的
-// 仍然是终点坐标，会让人误判成"没动"。要看就看截图。
-const FOLDER_PILL_ANIMATE: string = 'folderPillAnimate';
 // HdsNavigation reports the nav bar visible near the beginning of a pop. Keep
 // child list publications frozen until the measured ~590 ms transition ends,
 // then apply the newest buffered snapshot once.
@@ -203,7 +192,7 @@ function splitPanePlaceholder(): void {
 
 // 标题区左右内边距与文件夹标题最大宽，按系统横向断点取值（原来写死 screenW >= 600）。
 const HORIZONTAL_PADDING_BY_BP: BreakpointType<number> = new BreakpointType<number>(12, 24);
-const FOLDER_TITLE_MAX_BY_BP: BreakpointType<number> = new BreakpointType<number>(132, 180);
+const FOLDER_TITLE_MAX_BY_BP: BreakpointType<number> = new BreakpointType<number>(104, 160);
 
 @Preview
 // 组件冻结：这四个页签由 MainScreen 的 Tabs 保活，同一时刻只有一个在屏上，
@@ -232,7 +221,7 @@ export struct ChatListPage {
       this.foldersRefreshPending = false;
       this.applyFolders(getFolderStore().getFolders());
     }
-    this.syncState = chatListSyncState(getConnectionState());
+    this.applyConnectionState(getConnectionState());
     if (this.navBarVisible) { this.resumeListRenderingAfterTransition(); }
   }
 
@@ -284,6 +273,12 @@ export struct ChatListPage {
   // the rendered text lets the Text below hold a Resource, so the label follows
   // a language switch without waiting for the next connection update.
   @State syncState: string = '';
+  @State private connectionReady: boolean = false;
+
+  private applyConnectionState(rawState: string): void {
+    this.syncState = chatListSyncState(rawState);
+    this.connectionReady = rawState === 'connectionStateReady';
+  }
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlass: boolean = SURFACE_GLASS_ON_DEFAULT;
@@ -291,10 +286,6 @@ export struct ChatListPage {
   @StorageProp(KEY_SCREEN_CORNERS_ACTIVE) private screenCornersActive: boolean = false;
   @StorageProp(KEY_WINDOW_DECOR_IMMERSIVE) private windowDecorImmersive: boolean = false;
   @StorageProp(KEY_WINDOW_TITLE_AVOID_RIGHT_VP) private titleButtonAvoidRightVp: number = 0;
-  // navBar 的实际宽度（onAreaChange 里写进 AppStorage 的那个值）。⋮ 菜单的锚点
-  // 要按它定位：分栏时外层 Stack 横跨两栏，按 TopEnd 对齐会把菜单弹到右栏
-  // 聊天页的右上角去（issue #146）。
-  @StorageProp(NAV_BAR_WIDTH_KEY) private navBarW: number = 0;
   @StorageProp('screenWidthVp') @Watch('onWindowResized') screenW: number = 360;
   // 设置里的「强制单栏」（宽屏也当手机用）。
   @StorageProp(KEY_FORCE_SINGLE_COLUMN) @Watch('onSplitModeChanged') forceSingleColumn: boolean = false;
@@ -312,15 +303,6 @@ export struct ChatListPage {
   @StorageProp(KEY_WINDOW_PORTRAIT) @Watch('onSplitModeChanged') windowPortrait: boolean = true;
   // 平板分栏下记住的左栏宽度（issue #106），见 util/splitNavWidth。
   @StorageProp(KEY_SPLIT_NAV_WIDTH) private savedNavW: number = 0;
-  // Sliding selection pill: position/size interpolated between tab frames so it
-  // follows the finger during content swipes (Telegram-style).
-  // 不是 @State：真正画胶囊的 FolderPill 走 FOLDER_PILL_X/W 旁路，这两份
-  // 留作页面逻辑自己的读值（folderLayoutPending 的判据等）。
-  private indicatorX: number = 0;
-  private indicatorW: number = 0;
-  // 胶囊当前是不是"滑过去"模式（见 FOLDER_PILL_ANIMATE）。页面这一份只是用来
-  // 去重：拖动时每帧都会调 setPillAnimate(false)，不比对就会每帧写一次 AppStorage。
-  private pillAnimateOn: boolean = false;
   private tabXs: number[] = [];
   private tabWs: number[] = [];
   private tabsWidth: number = 0; // Tabs (content) width, for swipe-progress ratio
@@ -398,38 +380,6 @@ export struct ChatListPage {
     .opacity(0.62)
   }
 
-  // 打开/关闭胶囊的「滑过去」模式（见 FOLDER_PILL_ANIMATE）。只在真的翻面时写
-  // AppStorage：拖动时每帧都会调它。
-  private setPillAnimate(on: boolean): void {
-    if (this.pillAnimateOn === on) {
-      return;
-    }
-    this.pillAnimateOn = on;
-    AppStorage.setOrCreate(FOLDER_PILL_ANIMATE, on);
-  }
-
-  // Place the pill at a (possibly fractional) tab position: 1.4 = 40% of the
-  // way between tab 1 and tab 2, interpolating both position and width.
-  private moveIndicatorTo(pos: number): void {
-    if (this.folderRailShown()) { return; }
-    const n = this.tabs().length;
-    if (n === 0 || this.tabWs.length === 0) {
-      return;
-    }
-    const p = Math.max(0, Math.min(n - 1, pos));
-    const i0 = Math.floor(p);
-    const i1 = Math.min(n - 1, i0 + 1);
-    const f = p - i0;
-    const x0 = this.tabXs[i0] ?? 8;
-    const x1 = this.tabXs[i1] ?? x0;
-    const w0 = this.tabWs[i0] ?? 0;
-    const w1 = this.tabWs[i1] ?? w0;
-    this.indicatorX = x0 + (x1 - x0) * f;
-    this.indicatorW = w0 + (w1 - w0) * f;
-    AppStorage.setOrCreate(FOLDER_PILL_X, this.indicatorX);
-    AppStorage.setOrCreate(FOLDER_PILL_W, this.indicatorW);
-  }
-
   // AppStorage 侧被外部改写（返回键递退回"所有"）时，真正把 Tabs 切过去。
   private onFolderExternallyChanged(): void {
     this.archivePaneOpen = false;
@@ -448,7 +398,17 @@ export struct ChatListPage {
   // 按住文件夹轨道（含按住后滑动）时的轻微形变。底色由统一面板承载，
   // 只有把变换挂在包住它的那层 Stack 上，玻璃才会跟着一起动。
   @State private railPressed: boolean = false;
+  @State private unreadToggleTrigger: number = 0;
   private stripOffsetX: number = 0;
+  private folderTabAnimateOn: boolean = false;
+
+  private setFolderTabPos(pos: number, animate: boolean): void {
+    if (this.folderTabAnimateOn !== animate) {
+      this.folderTabAnimateOn = animate;
+      AppStorage.setOrCreate<boolean>(FOLDER_TAB_ANIMATE, animate);
+    }
+    AppStorage.setOrCreate<number>(FOLDER_TAB_POS, pos);
+  }
 
   // 切换了分组：滚到新选中的那个，忘掉用户之前滑到的位置。
   private revealTab(index: number): void {
@@ -646,6 +606,7 @@ export struct ChatListPage {
     }
     this.searchOpening = false;
     this.savedMessagesOpening = false;
+    this.setFolderTabPos(this.selectedIndex, false);
     this.folders = getFolderStore().getFolders();
     this.mainListPosition = getFolderStore().getMainChatListPosition();
     this.ensureFolderLoads(this.folders);
@@ -665,8 +626,7 @@ export struct ChatListPage {
     this.unsubConn = getTdClient().onUpdate('updateConnectionState', (u: TdObject) => {
       if (!chatListInForeground()) { return; }
       const st = u['state'] as TdObject | undefined;
-      this.syncState = chatListSyncState(
-        st !== undefined ? ((st['@type'] as string | undefined) ?? '') : '');
+      this.applyConnectionState(st !== undefined ? ((st['@type'] as string | undefined) ?? '') : '');
     });
     this.unsubFolderViewportBusy?.();
     this.unsubFolderViewportBusy = transferCoordinator.subscribeViewportBusy((busy: boolean): void => {
@@ -681,7 +641,7 @@ export struct ChatListPage {
       }
     });
     // 订阅晚了收不到当前值（#219-7：没网冷启动时标题什么都不显示），先读缓存补一次。
-    this.syncState = chatListSyncState(getConnectionState());
+    this.applyConnectionState(getConnectionState());
     // 冷启动时文件夹多半已在本地缓存里（tabs() 立即非空），首个邻居页签趁
     // 启动静止期先建出来，用户第一次横滑就不用付那 74ms（Frame 录制实测）。
     // 文件夹还没到的话这次是空转，订阅回调里 foldersChanged 那一路会再排。
@@ -770,12 +730,11 @@ export struct ChatListPage {
     // change may not emit onAreaChange again after an item is appended.
     this.tabXs = specs.map((spec: TabSpec): number => xByKey.get(spec.key) ?? 0);
     this.tabWs = specs.map((spec: TabSpec): number => wByKey.get(spec.key) ?? 0);
-    // Keep the old pill visible until the new frames arrive, then glide it to
-    // the preserved folder instead of flashing out and rebuilding at width 0.
-    this.folderLayoutPending = this.indicatorW > 0;
+    this.folderLayoutPending = this.tabWs.some((w: number): boolean => w > 0);
     if (nextIndex !== this.selectedIndex) {
       this.appliedFolder = nextIndex;
       this.selectedIndex = nextIndex;
+      this.setFolderTabPos(nextIndex, false);
       this.controller.changeIndex(nextIndex);
     }
   }
@@ -1290,17 +1249,37 @@ export struct ChatListPage {
   @Builder
   moreMenu() {
     Menu() {
-      MenuItem({ content: $r('app.string.qr_scan') })
-        .onClick((): void => { this.qrScanner.start(this.getUIContext().getHostContext() as common.UIAbilityContext); });
-      MenuItem({ content: $r('app.string.settings_proxy') })
-        .onClick((): void => { navigateToSetting('ProxyPage'); });
-      MenuItem({ content: $r('app.string.ct_new_group') })
+      MenuItem({
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.line_viewfinder')).fontColor([COLOR_TEXT_PRIMARY]),
+        content: $r('app.string.qr_scan')
+      })
         .onClick((): void => {
+          this.moreMenuShown = false;
+          this.qrScanner.start(this.getUIContext().getHostContext() as common.UIAbilityContext);
+        });
+      MenuItem({
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.person_2')).fontColor([COLOR_TEXT_PRIMARY]),
+        content: $r('app.string.ct_new_group')
+      })
+        .onClick((): void => {
+          this.moreMenuShown = false;
           this.getUIContext().getRouter().pushUrl({ url: 'pages/main/NewGroupPage' });
         });
-      MenuItem({ content: $r('app.string.cl_saved_messages') })
+      MenuItem({
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.bookmark')).fontColor([COLOR_TEXT_PRIMARY]),
+        content: $r('app.string.cl_saved_messages')
+      })
         .onClick((): void => {
+          this.moreMenuShown = false;
           this.openSavedMessages();
+        });
+      MenuItem({
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.link')).fontColor([COLOR_TEXT_PRIMARY]),
+        content: $r('app.string.settings_proxy')
+      })
+        .onClick((): void => {
+          this.moreMenuShown = false;
+          navigateToSetting('ProxyPage');
         });
     }
   }
@@ -1308,12 +1287,12 @@ export struct ChatListPage {
   @Builder
   topAction(icon: string, label: Resource, onTap: () => void) {
     // 圆钮与三套按压/跟手状态都收进 TopGlassAction：页面级 @State 每帧更新会
-    // 触发整页重渲染（交接文档实测峰值 14.8ms），必须关在小里。
+    // 触发整页重渲染（交接文档实测峰值 14.8ms），必须关在小组件里。
     TopGlassAction({
       actionSize: TOP_ACTION_SIZE,
       icon: icon,
       dark: this.appDark,
-      iconColor: COLOR_ICON_SECONDARY,
+      iconColor: COLOR_TEXT_PRIMARY,
       accentColor: this.accent(),
       label: label,
       onTap: onTap
@@ -1328,7 +1307,7 @@ export struct ChatListPage {
       busy: this.searchOpening,
       dark: this.appDark,
       interactive: !this.searchOpening,
-      iconColor: COLOR_ICON_SECONDARY,
+      iconColor: COLOR_TEXT_PRIMARY,
       accentColor: this.accent(),
       label: this.searchOpening ? $r('app.string.cl_opening_search') : $r('app.string.cl_global_search'),
       onTap: (): void => {
@@ -1337,51 +1316,53 @@ export struct ChatListPage {
     })
   }
 
+  private openProfileFromHeader(): void {
+    if (this.isSplitLayout()) {
+      showLeftPane(LEFT_PANE_PROFILE);
+    } else {
+      const paths: string[] = this.chatStack.getAllPathName();
+      if (paths.length === 0 || paths[paths.length - 1] !== 'MyProfilePage') {
+        this.chatStack.pushPath({ name: 'MyProfilePage' }, true);
+      }
+    }
+  }
+
+  private currentFolderKey(): string {
+    const specs: TabSpec[] = this.tabs();
+    return specs[this.selectedIndex]?.key ?? 'main';
+  }
+
   @Builder
   homeTopBarContent() {
     Row({ space: 8 }) {
-      Column() {
-        Text($r('app.string.app_name'))
-          .id('homeMainTitle')
-          .fontSize(25)
-          .fontWeight(FontWeight.Bold)
-          .fontColor(this.accent())
-          .maxLines(1)
-          .translate({ y: this.syncState === '' && !this.authKeyDuplicated ? 7 : 0 })
-          .animation({
-            duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
-            curve: Curve.EaseOut
-          });
-        Text(this.syncLabel())
-          .height(14)
-          .fontSize(11)
-          .lineHeight(14)
-          .fontColor(this.authKeyDuplicated ? '#FF9500' : COLOR_TEXT_SECONDARY)
-          .maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-          .opacity(this.syncState === '' && !this.authKeyDuplicated ? 0 : 1)
-          .translate({ y: this.syncState === '' && !this.authKeyDuplicated ? -3 : 0 })
-          .animation({
-            duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
-            curve: Curve.EaseOut
-          });
-      }
-      .height(TOP_BAR_HEIGHT)
-      .justifyContent(FlexAlign.Center)
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1);
+      HomeIdentityHeader({
+        syncState: this.syncState,
+        connectionReady: this.connectionReady,
+        authKeyDuplicated: this.authKeyDuplicated,
+        onOpenProfile: (): void => { this.openProfileFromHeader(); }
+      })
+        .layoutWeight(1);
 
-      Row({ space: 8 }) {
+      Row({ space: 10 }) {
         this.searchAction();
-        this.topAction('sys.symbol.more', $r('app.string.cl_more_actions'), (): void => {
-          this.moreMenuShown = true;
+        Stack() {
+          this.topAction('dots_horizontal', $r('app.string.cl_more_actions'), (): void => {
+            this.moreMenuShown = true;
+          });
+        }
+        .width(TOP_ACTION_SIZE)
+        .height(TOP_ACTION_SIZE)
+        .bindMenu(this.moreMenuShown, this.moreMenu, {
+          placement: Placement.BottomRight,
+          systemMaterial: overlayMaterial('menu'),
+          onDisappear: (): void => { this.moreMenuShown = false; }
         });
       }
       .alignItems(VerticalAlign.Center);
     }
     .width('100%')
     .height(TOP_BAR_HEIGHT)
-    .padding({ left: 16, right: 16 + this.topBarRightAvoid() })
+    .padding({ left: 17, right: 17 + this.topBarRightAvoid() })
     .alignItems(VerticalAlign.Center);
   }
 
@@ -1452,27 +1433,19 @@ export struct ChatListPage {
       onSelect: (): void => this.selectFolderKey(spec.key),
       onAction: (action: FolderTabAction, owner: TdClient): void => this.folderTabAction(spec, action, owner)
     }) {
-      Row({ space: 5 }) {
-        Text(spec.title).fontSize(14)
-          .fontWeight(this.selectedIndex === index ? FontWeight.Medium : FontWeight.Normal)
-          .fontColor(this.selectedIndex === index ? this.tabSelectedColor() : COLOR_TAB_UNSELECTED)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-          .constraintSize({ maxWidth: this.folderTitleMaxWidth() });
-        FolderChipBadge({
-          badge: folderBadge(spec.key),
-          selected: this.selectedIndex === index,
+      Row() {
+        FolderTabLabel({
+          folderIndex: index,
+          title: spec.title,
+          maxTitleWidth: this.folderTitleMaxWidth(),
           plainTitle: spec.plainTitle,
+          badgeKey: spec.key,
           accent: this.tabSelectedColor()
         });
       }
-      .height(FOLDER_CHIP_HEIGHT)
-      .padding({ left: 7, right: 7 })
-      .borderRadius(FOLDER_CHIP_HEIGHT / 2)
-      // 未选项只铺一层轻量 tint，不再各自叠模糊/材质；选中态由下层滑动胶囊表达。
-      // 2026-10-30 试过摘掉这层底、让未选项直接压在玻璃条上：观感发空、可读性也差，
-      // 用户当场让改回来。别再摘。
-      // 2026-11-16 23:56：整排已经是一条轨道了，未选项不再各铺一层 25% 白底
-      // （那层底正是"塑料感"的来源）。只留选中态由下层滑动胶囊表达。
+      .height(FOLDER_BAR_HEIGHT)
+      .padding({ left: 0, right: index === 0 ? 4 : 0, bottom: 3 })
+      .alignItems(VerticalAlign.Bottom)
       .backgroundColor(Color.Transparent)
       .stateStyles({
         normal: this.tabNormalStyle,
@@ -1485,20 +1458,12 @@ export struct ChatListPage {
   private folderTabFrame(key: string, area: Area): void {
     const index = this.tabs().findIndex((tab: TabSpec): boolean => tab.key === key);
     if (index < 0) { return; }
-    // Record each pill's frame for the sliding indicator + keep-visible math.
+    // Record each tab frame for keep-visible scrolling.
     this.tabXs[index] = area.position.x as number;
     this.tabWs[index] = area.width as number;
-    if (index === this.selectedIndex) {
-      if (this.folderLayoutPending) {
-        // 首次布点不滑：胶囊从 pillX=0 出发，动画的话会当着一屏人横穿过去。
-        // 靠 pillAnimate 默认 false 保持不滑，这里什么也不用做（见
-        // FOLDER_PILL_ANIMATE）。
-        this.folderLayoutPending = false;
-        this.moveIndicatorTo(index);
-        this.keepOrRevealStrip();
-      } else {
-        this.moveIndicatorTo(index);
-      }
+    if (index === this.selectedIndex && this.folderLayoutPending) {
+      this.folderLayoutPending = false;
+      this.keepOrRevealStrip();
     }
   }
 
@@ -1562,39 +1527,82 @@ export struct ChatListPage {
 
   @Builder
   verticalFolderRail() {
-    List({ scroller: this.folderRailScroller, initialIndex: this.selectedIndex, space: 4 }) {
-      ForEach(this.tabs(), (spec: TabSpec, index: number) => {
-        ListItem() {
-          FolderTabButton({
-            folderId: spec.folderId, rail: true,
-            canReorder: this.folders.length > (this.folderPremium ? 0 : 1), unreadOnly: this.folderUnreadActive(spec.key),
-            onSelect: (): void => this.selectFolderKey(spec.key),
-            onAction: (action: FolderTabAction, owner: TdClient): void => this.folderTabAction(spec, action, owner)
-          }) {
-            Column({ space: 2 }) {
-              Stack({ alignContent: Alignment.TopEnd }) {
-                Row() {
-                  SymbolGlyph(folderSymbol(spec.iconName)).fontSize(22)
-                    .fontColor([this.selectedIndex === index ? this.tabSelectedColor() : COLOR_ICON_SECONDARY]);
-                }.width('100%').height(30).justifyContent(FlexAlign.Center);
-                FolderChipBadge({ badge: folderBadge(spec.key), selected: this.selectedIndex === index,
-                  plainTitle: spec.plainTitle, accent: this.tabSelectedColor() });
-              }.width('100%').height(30);
-              Text(spec.title).fontSize(11).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-                .textAlign(TextAlign.Center).fontColor(this.selectedIndex === index ? this.tabSelectedColor() : COLOR_TAB_UNSELECTED);
+    Column() {
+      List({ scroller: this.folderRailScroller, initialIndex: this.selectedIndex, space: 4 }) {
+        ForEach(this.tabs(), (spec: TabSpec, index: number) => {
+          ListItem() {
+            FolderTabButton({
+              folderId: spec.folderId, rail: true,
+              canReorder: this.folders.length > (this.folderPremium ? 0 : 1), unreadOnly: this.folderUnreadActive(spec.key),
+              onSelect: (): void => this.selectFolderKey(spec.key),
+              onAction: (action: FolderTabAction, owner: TdClient): void => this.folderTabAction(spec, action, owner)
+            }) {
+              Column({ space: 3 }) {
+                Stack({ alignContent: Alignment.TopEnd }) {
+                  Row() {
+                    SymbolGlyph(folderSymbol(spec.iconName)).fontSize(22)
+                      .fontColor([this.selectedIndex === index ? COLOR_TEXT_PRIMARY : $r('app.color.home_preview_text')]);
+                  }.width('100%').height(30).justifyContent(FlexAlign.Center);
+                  if (spec.key !== 'main') {
+                    FolderChipBadge({ badge: folderBadge(spec.key), selected: this.selectedIndex === index,
+                      plainTitle: spec.plainTitle, accent: this.tabSelectedColor(), superscript: false });
+                  }
+                }.width('100%').height(30);
+                Text(spec.title).fontSize(12)
+                  .fontWeight(this.selectedIndex === index ? FontWeight.Bold : FontWeight.Medium)
+                  .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .textAlign(TextAlign.Center)
+                  .fontColor(this.selectedIndex === index ? COLOR_TEXT_PRIMARY : $r('app.color.home_preview_text'));
+              }
+              .width('100%').height(66).justifyContent(FlexAlign.Center)
+              .backgroundColor(this.selectedIndex === index ? accentSoftOf(this.accent()) : Color.Transparent)
+              .borderRadius(16)
+              .id(`homeFolderRailItem-${spec.key}`)
+              .accessibilityText(spec.plainTitle)
+              .accessibilitySelected(this.selectedIndex === index);
             }
-            .width('100%').height(66).justifyContent(FlexAlign.Center)
-            .backgroundColor(this.selectedIndex === index ? COLOR_TAB_PILL_BG : Color.Transparent)
-            .borderRadius(12)
-            .id(`homeFolderRailItem-${spec.key}`)
-            .accessibilityText(spec.plainTitle)
-            .accessibilitySelected(this.selectedIndex === index);
           }
-        }
-      }, (spec: TabSpec): string => JSON.stringify([spec.key, spec.iconName, spec.plainTitle]));
+        }, (spec: TabSpec): string => JSON.stringify([spec.key, spec.iconName, spec.plainTitle]));
+      }
+      .width('100%').layoutWeight(1)
+      .scrollBar(BarState.Off);
+
+      Divider()
+        .strokeWidth(0.5)
+        .color($r('app.color.home_row_divider'))
+        .margin({ left: 10, right: 10, top: 4, bottom: 4 });
+
+      Column({ space: 3 }) {
+        SymbolGlyph($r('sys.symbol.line_3_horizontal'))
+          .fontSize(20)
+          .fontColor([this.folderUnreadActive(this.currentFolderKey()) ? this.accent() : $r('app.color.home_preview_text')])
+          .symbolEffect(
+            new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.UP),
+            this.unreadToggleTrigger
+          );
+        Text($r('app.string.folder_icon_unread'))
+          .fontSize(12)
+          .fontWeight(this.folderUnreadActive(this.currentFolderKey()) ? FontWeight.Bold : FontWeight.Medium)
+          .fontColor(this.folderUnreadActive(this.currentFolderKey()) ? this.accent() : $r('app.color.home_preview_text'))
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+      }
+      .width('100%').height(58)
+      .justifyContent(FlexAlign.Center)
+      .borderRadius(16)
+      .backgroundColor(this.folderUnreadActive(this.currentFolderKey()) ? accentSoftOf(this.accent()) : Color.Transparent)
+      .stateStyles({
+        normal: this.actionNormalStyle,
+        pressed: this.actionPressedStyle
+      })
+      .accessibilityText($r('app.string.folder_unread_only'))
+      .accessibilitySelected(this.folderUnreadActive(this.currentFolderKey()))
+      .onClick((): void => {
+        this.unreadToggleTrigger++;
+        this.toggleFolderUnread(this.currentFolderKey());
+      });
     }
     .id('homeFolderRail').width(FOLDER_RAIL_WIDTH).height('100%')
-    .padding({ top: 6, bottom: 6, left: 4, right: 4 }).scrollBar(BarState.Off)
+    .padding({ top: 6, bottom: 6, left: 4, right: 4 })
     .backgroundColor(this.homeChromeFill(this.surfaceGlassEpoch, this.appDark))
     .borderRadius(16).border({ width: this.surfaceGlass ? 0.5 : 0, color: GLASS_OUTLINE_COLOR }).clip(true)
     .onAppear((): void => { AppStorage.setOrCreate<number>(FOLDER_RAIL_INSET_KEY, FOLDER_RAIL_WIDTH + FOLDER_RAIL_GAP); })
@@ -1607,7 +1615,7 @@ export struct ChatListPage {
       this.topAction('sys.symbol.chevron_left', $r('app.string.back'), (): void => { this.archivePaneOpen = false; });
       Text($r('app.string.ap_title')).fontSize(20).fontWeight(FontWeight.Bold)
         .fontColor($r('app.color.text_primary')).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-    }.id('archivePaneHeader').width('100%').height(TOP_BAR_HEIGHT).padding({ left: 8, right: 16 + this.topBarRightAvoid() });
+    }.id('archivePaneHeader').width('100%').height(TOP_BAR_HEIGHT).padding({ left: 12, right: 16 + this.topBarRightAvoid() });
   }
 
   private onSplitModeChanged(): void {
@@ -1693,31 +1701,26 @@ export struct ChatListPage {
 
   @Builder
   tabBar() {
-    Column() {
-      // 文件夹与列表共用面板底色，选中项单独保留强调色。
+    Row({ space: 6 }) {
+      // 文件夹与列表共用面板底色；左对齐无胶囊排版 + 右侧独立未读筛选胶囊。
       Stack() {
         Scroll(this.tabScroller) {
-          Stack({ alignContent: Alignment.TopStart }) {
-            // Sliding selection pill behind the labels — follows the finger
-            // during Tabs content swipes. 独立组件 + AppStorage 旁路，拖动每帧
-            // 只脏它自己（见 FOLDER_PILL_X 的说明）。
-            FolderPill({ accent: this.accent() });
-            // 间距只放在标签之间，末项不留尾部空白，居中与滚动终点才对称。
-            Row({ space: 6 }) {
-              ForEach(this.tabs(), (spec: TabSpec, index: number) => {
-                this.pill(spec, index);
-              }, (spec: TabSpec): string => JSON.stringify([spec.key, spec.plainTitle]));
-            }.padding({ left: 0, right: 0 }).height(FOLDER_BAR_HEIGHT);
+          Row({ space: 11 }) {
+            ForEach(this.tabs(), (spec: TabSpec, index: number) => {
+              this.pill(spec, index);
+            }, (spec: TabSpec): string => JSON.stringify([spec.key, spec.plainTitle]));
           }
+          .padding({ left: 0, right: 8 })
+          .height(FOLDER_BAR_HEIGHT)
+          .alignItems(VerticalAlign.Bottom);
         }
         .scrollable(ScrollDirection.Horizontal)
         .scrollBar(BarState.Off)
-        // 装得下就居中（#156）；超宽时 Scroll 从左起排、照常横向滚动。指示胶囊
-        // 与文字在同一个 Stack 里，坐标随内容一起平移，不用另算偏移。
-        .align(Alignment.Top)
+        .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(12) })
+        .align(Alignment.TopStart)
         .width('100%')
         .height('100%')
-        .padding({ left: 6, right: 6 })
+        .padding({ left: 0, right: 2 })
         .onTouch((event: TouchEvent): void => {
           if (event.type === TouchType.Down) {
             this.stripUserMoved = true;
@@ -1737,19 +1740,77 @@ export struct ChatListPage {
           this.keepOrRevealStrip();
         });
       }
-      .width('100%')
+      .layoutWeight(1)
       .height(FOLDER_BAR_HEIGHT)
       .clip(true)
-      // 保留文件夹文字/指示器的按压反馈，不改变面板尺寸。
+      // 保留文件夹轨道的按压反馈，不改变面板尺寸。
       .scale({ x: this.railPressed ? 0.985 : 1, y: this.railPressed ? 0.985 : 1 })
       .opacity(this.railPressed ? 0.92 : 1)
       .animation({
         duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 120),
         curve: Curve.EaseOut
       });
+
+      Row()
+        .width(0.8)
+        .height(12)
+        .borderRadius(0.4)
+        .backgroundColor(this.appDark ? '#26FFFFFF' : '#18000000')
+        .margin({ bottom: 6 });
+
+      Row({ space: 4 }) {
+        Column({ space: 1.8 }) {
+          Row().width(10).height(1.4).borderRadius(0.7)
+            .backgroundColor(this.folderUnreadActive(this.currentFolderKey())
+              ? $r('app.color.home_unread_dot') : $r('app.color.home_preview_text'));
+          Row().width(6.8).height(1.4).borderRadius(0.7)
+            .backgroundColor(this.folderUnreadActive(this.currentFolderKey())
+              ? $r('app.color.home_unread_dot') : $r('app.color.home_preview_text'));
+          Row().width(3.8).height(1.4).borderRadius(0.7)
+            .backgroundColor(this.folderUnreadActive(this.currentFolderKey())
+              ? $r('app.color.home_unread_dot') : $r('app.color.home_preview_text'));
+        }
+        .alignItems(HorizontalAlign.Center);
+        Text($r('app.string.folder_icon_unread'))
+          .fontSize(11.5)
+          .fontWeight(this.folderUnreadActive(this.currentFolderKey()) ? FontWeight.Bold : FontWeight.Medium)
+          .fontColor(this.folderUnreadActive(this.currentFolderKey())
+            ? $r('app.color.home_unread_dot') : $r('app.color.home_preview_text'))
+          .maxLines(1);
+      }
+      .height(24)
+      .padding({ left: 7, right: 8 })
+      .margin({ bottom: 1 })
+      .borderRadius(12)
+      .backgroundColor(this.folderUnreadActive(this.currentFolderKey())
+        ? (this.appDark ? '#2EFF895F' : '#1AD94A25')
+        : (this.appDark ? '#16FFFFFF' : '#0B000000'))
+      .border({
+        width: 0.7,
+        color: this.folderUnreadActive(this.currentFolderKey())
+          ? (this.appDark ? '#66FF895F' : '#40D94A25')
+          : (this.appDark ? '#24FFFFFF' : '#14000000')
+      })
+      .animation({
+        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
+        curve: Curve.EaseOut
+      })
+      .alignItems(VerticalAlign.Center)
+      .stateStyles({
+        normal: this.actionNormalStyle,
+        pressed: this.actionPressedStyle
+      })
+      .accessibilityText($r('app.string.folder_unread_only'))
+      .accessibilitySelected(this.folderUnreadActive(this.currentFolderKey()))
+      .onClick((): void => {
+        this.unreadToggleTrigger++;
+        this.toggleFolderUnread(this.currentFolderKey());
+      });
     }
     .width('100%')
-    .padding({ left: 1, right: 1 });
+    .height(FOLDER_BAR_HEIGHT)
+    .padding({ left: 16, right: 14 })
+    .alignItems(VerticalAlign.Bottom);
   }
 
   private homeChromeFill(_epoch: number, _dark: boolean): ResourceColor {
@@ -1784,14 +1845,6 @@ export struct ChatListPage {
     return rightCornerAvoidForPane(this.titleButtonAvoidRightVp, !this.isSplitLayout());
   }
 
-  // 分栏时按钮位于卡片内，菜单锚点也要算上卡片的右边距。
-  private moreMenuRightInset(): number {
-    if (this.navBarW <= 0 || this.navBarW >= this.screenW) {
-      return 8;
-    }
-    return this.screenW - this.navBarW + 8 + (this.isSplitLayout() ? homeCardMarginVp(this.widthBp) : 0);
-  }
-
   private splitOpenChatId(): number {
     return isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait)
       ? this.openChatId : 0;
@@ -1800,13 +1853,20 @@ export struct ChatListPage {
   @Builder
   unreadFilterBar(key: string, userId: number) {
     Row() {
-      Text($r('app.string.folder_unread_only')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY).layoutWeight(1);
+      Text($r('app.string.folder_unread_only')).fontSize(13).fontColor($r('app.color.home_meta_text')).layoutWeight(1);
       Button($r('app.string.folder_show_all'), { type: ButtonType.Normal })
-        .fontSize(14).fontColor(COLOR_PRIMARY).backgroundColor(Color.Transparent)
-        .height(40).onClick((): void => {
+        .fontSize(13.5).fontWeight(FontWeight.Medium).fontColor(this.accent()).backgroundColor(Color.Transparent)
+        .height(34).onClick((): void => {
           if (userId === getActiveTdUserId() && this.folderUnreadActive(key)) { this.toggleFolderUnread(key); }
         });
-    }.padding({ left: 16, right: 4 }).width('100%');
+    }
+    .height(34)
+    .padding({ left: 16, right: 8 })
+    .width('100%')
+    .alignItems(VerticalAlign.Center)
+    .transition(powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180) > 0
+      ? TransitionEffect.OPACITY.combine(TransitionEffect.translate({ y: -8 })).animation({ duration: 180, curve: Curve.EaseOut })
+      : TransitionEffect.IDENTITY);
   }
 
   @Builder
@@ -1826,7 +1886,8 @@ export struct ChatListPage {
               if (this.folderUnreadActive(spec.key) && !(spec.key === 'main' && this.archivePaneOpen)) {
                 this.unreadFilterBar(spec.key, this.unreadFolderUserId);
                 ChatListView({
-                  listKey: spec.key, unreadOnly: true, continuousPanel: true, openChatId: this.splitOpenChatId(),
+                  listKey: spec.key, unreadOnly: true, continuousPanel: true,
+                  openChatId: this.splitOpenChatId(),
                   listScroller: this.scrollerFor(spec.key),
                   effectsActive: !this.leftPaneActive() && this.tabEffectsActive(spec.key),
                   imagesActive: !this.leftPaneActive() && this.tabVisualsActive(spec.key),
@@ -1845,7 +1906,8 @@ export struct ChatListPage {
                 }).layoutWeight(1).visibility(this.archivePaneOpen ? Visibility.None : Visibility.Visible);
                 if (this.archivePaneOpen) {
                   ChatListView({
-                    listKey: 'archive', continuousPanel: true, openChatId: this.splitOpenChatId(),
+                    listKey: 'archive', continuousPanel: true,
+                    openChatId: this.splitOpenChatId(),
                     effectsActive: this.tabEffectsActive(spec.key), imagesActive: this.tabVisualsActive(spec.key),
                     updatesActive: this.tabUpdatesActive(spec.key)
                   }).layoutWeight(1);
@@ -1895,14 +1957,16 @@ export struct ChatListPage {
           this.companionImageTabIndex = companionIndex;
         }
         if (this.tabsWidth > 0 && !this.folderRailShown()) {
-          // 拖动期间关掉胶囊的隐式动画：每帧一个新目标再配 250ms 缓动，胶囊会
-          // 一直追着手指屁股后面跑，而不是贴着手指走。
-          this.setPillAnimate(false);
-          this.moveIndicatorTo(index - event.currentOffset / this.tabsWidth);
+          const count: number = this.tabs().length;
+          if (count > 0) {
+            this.setFolderTabPos(
+              Math.max(0, Math.min(count - 1, index - event.currentOffset / this.tabsWidth)),
+              false
+            );
+          }
         }
       })
-      // Finger released / tab tapped: settle the pill on the target tab and
-      // scroll the strip if that tab sits outside the visible range.
+      // Finger released / tab tapped: scroll the strip if that tab sits outside the visible range.
       .onAnimationStart((_index: number, targetIndex: number) => {
         this.finishFolderHaptic(targetIndex);
         this.cancelTabPreload();
@@ -1917,10 +1981,7 @@ export struct ChatListPage {
         this.folderLayoutPending = false;
         this.appliedFolder = targetIndex;
         this.selectedIndex = targetIndex;
-        // 松手落定：胶囊从拖动最后的那个分数位置滑到目标 chip。先把拖动期间关掉的
-        // 滑过去动画打开（见 FOLDER_PILL_ANIMATE）。
-        this.setPillAnimate(true);
-        this.moveIndicatorTo(targetIndex);
+        this.setFolderTabPos(targetIndex, true);
         this.revealTab(targetIndex);
         this.checkNewChatsForTab(targetIndex);
         this.prioritizeFolderTab(targetIndex);
@@ -1949,12 +2010,8 @@ export struct ChatListPage {
           }
           this.appliedFolder = index;
           this.selectedIndex = index;
-          // 点 chip 切页（onAnimationStart 没跑到）时的同一条路：打开滑过去。
-          this.setPillAnimate(true);
-          this.moveIndicatorTo(index);
-        } else {
-          this.moveIndicatorTo(index);
         }
+        this.setFolderTabPos(index, switched);
         // 下标没变的 onChange（列表刷新时 Tabs 可能补发一次）不能把横条拽回去。
         if (switched) {
           this.revealTab(index);
@@ -1996,10 +2053,12 @@ export struct ChatListPage {
             // The folder rail is a sibling, never hidden by pane content.
             Stack({ alignContent: Alignment.TopStart }) {
               HomeConversationPanel({
-                topInset: this.physicalEnvelope() ? homePanelTopInsetVp(this.topSafe, homeCardMarginVp(this.widthBp)) : 0,
-                matchTopCorners: this.physicalEnvelope(),
-                matchBottomCorners: this.physicalEnvelope(),
-                edgeMarginVp: homeCardMarginVp(this.widthBp),
+                fullBleed: !this.folderRailShown() && !this.leftPaneActive(),
+                topInset: (!this.folderRailShown() && !this.leftPaneActive())
+                  ? (this.windowDecorImmersive ? 4 : this.topSafe) : 0,
+                matchTopCorners: false,
+                matchBottomCorners: false,
+                edgeMarginVp: this.folderRailShown() ? homeCardMarginVp(this.widthBp) : 0,
                 header: (): void => { this.conversationPanelHeader(); },
                 content: (): void => { this.conversationTabs(); }
               }).visibility(this.leftPaneActive() ? Visibility.Hidden : Visibility.Visible)
@@ -2007,15 +2066,18 @@ export struct ChatListPage {
               if (this.leftPaneActive()) { this.leftPaneContent(); }
             }.layoutWeight(1).height('100%').clip(true);
           }
-          .padding({ left: homeCardMarginVp(this.widthBp), right: homeCardMarginVp(this.widthBp) })
+          .padding({
+            left: (!this.folderRailShown() && !this.leftPaneActive()) ? 0 : homeCardMarginVp(this.widthBp),
+            right: (!this.folderRailShown() && !this.leftPaneActive()) ? 0 : homeCardMarginVp(this.widthBp)
+          })
           .width('100%').layoutWeight(1);
         }
         .width('100%').height('100%')
         .padding({
-          top: this.physicalEnvelope()
-            ? homeCardMarginVp(this.widthBp)
-            : (this.windowDecorImmersive ? 4 : this.topSafe),
-          bottom: this.physicalEnvelope() ? homeCardMarginVp(this.widthBp) : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
+          top: (!this.folderRailShown() && !this.leftPaneActive())
+            ? 0 : (this.windowDecorImmersive ? 4 : this.topSafe),
+          bottom: (!this.folderRailShown() && !this.leftPaneActive())
+            ? 0 : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
         })
         .onAreaChange((_old: Area, area: Area): void => {
           // Measure the full navigation pane, not the inset Tabs viewport.
@@ -2068,15 +2130,6 @@ export struct ChatListPage {
           onDone: (): void => { this.deleteFolderTarget = null; }
         });
       }
-      // ⋮ 菜单的锚点：零尺寸，只为让菜单弹在右上角。HDS 的菜单项给不了
-      // bindMenu，只能这样把两者接起来。
-      Row()
-        .width(1).height(1)
-        .margin({ top: this.topSafe + 44, right: this.moreMenuRightInset() })
-        .bindMenu(this.moreMenuShown, this.moreMenu, {
-          systemMaterial: overlayMaterial('menu'),
-          onDisappear: (): void => { this.moreMenuShown = false; }
-        });
     }
     .width('100%').height('100%');
   }
@@ -2115,33 +2168,68 @@ struct TopBarSlideContainer {
   }
 }
 
-// 滑动选中胶囊。位置/宽度从 ChatListPage 的 @State 旁路成 AppStorage 通道
-// （见 FOLDER_PILL_X 的说明）：拖动页签时 moveIndicatorTo 每帧更新，脏区
-// 只有这一个组件，不再整页 ExecuteRerender。
+// 单个文件夹标签：通过底边枢轴缩放表达选中态向上生长，避免重排高度导致下沉感。
 @Component
-struct FolderPill {
-  // 选中胶囊的强调色（跟随「自定义强调色」）。2026-11-17 00:24 用户要求选中态
-  // 必须能看见淡色底，而材质在本机会把底色吃掉，所以由这里传进来单独盖一层。
-  @Prop accent: ResourceColor = COLOR_TAB_PILL_BG;
-  @StorageProp(FOLDER_PILL_X) pillX: number = 0;
-  @StorageProp(FOLDER_PILL_W) pillW: number = 0;
-  // 这一帧要不要"滑过去"（见 FOLDER_PILL_ANIMATE）。
-  @StorageProp(FOLDER_PILL_ANIMATE) private pillAnimate: boolean = false;
+struct FolderTabLabel {
+  @Prop folderIndex: number = 0;
+  @Prop title: ResourceStr = '';
+  @Prop maxTitleWidth: number = 132;
+  @Prop plainTitle: string = '';
+  @Prop badgeKey: string = 'main';
+  @Prop accent: ResourceColor = COLOR_TAB_SELECTED;
+  @StorageProp(FOLDER_TAB_POS) private tabPos: number = 0;
+  @StorageProp(FOLDER_TAB_ANIMATE) private tabAnimate: boolean = false;
+
+  private activeWeight(): number {
+    const dist: number = Math.abs(this.tabPos - this.folderIndex);
+    return dist >= 1 ? 0 : 1 - dist;
+  }
+
+  private tabScale(): number {
+    return FOLDER_TAB_SCALE_UNSELECTED +
+      (FOLDER_TAB_SCALE_SELECTED - FOLDER_TAB_SCALE_UNSELECTED) * this.activeWeight();
+  }
+
+  private tabOpacity(): number {
+    return 0.56 + 0.44 * this.activeWeight();
+  }
+
+  private scaleAnim(): AnimateParam {
+    return !this.tabAnimate ||
+      powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, FOLDER_SWITCH_DURATION) <= 0
+      ? { duration: 0 }
+      : { curve: curves.interpolatingSpring(0, 1, 260, 28) };
+  }
+
   build() {
-    Row()
-      .width(this.pillW).height(FOLDER_CHIP_HEIGHT)
-      .borderRadius(FOLDER_CHIP_HEIGHT / 2)
-      .backgroundColor(this.accent)
-      .opacity(0.26)
-      .hitTestBehavior(HitTestMode.None)
-      .position({ x: this.pillX, y: (FOLDER_BAR_HEIGHT - FOLDER_CHIP_HEIGHT) / 2 })
-      // Drag follows the finger immediately; tap/settle animates the same node.
-      .animation(this.pillAnimate
-        ? {
-          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, FOLDER_SWITCH_DURATION),
-          curve: Curve.EaseOut
-        }
-        : { duration: 0 });
+    Row({ space: 1 }) {
+      Text(this.title)
+        .fontSize(15.5)
+        .lineHeight(20)
+        .fontWeight(this.activeWeight() >= 0.5 ? FontWeight.Bold : FontWeight.Medium)
+        .fontColor(COLOR_TEXT_PRIMARY)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .constraintSize({ maxWidth: this.maxTitleWidth });
+      if (this.badgeKey !== 'main') {
+        FolderChipBadge({
+          badge: folderBadge(this.badgeKey),
+          selected: this.activeWeight() >= 0.5,
+          plainTitle: this.plainTitle,
+          accent: this.accent,
+          superscript: true
+        });
+      }
+    }
+    .alignItems(VerticalAlign.Top)
+    .opacity(this.tabOpacity())
+    .scale({
+      x: this.tabScale(),
+      y: this.tabScale(),
+      centerX: this.folderIndex === 0 ? '0%' : '50%',
+      centerY: '100%'
+    })
+    .animation(this.scaleAnim());
   }
 }
 
@@ -2154,21 +2242,36 @@ struct FolderChipBadge {
   @Prop selected: boolean = false;
   @Prop plainTitle: string = '';
   @Prop accent: ResourceColor = COLOR_TAB_SELECTED;
+  @Prop superscript: boolean = false;
 
   build() {
     if (this.badge.count > 0) {
-      // 单 Text 画角标胶囊（同 ChatRow 的未读角标），不套无属性 Row。
-      Text(badgeLabel(this.badge.count, TAB_BADGE_MAX))
-        .fontSize(10).fontColor(Color.White).fontWeight(FontWeight.Medium)
-        .constraintSize({ minWidth: 16 })
-        .height(16).padding({ left: 4, right: 4 })
-        .align(Alignment.Center).textAlign(TextAlign.Center)
-        // 全静音的角标压暗一档（COLOR_BADGE_BG 本就是灰底，靠透明度区分）。
-        .backgroundColor(this.selected ? this.accent : COLOR_BADGE_BG)
-        .opacity(this.badge.hasUnmuted ? 1 : 0.55)
-        .borderRadius(8)
-        .accessibilityText(str('cl_tab_unread_a11y', this.plainTitle,
-          badgeLabel(this.badge.count, TAB_BADGE_MAX)));
+      if (this.superscript) {
+        Text(badgeLabel(this.badge.count, TAB_BADGE_MAX))
+          .fontSize(9.5)
+          .lineHeight(11)
+          .fontWeight(this.selected ? FontWeight.Bold : FontWeight.Medium)
+          .fontColor(COLOR_TEXT_PRIMARY)
+          .opacity(this.badge.hasUnmuted ? 1 : 0.55)
+          .alignSelf(ItemAlign.Start)
+          .margin({ top: -1 })
+          .accessibilityText(str('cl_tab_unread_a11y', this.plainTitle,
+            badgeLabel(this.badge.count, TAB_BADGE_MAX)));
+      } else {
+        // 竖轨保留紧凑圆形徽标，不套无属性 Row。
+        Text(badgeLabel(this.badge.count, TAB_BADGE_MAX))
+          .fontSize(10).fontColor(this.selected ? Color.White : $r('app.color.home_meta_text'))
+          .fontWeight(FontWeight.Bold)
+          .constraintSize({ minWidth: 17 })
+          .height(17).padding({ left: 4, right: 4 })
+          .align(Alignment.Center).textAlign(TextAlign.Center)
+          // 全静音的角标压暗一档。
+          .backgroundColor(this.selected ? this.accent : $r('app.color.surface_alt'))
+          .opacity(this.badge.hasUnmuted ? 1 : 0.55)
+          .borderRadius(8.5)
+          .accessibilityText(str('cl_tab_unread_a11y', this.plainTitle,
+            badgeLabel(this.badge.count, TAB_BADGE_MAX)));
+      }
     }
   }
 }

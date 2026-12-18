@@ -36,6 +36,11 @@
       "buildFunction": "ArchivePageBuilder"
     },
     {
+      "name": "MyProfilePage",
+      "pageSourceFile": "src/main/ets/pages/main/MyProfileDestPage.ets",
+      "buildFunction": "MyProfilePageBuilder"
+    },
+    {
       "name": "PowerUsagePage",
       "pageSourceFile": "src/main/ets/pages/main/PowerUsagePage.ets",
       "buildFunction": "PowerUsagePageBuilder"

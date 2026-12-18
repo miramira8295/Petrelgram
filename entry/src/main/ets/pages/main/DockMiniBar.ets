@@ -102,10 +102,10 @@ struct DockMiniBarView {
           .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         if (this.track === null) {
-          Text($r('app.string.mc_minibar_idle')).fontSize(11).fontColor(COLOR_TAB_UNSELECTED)
+          Text($r('app.string.mc_minibar_idle')).fontSize(11).fontColor($r('app.color.home_meta_text'))
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         } else if (this.track.performer !== '') {
-          Text(this.track.performer).fontSize(11).fontColor(COLOR_TAB_UNSELECTED)
+          Text(this.track.performer).fontSize(11).fontColor($r('app.color.home_meta_text'))
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         }
       }
@@ -122,12 +122,12 @@ struct DockMiniBarView {
         .width(32).height(32).justifyContent(FlexAlign.Center)
         .onClick((): void => { this.toggle(); });
         Row() {
-          SymbolGlyph($r('sys.symbol.xmark')).fontSize(15).fontColor([COLOR_TAB_UNSELECTED]);
+          SymbolGlyph($r('sys.symbol.xmark')).fontSize(14).fontColor([$r('app.color.home_meta_text')]);
         }
-        .width(30).height(30).justifyContent(FlexAlign.Center)
+        .width(28).height(28).justifyContent(FlexAlign.Center)
         .onClick((): void => { this.stop(); });
       } else {
-        SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([COLOR_TAB_UNSELECTED])
+        SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([$r('app.color.home_meta_text')])
           .margin({ right: 4 });
       }
     }

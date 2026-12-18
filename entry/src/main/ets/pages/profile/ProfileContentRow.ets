@@ -1,5 +1,5 @@
 import { ProfileContentItem } from '../../store/ChatProfileStore';
-import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../../util/theme';
 
 // 共享内容（文件 / 链接 / 音乐 / 投票…）列表的一行，群资料页、个人资料页共用。
 // 原来两页各有一份 Column + ForEach，翻了很多页就是几百行一起活着；现在走 LazyForEach，
@@ -33,27 +33,27 @@ export struct ProfileContentRow {
   }
 
   build() {
-    Row({ space: 11 }) {
+    Row({ space: 12 }) {
       Stack() {
         if (this.item.thumbPath !== '') {
-          Image(`file://${this.item.thumbPath}`).draggable(false).width(46).height(46)
-            .objectFit(ImageFit.Cover).borderRadius(10);
+          Image(`file://${this.item.thumbPath}`).draggable(false).width(44).height(44)
+            .objectFit(ImageFit.Cover).borderRadius(12);
         } else {
-          SymbolGlyph($r(this.icon)).fontSize(22).fontColor([COLOR_PRIMARY]);
+          SymbolGlyph($r(this.icon)).fontSize(20).fontColor([COLOR_PRIMARY]);
         }
       }
-      .width(46).height(46).borderRadius(10)
-      .backgroundColor($r('app.color.surface_alt'));
+      .width(44).height(44).borderRadius(12)
+      .backgroundColor($r('app.color.home_search_fill'));
       Column({ space: 3 }) {
         Text(this.item.title).fontSize(15).fontWeight(FontWeight.Medium)
           .fontColor(COLOR_TEXT_PRIMARY).maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis });
         if (this.item.preview !== '') {
-          Text(this.item.preview).fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+          Text(this.item.preview).fontSize(13).fontColor($r('app.color.home_preview_text'))
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         }
         if (this.item.meta !== '') {
-          Text(this.item.meta).fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+          Text(this.item.meta).fontSize(12).fontColor($r('app.color.home_meta_text'))
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         }
       }.alignItems(HorizontalAlign.Start).layoutWeight(1);
@@ -76,11 +76,11 @@ export struct ProfileContentRow {
           ? $r('app.string.open') : $r('app.string.gs_downloads'));
       } else {
         SymbolGlyph($r('sys.symbol.chevron_right'))
-          .fontSize(13).fontColor([COLOR_ICON_SECONDARY]);
+          .fontSize(13).fontColor([$r('app.color.home_meta_text')]);
       }
     }
     .width('100%').constraintSize({ minHeight: 64 })
-    .padding({ left: 12, right: 10, top: 9, bottom: 9 })
+    .padding({ left: 16, right: 14, top: 10, bottom: 10 })
     .stateStyles({ normal: this.rowNormalStyle, pressed: this.rowPressedStyle })
     .onClick((): void => { this.onOpen(this.item.messageId); });
   }

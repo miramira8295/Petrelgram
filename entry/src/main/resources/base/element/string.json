@@ -13521,6 +13521,10 @@
       "value": "用户/群组/频道"
     },
     {
+      "name": "gs_tab_names",
+      "value": "名称"
+    },
+    {
       "name": "gs_choose_channel",
       "value": "选择固定频道"
     },
@@ -14107,6 +14111,22 @@
     {
       "name": "mf_chat_profile_sub",
       "value": "配置此群组或频道的专属拦截规则"
+    },
+    {
+      "name": "mf_channel_title",
+      "value": "频道消息拦截"
+    },
+    {
+      "name": "mf_channel_profile_sub",
+      "value": "配置此频道的专属拦截规则"
+    },
+    {
+      "name": "mf_group_title",
+      "value": "群组消息拦截"
+    },
+    {
+      "name": "mf_group_profile_sub",
+      "value": "配置此群组的专属拦截规则"
     },
     {
       "name": "mf_status_off",

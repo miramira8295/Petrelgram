@@ -1,12 +1,8 @@
 import { ContactItem } from '../../store/ContactsStore';
 import { AvatarView } from '../chatlist/AvatarView';
-import { HOME_CARD_INSET_VP } from '../../util/listCardGeometry';
-import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, ROW_PAD_H, ROW_PAD_V } from '../../util/theme';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../../util/theme';
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
-
-// 与 ContactsPage 的卡片同值。
-const CARD_BG: ResourceColor = $r('app.color.surface');
 
 // 联系人页的一行。原来是 ContactsPage 里的 @Builder，跟着 ForEach 一次性为每个联系人
 // 建一棵；现在是可复用组件，LazyForEach 滚动时滚出去的行进复用池、滚进来的行从池里取。
@@ -32,40 +28,31 @@ export struct ContactRowView {
     return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
   }
 
-  // 常态透明，使用页面共享面板的底色；按压只高亮当前行。
+  // 常态透明，使用页面共享面板的底色；按压使用全局浅柔高亮。
   private rowFill(): ResourceColor {
-    return this.pressed ? $r('app.color.surface_alt') : Color.Transparent;
+    return this.pressed ? $r('app.color.press_overlay') : Color.Transparent;
   }
 
   build() {
-    Row({ space: 12 }) {
-      Stack({ alignContent: Alignment.BottomEnd }) {
-        AvatarView({
-          avatarPath: this.contact.avatarPath,
-          initials: this.contact.initials,
-          colorSeed: this.contact.id,
-          avatarSize: 46
-        });
-        if (this.contact.online) {
-          Circle({ width: 12, height: 12 })
-            .fill('#34C759')
-            .border({ width: 2, color: CARD_BG })
-            .translate({ x: 1, y: 1 })
-            // 不带自身动画参数：复用行按需创建时（滑动、换数据）绿点直接出现，不在滚动中一个个弹出来。
-            .transition(TransitionEffect.OPACITY.combine(TransitionEffect.scale({ x: 0.5, y: 0.5 })));
-        }
-      }
-      .width(46)
-      .height(46);
+    Row({ space: 14 }) {
+      AvatarView({
+        avatarPath: this.contact.avatarPath,
+        initials: this.contact.initials,
+        colorSeed: this.contact.id,
+        avatarSize: 48,
+        isOnline: this.contact.online,
+        onlineColor: $r('app.color.home_online_dot')
+      });
       Column({ space: 3 }) {
         Text(this.contact.name)
-          .fontSize(16)
+          .fontSize(16.5)
           .fontWeight(FontWeight.Medium)
           .fontColor(COLOR_TEXT_PRIMARY)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         Text(this.contact.statusText)
-          .fontSize(13)
-          .fontColor(this.contact.online ? this.accent() : COLOR_TEXT_SECONDARY)
+          .fontSize(13.5)
+          .fontWeight(this.contact.online ? FontWeight.Medium : FontWeight.Normal)
+          .fontColor(this.contact.online ? $r('app.color.home_online_text') : $r('app.color.home_preview_text'))
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
       }
       .alignItems(HorizontalAlign.Start)
@@ -84,11 +71,11 @@ export struct ContactRowView {
       }
     }
     .width('100%')
-    .constraintSize({ minHeight: 60 })
-    // 与首页会话行同一套内边距：左 8、右 14、上下 8（util/theme 的 ROW_PAD_*）。
-    .padding({ left: HOME_CARD_INSET_VP, right: ROW_PAD_H, top: ROW_PAD_V, bottom: ROW_PAD_V })
+    .constraintSize({ minHeight: 64 })
+    // 横向轴线对齐首页 ChatRow：左 17 + 头像 48 + 间距 14 = 文字起于 79vp。
+    .padding({ left: 17, right: 17, top: 8, bottom: 8 })
     .alignItems(VerticalAlign.Center)
     .backgroundColor(this.rowFill())
-    .scale({ x: this.pressed ? 0.99 : 1, y: this.pressed ? 0.985 : 1 });
+    .scale({ x: this.pressed ? 0.992 : 1, y: this.pressed ? 0.992 : 1 });
   }
 }

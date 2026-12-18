@@ -36,6 +36,7 @@ import {
 } from '../../util/forumDrawerState';
 import { chatListRowOrigin } from '../../util/splitRouting';
 import { AvatarView } from './AvatarView';
+import { FORUM_LEFT_RAIL_WIDTH } from './ForumSplitView';
 import { formatTime } from '../../util/formatTime';
 import {
   COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY,
@@ -424,6 +425,22 @@ export struct ChatRow {
     return chatRowSpec(!this.compact);
   }
 
+  private rowAvatarSize(): number {
+    return this.continuousPanel && this.compact ? 48 : this.spec().avatar;
+  }
+
+  private rowMinHeight(): number {
+    return this.continuousPanel && this.compact ? 68 : this.spec().minHeight;
+  }
+
+  private rowTitleGap(): number {
+    return this.continuousPanel && this.compact ? 5 : this.spec().titleGap;
+  }
+
+  private rowPreviewFont(): number {
+    return this.continuousPanel && this.compact ? 13.5 : this.spec().previewFont;
+  }
+
   // 上一次按压的旧偏移。
   private recordMenuOffset(event: GestureEvent): void {
     const finger: FingerInfo | undefined = firstFinger(event.fingerList);
@@ -587,13 +604,17 @@ export struct ChatRow {
 
   private rowFill(pressed: boolean): ResourceColor {
     if (!pressed && !this.compact && this.openInDetail) { return accentSoftOf(this.accent()); }
-    if (this.continuousPanel) { return pressed ? '#14000000' : Color.Transparent; }
+    if (this.continuousPanel) { return pressed ? $r('app.color.press_overlay') : Color.Transparent; }
     if (!this.rowGlassEnabled()) {
       // 关闭整体材质时始终使用不透明底色。
       return pressed ? $r('app.color.surface_alt') : $r('app.color.surface');
     }
     // 开启时由 surfaceGlass 按气泡同款透明度与颜色生成填充。
     return surfaceGlassFill(mainCardFill(this.appWallpaperOn, pressed));
+  }
+
+  private splitRowSelected(): boolean {
+    return this.continuousPanel && !this.compact && this.openInDetail;
   }
 
   @Styles
@@ -703,18 +724,38 @@ export struct ChatRow {
     return this.continuousPanel ? 0 : homeCardMarginVp(this.widthBp);
   }
 
+  private forumRailActive(): boolean {
+    return this.forumDrawerOpen && this.listKey !== 'archive';
+  }
+
+  private splitPillInset(): boolean {
+    return this.splitRowSelected() && !this.forumRailActive();
+  }
+
+  private forumAvatarOffsetX(): number {
+    if (!this.forumRailActive()) {
+      return 0;
+    }
+    const targetX: number = (FORUM_LEFT_RAIL_WIDTH - this.rowAvatarSize()) / 2;
+    if (this.continuousPanel) {
+      return targetX - 17;
+    }
+    const baseX: number = this.cardGutter() + HOME_CARD_INSET_VP;
+    return Math.max(-HOME_CARD_INSET_VP, targetX - baseX);
+  }
+
   build() {
     DissolveDeleteEffect({
       instanceKey: 'chat-list-' + this.listKey,
       rowId: this.row.snapshot.chat.id, leaving: this.deleteLeaving, channel: this.deletion.channel
     }) {
-      Row({ space: 12 }) {
+      Row({ space: this.continuousPanel ? 14 : 12 }) {
         Stack({ alignContent: Alignment.Center }) {
           if (this.activeForumChatId === this.row.snapshot.chat.id && this.listKey !== 'archive') {
             Row()
-              .width(this.spec().avatar + 10)
-              .height(this.spec().avatar + 10)
-              .borderRadius(16)
+              .width(this.rowAvatarSize() + 10)
+              .height(this.rowAvatarSize() + 10)
+              .borderRadius(Math.round((this.rowAvatarSize() + 10) / 3))
               .backgroundColor('#1F007AFF')
               .margin({ left: -5, right: -5, top: -5, bottom: -5 })
               .opacity(this.forumDrawerOpen ? 1 : 0)
@@ -732,7 +773,7 @@ export struct ChatRow {
           }
           Stack({ alignContent: Alignment.BottomEnd }) {
             AvatarView({
-              avatarSize: this.spec().avatar,
+              avatarSize: this.rowAvatarSize(),
               avatarPath: this.row.snapshot.chat.avatarPath,
               initials: this.row.snapshot.chat.initials,
               colorSeed: this.row.snapshot.chat.id,
@@ -740,7 +781,7 @@ export struct ChatRow {
               isLive: this.row.snapshot.chat.isLive,
               livePulseExpanded: this.livePulseExpanded,
               isOnline: this.row.snapshot.chat.isOnline === true,
-              onlineColor: this.accent(),
+              onlineColor: $r('app.color.home_online_dot'),
               savedMessages: this.row.snapshot.chat.isSavedMessages,
               loadImage: this.loadImages
             });
@@ -771,17 +812,25 @@ export struct ChatRow {
                 });
             }
           }
-          .width(this.spec().avatar)
-          .height(this.spec().avatar);
+          .width(this.rowAvatarSize())
+          .height(this.rowAvatarSize());
         }
-        .width(this.spec().avatar)
-        .height(this.spec().avatar);
+        .width(this.rowAvatarSize())
+        .height(this.rowAvatarSize())
+        .translate({ x: this.forumAvatarOffsetX() })
+        .animation({
+          duration: powerAnimationDuration(
+            KEY_POWER_SMOOTH_TRANSITIONS,
+            this.forumDrawerOpen ? FORUM_DRAWER_OPEN_MS : FORUM_DRAWER_CLOSE_MS
+          ),
+          curve: Curve.FastOutSlowIn
+        });
 
         // 头像右侧内容区：左边界裁剪，打开超级群时向左滑入头像列后方，退出时从头像列后方向右滑出原位还原
         Row() {
           Row({ space: 8 }) {
             // 标题与预览之间。这个数和行高、头像、预览字号是一组的，见 CHAT_ROW_MIN_HEIGHT。
-            Column({ space: this.spec().titleGap }) {
+            Column({ space: this.rowTitleGap() }) {
               Row() {
                 // 密聊在名字前挂一把锁：这是行里唯一能把它和普通私聊区分开的标记，
                 // 而两者的行为差别很大（端到端、不同步到别的设备、可能已关闭）。
@@ -793,10 +842,13 @@ export struct ChatRow {
                 }
                 Text(this.row.snapshot.chat.isSavedMessages
                   ? $r('app.string.cl_saved_messages') : this.row.snapshot.chat.title)
-                  .fontSize(17).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+                  .fontSize(this.continuousPanel && this.compact ? 15.5 : 16.5)
+                  .fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
                   .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
                 if (this.muted()) {
-                  SymbolGlyph($r('sys.symbol.bell_slash')).fontSize(13).fontColor([COLOR_ICON_SECONDARY]).margin({ left: 4 }).flexShrink(0);
+                  SymbolGlyph($r('sys.symbol.bell_slash'))
+                    .fontSize(12.5).fontColor([$r('app.color.home_meta_text')]).opacity(0.75)
+                    .margin({ left: 4 }).flexShrink(0);
                 }
                 if (this.matchingFolders().length > 0) {
                   Text(this.matchingFolders()[0].title)
@@ -834,7 +886,7 @@ export struct ChatRow {
                   .margin({ right: 5 })
                   .flexShrink(0);
                   Text(headerTypingTextOf(this.typingText()))
-                    .fontSize(this.spec().previewFont)
+                    .fontSize(this.rowPreviewFont())
                     .fontColor(this.accent())
                     .maxLines(1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -851,11 +903,12 @@ export struct ChatRow {
                   // 有草稿就顶掉"谁说了什么"（Telegram 各端都是这样）。
                   if (this.draftPreview() !== '') {
                     Text($r('app.string.cl_draft_prefix'))
-                      .fontSize(14).fontColor('#E5484D')
+                      .fontSize(this.rowPreviewFont()).fontWeight(FontWeight.Medium).fontColor($r('app.color.home_draft_text'))
                       .maxLines(1).flexShrink(0);
                   } else if (this.senderLabel() !== '') {
                     Text(`${this.senderLabel()}: `)
-                      .fontSize(14).fontColor(this.accent())
+                      .fontSize(this.rowPreviewFont())
+                      .fontColor(this.continuousPanel ? $r('app.color.home_preview_text') : this.accent())
                       .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
                       .constraintSize({ maxWidth: 112 });
                   }
@@ -869,17 +922,17 @@ export struct ChatRow {
                   Text(this.draftPreview() !== '' ? this.draftPreview()
                     : (CHATLIST_PREVIEW_THUMB_ENABLED && this.row.snapshot.chat.lastMessageThumb !== ''
                       ? stripPreviewIcon(this.row.snapshot.chat.lastMessageText) : this.row.snapshot.chat.lastMessageText))
-                    .fontSize(this.spec().previewFont).fontColor($r('app.color.list_preview_text'))
+                    .fontSize(this.rowPreviewFont()).fontColor($r('app.color.home_preview_text'))
                     .maxLines(this.threeLines ? 2 : 1)
                     .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
                 }
               }.width('100%').alignItems(this.draftPreview() === '' && this.typingText() !== ''
                 ? VerticalAlign.Center : VerticalAlign.Top);
             }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-            Column({ space: 6 }) {
+            Column({ space: 5 }) {
               Row({ space: 3 }) {
                 if (this.isPinned()) {
-                  SymbolGlyph($r('sys.symbol.pin')).fontSize(11).fontColor([COLOR_ICON_SECONDARY]);
+                  SymbolGlyph($r('sys.symbol.pin')).fontSize(11.5).fontColor([$r('app.color.home_meta_text')]);
                 }
                 if (this.lastSendState() !== 'none') {
                   Row() {
@@ -899,29 +952,33 @@ export struct ChatRow {
                   }.alignItems(VerticalAlign.Center);
                 }
                 Text(formatTime(this.row.snapshot.chat.lastMessageDate, this.nowSec))
-                  .fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+                  .fontSize(12).fontColor($r('app.color.home_meta_text'));
               }.alignItems(VerticalAlign.Center);
               Row({ space: 5 }) {
                 if (this.row.snapshot.chat.unreadMentionCount > 0) {
-                  Text('@').fontSize(18).fontWeight(FontWeight.Bold).fontColor(this.accent())
-                    .height(22).align(Alignment.Center).accessibilityText($r('app.string.cp_unread_mentions'));
+                  Text('@').fontSize(13.5).fontWeight(FontWeight.Bold).fontColor($r('app.color.home_unread_dot'))
+                    .height(20).align(Alignment.Center).accessibilityText($r('app.string.cp_unread_mentions'));
                 }
                 if (this.row.snapshot.chat.unreadCount > 0) {
-                  // 数字胶囊与独立的重点色 @ 并排，静音只淡化数字。
+                  // V8 轻量数字 + 状态圆点，静音降低文字与圆点饱和度。
                   Text(this.unreadLabel())
-                    .fontSize(12).fontColor(Color.White)
-                    .fontWeight(FontWeight.Medium)
-                    .constraintSize({ minWidth: 22 })
-                    .height(22).padding({ left: 7, right: 7 })
-                    .align(Alignment.Center).textAlign(TextAlign.Center)
-                    .backgroundColor(this.muted() ? COLOR_MUTED_BADGE : this.accent())
-                    .borderRadius(11);
+                    .fontSize(12.5)
+                    .fontWeight(this.muted() ? FontWeight.Normal : FontWeight.Bold)
+                    .fontColor(this.muted() ? $r('app.color.home_meta_text') : COLOR_TEXT_PRIMARY);
+                  Row()
+                    .width(6)
+                    .height(6)
+                    .borderRadius(3)
+                    .backgroundColor(this.muted() ? $r('app.color.home_meta_text') : $r('app.color.home_unread_dot'));
                 } else if (this.row.snapshot.chat.isMarkedUnread) {
                   // Manually flagged unread — a plain dot, like the official clients.
-                  Circle({ width: 10, height: 10 })
-                    .fill(this.muted() ? COLOR_MUTED_BADGE : this.accent());
+                  Row()
+                    .width(7)
+                    .height(7)
+                    .borderRadius(3.5)
+                    .backgroundColor(this.muted() ? $r('app.color.home_meta_text') : $r('app.color.home_unread_dot'));
                 }
-              }
+              }.alignItems(VerticalAlign.Center)
             }.alignItems(HorizontalAlign.End);
           }
           .width('100%')
@@ -942,13 +999,17 @@ export struct ChatRow {
       // ——外边距不折叠，两张卡片之间就是两条 margin 相加。2026-09-18 用户把
       // 四周收到 4vp；头像因此落在 4+8=12vp，与顶部大标题 16vp 的对齐有意放弃
       // （见 util/listCardGeometry）。卡片与气泡共享颜色透明度档位，关闭时回到实底。
-      .width(`calc(100% - ${this.cardGutter() * 2}vp)`)
-      .margin({
-        left: this.cardGutter(), right: this.cardGutter(),
-        top: this.continuousPanel ? 0 : CHAT_ROW_VERTICAL_GUTTER,
-        bottom: this.continuousPanel ? 0 : CHAT_ROW_VERTICAL_GUTTER
-      })
-      .borderRadius(this.continuousPanel ? 0 : 16)
+      .width(this.continuousPanel
+        ? (this.splitPillInset() ? 'calc(100% - 16vp)' : '100%')
+        : `calc(100% - ${this.cardGutter() * 2}vp)`)
+      .margin(this.continuousPanel
+        ? { left: this.splitPillInset() ? 8 : 0, right: this.splitPillInset() ? 8 : 0, top: 0, bottom: 0 }
+        : {
+            left: this.cardGutter(), right: this.cardGutter(),
+            top: CHAT_ROW_VERTICAL_GUTTER,
+            bottom: CHAT_ROW_VERTICAL_GUTTER
+          })
+      .borderRadius(this.continuousPanel ? (this.splitPillInset() ? 14 : 0) : 16)
       // 描边跟着玻璃走，**颜色也要跟着换**。
       //
       // 原来是 `COLOR_DIVIDER`：行是不透明白卡片时它就是一条正常的灰细线；换成
@@ -970,8 +1031,15 @@ export struct ChatRow {
         color: GLASS_OUTLINE_COLOR
       })
       .clip(true)
-      .constraintSize({ minHeight: this.spec().minHeight })
-      .padding({ left: HOME_CARD_INSET_VP, right: ROW_PAD_H, top: ROW_PAD_V, bottom: ROW_PAD_V })
+      .constraintSize({ minHeight: this.rowMinHeight() })
+      .padding(this.continuousPanel
+        ? {
+            left: this.splitPillInset() ? 9 : 17,
+            right: this.splitPillInset() ? 9 : 17,
+            top: 10,
+            bottom: 10
+          }
+        : { left: HOME_CARD_INSET_VP, right: ROW_PAD_H, top: ROW_PAD_V, bottom: ROW_PAD_V })
       .alignItems(VerticalAlign.Center)
       .stateStyles({
         normal: this.rowNormalStyle,

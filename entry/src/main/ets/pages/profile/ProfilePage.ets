@@ -31,14 +31,15 @@ import {
   PROFILE_TAB_VIDEO_NOTES, PROFILE_TAB_GIFS, PROFILE_TAB_GIFTS
 } from '../../store/ChatProfileStore';
 import {
-  GLASS_GAP, GLASS_RADIUS_CARD, GLASS_RADIUS_CHIP,
-  GLASS_RADIUS_TILE, GLASS_SHADOW_COLOR, GLASS_SHADOW_RADIUS, GLASS_SHADOW_Y
+  GLASS_GAP, GLASS_RADIUS_CARD, GLASS_RADIUS_TILE,
+  GLASS_SHADOW_COLOR, GLASS_SHADOW_RADIUS, GLASS_SHADOW_Y
 } from './ProfileGlass';
 import {
   overlayBackdropBlur, overlayGlassFill, MATERIAL_EPOCH
 } from '../../util/overlayMaterial';
 import { AvatarView } from '../chatlist/AvatarView';
-import { NativeGlassHost } from '../chat/NativeGlassHost';
+import { TopGlassAction } from '../chatlist/TopGlassAction';
+import { ProfileActionTile, ProfileHeroScrim } from './ProfileActionTile';
 import { ProfileMediaRow } from './ProfileMediaRow';
 import { ProfileContentRow, profileContentKey } from './ProfileContentRow';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
@@ -51,7 +52,7 @@ import { WebmStickerView } from '../chat/WebmStickerView';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import {
   COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY,
-  COLOR_TAB_SELECTED, COLOR_TAB_UNSELECTED, COLOR_TAB_PILL_BG, KEY_APP_DARK
+  KEY_APP_DARK
 } from '../../util/theme';
 import { AppBackdrop } from '../common/AppBackdrop';
 import { KEY_APP_BG_ON, KEY_FORCE_SINGLE_COLUMN
@@ -62,6 +63,7 @@ import { common } from '@kit.AbilityKit';
 import { publicLink } from '../../util/telegramLink';
 import { MUTE_LONG, setMute } from '../../store/ChatActions';
 import { str } from '../../util/strings';
+import { isOnlineStatusText } from '../../util/formatUserStatus';
 import {
   addContactRequest, importContactsRequest, searchUserByPhoneNumberRequest
 } from '../../util/contactAddRequest';
@@ -70,7 +72,7 @@ import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
 import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
 import { stackOf } from '../../util/navStacks';
 import { logE } from '../../util/log';
-import { MEDIA_GRID_COLS, mediaCellSize as mediaGridCellSize, mediaFallbackContentWidth } from '../../util/mediaGrid';
+import { MEDIA_GRID_COLS, mediaCellSize as mediaGridCellSize, mediaFallbackContentWidth, mediaRowHeight } from '../../util/mediaGrid';
 import { HdsNavDestination } from '@kit.UIDesignKit';
 import { emojiStatusVisible } from '../../util/emojiStatus';
 
@@ -80,8 +82,8 @@ const PAGE_BG: ResourceColor = $r('app.color.page_bg');
 const PROFILE_TAB_STORIES: string = 'profileStories';
 const PROFILE_TAB_RECEIVED_GIFTS: string = 'profileGifts';
 const PROFILE_TAB_GROUPS: string = 'commonGroups';
-const PROFILE_TAB_BAR_HEIGHT: number = 44;
-const PROFILE_TAB_INDICATOR_HEIGHT: number = 32;
+const PROFILE_TAB_BAR_HEIGHT: number = 50;
+const PROFILE_TAB_INDICATOR_HEIGHT: number = 3;
 
 interface UserProfileTab {
   key: string;
@@ -820,14 +822,16 @@ export struct ProfilePage {
     const key: string = this.currentProfileTabKey();
     let estBodyH: number = 168;
     if (key === PROFILE_TAB_STORIES) {
-      estBodyH = this.stories.length > 0 ? Math.ceil(this.stories.length / 3) * (this.storyCell() * 1.33) : 100;
+      estBodyH = this.stories.length > 0 ? Math.ceil(this.stories.length / 3) * (this.storyCell() * 1.33 + 4) : 100;
     } else if (key === PROFILE_TAB_RECEIVED_GIFTS) {
-      estBodyH = this.gifts.length > 0 ? Math.ceil(this.gifts.length / 3) * this.storyCell() : 100;
+      const rowH: number = mediaRowHeight(this.sharedRowW > 0 ? this.sharedRowW : mediaFallbackContentWidth(this.screenW));
+      estBodyH = this.gifts.length > 0 ? Math.ceil(this.gifts.length / 3) * rowH : 100;
     } else if (key === PROFILE_TAB_GROUPS) {
       estBodyH = this.groups.length > 0 ? this.groups.length * 58 : 100;
     } else if (this.sharedState === 'ready' && this.sharedItems.length > 0) {
+      const rowH: number = mediaRowHeight(this.sharedRowW > 0 ? this.sharedRowW : mediaFallbackContentWidth(this.screenW));
       estBodyH = (key === PROFILE_TAB_MEDIA || key === PROFILE_TAB_GIFS)
-        ? Math.ceil(this.sharedItems.length / 3) * this.sharedMediaCell()
+        ? Math.ceil(this.sharedItems.length / 3) * rowH
         : this.sharedItems.length * 68;
     }
     const needed: number = this.listViewH - (this.topSafe + 8) - PROFILE_TAB_BAR_HEIGHT;
@@ -991,7 +995,7 @@ export struct ProfilePage {
     const innerW: number = this.sharedRowW > 0
       ? this.sharedRowW
       : Math.max(120, this.screenW - this.pageMargin() * 2 - 2);
-    return Math.floor((innerW - 4) / 3);
+    return Math.floor((innerW - 28) / 3);
   }
 
   private formatDuration(totalSeconds: number): string {
@@ -1021,93 +1025,18 @@ export struct ProfilePage {
   glassCard() {
     .backgroundColor(this.profileGlassFill())
     .borderRadius(GLASS_RADIUS_CARD)
-    .border({ width: 0.7, color: $r('app.color.divider') })
-  }
-
-  @Styles
-  glassTile() {
-    .backgroundColor(this.profileGlassFill())
-    .borderRadius(GLASS_RADIUS_TILE)
-    .border({ width: 0.7, color: $r('app.color.divider') })
-  }
-
-  // 顶栏圆钮：玻璃交给系统沉浸材质，与聊天页顶栏那两颗同一副画法。
-  // 原来是自绘半透明底 + 0.7 描边，压在纯色页面底上只是一块灰白圆盘
-  // （没有折射也没有光影），用户 2026-11-25 要求换成系统玻璃。
-  @Builder
-  circleButton(symbol: string, onTap: () => void) {
-    Stack() {
-      NativeGlassHost({
-        hostWidth: 44,
-        hostHeight: 44,
-        hostRadius: 22,
-        dark: this.appDark,
-        surface: 'control'
-      });
-      Row() {
-        SymbolGlyph($r(symbol)).fontSize(22).fontColor([COLOR_TEXT_PRIMARY]);
-      }
-      .width(44).height(44)
-      .justifyContent(FlexAlign.Center)
-      .hitTestBehavior(HitTestMode.None);
-      // 材质承载层是 enabled(false) 的 Toggle，收不到触摸：透明圆钮接管点击。
-      Button({ type: ButtonType.Circle })
-        .width(44).height(44)
-        .backgroundColor(Color.Transparent)
-        .stateEffect(false)
-        .onClick(onTap);
-    }
-    .width(44).height(44);
-  }
-
-  // 与输入栏那个小程序键同一套图形：圆角程序框 + 顶边一条实心横条
-  // （读起来是一扇应用窗口）。这里原来用 sys.symbol.square_grid_2x2，
-  // 是 2×2 点阵、更像菜单，跟输入栏对不上（2026-11-20 用户要求统一）。
-  @Builder
-  miniAppGlyph(size: number) {
-    Stack({ alignContent: Alignment.TopStart }) {
-      Row().width('100%').height(size * 0.28).backgroundColor(COLOR_PRIMARY);
-      Row().width(size).height(size).borderRadius(size * 0.275)
-        .border({ width: size * 0.07, color: COLOR_PRIMARY });
-    }
-    .width(size).height(size).borderRadius(size * 0.275).clip(true);
-  }
-
-  @Builder
-  actionButtonMiniApp(label: string, onTap: () => void) {
-    Column({ space: 7 }) {
-      this.miniAppGlyph(24);
-      Text(label).fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-    }
-    .layoutWeight(1).height(86)
-    .justifyContent(FlexAlign.Center)
-    .glassTile()
-    .onClick(onTap);
-  }
-
-  @Builder
-  actionButton(symbol: string, label: string, onTap: () => void) {
-    Column({ space: 7 }) {
-      SymbolGlyph($r(symbol)).fontSize(24).fontColor([COLOR_PRIMARY]);
-      Text(label).fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-    }
-    .layoutWeight(1).height(86)
-    .justifyContent(FlexAlign.Center)
-    .glassTile()
-    .onClick(onTap);
+    .border({ width: 0.7, color: $r('app.color.home_row_divider') })
   }
 
   @Builder
   infoRow(value: string, label: string, valueColor: ResourceColor) {
     Column({ space: 2 }) {
       Text(value).fontSize(15).fontColor(valueColor).copyOption(CopyOptions.LocalDevice);
-      Text(label).fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+      Text(label).fontSize(12.5).fontColor($r('app.color.home_preview_text'));
     }
     .alignItems(HorizontalAlign.Start)
     .width('100%')
-    .padding({ top: 8, bottom: 8 });
+    .padding({ top: 10, bottom: 10 });
   }
 
   // ── 下拉放大头像（与「我的资料」共用 util/avatarMorph 的几何）──────────
@@ -1267,6 +1196,7 @@ export struct ProfilePage {
               decodeWidth: this.avatarDecodeW(),
               decodeHeight: this.avatarDecodeH()
             });
+            ProfileHeroScrim({ visible: this.isAvatarExpanded() });
           }
           .width(this.avatarPhotoW())
           .height(this.avatarPhotoH())
@@ -1279,7 +1209,7 @@ export struct ProfilePage {
         .backgroundColor(this.profileGlassFill())
         // 展开态环宽与圆角都收成 0 了，只剩这圈 0.7vp 描边压在照片四边——
         // 屏幕顶部与左右那条白线就是它。跟着环一起淡掉，别裁照片。
-        .border({ width: 0.7 * (1 - this.avatarRatio()), color: $r('app.color.divider') })
+        .border({ width: 0.7 * (1 - this.avatarRatio()), color: $r('app.color.home_row_divider') })
         .borderRadius(this.avatarBoxRadius())
         .shadow({
           radius: this.profileAvatarShadowRadius() * (1 - this.avatarRatio()),
@@ -1300,7 +1230,7 @@ export struct ProfilePage {
         .height(this.avatarBoxH())
         .offset({ x: 0, y: this.avatarOffsetY() });
         // 名字 / 状态：展开态变白、压在照片左下（ArkGram 就是这么排的）。
-        Column({ space: 8 }) {
+        Column({ space: 6 }) {
           Row({ space: 5 }) {
             Text(this.name)
               .fontSize(24).fontWeight(FontWeight.Bold)
@@ -1313,8 +1243,20 @@ export struct ProfilePage {
           }
           .alignItems(VerticalAlign.Center)
           .constraintSize({ maxWidth: '86%' });
-          Text(this.statusText).fontSize(13)
-            .fontColor(this.isAvatarExpanded() ? '#E6FFFFFF' : COLOR_TEXT_SECONDARY);
+          if (isOnlineStatusText(this.statusText)) {
+            Row({ space: 6 }) {
+              Circle({ width: 7, height: 7 })
+                .fill(this.isAvatarExpanded() ? '#6AEFB3' : '#25A473');
+              Text(this.statusText)
+                .fontSize(13.5)
+                .fontColor(this.isAvatarExpanded() ? '#F2FFFFFF' : $r('app.color.home_online_text'));
+            }
+            .alignItems(VerticalAlign.Center);
+          } else if (this.statusText !== '') {
+            Text(this.statusText)
+              .fontSize(13.5)
+              .fontColor(this.isAvatarExpanded() ? '#E6FFFFFF' : $r('app.color.home_preview_text'));
+          }
         }
         .width('100%')
         .height(AVATAR_TEXT_H)
@@ -1339,24 +1281,78 @@ export struct ProfilePage {
   @Builder
   actionsRow() {
     Row({ space: 8 }) {
-      this.actionButton('sys.symbol.message', str('cps_messages'), () => { this.sendMessage(); });
+      ProfileActionTile({
+        icon: 'sys.symbol.message',
+        label: str('cps_messages'),
+        fillColor: this.profileGlassFill(),
+        iconColor: COLOR_TEXT_PRIMARY,
+        labelColor: COLOR_TEXT_PRIMARY,
+        accentColor: COLOR_PRIMARY,
+        onTap: (): void => { this.sendMessage(); }
+      })
+        .layoutWeight(1);
       if (this.hasMainApp) {
         // 机器人打不了电话，电话/视频两格换成「打开应用」，按钮数不变。
-        this.actionButtonMiniApp(str('pp_open_app'), () => { this.openMainApp(); });
+        ProfileActionTile({
+          label: str('pp_open_app'),
+          fillColor: this.profileGlassFill(),
+          iconColor: COLOR_TEXT_PRIMARY,
+          labelColor: COLOR_TEXT_PRIMARY,
+          accentColor: COLOR_PRIMARY,
+          showMiniAppGlyph: true,
+          onTap: (): void => { this.openMainApp(); }
+        })
+          .layoutWeight(1);
       }
-      this.actionButton('sys.symbol.bell', str('cp_mute'), () => { this.toggleMute(); });
+      ProfileActionTile({
+        icon: 'sys.symbol.bell',
+        label: str('cp_mute'),
+        fillColor: this.profileGlassFill(),
+        iconColor: COLOR_TEXT_PRIMARY,
+        labelColor: COLOR_TEXT_PRIMARY,
+        accentColor: COLOR_PRIMARY,
+        onTap: (): void => { this.toggleMute(); }
+      })
+        .layoutWeight(1);
       if (!this.hasMainApp) {
-        this.actionButton('sys.symbol.phone', str('pp_call'), () => { this.startCall(false); });
-        this.actionButton('sys.symbol.video', str('storage_video'), () => { this.startCall(true); });
+        ProfileActionTile({
+          icon: 'sys.symbol.phone',
+          label: str('pp_call'),
+          fillColor: this.profileGlassFill(),
+          iconColor: COLOR_TEXT_PRIMARY,
+          labelColor: COLOR_TEXT_PRIMARY,
+          accentColor: COLOR_PRIMARY,
+          onTap: (): void => { this.startCall(false); }
+        })
+          .layoutWeight(1);
+        ProfileActionTile({
+          icon: 'sys.symbol.video',
+          label: str('storage_video'),
+          fillColor: this.profileGlassFill(),
+          iconColor: COLOR_TEXT_PRIMARY,
+          labelColor: COLOR_TEXT_PRIMARY,
+          accentColor: COLOR_PRIMARY,
+          onTap: (): void => { this.startCall(true); }
+        })
+          .layoutWeight(1);
       }
-      this.actionButton('sys.symbol.gift', str('cpp_gifts'), () => {
-        if (this.store !== null) {
-          this.store.loadAvailableGifts();
+      ProfileActionTile({
+        icon: 'sys.symbol.gift',
+        label: str('cpp_gifts'),
+        fillColor: this.profileGlassFill(),
+        iconColor: COLOR_TEXT_PRIMARY,
+        labelColor: COLOR_TEXT_PRIMARY,
+        accentColor: COLOR_PRIMARY,
+        onTap: (): void => {
+          if (this.store !== null) {
+            this.store.loadAvailableGifts();
+          }
+          this.showGiftPicker = true;
         }
-        this.showGiftPicker = true;
-      });
+      })
+        .layoutWeight(1);
     }
-    .width('100%').padding({ left: 12, right: 12, top: 14 });
+    .width('100%').padding({ left: this.pageMargin(), right: this.pageMargin(), top: 14 });
   }
 
   @Builder
@@ -1378,12 +1374,12 @@ export struct ProfilePage {
           Column({ space: 2 }) {
             Text(this.chTitle).fontSize(15).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-            Text(this.chPreview).fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+            Text(this.chPreview).fontSize(13).fontColor($r('app.color.home_preview_text'))
               .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis });
           }.alignItems(HorizontalAlign.Start).layoutWeight(1);
         }.width('100%');
       }
-      .width('100%').padding(12)
+      .width('100%').padding(16)
       .glassCard()
       .alignItems(HorizontalAlign.Start)
       .onClick(() => { this.openChat(this.personalChatId); });
@@ -1393,7 +1389,7 @@ export struct ProfilePage {
 
   @Builder
   sectionDivider() {
-    Divider().color($r('app.color.divider')).strokeWidth(0.7);
+    Divider().color($r('app.color.home_row_divider')).strokeWidth(0.5);
   }
 
   @Builder
@@ -1409,11 +1405,11 @@ export struct ProfilePage {
           }
           Column({ space: 2 }) {
             ExpandableText({ content: this.bio, entities: this.bioEntities });
-            Text($r('app.string.ae_bio')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+            Text($r('app.string.ae_bio')).fontSize(12.5).fontColor($r('app.color.home_preview_text'));
           }
           .alignItems(HorizontalAlign.Start)
           .width('100%')
-          .padding({ top: 8, bottom: 8 });
+          .padding({ top: 10, bottom: 10 });
         }
         if (this.usernames.length > 0) {
           if (this.phone !== '' || this.bio !== '') {
@@ -1424,13 +1420,17 @@ export struct ProfilePage {
               Text(`@${this.usernames[0]}`).fontSize(15).fontColor(COLOR_PRIMARY).copyOption(CopyOptions.LocalDevice);
               if (this.usernames.length > 1) {
                 Text(str('pp_also_usernames', this.usernames.slice(1).map((u: string) => `@${u}`).join(', ')))
-                  .fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+                  .fontSize(12.5).fontColor($r('app.color.home_preview_text'));
               } else {
-                Text($r('app.string.ae_username')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+                Text($r('app.string.ae_username')).fontSize(12.5).fontColor($r('app.color.home_preview_text'));
               }
             }.alignItems(HorizontalAlign.Start).layoutWeight(1);
-            SymbolGlyph($r('sys.symbol.qrcode')).fontSize(22).fontColor([COLOR_ICON_SECONDARY])
-              .onClick(() => { this.openQr(this.usernames.length > 0 ? this.usernames[0] : ''); });
+            Row() {
+              SymbolGlyph($r('sys.symbol.qrcode')).fontSize(22).fontColor([COLOR_PRIMARY]);
+            }
+            .width(44).height(44).margin({ right: -9 }).justifyContent(FlexAlign.Center)
+            .accessibilityText($r('app.string.mp_show_qr'))
+            .onClick(() => { this.openQr(this.usernames.length > 0 ? this.usernames[0] : ''); });
           }
           .width('100%').padding({ top: 8, bottom: 8 })
           .alignItems(VerticalAlign.Center);
@@ -1442,12 +1442,12 @@ export struct ProfilePage {
           Row() {
             Column({ space: 2 }) {
               Text(this.bizOpen ? $r('app.string.pp_open_now') : $r('app.string.pp_closed_now'))
-                .fontSize(15).fontColor(this.bizOpen ? '#34C759' : '#FF3B30');
-              Text($r('app.string.pp_opening_hours')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+                .fontSize(15).fontColor(this.bizOpen ? $r('app.color.home_online_text') : '#FF3B30');
+              Text($r('app.string.pp_opening_hours')).fontSize(12.5).fontColor($r('app.color.home_preview_text'));
             }.alignItems(HorizontalAlign.Start).layoutWeight(1);
             Text(this.bizHoursText).fontSize(14).fontColor(COLOR_TEXT_PRIMARY);
           }
-          .width('100%').padding({ top: 8, bottom: 8 })
+          .width('100%').padding({ top: 10, bottom: 10 })
           .alignItems(VerticalAlign.Center);
         }
         if (this.bizAddress !== '') {
@@ -1457,29 +1457,32 @@ export struct ProfilePage {
           Column({ space: 2 }) {
             Text(this.bizAddress).fontSize(15).fontColor(COLOR_PRIMARY)
               .copyOption(CopyOptions.LocalDevice);
-            Text($r('app.string.pp_location_tap')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+            Text($r('app.string.pp_location_tap')).fontSize(12.5).fontColor($r('app.color.home_preview_text'));
           }
           .alignItems(HorizontalAlign.Start)
           .width('100%')
-          .padding({ top: 8, bottom: 8 })
+          .padding({ top: 10, bottom: 10 })
           .onClick(() => { this.openMap(); });
         }
         if (this.phone === '' && this.bio === '' && this.usernames.length === 0
           && this.bizHoursText === '' && this.bizAddress === '') {
-          Text($r('app.string.cpp_no_profile')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY)
-            .padding({ top: 10, bottom: 10 });
+          Text($r('app.string.cpp_no_profile')).fontSize(14).fontColor($r('app.color.home_preview_text'))
+            .padding({ top: 12, bottom: 12 });
         }
       }
-      .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 4 })
+      .width('100%').padding({ left: 18, right: 18, top: 4, bottom: 4 })
       .alignItems(HorizontalAlign.Start);
-      Divider().color($r('app.color.divider')).strokeWidth(0.7).margin({ left: 12, right: 12 });
+      Divider().color($r('app.color.home_row_divider')).strokeWidth(0.5).margin({ left: 18, right: 18 });
       Row() {
         if (!this.isContact) {
           Column() { this.addContactCard(); }.layoutWeight(1);
-          Divider().vertical(true).height(24).color($r('app.color.divider')).strokeWidth(0.7);
+          Divider().vertical(true).height(22).color($r('app.color.home_row_divider')).strokeWidth(0.7);
         }
         Column() { this.secretChatCard(); }.layoutWeight(1);
-      }.width('100%');
+      }
+      .width('100%')
+      .constraintSize({ minHeight: 50 })
+      .alignItems(VerticalAlign.Center);
     }
     .glassCard()
     .clip(true)
@@ -1515,18 +1518,23 @@ export struct ProfilePage {
   @Builder
   secretChatCard() {
     Column() {
-      Row({ space: 12 }) {
+      Row({ space: 8 }) {
         SymbolGlyph($r('sys.symbol.lock_fill'))
-          .fontSize(22)
-          .fontColor(['#31C48D']);
+          .fontSize(18)
+          .fontColor([COLOR_PRIMARY]);
         Text($r('app.string.pp_start_secret'))
-          .fontSize(15)
+          .fontSize(14.5)
+          .fontWeight(FontWeight.Medium)
+          .maxLines(2)
+          .textAlign(TextAlign.Center)
           .flexShrink(1)
-          .fontColor('#31C48D');
+          .fontColor(COLOR_PRIMARY);
       }
       .width('100%')
+      .constraintSize({ minHeight: 50 })
       .justifyContent(FlexAlign.Center)
-      .padding(14)
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 10, right: 10, top: 10, bottom: 10 })
       .onClick((): void => { this.startSecretChat(); });
     }
     .width('100%');
@@ -1535,18 +1543,23 @@ export struct ProfilePage {
   @Builder
   addContactCard() {
     Column() {
-      Row({ space: 12 }) {
+      Row({ space: 8 }) {
         SymbolGlyph($r('sys.symbol.person_badge_plus'))
-          .fontSize(22)
+          .fontSize(18)
           .fontColor([COLOR_TEXT_PRIMARY]);
         Text($r('app.string.pp_add_contact'))
-          .fontSize(15)
+          .fontSize(14.5)
+          .fontWeight(FontWeight.Medium)
+          .maxLines(2)
+          .textAlign(TextAlign.Center)
           .flexShrink(1)
           .fontColor(COLOR_TEXT_PRIMARY);
       }
       .width('100%')
+      .constraintSize({ minHeight: 50 })
       .justifyContent(FlexAlign.Center)
-      .padding(14)
+      .alignItems(VerticalAlign.Center)
+      .padding({ left: 10, right: 10, top: 10, bottom: 10 })
       .onClick((): void => { this.addContact(); });
     }
     .width('100%');
@@ -1558,20 +1571,21 @@ export struct ProfilePage {
       Scroll(pinned ? this.pinnedTabScroller : this.tabScroller) {
         Stack({ alignContent: Alignment.TopStart }) {
           Row()
-            .width(pinned ? this.pinnedTabIndicatorW : this.tabIndicatorW)
+            .width(Math.max(18, (pinned ? this.pinnedTabIndicatorW : this.tabIndicatorW) - 18))
             .height(PROFILE_TAB_INDICATOR_HEIGHT)
             .borderRadius(PROFILE_TAB_INDICATOR_HEIGHT / 2)
-            .backgroundColor(COLOR_TAB_PILL_BG)
+            .backgroundColor(COLOR_TEXT_PRIMARY)
             .position({
-              x: pinned ? this.pinnedTabIndicatorX : this.tabIndicatorX,
-              y: (PROFILE_TAB_BAR_HEIGHT - PROFILE_TAB_INDICATOR_HEIGHT) / 2
+              x: (pinned ? this.pinnedTabIndicatorX : this.tabIndicatorX) + 9,
+              y: PROFILE_TAB_BAR_HEIGHT - 8
             });
           Row() {
             ForEach(this.visibleProfileTabs(), (tab: UserProfileTab, index: number) => {
               Row() {
-                Text(tab.label).fontSize(14)
-                  .fontWeight(this.profTab === index ? FontWeight.Medium : FontWeight.Normal)
-                  .fontColor(this.profTab === index ? COLOR_TAB_SELECTED : COLOR_TAB_UNSELECTED)
+                Text(tab.label)
+                  .fontSize(this.profTab === index ? 16 : 14.5)
+                  .fontWeight(this.profTab === index ? FontWeight.Bold : FontWeight.Normal)
+                  .fontColor(this.profTab === index ? COLOR_TEXT_PRIMARY : $r('app.color.home_preview_text'))
                   .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
               }
               .height(PROFILE_TAB_BAR_HEIGHT)
@@ -1606,7 +1620,7 @@ export struct ProfilePage {
               .onClick((): void => { this.selectProfileTab(index); });
             }, (tab: UserProfileTab) => tab.key);
           }
-          .height(PROFILE_TAB_BAR_HEIGHT).padding({ left: 8, right: 8 });
+          .height(PROFILE_TAB_BAR_HEIGHT).padding({ left: 10, right: 10 });
         }
       }
       .scrollable(ScrollDirection.Horizontal)
@@ -1627,14 +1641,14 @@ export struct ProfilePage {
           this.ensureProfileTabVisible(this.profTab);
         }
       });
-      Divider().strokeWidth(0.5).color($r('app.color.divider'));
+      Divider().strokeWidth(0.5).color($r('app.color.home_row_divider'));
     }
     .width('100%');
   }
 
   @Builder
   emptyHint(text: string) {
-    Text(text).fontSize(14).fontColor(COLOR_TEXT_SECONDARY)
+    Text(text).fontSize(14).fontColor($r('app.color.home_preview_text'))
       .width('100%').textAlign(TextAlign.Center)
       .padding({ top: 30, bottom: 30 });
   }
@@ -1645,26 +1659,30 @@ export struct ProfilePage {
       this.emptyHint(str('mp_no_stories'));
     } else {
       Flex({ wrap: FlexWrap.Wrap }) {
-        ForEach(this.stories, (it: StoryItem) => {
+        ForEach(this.stories, (it: StoryItem, index: number) => {
           Stack({ alignContent: Alignment.BottomStart }) {
             if (it.thumbPath !== '') {
               Image(it.thumbPath.startsWith('/') ? `file://${it.thumbPath}` : it.thumbPath).draggable(false)
-                .width(this.storyCell()).height(this.storyCell() * 1.33).objectFit(ImageFit.Cover);
+                .width('100%').height('100%').objectFit(ImageFit.Cover);
             } else {
-              Column().width(this.storyCell()).height(this.storyCell() * 1.33).backgroundColor('#D8D8D8');
+              Column().width('100%').height('100%').backgroundColor($r('app.color.home_search_fill'));
             }
             if (it.isVideo) {
               Text(`▶ ${this.formatDuration(it.duration)}`)
                 .fontSize(11).fontColor(Color.White)
-                .backgroundColor('#00000066').borderRadius(4)
-                .padding({ left: 4, right: 4, top: 1, bottom: 1 })
-                .margin({ left: 6, bottom: 6 });
+                .backgroundColor('#840B1218').borderRadius(6)
+                .padding({ left: 5, right: 5, top: 2, bottom: 2 })
+                .margin({ left: 7, bottom: 7 });
             }
           }
           .width(this.storyCell()).height(this.storyCell() * 1.33)
-          .margin({ right: 1, bottom: 1 });
+          .borderRadius(9)
+          .clip(true)
+          .margin({ right: index % 3 === 2 ? 0 : 4, bottom: 4 });
         }, (it: StoryItem) => `story_${it.id}_${it.thumbPath}`);
-      }.width('100%');
+      }
+      .width('100%')
+      .padding({ left: 9, right: 9, top: 6, bottom: 16 });
     }
   }
 
@@ -1692,7 +1710,7 @@ export struct ProfilePage {
     } else {
       LazyForEach(this.giftRowsData, (row: GiftItem[], index: number) => {
         ListItem() {
-          ProfileGiftRow({ gifts: row, cellSize: this.storyCell() });
+          ProfileGiftRow({ gifts: row });
         }
         .onSizeChange((_old: SizeOptions, size: SizeOptions): void => {
           this.noteSharedRowWidth(Number(size.width));
@@ -1743,7 +1761,7 @@ export struct ProfilePage {
           Column() {
             CommonGroupRow({ group: g });
             if (index < this.groups.length - 1) {
-              Divider().strokeWidth(0.7).color($r('app.color.divider')).margin({ left: 68 });
+              Divider().strokeWidth(0.5).color($r('app.color.home_row_divider')).margin({ left: 68, right: 16 });
             }
           }
           .width('100%');
@@ -2200,7 +2218,7 @@ export struct ProfilePage {
         .borderRadius({ topLeft: GLASS_RADIUS_CARD, topRight: GLASS_RADIUS_CARD, bottomLeft: 0, bottomRight: 0 })
         .border({
           width: { top: 0.7, left: 0.7, right: 0.7, bottom: 0 },
-          color: $r('app.color.divider')
+          color: $r('app.color.home_row_divider')
         })
         .clip(true)
         .zIndex(8);
@@ -2225,10 +2243,28 @@ export struct ProfilePage {
       // 展开态照片顶边在安全区下沿、左右各让出 pageMargin，两颗钮跟着 ratio 再往里让
       // AVATAR_BUTTON_INSET，正好落在照片的两个上角里面、不超出（用户 2026-11-25）。
       Row() {
-        this.circleButton('sys.symbol.chevron_left', () => { this.goBack(); });
+        TopGlassAction({
+          actionSize: 44,
+          icon: 'sys.symbol.chevron_left',
+          dark: this.appDark,
+          overPhoto: this.isAvatarExpanded(),
+          iconColor: this.isAvatarExpanded() ? '#FFFFFF' : COLOR_TEXT_PRIMARY,
+          accentColor: COLOR_PRIMARY,
+          label: $r('app.string.back'),
+          onTap: (): void => { this.goBack(); }
+        });
         Blank().layoutWeight(1);
         if (this.moreMenuItems().length > 0) {
-          this.circleButton('sys.symbol.more', () => { this.openMoreMenu(); });
+          TopGlassAction({
+            actionSize: 44,
+            icon: 'sys.symbol.more',
+            dark: this.appDark,
+            overPhoto: this.isAvatarExpanded(),
+            iconColor: this.isAvatarExpanded() ? '#FFFFFF' : COLOR_TEXT_PRIMARY,
+            accentColor: COLOR_PRIMARY,
+            label: $r('app.string.mp_more_actions'),
+            onTap: (): void => { this.openMoreMenu(); }
+          });
         }
       }
       .width('100%')
@@ -2291,12 +2327,12 @@ struct CommonGroupRow {
     Row({ space: 12 }) {
       AvatarView({
         avatarPath: this.group.avatarPath, initials: this.group.initials,
-        colorSeed: this.group.id, avatarSize: 42
+        colorSeed: this.group.id, avatarSize: 40
       });
-      Text(this.group.title).fontSize(15).fontColor(COLOR_TEXT_PRIMARY)
+      Text(this.group.title).fontSize(15.5).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
         .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
     }
-    .width('100%').padding({ left: 14, right: 14, top: 8, bottom: 8 });
+    .width('100%').padding({ left: 16, right: 16, top: 10, bottom: 10 });
   }
 }
 
@@ -2305,24 +2341,33 @@ struct CommonGroupRow {
 @Component
 struct ProfileGiftRow {
   @Prop gifts: GiftItem[] = [];
-  @Prop cellSize: number = 100;
 
   build() {
-    Row() {
+    Row({ space: 4 }) {
       ForEach(this.gifts, (g: GiftItem) => {
-        if (g.stickerPath !== '') {
-          Image(g.stickerPath.startsWith('/') ? `file://${g.stickerPath}` : g.stickerPath).draggable(false)
-            .width(this.cellSize).height(this.cellSize).objectFit(ImageFit.Contain)
-            .padding(10);
-        } else {
-          // 没有位图缩略图的动态贴纸（TGS/WEBM）Image 画不出来，给一个礼物符号而不是空格子。
-          Text('🎁').fontSize(40)
-            .width(this.cellSize).height(this.cellSize)
-            .textAlign(TextAlign.Center);
+        Stack({ alignContent: Alignment.Center }) {
+          if (g.stickerPath !== '') {
+            Image(g.stickerPath.startsWith('/') ? `file://${g.stickerPath}` : g.stickerPath).draggable(false)
+              .width('100%').height('100%').objectFit(ImageFit.Contain)
+              .padding(10);
+          } else {
+            // 没有位图缩略图的动态贴纸（TGS/WEBM）Image 画不出来，给一个礼物符号而不是空格子。
+            Text('🎁').fontSize(40)
+              .textAlign(TextAlign.Center);
+          }
         }
+        .layoutWeight(1)
+        .aspectRatio(1);
       }, (g: GiftItem): string => `gift_${g.id}_${g.stickerPath}`);
+      if (this.gifts.length < 3) {
+        Blank().layoutWeight(1);
+      }
+      if (this.gifts.length < 2) {
+        Blank().layoutWeight(1);
+      }
     }
     .width('100%')
+    .padding({ left: 9, right: 9, bottom: 4 })
     .justifyContent(FlexAlign.Start);
   }
 }

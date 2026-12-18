@@ -68,7 +68,7 @@ export struct AccountSwitchPopup {
       Stack() {
         AvatarView({ avatarPath: a.avatarPath, initials: initialsOf(a.name), colorSeed: a.userId, avatarSize: AVATAR_SIZE });
       }
-      .width(AVATAR_BOX).height(AVATAR_BOX).borderRadius(AVATAR_BOX / 2)
+      .width(AVATAR_BOX).height(AVATAR_BOX).borderRadius(AVATAR_SIZE / 3 + ACTIVE_RING_WIDTH)
       .border({
         width: ACTIVE_RING_WIDTH,
         color: a.slotId === this.activeSlotId ? COLOR_PRIMARY : Color.Transparent

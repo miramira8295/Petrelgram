@@ -594,14 +594,22 @@ export struct MainTabBody {
     });
   }
 
-  // 当前档位：手机（含平板强制单栏）紧凑 62，平板分栏宽松 72。
-  private spec(): ChatRowSpec {
-    return chatRowSpec(isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait));
+  private isCompactRow(): boolean {
+    return !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
   }
 
-  // 归档入口和会话行一样高，跟着档位走。
+  // 当前档位：手机（含平板强制单栏）紧凑 62，平板分栏宽松 72。
+  private spec(): ChatRowSpec {
+    return chatRowSpec(!this.isCompactRow());
+  }
+
+  // 归档入口和会话行一样高，跟着档位走（连续面板紧凑态 68，与 ChatRow 对齐）。
   private archiveRowHeight(): number {
-    return this.spec().minHeight;
+    return this.continuousPanel && this.isCompactRow() ? 68 : this.spec().minHeight;
+  }
+
+  private archiveAvatarSize(): number {
+    return this.continuousPanel && this.isCompactRow() ? 48 : this.spec().avatar;
   }
 
   private archiveExtent(): number {
@@ -761,7 +769,7 @@ export struct MainTabBody {
   }
 
   private archiveFill(pressed: boolean): ResourceColor {
-    if (this.continuousPanel) { return pressed ? '#14000000' : Color.Transparent; }
+    if (this.continuousPanel) { return pressed ? $r('app.color.press_overlay') : Color.Transparent; }
     if (!this.archiveGlassOn()) {
       return pressed ? $r('app.color.surface_alt') : $r('app.color.surface');
     }
@@ -780,8 +788,8 @@ export struct MainTabBody {
 
   @Builder
   archiveHeader() {
-    Row({ space: 12 }) {
-      // 照会话行的头像规格画一颗"归档头像"：灰底圆形，白色归档图标。
+    Row({ space: 14 }) {
+      // 照会话行的头像规格画一颗"归档头像"：灰底圆角方形，白色归档图标。
       // 出错态换成红一点的底和感叹号，一眼能分出"这行现在是重试"。
       Row() {
         SymbolGlyph(this.archiveLoadFailed
@@ -791,20 +799,28 @@ export struct MainTabBody {
           .rotate({ angle: this.archivePulling && this.archiveReady ? 180 : 0 })
           .animation({ duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 250), curve: Curve.EaseOut });
       }
-      .width(this.spec().avatar).height(this.spec().avatar)
-      .borderRadius(this.spec().avatar / 2)
+      .width(this.archiveAvatarSize()).height(this.archiveAvatarSize())
+      .borderRadius(this.archiveAvatarSize() / 3)
       .justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
       .backgroundColor(this.archiveLoadFailed ? '#E64646' : this.archiveReady ? this.accent() : COLOR_MUTED_BADGE)
       .animation({ duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 230), curve: Curve.EaseOut });
       // 标题 + 最新消息预览，字号/颜色与普通会话行逐项相同（17 中粗 / 14 次级，
       // 发送者用强调色）。取不到最新一条时只有标题，行高不变。
       Column({ space: 6 }) {
-        Text(this.archiveLoadFailed ? $r('app.string.cl_archive_failed_tap') : this.archivePulling
-          ? (this.archiveReady ? $r('app.string.cl_archive_release') : $r('app.string.cl_archive_pull'))
-          : $r('app.string.ap_title'))
-          .fontSize(17).fontWeight(FontWeight.Medium)
-          .fontColor(COLOR_TEXT_PRIMARY)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+        Row({ space: 8 }) {
+          Text(this.archiveLoadFailed ? $r('app.string.cl_archive_failed_tap') : this.archivePulling
+            ? (this.archiveReady ? $r('app.string.cl_archive_release') : $r('app.string.cl_archive_pull'))
+            : $r('app.string.ap_title'))
+            .fontSize(17).fontWeight(FontWeight.Medium)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1);
+          if (!this.archivePulling && !this.archiveLoadFailed && this.archiveTop !== null) {
+            Text(formatTime(this.archiveTop?.lastMessageDate ?? 0, Math.floor(Date.now() / 1000)))
+              .fontSize(12).fontColor(this.continuousPanel ? $r('app.color.home_meta_text') : COLOR_TEXT_SECONDARY)
+              .flexShrink(0);
+          }
+        }.width('100%').alignItems(VerticalAlign.Center);
         if (!this.archivePulling && !this.archiveLoadFailed && this.archiveTop !== null) {
           Row() {
             Text(`${this.archiveTop?.title ?? ''}: `)
@@ -812,7 +828,7 @@ export struct MainTabBody {
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
               .flexShrink(0);
             Text(this.archiveTop?.lastMessageText ?? '')
-              .fontSize(14).fontColor(COLOR_TEXT_SECONDARY)
+              .fontSize(14).fontColor(this.continuousPanel ? $r('app.color.home_preview_text') : COLOR_TEXT_SECONDARY)
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
               .layoutWeight(1);
           }.width('100%');
@@ -820,13 +836,6 @@ export struct MainTabBody {
       }
       .alignItems(HorizontalAlign.Start)
       .layoutWeight(1);
-      if (!this.archivePulling && !this.archiveLoadFailed && this.archiveTop !== null) {
-        // 和普通会话行一样贴着标题那一行——外层 Row 是垂直居中的，只有这一个
-        // 元素时时间会跑到两行的正中间，看着和别的行错位。
-        Text(formatTime(this.archiveTop?.lastMessageDate ?? 0, Math.floor(Date.now() / 1000)))
-          .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).flexShrink(0)
-          .alignSelf(ItemAlign.Start).margin({ top: 3 });
-      }
     }
     // 与 ChatRow 的卡片同一套规格：同样的左右收进、外边距、头像内缩（对齐顶部标题）、圆角 16、0.5 描边、
     // 玻璃与按压态。
@@ -837,7 +846,7 @@ export struct MainTabBody {
         bottom: this.continuousPanel ? 0 : CHAT_ROW_VERTICAL_GUTTER
     })
     .height(this.archiveRowHeight())
-    .padding({ left: HOME_CARD_INSET_VP, right: ROW_PAD_H })
+    .padding(this.continuousPanel ? { left: 17, right: 17 } : { left: HOME_CARD_INSET_VP, right: ROW_PAD_H })
     .borderRadius(this.continuousPanel ? 0 : 16)
     .border({
       // 只有玻璃档才描边，理由见 ChatRow 那一处：`appWallpaperOn` 对纯色背景

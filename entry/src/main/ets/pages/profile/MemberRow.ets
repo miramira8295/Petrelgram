@@ -7,7 +7,8 @@ import {
   MEMBER_ACTION_REMOVE, MEMBER_ACTION_RESTRICT, MEMBER_ACTION_TITLE, MemberMenuOptions,
   noMemberMenu
 } from '../../util/memberMenu';
-import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../../util/theme';
+import { isOnlineStatusText } from '../../util/formatUserStatus';
 import { str } from '../../util/strings';
 import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
@@ -102,33 +103,36 @@ export struct MemberRow {
 
   @Builder
   rowBody() {
-    Row({ space: 10 }) {
+    Row({ space: 12 }) {
       AvatarView({
         avatarPath: this.member.avatarPath, initials: this.member.initials,
-        colorSeed: this.member.userId, avatarSize: 46
+        colorSeed: this.member.userId, avatarSize: 40
       });
       Column({ space: 2 }) {
         Text(this.member.name).fontSize(15.5).fontWeight(FontWeight.Medium)
           .fontColor(COLOR_TEXT_PRIMARY)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        Text(this.member.status).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+        Text(this.member.status).fontSize(13)
+          .fontColor(isOnlineStatusText(this.member.status)
+            ? $r('app.color.home_online_text') : $r('app.color.home_preview_text'));
       }.alignItems(HorizontalAlign.Start).layoutWeight(1);
       // 身份/成员标签。普通成员默认不挂（避免整列都是标签），但被打了
       // chatMemberTag 的成员例外——标签就是打给所有人看的。
       if (this.member.role !== MEMBER_ROLE_NONE || this.member.tag !== '') {
         Text(this.member.tag !== '' ? this.member.tag : this.roleLabel())
-          .fontSize(11.5).fontColor($r('app.color.tag_text'))
+          .fontSize(11.5).fontColor(COLOR_PRIMARY)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
           .constraintSize({ maxWidth: 96 })
           .padding({ left: 8, right: 8, top: 3, bottom: 3 })
-          .backgroundColor($r('app.color.selected_pill'))
-          .borderRadius(9)
+          .backgroundColor($r('app.color.home_search_fill'))
+          .borderRadius(10)
           .flexShrink(0);
       }
       SymbolGlyph($r('sys.symbol.chevron_right'))
-        .fontSize(13).fontColor([COLOR_ICON_SECONDARY]);
+        .fontSize(13).fontColor([$r('app.color.home_meta_text')]);
     }
-    .width('100%').padding({ left: 15, right: 13, top: 11, bottom: 11 })
+    .width('100%').constraintSize({ minHeight: 61 })
+    .padding({ left: 16, right: 14, top: 10, bottom: 10 })
     .alignItems(VerticalAlign.Center)
     .stateStyles({ normal: this.rowNormalStyle, pressed: this.rowPressedStyle })
     .hoverEffect(HoverEffect.Highlight)
@@ -161,9 +165,8 @@ export struct MemberRow {
         this.rowBody();
       }
       if (this.showDivider) {
-        // 玻璃上的分隔线要更淡：0.7 的实线在半透明底上显得很硬。
-        Divider().color($r('app.color.divider')).opacity(0.5).strokeWidth(0.5)
-          .margin({ left: 67 });
+        Divider().color($r('app.color.home_row_divider')).strokeWidth(0.5)
+          .margin({ left: 68, right: 16 });
       }
     }.width('100%');
   }

@@ -51,7 +51,7 @@ import {
   PROFILE_TAB_VIDEO_NOTES, PROFILE_TAB_GIFS, PROFILE_TAB_GIFTS
 } from '../../store/ChatProfileStore';
 import {
-  GLASS_GAP, GLASS_RADIUS_CARD, GLASS_RADIUS_CHIP,
+  GLASS_GAP, GLASS_RADIUS_CARD,
   GLASS_RADIUS_TILE
 } from './ProfileGlass';
 import {
@@ -62,14 +62,15 @@ import {
   surfaceGlassFill
 } from '../../util/surfaceGlass';
 import { AvatarView } from '../chatlist/AvatarView';
-import { NativeGlassHost } from '../chat/NativeGlassHost';
+import { TopGlassAction } from '../chatlist/TopGlassAction';
+import { ProfileActionTile, ProfileHeroScrim, ProfileMuteTile, ProfileSecondaryAction } from './ProfileActionTile';
 import { AvatarViewer } from '../common/AvatarViewer';
 import { getMessageFilterStore, MESSAGE_FILTER_EPOCH } from '../../store/MessageFilterStore';
 import { MessageFilterRouteParam } from '../main/MessageFilterPage';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import {
   COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY,
-  COLOR_TAB_SELECTED, COLOR_TAB_UNSELECTED, COLOR_TAB_PILL_BG, KEY_APP_DARK
+  KEY_APP_DARK
 } from '../../util/theme';
 import { ExpandableText } from './ExpandableText';
 import {
@@ -90,7 +91,7 @@ import { openLocalFile } from '../../util/openLocalFile';
 import { fileOpenMimeType } from '../../util/fileMessage';
 import { navigateToProfile } from '../../util/profileNav';
 import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
-import { MEDIA_GRID_COLS, mediaCellSize as mediaGridCellSize, mediaFallbackContentWidth } from '../../util/mediaGrid';
+import { MEDIA_GRID_COLS, mediaCellSize as mediaGridCellSize, mediaFallbackContentWidth, mediaRowHeight } from '../../util/mediaGrid';
 import { HdsNavDestination } from '@kit.UIDesignKit';
 
 // 等上下文菜单收起再弹确认框。菜单是独立子窗口，收起过程中弹出的
@@ -99,8 +100,8 @@ const MENU_DISMISS_MS: number = 150;
 
 const CARD_BG: ResourceColor = $r('app.color.surface');
 const CARD_RADIUS: number = 14;
-const DETAIL_TAB_BAR_HEIGHT: number = 44;
-const DETAIL_TAB_INDICATOR_HEIGHT: number = 32;
+const DETAIL_TAB_BAR_HEIGHT: number = 50;
+const DETAIL_TAB_INDICATOR_HEIGHT: number = 3;
 // 输入到真正下发搜索之间的防抖窗口。
 const CONTENT_QUERY_DEBOUNCE_MS: number = 250;
 // 资料页 List 在可视区外多备的行数（成员行、文件行、媒体行都不贵）。
@@ -631,12 +632,6 @@ export struct ChatProfilePage {
     navigateToChat(params, 'content').catch(logChatNavFailure);
   }
 
-  private openSearchInChat(): void {
-    if (this.chatId === 0) { return; }
-    const params: Record<string, Object> = { 'chatId': this.chatId, 'startSearch': true };
-    navigateToChat(params, 'content').catch(logChatNavFailure);
-  }
-
 
   private leaveCurrentChat(): void {
     this.getUIContext().getPromptAction().showDialog({
@@ -995,8 +990,9 @@ export struct ChatProfilePage {
     if (this.currentTabKey() === PROFILE_TAB_MEMBERS) {
       estBodyH = this.members.length > 0 ? this.members.length * 64 : 176;
     } else if (this.contentState === 'ready' && this.contentItems.length > 0) {
+      const rowH: number = mediaRowHeight(this.mediaRowW > 0 ? this.mediaRowW : mediaFallbackContentWidth(this.screenW));
       estBodyH = (this.currentTabKey() === PROFILE_TAB_MEDIA || this.currentTabKey() === PROFILE_TAB_GIFS)
-        ? Math.ceil(this.contentItems.length / 3) * this.mediaCellSize()
+        ? Math.ceil(this.contentItems.length / 3) * rowH
         : this.contentItems.length * 68;
     }
     const needed: number = this.listViewH - (this.topSafe + 4) - this.pinnedHeaderH;
@@ -1330,136 +1326,62 @@ export struct ChatProfilePage {
   glassCard() {
     .backgroundColor(this.cardFill())
     .borderRadius(GLASS_RADIUS_CARD)
-    .border({ width: 0.7, color: $r('app.color.divider') })
-  }
-
-  @Styles
-  glassTile() {
-    .backgroundColor(this.cardFill())
-    .borderRadius(GLASS_RADIUS_TILE)
-    .border({ width: 0.7, color: $r('app.color.divider') })
-  }
-
-  // 顶栏圆钮：玻璃交给系统沉浸材质（与聊天页顶栏那两颗同一副画法），
-  // 原来那块自绘半透明底 + 0.7 描边在纯色底上只是灰白圆盘。
-  @Builder
-  circleButton(symbol: string, onTap: () => void) {
-    Stack() {
-      NativeGlassHost({
-        hostWidth: 44,
-        hostHeight: 44,
-        hostRadius: 22,
-        dark: this.appDark,
-        surface: 'control'
-      });
-      Row() {
-        SymbolGlyph($r(symbol)).fontSize(22).fontColor([COLOR_TEXT_PRIMARY]);
-      }
-      .width(44).height(44)
-      .justifyContent(FlexAlign.Center)
-      .hitTestBehavior(HitTestMode.None);
-      // 材质承载层是 enabled(false) 的 Toggle，收不到触摸：透明圆钮接管点击。
-      Button({ type: ButtonType.Circle })
-        .width(44).height(44)
-        .backgroundColor(Color.Transparent)
-        .stateEffect(false)
-        .onClick(onTap);
-    }
-    .width(44).height(44);
-  }
-
-  @Builder
-  actionButton(symbol: string, label: string, onTap: () => void) {
-    Column({ space: 7 }) {
-      SymbolGlyph($r(symbol)).fontSize(24).fontColor([COLOR_PRIMARY]);
-      Text(label).fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-    }
-    .layoutWeight(1).height(86)
-    .justifyContent(FlexAlign.Center)
-    .glassTile()
-    .onClick(onTap);
+    .border({ width: 0.7, color: $r('app.color.home_row_divider') })
   }
 
   @Builder
   primaryActionButton() {
-    Column({ space: 7 }) {
-      if (this.joinRequestSent) {
-        SymbolGlyph($r('sys.symbol.checkmark_circle')).fontSize(24).fontColor([COLOR_PRIMARY]);
-      } else if (this.membershipState === 'joinable') {
-        SymbolGlyph($r('sys.symbol.person_badge_plus')).fontSize(24).fontColor([COLOR_PRIMARY]);
-      } else {
-        SymbolGlyph($r('sys.symbol.message')).fontSize(24).fontColor([COLOR_PRIMARY]);
-      }
-      Text(this.primaryActionLabel()).fontSize(13).fontWeight(FontWeight.Medium)
-        .fontColor(COLOR_PRIMARY).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-    }
-    .layoutWeight(1).height(86)
-    .justifyContent(FlexAlign.Center)
-    .glassTile()
-    .opacity(this.membershipState === 'blocked' || this.membershipState === 'checking' ? 0.55 : 1)
-    .enabled(this.membershipState === 'writable' ||
-      (this.membershipState === 'joinable' && !this.joining && !this.joinRequestSent))
-    .onClick((): void => {
-      if (this.membershipState === 'writable') {
-        this.openChat();
-      } else {
-        this.joinChat();
+    ProfileActionTile({
+      icon: this.joinRequestSent
+        ? 'sys.symbol.checkmark_circle'
+        : (this.membershipState === 'joinable' ? 'sys.symbol.person_badge_plus' : 'sys.symbol.message'),
+      label: this.primaryActionLabel(),
+      fillColor: this.cardFill(),
+      iconColor: COLOR_TEXT_PRIMARY,
+      labelColor: COLOR_TEXT_PRIMARY,
+      accentColor: COLOR_PRIMARY,
+      tileEnabled: this.membershipState === 'writable' ||
+        (this.membershipState === 'joinable' && !this.joining && !this.joinRequestSent),
+      tileOpacity: this.membershipState === 'blocked' || this.membershipState === 'checking' ? 0.55 : 1,
+      onTap: (): void => {
+        if (this.membershipState === 'writable') {
+          this.openChat();
+        } else {
+          this.joinChat();
+        }
       }
     });
   }
 
-  // Dedicated builder (not the param-based actionButton): @Builder value
-  // params don't re-evaluate on @State change, so the icon/label would stick.
+  // Dedicated builder: animated TransitionEffect inside the mute tile switches icon cleanly.
   @Builder
   muteButton() {
-    Column({ space: 7 }) {
-      Stack() {
-        if (this.isMuted) {
-          SymbolGlyph($r('sys.symbol.bell')).fontSize(24).fontColor([COLOR_PRIMARY])
-            .transition(TransitionEffect.OPACITY
-              .combine(TransitionEffect.scale({ x: 0.4, y: 0.4 }))
-              .animation({
-                duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 220), curve: Curve.EaseOut
-              }));
-        } else {
-          SymbolGlyph($r('sys.symbol.bell_slash')).fontSize(24).fontColor([COLOR_PRIMARY])
-            .transition(TransitionEffect.OPACITY
-              .combine(TransitionEffect.scale({ x: 0.4, y: 0.4 }))
-              .animation({
-                duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 220), curve: Curve.EaseOut
-              }));
-        }
-      }.height(26);
-      Text(this.isMuted ? $r('app.string.cp_unmute') : $r('app.string.cp_mute'))
-        .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-    }
-    .layoutWeight(1).height(86)
-    .justifyContent(FlexAlign.Center)
-    .glassTile()
-    .onClick(() => { this.toggleMute(); });
+    ProfileMuteTile({
+      isMuted: this.isMuted,
+      fillColor: this.cardFill(),
+      onTap: (): void => { this.toggleMute(); }
+    });
   }
 
   @Builder
   liveButton() {
-    Column({ space: 7 }) {
-      SymbolGlyph($r('sys.symbol.camera')).fontSize(24).fontColor([COLOR_PRIMARY]);
-      Text(this.creatingLive ? $r('app.string.processing_short') : $r('app.string.lv_stream'))
-        .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-    }
-    .layoutWeight(1).height(86)
-    .justifyContent(FlexAlign.Center)
-    .glassTile()
-    .enabled(!this.creatingLive)
-    .opacity(this.creatingLive ? 0.62 : 1)
-    .onClick((): void => { this.createLiveMenu(); });
+    ProfileActionTile({
+      icon: 'sys.symbol.camera',
+      label: this.creatingLive ? $r('app.string.processing_short') : $r('app.string.lv_stream'),
+      fillColor: this.cardFill(),
+      iconColor: COLOR_TEXT_PRIMARY,
+      labelColor: COLOR_TEXT_PRIMARY,
+      accentColor: COLOR_PRIMARY,
+      busy: this.creatingLive,
+      tileEnabled: !this.creatingLive,
+      tileOpacity: this.creatingLive ? 0.62 : 1,
+      onTap: (): void => { this.createLiveMenu(); }
+    });
   }
 
   @Builder
   sectionDivider() {
-    Divider().color($r('app.color.divider')).strokeWidth(0.7);
+    Divider().color($r('app.color.home_row_divider')).strokeWidth(0.5);
   }
 
   // ── 下拉放大头像（与「我的资料」「联系人资料」共用 util/avatarMorph）──────
@@ -1604,13 +1526,31 @@ export struct ChatProfilePage {
   header() {
     Column({ space: AVATAR_HEAD_GAP }) {
       Row() {
-        this.circleButton('sys.symbol.chevron_left', () => { this.goBack(); });
-        Blank().layoutWeight(1);
-        // Top-right is the leave action; everything else lives in the
-        // actions-row 更多 menu.
-        this.circleButton('sys.symbol.arrow_right_and_square', () => {
-          if (this.chatId !== 0) { this.leaveCurrentChat(); }
+        TopGlassAction({
+          actionSize: 44,
+          icon: 'sys.symbol.chevron_left',
+          dark: this.appDark,
+          overPhoto: this.isAvatarExpanded(),
+          iconColor: this.isAvatarExpanded() ? '#FFFFFF' : COLOR_TEXT_PRIMARY,
+          accentColor: COLOR_PRIMARY,
+          label: $r('app.string.back'),
+          onTap: (): void => { this.goBack(); }
         });
+        Blank().layoutWeight(1);
+        if (this.chatId !== 0 && this.membershipState === 'writable') {
+          TopGlassAction({
+            actionSize: 44,
+            icon: 'sys.symbol.arrow_right_and_square',
+            dark: this.appDark,
+            overPhoto: this.isAvatarExpanded(),
+            iconColor: this.isAvatarExpanded() ? '#FFFFFF' : COLOR_TEXT_PRIMARY,
+            accentColor: COLOR_PRIMARY,
+            label: this.isChannel ? $r('app.string.cp_leave_channel') : $r('app.string.cp_leave_group'),
+            onTap: (): void => {
+              if (this.chatId !== 0) { this.leaveCurrentChat(); }
+            }
+          });
+        }
       }
       .width('100%')
       .height(AVATAR_HEAD_ROW)
@@ -1620,7 +1560,7 @@ export struct ChatProfilePage {
         left: this.pageMargin() + AVATAR_BUTTON_INSET * this.avatarRatio(),
         right: this.pageMargin() + AVATAR_BUTTON_INSET * this.avatarRatio()
       })
-      .offset({ x: 0, y: (AVATAR_BUTTON_INSET + 4) * this.avatarRatio() })
+      .offset({ x: 0, y: (this.topSafe + 8 - this.avatarTopPad()) + AVATAR_BUTTON_INSET * this.avatarRatio() })
       .zIndex(2);
       // 最外只挂尺寸与上移 —— 绝对不能加 .animation()，否则下拉会变成橡皮筋。
       Stack({ alignContent: Alignment.Top }) {
@@ -1638,6 +1578,7 @@ export struct ChatProfilePage {
               decodeWidth: this.avatarDecodeW(),
               decodeHeight: this.avatarDecodeH()
             });
+            ProfileHeroScrim({ visible: this.isAvatarExpanded() });
           }
           .width(this.avatarPhotoW())
           .height(this.avatarPhotoH())
@@ -1650,7 +1591,7 @@ export struct ChatProfilePage {
         .backgroundColor(this.cardFill())
         // 展开态环宽与圆角都收成 0 了，只剩这圈 0.7vp 描边压在照片四边——
         // 屏幕顶部与左右那条白线就是它。跟着环一起淡掉，别裁照片。
-        .border({ width: 0.7 * (1 - this.avatarRatio()), color: $r('app.color.divider') })
+        .border({ width: 0.7 * (1 - this.avatarRatio()), color: $r('app.color.home_row_divider') })
         .borderRadius(this.avatarBoxRadius())
         // 记下点击处的屏幕坐标，查看器据此决定放大/缩回的中心点。
         .onClick((event: ClickEvent): void => {
@@ -1664,15 +1605,15 @@ export struct ChatProfilePage {
         .height(this.avatarBoxH())
         .offset({ x: 0, y: this.avatarOffsetY() });
         // 名字 / 副标题：展开态变白、压在照片左下。
-        Column({ space: 8 }) {
+        Column({ space: 6 }) {
           Text(this.title)
             .fontSize(24).fontWeight(FontWeight.Bold)
             .fontColor(this.isAvatarExpanded() ? Color.White : COLOR_TEXT_PRIMARY)
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
             .constraintSize({ maxWidth: '86%' });
           if (this.subtitle !== '') {
-            Text(this.subtitle).fontSize(15)
-              .fontColor(this.isAvatarExpanded() ? '#E6FFFFFF' : COLOR_TEXT_SECONDARY);
+            Text(this.subtitle).fontSize(14)
+              .fontColor(this.isAvatarExpanded() ? '#E6FFFFFF' : $r('app.color.home_preview_text'));
           }
         }
         .width('100%')
@@ -1696,39 +1637,76 @@ export struct ChatProfilePage {
   }
 
   @Builder
-  // Two fixed rows of at most four buttons each: primary actions on top,
-  // secondary/administrative ones below. Seven buttons never fit one row.
   actionsRow() {
-    Column({ space: 10 }) {
-      Row({ space: 10 }) {
-        // 从会话里点进来时「消息」多余——按返回就回到会话；从搜索、链接、转发来源等
-        // 进来时下面不是这个会话，得留一个入口。加入前它是「加入」按钮。
-        if (this.membershipState !== 'writable' || !this.overOwnChat) {
-          this.primaryActionButton();
-        }
-        if (this.chatId !== 0) {
-          this.muteButton();
-          this.actionButton('sys.symbol.magnifyingglass', str('cp_search'), () => { this.openSearchInChat(); });
-          if (this.canManageVideoChats) {
-            this.liveButton();
+    Column({ space: 8 }) {
+      if ((this.membershipState !== 'writable' || !this.overOwnChat) || this.chatId !== 0) {
+        Row({ space: 8 }) {
+          // 从会话里点进来时「消息」多余——按返回就回到会话；从搜索、链接、转发来源等
+          // 进来时下面不是这个会话，得留一个入口。加入前它是「加入」按钮。
+          if (this.membershipState !== 'writable' || !this.overOwnChat) {
+            Column() {
+              this.primaryActionButton();
+            }.layoutWeight(1);
           }
-        }
-      }.width('100%');
+          if (this.chatId !== 0) {
+            Column() {
+              this.muteButton();
+            }.layoutWeight(1);
+            if (this.canManageVideoChats) {
+              Column() {
+                this.liveButton();
+              }.layoutWeight(1);
+            }
+          }
+        }.width('100%');
+      }
       if (this.chatId !== 0) {
-        Row({ space: 10 }) {
+        Row() {
           // Only creators / admins with real rights see the management entry.
           if (this.canManageChat) {
-            this.actionButton('sys.symbol.gearshape', str('lv_manage_short'), () => {
-              const params: Record<string, Object> = { 'chatId': this.chatId };
-              this.getUIContext().getRouter().pushUrl({ url: 'pages/main/GroupAdminPage', params })
-                .catch((error: Error): void => {
-                  logE(`ChatProfilePage.openAdmin failed: ${error.message}`);
-                });
-            });
+            ProfileSecondaryAction({
+              icon: 'sys.symbol.gearshape',
+              label: str('lv_manage_short'),
+              textColor: COLOR_TEXT_PRIMARY,
+              onTap: (): void => {
+                const params: Record<string, Object> = { 'chatId': this.chatId };
+                this.getUIContext().getRouter().pushUrl({ url: 'pages/main/GroupAdminPage', params })
+                  .catch((error: Error): void => {
+                    logE(`ChatProfilePage.openAdmin failed: ${error.message}`);
+                  });
+              }
+            })
+              .layoutWeight(1);
+            Row()
+              .width(0.7)
+              .height(18)
+              .backgroundColor($r('app.color.home_row_divider'));
           }
-          this.actionButton('sys.symbol.bolt', str('cpp_boost'), () => { this.boostChat(); });
-          this.actionButton('sys.symbol.flag', str('mb_report'), () => { this.reportChat(); });
-        }.width('100%');
+          ProfileSecondaryAction({
+            icon: 'sys.symbol.bolt',
+            label: str('cpp_boost'),
+            textColor: COLOR_TEXT_PRIMARY,
+            onTap: (): void => { this.boostChat(); }
+          })
+            .layoutWeight(1);
+          Row()
+            .width(0.7)
+            .height(18)
+            .backgroundColor($r('app.color.home_row_divider'));
+          ProfileSecondaryAction({
+            icon: 'sys.symbol.flag',
+            label: str('mb_report'),
+            textColor: COLOR_TEXT_PRIMARY,
+            onTap: (): void => { this.reportChat(); }
+          })
+            .layoutWeight(1);
+        }
+        .width('100%')
+        .height(44)
+        .borderRadius(22)
+        .backgroundColor($r('app.color.home_search_fill'))
+        .border({ width: 0.7, color: $r('app.color.home_row_divider') })
+        .alignItems(VerticalAlign.Center);
       }
     }
     .width('100%').padding({ left: this.pageMargin(), right: this.pageMargin(), top: GLASS_GAP });
@@ -1762,9 +1740,9 @@ export struct ChatProfilePage {
     }
     // width('100%') 不能和横向 margin 同时用：百分比宽先按父宽定值，margin 再叠在
     // 外部，总宽 = 父宽 + left + right，右端会被裁掉。宽度改用 calc 扣掉左右 margin。
-    .width('calc(100% - 24vp)').padding({ top: 28, bottom: 28, left: 16, right: 16 })
+    .width(`calc(100% - ${this.pageMargin() * 2}vp)`).padding({ top: 28, bottom: 28, left: 16, right: 16 })
     .glassCard()
-    .margin({ left: 12, right: 12, top: 16 });
+    .margin({ left: this.pageMargin(), right: this.pageMargin(), top: 16 });
   }
 
   @Builder
@@ -1774,10 +1752,10 @@ export struct ChatProfilePage {
         if (this.description !== '') {
           Column({ space: 2 }) {
             ExpandableText({ content: this.description });
-            Text($r('app.string.ps_bio')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+            Text($r('app.string.ps_bio')).fontSize(12.5).fontColor($r('app.color.home_preview_text'));
           }
           .alignItems(HorizontalAlign.Start)
-          .width('100%').padding({ top: 8, bottom: 8 });
+          .width('100%').padding({ top: 10, bottom: 10 });
         }
         if (this.chatUsername !== '') {
           if (this.description !== '') {
@@ -1797,57 +1775,58 @@ export struct ChatProfilePage {
                   .width(20).height(24).flexShrink(0);
               }
               .width('100%').alignItems(VerticalAlign.Center);
-              Text($r('app.string.cpp_links')).fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY);
+              Text($r('app.string.cpp_links')).fontSize(12.5).fontColor($r('app.color.home_preview_text'));
             }
             .alignItems(HorizontalAlign.Start).layoutWeight(1)
             .accessibilityText($r('app.string.fl_copy_link'))
             .onClick((): void => { this.copyPublicLink(); });
             if (this.chatId !== 0) {
               Row() {
-                SymbolGlyph($r('sys.symbol.qrcode')).fontSize(21).fontColor([COLOR_PRIMARY]);
+                SymbolGlyph($r('sys.symbol.qrcode')).fontSize(22).fontColor([COLOR_PRIMARY]);
               }
-              .width(42).height(42).borderRadius(GLASS_RADIUS_CHIP)
-              .justifyContent(FlexAlign.Center).flexShrink(0)
-              .backgroundColor($r('app.color.selected_pill'))
+              .width(44).height(44).margin({ right: -9 }).justifyContent(FlexAlign.Center).flexShrink(0)
               .accessibilityText($r('app.string.mp_show_qr'))
               .onClick((): void => { this.openQr(); });
             }
           }
-          .width('100%').padding({ top: 8, bottom: 8 })
+          .width('100%').padding({ top: 10, bottom: 10 })
           .alignItems(VerticalAlign.Center);
         }
         if (this.description === '' && this.chatUsername === '') {
-          Text($r('app.string.cpp_no_profile')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY)
-            .padding({ top: 10, bottom: 10 });
+          Text($r('app.string.cpp_no_profile')).fontSize(14).fontColor($r('app.color.home_preview_text'))
+            .padding({ top: 12, bottom: 12 });
         }
         if (this.chatId !== 0) {
           this.sectionDivider();
           Row({ space: 10 }) {
             Column({ space: 2 }) {
-              Text($r('app.string.mf_chat_title')).fontSize(15).fontColor(COLOR_TEXT_PRIMARY);
-              Text($r('app.string.mf_chat_profile_sub')).fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY);
+              Text(this.isChannel ? $r('app.string.mf_channel_title') : $r('app.string.mf_group_title'))
+                .fontSize(15).fontColor(COLOR_TEXT_PRIMARY);
+              Text(this.isChannel ? $r('app.string.mf_channel_profile_sub') : $r('app.string.mf_group_profile_sub'))
+                .fontSize(12.5).fontColor($r('app.color.home_preview_text'));
             }.alignItems(HorizontalAlign.Start).layoutWeight(1);
             Text(this.filterEpoch < 0 ? '' : (
               getMessageFilterStore().activeRuleCountForChat(this.chatId) > 0
                 ? str('mf_rule_count', String(getMessageFilterStore().activeRuleCountForChat(this.chatId)))
                 : str('mf_status_none')
             ))
-              .fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+              .fontSize(13).fontColor($r('app.color.home_meta_text'));
             SymbolGlyph($r('sys.symbol.chevron_right'))
-              .fontSize(15).fontColor([COLOR_TEXT_SECONDARY]);
+              .fontSize(15).fontColor([$r('app.color.home_meta_text')]);
           }
-          .width('100%').padding({ top: 10, bottom: 10 })
+          .width('100%').padding({ top: 12, bottom: 12 })
           .alignItems(VerticalAlign.Center)
           .onClick((): void => {
             const param: MessageFilterRouteParam = {
               chatId: this.chatId,
-              chatTitle: this.title
+              chatTitle: this.title,
+              isChannel: this.isChannel
             };
             this.navStack?.pushPath({ name: 'MessageFilterPage', param });
           });
         }
       }
-      .width('100%').padding({ left: 12, right: 12, top: 4, bottom: 4 })
+      .width('100%').padding({ left: 18, right: 18, top: 4, bottom: 4 })
       .glassCard()
       .alignItems(HorizontalAlign.Start);
     }
@@ -2095,22 +2074,22 @@ export struct ChatProfilePage {
     Scroll(pinned ? this.pinnedTabScroller : this.tabScroller) {
       Stack({ alignContent: Alignment.TopStart }) {
         Row()
-          .width(pinned ? this.pinnedIndicatorW : this.detailIndicatorW)
+          .width(Math.max(18, (pinned ? this.pinnedIndicatorW : this.detailIndicatorW) - 18))
           .height(DETAIL_TAB_INDICATOR_HEIGHT)
           .borderRadius(DETAIL_TAB_INDICATOR_HEIGHT / 2)
-          .backgroundColor(COLOR_TAB_PILL_BG)
+          .backgroundColor(COLOR_TEXT_PRIMARY)
           .position({
-            x: pinned ? this.pinnedIndicatorX : this.detailIndicatorX,
-            y: (DETAIL_TAB_BAR_HEIGHT - DETAIL_TAB_INDICATOR_HEIGHT) / 2
+            x: (pinned ? this.pinnedIndicatorX : this.detailIndicatorX) + 9,
+            y: DETAIL_TAB_BAR_HEIGHT - 8
           });
         Row() {
           ForEach(this.visibleTabs(), (tab: ProfileTabItem, index: number) => {
             Row() {
               Text(tab.label)
-                .fontSize(14.5)
-                .fontWeight(index === this.selectedTab ? FontWeight.Medium : FontWeight.Normal)
+                .fontSize(index === this.selectedTab ? 16 : 14.5)
+                .fontWeight(index === this.selectedTab ? FontWeight.Bold : FontWeight.Normal)
                 .fontColor(index === this.selectedTab
-                  ? COLOR_TAB_SELECTED : COLOR_TAB_UNSELECTED)
+                  ? COLOR_TEXT_PRIMARY : $r('app.color.home_preview_text'))
                 .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
             }
             .height(DETAIL_TAB_BAR_HEIGHT)
@@ -2146,7 +2125,7 @@ export struct ChatProfilePage {
             .onClick((): void => { this.selectTab(index); });
           }, (tab: ProfileTabItem) => tab.key);
         }
-        .padding({ left: 8, right: 8 })
+        .padding({ left: 10, right: 10 })
         .height(DETAIL_TAB_BAR_HEIGHT);
       }
     }
@@ -2175,63 +2154,62 @@ export struct ChatProfilePage {
   inlineSearchBar() {
     Row({ space: 6 }) {
       SymbolGlyph($r('sys.symbol.magnifyingglass'))
-        .fontSize(16).fontColor([COLOR_ICON_SECONDARY]);
+        .fontSize(16).fontColor([$r('app.color.home_preview_text')]);
       if (this.currentTabKey() === PROFILE_TAB_MEMBERS) {
         TextInput({ text: this.memberQuery, placeholder: $r('app.string.cpp_search_members') })
-          .layoutWeight(1).height(38).fontSize(15)
+          .layoutWeight(1).height(41).fontSize(14)
           .backgroundColor(Color.Transparent).padding(0).borderRadius(0)
           .fontColor(COLOR_TEXT_PRIMARY)
-          .placeholderColor(COLOR_TEXT_SECONDARY)
+          .placeholderColor($r('app.color.home_preview_text'))
           .caretColor(COLOR_PRIMARY)
           .enterKeyType(EnterKeyType.Search)
           .onChange((v: string): void => { this.applyMemberQuery(v); });
         if (this.memberQuery !== '') {
           SymbolGlyph($r('sys.symbol.xmark_circle_fill'))
-            .fontSize(16).fontColor([COLOR_ICON_SECONDARY])
+            .fontSize(16).fontColor([$r('app.color.home_preview_text')])
             .onClick((): void => { this.applyMemberQuery(''); })
             .accessibilityText($r('app.string.clear_search'));
         }
       } else {
         TextInput({ text: this.contentQuery, placeholder: $r('app.string.cp_search') })
-          .layoutWeight(1).height(38).fontSize(15)
+          .layoutWeight(1).height(41).fontSize(14)
           .backgroundColor(Color.Transparent).padding(0).borderRadius(0)
           .fontColor(COLOR_TEXT_PRIMARY)
-          .placeholderColor(COLOR_TEXT_SECONDARY)
+          .placeholderColor($r('app.color.home_preview_text'))
           .caretColor(COLOR_PRIMARY)
           .enterKeyType(EnterKeyType.Search)
           .onChange((v: string): void => { this.applyContentQuery(v); });
         if (this.contentQuery !== '') {
           SymbolGlyph($r('sys.symbol.xmark_circle_fill'))
-            .fontSize(16).fontColor([COLOR_ICON_SECONDARY])
+            .fontSize(16).fontColor([$r('app.color.home_preview_text')])
             .onClick((): void => { this.applyContentQuery(''); })
             .accessibilityText($r('app.string.clear_search'));
         }
       }
     }
-    .width('100%').height(38)
+    .width('100%').height(41)
     .padding({ left: 12, right: 12 })
-    .borderRadius(19)
-    .backgroundColor($r('app.color.reaction_chip'))
+    .borderRadius(20.5)
+    .backgroundColor($r('app.color.home_search_fill'))
     .alignItems(VerticalAlign.Center);
   }
 
   @Builder
   inlineMediaKindBar() {
-    Row({ space: 4 }) {
+    Row({ space: 8 }) {
       ForEach(MEDIA_KINDS, (kind: string) => {
         Text(this.mediaKindLabel(kind))
           .fontSize(13).fontWeight(FontWeight.Medium)
-          .fontColor(this.mediaKind === kind ? Color.White : COLOR_TEXT_SECONDARY)
-          .layoutWeight(1).height(30).textAlign(TextAlign.Center)
-          .backgroundColor(this.mediaKind === kind ? COLOR_PRIMARY : Color.Transparent)
+          .fontColor(this.mediaKind === kind ? $r('app.color.surface') : $r('app.color.home_preview_text'))
+          .height(30)
+          .padding({ left: 16, right: 16 })
+          .textAlign(TextAlign.Center)
+          .backgroundColor(this.mediaKind === kind ? COLOR_TEXT_PRIMARY : $r('app.color.home_search_fill'))
           .borderRadius(15)
           .onClick((): void => { this.applyMediaKind(kind); });
       }, (kind: string): string => `mediaKind_${kind}_${this.mediaKind === kind}`);
     }
-    .width('100%')
-    .padding(3)
-    .borderRadius(18)
-    .backgroundColor($r('app.color.reaction_chip'));
+    .width('100%');
   }
 
   @Builder
@@ -2244,12 +2222,12 @@ export struct ChatProfilePage {
             SymbolGlyph($r(this.isTabSearchVisible()
               ? 'sys.symbol.xmark' : 'sys.symbol.magnifyingglass'))
               .fontSize(17)
-              .fontColor([this.isTabSearchVisible() ? COLOR_PRIMARY : COLOR_ICON_SECONDARY]);
+              .fontColor([this.isTabSearchVisible() ? COLOR_PRIMARY : COLOR_TEXT_PRIMARY]);
           }
           .width(36).height(36).borderRadius(18)
           .flexShrink(0)
           .justifyContent(FlexAlign.Center)
-          .backgroundColor(this.isTabSearchVisible() ? COLOR_TAB_PILL_BG : Color.Transparent)
+          .backgroundColor(this.isTabSearchVisible() ? $r('app.color.home_search_fill') : Color.Transparent)
           .onClick((): void => { this.toggleTabSearch(); })
           .accessibilityText($r('app.string.cp_search'));
         }
@@ -2263,16 +2241,18 @@ export struct ChatProfilePage {
           this.inlineSearchBar();
         }
         .width('100%')
-        .padding({ left: 12, right: 12, top: 2, bottom: 8 });
+        .padding({ left: 14, right: 14, top: 2, bottom: 8 });
       }
       if (this.currentTabKey() === PROFILE_TAB_MEDIA) {
         Column() {
           this.inlineMediaKindBar();
         }
         .width('100%')
-        .padding({ left: 12, right: 12, top: 2, bottom: 8 });
+        .padding({ left: 14, right: 14, top: 2, bottom: 10 });
       }
-      Divider().strokeWidth(0.5).color($r('app.color.divider'));
+      if (!this.isTabSearchVisible() && this.currentTabKey() !== PROFILE_TAB_MEDIA) {
+        Divider().strokeWidth(0.5).color($r('app.color.home_row_divider'));
+      }
     }
     .width('100%');
   }
@@ -2281,10 +2261,10 @@ export struct ChatProfilePage {
   tabsLoadingCard() {
     Row({ space: 9 }) {
       LoadingProgress().width(18).height(18).color(COLOR_PRIMARY);
-      Text($r('app.string.cpp_organising_shared')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+      Text($r('app.string.cpp_organising_shared')).fontSize(13).fontColor($r('app.color.home_preview_text'));
     }
-    .width('calc(100% - 24vp)').height(52)
-    .margin({ left: 12, right: 12, top: 12, bottom: 20 })
+    .width(`calc(100% - ${this.pageMargin() * 2}vp)`).height(52)
+    .margin({ left: this.pageMargin(), right: this.pageMargin(), top: 12, bottom: 20 })
     .justifyContent(FlexAlign.Center)
     .glassCard();
   }
@@ -2309,14 +2289,18 @@ export struct ChatProfilePage {
       ListItem() {
         Column() {
           Row({ space: 12 }) {
-            SymbolGlyph($r('sys.symbol.person_badge_plus')).fontSize(24).fontColor([COLOR_PRIMARY]);
-            Text($r('app.string.ng_add_members')).fontSize(16).fontColor(COLOR_PRIMARY).layoutWeight(1);
-            SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(12).fontColor([COLOR_ICON_SECONDARY]);
+            Stack({ alignContent: Alignment.Center }) {
+              SymbolGlyph($r('sys.symbol.person_badge_plus')).fontSize(20).fontColor([COLOR_PRIMARY]);
+            }
+            .width(40).height(40).borderRadius(40 / 3)
+            .backgroundColor($r('app.color.home_search_fill'));
+            Text($r('app.string.ng_add_members')).fontSize(15.5).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY).layoutWeight(1);
+            SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(13).fontColor([$r('app.color.home_meta_text')]);
           }
-          .width('100%').height(56).padding({ left: 16, right: 16 })
+          .width('100%').constraintSize({ minHeight: 61 }).padding({ left: 16, right: 14, top: 10, bottom: 10 })
           .onClick((): void => this.openAddMembers());
           if (this.members.length > 0) {
-            Divider().strokeWidth(0.5).color($r('app.color.divider')).margin({ left: 52 });
+            Divider().strokeWidth(0.5).color($r('app.color.home_row_divider')).margin({ left: 68, right: 16 });
           }
         }
         .width('100%');
@@ -2844,7 +2828,7 @@ export struct ChatProfilePage {
       .borderRadius({ topLeft: GLASS_RADIUS_CARD, topRight: GLASS_RADIUS_CARD, bottomLeft: 0, bottomRight: 0 })
       .border({
         width: { top: 0.7, left: 0.7, right: 0.7, bottom: 0 },
-        color: $r('app.color.divider')
+        color: $r('app.color.home_row_divider')
       })
       .clip(true)
       .onAreaChange((_old: Area, area: Area): void => {

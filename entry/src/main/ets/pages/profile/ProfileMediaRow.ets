@@ -26,9 +26,9 @@ export struct ProfileMediaRow {
   }
 
   build() {
-    Row() {
+    Row({ space: 4 }) {
       ForEach(this.items, (item: ProfileContentItem) => {
-        Stack({ alignContent: Alignment.BottomEnd }) {
+        Stack({ alignContent: Alignment.BottomStart }) {
           if (item.thumbPath !== '') {
             Image(`file://${item.thumbPath}`).draggable(false).width('100%').height('100%')
               .objectFit(ImageFit.Cover);
@@ -38,14 +38,14 @@ export struct ProfileMediaRow {
                 .fontSize(26).fontColor([COLOR_ICON_SECONDARY]);
             }
             .width('100%').height('100%').justifyContent(FlexAlign.Center)
-            .backgroundColor($r('app.color.surface_alt'));
+            .backgroundColor($r('app.color.home_search_fill'));
           }
           if (item.contentType === 'messageAnimation') {
             Text('GIF')
               .fontSize(10.5).fontWeight(FontWeight.Medium).fontColor(Color.White)
               .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-              .margin({ right: 5, bottom: 5 })
-              .backgroundColor('#70000000').borderRadius(8);
+              .margin({ left: 7, bottom: 7 })
+              .backgroundColor('#840B1218').borderRadius(6);
           } else if (item.isVideo) {
             Row({ space: 3 }) {
               SymbolGlyph($r('sys.symbol.play_fill')).fontSize(10).fontColor([Color.White]);
@@ -57,17 +57,26 @@ export struct ProfileMediaRow {
               }
             }
             .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-            .margin({ right: 5, bottom: 5 })
-            .backgroundColor('#70000000').borderRadius(8);
+            .margin({ left: 7, bottom: 7 })
+            .backgroundColor('#840B1218').borderRadius(6);
           }
         }
-        .width(this.cellSize).height(this.cellSize)
-        .margin({ right: 2, bottom: 2 })
+        .layoutWeight(1)
+        .aspectRatio(1)
+        .borderRadius(9)
+        .clip(true)
         .stateStyles({ normal: this.cellNormalStyle, pressed: this.cellPressedStyle })
         .onClick((): void => { this.onOpen(item.messageId); });
       }, (item: ProfileContentItem): string => `${item.messageId}_${item.thumbPath}_${item.cached}`);
+      if (this.items.length < 3) {
+        Blank().layoutWeight(1);
+      }
+      if (this.items.length < 2) {
+        Blank().layoutWeight(1);
+      }
     }
     .width('100%')
+    .padding({ left: 9, right: 9, bottom: 4 })
     .justifyContent(FlexAlign.Start);
   }
 }

@@ -12,6 +12,7 @@ const ctx=vm.createContext({AppStorage:{get:k=>storage.get(k),setOrCreate:(k,v)=
  KEY_FORCE_SINGLE_COLUMN:'forceSingle',KEY_MAIN_TAB:'mainTabIndex',logW(){},logE(){},
  queuePendingNav:n=>queued.push(n),publishTabReTap:n=>retaps.push(n),
  physicalTabIndex:(i,contacts)=>contacts?i:(i===0?0:i-1),
+ logicalTabIndex:(i,contacts)=>contacts?i:(i===0?0:i+1),
  navigationHaptics:{play:k=>haptics.push(k)},KEY_ACTIVE_FORUM_OPEN:'forum',closeForumDrawer:()=>{},
  powerAnimationDuration:(_k,v)=>v,KEY_POWER_SMOOTH_TRANSITIONS:'animations',DOCK_SWITCH_DURATION:200,Curve:{EaseOut:0}});
 for(const p of ['util/layoutBreakpoint','util/leftPaneState','util/splitRouting','util/navStacks','util/settingsNav']){
@@ -24,7 +25,7 @@ function extract(file,names){
  return names.map(key=>{const m=cls.members.find(n=>n.name?.getText(ast)===key);assert.ok(m,key);return m.getText(ast);}).join('\n');
 }
 vm.runInContext(compile('class MainProbe {'+extract('pages/main/MainScreen',
- ['select','openDockPane','paneViewFor','dockSelected','railIndex','dockWidth','onShowContactsTabChanged'])+'}\nglobalThis.MainProbe=MainProbe;'),ctx);
+ ['select','openDockPane','paneViewFor','dockSelected','railIndex','onRailChange','dockWidth','onShowContactsTabChanged'])+'}\nglobalThis.MainProbe=MainProbe;'),ctx);
 vm.runInContext(compile('class ChatProbe {'+extract('pages/chatlist/ChatListPage',
  ['leftPaneActive','onSplitModeChanged','onLeftPaneChanged','selectFolder','openSettingsFromProfilePane'])+'}\nglobalThis.ChatProbe=ChatProbe;'),ctx);
 function reset(split=true){storage.clear();storage.set('currentWidthBreakpoint',split?3:1);storage.set('currentHeightBreakpoint',split?0:2);
@@ -64,6 +65,18 @@ reset();ctx.showLeftPane('contacts');const noContacts=main();noContacts.showCont
 ctx.showLeftPane('settings');Object.assign(chat,{controller:{changeIndex:i=>storage.set('folder',i)},selectedIndex:0,isSplitLayout:()=>true});chat.selectFolder(1);
 assert.equal(storage.get('leftPaneView'),'chats');assert.equal(storage.get('folder'),1);
 ctx.showLeftPane('profile');chat.openSettingsFromProfilePane();assert.equal(storage.get('leftPaneView'),'settings');assert.equal(storage.get('mainTabIndex'),0);
+for(const showContactsTab of [true,false]){
+ reset();const sRight=stack(['ChatPage']);ctx.registerStack('chat',sRight);const sp=main();sp.showContactsTab=showContactsTab;
+ const settingsRailIdx=showContactsTab?2:1;
+ ctx.showLeftPane('profile');
+ assert.equal(sp.railIndex(),0);assert.equal(sp.dockSelected(0),true);assert.equal(sp.dockSelected(2),false);assert.equal(sp.dockSelected(3),true);
+ sp.onRailChange(0);assert.equal(sp.leftPaneView,'profile');assert.equal(retaps.length,0);assert.deepEqual(sRight.getAllPathName(),['ChatPage']);
+ sp.select(2);assert.equal(sp.leftPaneView,'settings');assert.equal(sp.railIndex(),settingsRailIdx);
+ ctx.showLeftPane('profile');assert.equal(sp.railIndex(),0);
+ sp.onRailChange(0);assert.equal(sp.leftPaneView,'profile');assert.deepEqual(sRight.getAllPathName(),['ChatPage']);
+ sp.select(0);assert.equal(sp.leftPaneView,'chats');assert.equal(retaps.length,0);assert.deepEqual(sRight.getAllPathName(),['ChatPage']);
+ ctx.showLeftPane('profile');sp.select(2);assert.equal(sp.leftPaneView,'settings');assert.equal(sp.railIndex(),settingsRailIdx);assert.deepEqual(sRight.getAllPathName(),['ChatPage']);
+}
 console.log('PASS: split/phone navigation, dock return/reselection/rail inset, right-content preservation, nested settings, proxy parameters, deferred replay, folder return and hidden contacts.');
 // Replay the emitted left-column tree, including the Common visibility wrapper.
 const compiled=fs.readFileSync('entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/'+root+'pages/chatlist/ChatListPage.ts','utf8');
@@ -97,10 +110,11 @@ for(const shown of [false,true]){
  ctx.homeCardMarginVp=()=>6;
  const tree=new ctx.PaneTree();Object.assign(tree,{topSafe:44,bottomSafe:28,widthBp:0,
  observeComponentCreation2:fn=>fn(1,true),ifElseBranchUpdateFunction:(_i,fn)=>fn(),
- folderRailShown:()=>false,leftPaneActive:()=>false,physicalEnvelope:()=>true,
+ folderRailShown:()=>false,leftPaneActive:()=>false,
  verticalFolderRail(){},leftPaneContent(){}});
  uiNodes.length=0;uiStack.length=0;tree.render();assert.equal(uiStack.length,0);
- assert.deepEqual({...uiNodes[0].props.padding[0]},{top:6,bottom:6});
+ assert.deepEqual({...uiNodes[0].props.padding[0]},{top:0,bottom:0});
+ assert.deepEqual({...uiNodes[1].props.padding[0]},{left:0,right:0});
  ctx.homeCardMarginVp=savedMargin;
 }
 console.log('PASS: compiled pane replacement hides only the conversation panel; folder rail stays visible/enabled outside the clipped content region.');

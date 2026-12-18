@@ -5,9 +5,14 @@ import { promptAction } from '@kit.ArkUI';
 import { floatingLiveWindow } from '../pages/chat/LiveFloatingWindow';
 import { clearPendingNavs } from './pendingNav';
 import { resetFavoriteStickers } from '../store/FavoriteStickers';
-import { reloginCurrentTdAccount, switchTdAccount } from '../tdkit/Globals';
+import { TD_ACCOUNT_SWITCHING } from '../tdkit/AccountRegistry';
+import { addTdAccount, reloginCurrentTdAccount, switchTdAccount } from '../tdkit/Globals';
 import { logE } from './log';
 import { str } from './strings';
+
+export const KEY_HOME_ME_AVATAR: string = 'homeMeAvatarPath';
+export const KEY_HOME_ME_AVATAR_READY: string = 'homeMeAvatarReady';
+export const KEY_HOME_ME_USER_ID: string = 'homeMeUserId';
 
 export function switchAccountWithLiveWindow(slotId: string): Promise<void> {
   // 账号级缓存必须在切之前清掉：收藏贴纸表是按账号的，留着会让新账号的
@@ -33,4 +38,19 @@ export function switchAccountOrToast(slotId: string): void {
     logE(`accountSwitch failed: ${caught.message}`);
     showToast(str('settings_switch_failed'), 1800);
   });
+}
+
+// 顶栏账号下拉菜单复用既有新增账号流程，并发切换/新增期间直接防重入。
+export function addAccountOrToast(): void {
+  if (AppStorage.get<boolean>(TD_ACCOUNT_SWITCHING) === true) {
+    return;
+  }
+  resetFavoriteStickers();
+  clearPendingNavs();
+  floatingLiveWindow.closeForAccountSwitch()
+    .then((): Promise<void> => addTdAccount())
+    .catch((caught: Error): void => {
+      logE(`accountAdd failed: ${caught.message}`);
+      showToast(str('settings_add_account_failed'), 1800);
+    });
 }

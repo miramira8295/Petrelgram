@@ -64,17 +64,17 @@ export struct TargetAvatarCell {
           });
           // 细边：贴着头像边缘。
           Column()
-            .width(this.avatarSize).height(this.avatarSize).borderRadius(this.avatarSize / 2)
+            .width(this.avatarSize).height(this.avatarSize).borderRadius(this.avatarSize / 3)
             .border({ width: this.selected ? 0 : HAIRLINE_WIDTH, color: $r('app.color.divider') })
             .hitTestBehavior(HitTestMode.None);
           // 选中圈：头像外面一圈。
           Column()
-            .width(this.ringBox()).height(this.ringBox()).borderRadius(this.ringBox() / 2)
+            .width(this.ringBox()).height(this.ringBox()).borderRadius(this.avatarSize / 3 + SELECTED_RING_WIDTH)
             .border({ width: this.selected ? SELECTED_RING_WIDTH : 0, color: COLOR_PRIMARY })
             .hitTestBehavior(HitTestMode.None);
           if (this.busy) {
             Column().width(this.avatarSize).height(this.avatarSize)
-              .borderRadius(this.avatarSize / 2).backgroundColor('#66000000')
+              .borderRadius(this.avatarSize / 3).backgroundColor('#66000000')
               .hitTestBehavior(HitTestMode.None);
             LoadingProgress().width(24).height(24).color(Color.White)
               .hitTestBehavior(HitTestMode.None);

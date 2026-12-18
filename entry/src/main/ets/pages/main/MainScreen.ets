@@ -21,7 +21,7 @@ import { appWallpaperActive, KEY_SPLIT_UNIFIED_BG } from '../../util/localWallpa
 import { DOCK_MODE_LEFT_FLOATING, FOLDER_RAIL_INSET_KEY } from '../../util/splitMetrics';
 
 import { router } from '@kit.ArkUI';
-import { getTdClient, getUnreadCountStore, currentCallSession, getChatStore, getChatThemeStore } from '../../tdkit/Globals';
+import { getTdClient, getUnreadCountStore, currentCallSession, getChatStore, getChatThemeStore, updateActiveTdAccountProfile } from '../../tdkit/Globals';
 import { CallSession, CallSnapshot } from '../../services/CallSession';
 import { callKeepAliveTask } from '../../services/CallKeepAliveTask';
 import { ProfileStore } from '../../store/ProfileStore';
@@ -33,7 +33,7 @@ import {
 import {
   SettingsPage, SETTINGS_NAV_BAR_VISIBLE_KEY, SETTINGS_NAV_BAR_WIDTH_KEY
 } from './SettingsPage';
-import { MyProfilePage, PROFILE_NAV_BAR_VISIBLE_KEY } from './MyProfilePage';
+import { PROFILE_NAV_BAR_VISIBLE_KEY } from './MyProfilePage';
 import { KEY_LEFT_PANE_VIEW, LEFT_PANE_CHATS, LEFT_PANE_CONTACTS, LEFT_PANE_PROFILE, LEFT_PANE_SETTINGS, closeLeftPane, showLeftPane } from '../../util/leftPaneState';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import {
@@ -70,10 +70,8 @@ import { materialModifier, materialModifierWhen } from '../../util/materialModif
 import { NativeGlassHost } from '../chat/NativeGlassHost';
 import { SystemGlassSurface } from '../chat/SystemGlassSurface';
 import { logE, logW } from '../../util/log';
-import { TD_ACCOUNT_SWITCHING, TdAccountSummary, accountRegistry } from '../../tdkit/AccountRegistry';
-import { PopupRect, accountPopupRect, accountRowAt } from '../../util/accountSwitchLayout';
-import { switchAccountOrToast } from '../../util/accountSwitch';
-import { AccountSwitchPopup } from './AccountSwitchPopup';
+import { TD_ACCOUNT_SWITCHING } from '../../tdkit/AccountRegistry';
+import { KEY_HOME_ME_AVATAR, KEY_HOME_ME_AVATAR_READY, KEY_HOME_ME_USER_ID } from '../../util/accountSwitch';
 import { unreadBadgeText } from '../../util/unreadBadge';
 import { dismissTopSheet, openSheetCount } from '../../util/sheetDismissStack';
 import {
@@ -89,7 +87,7 @@ const DOCK_BG: ResourceColor = $r('app.color.dock_glass');
 const UPDATE_DOT_BG: string = '#4CD964';
 // 56：图标 24 + 间距 2 + 文字 10 = 36，加上 item 自己的 5 上下内缩正好 46，
 // 余下 10 是胶囊的呼吸。原先 64 多出来的那 8 是空的。
-const DOCK_H: number = 56;      // capsule height
+const DOCK_H: number = 60;      // capsule height
 // 迷你播放条：折叠态那颗专辑球，和展开态里的封面。
 const MINI_BALL: number = 40;
 // 迷你条在场时胶囊两侧的留白。**必须比无播放时窄得多**：那一条里要同时排
@@ -207,16 +205,7 @@ export struct MainScreen {
   @State myId: number = 0;
   @State meAvatar: string = '';
   @State meInitials: string = '?';
-  // 长按「个人资料」页签弹出的账号切换菜单。手指按下的位置记在 pressX/pressY
-  // （窗口坐标，根 Stack 铺满窗口所以就是它的坐标），长按触发时按它摆弹窗；
-  // 手指不抬继续滑，Move 落在哪一行就高亮哪一行，Up 时有高亮就切。
-  @State private switcherShown: boolean = false;
-  @State private switcherAccounts: TdAccountSummary[] = [];
-  @State private switcherRect: PopupRect = { x: 0, y: 0, w: 0, h: 0, scrolls: false };
-  @State private switcherHighlight: number = -1;
   @StorageProp(TD_ACCOUNT_SWITCHING) private accountSwitching: boolean = false;
-  private pressX: number = 0;
-  private pressY: number = 0;
   // **HdsTabs 的控制器没有 changeIndex**（只有 applyHide/ShowAnimation、
   // applyMiniBarStyle、bind/unbindScroller 四个，且那三个动画类的都是 6.1.0(23)）。
   // 切页签因此完全靠 `index: this.tab` 这条状态绑定驱动——原来那两处
@@ -290,15 +279,9 @@ export struct MainScreen {
           this.select(2);
         }
       },
-      hasModalOverlay: (): boolean => this.switcherShown || openSheetCount() > 0,
+      hasModalOverlay: (): boolean => openSheetCount() > 0,
       isSplitLayout: (): boolean => this.leftFloatingDock(),
-      onEscapeOverlay: (): boolean => {
-        if (this.switcherShown) {
-          this.closeAccountSwitcher();
-          return true;
-        }
-        return dismissTopSheet();
-      }
+      onEscapeOverlay: (): boolean => dismissTopSheet()
     });
     if (session === undefined) { return; }
     this.callSession = session;
@@ -333,6 +316,9 @@ export struct MainScreen {
     // @Watch 救不了：ArkUI 的 @Watch 不在初始化时触发，只在此后的变化上触发。
     // 所以对齐必须在这里显式做一次。appliedTab 一并跟上，否则 select() 的
     // 去重基准从一开始就是错的。
+    if (this.tab > 2) {
+      this.tab = 0;
+    }
     this.appliedTab = this.tab;
     // 这棵树不只冷启动建一次：从整页 router 页（应用内浏览器、小程序）返回时
     // 也会重建。重建后各页签的 navBar 标志要等它们再次上报才更新，中间这段时间
@@ -390,8 +376,24 @@ export struct MainScreen {
       const store = new ProfileStore(client, this.myId);
       this.store = store;
       this.unsubStore = store.subscribe(() => {
+        if (this.callSession !== session || currentCallSession() !== session) { return; }
         this.meAvatar = store.avatarPath;
         this.meInitials = store.initials;
+        AppStorage.setOrCreate<number>(KEY_HOME_ME_USER_ID, this.myId);
+        AppStorage.setOrCreate<string>(KEY_HOME_ME_AVATAR, store.avatarPath);
+        // 只有本地头像文件已就绪或确认无头像（avatarFileId <= 0）时，镜像才具权威性；
+        // 下载中（avatarFileId > 0 且 avatarPath === ''）保持 false，允许回退到注册表缓存不闪字母。
+        AppStorage.setOrCreate<boolean>(KEY_HOME_ME_AVATAR_READY,
+          store.avatarPath !== '' || store.avatarFileId <= 0);
+        if (this.myId > 0 && store.name !== '') {
+          updateActiveTdAccountProfile(
+            this.myId,
+            store.name,
+            store.phone,
+            store.usernames.length > 0 ? store.usernames[0] : '',
+            store.avatarPath
+          );
+        }
       });
       store.open();
     }).catch((e: TdError) => {
@@ -436,11 +438,6 @@ export struct MainScreen {
     });
   }
 
-  // 第 4 格的选中态：统一走 dockSelected，分栏资料铺在左栏时也点亮它。
-  private profileSlotSelected(): boolean {
-    return this.dockSelected(3);
-  }
-
   // 胶囊某一格是否选中（图标主色 + 弹跳 + 无障碍里的「已选中」）。
   // 分栏下四个格都不是页签：tab 恒为 0（聊天页签不能卸载，否则聊天栈没了），
   // 直接比 tab 会让「聊天」永远亮着（用户 2026-11-24 报的第 4 个问题）。
@@ -448,7 +445,7 @@ export struct MainScreen {
   private dockSelected(index: number): boolean {
     if (this.wallpaperSplit() && this.tab === 0) {
       if (index === 0) {
-        return this.leftPaneView === LEFT_PANE_CHATS;
+        return this.leftPaneView === LEFT_PANE_CHATS || this.leftPaneView === LEFT_PANE_PROFILE;
       }
       if (index === 1) {
         return this.leftPaneView === LEFT_PANE_CONTACTS;
@@ -475,16 +472,30 @@ export struct MainScreen {
   }
 
   private railIndex(): number {
-    let logical: number = this.tab;
+    let logical: number = this.tab === 3 ? 0 : this.tab;
     if (!this.wallpaperSplit() || this.tab !== 0) { return physicalTabIndex(logical, this.showContactsTab); }
-    if (this.leftPaneView === LEFT_PANE_PROFILE) {
-      logical = 3;
-    } else if (this.leftPaneView === LEFT_PANE_CONTACTS) {
+    if (this.leftPaneView === LEFT_PANE_CONTACTS) {
       logical = 1;
     } else if (this.leftPaneView === LEFT_PANE_SETTINGS) {
       logical = 2;
+    } else {
+      // LEFT_PANE_CHATS 与 LEFT_PANE_PROFILE（从聊天顶栏头像进入的左栏子视图）共用物理 0 格，
+      // 避免钳到末尾 Settings 格并在 onChange 回弹中把 Profile 覆盖成 Settings。
+      logical = 0;
     }
     return physicalTabIndex(logical, this.showContactsTab);
+  }
+
+  private onRailChange(physicalIndex: number): void {
+    const logical: number = logicalTabIndex(physicalIndex, this.showContactsTab);
+    // Programmatic rail updates (including opening Profile inside the Chats pane)
+    // can emit onChange with the current railIndex(). Ignore controlled echoes.
+    if (physicalIndex === this.railIndex() && (!this.wallpaperSplit() || this.tab === 0)) {
+      return;
+    }
+    if (!this.dockSelected(logical) || (this.wallpaperSplit() && this.tab !== 0)) {
+      this.select(logical);
+    }
   }
 
   // 分栏下把某一格（1 联系人 / 2 设置 / 3 资料）铺进左栏，右栏原样留着。
@@ -605,25 +616,25 @@ export struct MainScreen {
     .scale({ x: 0.92, y: 0.92 })
   }
 
-  // SymbolGlyph 的 fontSize 只统一排版盒，不统一图形本身的有效笔画：同为 24vp，
-  // 真机上双人/双气泡/齿轮的可见高度约为 17/19/21vp，而头像外圈是 20vp。
-  // 分别做光学尺寸补偿，让四个图标的上下边沿接近同一条线。
   private dockIconFontSize(index: number): number {
-    if (index === 0) {
-      return 26;
-    }
     if (index === 1) {
-      return 28;
+      return 23;
     }
-    return 23;
+    return 22;
   }
 
-  // 固定槽位并调整字号后，双人符号的字形基线仍明显偏低；双气泡略偏低。
   private dockIconOffsetY(index: number): number {
+    return index === 1 ? -1 : 0;
+  }
+
+  private dockIconResource(index: number): Resource {
     if (index === 0) {
-      return -0.5;
+      return this.dockSelected(0) ? $r('sys.symbol.message_fill') : $r('sys.symbol.message');
     }
-    return index === 1 ? -4 : 0;
+    if (index === 1) {
+      return this.dockSelected(1) ? $r('sys.symbol.person_2_fill') : $r('sys.symbol.person_2');
+    }
+    return $r('sys.symbol.slider_horizontal_2');
   }
 
   // label 是 ResourceStr 而不是 string：$r() 由框架在渲染时解析，天然跟随
@@ -631,49 +642,62 @@ export struct MainScreen {
   // langEpoch 触发重建的做法在这里不可靠，因为 setAppPreferredLanguage 是
   // 应用级设置，未必触发 Ability 的配置变更回调。
   @Builder
-  dockItem(index: number, icon: string, label: ResourceStr, labelKey: string) {
+  dockItem(index: number, label: ResourceStr, labelKey: string) {
     Column({ space: 2 }) {
       Stack({ alignContent: Alignment.TopEnd }) {
         Stack({ alignContent: Alignment.Center }) {
-          // 系统符号动效，不是自己写的 scale：选中时整体向上弹一下，动画曲线
-          // 由系统给，和其它系统图标一致。第二个参数是布尔触发器——false→true
-          // 的那一刻播一次，所以只有"变成选中"会弹，重复点已选中的不会。
-          SymbolGlyph($r(icon)).fontSize(this.dockIconFontSize(index))
-            .fontColor([this.dockSelected(index) ? this.accent() : COLOR_TAB_UNSELECTED])
-            // 双气泡这类多层图标按不透明度分层：前面那只实心，后面那只淡一层。
-            // 单层图标（齿轮、联系人）走这条也不变样。
-            .renderingStrategy(SymbolRenderingStrategy.MULTIPLE_OPACITY)
-            .symbolEffect(
-              new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.UP),
-              this.dockSelected(index)
-            )
-            .effectStrategy(SymbolEffectStrategy.NONE)
-            .offset({ y: this.dockIconOffsetY(index) });
+          if (index === 0 && this.unread > 0) {
+            Row() {
+              Text(unreadBadgeText(this.unread))
+                .fontSize(10.5)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(this.dockSelected(0) ? $r('app.color.surface') : $r('app.color.home_preview_text'))
+                .maxLines(1)
+                .textAlign(TextAlign.Center);
+            }
+            .constraintSize({ minWidth: 22 })
+            .height(19)
+            .padding({ left: this.dockSelected(0) ? 5 : 4, right: this.dockSelected(0) ? 5 : 4 })
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .backgroundColor(this.dockSelected(0) ? COLOR_TEXT_PRIMARY : Color.Transparent)
+            .border({
+              width: this.dockSelected(0) ? 0 : 1.6,
+              color: $r('app.color.home_preview_text')
+            })
+            .borderRadius({ topLeft: 7, topRight: 7, bottomRight: 7, bottomLeft: 2 });
+          } else {
+            // 系统符号动效：选中时整体向上弹一下，动画曲线由系统给。
+            SymbolGlyph(this.dockIconResource(index)).fontSize(this.dockIconFontSize(index))
+              .fontColor([this.dockSelected(index) ? COLOR_TEXT_PRIMARY : $r('app.color.home_preview_text')])
+              .renderingStrategy(this.dockSelected(index)
+                ? SymbolRenderingStrategy.SINGLE
+                : SymbolRenderingStrategy.MULTIPLE_OPACITY)
+              .symbolEffect(
+                new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.UP),
+                this.dockSelected(index)
+              )
+              .offset({ y: this.dockIconOffsetY(index) });
+          }
         }
-        .width(24).height(24);
+        .constraintSize({ minWidth: 24 }).height(24);
         // 设置页签的红点：和「关于」那一行是同一个信号，一路引到更新入口。
         if (index === 2 && this.updateAvailable) {
-          Circle({ width: 8, height: 8 }).fill(UPDATE_DOT_BG).offset({ x: 6, y: -2 });
-        }
-        if (index === 0 && this.unread > 0) {
-          Row() {
-            Text(unreadBadgeText(this.unread))
-              .fontSize(10).fontColor(Color.White).fontWeight(FontWeight.Medium);
-          }
-            .constraintSize({ minWidth: 18 }).height(18)
-            .padding({ left: 5, right: 5 })
-            .justifyContent(FlexAlign.Center).alignItems(VerticalAlign.Center)
-            // 未读数跟强调色。原来这里写死成 #4CD964，用户换了强调色也不变
-            // ——而聊天列表行里的未读气泡一直是 COLOR_PRIMARY，两处对不上。
-            .backgroundColor(this.accent()).borderRadius(9)
-            .offset({ x: 12, y: -7 });
+          Row()
+            .width(7)
+            .height(7)
+            .borderRadius(3.5)
+            .backgroundColor($r('app.color.home_unread_dot'))
+            .border({ width: 1.2, color: $r('app.color.surface') })
+            .offset({ x: 5, y: -1 });
         }
       }
-      .width(24).height(24);
-      Text(label).fontSize(10)
-        .fontColor(this.dockSelected(index) ? this.accent() : COLOR_TAB_UNSELECTED);
+      .constraintSize({ minWidth: 24 }).height(24);
+      Text(label).fontSize(11)
+        .fontWeight(this.dockSelected(index) ? FontWeight.Medium : FontWeight.Normal)
+        .fontColor(this.dockSelected(index) ? COLOR_TEXT_PRIMARY : $r('app.color.home_preview_text'));
     }
-    // 均分胶囊宽。
+    // 均分胶囊宽，选中不铺底色，由图标和文字显式表现选中态。
     .layoutWeight(1).height('100%')
     .justifyContent(FlexAlign.Center)
     .borderRadius((DOCK_H - DOCK_ITEM_INSET * 2) / 2)
@@ -689,91 +713,6 @@ export struct MainScreen {
       : str('a11y_option_state', this.dockLabel(labelKey),
         this.dockSelected(index) ? str('a11y_selected') : ''))
     .onClick(() => { this.select(index); });
-  }
-
-  @Builder
-  profileDockItem() {
-    Column({ space: 2 }) {
-      // 整个盒子 24 = 头像 20 + 描边 2×2，和另外三格的 24 号符号图标同高；原来
-      // 是 32（头像 24 + 内缩 2 + 描边 2），这一格的文字被顶低 4vp、在胶囊圆角
-      // 处被裁（issue #144）。
-      Stack() {
-        AvatarView({ avatarPath: this.meAvatar, initials: this.meInitials, colorSeed: this.myId, avatarSize: 20 });
-      }
-      .width(24).height(24).borderRadius(12)
-      // 外圈始终保留：选中用强调色，未选中与其它 Dock 图标一样使用灰色。
-      // 宽度恒定也避免切换选中态时头像尺寸跳动。
-      .border({ width: 2, color: this.profileSlotSelected() ? this.accent() : COLOR_TAB_UNSELECTED });
-      Text($r('app.string.tab_profile')).fontSize(10)
-        .fontColor(this.profileSlotSelected() ? this.accent() : COLOR_TAB_UNSELECTED);
-    }
-    .layoutWeight(1).height('100%')
-    .justifyContent(FlexAlign.Center)
-    .borderRadius((DOCK_H - DOCK_ITEM_INSET * 2) / 2)
-    .stateStyles({
-      normal: this.dockItemNormalStyle,
-      pressed: this.dockItemPressedStyle
-    })
-    .accessibilityText(str('a11y_option_state', str('tab_profile'), this.profileSlotSelected() ? str('a11y_selected') : ''))
-    .onClick(() => { this.select(3); })
-    .onTouch((e: TouchEvent): void => { this.onProfileTouch(e); })
-    .gesture(LongPressGesture({ fingers: 1, repeat: false, duration: 500 })
-      .onAction((): void => { this.openAccountSwitcher(); }));
-  }
-
-  private onProfileTouch(e: TouchEvent): void {
-    if (e.touches.length === 0) {
-      return;
-    }
-    const t: TouchObject = e.touches[0];
-    if (e.type === TouchType.Down) {
-      this.pressX = t.windowX;
-      this.pressY = t.windowY;
-      return;
-    }
-    if (!this.switcherShown) {
-      return;
-    }
-    if (e.type === TouchType.Move) {
-      const row: number = accountRowAt(this.switcherRect, this.switcherAccounts.length, t.windowX, t.windowY);
-      if (row !== this.switcherHighlight) {
-        this.switcherHighlight = row;
-      }
-    } else if (e.type === TouchType.Up || e.type === TouchType.Cancel) {
-      // 滑到某行上松开就切；没滑到任何行就留着，等点击（或点遮罩关闭）。
-      const row: number = this.switcherHighlight;
-      this.switcherHighlight = -1;
-      if (e.type === TouchType.Up && row >= 0 && row < this.switcherAccounts.length) {
-        this.pickAccount(this.switcherAccounts[row].slotId);
-      }
-    }
-  }
-
-  private openAccountSwitcher(): void {
-    if (this.switcherShown || this.accountSwitching) {
-      return;
-    }
-    const accounts: TdAccountSummary[] = accountRegistry.all().filter((a: TdAccountSummary) => !a.pendingLogin);
-    if (accounts.length <= 1) {
-      return;
-    }
-    this.switcherAccounts = accounts;
-    this.switcherRect = accountPopupRect(this.pressX, this.pressY, this.screenW, this.screenH, accounts.length);
-    this.switcherHighlight = -1;
-    this.switcherShown = true;
-  }
-
-  private closeAccountSwitcher(): void {
-    this.switcherShown = false;
-    this.switcherHighlight = -1;
-  }
-
-  private pickAccount(slotId: string): void {
-    this.closeAccountSwitcher();
-    if (slotId === accountRegistry.activeSlotId()) {
-      return;
-    }
-    switchAccountOrToast(slotId);
   }
 
   // Dock 标签必须经这里取：str() 出来的是普通字符串，节点只有在"构建时读过
@@ -809,10 +748,14 @@ export struct MainScreen {
     return dockModeForBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait) === DOCK_MODE_LEFT_FLOATING;
   }
 
+  private dockTabCount(): number {
+    return this.showContactsTab ? 3 : 2;
+  }
+
   private dockPadding(): number {
     const w: number = typeof this.dockWidth() === 'number'
       ? this.dockWidth() as number : this.screenW;
-    return dockSidePadding(w, this.showContactsTab ? 4 : 3, DOCK_SIDE_PADDING);
+    return dockSidePadding(w, this.dockTabCount(), DOCK_SIDE_PADDING);
   }
 
   private dockWidth(): Length {
@@ -973,7 +916,7 @@ export struct MainScreen {
     Stack() {
       AvatarView({ avatarPath: this.meAvatar, initials: this.meInitials, colorSeed: this.myId, avatarSize: 24 });
     }
-    .width(28).height(28).borderRadius(14)
+    .width(28).height(28).borderRadius(24 / 3 + 2)
     .border({ width: 2, color: COLOR_TAB_UNSELECTED })
     .margin({ left: 4 })
     .onClick((): void => { this.toggleMiniPlayer(); });
@@ -1077,24 +1020,19 @@ export struct MainScreen {
   // chatNav 里，抽掉一个 TabContent 会让后面两个整体前移，那是另一场事故。
   @Builder
   tabBarChats() {
-    this.dockItem(0, 'sys.symbol.message_on_message_fill', $r('app.string.tab_chats'), 'tab_chats');
+    this.dockItem(0, $r('app.string.tab_chats'), 'tab_chats');
   }
 
   @Builder
   tabBarContacts() {
     if (this.showContactsTab) {
-      this.dockItem(1, 'sys.symbol.person_2_fill', $r('app.string.tab_contacts'), 'tab_contacts');
+      this.dockItem(1, $r('app.string.tab_contacts'), 'tab_contacts');
     }
   }
 
   @Builder
   tabBarSettings() {
-    this.dockItem(2, 'sys.symbol.gearshape', $r('app.string.settings_title'), 'settings_title');
-  }
-
-  @Builder
-  tabBarProfile() {
-    this.profileDockItem();
+    this.dockItem(2, $r('app.string.settings_title'), 'settings_title');
   }
 
   private dockBottomGap(): number {
@@ -1114,12 +1052,11 @@ export struct MainScreen {
         // 三态：无播放=四格；在播放未展开=四格 + 专辑球；已展开=头像 + 播放条。
         // 判据是纯函数，见 util/dockMiniBar。
         if (dockShowsTabs(this.miniState())) {
-          this.dockItem(0, 'sys.symbol.message_on_message_fill', $r('app.string.tab_chats'), 'tab_chats');
+          this.dockItem(0, $r('app.string.tab_chats'), 'tab_chats');
           if (this.showContactsTab) {
-            this.dockItem(1, 'sys.symbol.person_2_fill', $r('app.string.tab_contacts'), 'tab_contacts');
+            this.dockItem(1, $r('app.string.tab_contacts'), 'tab_contacts');
           }
-          this.dockItem(2, 'sys.symbol.gearshape', $r('app.string.settings_title'), 'settings_title');
-          this.profileDockItem();
+          this.dockItem(2, $r('app.string.settings_title'), 'settings_title');
         } else {
           this.collapsedProfileItem();
         }
@@ -1197,7 +1134,7 @@ export struct MainScreen {
       // 见 util/mainTabIndex。
       HdsTabs({
         controller: this.controller,
-        index: physicalTabIndex(this.tab, this.showContactsTab)
+        index: Math.min(physicalTabIndex(this.tab, this.showContactsTab), this.dockTabCount() - 1)
       }) {
         TabContent() { ChatListPage(); }
         .tabBar(this.tabBarChats());
@@ -1207,13 +1144,6 @@ export struct MainScreen {
         }
         TabContent() { SettingsPage(); }
         .tabBar(this.tabBarSettings());
-        TabContent() {
-          MyProfilePage({
-            active: this.tab === 3,
-            onOpenSettings: (): void => { this.select(2); }
-          });
-        }
-        .tabBar(this.tabBarProfile());
       }
       // 栏由 HdsTabs 自己画（官方《沉浸光感》「底部导航适配」那一节）：
       // barOverlap 让它浮在内容之上（6.0.0(20) 就有），胶囊形态与沉浸光感在
@@ -1297,13 +1227,12 @@ export struct MainScreen {
       // 胶囊（把胶囊糊成一片），又因为 position 的 calc 失效被画到屏幕顶部去糊标题。
       // 渐隐属于可滚动内容，就该画在列表里、只糊列表自己，不在屏幕层压任何东西。
       if (this.leftFloatingDock()) {
-        HdsTabs({ controller: this.railController, index: this.railIndex() }) {
+        HdsTabs({ controller: this.railController, index: Math.min(this.railIndex(), this.dockTabCount() - 1) }) {
           TabContent() { Column().width(0).height(0); }.tabBar(this.tabBarChats())
           if (this.showContactsTab) {
             TabContent() { Column().width(0).height(0); }.tabBar(this.tabBarContacts())
           }
           TabContent() { Column().width(0).height(0); }.tabBar(this.tabBarSettings())
-          TabContent() { Column().width(0).height(0); }.tabBar(this.tabBarProfile())
         }
         .barOverlap(true)
         .vertical(false)
@@ -1335,12 +1264,7 @@ export struct MainScreen {
           this.select(logicalTabIndex(index, this.showContactsTab));
         })
         .onChange((index: number): void => {
-          const logical: number = logicalTabIndex(index, this.showContactsTab);
-          // Programmatic rail selection can also emit onChange. Do not turn it
-          // into a repeated-tab action or a second navigation transition.
-          if (!this.dockSelected(logical) || (this.wallpaperSplit() && this.tab !== 0)) {
-            this.select(logical);
-          }
+          this.onRailChange(index);
         })
         .width(this.dockWidth())
         .offset({ x: this.tab === 0 ? this.folderRailInset : 0 })
@@ -1359,16 +1283,6 @@ export struct MainScreen {
       // （见 dock() 末尾与 syncDock()）。这里**不能**用 `if`：条件渲染摘掉的子树
       // 在退场过渡期间不再重新构建，属性冻结在「还可点」的那一版上，于是有
       // 160ms 的空档能吃掉落在 ChatPage 输入区上的点击。
-      if (this.switcherShown) {
-        AccountSwitchPopup({
-          accounts: this.switcherAccounts,
-          activeSlotId: accountRegistry.activeSlotId(),
-          rect: this.switcherRect,
-          highlight: this.switcherHighlight,
-          onPick: (slotId: string): void => { this.pickAccount(slotId); },
-          onDismiss: (): void => { this.closeAccountSwitcher(); }
-        });
-      }
       Row()
         .width(0)
         .height(0)

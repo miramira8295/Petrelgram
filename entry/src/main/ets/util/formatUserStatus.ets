@@ -21,6 +21,10 @@ function relative(wasOnline: number, nowSec: number): string {
   return plural('user_status_days_ago', n, n);
 }
 
+export function isOnlineStatusText(status: string): boolean {
+  return status !== '' && (status === str('user_status_online') || status === str('status_online'));
+}
+
 export function formatUserStatus(status: TdObject | undefined, nowSec: number): string {
   if (status === undefined) {
     return '';
