@@ -17,6 +17,8 @@ import { PasswordPage } from './login/PasswordPage';
 import { RegisterPage } from './login/RegisterPage';
 import { QrLoginPage } from './login/QrLoginPage';
 import { MainScreen } from './main/MainScreen';
+import { MainScreenPoolHost } from './main/MainScreenPoolHost';
+import { globalReusePoolAvailable } from '../util/messageReusePool';
 import { handleIncomingLink, normalizeTgScheme, parseOpenMessageLink } from '../util/deepLink';
 import { COLOR_TEXT_PRIMARY } from '../util/theme';
 import { refreshNetworkState } from '../services/NetworkStateService';
@@ -466,7 +468,11 @@ struct Index {
         } else if (this.stage === AuthStage.WaitRegistration) {
           RegisterPage()
         } else if (this.stage === AuthStage.Ready) {
-          MainScreen()
+          if (globalReusePoolAvailable()) {
+            MainScreenPoolHost()
+          } else {
+            MainScreen()
+          }
         } else {
           // LoggedOut 与其余情况都回到手机号登录页。上面那条 isStartupStage
           // 已经把"还没有界面可画"的阶段挑走了，走到这里的一定是有界面的。

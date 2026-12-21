@@ -1,10 +1,11 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { TdObject } from '../main/ets/tdkit/TdTypes';
 import {
-  GroupPermissions, MEDIA_PERMISSION_KEYS, PERM_SEND_MESSAGES, PERM_SEND_VOICE_NOTES,
-  RESTRICT_DAY_SECONDS, allPermissions, clampToChatPermissions, defaultPermissions,
+  GroupPermissions, MEDIA_PERMISSION_KEYS, PERM_EDIT_TAG, PERM_REACT_TO_MESSAGES,
+  PERM_SEND_MESSAGES, PERM_SEND_VOICE_NOTES, RESTRICT_DAY_SECONDS, RESTRICT_MONTH_SECONDS,
+  allPermissions, clampToChatPermissions, defaultPermissions, initialRestrictDeadline,
   mediaOnCount, permissionValue, permissionsFromTd, permissionsToTd,
-  restrictUntilDate, withAllMedia, withPermission
+  resolveRestrictUntilDate, restrictUntilDate, sameGroupPermissions, withAllMedia, withPermission
 } from '../main/ets/util/chatPermissions';
 
 export default function chatPermissionsTest() {
@@ -61,6 +62,24 @@ export default function chatPermissionsTest() {
       expect(restrictUntilDate(1000, 0)).assertEqual(0);
       expect(restrictUntilDate(1000, -5)).assertEqual(0);
       expect(restrictUntilDate(1000, RESTRICT_DAY_SECONDS)).assertEqual(1000 + RESTRICT_DAY_SECONDS);
+    });
+
+    it('支持 reactToMessages / editTag 16 字段往返与 >30 天精确保留', 0, () => {
+      const raw: TdObject = { '@type': 'chatPermissions' };
+      raw['can_react_to_messages'] = false;
+      raw['can_edit_tag'] = true;
+      const parsed = permissionsFromTd(raw);
+      expect(permissionValue(parsed, PERM_REACT_TO_MESSAGES)).assertFalse();
+      expect(permissionValue(parsed, PERM_EDIT_TAG)).assertTrue();
+      const roundTrip = permissionsToTd(parsed);
+      expect(roundTrip['can_react_to_messages'] as boolean).assertFalse();
+      expect(roundTrip['can_edit_tag'] as boolean).assertTrue();
+      expect(sameGroupPermissions(parsed, permissionsFromTd(roundTrip))).assertTrue();
+
+      const farFuture = 1000 + RESTRICT_MONTH_SECONDS * 3;
+      const dl = initialRestrictDeadline(farFuture, 1000);
+      expect(dl.mode).assertEqual('keep');
+      expect(resolveRestrictUntilDate(dl, 2000)).assertEqual(farFuture);
     });
   });
 }

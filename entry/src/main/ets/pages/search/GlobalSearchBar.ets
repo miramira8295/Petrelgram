@@ -12,6 +12,7 @@ export struct GlobalSearchBar {
   @Prop busy: boolean = false;
   @Prop closing: boolean = false;
   @Prop rightAvoidVp: number = 0;
+  @Prop topAvoidVp: number = 0;
   @Prop headerVisible: boolean = false;
   onQueryChange: (value: string) => void = (_value: string): void => {};
   onSubmitSearch: () => void = (): void => {};
@@ -162,8 +163,8 @@ export struct GlobalSearchBar {
       .onClick((): void => { this.onCancel(); });
     }
     .width('100%')
-    .height(52)
-    .padding({ left: 4, right: 4 + this.rightAvoidVp })
+    .height(52 + this.topAvoidVp)
+    .padding({ left: 4, right: 4 + this.rightAvoidVp, top: this.topAvoidVp })
     .alignItems(VerticalAlign.Center)
     .opacity(this.headerVisible ? 1 : 0)
     .translate({ y: this.headerVisible ? 0 : -8 })

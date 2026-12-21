@@ -1,6 +1,7 @@
 import { MessageRowClock, messageRowNeedsClock } from '../../util/messageRowClock';
 import { AlbumGroup } from '../../util/collapseAlbums';
 import { CHAT_PAGE_REUSE_ID_LEVEL, rowReuseId } from '../../util/rowReuseId';
+import { messageReuseScopePrefix } from '../../util/messageReusePool';
 import {
   MessageBubbleActions, MessageBubbleRenderData, ReusableMessageBubble
 } from './ReusableMessageBubble';
@@ -73,7 +74,7 @@ export struct MessageRowHost {
   // 当时把 rowReuseId 一起缓存仅省下一次计算，却造成了结构错配。
   // 此处读取当前 group 并现算 reuseId，避免重新调用页面的行准备函数，也不缓存桶 id。
   private bubbleReuseId(): string {
-    return `chatPage${this.reusePageScope}_` +
+    return messageReuseScopePrefix(this.reusePageScope) +
       rowReuseId(this.data, this.group, CHAT_PAGE_REUSE_ID_LEVEL);
   }
 

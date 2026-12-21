@@ -17,6 +17,7 @@ import {
   isMutedFrom, usesDefaultMuteFrom, chatKindOf, lastMessageSendStateFrom, refreshOutboxSendState
 } from './ChatEntry';
 import { SCOPE_MUTE_EPOCH, scopeMutedForKind } from './ScopeMuteStore';
+import { adminRightsFromTd, canManageGroupStatus, isActiveCreatorStatus } from '../util/adminRights';
 import { listKeyOf, chatListOf } from './ListKey';
 import { formatPreview, previewThumbOf } from '../util/formatPreview';
 import { parseTdDraftMessage } from '../util/draftCache';
@@ -173,7 +174,11 @@ export class ChatStore {
   private animatedPhotoChats: Set<number> = new Set();
   private groupCallChats: Map<number, number> = new Map();
   private chatSupergroupIds: Map<number, number> = new Map();
+  private chatBasicGroupIds: Map<number, number> = new Map();
   private supergroupMemberCounts: Map<number, number> = new Map();
+  private supergroupStatuses: Map<number, TdObject> = new Map();
+  private basicGroupStatuses: Map<number, TdObject> = new Map();
+  private supergroupChannels: Set<number> = new Set();
   // 私聊 chatId → 对方 userId。Bot 私聊的话题模式标志在用户上（issue #206）。
   private chatPrivateUserIds: Map<number, number> = new Map();
   private forumSupergroupIds: Set<number> = new Set();
@@ -233,6 +238,7 @@ export class ChatStore {
     this.unsubs.push(client.onUpdate('updateChatPhoto', (u: TdObject) => this.onChatPhoto(u)));
     this.unsubs.push(client.onUpdate('updateChatDraftMessage', (u: TdObject) => this.onChatDraftMessage(u)));
     this.unsubs.push(client.onUpdate('updateSupergroup', (u: TdObject) => this.onSupergroup(u)));
+    this.unsubs.push(client.onUpdate('updateBasicGroup', (u: TdObject) => this.onBasicGroup(u)));
     this.unsubs.push(client.onUpdate('updateGroupCall', (u: TdObject) => this.onGroupCall(u)));
     // 默认背景也是元数据：ChatBackgroundStore 靠它决定"没自定义背景时画什么"。
     this.unsubs.push(client.onUpdate('updateDefaultBackground', (u: TdObject) => this.onDefaultBackground(u)));
@@ -398,6 +404,11 @@ export class ChatStore {
       if (supergroupId > 0) {
         this.chatSupergroupIds.set(id, supergroupId);
       }
+    } else if (chatType !== undefined && (chatType['@type'] as string | undefined) === 'chatTypeBasicGroup') {
+      const basicGroupId: number = (chatType['basic_group_id'] as number | undefined) ?? 0;
+      if (basicGroupId > 0) {
+        this.chatBasicGroupIds.set(id, basicGroupId);
+      }
     } else if (chatType !== undefined && (chatType['@type'] as string | undefined) === 'chatTypePrivate') {
       const userId: number = (chatType['user_id'] as number | undefined) ?? 0;
       if (userId > 0) {
@@ -487,6 +498,99 @@ export class ChatStore {
     } else {
       this.administeredDirectMessagesSupergroupIds.delete(id);
     }
+    if ((supergroup['is_channel'] as boolean | undefined) ?? false) {
+      this.supergroupChannels.add(id);
+    } else {
+      this.supergroupChannels.delete(id);
+    }
+    const status = supergroup['status'] as TdObject | undefined;
+    if (status !== undefined) {
+      this.supergroupStatuses.set(id, status);
+    }
+  }
+
+  private onBasicGroup(update: TdObject): void {
+    const basicGroup = update['basic_group'] as TdObject | undefined;
+    if (basicGroup === undefined) {
+      return;
+    }
+    const id: number = (basicGroup['id'] as number | undefined) ?? 0;
+    if (id <= 0) {
+      return;
+    }
+    const status = basicGroup['status'] as TdObject | undefined;
+    if (status !== undefined) {
+      this.basicGroupStatuses.set(id, status);
+    }
+  }
+
+  private viewerStatusOf(chatId: number): TdObject | undefined {
+    const supergroupId = this.chatSupergroupIds.get(chatId);
+    if (supergroupId !== undefined) {
+      return this.supergroupStatuses.get(supergroupId);
+    }
+    const basicGroupId = this.chatBasicGroupIds.get(chatId);
+    if (basicGroupId !== undefined) {
+      return this.basicGroupStatuses.get(basicGroupId);
+    }
+    return undefined;
+  }
+
+  private isChannelChat(chatId: number): boolean {
+    const supergroupId = this.chatSupergroupIds.get(chatId);
+    if (supergroupId !== undefined && this.supergroupChannels.has(supergroupId)) {
+      return true;
+    }
+    return this.mirror.get(chatId)?.kind === 'channel';
+  }
+
+  canManageGroup(chatId: number): boolean {
+    return canManageGroupStatus(this.viewerStatusOf(chatId));
+  }
+
+  canApproveJoinRequests(chatId: number): boolean {
+    const status = this.viewerStatusOf(chatId);
+    if (isActiveCreatorStatus(status)) {
+      return true;
+    }
+    if (((status?.['@type'] as string | undefined) ?? '') !== 'chatMemberStatusAdministrator') {
+      return false;
+    }
+    return adminRightsFromTd(status?.['rights'] as TdObject | undefined).inviteUsers;
+  }
+
+  canChangeAutoDelete(chatId: number): boolean {
+    const kind = this.mirror.get(chatId)?.kind;
+    if (kind === 'private' || kind === 'secret') {
+      return true;
+    }
+    const status = this.viewerStatusOf(chatId);
+    if (isActiveCreatorStatus(status)) {
+      return true;
+    }
+    if (((status?.['@type'] as string | undefined) ?? '') !== 'chatMemberStatusAdministrator') {
+      return false;
+    }
+    const r = adminRightsFromTd(status?.['rights'] as TdObject | undefined);
+    return r.changeInfo || r.deleteMessages;
+  }
+
+  canManageTopics(chatId: number): boolean {
+    if (!this.isForumSupergroup(chatId)) {
+      return this.canUserCreateTopics(chatId);
+    }
+    const status = this.viewerStatusOf(chatId);
+    if (isActiveCreatorStatus(status)) {
+      return true;
+    }
+    if (((status?.['@type'] as string | undefined) ?? '') !== 'chatMemberStatusAdministrator') {
+      return false;
+    }
+    return adminRightsFromTd(status?.['rights'] as TdObject | undefined).manageTopics;
+  }
+
+  pendingJoinRequestsCount(chatId: number): number {
+    return this.mirror.get(chatId)?.pendingJoinRequestsCount ?? 0;
   }
 
   // 是否是论坛超级群（不含开了话题模式的 Bot 私聊）。

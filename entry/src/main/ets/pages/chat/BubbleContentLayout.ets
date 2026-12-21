@@ -86,7 +86,7 @@ export struct BubbleContentLayout {
       this.commentAvatarSpecCaches[index] = cache;
     }
     const paths = msg.commentReplierAvatarPaths;
-    return cache.prepare(senderId, true, index < paths.length ? paths[index] : '', '?', 22, false);
+    return cache.prepare(senderId, true, index < paths.length ? paths[index] : '', '?', 22, false, true);
   }
 
 

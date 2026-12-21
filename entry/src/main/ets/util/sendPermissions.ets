@@ -10,7 +10,7 @@ export const SEND_PERMISSION_KEYS: string[] = ['sendMessages', 'sendPhotos', 'se
 export function effectiveSendPermissions(raw: TdObject | undefined, status: TdObject | undefined,
   isChannel: boolean): GroupPermissions {
   const type: string = (status?.['@type'] as string | undefined) ?? '';
-  if (type === 'chatMemberStatusCreator') { return allPermissions(true); }
+  if (type === 'chatMemberStatusCreator') { return allPermissions(status?.['is_member'] !== false); }
   if (type === 'chatMemberStatusAdministrator') {
     const rights = status?.['rights'] as TdObject | undefined;
     return allPermissions(!isChannel || rights?.['can_post_messages'] === true);

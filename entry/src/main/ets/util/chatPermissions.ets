@@ -23,6 +23,8 @@ export interface GroupPermissions {
   inviteUsers: boolean;
   pinMessages: boolean;
   createTopics: boolean;
+  reactToMessages: boolean;
+  editTag: boolean;
 }
 
 export const PERM_SEND_MESSAGES: string = 'sendMessages';
@@ -39,6 +41,8 @@ export const PERM_CHANGE_INFO: string = 'changeInfo';
 export const PERM_INVITE_USERS: string = 'inviteUsers';
 export const PERM_PIN_MESSAGES: string = 'pinMessages';
 export const PERM_CREATE_TOPICS: string = 'createTopics';
+export const PERM_REACT_TO_MESSAGES: string = 'reactToMessages';
+export const PERM_EDIT_TAG: string = 'editTag';
 
 // 「发送媒体文件 n/m」那一组的成员。顺序即界面顺序。
 export const MEDIA_PERMISSION_KEYS: string[] = [
@@ -53,7 +57,8 @@ export function allPermissions(value: boolean): GroupPermissions {
     sendDocuments: value, sendAudios: value, sendVoiceNotes: value,
     sendVideoNotes: value, sendOtherMessages: value, sendPolls: value,
     addLinkPreviews: value, changeInfo: value, inviteUsers: value,
-    pinMessages: value, createTopics: value
+    pinMessages: value, createTopics: value,
+    reactToMessages: value, editTag: value
   };
 }
 
@@ -64,7 +69,8 @@ export function defaultPermissions(): GroupPermissions {
     sendDocuments: true, sendAudios: true, sendVoiceNotes: true,
     sendVideoNotes: true, sendOtherMessages: true, sendPolls: true,
     addLinkPreviews: true, changeInfo: false, inviteUsers: true,
-    pinMessages: false, createTopics: false
+    pinMessages: false, createTopics: false,
+    reactToMessages: true, editTag: false
   };
 }
 
@@ -87,7 +93,9 @@ export function permissionsFromTd(raw: TdObject | undefined): GroupPermissions {
     changeInfo: flag('can_change_info'),
     inviteUsers: flag('can_invite_users'),
     pinMessages: flag('can_pin_messages'),
-    createTopics: flag('can_create_topics')
+    createTopics: flag('can_create_topics'),
+    reactToMessages: raw['can_react_to_messages'] === undefined ? true : flag('can_react_to_messages'),
+    editTag: flag('can_edit_tag')
   };
 }
 
@@ -107,6 +115,8 @@ export function permissionsToTd(value: GroupPermissions): TdObject {
   out['can_invite_users'] = value.inviteUsers;
   out['can_pin_messages'] = value.pinMessages;
   out['can_create_topics'] = value.createTopics;
+  out['can_react_to_messages'] = value.reactToMessages;
+  out['can_edit_tag'] = value.editTag;
   return out;
 }
 
@@ -125,6 +135,8 @@ export function permissionValue(p: GroupPermissions, key: string): boolean {
   if (key === PERM_INVITE_USERS) { return p.inviteUsers; }
   if (key === PERM_PIN_MESSAGES) { return p.pinMessages; }
   if (key === PERM_CREATE_TOPICS) { return p.createTopics; }
+  if (key === PERM_REACT_TO_MESSAGES) { return p.reactToMessages; }
+  if (key === PERM_EDIT_TAG) { return p.editTag; }
   return false;
 }
 
@@ -146,7 +158,9 @@ export function withPermission(
     changeInfo: key === PERM_CHANGE_INFO ? value : p.changeInfo,
     inviteUsers: key === PERM_INVITE_USERS ? value : p.inviteUsers,
     pinMessages: key === PERM_PIN_MESSAGES ? value : p.pinMessages,
-    createTopics: key === PERM_CREATE_TOPICS ? value : p.createTopics
+    createTopics: key === PERM_CREATE_TOPICS ? value : p.createTopics,
+    reactToMessages: key === PERM_REACT_TO_MESSAGES ? value : p.reactToMessages,
+    editTag: key === PERM_EDIT_TAG ? value : p.editTag
   };
 }
 
@@ -192,14 +206,54 @@ export function clampToChatPermissions(
     changeInfo: member.changeInfo && chat.changeInfo,
     inviteUsers: member.inviteUsers && chat.inviteUsers,
     pinMessages: member.pinMessages && chat.pinMessages,
-    createTopics: member.createTopics && chat.createTopics
+    createTopics: member.createTopics && chat.createTopics,
+    reactToMessages: member.reactToMessages && chat.reactToMessages,
+    editTag: member.editTag && chat.editTag
   };
 }
 
 export const RESTRICT_FOREVER: number = 0;
+export const RESTRICT_HOUR_SECONDS: number = 3600;
 export const RESTRICT_DAY_SECONDS: number = 86400;
 export const RESTRICT_WEEK_SECONDS: number = 604800;
 export const RESTRICT_MONTH_SECONDS: number = 2592000;
+
+export type RestrictDeadlineMode = 'keep' | 'relative' | 'forever';
+
+export interface RestrictDeadline {
+  mode: RestrictDeadlineMode;
+  originalUntil: number;
+  durationSeconds: number;
+}
+
+// 保留已有的精确截止时间戳（包括超过 30 天的限制），仅用户主动改期才重新计算。
+export function initialRestrictDeadline(restrictedUntil: number, nowSeconds: number): RestrictDeadline {
+  if (restrictedUntil > nowSeconds) {
+    return { mode: 'keep', originalUntil: restrictedUntil, durationSeconds: 0 };
+  }
+  return { mode: 'forever', originalUntil: 0, durationSeconds: 0 };
+}
+
+export function resolveRestrictUntilDate(deadline: RestrictDeadline, nowSeconds: number): number {
+  if (deadline.mode === 'keep') {
+    return deadline.originalUntil;
+  }
+  if (deadline.mode === 'forever') {
+    return RESTRICT_FOREVER;
+  }
+  return restrictUntilDate(nowSeconds, deadline.durationSeconds);
+}
+
+export function sameGroupPermissions(a: GroupPermissions, b: GroupPermissions): boolean {
+  return a.sendMessages === b.sendMessages && a.sendPhotos === b.sendPhotos &&
+    a.sendVideos === b.sendVideos && a.sendDocuments === b.sendDocuments &&
+    a.sendAudios === b.sendAudios && a.sendVoiceNotes === b.sendVoiceNotes &&
+    a.sendVideoNotes === b.sendVideoNotes && a.sendOtherMessages === b.sendOtherMessages &&
+    a.sendPolls === b.sendPolls && a.addLinkPreviews === b.addLinkPreviews &&
+    a.changeInfo === b.changeInfo && a.inviteUsers === b.inviteUsers &&
+    a.pinMessages === b.pinMessages && a.createTopics === b.createTopics &&
+    a.reactToMessages === b.reactToMessages && a.editTag === b.editTag;
+}
 
 // 时限 → TDLib 的 restricted_until_date。0 表示永久，其余是绝对秒级时间戳。
 export function restrictUntilDate(nowSeconds: number, durationSeconds: number): number {

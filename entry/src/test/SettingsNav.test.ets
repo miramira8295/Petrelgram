@@ -60,6 +60,15 @@ export default function settingsNavTest(): void {
       expect(stack.names.length).assertEqual(2);
     });
 
+    it('子页互跳形成环（origin=content 且目标已在栈底）时回退到已有层而不是重复叠加', 0, (): void => {
+      const stack: FakeSettingsStack = new FakeSettingsStack();
+      stack.names = ['ChatSettingsPage', 'AppearanceAccentPage', 'AccountColorsPage'];
+      registerStack('settings', stack);
+      expect(navigateToSetting('AppearanceAccentPage', undefined, 'content')).assertTrue();
+      expect(stack.cleared).assertEqual(0);
+      expect(stack.names.join('>')).assertEqual('ChatSettingsPage>AppearanceAccentPage');
+    });
+
     // 2026-09-14 契约变更：栈没注册不再算失败。目标页早就不在 main_pages.json
     // 里，回退 router 必然失败（系统弹"无法识别的链接"）；现在挂起 + 切页签，
     // SettingsPage 一挂树就重放，所以返回 true 并且队列里多一条。

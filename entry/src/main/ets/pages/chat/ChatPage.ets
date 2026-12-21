@@ -67,6 +67,8 @@ import { clearEditableCache, editableCached } from '../../util/messageEditable';
 import { image } from '@kit.ImageKit';
 import { registerChatShortcutHandlers } from '../../util/desktopShortcutBus';
 import { clearDeletableCache } from '../../util/messageDeletable';
+import { MessageViewerEntry, clearReadInfoCache } from '../../util/messageReadInfo';
+import { openReadViewersDialog } from './ReadViewersDialog';
 import { common } from '@kit.AbilityKit';
 import { PickedContact } from './ContactPickerSheet';
 import { fileIo as fs } from '@kit.CoreFileKit';
@@ -92,8 +94,9 @@ import { DocumentMediaSession } from '../../util/documentMediaViewer';
 import { stackOf } from '../../util/navStacks';
 import { allocateChatPageReuseScope } from '../../util/rowReuseId';
 import {
-  MIN_MESSAGE_ROW_HEIGHT_VP, capReuseBuckets, globalReusePoolAvailable,
-  messageRowViewportRows, reuseBucketMaxCount
+  MIN_MESSAGE_ROW_HEIGHT_VP, capReuseBuckets, drainReuseBuckets, getRootMessageReusePool,
+  globalReusePoolAvailable, messageReuseScopePrefix, messageRowViewportRows,
+  restoreReuseBuckets, reuseBucketMaxCount, scheduleEvictMessageReuseScope
 } from '../../util/messageReusePool';
 import { ReplyKeyboard, KeyboardBtn, KB_TEXT, KB_WEB_APP } from '../../store/ReplyKeyboard';
 import { ChatEntry } from '../../store/ChatEntry';
@@ -252,7 +255,12 @@ import {
   glassTintHex, containerBlur, overlayMaterial, overlayGlassFill
 } from '../../util/overlayMaterial';
 import { BOT_START_COMMAND, composerSlotState } from '../../util/botStart';
-import { getAdministrators, AdminRow } from '../../store/ChatAdminApi';
+import { getAdministrators, getMemberStatus, AdminRow, MemberStatusInfo } from '../../store/ChatAdminApi';
+import { navigateToGroupAdmin, navigateToGroupJoinRequests } from '../../util/groupAdminNav';
+import { gaAutoDeleteSummary, gaPageBg } from '../groupadmin/GroupAdminShared';
+import { MemberManageSheet, MemberManageTarget } from '../groupadmin/MemberManageSheet';
+import { ViewerAdminRights } from '../../util/memberMenu';
+import { MEMBER_ROLE_ADMIN, MEMBER_ROLE_CREATOR, MEMBER_ROLE_NONE } from '../../util/memberRole';
 import { adminLabelOf } from '../../util/adminLabel';
 import { clearSenderRoles, publishSenderRole, senderRoleKey } from '../../util/senderRoleChannel';
 import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
@@ -423,6 +431,9 @@ interface AppendAnchorSample {
 // 删除时那几行淡出的时长（issue #149）。比 publishGroupsNow 里塌陷动画的 200ms
 // 略短，好让"先淡出、后收拢"读起来是一个连续动作。
 
+const CHAT_DETAIL_HIDING_SETTLE_MS: number = 36;
+const CHAT_DETAIL_HIDING_FALLBACK_MS: number = 640;
+
 let clearDetailHidingTimer: number = -1;
 
 function cancelClearChatDetailHiding(hiding: boolean): void {
@@ -433,17 +444,24 @@ function cancelClearChatDetailHiding(hiding: boolean): void {
   AppStorage.setOrCreate<boolean>('chatDetailHiding', hiding);
 }
 
-function scheduleClearChatDetailHiding(): void {
+function scheduleClearChatDetailHiding(
+  delayMs: number = CHAT_DETAIL_HIDING_SETTLE_MS,
+  reschedule: boolean = false
+): void {
   if (!(AppStorage.get<boolean>('chatDetailHiding') ?? false)) {
     return;
   }
   if (clearDetailHidingTimer !== -1) {
-    return;
+    if (!reschedule) {
+      return;
+    }
+    clearTimeout(clearDetailHidingTimer);
+    clearDetailHidingTimer = -1;
   }
   clearDetailHidingTimer = setTimeout((): void => {
     clearDetailHidingTimer = -1;
     AppStorage.setOrCreate<boolean>('chatDetailHiding', false);
-  }, 36);
+  }, delayMs);
 }
 
 @ComponentV2
@@ -514,6 +532,15 @@ export struct ChatPage {
   @Local private avatarMenuInitials: string = '?';
   @Local private avatarMenuY: number = 0;
   @Local private avatarMenuPlaceAbove: boolean = false;
+  @Local private memberManageSheetOpen: boolean = false;
+  @Local private memberManageTarget: MemberManageTarget | null = null;
+  @Local private memberManageViewer: ViewerAdminRights = {
+    isCreator: false,
+    canPromoteMembers: false,
+    canRestrictMembers: false,
+    canDeleteMessages: false,
+    canManageTags: false
+  };
   private avatarMenuUserId: number = 0;
   private avatarMenuFallbackName: string = '';
 
@@ -743,6 +770,13 @@ export struct ChatPage {
         onStopPoll: (messageId: number): void => { this.messageActionsState.stopPoll(messageId); },
         onReplaceMedia: (messageId: number): void => { this.attach.replaceMedia(messageId); },
         onPollVoters: (messageId: number): void => { this.messageActionsState.showPollVoters(messageId); },
+        onOpenReadViewers: (messageId: number, viewers: MessageViewerEntry[]): void => {
+          openReadViewersDialog(this.getUIContext(), this.chatId, messageId, viewers,
+            (userId: number): void => { openMessageSender(userId, true, this.chatId); });
+        },
+        onOpenReadDatePrivacy: (): void => {
+          navigateToSetting('PrivacySecurityPage', undefined, 'content');
+        },
         onSetDefaultReaction: (emoji: string): void => { setDefaultReaction(emoji); },
         onSetReaction: (messageId: number, emoji: string, chosen: boolean): void => {
           this.overlayState.toggleReaction(messageId, emoji, chosen);
@@ -812,6 +846,51 @@ export struct ChatPage {
   // 这一句是本页唯一会碰到它的地方，闸门就在函数第一行。
   private lastReuseCapMs: number = 0;
   private reuseBucketLastSeen: Map<string, number> = new Map();
+  private reusePoolDrainedOnHide: boolean = false;
+
+  private resolveMessageReusePool(): IReusePool | undefined {
+    return UIUtils.getCustomComponentContext(this).getReusePool() ?? getRootMessageReusePool();
+  }
+
+  private reuseScopePrefix(): string {
+    return messageReuseScopePrefix(this.reusePageScope);
+  }
+
+  private drainMessageReuseBucketsOnHide(): void {
+    if (this.isSplitChatLayout() || !globalReusePoolAvailable()) {
+      return;
+    }
+    this.reusePoolDrainedOnHide = true;
+    this.reuseBucketLastSeen.clear();
+    try {
+      const pool: IReusePool | undefined = this.resolveMessageReusePool();
+      if (pool === undefined) {
+        return;
+      }
+      drainReuseBuckets(pool, ReusableMessageBubble, this.reuseScopePrefix());
+    } catch (err) {
+      logW('[ReusePool] drain failed', err);
+    }
+  }
+
+  private restoreMessageReuseBucketsOnShow(): void {
+    if (!this.reusePoolDrainedOnHide || !globalReusePoolAvailable()) {
+      return;
+    }
+    this.reusePoolDrainedOnHide = false;
+    this.lastReuseCapMs = 0;
+    try {
+      const pool: IReusePool | undefined = this.resolveMessageReusePool();
+      if (pool === undefined) {
+        return;
+      }
+      const rows: number = messageRowViewportRows(this.screenH, MIN_MESSAGE_ROW_HEIGHT_VP);
+      restoreReuseBuckets(pool, ReusableMessageBubble,
+        reuseBucketMaxCount(rows, this.listCachedCount), this.reuseScopePrefix());
+    } catch (err) {
+      logW('[ReusePool] restore failed', err);
+    }
+  }
 
   private capMessageReuseBuckets(): void {
     if (!globalReusePoolAvailable()) {
@@ -823,8 +902,7 @@ export struct ChatPage {
     }
     this.lastReuseCapMs = now;
     try {
-      const pool: IReusePool | undefined =
-        UIUtils.getCustomComponentContext(this).getReusePool();
+      const pool: IReusePool | undefined = this.resolveMessageReusePool();
       if (pool === undefined) {
         // 走到这里说明宿主那层没生效（池宿主没被 new 出来，或者本页不在它
         // 之下）。不是错误：默认复用池仍然在工作，只是没有封顶这项能力。
@@ -832,7 +910,8 @@ export struct ChatPage {
       }
       const rows: number = messageRowViewportRows(this.screenH, MIN_MESSAGE_ROW_HEIGHT_VP);
       this.reuseBucketLastSeen = capReuseBuckets(pool, ReusableMessageBubble,
-        reuseBucketMaxCount(rows, this.listCachedCount), this.reuseBucketLastSeen);
+        reuseBucketMaxCount(rows, this.listCachedCount), this.reuseBucketLastSeen,
+        this.reuseScopePrefix());
     } catch (err) {
       // 封顶是纯优化，失败了不该影响任何一行的渲染——吞掉但留痕。
       logW('[ReusePool] cap failed', err);
@@ -975,8 +1054,14 @@ export struct ChatPage {
   // 整屏光栅的 pin 生命周期：隐藏即还引用（2 秒宽限期），显示即重新 retain。
   @Local private surfaceActive: boolean = true;
   @Local private chromeGlassReady: boolean = false;
+  @Local private timelineEnterSettled: boolean = false;
   private chromeGlassFallbackTimer: number = -1;
   private chromeGlassSeq: number = 0;
+
+  private markChromeGlassReady(): void {
+    this.chromeGlassReady = true;
+    this.timelineEnterSettled = true;
+  }
 
   private isSplitChatLayout(): boolean {
     return isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait);
@@ -991,7 +1076,7 @@ export struct ChatPage {
 
   private armChromeGlassFallback(): void {
     if (this.isSplitChatLayout()) {
-      this.chromeGlassReady = true;
+      this.markChromeGlassReady();
       return;
     }
     if (this.chromeGlassReady || this.chromeGlassFallbackTimer !== -1) {
@@ -1000,7 +1085,7 @@ export struct ChatPage {
     this.chromeGlassFallbackTimer = setTimeout((): void => {
       this.chromeGlassFallbackTimer = -1;
       if (!this.pageDisposed) {
-        this.chromeGlassReady = true;
+        this.markChromeGlassReady();
       }
     }, 850);
   }
@@ -1011,7 +1096,7 @@ export struct ChatPage {
       return;
     }
     if (this.isSplitChatLayout()) {
-      this.chromeGlassReady = true;
+      this.markChromeGlassReady();
       return;
     }
     const seq: number = ++this.chromeGlassSeq;
@@ -1022,13 +1107,13 @@ export struct ChatPage {
       if (this.pageDisposed || seq !== this.chromeGlassSeq) {
         return;
       }
-      this.chromeGlassReady = true;
+      this.markChromeGlassReady();
     }, 600);
   }
 
   private prepareChromeGlassForRoute(): void {
     if (this.isSplitChatLayout()) {
-      this.chromeGlassReady = true;
+      this.markChromeGlassReady();
     } else if (!this.chromeGlassReady) {
       this.armChromeGlassFallback();
     }
@@ -1036,6 +1121,8 @@ export struct ChatPage {
 
   private suspendChromeGlassOnWillHide(): void {
     if (!this.isSplitChatLayout()) {
+      // 退场期间关闭顶部/底部玻璃以消除 RS 滤镜开销，但保持 timelineEnterSettled 不变，
+      // 避免 ChatTimelineHost 的 cachedCount 在退场首帧突变引发 List 重排。
       this.chromeGlassSeq++;
       this.clearChromeGlassFallback();
       this.chromeGlassReady = false;
@@ -1047,7 +1134,7 @@ export struct ChatPage {
     if (this.isSplitChatLayout() && !this.chromeGlassReady) {
       this.chromeGlassSeq++;
       this.clearChromeGlassFallback();
-      this.chromeGlassReady = true;
+      this.markChromeGlassReady();
     }
   }
   private rowClock: MessageRowClock = new MessageRowClock();
@@ -1548,6 +1635,7 @@ export struct ChatPage {
     clearEditableCache();
     // 同一份 messageId 在别的会话里是另一条消息，「能不能删」也必须一起清。
     clearDeletableCache();
+    clearReadInfoCache();
     this.timeline.messageLoadError = '';
     this.timeline.olderLoadState = 'idle';
     this.filterFillCapped = false;
@@ -4048,7 +4136,9 @@ export struct ChatPage {
     }
     this.timeline.invalidateScrollWork();
     this.remoteDelete.flush();
-    scheduleClearChatDetailHiding();
+    // HdsNavDestination.onHidden 在退场起步即触发，此处仅设 640ms 兜底定时器；
+    // 正常退场由 aboutToDisappear 缩短至 36ms 收尾。
+    scheduleClearChatDetailHiding(CHAT_DETAIL_HIDING_FALLBACK_MS);
     markChatDestHidden(this.chatDestToken);
     this.surfaceActive = false;
 
@@ -4077,7 +4167,8 @@ export struct ChatPage {
     // 离开会话即撤销「前台免打扰」资格：此后这个会话的新消息照常通知。
     hideNoticeChat(this.chatDestToken);
     this.remoteDelete.flush();
-    cancelClearChatDetailHiding(true);
+    cancelClearChatDetailHiding(!this.isSplitChatLayout());
+    this.drainMessageReuseBucketsOnHide();
     this.inputSwitch.cancel();
     this.hiddenSinceMs = Date.now();
     this.timeline.captureHiddenAnchor();
@@ -4100,6 +4191,7 @@ export struct ChatPage {
 
   private handleShown(): void {
     cancelClearChatDetailHiding(false);
+    this.restoreMessageReuseBucketsOnShow();
     this.scrollResumeCapturedOnHide = false;
     markChatDestShown(this.chatDestToken);
     this.surfaceActive = true;
@@ -4112,6 +4204,9 @@ export struct ChatPage {
 
     // 回到这一页（或者退场被取消了）：放开停车闸，头像该动的继续动。
     parkSenderAnimations(false);
+    if (this.chatId !== 0 && this.isGroup && !this.isChannel) {
+      this.refreshAdminLabels();
+    }
     this.videoPrefetch.resume();
     // 收藏贴纸表：长按菜单要在构建那一刻就知道该写"收藏"还是"取消收藏"，
     // 等不了一次往返。拉一次，之后走本地那份（见 store/FavoriteStickers）。
@@ -4186,12 +4281,13 @@ export struct ChatPage {
     }
     this.disposeRichEditor(this.richEditorSession);
     hideNoticeChat(this.chatDestToken);
-    scheduleClearChatDetailHiding();
+    scheduleClearChatDetailHiding(CHAT_DETAIL_HIDING_SETTLE_MS, true);
     markChatDestHidden(this.chatDestToken, true);
     this.shatterStage.dispose();
     this.messageActionsState.reset();
     this.sessionLifecycle.dispose();
     this.rowPresentations.close();
+    scheduleEvictMessageReuseScope(this.reusePageScope);
     this.timeline.dispose();
     this.topicRowsData.dispose();
     this.messageActionsCache = null;
@@ -5784,6 +5880,60 @@ export struct ChatPage {
     this.avatarMenuOpen = true;
   }
 
+  private openMemberManageFromChat(
+    chatId: number, userId: number, name: string, initials: string, avatarPath: string
+  ): void {
+    const entry = getChatStore().entryOf(chatId);
+    this.memberManageTarget = {
+      chatId,
+      chatTitle: entry?.title ?? '',
+      userId,
+      name,
+      initials,
+      avatarPath,
+      role: MEMBER_ROLE_NONE,
+      tag: '',
+      isChannel: this.isChannel,
+      isBasicGroup: entry?.kind === 'basicGroup',
+      isForum: getChatStore().isForumSupergroup(chatId),
+      isRestricted: false,
+      isBanned: false,
+      canBeEdited: true
+    };
+    const selfId: number = getActiveTdUserId();
+    if (selfId > 0) {
+      getMemberStatus(chatId, selfId).then((mine: MemberStatusInfo): void => {
+        if (this.chatId !== chatId) { return; }
+        const isCreator: boolean = mine.type === 'chatMemberStatusCreator' && mine.isMember;
+        this.memberManageViewer = {
+          isCreator,
+          canPromoteMembers: isCreator || mine.rights.promoteMembers,
+          canRestrictMembers: isCreator || mine.rights.restrictMembers,
+          canDeleteMessages: isCreator || mine.rights.deleteMessages,
+          canManageTags: isCreator || mine.rights.manageTags
+        };
+      }).catch((): void => {});
+    }
+    this.memberManageSheetOpen = true;
+  }
+
+  @Builder
+  private memberManageSheetBuilder() {
+    if (this.memberManageTarget !== null) {
+      MemberManageSheet({
+        target: this.memberManageTarget,
+        viewer: this.memberManageViewer,
+        onDismiss: (): void => {
+          this.memberManageSheetOpen = false;
+          this.memberManageTarget = null;
+        },
+        onMutated: (): void => {
+          this.refreshAdminLabels();
+        }
+      });
+    }
+  }
+
   private dismissAvatarMenu(): void {
     this.avatarMenuOpen = false;
   }
@@ -5900,6 +6050,20 @@ export struct ChatPage {
             this.dismissAvatarMenu();
             openMessageSender(uid, true, this.chatId);
           });
+        if (this.isGroup && !this.isChannel && getChatStore().canManageGroup(this.chatId) &&
+          this.avatarMenuUserId > 0 && this.avatarMenuUserId !== getActiveTdUserId()) {
+          Divider().color($r('app.color.divider')).strokeWidth(0.6).margin({ left: 14, right: 14 });
+          this.avatarMenuRow($r('sys.symbol.shield_checkered'), str('ga_manage_member'),
+            COLOR_TEXT_PRIMARY, COLOR_PRIMARY, (): void => {
+              const uid: number = this.avatarMenuUserId;
+              const displayName: string = this.avatarMenuName !== '' ? this.avatarMenuName : this.avatarMenuFallbackName;
+              const avatarPath: string = this.avatarMenuAvatarPath;
+              const initials: string = this.avatarMenuInitials;
+              const targetChatId: number = this.chatId;
+              this.dismissAvatarMenu();
+              this.openMemberManageFromChat(targetChatId, uid, displayName, initials, avatarPath);
+            });
+        }
         Divider().color($r('app.color.divider')).strokeWidth(0.6).margin({ left: 14, right: 14 });
         this.avatarMenuRow($r('sys.symbol.nosign'), str('mf_avatar_block_user'),
           '#E53935', '#E53935', (): void => {
@@ -6157,6 +6321,13 @@ export struct ChatPage {
       onTogglePinned: (): void => { this.togglePinnedBar(); },
       canClearHistory: this.clearHistoryChoice() !== undefined,
       canLeaveChat: this.isGroup && this.membershipState === 'writable' && this.membership.canLeaveChat(),
+      canManageGroup: getChatStore().canManageGroup(this.chatId),
+      canAutoDelete: getChatStore().canChangeAutoDelete(this.chatId),
+      autoDeleteLabel: this.header.autoDeleteTime > 0 ? gaAutoDeleteSummary(this.header.autoDeleteTime) : '',
+      pendingRequestsCount: getChatStore().canApproveJoinRequests(this.chatId)
+        ? getChatStore().pendingJoinRequestsCount(this.chatId) : 0,
+      onGroupAdmin: (): void => { navigateToGroupAdmin(this.chatId); },
+      onJoinRequests: (): void => { navigateToGroupJoinRequests(this.chatId); },
       onSearch: (): void => { this.search.enter(); },
       onToggleMute: (): void => { this.header.toggleMute(); },
       onAddToFolder: (): void => { showChatFolderPicker(this.getUIContext(), this.chatId); },
@@ -6322,10 +6493,11 @@ export struct ChatPage {
       if (!deleted || chatId !== this.chatId) {
         return;
       }
-      const next: number = topicAfterDelete(rows, threadId, this.forumTopicId);
+      const latestRows: ForumTopicRow[] = this.topicsStore.getRows();
+      const next: number = topicAfterDelete(latestRows, threadId, this.forumTopicId);
       this.topicsStore.reload();
       if (next !== this.forumTopicId) {
-        const hit: ForumTopicRow | undefined = rows.find((r: ForumTopicRow): boolean => r.threadId === next);
+        const hit: ForumTopicRow | undefined = latestRows.find((r: ForumTopicRow): boolean => r.threadId === next);
         this.switchTopic(next, hit !== undefined ? hit.name : '');
       }
     });
@@ -8479,6 +8651,7 @@ export struct ChatPage {
       langEpoch: this.langEpoch,
       materialEpoch: this.materialEpoch,
       chromeGlassReady: this.chromeGlassReady,
+      enterTransition: !this.timelineEnterSettled,
       timelineTopMargin: this.headerChromeHeight() + 8,
       filterFillCapped: this.filterFillCapped,
       onEmptyRetry: (): void => { this.store?.retryInitialHistory(); },
@@ -8681,6 +8854,21 @@ export struct ChatPage {
         target: this.header.titleTextOf(),
         dark: this.appDark
       });
+      // 独立的零尺寸挂载点：根 Stack 已占 stickerSetSheetOpen，同节点不能串两个 bindSheet。
+      Column() {}
+        .width(0)
+        .height(0)
+        .hitTestBehavior(HitTestMode.None)
+        .bindSheet($$this.memberManageSheetOpen, this.memberManageSheetBuilder(), {
+          detents: [SheetSize.FIT_CONTENT],
+          showClose: false,
+          dragBar: true,
+          backgroundColor: gaPageBg(this.appDark),
+          onDisappear: (): void => {
+            this.memberManageSheetOpen = false;
+            this.memberManageTarget = null;
+          }
+        });
     }
     .width('100%').height('100%')
     .allowDrop(CHAT_DROP_TYPES)

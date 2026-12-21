@@ -91,8 +91,19 @@ function bubbleCustomised(): boolean {
   return false;
 }
 
+export const SYSTEM_PRIMARY_LIGHT: string = '#1477D8';
+export const SYSTEM_PRIMARY_DARK: string = '#57A8F2';
+
 export function currentAccentHex(): string {
   return storedHex(modeKey(KEY_ACCENT_HEX, appIsDark()));
+}
+
+export function activePrimaryHex(): string {
+  const customAccent: boolean = AppStorage.get<boolean>(KEY_ACCENT_CUSTOM_ON) ?? false;
+  if (customAccent) {
+    return currentAccentHex();
+  }
+  return appIsDark() ? SYSTEM_PRIMARY_DARK : SYSTEM_PRIMARY_LIGHT;
 }
 
 export function currentBubbleColors(): BubbleColorSet {

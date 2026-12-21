@@ -1,4 +1,5 @@
 import drawnRichTextTest from './DrawnRichText.test';
+import groupEventModelTest from './GroupEventModel.test';
 import windowDecorPolicyTest from './WindowDecorPolicy.test';
 import mouseInteractionTest from './MouseInteraction.test';
 import desktopShortcutsTest from './DesktopShortcuts.test';
@@ -36,6 +37,7 @@ import qrWorkflowTest from './QrWorkflow.test';
 import sendPermissionsTest from './SendPermissions.test';
 import messageModerationTest from './MessageModeration.test';
 import messageDeletableTest from './MessageDeletable.test';
+import messageReadInfoTest from './MessageReadInfo.test';
 import searchSenderTest from './SearchSender.test';
 import pollOptionStateTest from './PollOptionState.test';
 import shareWorkflowTest from './ShareWorkflow.test';
@@ -828,6 +830,7 @@ export default function testsuite() {
   searchSenderTest();
   messageModerationTest();
   messageDeletableTest();
+  messageReadInfoTest();
   musicTrackModelTest();
   musicCollectionModelTest();
   musicBotSentModelTest();
@@ -860,4 +863,5 @@ export default function testsuite() {
   keyboardAvoidPolicyTest();
   systemPipPolicyTest();
   chatBottomDismissTest();
+  groupEventModelTest();
 }

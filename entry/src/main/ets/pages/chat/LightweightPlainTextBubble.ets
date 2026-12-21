@@ -34,6 +34,10 @@ import {
 import { editableCached, ensureEditable } from '../../util/messageEditable';
 import { deletableCached, ensureDeletable } from '../../util/messageDeletable';
 import {
+  MessageReadInfo, MessageViewerEntry, ensureReadInfo, readInfoCached, readInfoDisplayVisible,
+  readInfoInteractive, readInfoMenuLabel
+} from '../../util/messageReadInfo';
+import {
   animationDurationFor, scrollActiveNow
 } from '../../util/scrollEffects';
 import { MessageGesturePolicy, messageGesturePolicy } from '../../util/messageGestures';
@@ -66,7 +70,7 @@ import {
 import { pinForTranslationGrowth } from '../../util/translationGrowthPin';
 import {
   accentSoft, AVATAR_PALETTE, COLOR_BUBBLE_IN, COLOR_BUBBLE_OUT,
-  COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, bubbleTextFor
+  COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, bubbleTextFor
 } from '../../util/theme';
 import { formatClockTime } from '../../util/formatTime';
 import { probeHit } from '../../util/panelProbe';
@@ -118,6 +122,8 @@ export interface LightweightPlainTextActions {
   onPreviewMessages?: BeginMessagePreview;
   onDeleteMsg: (messageId: number) => void;
   onOpenReactions: (messageId: number) => void;
+  onOpenReadViewers: (messageId: number, viewers: MessageViewerEntry[]) => void;
+  onOpenReadDatePrivacy: () => void;
   onRetryTranslation: (messageId: number) => void;
 }
 
@@ -142,6 +148,8 @@ const EMPTY_ACTIONS: LightweightPlainTextActions = {
   onSelectMessages: (_ids: number[]): void => {},
   onDeleteMsg: (_id: number): void => {},
   onOpenReactions: (_id: number): void => {},
+  onOpenReadViewers: (_id: number, _viewers: MessageViewerEntry[]): void => {},
+  onOpenReadDatePrivacy: (): void => {},
   onRetryTranslation: (_id: number): void => {}
 };
 
@@ -255,7 +263,7 @@ struct LightweightSenderAvatar {
   private imageSpec(): CachedImageSpec {
     const size: number = this.spec.avatarSize;
     return this.imageSpecCache.prepare({
-      path: this.path, boxWidth: size, boxHeight: size, radius: size / 2,
+      path: this.path, boxWidth: size, boxHeight: size, radius: size / 3,
       fit: ImageFit.Cover, pinBounded: true, syncDisplay: true, drawOnCanvas: true
     });
   }
@@ -265,7 +273,7 @@ struct LightweightSenderAvatar {
       // 底色圆和首字母合成一个 Text（背景色 + 圆角 = 原来的 Circle），头像少一个节点。
       // 有图时只清空文字、不藏背景：解码到手之前垫着的仍是原来的彩色圆底。
       Text(this.path === '' ? this.spec.initials : '')
-        .width(this.spec.avatarSize).height(this.spec.avatarSize).borderRadius(this.spec.avatarSize / 2)
+        .width(this.spec.avatarSize).height(this.spec.avatarSize).borderRadius(this.spec.avatarSize / 3)
         .backgroundColor(AVATAR_PALETTE[Math.abs(this.spec.senderId) % AVATAR_PALETTE.length])
         .textAlign(TextAlign.Center).align(Alignment.Center)
         .fontColor(Color.White).fontSize(15.2).fontWeight(FontWeight.Medium);
@@ -525,6 +533,7 @@ export struct LightweightPlainTextBubble {
         if (!this.gestureClaimed && messageGesturePolicy(this.env.gestureScheme).tapOpensMenu) {
           this.recordMenuOffset(event.x, Number(event.target.area.width));
           this.askDeletable();
+          this.askReadInfo();
           this.menuShown = true;
         }
       })
@@ -915,6 +924,59 @@ export struct LightweightPlainTextBubble {
     });
   }
 
+  private currentReadInfo(): MessageReadInfo | undefined {
+    return this.menuTick >= 0 ? readInfoCached(this.chatId, this.msg.id) : undefined;
+  }
+
+  private askReadInfo(): void {
+    const eligible: boolean = this.msg.isOutgoing &&
+      this.msg.contentType !== 'system' && this.msg.contentType !== 'hidden';
+    ensureReadInfo(getTdClient(), this.chatId, this.msg.id, eligible, (): void => {
+      this.menuTick = this.menuTick + 1;
+    });
+  }
+
+  private onReadInfoClick(): void {
+    const info: MessageReadInfo | undefined = this.currentReadInfo();
+    if (info === undefined) {
+      return;
+    }
+    if (info.kind === 'viewers') {
+      this.actions.onOpenReadViewers(this.msg.id, info.viewers);
+    } else if (info.kind === 'myPrivacy') {
+      this.actions.onOpenReadDatePrivacy();
+    }
+  }
+
+  @Builder
+  readInfoMenuItem() {
+    Row({ space: 10 }) {
+      Row() {
+        SymbolGlyph($r('sys.symbol.checkmark')).fontSize(15).fontColor([COLOR_ICON_SECONDARY]);
+        SymbolGlyph($r('sys.symbol.checkmark')).fontSize(15).fontColor([COLOR_ICON_SECONDARY])
+          .margin({ left: -9 });
+      }
+      .alignItems(VerticalAlign.Center);
+
+      Text(this.currentReadInfo() !== undefined
+        ? readInfoMenuLabel(this.currentReadInfo() as MessageReadInfo,
+          this.nowSec > 0 ? this.nowSec : Math.floor(Date.now() / 1000))
+        : '')
+        .fontSize(14.5)
+        .fontColor(readInfoInteractive(this.currentReadInfo()) ? COLOR_TEXT_PRIMARY : COLOR_TEXT_SECONDARY)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1);
+
+      if (readInfoInteractive(this.currentReadInfo())) {
+        SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([COLOR_ICON_SECONDARY]);
+      }
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+    .alignItems(VerticalAlign.Center);
+  }
+
   private dragGesture: MessageDragGesture = new MessageDragGesture();
 
   private canDragMessage(): boolean { return !this.editingActive && this.msg.id > 0 && messageDragType(this.msg.contentType) !== ''; }
@@ -963,6 +1025,7 @@ export struct LightweightPlainTextBubble {
     this.gestureClaimed = true;
     this.askEditable();
     this.askDeletable();
+    this.askReadInfo();
     const policy: MessageGesturePolicy = messageGesturePolicy(this.env.gestureScheme);
     // 诊断（issue #114）：和 MessageBubble 那条 [Menu114] 对照。报告人 1.4.2 的日志
     // 里一条菜单相关的行都没有，正是因为长按落在本组件、而本组件什么都不记。
@@ -1277,6 +1340,12 @@ export struct LightweightPlainTextBubble {
           content: $r('app.string.delete')
         }).onClick((): void => { this.actions.onDeleteMsg(this.msg.id); });
       }
+      if (readInfoDisplayVisible(this.currentReadInfo())) {
+        MenuItemGroup() {
+          MenuItem(this.readInfoMenuItem)
+            .onClick((): void => { this.onReadInfoClick(); });
+        }
+      }
     }
     // 和完整气泡保持同宽，避免表情行的 100% 宽度把菜单撑到屏幕边缘。
     .width(262)
@@ -1373,6 +1442,7 @@ export struct LightweightPlainTextBubble {
       if (!this.gestureClaimed && messageGesturePolicy(this.env.gestureScheme).tapOpensMenu) {
         this.recordMenuOffset(event.x, Number(event.target.area.width));
         this.askDeletable();
+        this.askReadInfo();
         this.menuShown = true;
       }
     });
@@ -1549,6 +1619,7 @@ export struct LightweightPlainTextBubble {
         this.recordRowMenu(event.x, Number(event.target.area.width));
         this.askEditable();
         this.askDeletable();
+        this.askReadInfo();
         this.menuShown = true;
       })
       .parallelGesture(LongPressGesture({ fingers: 1, repeat: false, duration: MESSAGE_HOLD_MENU_MS })
@@ -1581,6 +1652,7 @@ export struct LightweightPlainTextBubble {
           this.recordRowMenu(event.x, Number(event.target.area.width));
           this.askEditable();
           this.askDeletable();
+          this.askReadInfo();
           this.menuShown = true;
         }
       });

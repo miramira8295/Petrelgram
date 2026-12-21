@@ -155,5 +155,20 @@ export default function chatEntryFactoryTest() {
       expect(effectiveUnread(3, 5, 5)).assertEqual(0);
       expect(effectiveUnread(3, 4, 5)).assertEqual(3);
     });
+
+    it('pending_join_requests 解析与对账', 0, (): void => {
+      const chat = chatOf(9, (c: TdObject): void => {
+        const pending: TdObject = { '@type': 'chatJoinRequestsInfo' };
+        pending['total_count'] = 4;
+        pending['user_ids'] = [11, 22, 33];
+        c['pending_join_requests'] = pending;
+      });
+      const entry = build(chat, undefined, 0);
+      expect(entry.pendingJoinRequestsCount).assertEqual(4);
+      expect((entry.pendingJoinRequestUserIds ?? []).length).assertEqual(3);
+      const copy = build(chat, entry, 0);
+      copy.pendingJoinRequestsCount = 1;
+      expect(compareChatEntries(entry, copy).indexOf('pendingJoinRequests') >= 0).assertTrue();
+    });
   });
 }

@@ -413,9 +413,12 @@ struct NewGroupPage {
   }
 
   private goNext(): void {
-    if (this.selectedIds.length === 0) { return; }
     this.titleError = '';
     this.createError = '';
+    // 未选成员直接进入下一步时自动切到频道（群聊仍需至少 1 名成员）。
+    if (this.addToChatId === 0 && this.selectedIds.length === 0) {
+      this.kind = 'channel';
+    }
     this.getUIContext().animateTo({ duration: this.animationDuration(220), curve: Curve.EaseOut }, (): void => {
       this.naming = true;
     });
@@ -429,7 +432,7 @@ struct NewGroupPage {
       return this.inviteReady && this.inviteCurrent() && !this.creating && !this.creationOutcomeUnknown &&
         this.selectedIds.length > 0 && this.selectedIds.length <= this.maxSelectableMembers;
     }
-    if (!this.naming) { return this.selectedIds.length > 0 && !this.loading; }
+    if (!this.naming) { return !this.loading; }
     if (this.creating || this.openingCreatedChat || this.creationOutcomeUnknown) { return false; }
     if (this.createdChatId > 0) { return true; }
     // 频道不要求成员（创建后可选拉人）。
@@ -535,8 +538,14 @@ struct NewGroupPage {
       if (selectedSnapshot.length > 0) {
         const invite: TdRequest = { '@type': 'addChatMembers' };
         invite['chat_id'] = chatId;
-        invite['user_ids'] = selectedSnapshot;
-        getTdClient().send(invite).catch((error: TdError): void => {
+        // 频道创建接口单次最多拉 100 人，防止超限直接拒绝。
+        invite['user_ids'] = selectedSnapshot.slice(0, 100);
+        getTdClient().send(invite).then((inviteRes: TdObject): void => {
+          const failed = (inviteRes['failed_to_add_members'] as TdObject[] | undefined) ?? [];
+          if (failed.length > 0) {
+            showToast($r('app.string.ng_channel_created_partial'), 2600);
+          }
+        }).catch((error: TdError): void => {
           logE(`NewGroupPage.addChatMembers failed: ${error.message}`);
           showToast($r('app.string.ng_channel_created_partial'), 2600);
         });

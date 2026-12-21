@@ -132,6 +132,9 @@ export class ChatProfileStore {
   description: string = '';
   username: string = '';
   isChannel: boolean = false;
+  isBasicGroup: boolean = false;
+  isForum: boolean = false;
+  pendingJoinRequestsCount: number = 0;
   isMuted: boolean = false;
   canManageVideoChats: boolean = false;
   canInviteMembers: boolean = false;
@@ -238,6 +241,60 @@ export class ChatProfileStore {
       if (basicGroup !== undefined &&
         ((basicGroup['id'] as number | undefined) ?? 0) === this.basicGroupId) {
         this.applyMemberStatus(basicGroup['status'] as TdObject | undefined);
+        this.notify();
+      }
+    }));
+    this.unsubs.push(this.client.onUpdate('updateChatTitle', (u: TdObject) => {
+      if ((u['chat_id'] as number | undefined) === this.chatId) {
+        this.title = (u['title'] as string | undefined) ?? this.title;
+        this.initials = avatarInitialOf(this.title);
+        this.notify();
+      }
+    }));
+    this.unsubs.push(this.client.onUpdate('updateChatPhoto', (u: TdObject) => {
+      if ((u['chat_id'] as number | undefined) === this.chatId) {
+        const photo = u['photo'] as TdObject | undefined;
+        const big = photo !== undefined ? (photo['big'] as TdObject | undefined) : undefined;
+        this.avatarFileId = big !== undefined ? ((big['id'] as number | undefined) ?? 0) : 0;
+        if (this.avatarFileId > 0) {
+          this.download(this.avatarFileId, (p: string) => { this.avatarPath = p; });
+        } else {
+          this.avatarPath = '';
+        }
+        this.notify();
+      }
+    }));
+    this.unsubs.push(this.client.onUpdate('updateSupergroupFullInfo', (u: TdObject) => {
+      if (((u['supergroup_id'] as number | undefined) ?? 0) === this.supergroupId && this.supergroupId > 0) {
+        const fi = u['supergroup_full_info'] as TdObject | undefined;
+        if (fi !== undefined) {
+          this.description = (fi['description'] as string | undefined) ?? this.description;
+          const mc = (fi['member_count'] as number | undefined) ?? 0;
+          if (mc > 0) {
+            this.subtitle = str('subtitle_member_count', formatMemberCount(mc),
+              this.isChannel ? str('subscribers_word') : str('members_word'));
+          }
+          this.notify();
+        }
+      }
+    }));
+    this.unsubs.push(this.client.onUpdate('updateBasicGroupFullInfo', (u: TdObject) => {
+      if (((u['basic_group_id'] as number | undefined) ?? 0) === this.basicGroupId && this.basicGroupId > 0) {
+        const fi = u['basic_group_full_info'] as TdObject | undefined;
+        if (fi !== undefined) {
+          this.description = (fi['description'] as string | undefined) ?? this.description;
+          const members = (fi['members'] as TdObject[] | undefined) ?? [];
+          if (members.length > 0) {
+            this.subtitle = str('subtitle_members_only', formatMemberCount(members.length));
+          }
+          this.notify();
+        }
+      }
+    }));
+    this.unsubs.push(this.client.onUpdate('updateChatPendingJoinRequests', (u: TdObject) => {
+      if ((u['chat_id'] as number | undefined) === this.chatId) {
+        const info = u['pending_join_requests'] as TdObject | undefined;
+        this.pendingJoinRequestsCount = (info?.['total_count'] as number | undefined) ?? 0;
         this.notify();
       }
     }));
@@ -948,12 +1005,16 @@ export class ChatProfileStore {
       this.applyNotificationSettings(chat['notification_settings'] as TdObject | undefined);
       this.applyVideoChat(chat['video_chat'] as TdObject | undefined);
       this.invitePermissions = chat['permissions'] as TdObject | undefined;
+      const pendingInfo = chat['pending_join_requests'] as TdObject | undefined;
+      this.pendingJoinRequestsCount = (pendingInfo?.['total_count'] as number | undefined) ?? 0;
       const type = chat['type'] as TdObject | undefined;
       const typeName = type !== undefined ? ((type['@type'] as string | undefined) ?? '') : '';
       if (typeName === 'chatTypeSupergroup') {
+        this.isBasicGroup = false;
         this.supergroupId = ((type as TdObject)['supergroup_id'] as number | undefined) ?? 0;
         this.loadSupergroup();
       } else if (typeName === 'chatTypeBasicGroup') {
+        this.isBasicGroup = true;
         this.basicGroupId = ((type as TdObject)['basic_group_id'] as number | undefined) ?? 0;
         this.loadBasicGroup();
       }
@@ -1015,7 +1076,7 @@ export class ChatProfileStore {
     } else if (type !== '') {
       this.membershipState = 'writable';
     }
-    if (type === 'chatMemberStatusCreator') {
+    if (type === 'chatMemberStatusCreator' && status?.['is_member'] !== false) {
       this.canManageVideoChats = true;
       this.canManageChat = true;
       this.isCreator = true;
@@ -1052,6 +1113,7 @@ export class ChatProfileStore {
   private applySupergroup(supergroup: TdObject): void {
     this.joinByRequest = (supergroup['join_by_request'] as boolean | undefined) ?? false;
     this.isChannel = (supergroup['is_channel'] as boolean | undefined) ?? false;
+    this.isForum = (supergroup['is_forum'] as boolean | undefined) ?? false;
     // 分类变了（群 ↔ 频道），跟随默认的静音结论跟着变——通知设置多半比这条先到。
     this.recomputeMuted();
     this.applyMemberStatus(supergroup['status'] as TdObject | undefined);
@@ -1071,13 +1133,13 @@ export class ChatProfileStore {
   private loadSupergroup(): void {
     const req: TdRequest = { '@type': 'getSupergroup' };
     req['supergroup_id'] = this.supergroupId;
-    this.send(req, 'getSupergroup', (sg: TdObject) => {
+    this.client.send(req).then((sg: TdObject): void => {
       this.applySupergroup(sg);
       this.notify();
 
       const full: TdRequest = { '@type': 'getSupergroupFullInfo' };
       full['supergroup_id'] = this.supergroupId;
-      this.send(full, 'getSupergroupFullInfo', (fi: TdObject) => {
+      this.client.send(full).then((fi: TdObject): void => {
         this.description = (fi['description'] as string | undefined) ?? '';
         this.parsePhotoAnimation(fi['photo'] as TdObject | undefined);
         const memberCount = (fi['member_count'] as number | undefined) ?? 0;
@@ -1091,12 +1153,18 @@ export class ChatProfileStore {
         if (canGetMembers) {
           this.loadSupergroupMembers();
         } else {
-          // Ordinary channel subscribers aren't exposed to every account.
-          // Keep that distinct from a network error or a genuinely empty list.
           this.membersState = this.isChannel ? 'restricted' : 'ready';
           this.notify();
         }
+      }).catch((e: TdError): void => {
+        logE(`ChatProfileStore.getSupergroupFullInfo failed: ${e.message}`);
+        this.membersState = 'error';
+        this.notify();
       });
+    }).catch((e: TdError): void => {
+      logE(`ChatProfileStore.getSupergroup failed: ${e.message}`);
+      this.membersState = 'error';
+      this.notify();
     });
   }
 
@@ -1202,7 +1270,7 @@ export class ChatProfileStore {
     const req: TdRequest = { '@type': 'getBasicGroupFullInfo' };
     req['basic_group_id'] = this.basicGroupId;
     const seq: number = this.membersSeq;
-    this.send(req, 'getBasicGroupFullInfo', (fi: TdObject) => {
+    this.client.send(req).then((fi: TdObject): void => {
       this.description = (fi['description'] as string | undefined) ?? '';
       this.parsePhotoAnimation(fi['photo'] as TdObject | undefined);
       const members = (fi['members'] as TdObject[] | undefined) ?? [];
@@ -1211,7 +1279,6 @@ export class ChatProfileStore {
       if (members.length > 0) {
         this.subtitle = str('subtitle_members_only', formatMemberCount(members.length));
       }
-      // 名单回来之前用户已经开始搜索：资料照填，名单不能再往搜索结果里灌。
       if (seq !== this.membersSeq) {
         this.notify();
         return;
@@ -1219,6 +1286,12 @@ export class ChatProfileStore {
       this.membersState = 'ready';
       this.notify();
       this.resolveMembers(members);
+    }).catch((e: TdError): void => {
+      logE(`ChatProfileStore.getBasicGroupFullInfo failed: ${e.message}`);
+      if (seq === this.membersSeq) {
+        this.membersState = 'error';
+        this.notify();
+      }
     });
   }
 
@@ -1294,12 +1367,8 @@ export class ChatProfileStore {
         }
         const first = (user['first_name'] as string | undefined) ?? '';
         const last = (user['last_name'] as string | undefined) ?? '';
-        const name = `${first} ${last}`.trim();
-        if (name === '') {
-          // 名字空的成员渲染出来只是一行空白，但也不能悄悄丢——记一笔。
-          logE(`ChatProfileStore.resolveMembers empty name for user ${uid}`);
-          return;
-        }
+        const rawName = `${first} ${last}`.trim();
+        const name = rawName !== '' ? rawName : str('ga_deleted_account');
         const item: MemberItem = {
           userId: uid,
           name,

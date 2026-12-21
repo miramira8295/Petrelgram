@@ -102,9 +102,12 @@ check('late animated-photo metadata is picked up on channel publish', () => {
 check('avatar image policy retains bounded pinning, cached display and Canvas drawing', () => {
   const s = setup(); s.avatar.aboutToAppear(); const first = s.avatar.imageSpec();
   assert.equal(first.pinBounded, true); assert.equal(first.syncSmall, undefined); assert.equal(first.drawOnCanvas, true); assert.equal(first.syncDisplay, true);
+  assert.equal(first.radius, 38 / 3);
   s.update({ avatarSize: 22 }); const smaller = s.avatar.imageSpec();
-  assert.equal(smaller.boxWidth, 22); assert.equal(smaller.boxHeight, 22); assert.equal(smaller.radius, 11);
+  assert.equal(smaller.boxWidth, 22); assert.equal(smaller.boxHeight, 22); assert.equal(smaller.radius, 22 / 3);
   assert.equal(first.boxWidth, 38); assert.equal(smaller.fit, 0);
+  s.update({ avatarSize: 22, circular: true }); const circular = s.avatar.imageSpec();
+  assert.equal(circular.radius, 11);
 });
 check('unchanged avatar skips candidate preparation across repeated reads and sender reuse', () => {
   const s = setup(); s.avatar.aboutToAppear(); const image = s.avatar.imageSpec();
@@ -123,7 +126,7 @@ check('independent path updates and in-place sizes replace only the current avat
   assert.notEqual(downloaded, old); assert.equal(downloaded.path, '/downloaded');
   s.avatar.spec.avatarSize = 22; const small = s.avatar.imageSpec();
   assert.notEqual(small, downloaded); assert.equal(small.boxWidth, 22);
-  assert.equal(small.boxHeight, 22); assert.equal(small.radius, 11);
+  assert.equal(small.boxHeight, 22); assert.equal(small.radius, 22 / 3);
   assert.equal(old.path, '/fallback'); assert.equal(downloaded.boxWidth, 38);
   s.update({ senderId: 2, initialPath: '' }); const blank = s.avatar.imageSpec();
   assert.equal(blank.path, ''); assert.equal(blank.boxWidth, 22);
@@ -182,7 +185,7 @@ check('comment slots stay independent and shrink on a smaller group', () => {
   ctx.after.msg = { commentReplierIds: [1, 2, 3], commentReplierAvatarPaths: ['/a', '/b', '/c'] };
   const a = ctx.after.commentAvatarSpec(1, 0), b = ctx.after.commentAvatarSpec(2, 1);
   ctx.after.commentAvatarSpec(3, 2); assert.equal(ctx.after.commentAvatarSpec(1, 0), a);
-  assert.equal(b.initialPath, '/b'); assert.equal(a.avatarSize, 22); assert.equal(a.animate, false);
+  assert.equal(b.initialPath, '/b'); assert.equal(a.avatarSize, 22); assert.equal(a.animate, false); assert.equal(a.circular, true);
   ctx.after.msg = { commentReplierIds: [4], commentReplierAvatarPaths: [] };
   const next = ctx.after.commentAvatarSpec(4, 0);
   assert.equal(next.senderId, 4); assert.equal(next.initialPath, '');
@@ -193,7 +196,7 @@ check('sender input reads current data on reuse and retains policy', () => {
   const first = ctx.after.senderAvatarSpec(); assert.equal(ctx.after.senderAvatarSpec(), first);
   ctx.after.msg = { senderId: 2, senderIsUser: false, senderAvatarPath: '/b', senderInitials: 'B' };
   const next = ctx.after.senderAvatarSpec(); assert.notEqual(next, first);
-  assert.equal(next.senderId, 2); assert.equal(next.avatarSize, 38); assert.equal(next.animate, true);
+  assert.equal(next.senderId, 2); assert.equal(next.avatarSize, 38); assert.equal(next.animate, true); assert.equal(next.circular, false);
 });
 check('parser-owned segments hash text only once while reusing unchanged keys', () => {
   const textCtx = vm.createContext({});

@@ -2,7 +2,7 @@ import { showToast } from '../../util/toast';
 import { WallpaperEditorSession, WallpaperEditorSource } from '../../services/WallpaperEditorSession';
 import { getTdClient, getChatStore, getChatThemeStore } from '../../tdkit/Globals';
 import { TdClient } from '../../tdkit/TdClient';
-import { ThumbBatch } from '../../util/thumbBatch';
+import { ThumbLoadRun } from '../../util/thumbBatch';
 import { uploadedThumbPath } from '../../util/localWallpaper';
 import { writeUploadedThumb } from '../../util/wallpaperThumb';
 import { LengthMetrics, router, promptAction } from '@kit.ArkUI';
@@ -198,13 +198,9 @@ struct ChatBackgroundPage {
   // 这台机器上传过的壁纸。上传过的图是**共用的**：同一张可以给多个槽位用，不必
   // 重传（用户："上传的壁纸互相区域之间应该可以显示，不需要重新传"）。
   @State uploaded: string[] = [];
-  // 缩略图到达合批：先攒进 ThumbBatch，180ms 一次逐行写进 row.thumb
-  //（见 util/thumbBatch；不再整表换 Map）。
-  private thumbBatch: ThumbBatch = new ThumbBatch();
-  private thumbFlushTimer: number = -1;
-  // 缩略图下载队列：等着下的行 + 在途数量（并发上限见 THUMB_CONCURRENCY）。
-  private thumbQueue: GalleryRow[] = [];
-  private thumbInFlight: number = 0;
+  // 缩略图下载批次隔离：每次 load/切换深浅色都新建独立 ThumbLoadRun，
+  // 防止旧批次的在途请求和 180ms 定时器饿死或污染新批次。
+  private thumbRun: ThumbLoadRun<GalleryRow> | null = null;
   // 已上传壁纸 → 它旁边那份小缩略图（有才记；没有就退回原图 + sourceSize）。
   private uploadedThumbs: Map<string, string> = new Map();
   // 0 = account default mode; non-zero = one chat only. Group/channel chat
@@ -223,6 +219,7 @@ struct ChatBackgroundPage {
     this.previewSession.close();
     this.currentBackground = emptyChatBackground();
     this.rows = []; this.uploaded = []; this.applyingRow = null;
+    this.cancelThumbRun();
     this.getUIContext().getRouter().back();
   }
 
@@ -278,13 +275,14 @@ struct ChatBackgroundPage {
     this.editSequence++;
     this.previewSession.close();
     this.sequence++;
-    this.thumbBatch.clear();
-    this.thumbQueue = [];
-    this.thumbInFlight = 0;
+    this.cancelThumbRun();
     this.applyingRow = null;
-    if (this.thumbFlushTimer !== -1) {
-      clearTimeout(this.thumbFlushTimer);
-      this.thumbFlushTimer = -1;
+  }
+
+  private cancelThumbRun(): void {
+    if (this.thumbRun !== null) {
+      this.thumbRun.cancel();
+      this.thumbRun = null;
     }
   }
 
@@ -306,6 +304,7 @@ struct ChatBackgroundPage {
   }
 
   private load(): void {
+    this.cancelThumbRun();
     const sequence = ++this.sequence;
     this.loadState = 'loading';
     listBackgrounds(this.forDark).then((backgrounds: TdObject[]): void => {
@@ -344,60 +343,57 @@ struct ChatBackgroundPage {
   //    modifier、单个 ~10ms），单次停顿能到 100–150ms，平板上表现为卡死。
   // 改成「限量下载队列 + 只有一个在途合批定时器」。
   private loadThumbnails(rows: GalleryRow[], sequence: number): void {
-    this.thumbQueue = [];
+    this.cancelThumbRun();
+    const run = new ThumbLoadRun<GalleryRow>(sequence);
     for (const row of rows) {
-      // 图案背景同样要取 document.thumbnail：它的「底」只是填充色，图案本体在
-      // 文档里。不取的话 fill 为黑色的那几条渲染成纯黑格子（见 placeholderFill）。
       if (row.preview.kind !== 'wallpaper' && row.preview.kind !== 'pattern') { continue; }
       const file = backgroundThumbnailFile(row.raw);
       const fileId = file !== null ? ((file['id'] as number | undefined) ?? 0) : 0;
-      if (fileId > 0) { this.thumbQueue.push(row); }
+      if (fileId > 0) { run.queue.push(row); }
     }
-    this.pumpThumbnails(sequence);
+    this.thumbRun = run;
+    this.pumpThumbnails(run);
   }
 
-  // 同时在途最多 THUMB_CONCURRENCY 个，完成一个补一个。
-  private pumpThumbnails(sequence: number): void {
-    while (this.thumbInFlight < THUMB_CONCURRENCY && this.thumbQueue.length > 0) {
-      const row: GalleryRow = this.thumbQueue.shift() as GalleryRow;
+  private pumpThumbnails(run: ThumbLoadRun<GalleryRow>): void {
+    while (!run.cancelled && this.active && this.thumbRun === run &&
+      run.inFlight < THUMB_CONCURRENCY && run.queue.length > 0) {
+      const row: GalleryRow = run.queue.shift() as GalleryRow;
       const file = backgroundThumbnailFile(row.raw);
       const fileId: number = file !== null ? ((file['id'] as number | undefined) ?? 0) : 0;
       if (fileId <= 0) { continue; }
-      this.thumbInFlight++;
+      run.inFlight++;
       downloadFileToPath(fileId).then((path: string): void => {
-        this.thumbInFlight--;
-        if (!this.active || sequence !== this.sequence) { return; }
-        if (path !== '' && this.thumbBatch.add(row.key, path)) {
-          this.scheduleThumbFlush(sequence);
+        run.inFlight--;
+        if (run.cancelled || !this.active || this.thumbRun !== run || run.seq !== this.sequence) { return; }
+        if (path !== '' && run.batch.add(row.key, path)) {
+          this.scheduleThumbFlush(run);
         }
-        this.pumpThumbnails(sequence);
+        this.pumpThumbnails(run);
       }).catch((error: TdError): void => {
-        this.thumbInFlight--;
+        run.inFlight--;
         logE(`ChatBackgroundPage.thumb ${fileId} failed: ${error.message}`);
-        if (this.active && sequence === this.sequence) { this.pumpThumbnails(sequence); }
+        if (!run.cancelled && this.active && this.thumbRun === run && run.seq === this.sequence) {
+          this.pumpThumbnails(run);
+        }
       });
     }
   }
 
-  // 合批只保留一个在途定时器：再来一张也不重置它，攒满一拍一起落。
-  private scheduleThumbFlush(sequence: number): void {
-    if (this.thumbFlushTimer !== -1) { return; }
-    this.thumbFlushTimer = setTimeout((): void => {
-      this.thumbFlushTimer = -1;
-      if (!this.active || sequence !== this.sequence) { this.thumbBatch.clear(); return; }
-      const pending: Map<string, string> = this.thumbBatch.drain();
+  private scheduleThumbFlush(run: ThumbLoadRun<GalleryRow>): void {
+    if (run.timer !== -1 || run.cancelled) { return; }
+    run.timer = setTimeout((): void => {
+      run.timer = -1;
+      if (run.cancelled || !this.active || this.thumbRun !== run || run.seq !== this.sequence) {
+        run.batch.clear();
+        return;
+      }
+      const pending: Map<string, string> = run.batch.drain();
       if (pending.size === 0) { return; }
-      // 逐行写 row.thumb：每张图只标脏它自己那一格。原来这里整表换 Map，
-      // ForEach 的项 builder 会全部重算（v2sample 实测 24/24），才是 3100 条
-      // RS 命令 / CustomNodeUpdate 23.8ms 的来源。
       for (const row of this.rows) {
         const path: string | undefined = pending.get(row.key);
         if (path !== undefined) { row.thumb = path; }
       }
-      // 180ms 而不是 80ms：并发 3 时 80ms 窗口平均只能攒到 1 张图，等于"下一张
-      // 刷一次"；拉到 180ms 仍远低于人能察觉的"缩略图迟钝"，却能把 flush 次数
-      // 压到约三分之一。合批窗口照样保留（见 2026-11-06 perf 归档），只是现在
-      // 它省的是逐行写入的调度次数，不再是整表 Map 替换。
     }, 180);
   }
 
@@ -420,7 +416,7 @@ struct ChatBackgroundPage {
     this.loadLocal();
     this.observeCurrentBackground();
     this.loadUploaded();
-    this.thumbBatch.clear();
+    this.cancelThumbRun();
     this.load();
   }
 
@@ -481,14 +477,14 @@ struct ChatBackgroundPage {
   }
 
   private setPattern(value: number, mode: SliderChangeMode): void {
-    if (!this.sliderSettled(mode)) { return; }
     this.patternPct = Math.round(value) / 100;
+    if (!this.sliderSettled(mode)) { return; }
     setNumber(this.slotKeys().pattern, this.patternPct);
   }
 
   private setDim(value: number, mode: SliderChangeMode): void {
-    if (!this.sliderSettled(mode)) { return; }
     this.chatDim = Math.round(value) / 100;
+    if (!this.sliderSettled(mode)) { return; }
     setNumber(this.slotKeys().dim, this.chatDim);
   }
 
@@ -558,6 +554,7 @@ struct ChatBackgroundPage {
     this.currentBackground = state;
     this.removeQuietly(previous);
     this.afterLocalChange();
+    this.loadUploaded();
     showToast($r('app.string.cb_local_applied'), 1500);
   }
 
@@ -685,6 +682,7 @@ struct ChatBackgroundPage {
     }
     this.localPath = '';
     this.removeQuietly(previous);
+    this.loadUploaded();
     this.afterLocalChange();
     this.observeCurrentBackground();
   }
@@ -728,8 +726,15 @@ struct ChatBackgroundPage {
       }
       const state: ChatBackgroundState = parsed.state;
       if (parsed.fileId > 0) {
-        // 图案是 .tgv（gzip 的 SVG），下完要解压；纯色/渐变没有文档，跳过。
-        state.path = await inflateTgvIfNeeded(await downloadFileToPath(parsed.fileId));
+        const downloaded: string = await downloadFileToPath(parsed.fileId);
+        if (downloaded === '') {
+          throw new Error(`download returned empty path for file ${parsed.fileId}`);
+        }
+        const usable: string = await inflateTgvIfNeeded(downloaded);
+        if (usable === '' || !fs.accessSync(usable)) {
+          throw new Error(`wallpaper file missing for file ${parsed.fileId}`);
+        }
+        state.path = usable;
       }
       if (!this.editIsCurrent(edit)) { return; }
       setString(this.slotKeys().state, serialiseSnapshot(state));
@@ -762,6 +767,7 @@ struct ChatBackgroundPage {
     setString(this.localKey(), '');
     this.localPath = '';
     this.removeQuietly(previous);
+    this.loadUploaded();
     this.afterLocalChange();
   }
 
@@ -781,13 +787,13 @@ struct ChatBackgroundPage {
       return;
     }
     this.applyingId = `solid_${color}`;
-    this.dropLocalForChatSlot();
     this.invalidateSnapshotIfDefault();
     const task: Promise<void> = this.chatId !== 0
       ? applySolidChatBackground(this.chatId, value)
       : applySolidDefaultBackground(value, this.forDark);
     task.then((): void => {
       if (!this.editIsCurrent(edit)) { return; }
+      this.dropLocalForChatSlot();
       this.currentBackground = state;
       this.endApply();
       const fill: TdObject = { '@type': 'backgroundFillSolid', 'color': value };
@@ -808,11 +814,10 @@ struct ChatBackgroundPage {
   // 「跟随系统」= 什么都不设：渲染层画随深浅色切换的 chat_bg。
   private followSystem(): void {
     if (this.applyingId !== '') { return; }
-    this.dropLocalForChatSlot();
-    this.reset();
+    this.reset(true);
   }
 
-  private reset(): void {
+  private reset(dropLocalOnSuccess: boolean = false): void {
     if (!this.active || this.applyingId !== '' || this.pickingLocal) { return; }
     const edit: number = this.beginEdit();
     this.applyingId = 'reset';
@@ -822,6 +827,7 @@ struct ChatBackgroundPage {
       this.localPath = '';
       this.currentBackground = emptyChatBackground();
       this.removeQuietly(previous);
+      this.loadUploaded();
       this.endApply();
       this.observeCurrentBackground();
       showToast($r('app.string.cb_reset_done'), 1500);
@@ -833,6 +839,9 @@ struct ChatBackgroundPage {
       : resetDefaultBackground(this.forDark);
     task.then((): void => {
       if (!this.editIsCurrent(edit)) { return; }
+      if (dropLocalOnSuccess) {
+        this.dropLocalForChatSlot();
+      }
       this.currentBackground = this.chatId !== 0
         ? defaultChatBackgroundSnapshot(this.forDark)
         : emptyChatBackground();
@@ -973,12 +982,15 @@ struct ChatBackgroundPage {
   }
 
   @Builder
-  @Builder
   adjustmentsCard() {
     Column() {
-      this.patternAdjustment();
-      if (slotHasDim(this.effectiveSlot())) {
+      if (this.currentIsPattern()) {
+        this.patternAdjustment();
+      }
+      if (this.currentIsPattern() && this.showsDim()) {
         Divider().strokeWidth(0.7).color($r('app.color.divider')).margin({ left: 8, right: 4 });
+      }
+      if (this.showsDim()) {
         this.dimAdjustment();
       }
     }
@@ -1057,64 +1069,69 @@ struct ChatBackgroundPage {
     // header 画在内容层之上、不占布局高度：滚动区从屏幕最上沿开始铺垫，
     // 顶部那条渐变模糊才有东西可糊（内容穿过 header 底下）。
     Stack({ alignContent: Alignment.Top }) {
-      if (this.loadState === 'loading') {
-        Column({ space: 9 }) {
-          LoadingProgress().width(34).height(34).color(COLOR_PRIMARY);
-          Text($r('app.string.cb_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-        }.width('100%').height('100%').justifyContent(FlexAlign.Center);
-      } else if (this.loadState === 'error') {
-        Column({ space: 10 }) {
-          Text($r('app.string.cb_load_failed')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY);
-          Button($r('app.string.settings_reload')).onClick((): void => this.load());
-        }.width('100%').height('100%').justifyContent(FlexAlign.Center);
-      } else {
-        Scroll() {
-          Column({ space: 12 }) {
-            // 槽位模式下深浅色由槽位定死，页内不该再有一个能改它的开关。
-            // 放进滚动内容当首项：滚动区必须从屏幕顶开始，否则顶部模糊带的起点
-            // 会被这一行顶下去，穿透效果只剩半条。
-            if (this.chatId === 0 && this.slotId === '') {
-              Row() { this.modeSwitch(); }.width('100%').justifyContent(FlexAlign.Center)
-                .padding({ top: 2, bottom: 10 });
-            }
-            this.previewCard();
-            if (this.chatId === 0) {
-              Row({ space: 10 }) {
-                SymbolGlyph($r('sys.symbol.picture')).fontSize(17).fontColor([COLOR_PRIMARY]);
-                Text($r('app.string.cb_pick_local'))
-                  .fontSize(15).fontColor(COLOR_PRIMARY).layoutWeight(1);
-              }
-              .width('100%').height(48).padding({ left: 14, right: 14 })
-              .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
-              .onClick((): void => { this.pickLocal(); });
-              if (this.uploaded.length > 0) {
-                this.uploadedRow();
-              }
-              if (this.localPath !== '') {
-                // 单独一行而不是塞进上面那行的尾部：两个 onClick 叠在同一个 Row 上
-                // 会互相吃手势，点"移除"多半会先触发"选择"。
-                Row({ space: 10 }) {
-                  SymbolGlyph($r('sys.symbol.trash')).fontSize(17).fontColor([COLOR_TEXT_SECONDARY]);
-                  Text($r('app.string.cb_clear_local'))
-                    .fontSize(15).fontColor(COLOR_TEXT_SECONDARY).layoutWeight(1);
-                }
-                .width('100%').height(48).padding({ left: 14, right: 14 })
-                .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
-                .onClick((): void => { this.clearLocal(); });
-              }
-            }
+      Scroll() {
+        Column({ space: 12 }) {
+          if (this.chatId === 0 && this.slotId === '') {
+            Row() { this.modeSwitch(); }.width('100%').justifyContent(FlexAlign.Center)
+              .padding({ top: 2, bottom: 10 });
+          }
+          this.previewCard();
+          if (this.chatId === 0) {
             Row({ space: 10 }) {
-              SymbolGlyph($r('sys.symbol.arrow_clockwise')).fontSize(17).fontColor([COLOR_PRIMARY]);
-              Text(this.chatId !== 0 ? $r('app.string.cb_reset_to_global_action') : $r('app.string.cb_reset_action'))
+              SymbolGlyph($r('sys.symbol.picture')).fontSize(17).fontColor([COLOR_PRIMARY]);
+              Text($r('app.string.cb_pick_local'))
                 .fontSize(15).fontColor(COLOR_PRIMARY).layoutWeight(1);
             }
             .width('100%').height(48).padding({ left: 14, right: 14 })
             .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
-            .onClick((): void => this.reset());
-            this.solidCard();
-            // 三条滑杆常显（不可用时置灰、拖不动）：以前这里按当前背景条件渲染，
-            // 切背景时卡片高度会跳，还出现过整张卡片偶发不画。
+            .onClick((): void => { this.pickLocal(); });
+            if (this.uploaded.length > 0) {
+              this.uploadedRow();
+            }
+            if (this.localPath !== '') {
+              Row({ space: 10 }) {
+                SymbolGlyph($r('sys.symbol.trash')).fontSize(17).fontColor([COLOR_TEXT_SECONDARY]);
+                Text($r('app.string.cb_clear_local'))
+                  .fontSize(15).fontColor(COLOR_TEXT_SECONDARY).layoutWeight(1);
+              }
+              .width('100%').height(48).padding({ left: 14, right: 14 })
+              .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
+              .onClick((): void => { this.clearLocal(); });
+            }
+          }
+          Row({ space: 10 }) {
+            SymbolGlyph($r('sys.symbol.arrow_clockwise')).fontSize(17).fontColor([COLOR_PRIMARY]);
+            Text(this.chatId !== 0 ? $r('app.string.cb_reset_to_global_action') : $r('app.string.cb_reset_action'))
+              .fontSize(15).fontColor(COLOR_PRIMARY).layoutWeight(1);
+          }
+          .width('100%').height(48).padding({ left: 14, right: 14 })
+          .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
+          .onClick((): void => this.reset());
+          this.solidCard();
+          if (this.currentIsPattern() || this.showsDim()) {
             this.adjustmentsCard();
+          }
+          if (this.loadState === 'loading') {
+            Column({ space: 9 }) {
+              LoadingProgress().width(30).height(30).color(COLOR_PRIMARY);
+              Text($r('app.string.cb_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+            }
+            .width('100%')
+            .padding(24)
+            .backgroundColor(COLOR_SURFACE)
+            .borderRadius(CARD_RADIUS)
+            .justifyContent(FlexAlign.Center);
+          } else if (this.loadState === 'error') {
+            Column({ space: 10 }) {
+              Text($r('app.string.cb_load_failed')).fontSize(15).fontColor(COLOR_TEXT_PRIMARY);
+              Button($r('app.string.settings_reload')).onClick((): void => this.load());
+            }
+            .width('100%')
+            .padding(20)
+            .backgroundColor(COLOR_SURFACE)
+            .borderRadius(CARD_RADIUS)
+            .justifyContent(FlexAlign.Center);
+          } else {
             GridRow({ columns: 3, gutter: 10 }) {
               ForEach(this.rows, (row: GalleryRow) => {
                 GridCol({ span: 1 }) {
@@ -1125,37 +1142,30 @@ struct ChatBackgroundPage {
             .onAreaChange((_oldArea: Area, newArea: Area): void => {
               const w: number = Number(newArea.width);
               if (w > 0 && w !== this.gridWidth) { this.gridWidth = w; }
-            })
-            Text(this.chatId !== 0
-              ? $r('app.string.cb_chat_note')
-              : $r('app.string.cb_global_note'))
-              .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).lineHeight(18).width('100%');
+            });
           }
-          .width('100%')
-            // 限宽做在内容列的内边距上而不是 Scroll 的宽度上：Scroll 仍铺满窗口，
-            // 两侧让出来的留白因此还在它的命中区里，手指按在留白上照样能滚页面。
-            // 手机上 contentSideGutter 恒为 0，两个值逐像素等于改动前的 12。
-          // 三列缩略图网格跟着一起收窄是限宽的正常结果：1440vp 窗口下内容列 880，
-          // 去掉左右各 12 的内边距和两道 10 的 gutter，单格 (856−20)/3 ≈ 278.7vp。
-          // 格子高度是定值 TILE_HEIGHT，没有 aspectRatio，所以只是从 465×118 变成
-          // 278.7×118 —— 比手机上的 105×118 还宽，不存在压扁。
-          .padding({
-            top: this.topSafe + 56 + 12,
-            left: 12 + contentSideGutter(this.screenW),
-            right: 12 + contentSideGutter(this.screenW),
-            bottom: this.bottomSafe + 24
-          });
+          Text(this.chatId !== 0
+            ? $r('app.string.cb_chat_note')
+            : $r('app.string.cb_global_note'))
+            .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).lineHeight(18).width('100%');
         }
-        .align(Alignment.Top).width('100%').height('100%').scrollBar(BarState.Off)
-        .onScrollStart((): void => { this.scrollActive = true; })
-        .onScrollStop((): void => { this.scrollActive = false; })
-        .attributeModifier(this.galleryEdgeBlur())
-        .clip(false)
-        .onAreaChange((_o: Area, n: Area): void => {
-          const h: number = n.height as number;
-          if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
+        .width('100%')
+        .padding({
+          top: this.topSafe + 56 + 12,
+          left: 12 + contentSideGutter(this.screenW),
+          right: 12 + contentSideGutter(this.screenW),
+          bottom: this.bottomSafe + 24
         });
       }
+      .align(Alignment.Top).width('100%').height('100%').scrollBar(BarState.Off)
+      .onScrollStart((): void => { this.scrollActive = true; })
+      .onScrollStop((): void => { this.scrollActive = false; })
+      .attributeModifier(this.galleryEdgeBlur())
+      .clip(false)
+      .onAreaChange((_o: Area, n: Area): void => {
+        const h: number = n.height as number;
+        if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
+      });
       Column() {
         this.header();
       }

@@ -5,7 +5,7 @@ import {
   KEY_POWER_ACTIVE, KEY_POWER_CHAT_EFFECTS, KEY_POWER_EFFECT_MENU,
   KEY_REDUCE_ANIM, powerGroupAnimationDuration
 } from '../../store/AppSettings';
-import { accentSoft, COLOR_ICON_SECONDARY, COLOR_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import { COLOR_ICON_SECONDARY, COLOR_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { StickerPicker, StickerItem, ClassicPack } from './StickerPicker';
 import { GifPicker, GifItem } from './GifPicker';
 import { str } from '../../util/strings';
@@ -163,63 +163,81 @@ export struct EmojiPanel {
     });
   }
 
-  // 主分类始终带图标和文字，让三个页面看起来属于同一个抽屉。
-  // 淡主色底是「当前模式」的状态，不是再塞一层卡片。
+  // 主分类始终带图标、文字与强调色下划线短条，与展开箭头并列于同一条分类栏。
   @Builder
   modeTab(symbol: Resource, label: string, idx: number) {
-    Row({ space: 6 }) {
-      SymbolGlyph(symbol)
-        .fontSize(17)
-        .fontColor([this.tab === idx ? COLOR_PRIMARY : COLOR_ICON_SECONDARY]);
-      Text(label)
-        .fontSize(13)
-        .fontWeight(this.tab === idx ? FontWeight.Medium : FontWeight.Normal)
-        .fontColor(this.tab === idx ? COLOR_PRIMARY : COLOR_TEXT_SECONDARY);
+    Stack({ alignContent: Alignment.Bottom }) {
+      Row({ space: 5 }) {
+        SymbolGlyph(symbol)
+          .fontSize(17)
+          .fontColor([this.tab === idx ? COLOR_PRIMARY : COLOR_ICON_SECONDARY]);
+        Text(label)
+          .fontSize(13.5)
+          .fontWeight(this.tab === idx ? FontWeight.Bold : FontWeight.Medium)
+          .fontColor(this.tab === idx ? COLOR_PRIMARY : COLOR_TEXT_SECONDARY);
+      }
+      .height('100%')
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center);
+      Column()
+        .width(23).height(3).borderRadius(2)
+        .backgroundColor(COLOR_PRIMARY)
+        .opacity(this.tab === idx ? 1 : 0)
+        .scale({ x: this.tab === idx ? 1 : 0.4, y: 1 })
+        .animation({ duration: this.panelDuration(140), curve: Curve.EaseOut });
     }
-    .layoutWeight(1).height(36)
-    .justifyContent(FlexAlign.Center)
-    .borderRadius(8)
-    .opacity(idx > 0 && !this.mediaAllowed ? 0.4 : 1)
-    .backgroundColor(this.tab === idx ? accentSoft() : Color.Transparent)
-    .animation({ duration: this.panelDuration(140), curve: Curve.EaseOut })
+    .layoutWeight(1).height('100%')
+    .opacity(idx > 0 && !this.mediaAllowed ? 0.42 : 1)
     .accessibilityText(str('a11y_option_state', label, this.tab === idx ? str('a11y_selected') : ''))
     .onClick(() => { this.switchTab(idx); });
   }
 
   build() {
     Column() {
+      // 合并分类栏（方案 1A）：去掉独立 36vp 展开行，展开/折叠键放在右端 44×44 热区，
+      // 整条分类栏支持竖拖展开/折叠，内容区净增 36vp（186vp → 222vp）。
       Row() {
-        Blank();
-        SymbolGlyph(this.expanded ? $r('sys.symbol.chevron_down') : $r('sys.symbol.chevron_up'))
-          .fontSize(16).fontColor([COLOR_ICON_SECONDARY]);
-        Blank();
-      }.width('100%').height(36)
-      .accessibilityText(this.expanded ? str('collapse') : str('expand'))
-      .onClick((): void => {
-        this.autoExpandedForSearch = false;
-        this.onExpanded(!this.expanded);
-      })
-      .gesture(PanGesture({ direction: PanDirection.Vertical, distance: 12 })
+        Row({ space: 2 }) {
+          this.modeTab($r('sys.symbol.face_smiling'), str('emoji_tab'), 0);
+          this.modeTab($r('sys.symbol.gift'), str('sticker_tab'), 1);
+          this.modeTab($r('sys.symbol.video'), 'GIF', 2);
+        }
+        .layoutWeight(1).height('100%')
+        .alignItems(VerticalAlign.Center);
+        Column()
+          .width(0.5).height(17)
+          .backgroundColor($r('app.color.home_row_divider'));
+        Row() {
+          SymbolGlyph(this.expanded ? $r('sys.symbol.chevron_down') : $r('sys.symbol.chevron_up'))
+            .fontSize(16).fontColor([COLOR_ICON_SECONDARY]);
+        }
+        .width(44).height(44)
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+        .accessibilityText(this.expanded ? str('collapse') : str('expand'))
+        .onClick((): void => {
+          this.autoExpandedForSearch = false;
+          this.onExpanded(!this.expanded);
+        });
+      }
+      .width('100%').height(EMOJI_TAB_BAR_HEIGHT)
+      .padding({ left: 9, right: 5 })
+      .alignItems(VerticalAlign.Center)
+      .border({ width: { bottom: 0.5 }, color: $r('app.color.home_row_divider') })
+      .parallelGesture(PanGesture({ direction: PanDirection.Vertical, distance: 12 })
         .onActionEnd((event: GestureEvent): void => {
           if (Math.abs(event.offsetY) >= 24) {
             this.autoExpandedForSearch = false;
             this.onExpanded(event.offsetY < 0);
           }
-        }))
-      Row({ space: 6 }) {
-        this.modeTab($r('sys.symbol.face_smiling'), str('emoji_tab'), 0);
-        this.modeTab($r('sys.symbol.gift'), str('sticker_tab'), 1);
-        this.modeTab($r('sys.symbol.video'), 'GIF', 2);
-      }
-      .width('100%').height(EMOJI_TAB_BAR_HEIGHT)
-      .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-      .border({ width: { bottom: 0.5 }, color: $r('app.color.divider') });
+        }));
       Stack() {
         Column() {
           StickerPicker({
             active: this.active && this.tab === 0,
             stickerType: 'custom_emoji',
             includeTrending: true,
+            showActionHints: true,
             classicPacks: CLASSIC_PACKS,
             onSearchFocus: (): void => {
               if (!this.expanded) {
@@ -248,6 +266,7 @@ export struct EmojiPanel {
           Column() {
             StickerPicker({
               active: this.active && this.tab === 1,
+              showActionHints: true,
               onSearchFocus: (): void => {
                 if (!this.expanded) {
                   this.autoExpandedForSearch = true;
@@ -287,7 +306,7 @@ export struct EmojiPanel {
       // Keep the content viewport explicit. A layoutWeight chain inside the
       // empty-GIF state could otherwise propagate through Stack and make the
       // overlay consume the whole chat page after switching tabs.
-      .width('100%').height(Math.max(0, this.panelHeight - EMOJI_TAB_BAR_HEIGHT - 36))
+      .width('100%').height(Math.max(0, this.panelHeight - EMOJI_TAB_BAR_HEIGHT))
       .padding({ bottom: this.keyboardInset })
       // 记落点。PanGesture 的 event 只给位移，给不了起点在哪一条带子上。
       .onTouch((event: TouchEvent): void => {

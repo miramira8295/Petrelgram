@@ -33,6 +33,7 @@ export class DrawnImageSlot {
   private width: number = 0;
   private height: number = 0;
   private active: boolean = false;
+  private recycled: boolean = false;
   private generation: number = 0;
   private notify: () => void;
   private session: CachedImageSession;
@@ -168,6 +169,7 @@ export class DrawnMediaController {
   private avatarPath: string = '';
   private avatarUnsub: (() => void) | null = null;
   private active: boolean = false;
+  private recycled: boolean = false;
   private notify: () => void;
   private changed: () => void;
   private pixelsChanged: () => void;
@@ -215,7 +217,7 @@ export class DrawnMediaController {
     this.preparedPlan = null; this.preparedGroup = null;
     const traced = drawnStageMetrics.begin(DrawnStage.Media);
     const contextChanged = this.ui !== ui;
-    this.ui = ui; this.active = true; this.batching = true;
+    this.ui = ui; this.active = true; this.recycled = false; this.batching = true;
     try {
       if (contextChanged || this.boundTiles !== plan.tiles || this.boundDensity !== plan.density || this.staged !== staged) {
         const count = plan.tiles.length;
@@ -292,7 +294,7 @@ export class DrawnMediaController {
   get avatarHasPath(): boolean { return this.avatarPath !== ''; }
 
   private avatarSpec(): CachedImageSpec {
-    return { path: this.avatarPath, boxWidth: 38, boxHeight: 38, radius: 19,
+    return { path: this.avatarPath, boxWidth: 38, boxHeight: 38, radius: 38 / 3,
       fit: ImageFit.Cover, sourceKey: this.avatarKey, pinBounded: true, drawOnCanvas: true };
   }
   private detachAvatar(): void {
@@ -300,6 +302,8 @@ export class DrawnMediaController {
     if (this.avatarUnsub !== null) { this.avatarUnsub(); this.avatarUnsub = null; }
   }
   recycle(): void {
+    if (this.recycled) { return; }
+    this.recycled = true;
     this.preparedPlan = null; this.preparedGroup = null;
     this.active = false; this.visible = null; this.boundTiles = null; this.frame.cancel(); this.ui = null;
     this.dirtySlots.clear(); this.dirty = false;

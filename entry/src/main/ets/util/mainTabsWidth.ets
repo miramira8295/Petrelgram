@@ -19,3 +19,19 @@ export function dockSidePadding(availableVp: number, itemCount: number,
   const perItem: number = inner / FULL_ITEMS;
   return Math.round(base + perItem * (FULL_ITEMS - itemCount) / 2);
 }
+
+// 音乐中心/迷你播放条在场时，HDS 会把 TabBar 和 miniBar（折叠态 60vp 圆球 + 8vp 间距）
+// 横排在同一行内。若直接沿用旧 4 格的 12vp 留白，3 格/2 格胶囊会被拉长变形。
+export const DOCK_MINI_EXTRA_VP: number = 68;
+// 保证展开态播放条仍有足够宽度（>= 208vp），避免曲名与按钮挤压。
+export const DOCK_MINI_MIN_ROW_VP: number = 276;
+
+export function dockMiniSidePadding(availableVp: number, itemCount: number,
+  base: number = DOCK_SIDE_PADDING, minMargin: number = 12): number {
+  if (!Number.isFinite(availableVp) || availableVp <= minMargin * 2) {
+    return minMargin;
+  }
+  const tabBarWidth: number = availableVp - dockSidePadding(availableVp, itemCount, base) * 2;
+  const targetTotal: number = Math.max(DOCK_MINI_MIN_ROW_VP, tabBarWidth + DOCK_MINI_EXTRA_VP);
+  return Math.max(minMargin, Math.round((availableVp - targetTotal) / 2));
+}

@@ -309,6 +309,7 @@ export struct DrawnMessageRow {
   private foreground: DrawnBubbleForeground = drawnPainterReserve.takeForeground();
   private albumCanvas: DrawnAlbumCanvas = new DrawnAlbumCanvas();
   private retainedCanvasMode: boolean = false;
+  private recycled: boolean = false;
   // Physical component/window scope, retained across row recycling only.
   // Stable identity lets media's existing O(1) duplicate-bind guard work.
   private rowUi: UIContext | null = null;
@@ -593,7 +594,7 @@ export struct DrawnMessageRow {
     try { this.syncMedia(); this.syncDeleteCapture(); }
     finally { drawnStageMetrics.end(traced); }
   }
-  aboutToAppear(): void { this.active = true; this.attach(); this.syncMedia(); this.syncDeleteCapture(); }
+  aboutToAppear(): void { this.recycled = false; this.active = true; this.attach(); this.syncMedia(); this.syncDeleteCapture(); }
   aboutToRecycle(): void {
     this.menuPaintState = null;
     this.canvasTransition?.cancel();
@@ -619,6 +620,7 @@ export struct DrawnMessageRow {
     this.documentBlocks = undefined; this.pendingDocument = undefined;
     this.expandedBlockDocument = undefined; this.expandedBlockOffsets = [];
     this.loginOwner = undefined;
+    this.recycled = true;
   }
   aboutToReuse(): void {
     const traced = drawnStageMetrics.begin(DrawnStage.RowReuse);
@@ -629,12 +631,16 @@ export struct DrawnMessageRow {
       this.touchStartedOnLink = false;
       this.touchReaction = null;
       this.claimed = false; this.edge = false; this.menuOffset = 0;
+      this.recycled = false;
       this.active = true;
       this.reuseEpoch = (this.reuseEpoch ?? 0) + 1;
       this.attach(); this.syncMedia(); this.syncDeleteCapture();
     } finally { drawnStageMetrics.end(traced); }
   }
-  aboutToDisappear(): void { this.aboutToRecycle(); this.media.dispose(); this.rowUi = null; }
+  aboutToDisappear(): void {
+    if (!this.recycled) { this.aboutToRecycle(); }
+    this.media.dispose(); this.rowUi = null;
+  }
 
   private sameLinkTarget(a: DrawnRichHit | null, b: DrawnRichHit | null): boolean {
     if (a === null || b === null) { return false; }
@@ -1621,7 +1627,7 @@ export struct DrawnMessageRow {
                 .drawModifier(this.avatarPainter.bind(this.plan, this.media)).hitTestBehavior(HitTestMode.None);
             }
             if ((this.plan?.avatar.width ?? 0) > 0 && this.nativeAvatar(this.avatarStateRevision)) {
-              Image(this.media.avatarPixels).width(38).height(38).borderRadius(19).clip(true)
+              Image(this.media.avatarPixels).width(38).height(38).borderRadius(38 / 3).clip(true)
                 .position({ x: this.plan?.avatar.x ?? 0, y: this.plan?.avatar.y ?? 0 })
                 .draggable(false).objectFit(ImageFit.Cover).hitTestBehavior(HitTestMode.None);
             }

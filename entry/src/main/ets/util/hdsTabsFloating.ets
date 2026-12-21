@@ -14,12 +14,22 @@
 // v1.3.6 启动崩溃）。
 
 import { deviceInfo } from '@kit.BasicServicesKit';
-import { HdsTabsAttribute, SystemMaterialParams } from '@kit.UIDesignKit';
+import { HdsBarStyle, HdsTabsAttribute, SystemMaterialParams } from '@kit.UIDesignKit';
 import { hdsMaterialLevelIndex, materialOff } from './overlayMaterial';
 import { hdsMaterialEffect } from './hdsMaterialLevel';
 
 // barFloatingStyle / miniBar / systemMaterialEffect / adaptToHandedness 共用这个门槛。
 export const HDS_FLOATING_API: number = 23;
+
+// HDS 原生 miniBar 折叠/展开状态键。DockMiniBar 据此切换「居中圆球图标」与「横向播放条」。
+export const KEY_DOCK_MINI_BAR_EXPANDED: string = 'dockMiniBarExpanded';
+
+export function setDockMiniBarExpanded(expanded: boolean): void {
+  const prev: boolean = AppStorage.get<boolean>(KEY_DOCK_MINI_BAR_EXPANDED) ?? false;
+  if (prev !== expanded) {
+    AppStorage.setOrCreate<boolean>(KEY_DOCK_MINI_BAR_EXPANDED, expanded);
+  }
+}
 
 export function hdsFloatingAvailable(): boolean {
   return deviceInfo.sdkApiVersion >= HDS_FLOATING_API;
@@ -102,6 +112,7 @@ export class HdsTabsFloatingModifier implements AttributeModifier<HdsTabsAttribu
     const effect: SystemMaterialParams | undefined =
       off ? undefined : hdsMaterialEffect(hdsMaterialLevelIndex());
     if (mini === null) {
+      setDockMiniBarExpanded(false);
       instance.barFloatingStyle({
         barBottomMargin: this.options.bottomMargin,
         barSideMargin: this.options.sideMargin,
@@ -117,7 +128,15 @@ export class HdsTabsFloatingModifier implements AttributeModifier<HdsTabsAttribu
       gradientMask: { maskColor: this.options.gradientMaskColor },
       adaptToHandedness: this.options.adaptToHandedness,
       systemMaterialEffect: effect,
-      miniBar: { miniBarBuilder: mini }
+      miniBar: {
+        miniBarBuilder: mini,
+        onBarStyleChange: (miniBarStyle: HdsBarStyle): void => {
+          setDockMiniBarExpanded(miniBarStyle === HdsBarStyle.EXPAND);
+        },
+        onMiniBarAnimationStart: (style: HdsBarStyle): void => {
+          setDockMiniBarExpanded(style === HdsBarStyle.EXPAND);
+        }
+      }
     });
   }
 }

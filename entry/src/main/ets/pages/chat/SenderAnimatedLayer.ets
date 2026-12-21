@@ -455,7 +455,7 @@ export struct SenderAnimatedLayer {
     }
     .id(this.nodeId)
     .width(this.avatarSize).height(this.avatarSize)
-    .borderRadius(this.avatarSize / 2)
+    .borderRadius(this.avatarSize / 3)
     .clip(true)
     // 点头像看资料、长按提及都挂在外层头像上，这一层不接触摸。
     .hitTestBehavior(HitTestMode.None)

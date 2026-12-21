@@ -54,7 +54,7 @@ import { KEY_SCREEN_CORNERS_ACTIVE, homePanelTopInsetVp } from '../../util/scree
 import {
   KEY_WINDOW_DECOR_IMMERSIVE, KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane
 } from '../../util/windowDecorPolicy';
-import { APPEARANCE_EPOCH, KEY_STATUS_FOLLOW_TITLE, currentAccentHex } from '../../util/appearance';
+import { APPEARANCE_EPOCH, KEY_STATUS_FOLLOW_TITLE, activePrimaryHex } from '../../util/appearance';
 import { accentSoftOf, COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_TAB_SELECTED, COLOR_TAB_UNSELECTED, COLOR_BADGE_BG, COLOR_TAB_PILL_BG } from '../../util/theme';
 import { router } from '@kit.ArkUI';
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration, KEY_SPLIT_NAV_WIDTH, KEY_FORCE_SINGLE_COLUMN
@@ -1820,7 +1820,7 @@ export struct ChatListPage {
   private pinnedSystemBar(): SystemBarStyle | undefined {
     if (this.statusFollowTitle) {
       // No native title remains to supply its accent to HDS.
-      return { statusBarContentColor: this.appearanceEpoch >= 0 ? currentAccentHex() : '#000000' } as SystemBarStyle;
+      return { statusBarContentColor: this.appearanceEpoch >= 0 ? activePrimaryHex() : '#000000' } as SystemBarStyle;
     }
     return { statusBarContentColor: this.appDark ? '#FFFFFF' : '#000000' } as SystemBarStyle;
   }

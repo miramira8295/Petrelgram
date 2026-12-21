@@ -35,8 +35,11 @@ export const RIGHT_DELETE_MESSAGES: string = 'deleteMessages';
 export const RIGHT_INVITE_USERS: string = 'inviteUsers';
 export const RIGHT_RESTRICT_MEMBERS: string = 'restrictMembers';
 export const RIGHT_PIN_MESSAGES: string = 'pinMessages';
+export const RIGHT_MANAGE_TOPICS: string = 'manageTopics';
 export const RIGHT_PROMOTE_MEMBERS: string = 'promoteMembers';
 export const RIGHT_MANAGE_VIDEO_CHATS: string = 'manageVideoChats';
+export const RIGHT_MANAGE_TAGS: string = 'manageTags';
+export const RIGHT_SEND_WELCOME_MESSAGES: string = 'sendWelcomeMessages';
 export const RIGHT_IS_ANONYMOUS: string = 'isAnonymous';
 export const RIGHT_POST_STORIES: string = 'postStories';
 export const RIGHT_EDIT_STORIES: string = 'editStories';
@@ -136,6 +139,48 @@ export function adminRightsOfStatus(status: TdObject | undefined): AdminRights {
   return allAdminRights(false);
 }
 
+// 按群形态生成新提管理员的出厂勾选，避免把频道专属的 post/edit 写入普通群。
+export function defaultAdminRightsFor(isChannel: boolean, isForum: boolean): AdminRights {
+  return {
+    manageChat: true,
+    changeInfo: true,
+    postMessages: isChannel,
+    editMessages: isChannel,
+    deleteMessages: true,
+    inviteUsers: true,
+    restrictMembers: !isChannel,
+    pinMessages: !isChannel,
+    manageTopics: isForum && !isChannel,
+    promoteMembers: false,
+    manageVideoChats: true,
+    postStories: false,
+    editStories: false,
+    deleteStories: false,
+    manageDirectMessages: false,
+    manageTags: false,
+    sendWelcomeMessages: false,
+    isAnonymous: false
+  };
+}
+
+export function isActiveCreatorStatus(status: TdObject | undefined): boolean {
+  return ((status?.['@type'] as string | undefined) ?? '') === 'chatMemberStatusCreator' &&
+    status?.['is_member'] !== false;
+}
+
+export function canManageGroupStatus(status: TdObject | undefined): boolean {
+  if (isActiveCreatorStatus(status)) {
+    return true;
+  }
+  const type = (status?.['@type'] as string | undefined) ?? '';
+  if (type !== 'chatMemberStatusAdministrator') {
+    return false;
+  }
+  const r = adminRightsFromTd(status?.['rights'] as TdObject | undefined);
+  return r.manageChat || r.changeInfo || r.restrictMembers || r.inviteUsers ||
+    r.promoteMembers || r.deleteMessages || r.pinMessages || r.manageTopics || r.manageTags;
+}
+
 export function adminRightValue(r: AdminRights, key: string): boolean {
   if (key === RIGHT_CHANGE_INFO) { return r.changeInfo; }
   if (key === RIGHT_POST_MESSAGES) { return r.postMessages; }
@@ -144,8 +189,11 @@ export function adminRightValue(r: AdminRights, key: string): boolean {
   if (key === RIGHT_INVITE_USERS) { return r.inviteUsers; }
   if (key === RIGHT_RESTRICT_MEMBERS) { return r.restrictMembers; }
   if (key === RIGHT_PIN_MESSAGES) { return r.pinMessages; }
+  if (key === RIGHT_MANAGE_TOPICS) { return r.manageTopics; }
   if (key === RIGHT_PROMOTE_MEMBERS) { return r.promoteMembers; }
   if (key === RIGHT_MANAGE_VIDEO_CHATS) { return r.manageVideoChats; }
+  if (key === RIGHT_MANAGE_TAGS) { return r.manageTags; }
+  if (key === RIGHT_SEND_WELCOME_MESSAGES) { return r.sendWelcomeMessages; }
   if (key === RIGHT_IS_ANONYMOUS) { return r.isAnonymous; }
   if (key === RIGHT_POST_STORIES) { return r.postStories; }
   if (key === RIGHT_EDIT_STORIES) { return r.editStories; }
@@ -163,15 +211,15 @@ export function withAdminRight(r: AdminRights, key: string, value: boolean): Adm
     inviteUsers: key === RIGHT_INVITE_USERS ? value : r.inviteUsers,
     restrictMembers: key === RIGHT_RESTRICT_MEMBERS ? value : r.restrictMembers,
     pinMessages: key === RIGHT_PIN_MESSAGES ? value : r.pinMessages,
-    manageTopics: r.manageTopics,
+    manageTopics: key === RIGHT_MANAGE_TOPICS ? value : r.manageTopics,
     promoteMembers: key === RIGHT_PROMOTE_MEMBERS ? value : r.promoteMembers,
     manageVideoChats: key === RIGHT_MANAGE_VIDEO_CHATS ? value : r.manageVideoChats,
     postStories: key === RIGHT_POST_STORIES ? value : r.postStories,
     editStories: key === RIGHT_EDIT_STORIES ? value : r.editStories,
     deleteStories: key === RIGHT_DELETE_STORIES ? value : r.deleteStories,
     manageDirectMessages: r.manageDirectMessages,
-    manageTags: r.manageTags,
-    sendWelcomeMessages: r.sendWelcomeMessages,
+    manageTags: key === RIGHT_MANAGE_TAGS ? value : r.manageTags,
+    sendWelcomeMessages: key === RIGHT_SEND_WELCOME_MESSAGES ? value : r.sendWelcomeMessages,
     isAnonymous: key === RIGHT_IS_ANONYMOUS ? value : r.isAnonymous
   };
 }
@@ -196,7 +244,9 @@ export function storyRightsOnCount(r: AdminRights): number {
 
 // 授不出去比自己还大的权限——TDLib 会拒，界面也不该让用户点了才失败。
 // 群主不受限：allAdminRights(true) 与任何集合相交都是原集合。
-export function limitAdminRights(desired: AdminRights, allowed: AdminRights): AdminRights {
+export function limitAdminRights(
+  desired: AdminRights, allowed: AdminRights, preserveAnonymous: boolean = true
+): AdminRights {
   return {
     manageChat: desired.manageChat && allowed.manageChat,
     changeInfo: desired.changeInfo && allowed.changeInfo,
@@ -215,6 +265,7 @@ export function limitAdminRights(desired: AdminRights, allowed: AdminRights): Ad
     manageDirectMessages: desired.manageDirectMessages && allowed.manageDirectMessages,
     manageTags: desired.manageTags && allowed.manageTags,
     sendWelcomeMessages: desired.sendWelcomeMessages && allowed.sendWelcomeMessages,
-    isAnonymous: desired.isAnonymous && allowed.isAnonymous
+    // 非匿名管理员（但有 promoteMembers）编辑匿名管理员时，不能悄悄剥夺对方的匿名状态。
+    isAnonymous: preserveAnonymous ? desired.isAnonymous : (desired.isAnonymous && allowed.isAnonymous)
   };
 }

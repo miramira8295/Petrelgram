@@ -30,3 +30,26 @@ export class ThumbBatch {
     this.armed = false;
   }
 }
+
+export class ThumbLoadRun<T> {
+  readonly seq: number;
+  readonly batch: ThumbBatch = new ThumbBatch();
+  queue: T[] = [];
+  inFlight: number = 0;
+  timer: number = -1;
+  cancelled: boolean = false;
+
+  constructor(seq: number) {
+    this.seq = seq;
+  }
+
+  cancel(): void {
+    this.cancelled = true;
+    this.queue = [];
+    this.batch.clear();
+    if (this.timer !== -1) {
+      clearTimeout(this.timer);
+      this.timer = -1;
+    }
+  }
+}

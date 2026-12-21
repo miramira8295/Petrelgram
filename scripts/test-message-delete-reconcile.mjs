@@ -95,6 +95,7 @@ function createHarness(initialConnState = 'connectionStateReady') {
   const timers = new Map();
   let nextTimerId = 1;
   let prefetchedPromise = null;
+  let userDisplayName = () => 'Alice';
 
   const client = {
     onUpdate(type, cb) {
@@ -258,12 +259,21 @@ function createHarness(initialConnState = 'connectionStateReady') {
     parseReplyKeyboard: () => null,
     refreshSystemUserLabel: (m) => m,
     cloneMessage: (m) => ({ ...m }),
-    buildMessageEntry: (m) => makeEntry(Math.floor(m.id / step), {
-      id: m.id,
-      rowId: m.id,
-      replyToMessageId: m.reply_to?.message_id ?? 0,
-      text: m.content?.text?.text ?? ''
-    }),
+    buildMessageEntry: (m) => {
+      const senderObj = m.sender_id || {};
+      const isChat = senderObj['@type'] === 'messageSenderChat';
+      const senderId = isChat ? (senderObj.chat_id ?? 0) : (senderObj.user_id ?? 501);
+      return makeEntry(Math.floor(m.id / step), {
+        id: m.id,
+        rowId: m.id,
+        senderIsUser: !isChat,
+        senderId,
+        senderName: isChat ? '' : userDisplayName(senderId),
+        replyToMessageId: m.reply_to?.message_id ?? 0,
+        replyText: m.reply_to?.quote?.text?.text ?? '',
+        text: m.content?.text?.text ?? ''
+      });
+    },
     commentInfoFromInteraction: () => ({}),
     reactionsFromInteraction: () => [],
     parseInlineKeyboard: () => [],
@@ -289,7 +299,7 @@ function createHarness(initialConnState = 'connectionStateReady') {
     { filename: 'store/MessageStore.ets' }
   );
 
-  const users = { knows: () => true, ensure: noop, displayName: () => 'Alice', photoFileId: () => 0 };
+  const users = { knows: () => true, ensure: noop, displayName: (id) => userDisplayName(id), photoFileId: () => 0 };
   const store = new sandbox.MessageStore(client, users, -10077);
   const snapshots = [];
   store.subscribe((msgs) => snapshots.push(msgs.map((m) => m.id / step)));
@@ -324,6 +334,7 @@ function createHarness(initialConnState = 'connectionStateReady') {
     store, snapshots, requests, emit, popRequest, flushMicrotasks, flushTimers,
     setPrefetch(promise) { prefetchedPromise = promise; },
     setConnState(next) { connState = next; },
+    setUserDisplayName(fn) { userDisplayName = fn; },
     ids: () => store.getMessages().map((m) => m.id / step)
   };
 }
@@ -502,6 +513,129 @@ function createHarness(initialConnState = 'connectionStateReady') {
   assert.equal(h.store.olderPrefetchResult, null, 'prefetch keyed on deleted anchor is cleared');
   assert.equal(h.store.olderPrefetchRemainder, null, 'prefetch remainder is cleared');
   assert.equal(h.store.getMessages()[1].replyText, 'mb_reply_unavailable', 'reply preview updates on deletion');
+  h.store.close();
+}
+
+// 5. only_local ROUTE_AROUND prefetch with in-window and out-of-window reply quotes:
+//    when reconcileWindowAround returns the exact same messages (pruned=0, added=false),
+//    resolved replySenderName and replyText must NOT be wiped blank.
+{
+  const h = createHarness('connectionStateReady');
+  h.setPrefetch(Promise.resolve({
+    messages: [
+      makeRawMsg(53, { reply_to: { '@type': 'messageReplyToMessage', chat_id: -10077, message_id: mid(10) } }),
+      makeRawMsg(52, { reply_to: { '@type': 'messageReplyToMessage', chat_id: -10077, message_id: mid(50) } }),
+      makeRawMsg(51),
+      makeRawMsg(50)
+    ]
+  }));
+  h.store.open();
+  h.popRequest('openChat').resolve({ '@type': 'ok' });
+  h.popRequest('getChat').resolve({
+    '@type': 'chat', id: -10077, type: { '@type': 'chatTypeSupergroup', supergroup_id: 77 },
+    unread_count: 2, last_read_inbox_message_id: mid(51), last_read_outbox_message_id: mid(51),
+    last_message: makeRawMsg(53)
+  });
+  await h.flushMicrotasks();
+  h.popRequest('getMessage', (r) => r.message_id === mid(10)).resolve(makeRawMsg(10));
+  await h.flushMicrotasks();
+
+  const before52 = h.store.getMessages().find((m) => m.id === mid(52));
+  const before53 = h.store.getMessages().find((m) => m.id === mid(53));
+  assert.equal(before52.replySenderName, 'Alice');
+  assert.equal(before52.replyText, 'msg 50');
+  assert.equal(before53.replySenderName, 'Alice');
+  assert.equal(before53.replyText, 'msg 10');
+
+  // Reconcile returns the exact same page (no additions, no deletions).
+  h.flushTimers();
+  h.popRequest('getChatHistory', (r) => r.from_message_id === mid(51) && r.offset < 0).resolve({
+    messages: [
+      makeRawMsg(53, { reply_to: { '@type': 'messageReplyToMessage', chat_id: -10077, message_id: mid(10) } }),
+      makeRawMsg(52, { reply_to: { '@type': 'messageReplyToMessage', chat_id: -10077, message_id: mid(50) } }),
+      makeRawMsg(51),
+      makeRawMsg(50)
+    ]
+  });
+  await h.flushMicrotasks();
+  const after52 = h.store.getMessages().find((m) => m.id === mid(52));
+  const after53 = h.store.getMessages().find((m) => m.id === mid(53));
+  assert.equal(after52.replySenderName, 'Alice', 'unchanged reconcile keeps in-window replySenderName');
+  assert.equal(after52.replyText, 'msg 50', 'unchanged reconcile keeps in-window replyText');
+  assert.equal(after53.replySenderName, 'Alice', 'unchanged reconcile keeps out-of-window replySenderName');
+  assert.equal(after53.replyText, 'msg 10', 'unchanged reconcile keeps out-of-window replyText');
+  h.store.close();
+}
+
+// 6. from_cache unchanged reconcile preserves reply previews; partial quotes keep quote text
+//    while backfilling replySenderName; async chat/user sender name updates backfill replies.
+{
+  const h = createHarness('connectionStateReady');
+  h.setUserDisplayName((id) => id === 700 ? '' : 'Alice');
+  h.store.open();
+  h.popRequest('openChat').resolve({ '@type': 'ok' });
+  h.popRequest('getChat').resolve({
+    '@type': 'chat', id: -10077, type: { '@type': 'chatTypeSupergroup', supergroup_id: 77 },
+    unread_count: 0, last_read_inbox_message_id: mid(63), last_read_outbox_message_id: mid(63),
+    last_message: makeRawMsg(63)
+  });
+  await h.flushMicrotasks();
+  h.popRequest('getChatHistory').resolve({
+    messages: [
+      makeRawMsg(63, {
+        reply_to: {
+          '@type': 'messageReplyToMessage', chat_id: -10077, message_id: mid(60),
+          quote: { text: { text: 'selected excerpt' } }
+        }
+      }),
+      makeRawMsg(62, {
+        reply_to: { '@type': 'messageReplyToMessage', chat_id: -10077, message_id: mid(61) }
+      }),
+      makeRawMsg(61, { sender_id: { '@type': 'messageSenderChat', chat_id: -10099 } }),
+      makeRawMsg(60, { sender_id: { '@type': 'messageSenderUser', user_id: 700 } })
+    ]
+  });
+  await h.flushMicrotasks();
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(63)).replyText, 'selected excerpt');
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(63)).replySenderName, '');
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(62)).replySenderName, '');
+
+  // Async chat sender title resolves -> backfills replySenderName on msg 62.
+  h.popRequest('getChat', (r) => r.chat_id === -10099).resolve({ '@type': 'chat', id: -10099, title: 'Channel Bob' });
+  await h.flushMicrotasks();
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(62)).replySenderName, 'Channel Bob');
+
+  // Async updateUser resolves user 700 -> backfills replySenderName on msg 63 while keeping partial quote.
+  h.setUserDisplayName((id) => id === 700 ? 'LateUser' : 'Alice');
+  h.emit('updateUser', { user: { id: 700, first_name: 'LateUser' } });
+  await h.flushMicrotasks();
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(63)).replySenderName, 'LateUser');
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(63)).replyText, 'selected excerpt');
+
+  // from_cache debounced reconcile returns the same rows (no deletions) -> keeps all resolved reply fields.
+  h.store.hasMoreNewer = true;
+  h.emit('updateDeleteMessages', { chat_id: -10077, message_ids: [mid(61)], from_cache: true, is_permanent: false });
+  h.flushTimers();
+  h.popRequest('getChatHistory', (r) => r.from_message_id === mid(61) && r.offset < 0).resolve({
+    messages: [
+      makeRawMsg(63, {
+        reply_to: {
+          '@type': 'messageReplyToMessage', chat_id: -10077, message_id: mid(60),
+          quote: { text: { text: 'selected excerpt' } }
+        }
+      }),
+      makeRawMsg(62, {
+        reply_to: { '@type': 'messageReplyToMessage', chat_id: -10077, message_id: mid(61) }
+      }),
+      makeRawMsg(61, { sender_id: { '@type': 'messageSenderChat', chat_id: -10099 } }),
+      makeRawMsg(60, { sender_id: { '@type': 'messageSenderUser', user_id: 700 } })
+    ]
+  });
+  await h.flushMicrotasks();
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(62)).replySenderName, 'Channel Bob');
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(62)).replyText, 'msg 61');
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(63)).replySenderName, 'LateUser');
+  assert.equal(h.store.getMessages().find((m) => m.id === mid(63)).replyText, 'selected excerpt');
   h.store.close();
 }
 

@@ -120,9 +120,30 @@ export async function sendWithChatPermissions(client: TdClient, request: TdReque
   catch (error) {
     const message: string = (error as Error).message ?? '';
     if (/CHAT_SEND_[A-Z_]+_FORBIDDEN|CHAT_WRITE_FORBIDDEN|CHAT_RESTRICTED/.test(message)) {
-      const content = request['input_message_content'] as TdObject | undefined;
-      const denied = new SendPermissionError(sendPermissionMessage(explicitKeys?.[0] ??
-        sendPermissionForType((content?.['@type'] as string | undefined) ?? '')));
+      let deniedKey: string = explicitKeys !== undefined && explicitKeys.length > 0 ? explicitKeys[0] : '';
+      if (deniedKey === '') {
+        if (request['@type'] === 'sendMessageAlbum') {
+          const items = (request['input_message_contents'] as TdObject[] | undefined) ?? [];
+          if (items.length > 0) {
+            deniedKey = sendPermissionForType((items[0]['@type'] as string | undefined) ?? '');
+          }
+        } else if (request['@type'] === 'forwardMessages') {
+          deniedKey = 'sendMessages';
+        } else {
+          const content = request['input_message_content'] as TdObject | undefined;
+          deniedKey = sendPermissionForType((content?.['@type'] as string | undefined) ?? '');
+        }
+      }
+      if (message.indexOf('CHAT_SEND_PHOTOS_FORBIDDEN') >= 0) { deniedKey = 'sendPhotos'; }
+      else if (message.indexOf('CHAT_SEND_VIDEOS_FORBIDDEN') >= 0) { deniedKey = 'sendVideos'; }
+      else if (message.indexOf('CHAT_SEND_DOCS_FORBIDDEN') >= 0) { deniedKey = 'sendDocuments'; }
+      else if (message.indexOf('CHAT_SEND_AUDIOS_FORBIDDEN') >= 0) { deniedKey = 'sendAudios'; }
+      else if (message.indexOf('CHAT_SEND_VOICES_FORBIDDEN') >= 0) { deniedKey = 'sendVoiceNotes'; }
+      else if (message.indexOf('CHAT_SEND_ROUNDVIDEOS_FORBIDDEN') >= 0) { deniedKey = 'sendVideoNotes'; }
+      else if (message.indexOf('CHAT_SEND_STICKERS_FORBIDDEN') >= 0 || message.indexOf('CHAT_SEND_GIFS_FORBIDDEN') >= 0) {
+        deniedKey = 'sendOtherMessages';
+      } else if (message.indexOf('CHAT_SEND_POLLS_FORBIDDEN') >= 0) { deniedKey = 'sendPolls'; }
+      const denied = new SendPermissionError(sendPermissionMessage(deniedKey));
       showSendPermissionError(denied as Error);
       throw denied;
     }

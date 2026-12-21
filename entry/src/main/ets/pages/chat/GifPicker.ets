@@ -6,7 +6,7 @@ import { transferCoordinator } from '../../services/TransferCoordinator';
 import {
   KEY_POWER_ACTIVE, KEY_POWER_AUTOPLAY_GIF, KEY_REDUCE_ANIM
 } from '../../store/AppSettings';
-import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import { accentSoft, COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { SmartLoopVideo } from '../common/SmartLoopVideo';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
@@ -82,7 +82,7 @@ class GifDataSource implements IDataSource {
       let identityChanged: boolean = false;
       const changes: DataOperation[] = [];
       for (let i = 0; i < next.length; i++) {
-        if (previous[i].fileId !== next[i].fileId) {
+        if (previous[i].fileId !== next[i].fileId || previous[i].header !== next[i].header) {
           identityChanged = true;
           break;
         }
@@ -145,6 +145,7 @@ export struct GifPicker {
   // 内联查询要带当前会话 id（机器人据此判断能不能在这里发），由外层传进来。
   @Prop chatId: number;
   @State searchText: string = '';
+  @State private searchFocused: boolean = false;
   // 搜索态：this.gifs 换成了结果，browseBackup 存着「已保存 + 热门」那份。
   @State searchActive: boolean = false;
   private browseBackup: GifItem[] = [];
@@ -395,7 +396,7 @@ export struct GifPicker {
         return;
       }
       const items: GifItem[] = this.itemsFromPage(page);
-      this.publishGifs(items);
+      this.publishGifs(items.length > 0 ? [headerItem(str('sp_search_results')), ...items] : items);
       this.loadState = 'ready';
       for (const it of items) {
         this.downloadThumbById(it.fileId, this.loadSeq);
@@ -562,8 +563,8 @@ export struct GifPicker {
       if (retry) {
         Text($r('app.string.settings_reload'))
           .fontSize(14).fontColor(COLOR_PRIMARY).fontWeight(FontWeight.Medium)
-          .padding({ left: 16, right: 16, top: 7, bottom: 7 })
-          .backgroundColor($r('app.color.selected_pill')).borderRadius(16)
+          .height(34).padding({ left: 18, right: 18 }).textAlign(TextAlign.Center)
+          .backgroundColor(accentSoft()).borderRadius(17)
           .onClick(() => { this.load(); });
       }
     }
@@ -571,32 +572,43 @@ export struct GifPicker {
     .justifyContent(FlexAlign.Center);
   }
 
-  // 顶部搜索框。空着 = 浏览态（已保存在上、热门在下），有词 = 搜索结果。
+  // 顶部搜索框（44vp）。空着 = 浏览态（已保存在上、热门在下），有词 = 搜索结果。
   @Builder
   searchBar() {
-    Row({ space: 6 }) {
-      SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(16).fontColor([COLOR_ICON_SECONDARY]);
-      TextInput({ text: this.searchText, placeholder: $r('app.string.gif_search_hint') })
-        .layoutWeight(1).height(36).fontSize(15)
-        .backgroundColor(Color.Transparent).padding(0).borderRadius(0)
-        .placeholderColor(COLOR_TEXT_SECONDARY)
-        .caretColor(COLOR_PRIMARY)
-        .enterKeyType(EnterKeyType.Search)
-        .onFocus((): void => { this.onSearchFocus(); })
-        .onChange((v: string): void => { this.onSearchChanged(v); });
-      if (this.searchText !== '') {
-        SymbolGlyph($r('sys.symbol.xmark_circle')).fontSize(17).fontColor([COLOR_ICON_SECONDARY])
+    Row() {
+      Row({ space: 6 }) {
+        SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(15).fontColor([COLOR_ICON_SECONDARY]);
+        TextInput({ text: this.searchText, placeholder: $r('app.string.gif_search_hint') })
+          .layoutWeight(1).height(33).fontSize(14)
+          .backgroundColor(Color.Transparent).padding(0).borderRadius(0)
+          .placeholderColor(COLOR_TEXT_SECONDARY)
+          .caretColor(COLOR_PRIMARY)
+          .enterKeyType(EnterKeyType.Search)
+          .onFocus((): void => {
+            this.searchFocused = true;
+            this.onSearchFocus();
+          })
+          .onBlur((): void => { this.searchFocused = false; })
+          .onChange((v: string): void => { this.onSearchChanged(v); });
+        if (this.searchText !== '') {
+          Row() {
+            SymbolGlyph($r('sys.symbol.xmark_circle_fill')).fontSize(16).fontColor([COLOR_ICON_SECONDARY]);
+          }
+          .width(32).height(35)
+          .justifyContent(FlexAlign.Center)
+          .alignItems(VerticalAlign.Center)
           .onClick((): void => { this.onSearchChanged(''); });
+        }
       }
+      .width('100%').height(35)
+      .padding({ left: 12, right: 6 })
+      .backgroundColor($r('app.color.surface_alt'))
+      .borderRadius(15)
+      .border({ width: 1, color: this.searchFocused ? COLOR_PRIMARY : Color.Transparent })
+      .alignItems(VerticalAlign.Center);
     }
-    // **不能写 .width('100%') + 左右 margin**：ArkUI 先按父容器的 100% 算出宽，
-    // 再把 margin 加上去，于是整条比可用宽度还宽、两侧顶死（和 ChatSearchBars
-    // 的 SearchHeader 同一个坑，那边也是用 calc 解决的）。
-    .width('calc(100% - 24vp)').height(36)
-    .padding({ left: 12, right: 12 })
-    .margin({ left: 12, right: 12, top: 8, bottom: 4 })
-    .backgroundColor($r('app.color.surface_alt'))
-    .borderRadius(18)
+    .width('100%').height(44)
+    .padding({ left: 10, right: 10, top: 5, bottom: 4 })
     .alignItems(VerticalAlign.Center);
   }
 
@@ -609,7 +621,7 @@ export struct GifPicker {
             GridItem() {
               Column()
                 .width('100%').aspectRatio(GIF_CELL_ASPECT)
-                .backgroundColor($r('app.color.surface_alt')).borderRadius(8)
+                .backgroundColor($r('app.color.surface_alt')).borderRadius(11)
                 .opacity(idx % 2 === 0 ? 0.85 : 0.55);
             }
           }, (idx: number) => `gif_skeleton_${idx}`);
@@ -626,19 +638,28 @@ export struct GifPicker {
           this.searchActive ? '' : str('gif_none_saved_sub'), false);
       } else {
         Grid() {
-          LazyForEach(this.gridData, (g: GifItem) => {
+          LazyForEach(this.gridData, (g: GifItem, index: number) => {
             if (g.header !== '') {
               // 分区标题：占满整行。columnStart/columnEnd 是 Grid 给的跨列能力，
               // 两列模板下 0..1 就是整行。
               GridItem() {
-                Text(g.header)
-                  .fontSize(13).fontWeight(FontWeight.Medium)
-                  .fontColor(COLOR_TEXT_SECONDARY)
-                  .width('100%')
-                  .padding({ left: 2, top: 6, bottom: 2 });
+                Row({ space: 8 }) {
+                  Text(g.header)
+                    .fontSize(13).fontWeight(FontWeight.Medium)
+                    .fontColor(COLOR_TEXT_SECONDARY)
+                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+                  Blank();
+                  if (index === 0) {
+                    Text($r('app.string.emoji_hint_send'))
+                      .fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY);
+                  }
+                }
+                .width('100%').height(30)
+                .padding({ left: 4, right: 4 })
+                .alignItems(VerticalAlign.Center);
               }
               .columnStart(0).columnEnd(this.gridColumns() - 1)
-              .height(28);
+              .height(30);
             } else {
             GridItem() {
               Stack({ alignContent: Alignment.BottomEnd }) {
@@ -668,12 +689,12 @@ export struct GifPicker {
                   Text(`${g.duration}s`)
                     .fontSize(10).fontWeight(FontWeight.Medium).fontColor(Color.White)
                     .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-                    .backgroundColor('#73000000').borderRadius(5)
+                    .backgroundColor('#990C161A').borderRadius(5)
                     .margin({ right: 6, bottom: 6 });
                 }
               }
               .width('100%').height('100%')
-              .borderRadius(8).clip(true)
+              .borderRadius(11).clip(true)
               .opacity(this.pressedGifId === g.fileId ? 0.8 : 1)
               .scale({
                 x: this.pressedGifId === g.fileId ? 0.97 : 1,

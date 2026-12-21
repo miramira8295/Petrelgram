@@ -94,6 +94,7 @@ export struct AudioFavoriteFlow {
               fromAddTo: true,
               trackTitle: this.track?.audioTitle ?? '',
               name: this.newName,
+              existingNames: this.collections.map((c: MusicCollection): string => c.name),
               onNameChange: (name: string): void => { this.newName = name; },
               onCancel: (): void => { this.creating = false; this.newName = ''; },
               onConfirm: (): void => { this.confirmCreate(); }
@@ -101,7 +102,7 @@ export struct AudioFavoriteFlow {
           }
           .width('100%').height('100%')
           .justifyContent(FlexAlign.Center)
-          .padding({ left: 20, right: 20 });
+          .padding({ left: 26, right: 26 });
         } else {
           MusicAddToSheet({
             collections: this.collections,
@@ -112,7 +113,8 @@ export struct AudioFavoriteFlow {
             onToggle: (collectionId: string): void => {
               toggleTrackInCollectionById(collectionId, this.trackKey());
             },
-            onCreate: (): void => { this.creating = true; }
+            onCreate: (): void => { this.creating = true; },
+            onClose: (): void => { this.close(); }
           });
         }
       }

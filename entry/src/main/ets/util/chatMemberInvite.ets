@@ -7,6 +7,7 @@ export interface MemberInviteContext {
   canInvite: boolean;
   selfUserId: number;
   maxSelectable: number;
+  isBasicGroup: boolean;
 }
 
 export interface MemberInviteResult {
@@ -78,7 +79,7 @@ export async function loadMemberInviteContext(client: MemberInviteClient, chatId
     maxSelectable = Math.max(0, sizeMax - ((group['member_count'] as number | undefined) ?? sizeMax));
   }
   return { title: (chat['title'] as string | undefined) ?? '', canInvite,
-    selfUserId: (me['id'] as number | undefined) ?? 0, maxSelectable };
+    selfUserId: (me['id'] as number | undefined) ?? 0, maxSelectable, isBasicGroup: basic };
 }
 
 export function parseMemberInviteResult(result: TdObject, userIds: number[],
@@ -125,6 +126,25 @@ export async function submitMemberInvites(client: MemberInviteClient, chatId: nu
   if (pending.length === 0) { return { addedUserIds: [], failedUserIds: [], existingUserIds }; }
   if (pending.length > context.maxSelectable) { throw new Error('USERS_TOO_MUCH'); }
   requireActive(active);
+  // TDLib 1.8.72 基础群禁止 addChatMembers 一次添加多人（报 "Can't add many members at once to a basic group chat"）。
+  if (context.isBasicGroup && pending.length > 1) {
+    const addedUserIds: number[] = [];
+    const failedUserIds: number[] = [];
+    for (const uid of pending) {
+      requireActive(active);
+      const singleReq: TdRequest = { '@type': 'addChatMember' };
+      singleReq['chat_id'] = chatId;
+      singleReq['user_id'] = uid;
+      singleReq['forward_limit'] = 100;
+      try {
+        await client(singleReq, 15000);
+        addedUserIds.push(uid);
+      } catch (_err) {
+        failedUserIds.push(uid);
+      }
+    }
+    return { addedUserIds, failedUserIds, existingUserIds };
+  }
   const addRequest: TdRequest = { '@type': 'addChatMembers' };
   addRequest['chat_id'] = chatId;
   addRequest['user_ids'] = pending;

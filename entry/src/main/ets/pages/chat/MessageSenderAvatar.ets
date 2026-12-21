@@ -84,20 +84,25 @@ export struct MessageSenderAvatar {
 
   private preparedImageSpec: CachedImageSpec | undefined = undefined;
 
+  private cornerRadius(size: number = this.spec.avatarSize): number {
+    return this.spec.circular === true ? size / 2 : size / 3;
+  }
+
   private imageSpec(): CachedImageSpec {
     const size: number = this.spec.avatarSize;
+    const radius: number = this.cornerRadius(size);
     const path: string = this.path;
     const previous = this.preparedImageSpec;
     // All other fields are fixed policy or derived from size. Read live values
     // before comparing so channel updates and in-place input changes still win.
-    if (previous !== undefined && previous.path === path && previous.boxWidth === size) {
+    if (previous !== undefined && previous.path === path && previous.boxWidth === size && previous.radius === radius) {
       return previous;
     }
     // Preserve bounded pinning; render cached pixels on the container. Misses decode on the
     // TaskPool so a recycled row never blocks the UI thread. No Computed: the
     // child expression reads the current path/size.
     const next: CachedImageSpec = {
-      path: path, boxWidth: size, boxHeight: size, radius: size / 2,
+      path: path, boxWidth: size, boxHeight: size, radius: radius,
       fit: ImageFit.Cover, pinBounded: true, syncDisplay: true, drawOnCanvas: true
     };
     this.preparedImageSpec = next;
@@ -114,7 +119,7 @@ export struct MessageSenderAvatar {
       // 字母只在真没头像时画；有路径但图还没到（极少数走异步的情况）就是纯色圆，
       // 色块→照片比字母→照片柔和得多——所以有图时只清空文字、不藏背景。
       Text(this.path === '' ? this.spec.initials : '')
-        .width(this.spec.avatarSize).height(this.spec.avatarSize).borderRadius(this.spec.avatarSize / 2)
+        .width(this.spec.avatarSize).height(this.spec.avatarSize).borderRadius(this.cornerRadius())
         .backgroundColor(AVATAR_PALETTE[Math.abs(this.spec.senderId) % AVATAR_PALETTE.length])
         .textAlign(TextAlign.Center).align(Alignment.Center)
         .fontColor(Color.White).fontSize(this.spec.avatarSize * 0.4).fontWeight(FontWeight.Medium);

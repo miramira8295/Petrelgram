@@ -1,4 +1,4 @@
-import { SearchSegment, searchSegments } from '../../util/searchPresentation';
+import { SearchSegment, searchExcerpt, searchSegments } from '../../util/searchPresentation';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../../util/theme';
 
 @Component
@@ -12,11 +12,18 @@ export struct SearchHitText {
   @Prop baseWeight: FontWeight = FontWeight.Normal;
   @Prop lineHeightVp: number = 0;
 
+  private displayText(): string {
+    if (this.highlightBg && (this.query ?? '').trim() !== '') {
+      return searchExcerpt(this.text, this.query, this.lines <= 1 ? 12 : 22);
+    }
+    return this.text;
+  }
+
   @Builder
   hitSpans() {
-    ForEach(searchSegments(this.text, this.query), (part: SearchSegment) => {
+    ForEach(searchSegments(this.displayText(), this.query), (part: SearchSegment) => {
       Span(part.text)
-        .fontColor(part.hit ? COLOR_PRIMARY : this.color)
+        .fontColor(part.hit ? (this.highlightBg ? $r('app.color.search_hit_text') : COLOR_PRIMARY) : this.color)
         .fontWeight(part.hit ? FontWeight.Bold : this.baseWeight)
         .textBackgroundStyle({
           color: part.hit && this.highlightBg ? $r('app.color.search_hit_bg') : Color.Transparent,

@@ -46,8 +46,14 @@ export struct StickerPreviewDialog {
   private boxHeight(): number { return 240 * Math.min(1, Math.max(1, this.data.height) / Math.max(1, this.data.width)); }
 
   build() {
-    Column({ space: 16 }) {
+    Column() {
       Stack() {
+        if (this.selected) {
+          Column()
+            .width('100%').height('100%')
+            .backgroundColor(COLOR_PRIMARY)
+            .opacity(0.11);
+        }
         if (this.view.path !== '') {
           if (this.data.format === 'tgs') {
             TgsStickerView({ tgsPath: this.view.path, thumbPath: this.data.thumbPath,
@@ -67,15 +73,34 @@ export struct StickerPreviewDialog {
         }
         if (this.view.loading) { LoadingProgress().width(36).height(36).color(COLOR_PRIMARY); }
       }.width(240).height(240)
-      .border({ width: this.selected ? 3 : 0, color: COLOR_PRIMARY }).borderRadius(16)
-      .backgroundColor(this.selected ? $r('app.color.selected_pill') : Color.Transparent)
+      .border({ width: this.selected ? 3 : 0, color: COLOR_PRIMARY })
+      .borderRadius(17)
+      .clip(true)
       .onAreaChange((_old: Area, area: Area): void => {
         this.hold.bounds(Number(area.globalPosition.x), Number(area.globalPosition.y), Number(area.width), Number(area.height));
       });
-      if (this.view.failed) {
-        Text($r('app.string.load_failed')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+      Row({ space: 6 }) {
+        if (this.view.failed) {
+          Text($r('app.string.load_failed')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+        } else if (this.selected) {
+          SymbolGlyph($r('sys.symbol.paperplane')).fontSize(14).fontColor([COLOR_PRIMARY]);
+          Text($r('app.string.sp_preview_release_send'))
+            .fontSize(13).fontWeight(FontWeight.Bold).fontColor(COLOR_PRIMARY);
+        } else {
+          Text($r('app.string.sp_preview_drag_hint'))
+            .fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+            .textAlign(TextAlign.Center);
+        }
       }
-    }.padding(20).backgroundColor($r('app.color.surface')).borderRadius(24)
-      .hitTestBehavior(HitTestMode.None);
+      .width(240)
+      .padding({ top: 11, bottom: 15 })
+      .justifyContent(FlexAlign.Center)
+      .alignItems(VerticalAlign.Center);
+    }
+    .padding({ left: 14, right: 14, top: 14, bottom: 0 })
+    .backgroundColor($r('app.color.surface'))
+    .borderRadius(25)
+    .border({ width: 0.5, color: $r('app.color.home_row_divider') })
+    .hitTestBehavior(HitTestMode.None);
   }
 }

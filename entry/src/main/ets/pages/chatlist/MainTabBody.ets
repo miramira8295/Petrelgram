@@ -2,8 +2,8 @@ import { navigationHaptics } from '../../services/NavigationHaptics';
 import { OneShotFrameCallback } from '../../util/oneShotFrameCallback';
 import { ChatListRowState, ChatRowFlags } from './ChatListRowState';
 import { FOLDER_TAGS_ENABLED, FolderInfo } from '../../store/FolderStore';
-import { EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
+import { EDGE_OVERLAY_VP } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_FORCE_OFF, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_LIST_BOTTOM, KEY_EDGE_BLUR_LIST_TOP, KEY_EDGE_BLUR_ON,
@@ -91,7 +91,6 @@ export struct MainTabBody {
   // 材质纪元让用户改厚度/光感后这一行跟着重绘（同 ChatRow）。
   @StorageProp(MATERIAL_EPOCH) private materialEpoch: number = 0;
   @StorageProp(KEY_APP_BG_ON) private appWallpaperOn: boolean = false;
-  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
   // 归档卡片跟会话卡片走同一个「界面模糊质感」开关（见 archiveGlassOn）。
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlass: boolean = SURFACE_GLASS_ON_DEFAULT;
   @StorageProp(SURFACE_GLASS_EPOCH) private surfaceGlassEpoch: number = 0;
@@ -1021,9 +1020,12 @@ export struct MainTabBody {
     return edgeBlurPageBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurListBottom);
   }
 
-  // 两侧都关时半径取 0：滤镜不进渲染链路。
-  private edgeBlurRadius(): number {
-    return edgeBlurRadiusOf(this.edgeBlurTopEnabled() || this.edgeBlurBottomEnabled());
+  private edgeBlurTopActive(): boolean {
+    return this.renderActive !== false && this.edgeBlurTopEnabled();
+  }
+
+  private edgeBlurBottomActive(): boolean {
+    return this.renderActive !== false && this.edgeBlurBottomEnabled();
   }
 
   build() {
@@ -1040,11 +1042,14 @@ export struct MainTabBody {
       // Fixed viewport: archive and chats move together inside the same list.
       Stack() {
         this.chatList();
+        if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
+          ScrollEdgeBlurOverlay({
+            showTop: this.edgeBlurTopActive(),
+            showBottom: this.edgeBlurBottomActive()
+          });
+        }
       }
       .width('100%')
-      // 边缘虚化遵循用户设置；关闭时完全不挂 linearGradientBlur，避免 Rosen 给列表加全屏滤镜。
-      .attributeModifier(this.edgeBlur.bind(
-        this.edgeBlurRadius(), this.listViewH, this.edgeBlurTopEnabled(), this.edgeBlurBottomEnabled()))
       .onAreaChange((_old: Area, area: Area): void => {
         const h: number = Number(area.height);
         if (h > 0 && Math.abs(h - this.listViewH) > 0.5) {

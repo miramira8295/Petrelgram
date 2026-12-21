@@ -12,7 +12,8 @@ import { AccentPalettes } from '../../store/AccentColorStore';
 import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
 import { AccentPreview, accentPreviewOf, profileAccentPreviewOf } from '../../util/accentPresentation';
 import {
-  COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, darkResourceMode
+  COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY,
+  COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK
 } from '../../util/theme';
 import {
   BUBBLE_HEX_KEYS, KEY_ACCENT_CUSTOM_ON, KEY_ACCENT_HEX, KEY_ACCENT_HEX_DARK, KEY_BUBBLE_IN_HEX,
@@ -78,12 +79,16 @@ export struct BubbleColorsCard {
     .backgroundColor($r('app.color.surface_alt'))
   }
 
-  // 打开前的值：取消时恢复，也是取色器的初始色。
-  private pickerBefore: string = '';
+  // 打开前的值：取消时恢复 raw 值（未设时保持 ''），取色器初始色用解析后的默认值。
+  private pickerBeforeRaw: string = '';
+  private pickerInitialHex: string = '';
+  private pickerCommitted: boolean = false;
 
   private open(key: string): void {
     this.pickerKey = key;
-    this.pickerBefore = hexOrDefault(AppStorage.get<string>(key), defaultHexFor(key));
+    this.pickerBeforeRaw = AppStorage.get<string>(key) ?? '';
+    this.pickerInitialHex = hexOrDefault(this.pickerBeforeRaw, defaultHexFor(key));
+    this.pickerCommitted = false;
     this.pickerOpen = true;
   }
 
@@ -107,13 +112,17 @@ export struct BubbleColorsCard {
   @Builder
   sheet() {
     ColorPickerSheet({
-      initialHex: this.pickerBefore,
+      initialHex: this.pickerInitialHex,
       onChange: (hex: string): void => applyHex(this.pickerKey, hex),
       onPick: (hex: string): void => {
-        this.pickerBefore = hex;
+        this.pickerCommitted = true;
+        this.pickerBeforeRaw = hex;
         applyHex(this.pickerKey, hex);
       },
-      onCancel: (): void => applyHex(this.pickerKey, this.pickerBefore),
+      onCancel: (): void => {
+        this.pickerCommitted = true;
+        applyHex(this.pickerKey, this.pickerBeforeRaw);
+      },
       onClose: (): void => {
         this.pickerOpen = false;
       }
@@ -160,10 +169,12 @@ export struct BubbleColorsCard {
     .bindSheet($$this.pickerOpen, this.sheet(), {
       height: SheetSize.FIT_CONTENT, showClose: false, dragBar: true,
       backgroundColor: COLOR_SURFACE,
-      // 滑掉面板视同取消。确定/取消按钮先把 pickerBefore 同步成最终值，这里恢复就是空操作。
+      // 滑掉面板视同取消。确定/取消按钮先置 pickerCommitted，避免重复覆盖。
       onDisappear: (): void => {
         this.pickerOpen = false;
-        applyHex(this.pickerKey, this.pickerBefore);
+        if (!this.pickerCommitted) {
+          applyHex(this.pickerKey, this.pickerBeforeRaw);
+        }
       }
     });
   }
@@ -201,12 +212,16 @@ export struct AccentColorCard {
     recomputeAppearance();
   }
 
-  // 打开前的值：取消时恢复，也是取色器的初始色。
-  private pickerBefore: string = '';
+  // 打开前的值：取消时恢复 raw 值（未设时保持 ''），取色器初始色用解析后的默认值。
+  private pickerBeforeRaw: string = '';
+  private pickerInitialHex: string = '';
+  private pickerCommitted: boolean = false;
 
   private open(key: string): void {
     this.pickerKey = key;
-    this.pickerBefore = hexOrDefault(AppStorage.get<string>(key), defaultHexFor(key));
+    this.pickerBeforeRaw = AppStorage.get<string>(key) ?? '';
+    this.pickerInitialHex = hexOrDefault(this.pickerBeforeRaw, defaultHexFor(key));
+    this.pickerCommitted = false;
     this.pickerOpen = true;
   }
 
@@ -217,13 +232,17 @@ export struct AccentColorCard {
   @Builder
   sheet() {
     ColorPickerSheet({
-      initialHex: this.pickerBefore,
+      initialHex: this.pickerInitialHex,
       onChange: (hex: string): void => applyHex(this.pickerKey, hex),
       onPick: (hex: string): void => {
-        this.pickerBefore = hex;
+        this.pickerCommitted = true;
+        this.pickerBeforeRaw = hex;
         applyHex(this.pickerKey, hex);
       },
-      onCancel: (): void => applyHex(this.pickerKey, this.pickerBefore),
+      onCancel: (): void => {
+        this.pickerCommitted = true;
+        applyHex(this.pickerKey, this.pickerBeforeRaw);
+      },
       onClose: (): void => {
         this.pickerOpen = false;
       }
@@ -283,10 +302,12 @@ export struct AccentColorCard {
     .bindSheet($$this.pickerOpen, this.sheet(), {
       height: SheetSize.FIT_CONTENT, showClose: false, dragBar: true,
       backgroundColor: COLOR_SURFACE,
-      // 滑掉面板视同取消。确定/取消按钮先把 pickerBefore 同步成最终值，这里恢复就是空操作。
+      // 滑掉面板视同取消。确定/取消按钮先置 pickerCommitted，避免重复覆盖。
       onDisappear: (): void => {
         this.pickerOpen = false;
-        applyHex(this.pickerKey, this.pickerBefore);
+        if (!this.pickerCommitted) {
+          applyHex(this.pickerKey, this.pickerBeforeRaw);
+        }
       }
     });
   }
@@ -302,30 +323,43 @@ export struct AccountColorsCard {
     return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
   }
 
+  @StorageProp(KEY_APP_DARK) @Watch('rebuildPalettePreviews') private appDark: boolean = false;
   @State namePreviews: AccentPreview[] = [];
   @State profilePreviews: AccentPreview[] = [];
-  @State currentNameId: number = -1;
-  @State currentProfileId: number = -1;
+  @State savedNameId: number = -1;
+  @State savedProfileId: number = -1;
+  @State draftNameId: number = -1;
+  @State draftProfileId: number = -1;
+  @State selectionState: string = 'loading';
   @State busy: boolean = false;
   @State myName: string = '';
+  private lastPalettes: AccentPalettes | null = null;
   private off: (() => void) | null = null;
   private active: boolean = false;
 
   aboutToAppear(): void {
     this.active = true;
-    const dark = darkResourceMode(this.getUIContext().getHostContext() as common.UIAbilityContext);
     this.off = getAccentColorStore().subscribe((palettes: AccentPalettes): void => {
-      this.namePreviews = this.orderPreviews(
-        palettes.nameColors.map((c: TdObject): AccentPreview | null => accentPreviewOf(c, dark)),
-        palettes.nameIds
-      );
-      this.profilePreviews = this.orderPreviews(
-        palettes.profileColors.map(
-          (c: TdObject): AccentPreview | null => profileAccentPreviewOf(c, dark)),
-        palettes.profileIds
-      );
+      this.lastPalettes = palettes;
+      this.rebuildPalettePreviews();
     });
     this.refreshSelection();
+  }
+
+  private rebuildPalettePreviews(): void {
+    if (this.lastPalettes === null) {
+      return;
+    }
+    const dark: boolean = this.appDark;
+    this.namePreviews = this.orderPreviews(
+      this.lastPalettes.nameColors.map((c: TdObject): AccentPreview | null => accentPreviewOf(c, dark)),
+      this.lastPalettes.nameIds
+    );
+    this.profilePreviews = this.orderPreviews(
+      this.lastPalettes.profileColors.map(
+        (c: TdObject): AccentPreview | null => profileAccentPreviewOf(c, dark)),
+      this.lastPalettes.profileIds
+    );
   }
 
   aboutToDisappear(): void {
@@ -361,13 +395,21 @@ export struct AccountColorsCard {
   }
 
   private refreshSelection(): void {
+    this.selectionState = 'loading';
     getAccentColorStore().currentSelection().then((ids: [number, number]): void => {
       if (!this.active) {
         return;
       }
-      this.currentNameId = ids[0];
-      this.currentProfileId = ids[1];
+      this.savedNameId = ids[0];
+      this.savedProfileId = ids[1];
+      this.draftNameId = ids[0];
+      this.draftProfileId = ids[1];
+      this.selectionState = 'ready';
     }).catch((error: TdError): void => {
+      if (!this.active) {
+        return;
+      }
+      this.selectionState = 'error';
       logE(`AccountColorsCard.selection failed: ${error.message}`);
     });
     getTdClient().send({ '@type': 'getMe' } as TdRequest).then((me: TdObject): void => {
@@ -382,9 +424,30 @@ export struct AccountColorsCard {
 
   // 你自己的名字色是**别人**在群里看到的——自己的发出气泡从不带名字，所以放这儿预览。
   private previewNameColor(): string {
-    const hex = getAccentColorStore().nameColorHex(
-      this.currentNameId, darkResourceMode(this.getUIContext().getHostContext() as common.UIAbilityContext));
+    const hex = getAccentColorStore().nameColorHex(this.draftNameId, this.appDark);
     return hex !== '' ? hex : '#3390EC';
+  }
+
+  private previewProfileColors(): string[] {
+    const hit: AccentPreview | undefined = this.profilePreviews.find(
+      (p: AccentPreview): boolean => p.id === this.draftProfileId
+    );
+    if (hit !== undefined && hit.colors.length > 0) {
+      return hit.colors;
+    }
+    return [this.previewNameColor()];
+  }
+
+  private hasPendingChanges(): boolean {
+    if (this.selectionState !== 'ready') {
+      return false;
+    }
+    return this.draftNameId !== this.savedNameId || this.draftProfileId !== this.savedProfileId;
+  }
+
+  private discardChanges(): void {
+    this.draftNameId = this.savedNameId;
+    this.draftProfileId = this.savedProfileId;
   }
 
   private errorText(error: TdError): string {
@@ -392,50 +455,38 @@ export struct AccountColorsCard {
       ? str('accent_needs_premium') : str('apply_failed_retry');
   }
 
-  private applyName(id: number): void {
-    if (this.busy) {
+  private async syncToAccount(): Promise<void> {
+    if (this.busy || this.selectionState !== 'ready' || !this.hasPendingChanges()) {
       return;
     }
     this.busy = true;
-    getAccentColorStore().setNameAccentColor(id).then((): void => {
+    const targetName: number = this.draftNameId;
+    const targetProfile: number = this.draftProfileId;
+    try {
+      if (targetName !== this.savedNameId) {
+        await getAccentColorStore().setNameAccentColor(targetName);
+        this.savedNameId = targetName;
+      }
+      if (targetProfile !== this.savedProfileId) {
+        await getAccentColorStore().setProfileAccentColor(targetProfile);
+        this.savedProfileId = targetProfile;
+      }
       if (!this.active) {
         return;
       }
       this.busy = false;
-      this.currentNameId = id;
-      showToast($r('app.string.accent_name_updated'), 1500);
-    }).catch((error: TdError): void => {
+      showToast($r('app.string.ap_account_colors_synced'), 1800);
+    } catch (error) {
       if (!this.active) {
         return;
       }
       this.busy = false;
-      showToast(this.errorText(error), 1800);
-    });
-  }
-
-  private applyProfile(id: number): void {
-    if (this.busy) {
-      return;
+      showToast(this.errorText(error as TdError), 2000);
     }
-    this.busy = true;
-    getAccentColorStore().setProfileAccentColor(id).then((): void => {
-      if (!this.active) {
-        return;
-      }
-      this.busy = false;
-      this.currentProfileId = id;
-      showToast($r('app.string.accent_profile_updated'), 2200);
-    }).catch((error: TdError): void => {
-      if (!this.active) {
-        return;
-      }
-      this.busy = false;
-      showToast(this.errorText(error), 1800);
-    });
   }
 
   private isSelected(preview: AccentPreview, forProfile: boolean): boolean {
-    return (forProfile ? this.currentProfileId : this.currentNameId) === preview.id;
+    return (forProfile ? this.draftProfileId : this.draftNameId) === preview.id;
   }
 
   // 选中态在 builder 里读 @State：@Builder 的值参数在调用时冻结，拿不到异步回来的当前色。
@@ -471,11 +522,78 @@ export struct AccountColorsCard {
     }.padding({ left: 16, right: 16 });
   }
 
+  @Builder
+  profilePreviewBanner() {
+    Row({ space: 10 }) {
+      Column() {
+        Text((this.myName !== '' ? this.myName : 'P').substring(0, 1).toUpperCase())
+          .fontSize(16)
+          .fontWeight(FontWeight.Bold)
+          .fontColor(Color.White);
+      }
+      .width(36)
+      .height(36)
+      .borderRadius(18)
+      .backgroundColor('#40FFFFFF')
+      .justifyContent(FlexAlign.Center)
+      .alignItems(HorizontalAlign.Center);
+
+      Column({ space: 2 }) {
+        Text(this.myName !== '' ? this.myName : $r('app.string.accent_your_name'))
+          .fontSize(14.5)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(Color.White);
+        Text($r('app.string.ap_account_profile_preview'))
+          .fontSize(11.5)
+          .fontColor('#D9FFFFFF');
+      }
+      .alignItems(HorizontalAlign.Start)
+      .layoutWeight(1);
+    }
+    .width('100%')
+    .padding(12)
+    .borderRadius(12)
+    .linearGradient({
+      angle: 135,
+      colors: this.previewProfileColors().length > 1
+        ? this.previewProfileColors().map((c: string, i: number): [string, number] =>
+          [c, i / (this.previewProfileColors().length - 1)])
+        : [[this.previewProfileColors()[0], 0], [this.previewProfileColors()[0], 1]]
+    });
+  }
+
   build() {
     Column({ space: 12 }) {
       cardTitle($r('app.string.appearance_account_group'));
-      Text($r('app.string.appearance_account_group_sub')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
-        .width('100%').padding({ left: 16, right: 16 });
+      Text($r('app.string.ap_account_colors_sync_notice'))
+        .fontSize(12.5)
+        .lineHeight(18)
+        .fontColor(COLOR_TEXT_SECONDARY)
+        .width('100%')
+        .padding({ left: 16, right: 16 });
+
+      if (this.selectionState === 'error') {
+        Column({ space: 10 }) {
+          Text($r('app.string.ap_account_colors_load_failed'))
+            .fontSize(13)
+            .lineHeight(18)
+            .fontColor('#D93025')
+            .width('100%');
+          Button($r('app.string.ap_account_colors_retry'), { type: ButtonType.Capsule })
+            .height(36)
+            .fontSize(14)
+            .fontColor(COLOR_ON_PRIMARY)
+            .backgroundColor(this.accent())
+            .onClick((): void => { this.refreshSelection(); });
+        }
+        .width('100%')
+        .alignItems(HorizontalAlign.Start)
+        .padding(12)
+        .borderRadius(12)
+        .backgroundColor($r('app.color.page_bg'))
+        .margin({ left: 16, right: 16 });
+      }
+
       if (this.namePreviews.length === 0 && this.profilePreviews.length === 0) {
         Column({ space: 9 }) {
           LoadingProgress().width(34).height(34).color(this.accent());
@@ -493,19 +611,49 @@ export struct AccountColorsCard {
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
           ForEach(this.namePreviews, (preview: AccentPreview) => {
             Column() {
-              this.swatch(preview, false, (): void => this.applyName(preview.id));
+              this.swatch(preview, false, (): void => { this.draftNameId = preview.id; });
             }.padding(4);
           }, (preview: AccentPreview): string => `name_${preview.id}`);
         }.padding({ left: 12, right: 12 });
         rowDivider();
         this.subTitle($r('app.string.accent_profile_colour'), $r('app.string.accent_profile_colour_sub'));
+        Column() {
+          this.profilePreviewBanner();
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16 });
         Flex({ wrap: FlexWrap.Wrap, justifyContent: FlexAlign.Start }) {
           ForEach(this.profilePreviews, (preview: AccentPreview) => {
             Column() {
-              this.swatch(preview, true, (): void => this.applyProfile(preview.id));
+              this.swatch(preview, true, (): void => { this.draftProfileId = preview.id; });
             }.padding(4);
           }, (preview: AccentPreview): string => `profile_${preview.id}`);
         }.padding({ left: 12, right: 12 });
+
+        Row({ space: 10 }) {
+          if (this.hasPendingChanges()) {
+            Button($r('app.string.ap_account_colors_discard'), { type: ButtonType.Capsule })
+              .height(42)
+              .fontSize(14.5)
+              .fontColor(COLOR_TEXT_PRIMARY)
+              .backgroundColor($r('app.color.surface_alt'))
+              .enabled(!this.busy)
+              .onClick((): void => { this.discardChanges(); });
+          }
+          Button(this.busy ? '' : $r('app.string.ap_account_colors_sync_cta'), { type: ButtonType.Capsule })
+            .layoutWeight(1)
+            .height(42)
+            .fontSize(14.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(COLOR_ON_PRIMARY)
+            .backgroundColor(this.accent())
+            .enabled(this.selectionState === 'ready' && !this.busy && this.hasPendingChanges())
+            .opacity(this.selectionState === 'ready' && !this.busy && this.hasPendingChanges() ? 1 : 0.45)
+            .onClick((): void => { this.syncToAccount(); });
+        }
+        .width('100%')
+        .padding({ left: 16, right: 16, top: 2 });
+
         Text($r('app.string.accent_premium_note'))
           .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).lineHeight(18).width('100%')
           .padding({ left: 16, right: 16, bottom: 14 });

@@ -7,7 +7,7 @@ const ts=(await import(process.env.TYPESCRIPT_MODULE||'typescript')).default;
 const root='entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/entry/src/main/ets/';
 const trees=new Map();
 function source(name){
- if(!trees.has(name))trees.set(name,ts.createSourceFile(name,fs.readFileSync(root+'pages/'+(name==='GlobalSearchPage'?'search/':name==='ContactsPage'?'main/':'chatlist/')+name+'.ts','utf8'),ts.ScriptTarget.Latest,true));
+ if(!trees.has(name))trees.set(name,ts.createSourceFile(name,fs.readFileSync(root+'pages/'+(name==='GlobalSearchPage'?'search/':name==='ContactsPage'?'main/':name==='ScrollEdgeBlurOverlay'?'common/':'chatlist/')+name+'.ts','utf8'),ts.ScriptTarget.Latest,true));
  return trees.get(name);
 }
 function methods(name,names){
@@ -19,13 +19,25 @@ const ctx=vm.createContext({
  navigationHaptics:{play(){}},
  CHAT_ROW_VERTICAL_GUTTER:4,ListItemAlign:{Center:0},CONTACT_LIST_CACHED_COUNT:4,
  Visibility:{Visible:0,Hidden:1},Alignment:{TopStart:0},Color:{Transparent:'transparent'},EdgeEffect:{Spring:0},BarState:{Off:0},
+ HitTestMode:{None:2},
  GradientDirection:{Bottom:0},SafeAreaType:{SYSTEM:0},SafeAreaEdge:{BOTTOM:0},
  GLASS_OUTLINE_COLOR:'#4DFFFFFF',EDGE_OVERLAY_VP:95,
  surfaceGlassFill:()=> '#CCFFFFFF',homeCardMarginVp:bp=>bp===0?6:bp===1?10:14,
  edgeBlurRadiusOf:enabled=>enabled?30:0,
  edgeBlurStopsEx:()=>[],recallListPosition:()=>3,ViewStackProcessor:{AllocateNewElmetIdForNextComponent:()=>1,StartGetAccessRecordingFor(){},StopGetAccessRecording(){}},
  LazyForEach:{create(){lazyCalls++;},pop(){}},
+ ViewPU:{create(){}},
 });
+const edgeBlurMathAst=ts.createSourceFile('scrollEdgeBlur.ets',fs.readFileSync('entry/src/main/ets/util/scrollEdgeBlur.ets','utf8'),ts.ScriptTarget.Latest,true);
+const edgeBlurMathCode=edgeBlurMathAst.statements.filter(n=>{
+ if(ts.isVariableStatement(n))return n.declarationList.declarations.some(d=>['BLUR_MAX_VP','EDGE_BLUR_TOP_BAND_VP','EDGE_BLUR_BOTTOM_BAND_VP'].includes(d.name.getText(edgeBlurMathAst)));
+ if(ts.isFunctionDeclaration(n))return n.name?.text==='edgeBlurSlices';
+ return ts.isInterfaceDeclaration(n)&&n.name.text==='EdgeBlurSlice';
+}).map(n=>n.getText(edgeBlurMathAst).replace(/^export /,'')).join('\n');
+vm.runInContext(ts.transpileModule(
+ edgeBlurMathCode
+ +'\nglobalThis.BLUR_MAX_VP=BLUR_MAX_VP;globalThis.EDGE_BLUR_TOP_BAND_VP=EDGE_BLUR_TOP_BAND_VP;globalThis.EDGE_BLUR_BOTTOM_BAND_VP=EDGE_BLUR_BOTTOM_BAND_VP;globalThis.edgeBlurSlices=edgeBlurSlices;',
+ {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
 const cornerAst=ts.createSourceFile('screenCornerRadius.ets',fs.readFileSync('entry/src/main/ets/util/screenCornerRadius.ets','utf8'),ts.ScriptTarget.Latest,true);
 vm.runInContext(ts.transpileModule(
  cornerAst.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText(cornerAst).replace(/^export /,'')).join('\n')
@@ -36,18 +48,19 @@ vm.runInContext(ts.transpileModule(
  blurAst.statements.filter(n=>!ts.isImportDeclaration(n)).map(n=>n.getText(blurAst).replace(/^export /,'')).join('\n')
  +'\nglobalThis.ScrollEdgeBlurBinder=ScrollEdgeBlurBinder;globalThis.ScrollEdgeBlurModifier=ScrollEdgeBlurModifier;',
  {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
-for(const name of ['Column','Stack','List','ListItem','If','Text'])ctx[name]=new Proxy({}, {get:(_target,key)=>(...args)=>{
+for(const name of ['Column','Stack','List','ListItem','If','Text','Blank','ForEach'])ctx[name]=new Proxy({}, {get:(_target,key)=>(...args)=>{
  if(key==='create'){const node={name,parent:stack.at(-1),props:{},options:args[0],deep:name==='ListItem'?args[0]:undefined};nodes.push(node);stack.push(node);return;}
  if(key==='pop'){assert.equal(stack.pop().name,name);return;}
  const node=stack.at(-1);assert.equal(node?.name,name,key+' belongs to the current node');node.props[key]=args;
 }});
+ctx.ScrollEdgeBlurOverlay=class ScrollEdgeBlurOverlay{constructor(_parent,params){nodes.push({name:'ScrollEdgeBlurOverlay',parent:stack.at(-1),props:params});}};
 function run(code){vm.runInContext(ts.transpileModule(code,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);}
 // Use the production setting resolution rather than a permanently enabled mock.
 const edgeAst=ts.createSourceFile('edgeBlurSetting.ets',fs.readFileSync('entry/src/main/ets/util/edgeBlurSetting.ets','utf8'),ts.ScriptTarget.Latest,true);
 run("const EDGE_BLUR_FORCE_ON='on', EDGE_BLUR_FORCE_OFF='off', EDGE_BLUR_FOLLOW='follow';\n"+
  ['normalizeEdgeBlurOverride','edgeBlurStateOn','edgeBlurPageTopOn','edgeBlurPageBottomOn','edgeBlurOtherBottomOn'].map(name=>
  edgeAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text===name).getText(edgeAst).replace(/^export /,'')).join('\n'));
-function make(name,names){run(`class ${name}Probe {${methods(name,names)}} globalThis.${name}Probe=${name}Probe;`);const p=new ctx[name+'Probe']();p.observeComponentCreation2=fn=>fn(1,true);p.ifElseBranchUpdateFunction=(_n,fn)=>fn();p.observeComponentCreation=fn=>fn(1,true);return p;}
+function make(name,names){run(`class ${name}Probe {${methods(name,names)}} globalThis.${name}Probe=${name}Probe;`);const p=new ctx[name+'Probe']();p.observeComponentCreation2=fn=>fn(1,true);p.ifElseBranchUpdateFunction=(_n,fn)=>fn();p.observeComponentCreation=fn=>fn(1,true);p.updateStateVarsOfChildByElmtId=()=>{};p.forEachUpdateFunction=(_id,arr,fn)=>arr.forEach((item,i)=>fn(item,i));return p;}
 function reset(){nodes=[];stack=[];lazyCalls=0;}
 const panel=make('HomeConversationPanel',['initialRender','panelFill','panelRadii']);
 // Exercise the actual parent's compiled BuilderParam bindings with the child
@@ -109,11 +122,13 @@ panel.initialRender();
  assert.deepEqual({...shell.props.padding[0]},{top:0});
  assert.deepEqual({...shell.props.borderRadius[0]},{topLeft:16,topRight:16,bottomLeft:40,bottomRight:40});
 }
-const main=make('MainTabBody',['chatList','initialRender','edgeBlurTopEnabled','edgeBlurBottomEnabled','edgeBlurRadius','cardGutter','archiveFill','archiveGlassOn','archiveExtent','listStartInset','listEndInset','archiveOffset','updateArchiveGesture','clearArchiveHint','finishArchivePull','refreshArchiveTop','onArchiveAvailabilityChanged','jumpToRow','scheduleArchiveInitialPosition']);
-Object.assign(main,{edgeBlur:new ctx.ScrollEdgeBlurBinder(),archivePositionInitialized:true,archiveInitialChatIndex:3,archivePositionEpoch:0,archiveRowHeight:()=>62,chatCount:20,menuOpen:false,bottomSafe:20,contentTopInset:0,chatsData:{},archiveRowShown:()=>false,listViewH:500,edgeBlurOn:true,edgeBlurTopOn:true,edgeBlurBottomOn:true,edgeBlurListTop:'follow',edgeBlurListBottom:'follow'});
+function layoutParent(node){let p=node.parent;while(p&&p.name==='If')p=p.parent;return p;}
+const main=make('MainTabBody',['chatList','initialRender','edgeBlurTopEnabled','edgeBlurBottomEnabled','edgeBlurTopActive','edgeBlurBottomActive','cardGutter','archiveFill','archiveGlassOn','archiveExtent','listStartInset','listEndInset','archiveOffset','updateArchiveGesture','clearArchiveHint','finishArchivePull','refreshArchiveTop','onArchiveAvailabilityChanged','jumpToRow','scheduleArchiveInitialPosition']);
+Object.assign(main,{archivePositionInitialized:true,archiveInitialChatIndex:3,archivePositionEpoch:0,archiveRowHeight:()=>62,chatCount:20,menuOpen:false,bottomSafe:20,contentTopInset:0,chatsData:{},archiveRowShown:()=>false,listViewH:500,renderActive:true,edgeBlurOn:true,edgeBlurTopOn:true,edgeBlurBottomOn:true,edgeBlurListTop:'follow',edgeBlurListBottom:'follow'});
 for(const continuousPanel of [true,false]){
  reset();main.continuousPanel=continuousPanel;main.initialRender();
  const list=nodes.find(n=>n.name==='List'),host=list.parent;
+ const overlays=nodes.filter(n=>n.name==='ScrollEdgeBlurOverlay'&&layoutParent(n)===host);
  assert.equal(lazyCalls,1,'exactly one lazy data source; no eager list rendering');
  assert.equal(list.props.cachedCount[0],2);assert.equal(list.props.cachedCount[1],!continuousPanel);
  assert.equal(list.props.clip[0],continuousPanel);assert.equal(list.props.contentStartOffset[0],continuousPanel?0:95);
@@ -121,9 +136,11 @@ for(const continuousPanel of [true,false]){
  assert.equal(host.props.offset[0].y,continuousPanel?0:-95);
  assert.equal(host.props.layoutWeight[0],continuousPanel?1:0);
  assert.equal(host.props.linearGradientBlur,undefined,'never attaches direct linearGradientBlur');
- assert.equal(host.props.attributeModifier[0].radius,30,'panel honors enabled edge blur');
- assert.equal(host.props.attributeModifier[0].active,true);
- host.props.onAreaChange[0]({}, {height:600});assert.equal(main.listViewH,600,'gradient uses actual viewport height');
+ assert.equal(host.props.attributeModifier,undefined,'never attaches container-level edge-blur modifier to list Stack');
+ assert.equal(overlays.length,1,'mounts local ScrollEdgeBlurOverlay inside list Stack');
+ assert.equal(overlays[0].props.showTop,!continuousPanel);
+ assert.equal(overlays[0].props.showBottom,true);
+ host.props.onAreaChange[0]({}, {height:600});assert.equal(main.listViewH,600,'list viewport height still tracked for archive inset');
  if(continuousPanel)assert.equal(main.archiveFill(false),'transparent');
  assert.equal(stack.length,0);
 }
@@ -235,34 +252,92 @@ for(const widthBp of [0,1,2]){
  row.continuousPanel=false;assert.equal(row.cardGutter(),[6,10,14][widthBp]);
 }
 // Folder/standalone-archive builder must use the same policy as the main list.
-const folder=make('ChatListView',['initialRender','listBody','edgeBlurTopEnabled','edgeBlurBottomEnabled','edgeBlurRadius']);
-Object.assign(folder,{edgeBlur:new ctx.ScrollEdgeBlurBinder(),chatsEmpty:false,listKey:'archive',loadFailed:false,chatsData:{},paging:false,pagingFailed:false,menuOpen:false,contentTopInset:0,listViewH:500,edgeBlurOn:true,edgeBlurTopOn:true,edgeBlurBottomOn:true,edgeBlurListTop:'follow',edgeBlurListBottom:'follow',endInset:()=>100});
+const folder=make('ChatListView',['initialRender','listBody','edgeBlurTopEnabled','edgeBlurBottomEnabled','edgeBlurGateOpen','edgeBlurTopActive','edgeBlurBottomActive']);
+Object.assign(folder,{chatsEmpty:false,listKey:'archive',loadFailed:false,chatsData:{},paging:false,pagingFailed:false,menuOpen:false,contentTopInset:0,renderActive:true,obeyGlobalGate:true,pageVisible:true,edgeBlurOn:true,edgeBlurTopOn:true,edgeBlurBottomOn:true,edgeBlurListTop:'follow',edgeBlurListBottom:'follow',endInset:()=>100});
 for(const continuousPanel of [true,false]){
  reset();folder.continuousPanel=continuousPanel;folder.initialRender();const list=nodes.find(n=>n.name==='List');
+ const overlays=nodes.filter(n=>n.name==='ScrollEdgeBlurOverlay'&&layoutParent(n)===list.parent);
  assert.equal(lazyCalls,1);assert.equal(list.props.cachedCount[1],!continuousPanel);
  assert.equal(list.props.clip[0],continuousPanel);assert.equal(list.props.contentStartOffset[0],continuousPanel?0:95);
  assert.equal(list.parent.props.margin[0].top,continuousPanel?0:-95);
  assert.equal(list.parent.props.linearGradientBlur,undefined);
- assert.equal(list.parent.props.attributeModifier[0].radius,30);
+ assert.equal(list.parent.props.attributeModifier,undefined);
+ assert.equal(overlays.length,1);
+ assert.equal(overlays[0].props.showTop,!continuousPanel);
+ assert.equal(overlays[0].props.showBottom,true);
 }
 // Both home list implementations must honor toggles without swapping their list trees.
 for(const probe of [main,folder])for(const continuousPanel of [true,false]){
  for(const master of [false,true])for(const globalTop of [false,true])for(const globalBottom of [false,true]){
   for(const top of ['on','off','follow'])for(const bottom of ['on','off','follow']){
-   Object.assign(probe,{edgeBlur:new ctx.ScrollEdgeBlurBinder(),continuousPanel,edgeBlurOn:master,edgeBlurTopOn:globalTop,edgeBlurBottomOn:globalBottom,edgeBlurListTop:top,edgeBlurListBottom:bottom});
+   Object.assign(probe,{continuousPanel,renderActive:true,obeyGlobalGate:true,pageVisible:true,edgeBlurOn:master,edgeBlurTopOn:globalTop,edgeBlurBottomOn:globalBottom,edgeBlurListTop:top,edgeBlurListBottom:bottom});
    const topEnabled=!continuousPanel&&master&&(top==='on'||top==='follow'&&globalTop);
    const bottomEnabled=master&&(bottom==='on'||bottom==='follow'&&globalBottom);
    reset();probe.initialRender();const list=nodes.find(n=>n.name==='List');
-   const mod=list.parent.props.attributeModifier[0];
-   assert.equal(mod.active,topEnabled||bottomEnabled);
-   assert.equal(mod.radius,topEnabled||bottomEnabled?30:0);
-   const calls=[];mod.applyNormalAttribute({linearGradientBlur:(...a)=>calls.push(a)});
-   if(topEnabled||bottomEnabled){assert.equal(calls.length,1);assert.equal(calls[0][0],30);}
-   else{assert.equal(calls.length,0,'disabled edge blur must never attach linearGradientBlur');}
+   assert.equal(list.parent.props.linearGradientBlur,undefined);
+   assert.equal(list.parent.props.attributeModifier,undefined,'disabled or enabled edge blur never attaches filter to list Stack');
+   const overlays=nodes.filter(n=>n.name==='ScrollEdgeBlurOverlay'&&layoutParent(n)===list.parent);
+   if(topEnabled||bottomEnabled){
+    assert.equal(overlays.length,1);
+    assert.equal(overlays[0].props.showTop,topEnabled);
+    assert.equal(overlays[0].props.showBottom,bottomEnabled);
+   }else{
+    assert.equal(overlays.length,0,'disabled edge blur must unmount ScrollEdgeBlurOverlay completely');
+   }
    assert.equal(probe.edgeBlurTopEnabled(),topEnabled);assert.equal(probe.edgeBlurBottomEnabled(),bottomEnabled);
    assert.equal(lazyCalls,1);assert.equal(list.props.clip[0],continuousPanel);
   }
  }
+}
+// Transition render gate must unmount ScrollEdgeBlurOverlay without forgetting user toggles.
+for(const probe of [main,folder]){
+ Object.assign(probe,{continuousPanel:true,edgeBlurOn:true,edgeBlurTopOn:false,edgeBlurBottomOn:true,edgeBlurListTop:'follow',edgeBlurListBottom:'on',obeyGlobalGate:true,pageVisible:true});
+ probe.renderActive=true;reset();probe.initialRender();
+ let overlays=nodes.filter(n=>n.name==='ScrollEdgeBlurOverlay'&&layoutParent(n)===nodes.find(n=>n.name==='List').parent);
+ assert.equal(overlays.length,1);assert.equal(overlays[0].props.showTop,false);assert.equal(overlays[0].props.showBottom,true);
+ probe.renderActive=false;reset();probe.initialRender();
+ overlays=nodes.filter(n=>n.name==='ScrollEdgeBlurOverlay');
+ assert.equal(overlays.length,0,'transition render gate unmounts overlay completely');
+ assert.equal(lazyCalls,1);
+ probe.renderActive=true;reset();probe.initialRender();
+ overlays=nodes.filter(n=>n.name==='ScrollEdgeBlurOverlay'&&layoutParent(n)===nodes.find(n=>n.name==='List').parent);
+ assert.equal(overlays.length,1);assert.equal(overlays[0].props.showTop,false);assert.equal(overlays[0].props.showBottom,true);
+}
+Object.assign(folder,{obeyGlobalGate:false,renderActive:false,pageVisible:true});
+reset();folder.initialRender();
+assert.equal(nodes.filter(n=>n.name==='ScrollEdgeBlurOverlay').length,1,'standalone archive ignores global gate');
+folder.pageVisible=false;reset();folder.initialRender();
+assert.equal(nodes.filter(n=>n.name==='ScrollEdgeBlurOverlay').length,0,'hidden standalone archive unmounts overlay');
+folder.obeyGlobalGate=true;folder.pageVisible=true;folder.renderActive=true;
+// Verify pure edgeBlurSlices math and ScrollEdgeBlurOverlay layout/touch/safe-area contract.
+assert.deepEqual([...ctx.edgeBlurSlices('bottom',0)],[]);
+assert.deepEqual([...ctx.edgeBlurSlices('top',-5)],[]);
+const bottomSlices=[...ctx.edgeBlurSlices('bottom',22)];
+const topSlices=[...ctx.edgeBlurSlices('top',22)];
+assert.equal(bottomSlices.length,4);assert.equal(topSlices.length,4);
+assert.equal(bottomSlices.reduce((s,x)=>s+x.heightVp,0),ctx.EDGE_BLUR_BOTTOM_BAND_VP);
+assert.equal(topSlices.reduce((s,x)=>s+x.heightVp,0),ctx.EDGE_BLUR_TOP_BAND_VP);
+assert.deepEqual(bottomSlices.map(x=>x.radiusPx),[3,7,15,22]);
+assert.deepEqual(topSlices.map(x=>x.radiusPx),[22,15,7,3]);
+assert.deepEqual(bottomSlices.map(x=>x.heightVp),[28,30,30,30]);
+assert.deepEqual(topSlices.map(x=>x.heightVp),[30,30,30,28]);
+const overlay=make('ScrollEdgeBlurOverlay',['initialRender']);
+for(const [showTop,showBottom] of [[true,true],[true,false],[false,true]]){
+ reset();Object.assign(overlay,{showTop,showBottom,maxRadiusPx:22});overlay.initialRender();
+ const rootCol=nodes[0];
+ assert.equal(rootCol.name,'Column');
+ assert.equal(rootCol.props.hitTestBehavior[0],ctx.HitTestMode.None);
+ assert.equal(rootCol.props.enabled[0],false);
+ assert.equal(rootCol.props.focusable[0],false);
+ assert.deepEqual([...rootCol.props.expandSafeArea[0]],[ctx.SafeAreaType.SYSTEM]);
+ assert.deepEqual([...rootCol.props.expandSafeArea[1]],[ctx.SafeAreaEdge.BOTTOM]);
+ assert.ok(nodes.some(n=>n.name==='Blank'&&n.props.layoutWeight?.[0]===1&&n.props.hitTestBehavior?.[0]===ctx.HitTestMode.None));
+ const blurNodes=nodes.filter(n=>n.props.backdropBlur);
+ assert.equal(blurNodes.length,(showTop?4:0)+(showBottom?4:0));
+ const wantRadii=[...(showTop?[22,15,7,3]:[]),...(showBottom?[3,7,15,22]:[])];
+ assert.deepEqual(blurNodes.map(n=>n.props.backdropBlur[0]),wantRadii);
+ assert.ok(blurNodes.every(n=>n.props.hitTestBehavior?.[0]===ctx.HitTestMode.None));
+ assert.equal(stack.length,0);
 }
 // Switching tabs must no longer query possibly unbound controllers to collapse
 // the folder bar. Width publication uses the outer pane, not the inset viewport.

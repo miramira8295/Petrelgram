@@ -826,6 +826,7 @@ export class MessageStore {
     this.client.send(req).then((m: TdObject) => {
       const entry: MessageEntry = buildMessageEntry(m, this.users);
       this.upsert(entry);
+      this.resolveReplies();
       this.requestPhotos();
       this.resolveSenderAvatars([entry]);
       this.notifySoon();
@@ -2686,6 +2687,7 @@ export class MessageStore {
     req['input_message_content'] = content;
     return this.client.send(req, 30000).then((m: TdObject): void => {
       this.upsert(buildMessageEntry(m, this.users));
+      this.resolveReplies();
       this.notifySoon();
     });
   }
@@ -3817,6 +3819,8 @@ export class MessageStore {
         this.resolveCommentAvatars(entries);
         this.syncTailFromChatLast();
         this.notify('update');
+      } else if (this.resolveReplies()) {
+        this.notifySoon();
       }
       return;
     }
@@ -6985,6 +6989,7 @@ export class MessageStore {
     });
     if (changed) {
       this.messages = next;
+      this.resolveReplies();
       this.notifySoon();
     }
   }
@@ -7096,6 +7101,7 @@ export class MessageStore {
     });
     if (changed) {
       this.messages = next;
+      this.resolveReplies();
       this.notifySoon();
     }
   }
@@ -8313,14 +8319,19 @@ export class MessageStore {
     }
   }
 
-  private resolveReplies(): void {
+  private resolveReplies(): boolean {
     const traced = drawnStageMetrics.begin(DrawnStage.ReplyResolve);
+    let changed: boolean = false;
     try {
       const missing: Set<number> = new Set();
       this.messages = this.messages.map((e: MessageEntry) => {
-        if (e.replyToMessageId === 0 || e.replyText !== '') {
+        const curSender: string = e.replySenderName ?? '';
+        const curText: string = e.replyText ?? '';
+        if (e.replyToMessageId === 0 || (curText !== '' && curSender !== '')) {
           return e;
         }
+        const curThumb: string = e.replyThumbPath ?? '';
+        const curDice: string[] = e.replyDiceLayers ?? [];
         const targetIndex = this.indexOf(e.replyToMessageId);
         const target = targetIndex >= 0 ? this.messages[targetIndex] : undefined;
         if (target === undefined) {
@@ -8328,25 +8339,34 @@ export class MessageStore {
           // 回到这段历史时 replyText 会再次为空，优先采用已取回的预览。
           const cached = this.repliedPreview.get(e.replyToMessageId);
           if (cached !== undefined) {
+            const nextSender: string = curSender !== '' ? curSender : cached.senderName;
+            const nextText: string = curText !== '' ? curText : cached.text;
+            const nextThumb: string = curThumb !== '' ? curThumb : cached.thumbPath;
+            const nextThumbSticker: boolean = curThumb !== '' ? e.replyThumbSticker : cached.thumbSticker;
+            const nextDice: string[] = curDice.length > 0 ? curDice : cached.diceLayers;
+            if (nextSender === curSender && nextText === curText &&
+              nextThumb === curThumb && nextDice.length === curDice.length) {
+              return e;
+            }
             const restored = cloneMessage(e);
-            restored.replySenderName = cached.senderName;
-            restored.replyText = cached.text;
-            restored.replyThumbPath = cached.thumbPath;
-            restored.replyThumbSticker = cached.thumbSticker;
-            restored.replyDiceLayers = cached.diceLayers;
+            restored.replySenderName = nextSender;
+            restored.replyText = nextText;
+            restored.replyThumbPath = nextThumb;
+            restored.replyThumbSticker = nextThumbSticker;
+            restored.replyDiceLayers = nextDice;
+            changed = true;
             return restored;
           }
           // 原消息不在已加载窗口里 —— 拉一次，否则引用块永远是空的。
           missing.add(e.replyToMessageId);
           return e;
         }
-        const c = cloneMessage(e);
-        c.replySenderName = target.senderName;
+        const nextSender: string = curSender !== '' ? curSender : (target.senderName ?? '');
         // 气泡里的引用块和输入栏的回复条必须说同一句话。这里原来自己另写了一套
         // 「不是纯文本就取 placeholderLabel、再没有就 [图片]」，于是贴纸被说成
         // 「[图片]」（issue #191）——贴纸的 placeholderLabel 是空的，而那条兜底
         // 默认「没标签的都是图片」。统一走 replySnippetOf（有单测）。
-        c.replyText = replySnippetOf({
+        const nextText: string = curText !== '' ? curText : replySnippetOf({
           text: target.text, placeholderLabel: target.placeholderLabel,
           contentType: target.contentType, paidMediaLocked: target.paidMediaLocked,
           fileName: target.videoFileName, audioTitle: target.audioTitle, audioPerformer: target.audioPerformer,
@@ -8356,18 +8376,31 @@ export class MessageStore {
         });
         // 缩略图取的是**已经下到本地**的那张（target 就在窗口里，它自己的气泡
         // 正显示着这张图）。没下完就是空串，引用块退回纯两行字，不占位、不闪。
-        c.replyThumbPath = replyThumbOf({
+        const nextThumb: string = curThumb !== '' ? curThumb : replyThumbOf({
           contentType: target.contentType, photoPath: target.photoPath,
           paidMediaLocked: target.paidMediaLocked
         });
-        c.replyThumbSticker = replyThumbIsSticker(target.contentType);
-        c.replyDiceLayers = replyDiceLayers(target.contentType, target.stickerPath, target.diceLayerPaths);
+        const nextThumbSticker: boolean = curThumb !== '' ? e.replyThumbSticker : replyThumbIsSticker(target.contentType);
+        const nextDice: string[] = curDice.length > 0 ? curDice :
+          replyDiceLayers(target.contentType, target.stickerPath, target.diceLayerPaths);
+        if (nextSender === curSender && nextText === curText &&
+          nextThumb === curThumb && nextDice.length === curDice.length) {
+          return e;
+        }
+        const c = cloneMessage(e);
+        c.replySenderName = nextSender;
+        c.replyText = nextText;
+        c.replyThumbPath = nextThumb;
+        c.replyThumbSticker = nextThumbSticker;
+        c.replyDiceLayers = nextDice;
+        changed = true;
         return c;
       });
       for (const id of missing) {
         this.fetchRepliedMessage(id);
       }
     } finally { drawnStageMetrics.end(traced); }
+    return changed;
   }
 
   // Coalesce in-flight lookups. Both resolved and unavailable previews can be
@@ -8382,6 +8415,13 @@ export class MessageStore {
     req['message_id'] = messageId;
     this.client.send(req).then((res: TdObject): void => {
       const entry = buildMessageEntry(res, this.users);
+      if (!entry.senderIsUser && entry.senderId !== 0 && entry.senderName === '' &&
+        this.chatSenderNames !== undefined) {
+        const cachedTitle: string = this.chatSenderNames.get(entry.senderId) ?? '';
+        if (cachedTitle !== '') {
+          entry.senderName = cachedTitle;
+        }
+      }
       // 同上：按需拉回来的原消息也走同一套摘要。
       const preview: string = replySnippetOf({
         text: entry.text, placeholderLabel: entry.placeholderLabel,
@@ -8418,15 +8458,28 @@ export class MessageStore {
         thumbPath: thumbPath, thumbSticker: thumbSticker, diceLayers: diceLayers
       });
       this.messages = this.messages.map((e: MessageEntry): MessageEntry => {
-        if (e.replyToMessageId !== messageId || e.replyText !== '') {
+        const curSender: string = e.replySenderName ?? '';
+        const curText: string = e.replyText ?? '';
+        if (e.replyToMessageId !== messageId || (curText !== '' && curSender !== '')) {
+          return e;
+        }
+        const nextSender: string = curSender !== '' ? curSender : entry.senderName;
+        const nextText: string = curText !== '' ? curText : preview;
+        const curThumb: string = e.replyThumbPath ?? '';
+        const nextThumb: string = curThumb !== '' ? curThumb : thumbPath;
+        const nextThumbSticker: boolean = curThumb !== '' ? e.replyThumbSticker : thumbSticker;
+        const curDice: string[] = e.replyDiceLayers ?? [];
+        const nextDice: string[] = curDice.length > 0 ? curDice : diceLayers;
+        if (nextSender === curSender && nextText === curText &&
+          nextThumb === curThumb && nextDice.length === curDice.length) {
           return e;
         }
         const c = cloneMessage(e);
-        c.replySenderName = entry.senderName;
-        c.replyText = preview;
-        c.replyThumbPath = thumbPath;
-        c.replyThumbSticker = thumbSticker;
-        c.replyDiceLayers = diceLayers;
+        c.replySenderName = nextSender;
+        c.replyText = nextText;
+        c.replyThumbPath = nextThumb;
+        c.replyThumbSticker = nextThumbSticker;
+        c.replyDiceLayers = nextDice;
         return c;
       });
       this.notifySoon();
@@ -8504,7 +8557,166 @@ export class MessageStore {
       this.noteCustomEmoji(hydrated);
       const idx = indexById.get(hydrated.id);
       if (idx !== undefined) {
-        next[idx] = hydrated;
+        const prev: MessageEntry = next[idx];
+        const keepRowId: boolean = prev.rowId !== undefined && prev.rowId !== 0 &&
+          prev.rowId !== prev.id && hydrated.rowId === hydrated.id;
+        const sameReply: boolean = hydrated.replyToMessageId !== undefined &&
+          hydrated.replyToMessageId !== 0 && hydrated.replyToMessageId === prev.replyToMessageId;
+        const keepReplySender: boolean = sameReply &&
+          (hydrated.replySenderName === undefined || hydrated.replySenderName === '') &&
+          prev.replySenderName !== undefined && prev.replySenderName !== '';
+        const keepReplyText: boolean = sameReply &&
+          (hydrated.replyText === undefined || hydrated.replyText === '') &&
+          prev.replyText !== undefined && prev.replyText !== '';
+        const keepReplyThumb: boolean = sameReply &&
+          (hydrated.replyThumbPath === undefined || hydrated.replyThumbPath === '') &&
+          prev.replyThumbPath !== undefined && prev.replyThumbPath !== '';
+        const keepReplyDice: boolean = sameReply &&
+          (hydrated.replyDiceLayers === undefined || hydrated.replyDiceLayers.length === 0) &&
+          prev.replyDiceLayers !== undefined && prev.replyDiceLayers.length > 0;
+        const keepSenderName: boolean = hydrated.senderId !== undefined && hydrated.senderId !== 0 &&
+          hydrated.senderId === prev.senderId && hydrated.senderIsUser === prev.senderIsUser &&
+          (hydrated.senderName === undefined || hydrated.senderName === '') &&
+          prev.senderName !== undefined && prev.senderName !== '';
+        const keepForwardFrom: boolean = hydrated.forwardChatId !== undefined && hydrated.forwardChatId !== 0 &&
+          hydrated.forwardChatId === prev.forwardChatId &&
+          (hydrated.forwardFrom === undefined || hydrated.forwardFrom === '') &&
+          prev.forwardFrom !== undefined && prev.forwardFrom !== '';
+        const keepTranslation: boolean = (hydrated.translatedText === undefined || hydrated.translatedText === '') &&
+          prev.translatedText !== undefined && prev.translatedText !== '' &&
+          hydrated.editDate === prev.editDate && hydrated.text === prev.text;
+        const keepContactAvatar: boolean = hydrated.contactUserId !== undefined && hydrated.contactUserId !== 0 &&
+          hydrated.contactUserId === prev.contactUserId &&
+          (hydrated.contactAvatarPath === undefined || hydrated.contactAvatarPath === '') &&
+          prev.contactAvatarPath !== undefined && prev.contactAvatarPath !== '';
+        const keepLinkPhoto: boolean = hydrated.linkPhotoFileId !== undefined && hydrated.linkPhotoFileId !== 0 &&
+          hydrated.linkPhotoFileId === prev.linkPhotoFileId &&
+          (hydrated.linkPhotoPath === undefined || hydrated.linkPhotoPath === '') &&
+          prev.linkPhotoPath !== undefined && prev.linkPhotoPath !== '';
+        const keepSpeech: boolean = hydrated.videoFileId !== undefined && hydrated.videoFileId !== 0 &&
+          hydrated.videoFileId === prev.videoFileId &&
+          (hydrated.speechState === undefined || hydrated.speechState === '') &&
+          prev.speechState !== undefined && prev.speechState !== '';
+        let keepInlineEmoji: boolean = false;
+        if (hydrated.inlineCustomEmojiIds !== undefined && prev.inlineCustomEmojiIds !== undefined &&
+          hydrated.inlineCustomEmojiIds.length > 0 &&
+          hydrated.inlineCustomEmojiIds.length === prev.inlineCustomEmojiIds.length &&
+          (hydrated.inlineCustomEmojiPaths === undefined || hydrated.inlineCustomEmojiPaths.length === 0) &&
+          prev.inlineCustomEmojiPaths !== undefined && prev.inlineCustomEmojiPaths.length > 0) {
+          keepInlineEmoji = true;
+          for (let ei = 0; ei < hydrated.inlineCustomEmojiIds.length; ei++) {
+            if (hydrated.inlineCustomEmojiIds[ei] !== prev.inlineCustomEmojiIds[ei]) {
+              keepInlineEmoji = false;
+              break;
+            }
+          }
+        }
+        let keepCommentAvatars: boolean = false;
+        if (hydrated.commentReplierIds !== undefined && prev.commentReplierIds !== undefined &&
+          hydrated.commentReplierIds.length > 0 &&
+          hydrated.commentReplierIds.length === prev.commentReplierIds.length &&
+          (hydrated.commentReplierAvatarPaths === undefined || hydrated.commentReplierAvatarPaths.length === 0) &&
+          prev.commentReplierAvatarPaths !== undefined && prev.commentReplierAvatarPaths.length > 0) {
+          keepCommentAvatars = true;
+          for (let ci = 0; ci < hydrated.commentReplierIds.length; ci++) {
+            if (hydrated.commentReplierIds[ci] !== prev.commentReplierIds[ci]) {
+              keepCommentAvatars = false;
+              break;
+            }
+          }
+        }
+        let keepDiceLayers: boolean = false;
+        if (hydrated.diceLayerFileIds !== undefined && prev.diceLayerFileIds !== undefined &&
+          hydrated.diceLayerFileIds.length > 0 &&
+          hydrated.diceLayerFileIds.length === prev.diceLayerFileIds.length &&
+          (hydrated.diceLayerPaths === undefined || hydrated.diceLayerPaths.length === 0) &&
+          prev.diceLayerPaths !== undefined && prev.diceLayerPaths.length > 0) {
+          keepDiceLayers = true;
+          for (let di = 0; di < hydrated.diceLayerFileIds.length; di++) {
+            if (hydrated.diceLayerFileIds[di] !== prev.diceLayerFileIds[di]) {
+              keepDiceLayers = false;
+              break;
+            }
+          }
+        }
+        const keepPhotoPath: boolean = hydrated.photoFileId !== undefined && hydrated.photoFileId !== 0 &&
+          hydrated.photoFileId === prev.photoFileId &&
+          (hydrated.photoPath === undefined || hydrated.photoPath === '') &&
+          prev.photoPath !== undefined && prev.photoPath !== '';
+        const keepPhotoFullPath: boolean = hydrated.photoFullFileId !== undefined && hydrated.photoFullFileId !== 0 &&
+          hydrated.photoFullFileId === prev.photoFullFileId &&
+          (hydrated.photoFullPath === undefined || hydrated.photoFullPath === '') &&
+          prev.photoFullPath !== undefined && prev.photoFullPath !== '';
+        const keepVideoPath: boolean = hydrated.videoFileId !== undefined && hydrated.videoFileId !== 0 &&
+          hydrated.videoFileId === prev.videoFileId &&
+          (hydrated.videoPath === undefined || hydrated.videoPath === '') &&
+          prev.videoPath !== undefined && prev.videoPath !== '';
+        const keepStickerPath: boolean = hydrated.stickerFileId !== undefined && hydrated.stickerFileId !== 0 &&
+          hydrated.stickerFileId === prev.stickerFileId &&
+          (hydrated.stickerPath === undefined || hydrated.stickerPath === '') &&
+          prev.stickerPath !== undefined && prev.stickerPath !== '';
+        if (keepRowId || keepReplySender || keepReplyText || keepReplyThumb || keepReplyDice ||
+          keepSenderName || keepForwardFrom || keepTranslation || keepContactAvatar ||
+          keepLinkPhoto || keepSpeech || keepInlineEmoji || keepCommentAvatars ||
+          keepDiceLayers || keepPhotoPath || keepPhotoFullPath || keepVideoPath || keepStickerPath) {
+          const merged = cloneMessage(hydrated);
+          if (keepRowId) { merged.rowId = prev.rowId; }
+          if (keepReplySender) { merged.replySenderName = prev.replySenderName; }
+          if (keepReplyText) { merged.replyText = prev.replyText; }
+          if (keepReplyThumb) {
+            merged.replyThumbPath = prev.replyThumbPath;
+            merged.replyThumbSticker = prev.replyThumbSticker;
+          }
+          if (keepReplyDice) { merged.replyDiceLayers = prev.replyDiceLayers.slice(); }
+          if (keepSenderName) {
+            merged.senderName = prev.senderName;
+            if (prev.senderInitials !== undefined) {
+              merged.senderInitials = prev.senderInitials;
+            }
+          }
+          if (keepForwardFrom) { merged.forwardFrom = prev.forwardFrom; }
+          if (keepTranslation) {
+            merged.translatedText = prev.translatedText;
+            merged.translatedEntities = prev.translatedEntities !== undefined ? prev.translatedEntities.slice() : [];
+            merged.translatedLang = prev.translatedLang;
+            merged.translationHidden = prev.translationHidden;
+          }
+          if (keepContactAvatar) { merged.contactAvatarPath = prev.contactAvatarPath; }
+          if (keepLinkPhoto) {
+            merged.linkPhotoPath = prev.linkPhotoPath;
+            merged.linkPhotoProgress = prev.linkPhotoProgress;
+          }
+          if (keepSpeech) {
+            merged.speechState = prev.speechState;
+            merged.speechText = prev.speechText;
+          }
+          if (keepInlineEmoji) {
+            merged.inlineCustomEmojiPaths = prev.inlineCustomEmojiPaths.slice();
+            merged.inlineCustomEmojiRepaint = prev.inlineCustomEmojiRepaint !== undefined
+              ? prev.inlineCustomEmojiRepaint.slice() : [];
+          }
+          if (keepCommentAvatars) { merged.commentReplierAvatarPaths = prev.commentReplierAvatarPaths.slice(); }
+          if (keepDiceLayers) { merged.diceLayerPaths = prev.diceLayerPaths.slice(); }
+          if (keepPhotoPath) {
+            merged.photoPath = prev.photoPath;
+            merged.photoProgress = prev.photoProgress;
+          }
+          if (keepPhotoFullPath) {
+            merged.photoFullPath = prev.photoFullPath;
+            merged.photoFullProgress = prev.photoFullProgress;
+          }
+          if (keepVideoPath) {
+            merged.videoPath = prev.videoPath;
+            merged.videoProgress = prev.videoProgress;
+          }
+          if (keepStickerPath) {
+            merged.stickerPath = prev.stickerPath;
+            merged.stickerProgress = prev.stickerProgress;
+          }
+          next[idx] = merged;
+        } else {
+          next[idx] = hydrated;
+        }
       } else {
         indexById.set(hydrated.id, next.length);
         next.push(hydrated);
@@ -8524,7 +8736,166 @@ export class MessageStore {
     const idx = this.indexOf(hydrated.id);
     if (idx >= 0) {
       const next = this.messages.slice();
-      next[idx] = hydrated;
+      const prev: MessageEntry = next[idx];
+      const keepRowId: boolean = prev.rowId !== undefined && prev.rowId !== 0 &&
+        prev.rowId !== prev.id && hydrated.rowId === hydrated.id;
+      const sameReply: boolean = hydrated.replyToMessageId !== undefined &&
+        hydrated.replyToMessageId !== 0 && hydrated.replyToMessageId === prev.replyToMessageId;
+      const keepReplySender: boolean = sameReply &&
+        (hydrated.replySenderName === undefined || hydrated.replySenderName === '') &&
+        prev.replySenderName !== undefined && prev.replySenderName !== '';
+      const keepReplyText: boolean = sameReply &&
+        (hydrated.replyText === undefined || hydrated.replyText === '') &&
+        prev.replyText !== undefined && prev.replyText !== '';
+      const keepReplyThumb: boolean = sameReply &&
+        (hydrated.replyThumbPath === undefined || hydrated.replyThumbPath === '') &&
+        prev.replyThumbPath !== undefined && prev.replyThumbPath !== '';
+      const keepReplyDice: boolean = sameReply &&
+        (hydrated.replyDiceLayers === undefined || hydrated.replyDiceLayers.length === 0) &&
+        prev.replyDiceLayers !== undefined && prev.replyDiceLayers.length > 0;
+      const keepSenderName: boolean = hydrated.senderId !== undefined && hydrated.senderId !== 0 &&
+        hydrated.senderId === prev.senderId && hydrated.senderIsUser === prev.senderIsUser &&
+        (hydrated.senderName === undefined || hydrated.senderName === '') &&
+        prev.senderName !== undefined && prev.senderName !== '';
+      const keepForwardFrom: boolean = hydrated.forwardChatId !== undefined && hydrated.forwardChatId !== 0 &&
+        hydrated.forwardChatId === prev.forwardChatId &&
+        (hydrated.forwardFrom === undefined || hydrated.forwardFrom === '') &&
+        prev.forwardFrom !== undefined && prev.forwardFrom !== '';
+      const keepTranslation: boolean = (hydrated.translatedText === undefined || hydrated.translatedText === '') &&
+        prev.translatedText !== undefined && prev.translatedText !== '' &&
+        hydrated.editDate === prev.editDate && hydrated.text === prev.text;
+      const keepContactAvatar: boolean = hydrated.contactUserId !== undefined && hydrated.contactUserId !== 0 &&
+        hydrated.contactUserId === prev.contactUserId &&
+        (hydrated.contactAvatarPath === undefined || hydrated.contactAvatarPath === '') &&
+        prev.contactAvatarPath !== undefined && prev.contactAvatarPath !== '';
+      const keepLinkPhoto: boolean = hydrated.linkPhotoFileId !== undefined && hydrated.linkPhotoFileId !== 0 &&
+        hydrated.linkPhotoFileId === prev.linkPhotoFileId &&
+        (hydrated.linkPhotoPath === undefined || hydrated.linkPhotoPath === '') &&
+        prev.linkPhotoPath !== undefined && prev.linkPhotoPath !== '';
+      const keepSpeech: boolean = hydrated.videoFileId !== undefined && hydrated.videoFileId !== 0 &&
+        hydrated.videoFileId === prev.videoFileId &&
+        (hydrated.speechState === undefined || hydrated.speechState === '') &&
+        prev.speechState !== undefined && prev.speechState !== '';
+      let keepInlineEmoji: boolean = false;
+      if (hydrated.inlineCustomEmojiIds !== undefined && prev.inlineCustomEmojiIds !== undefined &&
+        hydrated.inlineCustomEmojiIds.length > 0 &&
+        hydrated.inlineCustomEmojiIds.length === prev.inlineCustomEmojiIds.length &&
+        (hydrated.inlineCustomEmojiPaths === undefined || hydrated.inlineCustomEmojiPaths.length === 0) &&
+        prev.inlineCustomEmojiPaths !== undefined && prev.inlineCustomEmojiPaths.length > 0) {
+        keepInlineEmoji = true;
+        for (let ei = 0; ei < hydrated.inlineCustomEmojiIds.length; ei++) {
+          if (hydrated.inlineCustomEmojiIds[ei] !== prev.inlineCustomEmojiIds[ei]) {
+            keepInlineEmoji = false;
+            break;
+          }
+        }
+      }
+      let keepCommentAvatars: boolean = false;
+      if (hydrated.commentReplierIds !== undefined && prev.commentReplierIds !== undefined &&
+        hydrated.commentReplierIds.length > 0 &&
+        hydrated.commentReplierIds.length === prev.commentReplierIds.length &&
+        (hydrated.commentReplierAvatarPaths === undefined || hydrated.commentReplierAvatarPaths.length === 0) &&
+        prev.commentReplierAvatarPaths !== undefined && prev.commentReplierAvatarPaths.length > 0) {
+        keepCommentAvatars = true;
+        for (let ci = 0; ci < hydrated.commentReplierIds.length; ci++) {
+          if (hydrated.commentReplierIds[ci] !== prev.commentReplierIds[ci]) {
+            keepCommentAvatars = false;
+            break;
+          }
+        }
+      }
+      let keepDiceLayers: boolean = false;
+      if (hydrated.diceLayerFileIds !== undefined && prev.diceLayerFileIds !== undefined &&
+        hydrated.diceLayerFileIds.length > 0 &&
+        hydrated.diceLayerFileIds.length === prev.diceLayerFileIds.length &&
+        (hydrated.diceLayerPaths === undefined || hydrated.diceLayerPaths.length === 0) &&
+        prev.diceLayerPaths !== undefined && prev.diceLayerPaths.length > 0) {
+        keepDiceLayers = true;
+        for (let di = 0; di < hydrated.diceLayerFileIds.length; di++) {
+          if (hydrated.diceLayerFileIds[di] !== prev.diceLayerFileIds[di]) {
+            keepDiceLayers = false;
+            break;
+          }
+        }
+      }
+      const keepPhotoPath: boolean = hydrated.photoFileId !== undefined && hydrated.photoFileId !== 0 &&
+        hydrated.photoFileId === prev.photoFileId &&
+        (hydrated.photoPath === undefined || hydrated.photoPath === '') &&
+        prev.photoPath !== undefined && prev.photoPath !== '';
+      const keepPhotoFullPath: boolean = hydrated.photoFullFileId !== undefined && hydrated.photoFullFileId !== 0 &&
+        hydrated.photoFullFileId === prev.photoFullFileId &&
+        (hydrated.photoFullPath === undefined || hydrated.photoFullPath === '') &&
+        prev.photoFullPath !== undefined && prev.photoFullPath !== '';
+      const keepVideoPath: boolean = hydrated.videoFileId !== undefined && hydrated.videoFileId !== 0 &&
+        hydrated.videoFileId === prev.videoFileId &&
+        (hydrated.videoPath === undefined || hydrated.videoPath === '') &&
+        prev.videoPath !== undefined && prev.videoPath !== '';
+      const keepStickerPath: boolean = hydrated.stickerFileId !== undefined && hydrated.stickerFileId !== 0 &&
+        hydrated.stickerFileId === prev.stickerFileId &&
+        (hydrated.stickerPath === undefined || hydrated.stickerPath === '') &&
+        prev.stickerPath !== undefined && prev.stickerPath !== '';
+      if (keepRowId || keepReplySender || keepReplyText || keepReplyThumb || keepReplyDice ||
+        keepSenderName || keepForwardFrom || keepTranslation || keepContactAvatar ||
+        keepLinkPhoto || keepSpeech || keepInlineEmoji || keepCommentAvatars ||
+        keepDiceLayers || keepPhotoPath || keepPhotoFullPath || keepVideoPath || keepStickerPath) {
+        const merged = cloneMessage(hydrated);
+        if (keepRowId) { merged.rowId = prev.rowId; }
+        if (keepReplySender) { merged.replySenderName = prev.replySenderName; }
+        if (keepReplyText) { merged.replyText = prev.replyText; }
+        if (keepReplyThumb) {
+          merged.replyThumbPath = prev.replyThumbPath;
+          merged.replyThumbSticker = prev.replyThumbSticker;
+        }
+        if (keepReplyDice) { merged.replyDiceLayers = prev.replyDiceLayers.slice(); }
+        if (keepSenderName) {
+          merged.senderName = prev.senderName;
+          if (prev.senderInitials !== undefined) {
+            merged.senderInitials = prev.senderInitials;
+          }
+        }
+        if (keepForwardFrom) { merged.forwardFrom = prev.forwardFrom; }
+        if (keepTranslation) {
+          merged.translatedText = prev.translatedText;
+          merged.translatedEntities = prev.translatedEntities !== undefined ? prev.translatedEntities.slice() : [];
+          merged.translatedLang = prev.translatedLang;
+          merged.translationHidden = prev.translationHidden;
+        }
+        if (keepContactAvatar) { merged.contactAvatarPath = prev.contactAvatarPath; }
+        if (keepLinkPhoto) {
+          merged.linkPhotoPath = prev.linkPhotoPath;
+          merged.linkPhotoProgress = prev.linkPhotoProgress;
+        }
+        if (keepSpeech) {
+          merged.speechState = prev.speechState;
+          merged.speechText = prev.speechText;
+        }
+        if (keepInlineEmoji) {
+          merged.inlineCustomEmojiPaths = prev.inlineCustomEmojiPaths.slice();
+          merged.inlineCustomEmojiRepaint = prev.inlineCustomEmojiRepaint !== undefined
+            ? prev.inlineCustomEmojiRepaint.slice() : [];
+        }
+        if (keepCommentAvatars) { merged.commentReplierAvatarPaths = prev.commentReplierAvatarPaths.slice(); }
+        if (keepDiceLayers) { merged.diceLayerPaths = prev.diceLayerPaths.slice(); }
+        if (keepPhotoPath) {
+          merged.photoPath = prev.photoPath;
+          merged.photoProgress = prev.photoProgress;
+        }
+        if (keepPhotoFullPath) {
+          merged.photoFullPath = prev.photoFullPath;
+          merged.photoFullProgress = prev.photoFullProgress;
+        }
+        if (keepVideoPath) {
+          merged.videoPath = prev.videoPath;
+          merged.videoProgress = prev.videoProgress;
+        }
+        if (keepStickerPath) {
+          merged.stickerPath = prev.stickerPath;
+          merged.stickerProgress = prev.stickerProgress;
+        }
+        next[idx] = merged;
+      } else {
+        next[idx] = hydrated;
+      }
       this.messages = next;
       return;
     }

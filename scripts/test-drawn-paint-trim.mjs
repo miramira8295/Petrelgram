@@ -80,6 +80,12 @@ const lp={density:2,iconPx:26,outline:'outline',fill:ink,accent:ink,secondary:in
 plain.bind(lp,'read',true);outline.bind(true,true,{},ink,'1',true,2);
 const painters=[fg,bg,av,grid,plain,outline];for(const v of painters)v.drawBehind(frame);
 assert.ok(r.commands.every(command=>!command.brush?.filter),'bubble paint must not submit a blurred shadow');
+r.commands.length=0;av.drawBehind(frame);
+assert.ok(!r.commands.some(c=>c.op==='drawCircle'),'bubble avatar must use rounded rectangle instead of circle');
+const avFill=r.commands.find(c=>c.op==='drawRoundRect'),avClip=r.commands.find(c=>c.op==='clipRoundRect');
+assert.ok(avFill&&avClip,'bubble avatar draws and clips with rounded rectangle');
+assert.equal(avFill.args[0].x,(38/3)*2);assert.equal(avFill.args[0].y,(38/3)*2);
+assert.equal(avClip.args[0].x,(38/3)*2);assert.equal(avClip.args[0].y,(38/3)*2);
 const stable=counts.invalidations;
 for(let i=0;i<1000;i++){bg.bind(p,i%2===0);plain.bind(lp,'read',i%2===0);outline.bind(true,true,{},ink,'1',i%2===0,2);}
 assert.equal(counts.invalidations,stable,'obsolete shadow toggles must not invalidate bubble painters');

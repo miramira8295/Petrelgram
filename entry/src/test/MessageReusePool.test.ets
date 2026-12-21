@@ -1,29 +1,38 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
   MIN_MESSAGE_ROW_HEIGHT_VP,
+  MessageReusePoolCoordinator,
   REUSE_BUCKET_DEFAULT_MAX_COUNT,
   REUSE_BUCKET_MAX_COUNT_CEILING,
   REUSE_BUCKET_MAX_COUNT_FLOOR,
   REUSE_LIVE_BUCKET_LIMIT,
+  REUSE_SCOPE_EVICT_DELAY_MS,
+  REUSE_SCOPE_PRUNE_DELAY_MS,
+  REUSE_SCOPE_PRUNE_MAX_RETRIES,
   ReuseCapPlan,
   ReuseBucketWrite,
+  ReusePoolTimerScheduler,
   bucketsNeedingCap,
   globalReusePoolAvailable,
   globalReusePoolWinsAt,
   messageReuseHostCount,
+  messageReuseScopePrefix,
   messageRowViewportRows,
+  planDrainReuseBuckets,
+  planPruneEvictedReuseBuckets,
+  planRestoreReuseBuckets,
   planReuseBuckets,
   releaseMessageReuseHost,
   retainMessageReuseHost,
   reuseBucketMaxCount
 } from '../main/ets/util/messageReusePool';
-import { IReusableInfo } from '@kit.ArkUI';
+import { IReusableInfo, IReusePool } from '@kit.ArkUI';
 
 // A stand-in for one reuseId partition of the pool. The real IReusableInfo is
 // handed out by the framework and cannot exist off-device; the only thing the
 // pure part needs from it is a readable/writable maxCount.
 class FakeBucket implements IReusableInfo {
-  readonly count: number;
+  count: number;
   maxCount: number;
   readonly reuseId?: string;
 
@@ -31,6 +40,86 @@ class FakeBucket implements IReusableInfo {
     this.count = count;
     this.maxCount = maxCount;
     this.reuseId = reuseId;
+  }
+}
+
+class FakeTimerEntry {
+  readonly id: number;
+  readonly fn: () => void;
+  readonly ms: number;
+  cancelled: boolean = false;
+
+  constructor(id: number, fn: () => void, ms: number) {
+    this.id = id;
+    this.fn = fn;
+    this.ms = ms;
+  }
+}
+
+class FakeTimerScheduler implements ReusePoolTimerScheduler {
+  private nextId: number = 1;
+  readonly timers: FakeTimerEntry[] = [];
+
+  setTimeout(fn: () => void, ms: number): number {
+    const id: number = this.nextId++;
+    this.timers.push(new FakeTimerEntry(id, fn, ms));
+    return id;
+  }
+
+  clearTimeout(id: number): void {
+    for (let i: number = 0; i < this.timers.length; i++) {
+      if (this.timers[i].id === id) {
+        this.timers[i].cancelled = true;
+      }
+    }
+  }
+
+  activeCount(): number {
+    let count: number = 0;
+    for (let i: number = 0; i < this.timers.length; i++) {
+      if (!this.timers[i].cancelled) {
+        count++;
+      }
+    }
+    return count;
+  }
+
+  fireByDelay(delayMs: number): number {
+    let fired: number = 0;
+    const snapshot: FakeTimerEntry[] = this.timers.slice();
+    for (let i: number = 0; i < snapshot.length; i++) {
+      const entry: FakeTimerEntry = snapshot[i];
+      if (!entry.cancelled && entry.ms === delayMs) {
+        entry.cancelled = true;
+        fired++;
+        entry.fn();
+      }
+    }
+    return fired;
+  }
+}
+
+class FakePool implements IReusePool {
+  buckets: IReusableInfo[];
+
+  constructor(buckets: IReusableInfo[]) {
+    this.buckets = buckets;
+  }
+
+  getReusableInfo(_comp: Function, reuseId?: string): IReusableInfo[] | IReusableInfo | undefined {
+    if (reuseId !== undefined) {
+      for (let i: number = 0; i < this.buckets.length; i++) {
+        if (this.buckets[i].reuseId === reuseId) {
+          return this.buckets[i];
+        }
+      }
+      return undefined;
+    }
+    return this.buckets;
+  }
+
+  preRender(_builder: WrappedBuilder<[]>, _times: number): Promise<void> {
+    return Promise.resolve();
   }
 }
 
@@ -272,12 +361,141 @@ export default function messageReusePoolTest() {
       releaseMessageReuseHost();
     });
 
+    it('drains non-zero buckets to zero on hide and restores only zeroed buckets on show', 0, () => {
+      const buckets: FakeBucket[] = [
+        new FakeBucket(4, 35, undefined),
+        new FakeBucket(2, 35, 'text'),
+        new FakeBucket(0, 0, 'already-zero')
+      ];
+      const drained: ReuseBucketWrite[] = planDrainReuseBuckets(buckets);
+      expect(drained.length).assertEqual(2);
+      expect(drained[0].maxCount).assertEqual(0);
+      expect(drained[1].maxCount).assertEqual(0);
+      expect(idsOf(drained, 0).join(',')).assertEqual('<none>,text');
+      expect(planDrainReuseBuckets(undefined).length).assertEqual(0);
+
+      for (let i = 0; i < drained.length; i++) {
+        drained[i].info.maxCount = drained[i].maxCount;
+      }
+      const restored: ReuseBucketWrite[] = planRestoreReuseBuckets(buckets, 35);
+      expect(restored.length).assertEqual(3);
+      expect(idsOf(restored, 35).join(',')).assertEqual('<none>,already-zero,text');
+      expect(planRestoreReuseBuckets([new FakeBucket(1, 35, 'live')], 35).length).assertEqual(0);
+      expect(planRestoreReuseBuckets(undefined, 35).length).assertEqual(0);
+    });
+
     it('agrees with the device lookup', 0, () => {
       // Runs against whatever host/device the suite is on, so it asserts the
       // invariant (the cached device answer is one of the two the rule can
       // produce) rather than one side of it.
       const live: boolean = globalReusePoolAvailable();
       expect(live === true || live === false).assertTrue();
+    });
+
+    it('formats per-page reuse scope prefixes deterministically', 0, () => {
+      expect(messageReuseScopePrefix(7)).assertEqual('chatPage7_');
+      expect(messageReuseScopePrefix(1)).assertEqual('chatPage1_');
+    });
+
+    it('scopes drain and restore strictly to the requested page prefix', 0, () => {
+      const buckets: FakeBucket[] = [
+        new FakeBucket(2, 35, undefined),
+        new FakeBucket(4, 35, 'chatPage1_plain'),
+        new FakeBucket(3, 35, 'chatPage1_photo'),
+        new FakeBucket(5, 35, 'chatPage2_plain'),
+        new FakeBucket(0, 0, 'chatPage1_drained'),
+        new FakeBucket(0, 0, 'chatPage2_drained')
+      ];
+      const drained: ReuseBucketWrite[] = planDrainReuseBuckets(buckets, 'chatPage1_');
+      expect(idsOf(drained, 0).join(',')).assertEqual('chatPage1_photo,chatPage1_plain');
+      const restored: ReuseBucketWrite[] = planRestoreReuseBuckets(buckets, 35, 'chatPage1_');
+      expect(idsOf(restored, 35).join(',')).assertEqual('chatPage1_drained');
+    });
+
+    it('scopes bucket capping/LRU eviction to one page while pruning dead evicted buckets', 0, () => {
+      const buckets: FakeBucket[] = [
+        new FakeBucket(1, 100, undefined),
+        new FakeBucket(0, 35, 'chatPage1_old'),
+        new FakeBucket(2, 100, 'chatPage1_new'),
+        new FakeBucket(6, 100, 'chatPage2_live'),
+        new FakeBucket(0, 0, 'chatPage9_gone'),
+        new FakeBucket(3, 0, 'chatPage8_purging')
+      ];
+      const lastSeen: Map<string, number> = new Map<string, number>();
+      lastSeen.set('chatPage1_old', 10);
+      const plan: ReuseCapPlan = planReuseBuckets(buckets, 35, lastSeen, 5000, 1, 'chatPage1_');
+      expect(idsOf(plan.writes, 0).join(',')).assertEqual('chatPage1_old');
+      expect(idsOf(plan.writes, 35).join(',')).assertEqual('<none>,chatPage1_new');
+      expect(idsOf(plan.writes, REUSE_BUCKET_DEFAULT_MAX_COUNT).join(',')).assertEqual('chatPage9_gone');
+      expect(plan.lastSeen.has('chatPage1_new')).assertTrue();
+      expect(plan.lastSeen.has('chatPage1_old')).assertFalse();
+      expect(plan.lastSeen.has('chatPage2_live')).assertFalse();
+    });
+
+    it('prunes only cleared zero-count evicted buckets', 0, () => {
+      const buckets: FakeBucket[] = [
+        new FakeBucket(0, 0, undefined),
+        new FakeBucket(0, 0, 'chatPage1_done'),
+        new FakeBucket(2, 0, 'chatPage1_busy'),
+        new FakeBucket(0, 35, 'chatPage1_active'),
+        new FakeBucket(0, 0, 'chatPage2_done')
+      ];
+      const writes: ReuseBucketWrite[] = planPruneEvictedReuseBuckets(buckets, 'chatPage1_');
+      expect(idsOf(writes, REUSE_BUCKET_DEFAULT_MAX_COUNT).join(',')).assertEqual('chatPage1_done');
+      expect(planPruneEvictedReuseBuckets(undefined, 'chatPage1_').length).assertEqual(0);
+    });
+
+    it('runs two-pass deferred scope eviction and bounded retries cleanly', 0, () => {
+      const scheduler: FakeTimerScheduler = new FakeTimerScheduler();
+      const coordinator: MessageReusePoolCoordinator = new MessageReusePoolCoordinator(scheduler);
+      const b1: FakeBucket = new FakeBucket(4, 35, 'chatPage1_text');
+      const b2: FakeBucket = new FakeBucket(2, 35, 'chatPage2_text');
+      const poolA: FakePool = new FakePool([b1, b2]);
+      const poolB: FakePool = new FakePool([]);
+      const marker: Function = (): void => {};
+
+      coordinator.attach(poolA, marker);
+      coordinator.scheduleEvictScope(1);
+      coordinator.scheduleEvictScope(1);
+      expect(scheduler.activeCount()).assertEqual(1);
+      expect(b1.maxCount).assertEqual(35);
+
+      // Pass 1 drains only chatPage1_ after 220ms.
+      expect(scheduler.fireByDelay(REUSE_SCOPE_EVICT_DELAY_MS)).assertEqual(1);
+      expect(b1.maxCount).assertEqual(0);
+      expect(b2.maxCount).assertEqual(35);
+      expect(scheduler.activeCount()).assertEqual(1);
+
+      // While count > 0, Pass 2 waits and retries up to REUSE_SCOPE_PRUNE_MAX_RETRIES.
+      expect(scheduler.fireByDelay(REUSE_SCOPE_PRUNE_DELAY_MS)).assertEqual(1);
+      expect(b1.maxCount).assertEqual(0);
+      expect(scheduler.activeCount()).assertEqual(1);
+
+      // Once async purge drains count to 0, Pass 2 resets maxCount back to 100 and stops.
+      b1.count = 0;
+      expect(scheduler.fireByDelay(REUSE_SCOPE_PRUNE_DELAY_MS)).assertEqual(1);
+      expect(b1.maxCount).assertEqual(REUSE_BUCKET_DEFAULT_MAX_COUNT);
+      expect(scheduler.activeCount()).assertEqual(0);
+
+      // Verify retry bound stops scheduling even if count stays > 0.
+      const stuck: FakeBucket = new FakeBucket(1, 35, 'chatPage3_stuck');
+      poolA.buckets.push(stuck);
+      coordinator.scheduleEvictScope(3);
+      scheduler.fireByDelay(REUSE_SCOPE_EVICT_DELAY_MS);
+      for (let i: number = 0; i <= REUSE_SCOPE_PRUNE_MAX_RETRIES; i++) {
+        scheduler.fireByDelay(REUSE_SCOPE_PRUNE_DELAY_MS);
+      }
+      expect(scheduler.activeCount()).assertEqual(0);
+
+      // Mismatched pool cannot detach active pool; matching pool cancels pending timers.
+      coordinator.scheduleEvictScope(2);
+      expect(scheduler.activeCount()).assertEqual(1);
+      coordinator.detach(poolB);
+      expect(coordinator.getPool()).assertEqual(poolA);
+      expect(scheduler.activeCount()).assertEqual(1);
+      coordinator.detach(poolA);
+      expect(coordinator.getPool()).assertEqual(undefined);
+      expect(scheduler.activeCount()).assertEqual(0);
     });
   });
 }

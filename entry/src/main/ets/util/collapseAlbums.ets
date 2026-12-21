@@ -188,7 +188,9 @@ function computeMutableSig(m: MessageEntry): string {
     `_${m.giveawayAudience?.signature ?? ''}` +
     `_${m.giveawayState}_${m.giveawayWinnerCount}_${m.giveawayPrize}` +
     `_${m.giveawayDescription}_${m.giveawaySelectionDate}_${m.giveawayUnclaimedCount}` +
-    `_${m.giveawayMessageId}_${m.giveawayRefunded}_${m.giveawayOnlyNewMembers}`;
+    `_${m.giveawayMessageId}_${m.giveawayRefunded}_${m.giveawayOnlyNewMembers}` +
+    `_${m.replySenderName}_${m.replyText}_${m.replyThumbPath}_${m.replyThumbSticker ? 1 : 0}` +
+    `_${m.replyDiceLayers !== undefined ? m.replyDiceLayers.length : 0}`;
   for (const option of m.pollOptions) {
     s += `~${option.text}:${option.voterCount}:${option.votePercentage}` +
       `:${option.isChosen ? 'c' : ''}:${option.isBeingChosen ? 'p' : ''}`;

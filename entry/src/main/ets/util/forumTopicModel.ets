@@ -29,6 +29,7 @@ export interface ForumTopicRow {
   isGeneral: boolean;
   isClosed: boolean;
   isPinned: boolean;
+  isHidden?: boolean;
   unreadCount: number;
   lastMessageText: string;
   lastMessageDate?: number;
@@ -86,6 +87,9 @@ function topicIsMuted(notificationSettings: TdObject | undefined): boolean {
   if (notificationSettings === undefined) {
     return false;
   }
+  if ((notificationSettings['use_default_mute_for'] as boolean | undefined) === true) {
+    return false;
+  }
   return ((notificationSettings['mute_for'] as number | undefined) ?? 0) > 0;
 }
 
@@ -137,6 +141,8 @@ export function parseForumTopic(
     isClosed: info !== undefined
       ? ((info['is_closed'] as boolean | undefined) ?? false) : false,
     isPinned: (topic['is_pinned'] as boolean | undefined) ?? false,
+    isHidden: info !== undefined
+      ? ((info['is_hidden'] as boolean | undefined) ?? false) : false,
     unreadCount: effectiveTopicUnread(rawUnread, lastReadInboxId, lastMsgId),
     lastMessageText: preview,
     lastMessageDate: lastDate,
@@ -197,6 +203,7 @@ export function applyTopicInfoUpdate(
       isGeneral: row.isGeneral,
       isClosed: (info['is_closed'] as boolean | undefined) ?? row.isClosed,
       isPinned: row.isPinned,
+      isHidden: (info['is_hidden'] as boolean | undefined) ?? (row.isHidden ?? false),
       unreadCount: row.unreadCount,
       lastMessageText: row.lastMessageText,
       lastMessageDate: row.lastMessageDate ?? 0,
@@ -262,6 +269,7 @@ export function applyTopicUpdate(
       iconEmoji: row.iconEmoji ?? '',
       isGeneral: row.isGeneral, isClosed: row.isClosed,
       isPinned: nextPinned,
+      isHidden: row.isHidden ?? false,
       unreadCount: nextUnread,
       lastMessageText: row.lastMessageText,
       lastMessageDate: row.lastMessageDate ?? 0,
@@ -300,6 +308,7 @@ export function reconcileTopicRowWithReadWatermark(
     isGeneral: row.isGeneral,
     isClosed: row.isClosed,
     isPinned: row.isPinned,
+    isHidden: row.isHidden ?? false,
     unreadCount: nextUnread,
     lastMessageText: row.lastMessageText,
     lastMessageDate: row.lastMessageDate ?? 0,
@@ -365,6 +374,7 @@ export function replaceForumTopicRow(
       isGeneral: updated.isGeneral,
       isClosed: updated.isClosed,
       isPinned: updated.isPinned,
+      isHidden: updated.isHidden ?? (row.isHidden ?? false),
       unreadCount: updated.unreadCount,
       lastMessageText: updated.lastMessageText,
       lastMessageDate: updated.lastMessageDate ?? 0,
@@ -411,6 +421,7 @@ export function applyTopicCustomEmoji(
       isGeneral: row.isGeneral,
       isClosed: row.isClosed,
       isPinned: row.isPinned,
+      isHidden: row.isHidden ?? false,
       unreadCount: row.unreadCount,
       lastMessageText: row.lastMessageText,
       lastMessageDate: row.lastMessageDate ?? 0,

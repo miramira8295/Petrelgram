@@ -29,10 +29,45 @@
  */
 
 /** 顶部模糊带高度（vp）。 */
-const TOP_BAND_VP: number = 118;
+export const EDGE_BLUR_TOP_BAND_VP: number = 118;
 
 /** 底部模糊带高度（vp）——与顶部同高（用户 2026-11-01 要求两端参数一致）。 */
-const BOTTOM_BAND_VP: number = 118;
+export const EDGE_BLUR_BOTTOM_BAND_VP: number = 118;
+
+/** 局部边缘虚化单条非重叠切片。 */
+export interface EdgeBlurSlice {
+  readonly heightVp: number;
+  readonly radiusPx: number;
+}
+
+/**
+ * 把边缘渐隐带拆成 4 条互不重叠的水平切片（总高 118vp）。
+ * 相比挂在整屏列表 Stack 上的 linearGradientBlur，只对边缘局部区域采样，
+ * 避免 Rosen 在视差转场期间逐帧重分配整屏 `W×2374` 离屏纹理。
+ */
+export function edgeBlurSlices(edge: 'top' | 'bottom', maxRadiusPx: number = BLUR_MAX_VP): EdgeBlurSlice[] {
+  if (!(maxRadiusPx > 0)) {
+    return [];
+  }
+  const bottomHeights: number[] = [28, 30, 30, 30];
+  const bottomRadii: number[] = [
+    Math.max(1, Math.round(maxRadiusPx * 0.12)),
+    Math.max(1, Math.round(maxRadiusPx * 0.34)),
+    Math.max(1, Math.round(maxRadiusPx * 0.66)),
+    Math.round(maxRadiusPx)
+  ];
+  const out: EdgeBlurSlice[] = [];
+  if (edge === 'bottom') {
+    for (let i: number = 0; i < bottomHeights.length; i++) {
+      out.push({ heightVp: bottomHeights[i], radiusPx: bottomRadii[i] });
+    }
+  } else {
+    for (let i: number = bottomHeights.length - 1; i >= 0; i--) {
+      out.push({ heightVp: bottomHeights[i], radiusPx: bottomRadii[i] });
+    }
+  }
+  return out;
+}
 
 /** 最大模糊半径（vp / 即 linearGradientBlur 的 px 值）。 */
 export const BLUR_MAX_VP: number = 22;
@@ -66,8 +101,8 @@ export function edgeBlurStops(viewH: number, fallbackH: number = 780, topOffsetV
   // 清晰带，或者雾带整条往下挪。这里把偏移折进分数：0..offset/vh 保持满模糊，
   // 之后再用 TOP_BAND_VP 走衰减。
   const startFrac: number = Math.max(0, Math.min(topOffsetVp / vh, 0.4));
-  const topCut: number = Math.min(startFrac + TOP_BAND_VP / vh, 0.45);
-  const botStart: number = Math.max(1 - BOTTOM_BAND_VP / vh, 0.55);
+  const topCut: number = Math.min(startFrac + EDGE_BLUR_TOP_BAND_VP / vh, 0.45);
+  const botStart: number = Math.max(1 - EDGE_BLUR_BOTTOM_BAND_VP / vh, 0.55);
   const botSpan: number = 1 - botStart;
   const out: FractionStop[] = [];
   // 顶部：满模糊 → 0。
@@ -123,12 +158,12 @@ export function edgeBlurRadiusWhileMorphing(morphing: boolean, topOn: boolean, b
  */
 function topCutFrac(vh: number, topOffsetVp: number): number {
   const startFrac: number = Math.max(0, Math.min(topOffsetVp / vh, 0.4));
-  return Math.min(startFrac + TOP_BAND_VP / vh, 0.45);
+  return Math.min(startFrac + EDGE_BLUR_TOP_BAND_VP / vh, 0.45);
 }
 
 /** 底部带的下边界分数。 */
 function botStartFrac(vh: number): number {
-  return Math.max(1 - BOTTOM_BAND_VP / vh, 0.55);
+  return Math.max(1 - EDGE_BLUR_BOTTOM_BAND_VP / vh, 0.55);
 }
 
 /**
@@ -164,7 +199,7 @@ export function edgeBlurStopsEx(viewH: number, fallbackH: number = 780, topOffse
 
 export function topEdgeBlurStops(viewH: number, fallbackH: number = 780): FractionStop[] {
   const vh: number = viewH > 0 ? viewH : (fallbackH > 0 ? fallbackH : 780);
-  const topCut: number = Math.min(TOP_BAND_VP / vh, 0.45);
+  const topCut: number = Math.min(EDGE_BLUR_TOP_BAND_VP / vh, 0.45);
   const out: FractionStop[] = [];
   out.push([1, 0]);
   out.push([0.86, topCut * 0.18]);

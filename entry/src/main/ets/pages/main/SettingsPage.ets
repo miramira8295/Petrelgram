@@ -105,6 +105,7 @@ interface SettingItem {
   // 十六个子页是一页一页迁的，这个字段就是迁与没迁的分界——迁完之后它会变成
   // 必填、page 随之消失。
   dest?: string;
+  keywords?: string;
 }
 
 interface SettingGroup {
@@ -126,13 +127,39 @@ function settingGroups(): SettingGroup[] {
     items: [
       { icon: 'sys.symbol.person', tone: 'mint', title: str('settings_account'), subtitle: str('settings_account_sub'),
         page: 'pages/main/AccountEditPage',
-        dest: 'AccountEditPage' },
+        dest: 'AccountEditPage',
+        keywords: [
+          str('ap_settings_moved_kw_profile'),
+          str('ap_account_colors_title'),
+          str('accent_name_colour'),
+          str('accent_profile_colour')
+        ].join(' ') },
       { icon: 'sys.symbol.paintpalette', tone: 'peach', title: str('settings_chat'),
         subtitle: str('settings_chat_sub'), page: 'pages/main/ChatSettingsPage',
-        dest: 'ChatSettingsPage' },
+        dest: 'ChatSettingsPage',
+        keywords: [
+          str('ap_settings_moved_kw_appearance'),
+          str('ap_display_mode'),
+          str('appearance_accent'),
+          str('chat_settings_material_section'),
+          str('app_icon_title'),
+          str('ap_bubbles_title'),
+          str('ap_chat_list_title'),
+          str('ap_app_bg_title'),
+          str('ap_chat_bg_title'),
+          str('settings_edge_blur_master'),
+          str('chat_settings_force_single')
+        ].join(' ') },
       { icon: 'sys.symbol.hand_thumbsup', tone: 'indigo', title: str('settings_interaction'),
         subtitle: str('settings_interaction_sub'), page: 'pages/main/InteractionSettingsPage',
-        dest: 'InteractionSettingsPage' },
+        dest: 'InteractionSettingsPage',
+        keywords: [
+          str('ap_settings_moved_kw_interaction'),
+          str('chat_settings_hide_pinned'),
+          str('chat_settings_send_by_enter'),
+          str('chat_settings_in_app_browser'),
+          str('ix_link_group')
+        ].join(' ') },
       { icon: 'sys.symbol.face_smiling', tone: 'rose', title: str('settings_stickers'),
         subtitle: str('settings_stickers_sub'), page: 'pages/main/StickerSetsPage',
         dest: 'StickerSetsPage' },
@@ -178,7 +205,12 @@ function settingGroups(): SettingGroup[] {
         dest: 'ProxyPage' },
       { icon: 'sys.symbol.battery_100percent', tone: 'gold', title: str('settings_power'),
         subtitle: str('settings_power_sub'), page: 'pages/main/PowerUsagePage',
-        dest: 'PowerUsagePage' },
+        dest: 'PowerUsagePage',
+        keywords: [
+          str('ap_settings_moved_kw_power'),
+          str('chat_settings_reduce_anim'),
+          str('ap_power_material_link')
+        ].join(' ') },
       { icon: 'sys.symbol.picture', tone: 'peach', title: str('settings_media'),
         subtitle: str('settings_media_sub'), page: 'pages/main/MediaSettingsPage',
         dest: 'MediaSettingsPage' },
@@ -520,6 +552,7 @@ export struct SettingsPage {
       const items = group.items.filter((item: SettingItem): boolean =>
         item.title.toLowerCase().includes(query) ||
         item.subtitle.toLowerCase().includes(query) ||
+        ((item.keywords ?? '').toLowerCase().includes(query)) ||
         group.title.toLowerCase().includes(query)
       );
       if (items.length > 0) {

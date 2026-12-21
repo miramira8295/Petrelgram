@@ -213,5 +213,9 @@
   "test-chat-live-and-animated-photo.mjs",
   "test-message-delete-reconcile.mjs",
   "test-tdlib-channel-delete-reconcile.mjs",
-  "test-emoji-panel-bubble-tap.mjs"
+  "test-emoji-panel-bubble-tap.mjs",
+  "test-search-review-fixes.mjs",
+  "test-appearance-v8.mjs",
+  "test-music-v8.mjs",
+  "test-emoji-drawer-v8.mjs"
 ]

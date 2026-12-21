@@ -293,6 +293,8 @@ export class ChatBackgroundStore {
   // Last applied background, serialized — avoids re-running identical updates.
   private signature: string = '';
   private fileId: number = 0;
+  private fileSeq: number = 0;
+  private fileForDark: boolean = false;
 
   constructor(client: TdClient, chats: ChatStore, themes: ChatThemeStore,
     isDarkMode: () => boolean) {
@@ -314,7 +316,13 @@ export class ChatBackgroundStore {
   // subscribe(), only for a store that is about to open() the account default
   // (chatId 0, or a chat known to have no specific background/theme).
   seedFromDefault(): void {
-    this.state = defaultChatBackgroundSnapshot(this.isDarkMode());
+    const forDark: boolean = this.isDarkMode();
+    const local: string = this.localWallpaperPath(forDark);
+    if (local !== '') {
+      this.state = localWallpaperState(local);
+      return;
+    }
+    this.state = defaultChatBackgroundSnapshot(forDark);
   }
 
   subscribe(listener: Listener): () => void {
@@ -331,12 +339,11 @@ export class ChatBackgroundStore {
     }
   }
 
-  private patch(next: ChatBackgroundState): void {
+  private patch(next: ChatBackgroundState, persistDefault: boolean = true): void {
     this.state = next;
     // Only remember this as "the account default" when this chat has no
-    // background/theme of its own — a chat-specific wallpaper isn't what most
-    // other chats should be seeded with.
-    if (!this.hasSpecificBackground()) {
+    // background/theme of its own and this update isn't a local-only override.
+    if (persistDefault && !this.hasSpecificBackground()) {
       rememberDefaultSnapshot(next, this.isDarkMode());
     }
     this.emit();
@@ -415,6 +422,10 @@ export class ChatBackgroundStore {
         if (forDarkTheme !== this.isDarkMode() || this.hasSpecificBackground()) {
           return;
         }
+        const local: string = this.localWallpaperPath(forDarkTheme);
+        if (localWallpaperWins(this.hasSpecificBackground(), local)) {
+          return;
+        }
         ++this.resolveSeq;
         const background = objectOrNull(u['background']);
         if (background !== null) {
@@ -439,6 +450,7 @@ export class ChatBackgroundStore {
     }
     this.unsubs = [];
     this.resolveSeq++;
+    this.fileSeq++;
     this.signature = '';
     this.fileId = 0;
     this.chatId = 0;
@@ -528,28 +540,41 @@ export class ChatBackgroundStore {
     return (local['path'] as string | undefined) ?? '';
   }
 
-  private applyFile(file: TdObject): void {
+  private isFileTargetCurrent(id: number, seq: number, forDark: boolean): boolean {
+    return id !== 0 &&
+      id === this.fileId &&
+      seq === this.fileSeq &&
+      forDark === this.isDarkMode() &&
+      !localWallpaperWins(this.hasSpecificBackground(), this.localWallpaperPath(forDark));
+  }
+
+  private applyFile(file: TdObject, expectedSeq?: number): void {
     const id: number = (file['id'] as number | undefined) ?? 0;
-    if (id === 0 || id !== this.fileId) {
+    const seq: number = expectedSeq !== undefined ? expectedSeq : this.fileSeq;
+    if (!this.isFileTargetCurrent(id, seq, this.fileForDark)) {
       return;
     }
     const path: string = this.localPathOf(file);
     if (path !== '' && path !== this.state.path) {
-      this.usePath(path, id);
+      this.usePath(path, id, seq, this.fileForDark);
     }
   }
 
-  // Inflation is async, so a background resolved in the meantime must win:
-  // fileId is re-checked before the state is touched.
-  private usePath(path: string, id: number): void {
-    logI(`[ChatBackground] usePath id=${id} path=${path}`);
+  // Inflation is async, so a background or theme switch in the meantime must win:
+  // fileId, fileSeq, mode, and local override are re-checked before patching.
+  private usePath(path: string, id: number, seq: number, forDark: boolean): void {
+    logI(`[ChatBackground] usePath id=${id} seq=${seq} path=${path}`);
+    if (!this.isFileTargetCurrent(id, seq, forDark)) {
+      return;
+    }
     if (!path.endsWith('.tgv')) {
       this.patchPath(path);
       return;
     }
     this.inflateIfPattern(path).then((usable: string): void => {
-      logI(`[ChatBackground] inflate id=${id} usable=${usable} match=${id === this.fileId}`);
-      if (usable !== '' && id === this.fileId) {
+      const match: boolean = this.isFileTargetCurrent(id, seq, forDark);
+      logI(`[ChatBackground] inflate id=${id} seq=${seq} usable=${usable} match=${match}`);
+      if (usable !== '' && match) {
         this.patchPath(usable);
       }
     });
@@ -557,17 +582,20 @@ export class ChatBackgroundStore {
 
   private requestFile(file: TdObject): void {
     const id: number = (file['id'] as number | undefined) ?? 0;
+    const seq: number = ++this.fileSeq;
+    const forDark: boolean = this.isDarkMode();
     this.fileId = id;
+    this.fileForDark = forDark;
     if (id <= 0) {
       return;
     }
     const localPath: string = this.localPathOf(file);
     if (localPath !== '') {
-      logI(`[ChatBackground] chat=${this.chatId} file=${id} cached=true`);
-      this.usePath(localPath, id);
+      logI(`[ChatBackground] chat=${this.chatId} file=${id} seq=${seq} cached=true`);
+      this.usePath(localPath, id, seq, forDark);
       return;
     }
-    logI(`[ChatBackground] chat=${this.chatId} file=${id} download=true`);
+    logI(`[ChatBackground] chat=${this.chatId} file=${id} seq=${seq} download=true`);
     const request: TdRequest = { '@type': 'downloadFile' };
     request['file_id'] = id;
     request['priority'] = 1;
@@ -575,7 +603,7 @@ export class ChatBackgroundStore {
     request['limit'] = 0;
     request['synchronous'] = false;
     this.client.send(request).then((downloaded: TdObject): void => {
-      this.applyFile(downloaded);
+      this.applyFile(downloaded, seq);
     }).catch((error: TdError): void => {
       logE(`ChatBackgroundStore download ${id} failed: ${error.message}`);
     });
@@ -588,6 +616,7 @@ export class ChatBackgroundStore {
       return;
     }
     this.signature = signature;
+    this.fileSeq++;
     this.fileId = 0;
     const bubbleOutColor: string = this.state.bubbleOutColor;
     const cleared: ChatBackgroundState = emptyChatBackground();
@@ -630,7 +659,10 @@ export class ChatBackgroundStore {
     // 判据与完整推导见 util/localWallpaper。
     const local: string = this.localWallpaperPath(forDarkTheme);
     if (localWallpaperWins(this.hasSpecificBackground(), local)) {
-      this.patch(localWallpaperState(local));
+      this.signature = '';
+      this.fileId = 0;
+      this.fileSeq++;
+      this.patch(localWallpaperState(local), false);
       return;
     }
     if (!this.chats.defaultBackgroundKnown(forDarkTheme)) {
@@ -643,7 +675,9 @@ export class ChatBackgroundStore {
       }
       // 签名清掉：快照不是 TDLib 对象，之后真正的默认背景到了不能被当成"没变"挡掉。
       this.signature = '';
-      this.patch(snapshot);
+      this.fileId = 0;
+      this.fileSeq++;
+      this.patch(snapshot, false);
       return;
     }
     const background = this.chats.defaultBackground(forDarkTheme);

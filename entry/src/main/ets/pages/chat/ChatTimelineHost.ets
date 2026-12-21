@@ -68,6 +68,7 @@ export struct ChatTimelineHost {
   @Param langEpoch: number = 0;
   @Param materialEpoch: number = 0;
   @Param chromeGlassReady: boolean = true;
+  @Param enterTransition: boolean = false;
   @Param timelineTopMargin: number = 0;
   @Param filterFillCapped: boolean = false;
 
@@ -222,7 +223,7 @@ export struct ChatTimelineHost {
     // 并留 2vp 余量（算上输入框上内边距 6vp 与消息行下内边距后视觉间距约 10~12vp）。
     .contentEndOffset(this.bottomChromeH + 2)
     .cachedCount(activeTimelineCachedCount(
-      this.listCachedCount, this.fastScroll, !this.chromeGlassReady, this.session.lazyTimelineEnabled))
+      this.listCachedCount, this.fastScroll, this.enterTransition, this.session.lazyTimelineEnabled))
     // Media-heavy frames can make a short release look like an 8-9k vp/s
     // fling. Cap only the inertial phase; direct finger tracking is unchanged.
     .flingSpeedLimit(CHAT_TIMELINE_FLING_SPEED_LIMIT_VP_S)

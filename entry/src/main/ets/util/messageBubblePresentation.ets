@@ -7,6 +7,7 @@ export interface SenderAvatarSpec {
   initials: string;
   avatarSize: number;
   animate: boolean;
+  circular?: boolean;
 }
 
 // 头像解出来的那一份东西：路径 + 带不带动画。**一个对象**而不是两个 @Local，
@@ -26,15 +27,15 @@ export class SenderAvatarSpecCache {
   private previous: SenderAvatarSpec | undefined = undefined;
 
   prepare(senderId: number, senderIsUser: boolean, initialPath: string,
-    initials: string, avatarSize: number, animate: boolean): SenderAvatarSpec {
+    initials: string, avatarSize: number, animate: boolean, circular: boolean = false): SenderAvatarSpec {
     const previous = this.previous;
     if (previous !== undefined && previous.senderId === senderId &&
       previous.senderIsUser === senderIsUser && previous.initialPath === initialPath &&
       previous.initials === initials && previous.avatarSize === avatarSize &&
-      previous.animate === animate) {
+      previous.animate === animate && previous.circular === circular) {
       return previous;
     }
-    const next: SenderAvatarSpec = { senderId, senderIsUser, initialPath, initials, avatarSize, animate };
+    const next: SenderAvatarSpec = { senderId, senderIsUser, initialPath, initials, avatarSize, animate, circular };
     this.previous = next;
     return next;
   }

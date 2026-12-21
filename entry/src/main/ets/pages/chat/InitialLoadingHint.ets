@@ -383,10 +383,16 @@ export struct InitialLoadingHint {
         if (!this.effectiveIsOut(spec) && this.showGroupAvatarColumn()) {
           if (spec.showAvatar) {
             Stack({ alignContent: Alignment.Center }) {
-              Circle({ width: 38, height: 38 })
-                .fill(COLOR_BUBBLE_IN);
-              Circle({ width: 38, height: 38 })
-                .fill(COLOR_TEXT_SECONDARY)
+              Row()
+                .width(38)
+                .height(38)
+                .borderRadius(38 / 3)
+                .backgroundColor(COLOR_BUBBLE_IN);
+              Row()
+                .width(38)
+                .height(38)
+                .borderRadius(38 / 3)
+                .backgroundColor(COLOR_TEXT_SECONDARY)
                 .opacity(0.10);
             }
             .width(38)

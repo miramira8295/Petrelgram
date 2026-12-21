@@ -273,6 +273,7 @@ export struct ChatBottomDrawerHost {
           BottomDrawerShell({
             bottomSafe: this.bottomSafe,
             drawerHeight: this.drawerHeight,
+            drawerRadius: 21,
             topOverlap: this.emojiDrawer.topOverlap(this.bottomSafe),
             shellHeight: this.emojiDrawer.activeSlot === 'emoji' ? this.emojiDrawer.shellHeight : 0,
             cardOffsetY: this.emojiDrawer.cardOffsetY,

@@ -31,7 +31,8 @@ export class GlobalSearchStore {
   private client: TdClient;
   private listeners: Listener[] = [];
   private unsubs: Array<() => void> = [];
-  private fileApply: Map<number, (path: string) => void> = new Map();
+  private fileApply: Map<number, Map<string, (path: string) => void>> = new Map();
+  private filePaths: Map<number, string> = new Map();
   private searchSeq: number = 0;
   private openedSeq: number = 0;
   private recentSeq: number = 0;
@@ -184,7 +185,7 @@ export class GlobalSearchStore {
       const photo = chat['photo'] as TdObject | undefined;
       const small = photo !== undefined ? (photo['small'] as TdObject | undefined) : undefined;
       const fileId = small !== undefined ? ((small['id'] as number | undefined) ?? 0) : 0;
-      this.download(fileId, (p: string) => {
+      this.download(fileId, `${bucket}:${chatId}`, (p: string) => {
         this.patch(bucket, chatId, (r: SearchRow): SearchRow => ({
           chatId: r.chatId, userId: r.userId, title: r.title, initials: r.initials,
           avatarPath: p, subtitle: r.subtitle, isChannel: r.isChannel
@@ -275,7 +276,7 @@ export class GlobalSearchStore {
       const photo = user['profile_photo'] as TdObject | undefined;
       const small = photo !== undefined ? (photo['small'] as TdObject | undefined) : undefined;
       const fileId = small !== undefined ? ((small['id'] as number | undefined) ?? 0) : 0;
-      this.download(fileId, (p: string) => {
+      this.download(fileId, `apps:${userId}`, (p: string) => {
         this.apps = this.apps.map((r: SearchRow): SearchRow => r.userId === userId
           ? {
             chatId: r.chatId, userId: r.userId, title: r.title, initials: r.initials,
@@ -299,6 +300,8 @@ export class GlobalSearchStore {
     }
     this.unsubs = [];
     this.listeners = [];
+    this.fileApply.clear();
+    this.filePaths.clear();
   }
 
   private loadTop(): void {
@@ -626,7 +629,7 @@ export class GlobalSearchStore {
       const photo = chat['photo'] as TdObject | undefined;
       const small = photo !== undefined ? (photo['small'] as TdObject | undefined) : undefined;
       const fileId = small !== undefined ? ((small['id'] as number | undefined) ?? 0) : 0;
-      this.download(fileId, (p: string) => {
+      this.download(fileId, `${bucket}:${chatId}`, (p: string) => {
         this.patch(bucket, chatId, (r: SearchRow): SearchRow => ({
           chatId: r.chatId, userId: r.userId, title: r.title, initials: r.initials,
           avatarPath: p, subtitle: r.subtitle, isChannel: r.isChannel
@@ -674,33 +677,60 @@ export class GlobalSearchStore {
     });
   }
 
-  private download(fileId: number, apply: (path: string) => void): void {
-    if (fileId <= 0) {
+  private download(fileId: number, targetKey: string, apply: (path: string) => void): void {
+    if (fileId <= 0 || this.closed) {
       return;
     }
-    this.fileApply.set(fileId, apply);
+    const cached: string | undefined = this.filePaths.get(fileId);
+    if (cached !== undefined) {
+      apply(cached);
+      return;
+    }
+    const alreadyRequested: boolean = this.fileApply.has(fileId);
+    let targets: Map<string, (path: string) => void> | undefined = this.fileApply.get(fileId);
+    if (targets === undefined) {
+      targets = new Map<string, (path: string) => void>();
+      this.fileApply.set(fileId, targets);
+    }
+    targets.set(targetKey, apply);
+    if (alreadyRequested) {
+      return;
+    }
     const req: TdRequest = { '@type': 'downloadFile' };
     req['file_id'] = fileId;
     req['priority'] = DL_PRIORITY;
     this.client.send(req).then((f: TdObject) => this.applyFile(f)).catch((e: TdError) => {
+      if (!this.filePaths.has(fileId)) {
+        this.fileApply.delete(fileId);
+      }
       logE(`GlobalSearchStore.downloadFile failed: ${e.message}`);
     });
   }
 
   private applyFile(file: TdObject): void {
+    if (this.closed) {
+      return;
+    }
     const id = file['id'] as number | undefined;
     if (id === undefined) {
       return;
     }
-    const apply = this.fileApply.get(id);
-    if (apply === undefined) {
+    const targets = this.fileApply.get(id);
+    if (targets === undefined) {
       return;
     }
     const local = file['local'] as TdObject | undefined;
     const done = local !== undefined ? ((local['is_downloading_completed'] as boolean | undefined) ?? false) : false;
     const path = local !== undefined ? ((local['path'] as string | undefined) ?? '') : '';
     if (done && path !== '') {
-      apply(path);
+      this.filePaths.set(id, path);
+      this.fileApply.delete(id);
+      for (const apply of Array.from(targets.values())) {
+        if (this.closed) {
+          return;
+        }
+        apply(path);
+      }
     }
   }
 }

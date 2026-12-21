@@ -1,10 +1,10 @@
 import { describe, expect, it } from '@ohos/hypium';
 import { TdObject } from '../main/ets/tdkit/TdTypes';
 import {
-  AdminRights, RIGHT_CHANGE_INFO, RIGHT_POST_STORIES, RIGHT_PROMOTE_MEMBERS,
+  AdminRights, RIGHT_CHANGE_INFO, RIGHT_IS_ANONYMOUS, RIGHT_POST_STORIES, RIGHT_PROMOTE_MEMBERS,
   STORY_RIGHT_KEYS, adminRightValue, adminRightsFromTd, adminRightsOfStatus,
-  adminRightsToTd, allAdminRights, anyAdminRight, defaultAdminRights,
-  limitAdminRights, storyRightsOnCount, withAdminRight
+  adminRightsToTd, allAdminRights, anyAdminRight, canManageGroupStatus, defaultAdminRights,
+  defaultAdminRightsFor, isActiveCreatorStatus, limitAdminRights, storyRightsOnCount, withAdminRight
 } from '../main/ets/util/adminRights';
 
 function rightsObject(): TdObject {
@@ -69,6 +69,24 @@ export default function adminRightsTest() {
       const next = withAdminRight(base, RIGHT_PROMOTE_MEMBERS, true);
       expect(base.promoteMembers).assertFalse();
       expect(next.promoteMembers).assertTrue();
+    });
+
+    it('按群形态生成默认权限并保护匿名状态与退群群主判断', 0, () => {
+      const ch = defaultAdminRightsFor(true, false);
+      expect(ch.postMessages).assertTrue();
+      expect(ch.restrictMembers).assertFalse();
+      const forum = defaultAdminRightsFor(false, true);
+      expect(forum.postMessages).assertFalse();
+      expect(forum.manageTopics).assertTrue();
+
+      const anonTarget = withAdminRight(allAdminRights(false), RIGHT_IS_ANONYMOUS, true);
+      const nonAnonEditor = withAdminRight(allAdminRights(false), RIGHT_PROMOTE_MEMBERS, true);
+      expect(limitAdminRights(anonTarget, nonAnonEditor, true).isAnonymous).assertTrue();
+      expect(limitAdminRights(anonTarget, nonAnonEditor, false).isAnonymous).assertFalse();
+
+      expect(isActiveCreatorStatus({ '@type': 'chatMemberStatusCreator', 'is_member': true })).assertTrue();
+      expect(isActiveCreatorStatus({ '@type': 'chatMemberStatusCreator', 'is_member': false })).assertFalse();
+      expect(canManageGroupStatus({ '@type': 'chatMemberStatusCreator', 'is_member': false })).assertFalse();
     });
   });
 }

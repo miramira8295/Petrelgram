@@ -18,13 +18,10 @@
     "pages/web/MiniAppPage",
     "pages/main/ChatBackgroundPage",
     "pages/main/ChatThemePage",
-    "pages/main/GroupAdminPage",
     "pages/main/GroupNotificationsPage",
     "pages/main/WebPushPage",
     "pages/call/CallPage",
     "pages/story/StoryViewerPage",
-    "pages/profile/MemberRestrictPage",
-    "pages/profile/MemberPromotePage",
     "pages/share/SharePanel",
     "pages/login/LoginProxyPage"
   ]

@@ -37,6 +37,11 @@ export default function memberRoleTest() {
       expect(memberRoleOf(status('chatMemberStatusMember', '路人')).title).assertEqual('');
     });
 
+    it('外层 memberTag 优先于旧 custom_title', 0, () => {
+      const r: MemberRole = memberRoleOf(status('chatMemberStatusAdministrator', '旧头衔'), '  新标签  ');
+      expect(r.title).assertEqual('新标签');
+    });
+
     it('排序权重：创建者 < 管理员 < 其余', 0, () => {
       expect(memberRoleRank(MEMBER_ROLE_CREATOR) < memberRoleRank(MEMBER_ROLE_ADMIN)).assertTrue();
       expect(memberRoleRank(MEMBER_ROLE_ADMIN) < memberRoleRank(MEMBER_ROLE_NONE)).assertTrue();

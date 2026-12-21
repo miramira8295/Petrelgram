@@ -1,41 +1,42 @@
-import { showToast } from '../../util/toast';
-import { promptAction, router } from '@kit.ArkUI';
+import { HdsNavDestination } from '@kit.UIDesignKit';
+import { promptAction } from '@kit.ArkUI';
 import { getTdClient } from '../../tdkit/Globals';
-import { SystemGlassSurface } from '../chat/SystemGlassSurface';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
+import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
+import {
+  MemberStatusInfo, getMemberStatus, restrictMember, unrestrictMember
+} from '../../store/ChatAdminApi';
+import {
+  GroupPermissions, MEDIA_PERMISSION_KEYS, PERM_ADD_LINK_PREVIEWS, PERM_CHANGE_INFO,
+  PERM_CREATE_TOPICS, PERM_EDIT_TAG, PERM_INVITE_USERS, PERM_PIN_MESSAGES,
+  PERM_REACT_TO_MESSAGES, PERM_SEND_AUDIOS, PERM_SEND_DOCUMENTS, PERM_SEND_MESSAGES,
+  PERM_SEND_OTHER, PERM_SEND_PHOTOS, PERM_SEND_POLLS, PERM_SEND_VIDEOS,
+  PERM_SEND_VIDEO_NOTES, PERM_SEND_VOICE_NOTES, RESTRICT_DAY_SECONDS,
+  RESTRICT_HOUR_SECONDS, RESTRICT_MONTH_SECONDS, RESTRICT_WEEK_SECONDS,
+  RestrictDeadline, allPermissions, clampToChatPermissions, initialRestrictDeadline,
+  mediaOnCount, permissionValue, permissionsFromTd, resolveRestrictUntilDate, withPermission
+} from '../../util/chatPermissions';
+import { LANGUAGE_EPOCH } from '../../util/appLanguage';
+import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
+import { logE } from '../../util/log';
+import { str } from '../../util/strings';
+import { showToast } from '../../util/toast';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
+import { AvatarView } from '../chatlist/AvatarView';
+import {
+  GA_HEADER_H, GaConfirmSheetBody, GaDivider, GaNavRow, GaPageHeader, GaSectionHeader,
+  GaToggleRow, gaErrorText, gaFormatDateTime, gaHorizontalPad, gaPageBg, gaSoftFill, gaSurfaceBg
+} from '../groupadmin/GroupAdminShared';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
-import { MemberStatusInfo, getMemberStatus, restrictMember } from '../../store/ChatAdminApi';
-import {
-  GroupPermissions, MEDIA_PERMISSION_KEYS, PERM_ADD_LINK_PREVIEWS, PERM_CHANGE_INFO,
-  PERM_INVITE_USERS, PERM_PIN_MESSAGES, PERM_SEND_AUDIOS, PERM_SEND_DOCUMENTS,
-  PERM_SEND_MESSAGES, PERM_SEND_OTHER, PERM_SEND_PHOTOS, PERM_SEND_POLLS,
-  PERM_SEND_VIDEOS, PERM_SEND_VIDEO_NOTES, PERM_SEND_VOICE_NOTES,
-  RESTRICT_DAY_SECONDS, RESTRICT_MONTH_SECONDS, RESTRICT_WEEK_SECONDS,
-  allPermissions, clampToChatPermissions, mediaOnCount, permissionValue,
-  permissionsFromTd, restrictUntilDate, withPermission
-} from '../../util/chatPermissions';
-import {
-  MemberHeaderCard, PANEL_CARD_RADIUS, PanelGroupRow, PanelSectionTitle, PanelSwitchRow
-} from './MemberPanelParts';
-import {
-  COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY,
-  KEY_APP_DARK
-} from '../../util/theme';
-import { str } from '../../util/strings';
-import { LANGUAGE_EPOCH } from '../../util/appLanguage';
-import { logE } from '../../util/log';
-import { contentSideGutter } from '../../util/contentWidth';
+import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
 
-// 单个成员的「限制」面板：setChatMemberStatus + chatMemberStatusRestricted。
-//
-// 面板一定是"先读后写"：进来先 getChatMember 把对方现在的 permissions 读出来
-// 回填，改哪一项写哪一项。凭空写一组权限会把对方已有的设置冲掉。
+// 单个成员的「限制权限」页面（HdsNavDestination，Decision 2A）。
+// 关键修复：使用 RestrictDeadline 保留已有的精确到期时间戳（含 >30 天限制），
+// 未主动改期前保存不会把有限期悄悄变成永久或缩短；并补齐解除限制入口。
 
 interface RestrictParams {
   chatId?: number;
@@ -44,6 +45,7 @@ interface RestrictParams {
   memberInitials?: string;
   memberAvatar?: string;
   memberStatus?: string;
+  isForum?: boolean;
 }
 
 interface PermRow {
@@ -51,14 +53,15 @@ interface PermRow {
   label: string;
 }
 
-const DURATION_SECONDS: number[] = [
-  0, RESTRICT_DAY_SECONDS, RESTRICT_WEEK_SECONDS, RESTRICT_MONTH_SECONDS
+const DURATION_OPTIONS: number[] = [
+  0, RESTRICT_HOUR_SECONDS, RESTRICT_DAY_SECONDS, RESTRICT_WEEK_SECONDS, RESTRICT_MONTH_SECONDS
 ];
 
-// 函数而不是常量：str() 要等字符串源装好才有值，模块级常量会把当时的语言
-// 固化下来（同 GroupAdminPage.slowModeLabels）。
 function durationLabels(): string[] {
-  return [str('mm_forever'), str('mm_one_day'), str('mm_one_week'), str('mm_one_month')];
+  return [
+    str('mm_forever'), str('mm_one_hour'), str('mm_one_day'),
+    str('mm_one_week'), str('mm_one_month')
+  ];
 }
 
 function mediaRows(): PermRow[] {
@@ -75,51 +78,78 @@ function mediaRows(): PermRow[] {
   ];
 }
 
-@Entry
+@Builder
+export function MemberRestrictPageBuilder(): void {
+  MemberRestrictPage();
+}
+
 @Component
-struct MemberRestrictPage {
-  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
+export struct MemberRestrictPage {
+  private navStack: NavPathStack | undefined = undefined;
+  private readonly chatDestToken: number = allocChatDestToken();
   @StorageProp(KEY_EDGE_BLUR_ON) private edgeBlurOn: boolean = EDGE_BLUR_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_TOP_ON) private edgeBlurTopOn: boolean = EDGE_BLUR_TOP_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_BOTTOM_ON) private edgeBlurBottomOn: boolean = EDGE_BLUR_BOTTOM_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_OTHER_TOP) private edgeBlurOtherTop: string = EDGE_BLUR_FOLLOW;
   @StorageProp(KEY_EDGE_BLUR_OTHER_BOTTOM) private edgeBlurOtherBottom: string = EDGE_BLUR_FOLLOW;
-  @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
+  @StorageProp(LANGUAGE_EPOCH) private langEpoch: number = 0;
   @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
-  @StorageProp('topSafeHeight') topSafe: number = 0;
-  @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
-  // 窗口宽（不是屏幕宽），限宽用。平板上把一列拉满 2880px 眼睛要横扫一行。
-  @StorageProp('screenWidthVp') screenW: number = 360;
-  @State loadState: string = 'loading'; // loading | ready | error
-  @State busy: boolean = false;
-  @State perms: GroupPermissions = allPermissions(true);
-  // 群本身的默认权限。成员权限给不过它，所以群里关掉的项在这里直接置灰。
-  @State chatPerms: GroupPermissions = allPermissions(true);
-  @State mediaExpanded: boolean = false;
-  @State durationIndex: number = 0;
-  @State private listViewH: number = 0;
-  @State memberName: string = '';
-  @State memberInitials: string = '?';
-  @State memberAvatar: string = '';
-  @State memberStatus: string = '';
+  @StorageProp('topSafeHeight') private topSafe: number = 0;
+  @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp('screenWidthVp') private screenW: number = 360;
+
+  @State private loadState: string = 'loading'; // loading | ready | error
+  @State private busy: boolean = false;
+  @State private perms: GroupPermissions = allPermissions(true);
+  @State private chatPerms: GroupPermissions = allPermissions(true);
+  @State private mediaExpanded: boolean = false;
+  @State private isRestricted: boolean = false;
+  @State private isForum: boolean = false;
+  @State private showUnrestrictSheet: boolean = false;
+  @State private deadline: RestrictDeadline = { mode: 'forever', originalUntil: 0, durationSeconds: 0 };
+  @State private memberName: string = '';
+  @State private memberInitials: string = '?';
+  @State private memberAvatar: string = '';
+  @State private memberStatus: string = '';
+
+  private targetIsMember: boolean = true;
   private chatId: number = 0;
   private userId: number = 0;
+  private initialized: boolean = false;
   private active: boolean = false;
 
   aboutToAppear(): void {
     this.active = true;
-    const params = this.getUIContext().getRouter().getParams() as RestrictParams | undefined;
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+    markChatDestHidden(this.chatDestToken, true);
+  }
+
+  private handleReady(ctx: NavDestinationContext): void {
+    this.navStack = ctx.pathStack;
+    const params = ctx.pathInfo.param as RestrictParams | undefined;
+    if (this.initialized && (params?.chatId ?? 0) === this.chatId && (params?.userId ?? 0) === this.userId) {
+      return;
+    }
     this.chatId = params?.chatId ?? 0;
     this.userId = params?.userId ?? 0;
     this.memberName = params?.memberName ?? '';
     this.memberInitials = params?.memberInitials ?? '?';
     this.memberAvatar = params?.memberAvatar ?? '';
     this.memberStatus = params?.memberStatus ?? '';
+    this.isForum = params?.isForum ?? false;
+    this.initialized = true;
     this.load();
   }
 
-  aboutToDisappear(): void {
-    this.active = false;
+  private edgeBlurTopActive(): boolean {
+    return edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop);
+  }
+
+  private edgeBlurBottomActive(): boolean {
+    return edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom);
   }
 
   private load(): void {
@@ -133,18 +163,30 @@ struct MemberRestrictPage {
     getTdClient().send(chatRequest, 15000).then((chat: TdObject): Promise<MemberStatusInfo> => {
       if (this.active) {
         this.chatPerms = permissionsFromTd(chat['permissions'] as TdObject | undefined);
+        const typeObj = chat['type'] as TdObject | undefined;
+        if (typeObj?.['@type'] === 'chatTypeSupergroup') {
+          const sgId = (typeObj['supergroup_id'] as number | undefined) ?? 0;
+          if (sgId > 0) {
+            const sgReq: TdRequest = { '@type': 'getSupergroup' };
+            sgReq['supergroup_id'] = sgId;
+            getTdClient().send(sgReq, 10000).then((sg: TdObject): void => {
+              if (this.active) {
+                this.isForum = sg['is_forum'] === true;
+              }
+            }).catch((): void => {});
+          }
+        }
       }
       return getMemberStatus(this.chatId, this.userId);
     }).then((info: MemberStatusInfo): void => {
       if (!this.active) {
         return;
       }
-      // 没被限制过的成员，其有效权限就是群的默认权限——用它回填，开关才和
-      // 用户在群里看到的实际情况一致。
-      const current: GroupPermissions = info.type === 'chatMemberStatusRestricted'
-        ? info.permissions : this.chatPerms;
+      this.isRestricted = info.type === 'chatMemberStatusRestricted';
+      this.targetIsMember = info.isMember;
+      const current: GroupPermissions = this.isRestricted ? info.permissions : this.chatPerms;
       this.perms = clampToChatPermissions(current, this.chatPerms);
-      this.durationIndex = this.durationIndexOf(info.restrictedUntil);
+      this.deadline = initialRestrictDeadline(info.restrictedUntil, Math.floor(Date.now() / 1000));
       this.loadState = 'ready';
     }).catch((error: TdError): void => {
       if (!this.active) {
@@ -155,27 +197,15 @@ struct MemberRestrictPage {
     });
   }
 
-  // 已有的到期时间挑一个最接近的档位。精确回显需要一个日期选择器，这里先
-  // 保证"什么都不改就点应用"不会把有限期悄悄变成永久。
-  private durationIndexOf(until: number): number {
-    if (until <= 0) {
-      return 0;
+  private deadlineSummary(): string {
+    if (this.deadline.mode === 'keep' && this.deadline.originalUntil > 0) {
+      return str('ga_until_time', gaFormatDateTime(this.deadline.originalUntil));
     }
-    const remain = until - Math.floor(Date.now() / 1000);
-    if (remain <= 0) {
-      return 0;
+    if (this.deadline.mode === 'forever') {
+      return str('mm_forever');
     }
-    if (remain <= RESTRICT_DAY_SECONDS) {
-      return 1;
-    }
-    if (remain <= RESTRICT_WEEK_SECONDS) {
-      return 2;
-    }
-    return remain <= RESTRICT_MONTH_SECONDS ? 3 : 0;
-  }
-
-  private togglePermission(key: string, value: boolean): void {
-    this.perms = withPermission(this.perms, key, value);
+    const idx = DURATION_OPTIONS.indexOf(this.deadline.durationSeconds);
+    return idx >= 0 ? durationLabels()[idx] : str('mm_forever');
   }
 
   private chooseDuration(): void {
@@ -183,14 +213,25 @@ struct MemberRestrictPage {
     this.getUIContext().getPromptAction().showActionMenu({
       title: str('mm_duration'),
       buttons: labels.map((text: string): promptAction.Button =>
-        ({ text, color: '#3390EC' } as promptAction.Button)) as
+        ({ text, color: '#0D6A4E' } as promptAction.Button)) as
         [promptAction.Button, promptAction.Button?, promptAction.Button?,
           promptAction.Button?, promptAction.Button?, promptAction.Button?]
     }).then((chosen): void => {
-      if (chosen.index >= 0 && chosen.index < DURATION_SECONDS.length) {
-        this.durationIndex = chosen.index;
+      const idx = chosen.index;
+      if (idx === 0) {
+        this.deadline = { mode: 'forever', originalUntil: 0, durationSeconds: 0 };
+      } else if (idx > 0 && idx < DURATION_OPTIONS.length) {
+        this.deadline = { mode: 'relative', originalUntil: 0, durationSeconds: DURATION_OPTIONS[idx] };
       }
     }).catch((): void => {});
+  }
+
+  private togglePermission(key: string, value: boolean): void {
+    this.perms = withPermission(this.perms, key, value);
+  }
+
+  private permSubtitle(key: string): string {
+    return permissionValue(this.chatPerms, key) ? '' : str('ga_group_default_off');
   }
 
   private apply(): void {
@@ -198,157 +239,265 @@ struct MemberRestrictPage {
       return;
     }
     this.busy = true;
-    const until = restrictUntilDate(
-      Math.floor(Date.now() / 1000), DURATION_SECONDS[this.durationIndex]);
-    // isMember 恒为 true：限制的语义是"留在群里但受限"，传 false 会把人踢走。
-    restrictMember(this.chatId, this.userId, this.perms, until, true).then((): void => {
+    const until: number = resolveRestrictUntilDate(this.deadline, Math.floor(Date.now() / 1000));
+    restrictMember(this.chatId, this.userId, this.perms, until, this.targetIsMember)
+      .then((): void => {
+        if (!this.active) { return; }
+        this.busy = false;
+        showToast(str('ga_saved'), 1400);
+        this.navStack?.pop();
+      }).catch((error: TdError): void => {
+        if (!this.active) { return; }
+        this.busy = false;
+        logE(`MemberRestrictPage.apply failed: ${error.message}`);
+        showToast(gaErrorText(error.message, str('ga_failed')), 1800);
+      });
+  }
+
+  private confirmUnrestrict(): void {
+    if (this.busy) { return; }
+    this.busy = true;
+    unrestrictMember(this.chatId, this.userId, this.targetIsMember).then((): void => {
+      if (!this.active) { return; }
       this.busy = false;
+      this.showUnrestrictSheet = false;
       showToast(str('ga_done'), 1400);
-      this.getUIContext().getRouter().back();
+      this.navStack?.pop();
     }).catch((error: TdError): void => {
+      if (!this.active) { return; }
       this.busy = false;
-      logE(`MemberRestrictPage.apply failed: ${error.message}`);
-      showToast(error.message.indexOf('rights') >= 0 || error.message.indexOf('ADMIN') >= 0
-          ? str('ga_no_permission') : str('ga_failed'), 1700);
+      this.showUnrestrictSheet = false;
+      showToast(gaErrorText(error.message, str('ga_failed')), 1800);
     });
   }
 
   @Builder
-  header() {
-    Row({ space: 8 }) {
-      Button() {
-        SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(24).fontColor([COLOR_TEXT_PRIMARY]);
-      }.width(40).height(40).borderRadius(20).backgroundColor(Color.Transparent)
-      .onClick((): void => { this.getUIContext().getRouter().back(); });
-      Text($r('app.string.mm_restrict')).fontSize(22).fontWeight(FontWeight.Bold)
-        .fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1);
-      if (this.busy) {
-        LoadingProgress().width(20).height(20).color(COLOR_PRIMARY);
-      }
-    }.width('100%').height(52).padding({ left: 8, right: 16 })
-    .alignItems(VerticalAlign.Center);
+  unrestrictSheetBuilder() {
+    GaConfirmSheetBody({
+      title: str('ga_unrestrict'),
+      targetName: this.memberName,
+      targetSubtitle: this.memberStatus,
+      targetAvatar: this.memberAvatar,
+      targetInitials: this.memberInitials,
+      targetSeed: this.userId,
+      message: str('ga_restore_group_default'),
+      confirmText: str('ga_unrestrict'),
+      danger: false,
+      busy: this.busy,
+      onConfirm: (): void => { this.confirmUnrestrict(); },
+      onCancel: (): void => { this.showUnrestrictSheet = false; }
+    });
   }
 
   @Builder
-  permissionsCard() {
+  permissionsSection() {
     Column() {
-      PanelSectionTitle({ titleText: str('mm_access_section') });
-      PanelSwitchRow({
-        rowLabel: str('ga_send_messages'),
+      GaSectionHeader({ title: str('mm_access_section') });
+      GaToggleRow({
+        title: str('ga_send_messages'),
+        subtitle: this.permSubtitle(PERM_SEND_MESSAGES),
         rowValue: permissionValue(this.perms, PERM_SEND_MESSAGES),
         rowEnabled: permissionValue(this.chatPerms, PERM_SEND_MESSAGES),
         onToggle: (v: boolean): void => { this.togglePermission(PERM_SEND_MESSAGES, v); }
       });
-      PanelGroupRow({
-        rowLabel: str('mm_send_media_files'),
-        onCount: mediaOnCount(this.perms),
-        totalCount: MEDIA_PERMISSION_KEYS.length,
-        expanded: this.mediaExpanded,
+      GaNavRow({
+        title: str('mm_send_media_files'),
+        valueText: `${mediaOnCount(this.perms)}/${MEDIA_PERMISSION_KEYS.length}`,
+        showChevron: true,
         onTap: (): void => { this.mediaExpanded = !this.mediaExpanded; }
       });
       if (this.mediaExpanded) {
         ForEach(mediaRows(), (row: PermRow) => {
-          PanelSwitchRow({
-            rowLabel: row.label,
-            rowValue: permissionValue(this.perms, row.key),
-            rowEnabled: permissionValue(this.chatPerms, row.key),
-            indented: true,
-            onToggle: (v: boolean): void => { this.togglePermission(row.key, v); }
-          });
+          Row() {
+            GaToggleRow({
+              title: row.label,
+              subtitle: this.permSubtitle(row.key),
+              rowValue: permissionValue(this.perms, row.key),
+              rowEnabled: permissionValue(this.chatPerms, row.key),
+              onToggle: (v: boolean): void => { this.togglePermission(row.key, v); }
+            });
+          }.padding({ left: 16 }).width('100%');
         }, (row: PermRow): string =>
           `${row.key}_${permissionValue(this.perms, row.key)}_${permissionValue(this.chatPerms, row.key)}`);
       }
-      PanelSwitchRow({
-        rowLabel: str('ga_invite_users'),
+      GaToggleRow({
+        title: str('ga_send_reactions'),
+        subtitle: this.permSubtitle(PERM_REACT_TO_MESSAGES),
+        rowValue: permissionValue(this.perms, PERM_REACT_TO_MESSAGES),
+        rowEnabled: permissionValue(this.chatPerms, PERM_REACT_TO_MESSAGES),
+        onToggle: (v: boolean): void => { this.togglePermission(PERM_REACT_TO_MESSAGES, v); }
+      });
+      GaToggleRow({
+        title: str('ga_invite_users'),
+        subtitle: this.permSubtitle(PERM_INVITE_USERS),
         rowValue: permissionValue(this.perms, PERM_INVITE_USERS),
         rowEnabled: permissionValue(this.chatPerms, PERM_INVITE_USERS),
         onToggle: (v: boolean): void => { this.togglePermission(PERM_INVITE_USERS, v); }
       });
-      PanelSwitchRow({
-        rowLabel: str('ga_pin_messages'),
+      GaToggleRow({
+        title: str('ga_pin_messages'),
+        subtitle: this.permSubtitle(PERM_PIN_MESSAGES),
         rowValue: permissionValue(this.perms, PERM_PIN_MESSAGES),
         rowEnabled: permissionValue(this.chatPerms, PERM_PIN_MESSAGES),
         onToggle: (v: boolean): void => { this.togglePermission(PERM_PIN_MESSAGES, v); }
       });
-      PanelSwitchRow({
-        rowLabel: str('ga_change_info'),
+      if (this.isForum) {
+        GaToggleRow({
+          title: str('ga_create_topics'),
+          subtitle: this.permSubtitle(PERM_CREATE_TOPICS),
+          rowValue: permissionValue(this.perms, PERM_CREATE_TOPICS),
+          rowEnabled: permissionValue(this.chatPerms, PERM_CREATE_TOPICS),
+          onToggle: (v: boolean): void => { this.togglePermission(PERM_CREATE_TOPICS, v); }
+        });
+      }
+      GaToggleRow({
+        title: str('ga_edit_own_tag'),
+        subtitle: this.permSubtitle(PERM_EDIT_TAG),
+        rowValue: permissionValue(this.perms, PERM_EDIT_TAG),
+        rowEnabled: permissionValue(this.chatPerms, PERM_EDIT_TAG),
+        onToggle: (v: boolean): void => { this.togglePermission(PERM_EDIT_TAG, v); }
+      });
+      GaToggleRow({
+        title: str('ga_change_info'),
+        subtitle: this.permSubtitle(PERM_CHANGE_INFO),
         rowValue: permissionValue(this.perms, PERM_CHANGE_INFO),
         rowEnabled: permissionValue(this.chatPerms, PERM_CHANGE_INFO),
+        showDivider: false,
         onToggle: (v: boolean): void => { this.togglePermission(PERM_CHANGE_INFO, v); }
       });
     }
-    .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(PANEL_CARD_RADIUS);
+    .width('100%');
   }
 
   build() {
-    Column() {
-      this.header();
-      if (this.loadState === 'loading') {
-        Column({ space: 9 }) {
-          LoadingProgress().width(32).height(32).color(COLOR_PRIMARY);
-          Text($r('app.string.ga_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
-      } else if (this.loadState === 'error') {
-        Column({ space: 10 }) {
-          Text($r('app.string.load_failed')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY);
-          Button($r('app.string.settings_reload')).onClick((): void => { this.load(); });
-        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
-      } else {
-        Scroll() {
+    HdsNavDestination() {
+      Stack({ alignContent: Alignment.Top }) {
+        if (this.loadState === 'loading') {
+          Column({ space: 9 }) {
+            LoadingProgress().width(32).height(32).color(COLOR_PRIMARY);
+            Text($r('app.string.ga_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+          }.width('100%').height('100%').justifyContent(FlexAlign.Center);
+        } else if (this.loadState === 'error') {
           Column({ space: 12 }) {
-            MemberHeaderCard({
-              memberName: this.memberName, memberInitials: this.memberInitials,
-              memberAvatar: this.memberAvatar, memberStatus: this.memberStatus,
-              colorSeed: this.userId
-            });
-            this.permissionsCard();
-            Row() {
-              Text($r('app.string.mm_duration')).fontSize(15)
-                .fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1);
-              Text(durationLabels()[this.durationIndex]).fontSize(14).fontColor(COLOR_PRIMARY);
+            Text($r('app.string.load_failed')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY);
+            Button($r('app.string.settings_reload'))
+              .backgroundColor(COLOR_PRIMARY)
+              .fontColor(Color.White)
+              .borderRadius(20)
+              .onClick((): void => { this.load(); });
+          }.width('100%').height('100%').justifyContent(FlexAlign.Center);
+        } else {
+          Scroll() {
+            Column() {
+              Row({ space: 12 }) {
+                AvatarView({
+                  avatarPath: this.memberAvatar,
+                  animPath: '',
+                  animationPaused: true,
+                  initials: this.memberInitials,
+                  colorSeed: this.userId,
+                  avatarSize: 48
+                });
+                Column({ space: 2 }) {
+                  Text(this.memberName)
+                    .fontSize(16.5)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(COLOR_TEXT_PRIMARY)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis });
+                  Text(this.memberStatus)
+                    .fontSize(13)
+                    .fontColor(COLOR_TEXT_SECONDARY)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis });
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1);
+              }
+              .width('100%')
+              .padding({ top: 14, bottom: 14, left: 14, right: 14 })
+              .borderRadius(16)
+              .backgroundColor(gaSurfaceBg(this.appDark));
+
+              this.permissionsSection();
+              GaDivider({ indent: 0 });
+              GaNavRow({
+                title: str('mm_duration'),
+                valueText: this.deadlineSummary(),
+                showChevron: true,
+                showDivider: false,
+                onTap: (): void => { this.chooseDuration(); }
+              });
+
+              Button($r('app.string.mm_apply'))
+                .width('100%')
+                .height(46)
+                .fontSize(15.5)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(Color.White)
+                .backgroundColor(COLOR_PRIMARY)
+                .borderRadius(23)
+                .margin({ top: 18 })
+                .enabled(!this.busy)
+                .onClick((): void => { this.apply(); });
+
+              if (this.isRestricted) {
+                Button($r('app.string.ga_unrestrict'))
+                  .width('100%')
+                  .height(46)
+                  .fontSize(15.5)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(COLOR_PRIMARY)
+                  .backgroundColor(gaSoftFill('green', this.appDark))
+                  .borderRadius(23)
+                  .margin({ top: 10 })
+                  .enabled(!this.busy)
+                  .onClick((): void => { this.showUnrestrictSheet = true; });
+              }
             }
-            .width('100%').height(48).padding({ left: 14, right: 14 })
-            .backgroundColor(COLOR_SURFACE).borderRadius(PANEL_CARD_RADIUS)
-            .onClick((): void => { this.chooseDuration(); });
-            Button($r('app.string.mm_apply'))
-              .width('100%').height(44).fontSize(16)
-              .enabled(!this.busy)
-              .onClick((): void => { this.apply(); });
+            .width('100%')
+            .padding({
+              top: this.topSafe + GA_HEADER_H + 10,
+              left: gaHorizontalPad(this.screenW),
+              right: gaHorizontalPad(this.screenW),
+              bottom: this.bottomSafe + 32
+            });
           }
+          .align(Alignment.Top)
           .width('100%')
-          // 限宽做在内容列的内边距上而不是 Scroll 的宽度上：Scroll 仍铺满窗口，
-          // 两侧让出来的留白因此还在它的命中区里，手指按在留白上照样能滚页面。
-          // 手机上 contentSideGutter 恒为 0，两个值逐像素等于改动前的 12。
-          .padding({
-            top: this.topSafe + 56 + 12,
-            left: 12 + contentSideGutter(this.screenW),
-            right: 12 + contentSideGutter(this.screenW),
-            bottom: this.bottomSafe + 24
-          });
+          .height('100%')
+          .scrollBar(BarState.Off);
+
+          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
+            ScrollEdgeBlurOverlay({
+              showTop: this.edgeBlurTopActive(),
+              showBottom: this.edgeBlurBottomActive(),
+              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
+            });
+          }
         }
-        .align(Alignment.Top).width('100%').height('100%').scrollBar(BarState.Off)
-        .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop) || edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.listViewH, edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop), edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
-        .clip(false)
-        .onAreaChange((_o: Area, n: Area): void => {
-          const h: number = n.height as number;
-          if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
+
+        GaPageHeader({
+          title: str('mm_restrict'),
+          busy: this.busy,
+          onBack: (): void => { this.navStack?.pop(); }
         });
       }
-      // 悬浮标题层：系统沉浸材质垫底（2026-11-18 全应用统一），否则滚动内容会从
-      // 标题两侧透出来。
-      Stack() {
-        SystemGlassSurface({ radius: 0, dark: this.appDark }) {
-          Column() {
-            this.header();
-          }
-          .width('100%')
-          .padding({ top: this.topSafe });
-        }
-      }
       .width('100%')
-      .hitTestBehavior(HitTestMode.Transparent);
+      .height('100%')
+      .backgroundColor(gaPageBg(this.appDark))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      .bindSheet($$this.showUnrestrictSheet, this.unrestrictSheetBuilder(), {
+        detents: [SheetSize.FIT_CONTENT],
+        showClose: false,
+        dragBar: true,
+        backgroundColor: gaPageBg(this.appDark),
+        onDisappear: (): void => { this.showUnrestrictSheet = false; }
+      });
     }
-    .width('100%').height('100%').backgroundColor(COLOR_PAGE_BG)
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
+    .hideTitleBar(true)
+    .onReady((ctx: NavDestinationContext): void => { this.handleReady(ctx); })
+    .onShown((): void => { markChatDestShown(this.chatDestToken); })
+    .onHidden((): void => { markChatDestHidden(this.chatDestToken, false); });
   }
 }

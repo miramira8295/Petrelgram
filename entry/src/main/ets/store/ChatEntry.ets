@@ -67,6 +67,9 @@ export interface ChatEntry {
   isRtmpLive: boolean;
   // 私聊对方当前是否在线（来自 UserStore 的 updateUser / updateUserStatus）。
   isOnline?: boolean;
+  // 待审批入群申请数与预览用户 ID（chat.pending_join_requests / updateChatPendingJoinRequests）。
+  pendingJoinRequestsCount?: number;
+  pendingJoinRequestUserIds?: number[];
 }
 
 export function cloneEntry(e: ChatEntry): ChatEntry {
@@ -92,7 +95,9 @@ export function cloneEntry(e: ChatEntry): ChatEntry {
     isSavedMessages: e.isSavedMessages,
     background: e.background, themeName: e.themeName,
     liveGroupCallId: e.liveGroupCallId, isLive: e.isLive, isRtmpLive: e.isRtmpLive,
-    isOnline: e.isOnline ?? false
+    isOnline: e.isOnline ?? false,
+    pendingJoinRequestsCount: e.pendingJoinRequestsCount ?? 0,
+    pendingJoinRequestUserIds: e.pendingJoinRequestUserIds ?? []
   };
 }
 

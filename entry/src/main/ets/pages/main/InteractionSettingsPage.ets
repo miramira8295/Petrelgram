@@ -1,6 +1,7 @@
 import { NavigationHapticSettings } from './NavigationHapticSettings';
 import {
-  KEY_EXTERNAL_LINK_ACTION, KEY_MSG_GESTURE, KEY_ROW_SWIPE_ACTIONS,
+  KEY_EXTERNAL_LINK_ACTION, KEY_HIDE_PINNED_DEFAULT, KEY_IN_APP_BROWSER,
+  KEY_MSG_GESTURE, KEY_ROW_SWIPE_ACTIONS, KEY_SEND_BY_ENTER,
   KEY_SHOW_CONTACTS_TAB, KEY_VIEWER_CONTINUOUS_HOP, setBoolean, setString
 } from '../../store/AppSettings';
 import {
@@ -92,6 +93,9 @@ export struct InteractionSettingsPage {
   @StorageLink(KEY_ROW_SWIPE_ACTIONS) rowSwipeActions: boolean = false;
   @StorageLink(KEY_VIEWER_CONTINUOUS_HOP) viewerContinuousHop: boolean = true;
   @StorageLink(KEY_EXTERNAL_LINK_ACTION) externalLinkAction: string = EXT_LINK_DEFAULT;
+  @StorageLink(KEY_HIDE_PINNED_DEFAULT) hidePinnedDefault: boolean = true;
+  @StorageLink(KEY_SEND_BY_ENTER) sendByEnter: boolean = false;
+  @StorageLink(KEY_IN_APP_BROWSER) inAppBrowser: boolean = true;
   // 迁移前这里还有 leavingPage/leaveTimer 两个字段、一个 aboutToDisappear 清理，
   // 和一个 leavePage()：500ms 防抖 + this.getUIContext().getRouter().back()，防的是连点两下返回箭头弹掉
   // 两页。三者随迁移一起失效，理由与试点 PowerUsagePage 逐字相同：
@@ -221,6 +225,24 @@ export struct InteractionSettingsPage {
           }
         });
       }, (opt: GestureOption) => opt.value);
+      if (this.externalLinkAction !== EXT_LINK_COPY) {
+        Divider().color($r('app.color.divider')).strokeWidth(0.7).margin({ left: 16 });
+        Row({ space: 12 }) {
+          Column({ space: 3 }) {
+            Text($r('app.string.chat_settings_in_app_browser')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY).width('100%');
+            Text($r('app.string.chat_settings_in_app_browser_sub')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+          }.layoutWeight(1);
+          Toggle({ type: ToggleType.Switch, isOn: this.inAppBrowser })
+            .selectedColor(COLOR_PRIMARY)
+            .onChange((v: boolean): void => {
+              this.inAppBrowser = v;
+              setBoolean(KEY_IN_APP_BROWSER, v);
+            });
+        }
+        .width('100%')
+        .padding({ left: 16, right: 13, top: 12, bottom: 12 })
+        .alignItems(VerticalAlign.Center);
+      }
     }
     .width('100%')
     .backgroundColor(CARD_BG)
@@ -291,6 +313,45 @@ export struct InteractionSettingsPage {
     .width('100%')
     .padding({ left: 16, right: 13, top: 12, bottom: 12 })
     .alignItems(VerticalAlign.Center)
+    .backgroundColor(CARD_BG)
+    .borderRadius(CARD_RADIUS);
+
+    Column() {
+      Row({ space: 12 }) {
+        Column({ space: 3 }) {
+          Text($r('app.string.chat_settings_hide_pinned')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY).width('100%');
+          Text($r('app.string.chat_settings_hide_pinned_sub')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+        }.layoutWeight(1);
+        Toggle({ type: ToggleType.Switch, isOn: this.hidePinnedDefault })
+          .selectedColor(COLOR_PRIMARY)
+          .onChange((v: boolean): void => {
+            this.hidePinnedDefault = v;
+            setBoolean(KEY_HIDE_PINNED_DEFAULT, v);
+          });
+      }
+      .width('100%')
+      .padding({ left: 16, right: 13, top: 12, bottom: 12 })
+      .alignItems(VerticalAlign.Center);
+
+      Divider().color($r('app.color.divider')).strokeWidth(0.7).margin({ left: 16 });
+
+      Row({ space: 12 }) {
+        Column({ space: 3 }) {
+          Text($r('app.string.chat_settings_send_by_enter')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY).width('100%');
+          Text($r('app.string.chat_settings_send_by_enter_sub')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+        }.layoutWeight(1);
+        Toggle({ type: ToggleType.Switch, isOn: this.sendByEnter })
+          .selectedColor(COLOR_PRIMARY)
+          .onChange((v: boolean): void => {
+            this.sendByEnter = v;
+            setBoolean(KEY_SEND_BY_ENTER, v);
+          });
+      }
+      .width('100%')
+      .padding({ left: 16, right: 13, top: 12, bottom: 12 })
+      .alignItems(VerticalAlign.Center);
+    }
+    .width('100%')
     .backgroundColor(CARD_BG)
     .borderRadius(CARD_RADIUS);
   }

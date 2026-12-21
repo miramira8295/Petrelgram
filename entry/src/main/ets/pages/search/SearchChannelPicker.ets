@@ -18,6 +18,7 @@ export struct SearchChannelPicker {
   private store: GlobalSearchStore | null = null;
   private off: (() => void) | null = null;
   private timer: number = -1;
+  private pendingSearch: boolean = false;
 
   @Styles
   clearNormalStyle() {
@@ -37,21 +38,41 @@ export struct SearchChannelPicker {
       this.rows = (this.query.trim() === '' ? store.joinedChannels : store.results)
         .filter((row: SearchRow): boolean => row.isChannel && row.title !== '');
       this.busy = this.query.trim() === '' ? !store.joinedLoaded :
-        store.searching || store.results.some((row: SearchRow): boolean => row.title === '');
+        (this.pendingSearch || store.searching || store.results.some((row: SearchRow): boolean => row.title === ''));
       this.failed = this.query.trim() === '' ? store.joinedFailed : store.searchFailed;
     });
     store.open();
   }
   aboutToDisappear(): void {
-    if (this.timer !== -1) { clearTimeout(this.timer); }
+    if (this.timer !== -1) {
+      clearTimeout(this.timer);
+      this.timer = -1;
+    }
+    this.pendingSearch = false;
     this.off?.(); this.store?.close(); this.store = null;
   }
   private search(value: string): void {
     this.query = value;
-    if (this.timer !== -1) { clearTimeout(this.timer); }
-    this.rows = []; this.busy = true;
+    if (this.timer !== -1) {
+      clearTimeout(this.timer);
+      this.timer = -1;
+    }
+    if (value.trim() === '') {
+      this.pendingSearch = false;
+      this.failed = false;
+      this.store?.searchChats('');
+      return;
+    }
+    this.pendingSearch = true;
+    this.rows = [];
+    this.busy = true;
+    this.failed = false;
     this.store?.searchChats('');
-    this.timer = setTimeout((): void => { this.timer = -1; this.store?.searchChats(value, 'channel'); }, 300);
+    this.timer = setTimeout((): void => {
+      this.timer = -1;
+      this.pendingSearch = false;
+      this.store?.searchChats(value, 'channel');
+    }, 300);
   }
   build() {
     Column({ space: 12 }) {
@@ -161,14 +182,16 @@ export struct SearchChannelPicker {
             });
           }.onClick((): void => this.onPick(row.chatId, row.title, row.avatarPath, row.initials));
         }, (row: SearchRow): string => `${row.chatId}:${row.title}:${row.avatarPath}`);
-        ListItem() {
-          Text(this.rows.length === 0 && !this.busy ? str('gs_no_channels') : str('gs_public_name_limit'))
-            .width('100%')
-            .textAlign(TextAlign.Center)
-            .fontSize(12)
-            .lineHeight(18)
-            .fontColor($r('app.color.home_meta_text'))
-            .padding({ left: 24, right: 24, top: 18, bottom: 16 });
+        if ((!this.failed && !this.busy && this.rows.length === 0) || this.rows.length > 0) {
+          ListItem() {
+            Text(this.rows.length === 0 && !this.busy && !this.failed ? str('gs_no_channels') : str('gs_public_name_limit'))
+              .width('100%')
+              .textAlign(TextAlign.Center)
+              .fontSize(12)
+              .lineHeight(18)
+              .fontColor($r('app.color.home_meta_text'))
+              .padding({ left: 24, right: 24, top: 18, bottom: 16 });
+          }
         }
       }
       .layoutWeight(1)

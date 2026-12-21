@@ -58,11 +58,17 @@ test('closing six sequential pages releases every one of their 12288 cached albu
   }
 });
 
-test('the API 26 pool belongs to one navigation page and older runtimes use the ordinary host', () => {
+test('the API 26 pool is hoisted above navigation with dual-path gating and deferred scope eviction', () => {
+  const index = read(src + 'pages/Index.ets');
+  assert.match(index, /if \(globalReusePoolAvailable\(\)\)\s*\{\s*MainScreenPoolHost\(\);?\s*\} else \{\s*MainScreen\(\)/);
+  const host = read(src + 'pages/main/MainScreenPoolHost.ets');
+  assert.match(host, /reusePool: 'shared',\s*poolAccepts: \[ReusableMessageBubble\],\s*freezeWhenInactive: false/);
+  assert.match(host, /attachRootMessageReusePool\(pool, ReusableMessageBubble\)/);
+  assert.match(host, /detachRootMessageReusePool\(this\.rootPool\)/);
   const entry = read(src + 'pages/chat/ChatPageEntry.ets');
-  assert.match(entry, /reusePool: 'perInstance',\s*poolAccepts: \[ReusableMessageBubble\]/);
-  assert.match(entry, /if \(globalReusePoolAvailable\(\)\)\s*\{\s*ChatPagePoolHost\(\);?\s*\} else \{\s*ChatPageChrome\(\)/);
+  assert.doesNotMatch(entry, /struct ChatPagePoolHost/);
+  assert.match(entry, /export function ChatPageBuilder\(\): void\s*\{\s*ChatPageChrome\(\);?\s*\}/);
   const page = read(src + 'pages/chat/ChatPage.ets');
   assert.match(page, /rowPresentations: this\.rowPresentations/);
-  assert.match(page, /this\.sessionLifecycle\.dispose\(\);\s*this\.rowPresentations\.close\(\)/);
+  assert.match(page, /this\.sessionLifecycle\.dispose\(\);\s*this\.rowPresentations\.close\(\);\s*scheduleEvictMessageReuseScope\(this\.reusePageScope\)/);
 });

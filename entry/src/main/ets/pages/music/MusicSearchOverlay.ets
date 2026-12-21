@@ -1,66 +1,58 @@
-import { MusicTrack, musicTrackKey, trackKeyOf } from '../../util/musicTrackModel';
-import { SystemGlassSurface } from '../chat/SystemGlassSurface';
+import { MusicTrack, trackKeyOf } from '../../util/musicTrackModel';
+import { musicDividerColor, musicPageBg, musicSoftFill } from '../../util/musicCenterStyle';
 import { MUSIC_ROW_FORMAT, MusicTrackRow, musicRowKey } from './MusicTrackRow';
-import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
 import { str } from '../../util/strings';
 
-// 搜索层（设计稿 showSearch）：盖满整页的一块毛玻璃，上面一个搜索框。
-//
-// 搜的是**曲库本身**，也就是全部会话里的音频消息（MusicLibraryStore 走 TDLib 的
-// 全局搜索，空查询就是全部歌曲）——所以这里搜得到的不止已经加载出来的那几页。
-//
-// 【第二段：机器人搜索】曲库只有"你的会话里出现过的"，想听的歌多半不在里面。
-// 下面那一段是向内联音乐机器人查回来的（store/MusicBotSearchApi），和曲库结果
-// 用同一种行，只是多一个来源标题。两段合在一个 List 里，滚动才是连续的。
+// 搜索层 V8：连续不透明底面（去掉全屏玻璃雾白）、清空按钮、
+// 严格保留三段顺序（@music_v1bot 手动 → @LyBot 自动 → 聊天曲库分页）。
 
-// 一条会话机器人结果。只有一行文字——bot 回的就是一行，标题和歌手之间没有任何
-// 分隔符，拆只能靠猜，所以原样显示。
-//
-// 做成组件而不是带参 @Builder：带参 builder 的形参是首次挂载时按值捕获的、
-// 之后永不更新（见 pages/music/MusicPlayerParts 里那段说明），转圈状态会冻住。
 @Component
 struct MusicChatBotRow {
+  @Prop index: number;
   @Prop label: string;
   @Prop fetching: boolean;
-
   onTap: () => void = (): void => {};
 
   build() {
-    Row({ space: 10 }) {
-      Text(this.label)
-        .fontSize(15).fontColor(COLOR_TEXT_PRIMARY)
-        .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-        .layoutWeight(1);
-      if (this.fetching) {
-        LoadingProgress().width(18).height(18).color(COLOR_TEXT_SECONDARY);
-      } else {
-        SymbolGlyph($r('sys.symbol.arrow_down_circle'))
-          .fontSize(18).fontColor([COLOR_TEXT_SECONDARY]);
+    Column() {
+      Row({ space: 10 }) {
+        Text(`${this.index + 1}`)
+          .width(22).fontSize(13).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
+        Text(this.label)
+          .fontSize(14.5).fontColor(COLOR_TEXT_PRIMARY)
+          .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .layoutWeight(1);
+        if (this.fetching) {
+          LoadingProgress().width(18).height(18).color(COLOR_PRIMARY);
+        } else {
+          SymbolGlyph($r('sys.symbol.chevron_right'))
+            .fontSize(14).fontColor([COLOR_TEXT_SECONDARY]);
+        }
       }
+      .width('100%').constraintSize({ minHeight: 50 })
+      .padding({ top: 10, bottom: 10 })
+      .alignItems(VerticalAlign.Center)
+      .onClick((): void => { this.onTap(); });
+      Column().width('100%').height(0.5).backgroundColor(musicDividerColor());
     }
-    .width('100%').padding({ left: 6, right: 6, top: 10, bottom: 10 })
-    .alignItems(VerticalAlign.Center)
-    .onClick((): void => { this.onTap(); });
+    .width('100%');
   }
 }
 
 @Component
 export struct MusicSearchOverlay {
+  @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
   @Prop query: string;
   @Prop tracks: MusicTrack[];
   @Prop loading: boolean;
-  // 机器人搜来的结果（可能为空：没网、bot 解析不出来、或者这个词没命中）。
   @Prop botTracks: MusicTrack[];
   @Prop botLoading: boolean;
   @Prop botName: string;
-  // 会话式机器人那一段（@music_v1bot 一类）。它的搜索**要手点**，不跟着输入跑：
-  // 每搜一次都真往那个 bot 的会话里发一条 /search。
   @Prop chatBotName: string;
   @Prop chatLabels: string[];
   @Prop chatBusy: boolean;
-  // '' = 没有错误。非空是已经翻译好的一句话，直接显示。
   @Prop chatError: string;
-  // 正在取的那一条（下标），-1 = 没有。
   @Prop chatFetching: number;
   @Prop playingKey: string;
   @Prop playing: boolean;
@@ -74,55 +66,94 @@ export struct MusicSearchOverlay {
   onChatPick: (index: number) => void = (): void => {};
   onLoadMore: () => void = (): void => {};
 
-  private sectionLabel(): string {
-    return this.query.trim() === ''
-      ? str('mc_search_all')
-      : str('mc_search_results', this.tracks.length);
+  private chatActionLabel(): Resource {
+    if (this.chatError !== '') {
+      return $r('app.string.mc_search_chatbot_retry');
+    }
+    if (this.chatLabels.length > 0) {
+      return $r('app.string.mc_search_chatbot_again');
+    }
+    return $r('app.string.mc_search_chatbot_btn');
   }
 
+  @Builder
+  sectionHeader(title: string, showSpinner: boolean) {
+    Row({ space: 8 }) {
+      Text(title)
+        .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_SECONDARY);
+      if (showSpinner) {
+        LoadingProgress().width(14).height(14).color(COLOR_TEXT_SECONDARY);
+      }
+      Column().layoutWeight(1).height(0.5).backgroundColor(musicDividerColor());
+    }
+    .width('100%')
+    .padding({ top: 16, bottom: 6 })
+    .alignItems(VerticalAlign.Center);
+  }
 
-  // 会话机器人那一段的头：一颗要手点的搜索按钮，或者转圈，或者一句错误。
   @Builder
   chatBotBlock() {
     Column({ space: 6 }) {
-      if (this.chatBusy) {
-        Row({ space: 8 }) {
-          LoadingProgress().width(14).height(14).color(COLOR_TEXT_SECONDARY);
-          Text(str('mc_search_bot_section', this.chatBotName))
-            .fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
-        }.width('100%');
-      } else if (this.chatLabels.length > 0) {
-        Text(str('mc_search_bot_section', this.chatBotName))
-          .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).width('100%');
-      } else {
-        Column({ space: 3 }) {
-          Text(str('mc_search_chatbot_action', this.chatBotName))
-            .fontSize(14).fontColor(COLOR_PRIMARY).fontWeight(FontWeight.Medium);
-          Text($r('app.string.mc_search_chatbot_note'))
-            .fontSize(11).fontColor(COLOR_TEXT_SECONDARY);
+      Row({ space: 12 }) {
+        Stack() {
+          Column()
+            .width('100%').height('100%')
+            .borderRadius(14)
+            .backgroundColor(COLOR_PRIMARY)
+            .opacity(0.14);
+          SymbolGlyph($r('sys.symbol.robot')).fontSize(20).fontColor([COLOR_PRIMARY]);
         }
-        .alignItems(HorizontalAlign.Start).width('100%')
-        .onClick((): void => { this.onChatSearch(); });
+        .width(43).height(43).borderRadius(14);
+
+        Column({ space: 2 }) {
+          Text(this.chatBotName)
+            .fontSize(15).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%');
+          Text($r('app.string.mc_search_chatbot_note'))
+            .fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY)
+            .maxLines(2).width('100%');
+        }
+        .layoutWeight(1).alignItems(HorizontalAlign.Start);
+
+        Row() {
+          if (this.chatBusy) {
+            LoadingProgress().width(18).height(18).color(COLOR_PRIMARY);
+          } else {
+            Text(this.chatActionLabel())
+              .fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY);
+          }
+        }
+        .height(44)
+        .padding({ left: 10, right: 4 })
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+        .onClick((): void => {
+          if (!this.chatBusy) {
+            this.onChatSearch();
+          }
+        });
       }
+      .width('100%')
+      .padding({ top: 10, bottom: 8 })
+      .alignItems(VerticalAlign.Center);
+
       if (this.chatError !== '') {
         Text(this.chatError)
-          .fontSize(12).fontColor($r('app.color.dc_warn')).width('100%');
+          .fontSize(12.5).fontColor($r('app.color.dc_err'))
+          .lineHeight(18).width('100%')
+          .padding({ bottom: 6 });
       }
     }
-    .width('100%').padding({ left: 6, right: 6, top: 18, bottom: 8 });
+    .width('100%');
   }
 
   build() {
-    Stack() {
-      // 整页搜索层：系统沉浸材质铺满（2026-11-18 全应用统一）。
-      SystemGlassSurface({ radius: 0, fill: true }) {
     Column() {
+      // 顶部搜索栏
       Row({ space: 10 }) {
-        Stack() {
-          SystemGlassSurface({ radius: 22, fill: true, surface: 'control' }) {
         Row({ space: 8 }) {
-          SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(18)
-            .fontColor([COLOR_TEXT_SECONDARY]);
+          SymbolGlyph($r('sys.symbol.magnifyingglass'))
+            .fontSize(18).fontColor([COLOR_TEXT_SECONDARY]);
           TextInput({ text: this.query, placeholder: $r('app.string.mc_search_placeholder') })
             .layoutWeight(1).height(44)
             .backgroundColor(Color.Transparent)
@@ -132,105 +163,158 @@ export struct MusicSearchOverlay {
             .enterKeyType(EnterKeyType.Search)
             .defaultFocus(true)
             .onChange((value: string): void => { this.onQueryChange(value); });
-        }
-        .width('100%').height('100%').padding({ left: 14, right: 14 });
+          if (this.query !== '') {
+            Row() {
+              SymbolGlyph($r('sys.symbol.xmark_circle_fill'))
+                .fontSize(17).fontColor([COLOR_TEXT_SECONDARY]);
+            }
+            .width(40).height(44)
+            .justifyContent(FlexAlign.Center)
+            .alignItems(VerticalAlign.Center)
+            .onClick((): void => { this.onQueryChange(''); });
           }
         }
-        .layoutWeight(1).height(44);
-        Text($r('app.string.cancel'))
-          .fontSize(15).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
-          .padding({ left: 4, right: 4, top: 8, bottom: 8 })
-          .onClick((): void => { this.onClose(); });
-      }
-      .width('100%');
+        .layoutWeight(1).height(46)
+        .borderRadius(23)
+        .backgroundColor(musicSoftFill())
+        .padding({ left: 14, right: 6 })
+        .alignItems(VerticalAlign.Center);
 
-      // 段序（用户 2026-09-20 定）：会话机器人在最上、LyBot 在中间、曲库在最下。
-      // 曲库那段的标题原来在 List 外面固定着，现在跟着段落一起进 List。
-      List({ space: 2 }) {
-        // ── 一、会话式机器人（手点才搜）──
-        if (this.query.trim() !== '') {
+        Row() {
+          Text($r('app.string.cancel'))
+            .fontSize(15).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY);
+        }
+        .constraintSize({ minHeight: 44 })
+        .padding({ left: 6, right: 6 })
+        .justifyContent(FlexAlign.Center)
+        .alignItems(VerticalAlign.Center)
+        .onClick((): void => { this.onClose(); });
+      }
+      .width('100%')
+      .padding({ left: 18, right: 16, top: this.topInset + 8, bottom: 8 });
+
+      // 列表主体
+      List() {
+        if (this.query.trim() === '') {
+          ListItem() {
+            Text(str('mc_search_intro', this.botName, this.chatBotName))
+              .fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+              .lineHeight(20).width('100%')
+              .padding({ top: 6, bottom: 4 });
+          }
+          ListItem() {
+            this.sectionHeader(str('mc_search_all_count', this.tracks.length), this.loading);
+          }
+          if (this.tracks.length === 0 && !this.loading) {
+            ListItem() {
+              Column({ space: 10 }) {
+                Row() {
+                  SymbolGlyph($r('sys.symbol.music_fill'))
+                    .fontSize(26).fontColor([$r('app.color.icon_secondary')]);
+                }
+                .width(56).height(56).borderRadius(18)
+                .backgroundColor(musicSoftFill())
+                .justifyContent(FlexAlign.Center);
+                Text($r('app.string.mc_library_empty'))
+                  .fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
+                  .margin({ top: 4 });
+                Text($r('app.string.mc_search_library_empty_sub'))
+                  .fontSize(13.5).fontColor(COLOR_TEXT_SECONDARY)
+                  .textAlign(TextAlign.Center);
+              }
+              .width('100%')
+              .padding({ top: 48, bottom: 32 })
+              .alignItems(HorizontalAlign.Center);
+            }
+          }
+          ForEach(this.tracks, (track: MusicTrack, index: number): void => {
+            ListItem() {
+              MusicTrackRow({
+                track: track,
+                index: -1,
+                active: trackKeyOf(track) === this.playingKey,
+                playing: this.playing,
+                trailing: MUSIC_ROW_FORMAT,
+                showDivider: index > 0,
+                onTap: (): void => { this.onPlay(index); }
+              });
+            }
+          }, musicRowKey);
+        } else {
+          // ── 一、会话式机器人（手点才搜）──
           ListItem() {
             this.chatBotBlock();
           }
-        }
-        ForEach(this.chatLabels, (label: string, index: number): void => {
-          ListItem() {
-            MusicChatBotRow({
-              label: label,
-              fetching: this.chatFetching === index,
-              onTap: (): void => { this.onChatPick(index); }
-            });
-          }
-        }, (label: string, index: number): string => `cb_${index}_${label}`);
-
-        // ── 二、LyBot（内联，随输入自动搜）──
-        if (this.botLoading || this.botTracks.length > 0) {
-          ListItem() {
-            Row({ space: 8 }) {
-              Text(str('mc_search_bot_section', this.botName))
-                .fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
-              if (this.botLoading) {
-                LoadingProgress().width(14).height(14).color(COLOR_TEXT_SECONDARY);
-              }
+          ForEach(this.chatLabels, (label: string, index: number): void => {
+            ListItem() {
+              MusicChatBotRow({
+                index: index,
+                label: label,
+                fetching: this.chatFetching === index,
+                onTap: (): void => { this.onChatPick(index); }
+              });
             }
-            .width('100%').padding({ left: 6, right: 6, top: 18, bottom: 8 });
-          }
-        }
-        ForEach(this.botTracks, (track: MusicTrack, index: number): void => {
-          ListItem() {
-            MusicTrackRow({
-              track: track,
-              index: -1,
-              active: trackKeyOf(track) === this.playingKey,
-              playing: this.playing,
-              trailing: MUSIC_ROW_FORMAT,
-              onTap: (): void => { this.onPlayBot(index); }
-            });
-          }
-        }, musicRowKey);
+          }, (label: string, index: number): string => `cb_${index}_${label}`);
 
-        // ── 三、曲库（你自己会话里的音频消息）──
-        ListItem() {
-          Row({ space: 8 }) {
-            Text(this.sectionLabel()).fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
-            if (this.loading) {
-              LoadingProgress().width(14).height(14).color(COLOR_TEXT_SECONDARY);
+          // ── 二、LyBot（内联，随输入自动搜）──
+          if (this.botLoading || this.botTracks.length > 0) {
+            ListItem() {
+              this.sectionHeader(str('mc_search_bot_section', this.botName), this.botLoading);
+            }
+            ListItem() {
+              Text($r('app.string.mc_search_bot_note'))
+                .fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY)
+                .lineHeight(19).width('100%')
+                .padding({ bottom: 4 });
             }
           }
-          .width('100%').padding({ left: 6, right: 6, top: 18, bottom: 8 });
-        }
-        if (this.tracks.length === 0 && !this.loading) {
+          ForEach(this.botTracks, (track: MusicTrack, index: number): void => {
+            ListItem() {
+              MusicTrackRow({
+                track: track,
+                index: -1,
+                active: trackKeyOf(track) === this.playingKey,
+                playing: this.playing,
+                trailing: MUSIC_ROW_FORMAT,
+                showDivider: index > 0,
+                onTap: (): void => { this.onPlayBot(index); }
+              });
+            }
+          }, musicRowKey);
+
+          // ── 三、聊天曲库（唯一分页段）──
           ListItem() {
-            Text(this.query.trim() === ''
-              ? str('mc_library_empty') : str('mc_search_empty', this.query))
-              .fontSize(14).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center)
-              .width('100%').padding({ top: 16, bottom: 16 });
+            this.sectionHeader(str('mc_search_library_count', this.tracks.length), this.loading);
           }
+          if (this.tracks.length === 0 && !this.loading) {
+            ListItem() {
+              Text(str('mc_search_empty', this.query))
+                .fontSize(14).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center)
+                .width('100%').padding({ top: 20, bottom: 20 });
+            }
+          }
+          ForEach(this.tracks, (track: MusicTrack, index: number): void => {
+            ListItem() {
+              MusicTrackRow({
+                track: track,
+                index: -1,
+                active: trackKeyOf(track) === this.playingKey,
+                playing: this.playing,
+                trailing: MUSIC_ROW_FORMAT,
+                showDivider: index > 0,
+                onTap: (): void => { this.onPlay(index); }
+              });
+            }
+          }, musicRowKey);
         }
-        ForEach(this.tracks, (track: MusicTrack, index: number): void => {
-          ListItem() {
-            MusicTrackRow({
-              track: track,
-              index: -1,
-              active: trackKeyOf(track) === this.playingKey,
-              playing: this.playing,
-              trailing: MUSIC_ROW_FORMAT,
-              onTap: (): void => { this.onPlay(index); }
-            });
-          }
-        }, musicRowKey);
       }
       .width('100%').layoutWeight(1)
+      .padding({ left: 20, right: 20, bottom: this.bottomInset + 20 })
       .scrollBar(BarState.Off)
       .edgeEffect(EdgeEffect.Spring)
-      // 只有曲库那段分页；两个机器人段都没有下一页（LyBot 的 next_offset 恒空，
-      // 会话机器人那段是手点一次出一页）。曲库在最下面，到底触发正好。
       .onReachEnd((): void => { this.onLoadMore(); });
     }
     .width('100%').height('100%')
-    .padding({ left: 16, right: 16, top: this.topInset + 12, bottom: this.bottomInset });
-      }
-    }
-    .width('100%').height('100%');
+    .backgroundColor(musicPageBg(this.appDark));
   }
 }

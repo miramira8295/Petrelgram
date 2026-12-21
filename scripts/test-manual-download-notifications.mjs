@@ -187,6 +187,7 @@ function createFixture({ beforePublish = null, interceptRequest = null } = {}) {
   const page = Object.assign(new context.ChatPage(), {
     cancelImeFollow: noop, mediaSave: media, remoteDelete: { flush: noop }, inputSwitch: { cancel: noop },
     dropReceiver: { cancel: noop }, timeline: { captureHiddenAnchor: noop }, captureScrollResume: noop,
+    isSplitChatLayout: () => false, drainMessageReuseBucketsOnHide: noop,
     appIsForeground: false, exitViewerLandscape: noop, cancelImeFollow: noop
   });
   async function tick(ms = 0) {

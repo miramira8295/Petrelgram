@@ -4,6 +4,7 @@ import { getChatStore, getTdClient } from '../../tdkit/Globals';
 import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
 import { ChatEntry, effectiveMuted } from '../../store/ChatEntry';
 import { setMute, MUTE_LONG } from '../../store/ChatActions';
+import { toggleGeneralForumTopicHidden } from '../../store/ChatAdminApi';
 import { ForumTopicsStore } from '../../store/ForumTopicsStore';
 import { scopeMutedForKind, SCOPE_MUTE_EPOCH } from '../../store/ScopeMuteStore';
 import { ForumTopicRow, startsWithEmojiSymbol } from '../../util/forumTopicModel';
@@ -97,6 +98,7 @@ export struct ForumTopHeaderBar {
   private onTargetChanged(): void {
     this.searching = false;
     this.searchQuery = '';
+    this.memberCount = 0;
     if (this.chatId === 0) {
       return;
     }
@@ -174,13 +176,15 @@ export struct ForumTopHeaderBar {
   @Builder
   headerMoreMenu() {
     Menu() {
-      MenuItem({
-        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.plus_circle')),
-        content: $r('app.string.ft_new_topic')
-      })
-        .onClick((): void => {
-          requestForumNewTopic();
-        });
+      if (getChatStore().canManageTopics(this.chatId)) {
+        MenuItem({
+          symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.plus_circle')),
+          content: $r('app.string.ft_new_topic')
+        })
+          .onClick((): void => {
+            requestForumNewTopic();
+          });
+      }
       MenuItem({
         symbolStartIcon: new SymbolGlyphModifier($r(this.chatMuted ? 'sys.symbol.bell' : 'sys.symbol.bell_slash')),
         content: this.chatMuted ? $r('app.string.cp_unmute') : $r('app.string.cp_mute')
@@ -556,15 +560,32 @@ export struct ForumSplitView {
     }).catch((): void => {});
   }
 
+  private toggleHiddenGeneral(row: ForumTopicRow): void {
+    const nextHidden: boolean = !(row.isHidden ?? false);
+    toggleGeneralForumTopicHidden(this.chatId, nextHidden)
+      .then((): void => {
+        if (this.active) { this.topicsStore.reload(); }
+      })
+      .catch((e: TdError): void => this.manageFailed('hide', e));
+  }
+
   private showTopicMenu(row: ForumTopicRow): void {
+    if (!getChatStore().canManageTopics(this.chatId)) {
+      return;
+    }
     const prompt = this.getUIContext().getPromptAction();
     if (row.isGeneral) {
       prompt.showActionMenu({
         title: row.name,
-        buttons: [{ text: row.isPinned ? $r('app.string.ft_unpin') : $r('app.string.ft_pin'), color: '#007AFF' }]
+        buttons: [
+          { text: row.isPinned ? $r('app.string.ft_unpin') : $r('app.string.ft_pin'), color: '#007AFF' },
+          { text: (row.isHidden ?? false) ? $r('app.string.ft_show_general') : $r('app.string.ft_hide_general'), color: '#007AFF' }
+        ]
       }).then((result): void => {
         if (result.index === 0) {
           this.togglePinned(row);
+        } else if (result.index === 1) {
+          this.toggleHiddenGeneral(row);
         }
       }).catch((): void => {});
       return;
@@ -597,10 +618,14 @@ export struct ForumSplitView {
       return;
     }
     this.creating = true;
+    const reqChatId: number = this.chatId;
     const req: TdRequest = { '@type': 'createForumTopic' };
-    req['chat_id'] = this.chatId;
+    req['chat_id'] = reqChatId;
     req['name'] = name.trim();
     getTdClient().send(req).then((info: TdObject): void => {
+      if (!this.active || reqChatId !== this.chatId) {
+        return;
+      }
       this.creating = false;
       const threadId: number = (info['forum_topic_id'] as number | undefined) ?? 0;
       if (threadId > 0) {
@@ -612,6 +637,9 @@ export struct ForumSplitView {
         });
       }
     }).catch((e: TdError): void => {
+      if (!this.active || reqChatId !== this.chatId) {
+        return;
+      }
       this.creating = false;
       logE(`ForumSplitView.createForumTopic failed: ${e.message}`);
       showToast($r('app.string.ft_create_failed'), 2000);
@@ -676,7 +704,7 @@ export struct ForumSplitView {
           Text(this.renameTarget !== null ? $r('app.string.ft_rename_topic') : $r('app.string.ft_new_topic'))
             .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
           TextInput({ placeholder: $r('app.string.ft_topic_name'), text: this.pendingTopicName })
-            .fontSize(15).height(42)
+            .fontSize(15).height(42).maxLength(128)
             .onChange((value: string): void => {
               this.pendingTopicName = value;
             });

@@ -54,7 +54,23 @@ export struct DeleteMessagesDialog {
   @State report: boolean = false;
   @State deleteAll: boolean = false;
   @State memberAction: string = '';
+  @State reviewing: boolean = false;
   private confirmed: boolean = false;
+
+  private hasSelectedModeration(): boolean {
+    return this.report || this.deleteAll || this.memberAction !== '';
+  }
+
+  private reviewSteps(): string[] {
+    const out: string[] = [];
+    if (this.report) { out.push(str('ab_report_spam')); }
+    if (this.memberAction === 'ban') { out.push(str('ga_ban')); }
+    if (this.memberAction === 'remove') { out.push(str('ga_remove_member')); }
+    if (this.deleteAll) { out.push(str('ga_delete_all')); }
+    else if (this.revoke) { out.push(this.revokeLabel()); }
+    else { out.push(str(this.scope.all ? 'dm_scope_all' : 'dm_scope_self')); }
+    return out;
+  }
 
   private revokeLabel(): string {
     return this.peerName !== '' ? str('dm_delete_for_both', this.peerName) : str('dm_delete_for_everyone');
@@ -63,79 +79,123 @@ export struct DeleteMessagesDialog {
 
   build() {
     Column({ space: 18 }) {
-      Text($r('app.string.dm_confirm'))
+      Text(this.reviewing ? $r('app.string.dm_review_title') : $r('app.string.dm_confirm'))
         .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
         .textAlign(TextAlign.Center).width('100%');
 
-      Scroll() {
+      if (this.reviewing) {
         Column({ space: 10 }) {
-          if (this.scope.self && this.scope.all && !this.deleteAll) {
-            DeleteActionOption({ label: this.revokeLabel(), selected: this.revoke,
-              onChange: (checked: boolean): void => { this.revoke = checked; } });
-          } else {
-            Text(str(this.deleteAll || this.scope.all ? 'dm_scope_all' : 'dm_scope_self'))
-              .fontSize(14).fontColor(COLOR_TEXT_SECONDARY).width('100%');
-          }
-          if (hasModeration(this.options)) {
-            Text(str('dm_moderation_target', this.targetName))
-              .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%');
-            if (this.options.report) {
-              DeleteActionOption({ label: str('ab_report_spam'), selected: this.report,
-                onChange: (checked: boolean): void => { this.report = checked; } });
-            }
-            if (this.options.deleteAll) {
-              DeleteActionOption({ label: str('ga_delete_all'), selected: this.deleteAll,
-                onChange: (checked: boolean): void => { this.deleteAll = checked; } });
-              if (this.deleteAll) {
-                Text($r('app.string.mm_delete_all_confirm')).fontSize(12)
-                  .fontColor(COLOR_TEXT_SECONDARY).width('100%');
-              }
-            }
-            if (this.options.ban) {
-              DeleteActionOption({ label: str('ga_ban'), selected: this.memberAction === 'ban',
-                onChange: (checked: boolean): void => {
-                  if (checked || this.memberAction === 'ban') { this.memberAction = checked ? 'ban' : ''; }
-                } });
-              if (this.memberAction === 'ban') {
-                Text($r('app.string.mm_ban_confirm')).fontSize(12)
-                  .fontColor(COLOR_TEXT_SECONDARY).width('100%');
-              }
-            }
-            if (this.options.remove) {
-              DeleteActionOption({ label: str('ga_remove_member'), selected: this.memberAction === 'remove',
-                onChange: (checked: boolean): void => {
-                  if (checked || this.memberAction === 'remove') { this.memberAction = checked ? 'remove' : ''; }
-                } });
-            }
-          }
+          Text(str('dm_review_steps', this.targetName !== '' ? this.targetName : this.peerName))
+            .fontSize(13.5).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+          ForEach(this.reviewSteps(), (stepLabel: string, idx: number) => {
+            Row({ space: 8 }) {
+              Text(`${idx + 1}.`)
+                .fontSize(13.5).fontWeight(FontWeight.Medium).fontColor('#C63838');
+              Text(stepLabel)
+                .fontSize(14).fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1);
+            }.width('100%').padding({ left: 10, right: 10, top: 8, bottom: 8 })
+            .borderRadius(10).backgroundColor($r('app.color.surface_alt'));
+          }, (stepLabel: string, idx: number): string => `step_${idx}_${stepLabel}`);
+          Text($r('app.string.dm_irreversible_note'))
+            .fontSize(12.5).fontColor('#C63838').width('100%');
         }.width('100%');
-      }.width('100%').constraintSize({ maxHeight: 320 });
 
-      Row({ space: 12 }) {
-        Button($r('app.string.cancel'))
-          .fontSize(16).fontColor(COLOR_TEXT_SECONDARY)
-          .backgroundColor($r('app.color.surface_alt'))
-          .borderRadius(22)
-          .layoutWeight(1).height(44)
-          .onClick((): void => { this.onClose(); });
-        Button($r('app.string.delete'))
-          .enabled(this.scope.self || this.scope.all)
-          .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_ON_PRIMARY)
-          .backgroundColor(COLOR_PRIMARY)
-          .borderRadius(22)
-          .layoutWeight(1).height(44)
-          .onClick((): void => {
-            if (this.confirmed) { return; }
-            this.confirmed = true;
-            const choice: DeleteMessageChoice = {
-              revoke: messageDeleteRevoke(this.scope, this.revoke, this.deleteAll), report: this.report,
-              deleteAll: this.deleteAll, memberAction: this.memberAction
-            };
-            this.onClose();
-            this.onConfirm(choice);
-          });
+        Row({ space: 12 }) {
+          Button($r('app.string.dm_back_edit'))
+            .fontSize(15).fontColor(COLOR_TEXT_SECONDARY)
+            .backgroundColor($r('app.color.surface_alt'))
+            .borderRadius(22).layoutWeight(1).height(44)
+            .onClick((): void => { this.reviewing = false; });
+          Button($r('app.string.dm_confirm_execute'))
+            .fontSize(15).fontWeight(FontWeight.Medium).fontColor(COLOR_ON_PRIMARY)
+            .backgroundColor('#C63838')
+            .borderRadius(22).layoutWeight(1).height(44)
+            .onClick((): void => {
+              if (this.confirmed) { return; }
+              this.confirmed = true;
+              const choice: DeleteMessageChoice = {
+                revoke: messageDeleteRevoke(this.scope, this.revoke, this.deleteAll), report: this.report,
+                deleteAll: this.deleteAll, memberAction: this.memberAction
+              };
+              this.onClose();
+              this.onConfirm(choice);
+            });
+        }.width('100%');
+      } else {
+        Scroll() {
+          Column({ space: 10 }) {
+            if (this.scope.self && this.scope.all && !this.deleteAll) {
+              DeleteActionOption({ label: this.revokeLabel(), selected: this.revoke,
+                onChange: (checked: boolean): void => { this.revoke = checked; } });
+            } else {
+              Text(str(this.deleteAll || this.scope.all ? 'dm_scope_all' : 'dm_scope_self'))
+                .fontSize(14).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+            }
+            if (hasModeration(this.options)) {
+              Text(str('dm_moderation_target', this.targetName))
+                .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+              if (this.options.report) {
+                DeleteActionOption({ label: str('ab_report_spam'), selected: this.report,
+                  onChange: (checked: boolean): void => { this.report = checked; } });
+              }
+              if (this.options.deleteAll) {
+                DeleteActionOption({ label: str('ga_delete_all'), selected: this.deleteAll,
+                  onChange: (checked: boolean): void => { this.deleteAll = checked; } });
+                if (this.deleteAll) {
+                  Text($r('app.string.mm_delete_all_confirm')).fontSize(12)
+                    .fontColor(COLOR_TEXT_SECONDARY).width('100%');
+                }
+              }
+              if (this.options.ban) {
+                DeleteActionOption({ label: str('ga_ban'), selected: this.memberAction === 'ban',
+                  onChange: (checked: boolean): void => {
+                    if (checked || this.memberAction === 'ban') { this.memberAction = checked ? 'ban' : ''; }
+                  } });
+                if (this.memberAction === 'ban') {
+                  Text($r('app.string.mm_ban_confirm')).fontSize(12)
+                    .fontColor(COLOR_TEXT_SECONDARY).width('100%');
+                }
+              }
+              if (this.options.remove) {
+                DeleteActionOption({ label: str('ga_remove_member'), selected: this.memberAction === 'remove',
+                  onChange: (checked: boolean): void => {
+                    if (checked || this.memberAction === 'remove') { this.memberAction = checked ? 'remove' : ''; }
+                  } });
+              }
+            }
+          }.width('100%');
+        }.width('100%').constraintSize({ maxHeight: 320 });
+
+        Row({ space: 12 }) {
+          Button($r('app.string.cancel'))
+            .fontSize(16).fontColor(COLOR_TEXT_SECONDARY)
+            .backgroundColor($r('app.color.surface_alt'))
+            .borderRadius(22)
+            .layoutWeight(1).height(44)
+            .onClick((): void => { this.onClose(); });
+          Button($r('app.string.delete'))
+            .enabled(this.scope.self || this.scope.all)
+            .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_ON_PRIMARY)
+            .backgroundColor(COLOR_PRIMARY)
+            .borderRadius(22)
+            .layoutWeight(1).height(44)
+            .onClick((): void => {
+              if (this.hasSelectedModeration()) {
+                this.reviewing = true;
+                return;
+              }
+              if (this.confirmed) { return; }
+              this.confirmed = true;
+              const choice: DeleteMessageChoice = {
+                revoke: messageDeleteRevoke(this.scope, this.revoke, this.deleteAll), report: this.report,
+                deleteAll: this.deleteAll, memberAction: this.memberAction
+              };
+              this.onClose();
+              this.onConfirm(choice);
+            });
+        }
+        .width('100%');
       }
-      .width('100%');
     }
     // customStyle 下宽度完全由内容决定，给 100% 就会顶满整屏。
     .width('86%')

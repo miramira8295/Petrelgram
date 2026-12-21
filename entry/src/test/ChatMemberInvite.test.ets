@@ -132,5 +132,13 @@ export default function chatMemberInviteTest(): void {
       expect(await submit(f, [1, 2])).assertEqual('');
       expect(f.requests.some((r: TdRequest): boolean => r['@type'] === 'addChatMembers')).assertFalse();
     });
+    it('basic_group_multi_invite_loops_addChatMember', 0, async (): Promise<void> => {
+      const f = new InviteFixture();
+      f.basic = true;
+      const msg = await submit(f, [3, 4]);
+      expect(msg).assertEqual('');
+      expect(f.requests.filter((r: TdRequest): boolean => r['@type'] === 'addChatMember').length).assertEqual(2);
+      expect(f.requests.some((r: TdRequest): boolean => r['@type'] === 'addChatMembers')).assertFalse();
+    });
   });
 }

@@ -21,6 +21,9 @@ export class AccentColorStore {
   private profileColors: TdObject[] = [];
   private profileIds: number[] = [];
   private listeners: AccentListener[] = [];
+  private myBgEmojiId: string = '0';
+  private myProfileBgEmojiId: string = '0';
+  private emojiIdsLoaded: boolean = false;
 
   constructor(client: TdClient) {
     this.client = client;
@@ -79,23 +82,46 @@ export class AccentColorStore {
     };
   }
 
+  hasLoadedEmojiIds(): boolean {
+    return this.emojiIdsLoaded;
+  }
+
+  private async ensureOwnEmojiIds(): Promise<void> {
+    if (this.emojiIdsLoaded) {
+      return;
+    }
+    const me = await this.client.send({ '@type': 'getMe' } as TdRequest);
+    this.cacheEmojiIds(me);
+  }
+
+  private cacheEmojiIds(me: TdObject): void {
+    const bgId = me['background_custom_emoji_id'];
+    const profileBgId = me['profile_background_custom_emoji_id'];
+    this.myBgEmojiId = typeof bgId === 'string' && bgId !== '' ? bgId : '0';
+    this.myProfileBgEmojiId = typeof profileBgId === 'string' && profileBgId !== '' ? profileBgId : '0';
+    this.emojiIdsLoaded = true;
+  }
+
   async setNameAccentColor(accentColorId: number): Promise<void> {
+    await this.ensureOwnEmojiIds();
     const request: TdRequest = { '@type': 'setAccentColor' };
     request['accent_color_id'] = accentColorId;
-    request['background_custom_emoji_id'] = '0';
+    request['background_custom_emoji_id'] = this.myBgEmojiId;
     await this.client.send(request, 15000);
   }
 
   async setProfileAccentColor(accentColorId: number): Promise<void> {
+    await this.ensureOwnEmojiIds();
     const request: TdRequest = { '@type': 'setProfileAccentColor' };
     request['profile_accent_color_id'] = accentColorId;
-    request['profile_background_custom_emoji_id'] = '0';
+    request['profile_background_custom_emoji_id'] = this.myProfileBgEmojiId;
     await this.client.send(request, 15000);
   }
 
   // Current selection lives on the own-user object.
   async currentSelection(): Promise<[number, number]> {
     const me = await this.client.send({ '@type': 'getMe' } as TdRequest);
+    this.cacheEmojiIds(me);
     return [
       (me['accent_color_id'] as number | undefined) ?? -1,
       (me['profile_accent_color_id'] as number | undefined) ?? -1

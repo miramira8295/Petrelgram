@@ -94,11 +94,29 @@ export function navigateToSetting(
   if (action === 'skip') {
     return true;
   }
+  if (origin === 'content') {
+    const existing: number = existingFrameIndex(snap, target);
+    if (existing >= 0) {
+      for (let i: number = snap.length - 1; i > existing; i--) {
+        stack.pop(false);
+      }
+      return true;
+    }
+  }
   if (action === 'clearAndPush') {
     stack.clear(false);
   }
   stack.pushPath({ name: dest, param: param });
   return true;
+}
+
+function existingFrameIndex(snap: StackFrame[], target: StackFrame): number {
+  for (let i: number = snap.length - 2; i >= 0; i--) {
+    if (snap[i].name === target.name && snap[i].key === target.key) {
+      return i;
+    }
+  }
+  return -1;
 }
 
 // ——— 分栏右栏专用漏斗 ———
@@ -132,6 +150,15 @@ export function navigateToSettingInChat(dest: string, param?: Object, origin: Pu
   const action: StackAction = decidePush(snap, origin, target);
   if (action === 'skip') {
     return true;
+  }
+  if (origin === 'content') {
+    const existing: number = existingFrameIndex(snap, target);
+    if (existing >= 0) {
+      for (let i: number = snap.length - 1; i > existing; i--) {
+        stack.pop(false);
+      }
+      return true;
+    }
   }
   // 分栏右栏只有一层，切子页用 replacePath 把栈顶换成新页：不经过"空栈"那一帧
   // （clear 之后右栏会短暂落回分栏占位，看起来像点了要等），也没有推栈动画。

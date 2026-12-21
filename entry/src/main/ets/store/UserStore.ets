@@ -5,7 +5,7 @@ import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { logE } from '../util/log';
 import { photoHasAnimation } from '../util/photoAnimation';
 import { BotTopicFlags, botTopicFlagsOf } from '../util/botTopicMode';
-import { senderChannelKey } from '../util/senderAvatarChannel';
+import { senderAvatarFor, senderChannelKey } from '../util/senderAvatarChannel';
 import { invalidateSenderAnimation } from '../util/senderAnimationChannel';
 import { customEmojiIdOfStatus, emojiStatusExpirationOf } from '../util/emojiStatus';
 import { publishSenderStatusMeta } from '../util/senderStatusChannel';
@@ -30,6 +30,24 @@ export class UserStore {
   private topicBots: Set<number> = new Set();
   private userTopicBots: Set<number> = new Set();
   private requested: Set<number> = new Set();  // getUser sent
+  private listeners: Array<() => void> = [];
+
+  subscribe(listener: () => void): () => void {
+    this.listeners = [...this.listeners, listener];
+    return (): void => {
+      this.listeners = this.listeners.filter((item: () => void): boolean => item !== listener);
+    };
+  }
+
+  private notify(): void {
+    for (const listener of this.listeners) {
+      listener();
+    }
+  }
+
+  avatarPath(userId: number): string {
+    return senderAvatarFor(senderChannelKey(userId, true));
+  }
 
   constructor(client: TdClient) {
     this.client = client;
@@ -221,6 +239,7 @@ export class UserStore {
     } else {
       this.userTopicBots.delete(id);
     }
+    this.notify();
   }
 
   private onUserStatus(update: TdObject): void {
@@ -229,6 +248,7 @@ export class UserStore {
       return;
     }
     this.applyUserStatus(id, update['status'] as TdObject | undefined);
+    this.notify();
   }
 
   private applyUserStatus(userId: number, status: TdObject | undefined): void {

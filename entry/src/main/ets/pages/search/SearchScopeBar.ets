@@ -131,7 +131,8 @@ export struct SearchScopeBar {
             if (this.channelId !== 0) {
               AvatarView({
                 avatarPath: this.channelAvatarPath,
-                initials: this.channelInitials,
+                initials: this.channelInitials !== '' ? this.channelInitials :
+                  (this.channelTitle.trim().length > 0 ? this.channelTitle.trim().substring(0, 1).toUpperCase() : '?'),
                 colorSeed: this.channelId,
                 avatarSize: 24
               });

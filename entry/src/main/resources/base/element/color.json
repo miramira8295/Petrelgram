@@ -233,6 +233,10 @@
       "value": "#CFE9DE"
     },
     {
+      "name": "search_hit_text",
+      "value": "#0D5C43"
+    },
+    {
       "name": "search_chip_bg",
       "value": "#E6EDE9"
     },

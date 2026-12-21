@@ -15,6 +15,7 @@ import { materialModifier } from '../../util/materialModifier';
 import { SystemGlassSurface } from '../chat/SystemGlassSurface';
 import { logE } from '../../util/log';
 import { HdsSubDestination } from '../common/HdsSubDestination';
+import { navigateToSetting } from '../../util/settingsNav';
 import { BLUR_MAX_VP, EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -807,6 +808,28 @@ export struct AccountEditPage {
               this.usernameRow();
               Divider().color($r('app.color.divider')).strokeWidth(0.7).margin({ left: 64 });
               this.birthdayRow();
+              Divider().color($r('app.color.divider')).strokeWidth(0.7).margin({ left: 64 });
+              Row({ space: 14 }) {
+                Row() {
+                  SymbolGlyph($r('sys.symbol.paintpalette'))
+                    .fontSize(22).fontColor([COLOR_ICON_SECONDARY]);
+                }
+                .width(28).justifyContent(FlexAlign.Center);
+                Column({ space: 2 }) {
+                  Text($r('app.string.ap_account_colors_title'))
+                    .fontSize(16).fontColor(COLOR_TEXT_PRIMARY);
+                  Text($r('app.string.ap_accent_account_link_sub'))
+                    .fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY);
+                }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+                SymbolGlyph($r('sys.symbol.chevron_right'))
+                  .fontSize(15).fontColor([COLOR_ICON_SECONDARY]);
+              }
+              .width('100%')
+              .padding({ left: 18, right: 16, top: 12, bottom: 12 })
+              .alignItems(VerticalAlign.Center)
+              .onClick((): void => {
+                navigateToSetting('AccountColorsPage', undefined, 'content');
+              });
             }
             .width('100%').backgroundColor(CARD_BG).borderRadius(CARD_RADIUS)
             .padding({ bottom: 4 })

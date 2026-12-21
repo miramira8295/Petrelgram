@@ -1,6 +1,8 @@
 import { showToast } from '../../util/toast';
 import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
-import { getTdClient } from '../../tdkit/Globals';
+import { getChatStore, getTdClient } from '../../tdkit/Globals';
+import { toggleGeneralForumTopicHidden } from '../../store/ChatAdminApi';
+import { permissionsFromTd } from '../../util/chatPermissions';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import { ForumTopicRow as TopicRow } from '../../util/forumTopicModel';
 import { ForumTopicsStore } from '../../store/ForumTopicsStore';
@@ -53,6 +55,8 @@ export struct ForumTopicsPage {
   @State @Watch('syncRowsData') rows: TopicRow[] = [];
   @State loadState: string = 'loading'; // loading | ready | error
   @State creating: boolean = false;
+  @State private canManageTopics: boolean = false;
+  @State private canCreateTopics: boolean = false;
   private chatId: number = 0;
   private active: boolean = false;
 
@@ -90,6 +94,25 @@ export struct ForumTopicsPage {
       this.loadState = this.topicsStore.getState();
     });
     this.topicsStore.open(this.chatId);
+    this.refreshTopicRights();
+  }
+
+  private refreshTopicRights(): void {
+    if (this.chatId === 0) {
+      this.canManageTopics = false;
+      this.canCreateTopics = false;
+      return;
+    }
+    this.canManageTopics = getChatStore().canManageTopics(this.chatId);
+    const req: TdRequest = { '@type': 'getChat' };
+    req['chat_id'] = this.chatId;
+    const reqChatId: number = this.chatId;
+    getTdClient().send(req, 10000).then((chat: TdObject): void => {
+      if (!this.active || reqChatId !== this.chatId) { return; }
+      this.canManageTopics = getChatStore().canManageTopics(this.chatId);
+      const perms = permissionsFromTd(chat['permissions'] as TdObject | undefined);
+      this.canCreateTopics = this.canManageTopics || perms.createTopics;
+    }).catch((): void => {});
   }
 
   // 返回上一层。**不能用 this.getUIContext().getRouter().back()**：本页是 HdsNavDestination，router 页栈里
@@ -169,6 +192,15 @@ export struct ForumTopicsPage {
     getTdClient().send(req).catch((e: TdError): void => this.manageFailed('rename', e));
   }
 
+  private toggleHiddenGeneral(row: TopicRow): void {
+    const nextHidden: boolean = !(row.isHidden ?? false);
+    toggleGeneralForumTopicHidden(this.chatId, nextHidden)
+      .then((): void => {
+        if (this.active) { this.topicsStore.reload(); }
+      })
+      .catch((e: TdError): void => this.manageFailed('hide', e));
+  }
+
   private confirmDelete(row: TopicRow): void {
     this.getUIContext().getPromptAction().showDialog({
       title: $r('app.string.ft_delete_topic'),
@@ -186,18 +218,26 @@ export struct ForumTopicsPage {
           this.topicsStore.reload();
         })
         .catch((e: TdError): void => this.manageFailed('delete', e));
-    });
+    }).catch((): void => {});
   }
 
   private showTopicMenu(row: TopicRow): void {
+    if (!this.canManageTopics) {
+      return;
+    }
     if (row.isGeneral) {
-      // General 话题不可删除/重命名，只支持置顶与隐藏（隐藏暂不做）。
+      // A3: General 话题支持置顶与隐藏/显示（不可删除或重命名）。
       this.getUIContext().getPromptAction().showActionMenu({
         title: row.name,
-        buttons: [{ text: row.isPinned ? $r('app.string.ft_unpin') : $r('app.string.ft_pin'), color: '#007AFF' }]
+        buttons: [
+          { text: row.isPinned ? $r('app.string.ft_unpin') : $r('app.string.ft_pin'), color: '#007AFF' },
+          { text: (row.isHidden ?? false) ? $r('app.string.ft_show_general') : $r('app.string.ft_hide_general'), color: '#007AFF' }
+        ]
       }).then((result): void => {
         if (result.index === 0) {
           this.togglePinned(row);
+        } else if (result.index === 1) {
+          this.toggleHiddenGeneral(row);
         }
       }).catch((): void => {});
       return;
@@ -248,10 +288,14 @@ export struct ForumTopicsPage {
       return;
     }
     this.creating = true;
+    const reqChatId: number = this.chatId;
     const req: TdRequest = { '@type': 'createForumTopic' };
-    req['chat_id'] = this.chatId;
+    req['chat_id'] = reqChatId;
     req['name'] = name.trim();
     getTdClient().send(req).then((info: TdObject): void => {
+      if (!this.active || reqChatId !== this.chatId) {
+        return;
+      }
       this.creating = false;
       const threadId: number = (info['forum_topic_id'] as number | undefined) ?? 0;
       if (threadId > 0) {
@@ -263,6 +307,9 @@ export struct ForumTopicsPage {
         });
       }
     }).catch((e: TdError): void => {
+      if (!this.active || reqChatId !== this.chatId) {
+        return;
+      }
       this.creating = false;
       logE(`ForumTopicsPage.createForumTopic failed: ${e.message}`);
       showToast($r('app.string.ft_create_failed'), 2000);
@@ -287,13 +334,17 @@ export struct ForumTopicsPage {
           Text(plural('ft_topic_count', this.rows.length, this.rows.length)).fontSize(11).fontColor(COLOR_TEXT_SECONDARY);
         }
         .alignItems(HorizontalAlign.Start).layoutWeight(1);
-        Row() {
-          SymbolGlyph($r('sys.symbol.plus')).fontSize(22).fontColor([COLOR_TEXT_PRIMARY]);
+        if (this.canCreateTopics || this.canManageTopics) {
+          Row() {
+            SymbolGlyph($r('sys.symbol.plus')).fontSize(22).fontColor([COLOR_TEXT_PRIMARY]);
+          }
+          .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
+          .onClick((): void => {
+            this.renameTarget = null;
+            this.pendingTopicName = '';
+            this.showNameInput = true;
+          });
         }
-        .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-        .onClick((): void => {
-          this.showNameInput = true;
-        });
       }
       .width('100%').padding({ left: 8, right: 8, top: this.topSafe + 6, bottom: 6 });
       if (this.loadState === 'loading') {
@@ -349,7 +400,7 @@ export struct ForumTopicsPage {
           Text(this.renameTarget !== null ? $r('app.string.ft_rename_topic') : $r('app.string.ft_new_topic'))
             .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
           TextInput({ placeholder: $r('app.string.ft_topic_name'), text: this.pendingTopicName })
-            .fontSize(15).height(42)
+            .fontSize(15).height(42).maxLength(128)
             .onChange((value: string): void => {
               this.pendingTopicName = value;
             });

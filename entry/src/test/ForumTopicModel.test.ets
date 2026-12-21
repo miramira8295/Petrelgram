@@ -567,5 +567,21 @@ export default function forumTopicModelTest() {
       clearForumReadWatermarks();
       expect(claimForumChatHistorySync(-100, 500)).assertTrue();
     });
+
+    it('respects_use_default_mute_for_and_parses_is_hidden', 0, () => {
+      const raw = topicObject(1, 'General', 0, false, 0, true, false);
+      (raw['info'] as TdObject)['is_hidden'] = true;
+      const ns: TdObject = {};
+      ns['use_default_mute_for'] = true;
+      ns['mute_for'] = 3600;
+      raw['notification_settings'] = ns;
+      const parsed = parseForumTopic(raw, 'General', '');
+      expect(parsed.isHidden).assertTrue();
+      expect(parsed.isMuted).assertFalse();
+      const updated = applyTopicUpdate([parsed], 10, {
+        '@type': 'updateForumTopic', 'chat_id': 10, 'forum_topic_id': 1, 'is_pinned': true
+      });
+      expect(updated[0].isHidden).assertTrue();
+    });
   });
 }

@@ -82,5 +82,27 @@ export default function memberMenuTest() {
       const c = memberMenuSignature(memberMenuOptions(CREATOR, MEMBER_ROLE_ADMIN, false, false));
       expect(a === c).assertFalse();
     });
+
+    it('普通群、不可编辑管理员及受限/封禁状态门控', 0, () => {
+      const basic = memberMenuOptions(CREATOR, MEMBER_ROLE_NONE, false, false, true);
+      expect(basic.showRestrict).assertFalse();
+      expect(basic.showBan).assertFalse();
+      expect(basic.showDeleteMessages).assertFalse();
+      expect(basic.showRemove).assertTrue();
+      expect(basic.showEditTitle).assertTrue();
+
+      const adminEditor = viewer(false, true, true, false);
+      const locked = memberMenuOptions(adminEditor, MEMBER_ROLE_ADMIN, false, false, false, false);
+      expect(locked.showPromote).assertFalse();
+      expect(locked.showRestrict).assertFalse();
+
+      const restricted = memberMenuOptions(CREATOR, MEMBER_ROLE_NONE, false, false, false, true, true, false);
+      expect(restricted.showUnrestrict).assertTrue();
+      expect(restricted.showQuickMute).assertFalse();
+
+      const banned = memberMenuOptions(CREATOR, MEMBER_ROLE_NONE, false, false, false, true, false, true);
+      expect(banned.showUnban).assertTrue();
+      expect(banned.showBan).assertFalse();
+    });
   });
 }

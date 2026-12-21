@@ -15,13 +15,16 @@ import {
 } from '../../util/nowPlayingChannel';
 import { nowPlayingTitle } from '../../util/dockMiniBar';
 import { navigateToSetting } from '../../util/settingsNav';
-import { COLOR_PRIMARY, COLOR_TAB_UNSELECTED, COLOR_TEXT_PRIMARY } from '../../util/theme';
+import { KEY_DOCK_MINI_BAR_EXPANDED } from '../../util/hdsTabsFloating';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../../util/theme';
 import { str } from '../../util/strings';
 
 const COVER: number = 34;
 
 @Component
 struct DockMiniBarView {
+  @StorageProp(KEY_DOCK_MINI_BAR_EXPANDED) private barExpanded: boolean = false;
+  @State private wideLayout: boolean = false;
   @State private track: NowPlaying | null = null;
   @State private paused: boolean = false;
   private unsubTrack: (() => void) | null = null;
@@ -82,58 +85,80 @@ struct DockMiniBarView {
   }
 
   build() {
-    Row({ space: 8 }) {
-      Stack() {
+    Stack({ alignContent: Alignment.Center }) {
+      if (!this.barExpanded && !this.wideLayout) {
         if (this.coverSource() !== '') {
           Image(this.coverSource()).draggable(false)
-            .width('100%').height('100%').objectFit(ImageFit.Cover);
+            .width(40).height(40).borderRadius(20).objectFit(ImageFit.Cover);
         } else {
-          SymbolGlyph($r('sys.symbol.music_note_list')).fontSize(16).fontColor([COLOR_PRIMARY]);
+          SymbolGlyph($r('sys.symbol.music_note_list'))
+            .fontSize(22)
+            .fontColor([COLOR_TEXT_PRIMARY]);
         }
-      }
-      .width(COVER).height(COVER).borderRadius(COVER / 2)
-      .backgroundColor($r('app.color.surface_alt'))
-      .clip(true);
-      // 没有曲目时这条是**音乐中心的常驻入口**（开关开着才会出现），不能再写
-      // 「正在播放」——什么都没在放（用户 2026-09-18 实报）。
-      Column() {
-        Text(this.track !== null
-          ? nowPlayingTitle(this.track.title, str('svc_playing')) : str('mc_title'))
-          .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        if (this.track === null) {
-          Text($r('app.string.mc_minibar_idle')).fontSize(11).fontColor($r('app.color.home_meta_text'))
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        } else if (this.track.performer !== '') {
-          Text(this.track.performer).fontSize(11).fontColor($r('app.color.home_meta_text'))
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        }
-      }
-      .alignItems(HorizontalAlign.Start)
-      .layoutWeight(1)
-      // 信息区整块可点：进音乐中心。两颗键各自吃掉自己的点击。
-      .onClick((): void => { this.openMusicCenter(); });
-      // 没曲目时这两颗没东西可控，收起来——留一个点不动的播放键比没有更糟。
-      if (this.track !== null) {
-        Row() {
-          SymbolGlyph($r(this.paused ? 'sys.symbol.play_fill' : 'sys.symbol.pause_fill'))
-            .fontSize(18).fontColor([COLOR_TEXT_PRIMARY]);
-        }
-        .width(32).height(32).justifyContent(FlexAlign.Center)
-        .onClick((): void => { this.toggle(); });
-        Row() {
-          SymbolGlyph($r('sys.symbol.xmark')).fontSize(14).fontColor([$r('app.color.home_meta_text')]);
-        }
-        .width(28).height(28).justifyContent(FlexAlign.Center)
-        .onClick((): void => { this.stop(); });
       } else {
-        SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([$r('app.color.home_meta_text')])
-          .margin({ right: 4 });
+        Row({ space: 8 }) {
+          Stack() {
+            if (this.coverSource() !== '') {
+              Image(this.coverSource()).draggable(false)
+                .width('100%').height('100%').objectFit(ImageFit.Cover);
+            } else {
+              SymbolGlyph($r('sys.symbol.music_note_list')).fontSize(16).fontColor([COLOR_PRIMARY]);
+            }
+          }
+          .width(COVER).height(COVER).borderRadius(COVER / 2)
+          .backgroundColor($r('app.color.surface_alt'))
+          .clip(true);
+          // 没有曲目时这条是**音乐中心的常驻入口**（开关开着才会出现），不能再写
+          // 「正在播放」——什么都没在放（用户 2026-09-18 实报）。
+          Column() {
+            Text(this.track !== null
+              ? nowPlayingTitle(this.track.title, str('svc_playing')) : str('mc_title'))
+              .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+              .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+            if (this.track === null) {
+              Text($r('app.string.mc_minibar_idle')).fontSize(11).fontColor($r('app.color.home_meta_text'))
+                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+            } else if (this.track.performer !== '') {
+              Text(this.track.performer).fontSize(11).fontColor($r('app.color.home_meta_text'))
+                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+            }
+          }
+          .alignItems(HorizontalAlign.Start)
+          .layoutWeight(1)
+          // 信息区整块可点：进音乐中心。两颗键各自吃掉自己的点击。
+          .onClick((): void => { this.openMusicCenter(); });
+          // 没曲目时这两颗没东西可控，收起来——留一个点不动的播放键比没有更糟。
+          if (this.track !== null) {
+            Row() {
+              SymbolGlyph($r(this.paused ? 'sys.symbol.play_fill' : 'sys.symbol.pause_fill'))
+                .fontSize(18).fontColor([COLOR_TEXT_PRIMARY]);
+            }
+            .width(32).height(32).justifyContent(FlexAlign.Center)
+            .onClick((): void => { this.toggle(); });
+            Row() {
+              SymbolGlyph($r('sys.symbol.xmark')).fontSize(14).fontColor([$r('app.color.home_meta_text')]);
+            }
+            .width(28).height(28).justifyContent(FlexAlign.Center)
+            .onClick((): void => { this.stop(); });
+          } else {
+            SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([$r('app.color.home_meta_text')])
+              .margin({ right: 4 });
+          }
+        }
+        .width('100%').height('100%')
+        .padding({ left: 10, right: 8 })
+        .alignItems(VerticalAlign.Center);
       }
     }
     .width('100%').height('100%')
-    .padding({ left: 10, right: 8 })
-    .alignItems(VerticalAlign.Center);
+    .onAreaChange((_old: Area, area: Area): void => {
+      const w: number = Number(area.width);
+      if (w >= 100) {
+        this.wideLayout = true;
+      } else if (w > 0 && w < 80) {
+        this.wideLayout = false;
+      }
+    });
   }
 }
 

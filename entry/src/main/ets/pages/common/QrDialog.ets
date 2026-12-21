@@ -47,8 +47,11 @@ export struct QrDialog {
       (): Promise<QrLink> => {
         this.failureText = '';
         const request: Promise<QrLink> = this.ownUser ? fetchMyUserLink(client) :
-          (this.chatId !== 0 ? fetchChatQrLink({ send: (request: TdRequest, timeout?: number): Promise<TdObject> => client.send(request, timeout) }, this.chatId,
-            (): boolean => this.alive && getTdClient() === client) :
+          (this.chatId !== 0 ? fetchChatQrLink(
+            { send: (request: TdRequest, timeout?: number): Promise<TdObject> => client.send(request, timeout) },
+            this.chatId,
+            (): boolean => this.alive && getTdClient() === client,
+            this.link) :
             Promise.resolve({ url: this.link, expiresIn: 0 } as QrLink));
         return request.then((link: QrLink): QrLink => {
           if (!this.alive || getTdClient() !== client) { throw new TdError(499, 'QR closed'); }

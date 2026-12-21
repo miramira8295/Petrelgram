@@ -42,7 +42,7 @@ import { isUnformattedPlainText, messageUrls, parseFormattedText } from '../../u
 import { inlineButtonKey, inlineButtonRowKey } from '../../util/inlineButtonKey';
 import { reactionKeyFrom } from '../../util/reactions';
 import { animationDurationFor, scrollActiveNow } from '../../util/scrollEffects';
-import { COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, COLOR_BUBBLE_OUT, COLOR_BUBBLE_IN, AVATAR_PALETTE, botButtonBg, accentSoft, bubbleTextFor } from '../../util/theme';
+import { COLOR_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_BUBBLE_OUT, COLOR_BUBBLE_IN, AVATAR_PALETTE, botButtonBg, accentSoft, bubbleTextFor } from '../../util/theme';
 import { senderAvatarFor, senderChannelKey, subscribeSenderAvatar } from '../../util/senderAvatarChannel';
 import { plural, str } from '../../util/strings';
 import { sendStateFor, subscribeSendState } from '../../util/sendStateChannel';
@@ -61,6 +61,10 @@ import { MessageBubbleActions, MessageBubbleRenderData } from './ReusableMessage
 import { canBackgroundCache } from '../../util/backgroundCacheEligibility';
 import { editableCached, ensureEditable } from '../../util/messageEditable';
 import { deletableCached, ensureDeletable } from '../../util/messageDeletable';
+import {
+  MessageReadInfo, ensureReadInfo, readInfoCached, readInfoDisplayVisible,
+  readInfoInteractive, readInfoMenuLabel
+} from '../../util/messageReadInfo';
 import { replyThumbSrc } from '../../util/replyThumb';
 import { DiceEndFrame } from './DiceEndFrame';
 import { menuPreviewCompact } from '../../util/menuPreview';
@@ -242,6 +246,7 @@ export struct MessageBubbleShell {
 
   // 「能不能删」到货后触发菜单重绘，和 editableTick 同一套机制、同一个理由。
   @Local private deletableTick: number = 0;
+  @Local private readInfoTick: number = 0;
 
   private textMeasureFailed: boolean = false;
   private textMeasureCache: TextMeasureCache = new TextMeasureCache();
@@ -281,7 +286,7 @@ export struct MessageBubbleShell {
       this.commentAvatarSpecCaches[index] = cache;
     }
     const paths = msg.commentReplierAvatarPaths;
-    return cache.prepare(senderId, true, index < paths.length ? paths[index] : '', '?', 22, false);
+    return cache.prepare(senderId, true, index < paths.length ? paths[index] : '', '?', 22, false, true);
   }
 
   private accent(): ResourceColor {
@@ -355,6 +360,7 @@ export struct MessageBubbleShell {
     if (this.swipeReplyX !== 0) { this.swipeReplyX = 0; }
     if (this.editableTick !== 0) { this.editableTick = 0; }
     if (this.deletableTick !== 0) { this.deletableTick = 0; }
+    if (this.readInfoTick !== 0) { this.readInfoTick = 0; }
   }
 
   aboutToAppear(): void {
@@ -570,6 +576,7 @@ export struct MessageBubbleShell {
     }
     this.askEditable();
     this.askDeletable();
+    this.askReadInfo();
     const policy: MessageGesturePolicy = messageGesturePolicy(this.env.gestureScheme);
     if (policy.longPressOpensMenu) {
       this.dragGesture.markMenuOpened();
@@ -978,6 +985,59 @@ export struct MessageBubbleShell {
     });
   }
 
+  private currentReadInfo(): MessageReadInfo | undefined {
+    return this.readInfoTick >= 0 ? readInfoCached(this.data.chatId, this.msg.id) : undefined;
+  }
+
+  private askReadInfo(): void {
+    const eligible: boolean = this.msg.isOutgoing &&
+      this.msg.contentType !== 'system' && this.msg.contentType !== 'hidden';
+    ensureReadInfo(getTdClient(), this.data.chatId, this.msg.id, eligible, (): void => {
+      this.readInfoTick = this.readInfoTick + 1;
+    });
+  }
+
+  private onReadInfoClick(): void {
+    const info: MessageReadInfo | undefined = this.currentReadInfo();
+    if (info === undefined) {
+      return;
+    }
+    if (info.kind === 'viewers') {
+      this.actions.onOpenReadViewers(this.msg.id, info.viewers);
+    } else if (info.kind === 'myPrivacy') {
+      this.actions.onOpenReadDatePrivacy();
+    }
+  }
+
+  @Builder
+  readInfoMenuItem() {
+    Row({ space: 10 }) {
+      Row() {
+        SymbolGlyph($r('sys.symbol.checkmark')).fontSize(15).fontColor([COLOR_ICON_SECONDARY]);
+        SymbolGlyph($r('sys.symbol.checkmark')).fontSize(15).fontColor([COLOR_ICON_SECONDARY])
+          .margin({ left: -9 });
+      }
+      .alignItems(VerticalAlign.Center);
+
+      Text(this.currentReadInfo() !== undefined
+        ? readInfoMenuLabel(this.currentReadInfo() as MessageReadInfo,
+          this.nowSec > 0 ? this.nowSec : Math.floor(Date.now() / 1000))
+        : '')
+        .fontSize(14.5)
+        .fontColor(readInfoInteractive(this.currentReadInfo()) ? COLOR_TEXT_PRIMARY : COLOR_TEXT_SECONDARY)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1);
+
+      if (readInfoInteractive(this.currentReadInfo())) {
+        SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([COLOR_ICON_SECONDARY]);
+      }
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+    .alignItems(VerticalAlign.Center);
+  }
+
   private reactionsRowWidth(sideInset: number = 0): number {
     const environment: string = `${textMeasureEnvironment.epoch}:${this.env.langEpoch}:${this.env.appearanceEpoch}`;
     this.textMeasureCache.prepare(environment);
@@ -1297,6 +1357,12 @@ export struct MessageBubbleShell {
           symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.trash')).fontColor([Color.Red]),
           content: $r('app.string.delete')
         }).onClick((): void => { this.actions.onDeleteMsg(this.msg.id); });
+      }
+      if (readInfoDisplayVisible(this.currentReadInfo())) {
+        MenuItemGroup() {
+          MenuItem(this.readInfoMenuItem)
+            .onClick((): void => { this.onReadInfoClick(); });
+        }
       }
     }
     // 百分比宽度的表情行会让未定宽的 Menu 采用整屏约束，随后屏幕边界夹取会
@@ -1912,6 +1978,7 @@ export struct MessageBubbleShell {
         this.recordMenuOffset(event.x, Number(event.target.area.width));
         this.askEditable();
         this.askDeletable();
+        this.askReadInfo();
         this.context.msgContextMenuShown = true;
       }
     })
@@ -2150,6 +2217,7 @@ export struct MessageBubbleShell {
         this.recordRowMenuOffset(event.x);
         this.askEditable();
         this.askDeletable();
+        this.askReadInfo();
         this.context.msgContextMenuShown = true;
       })
       .parallelGesture(
@@ -2193,6 +2261,7 @@ export struct MessageBubbleShell {
           this.recordRowMenuOffset(event.x);
           this.askEditable();
           this.askDeletable();
+          this.askReadInfo();
           this.dragGesture.markMenuOpened();
           this.context.msgContextMenuShown = true;
         }

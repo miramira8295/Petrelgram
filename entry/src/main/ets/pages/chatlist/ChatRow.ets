@@ -15,11 +15,12 @@ import { ChatEntry, ChatKind, effectiveMuted } from '../../store/ChatEntry';
 import { scopeMutedForKind } from '../../store/ScopeMuteStore';
 import { FOLDER_TAGS_ENABLED, FolderInfo } from '../../store/FolderStore';
 import {
-  MUTE_OPTIONS, MuteOption, togglePin, setMute, markAsRead, markUnread,
+  muteOptions, MuteOption, togglePin, setMute, markAsRead, markUnread,
   setArchived, setInFolder, clearHistory, leaveOrDeleteChat, leaveLabel, leaveConfirmMessage,
   blockAndDeleteChat
 } from '../../store/ChatActions';
 import { ClearHistoryOption, clearHistoryOptions, canClearHistory } from '../../store/ClearHistoryOptions';
+import { navigateToGroupAdmin } from '../../util/groupAdminNav';
 import { getActiveTdUserId, getChatStore, getFolderStore, getTdClient } from '../../tdkit/Globals';
 import { ConfirmedChatRemoval } from '../../util/confirmedChatRemoval';
 import { DissolveDeleteEffect } from '../common/DissolveDeleteEffect';
@@ -630,7 +631,7 @@ export struct ChatRow {
   @Builder
   muteSubMenu() {
     Menu() {
-      ForEach(MUTE_OPTIONS, (opt: MuteOption) => {
+      ForEach(muteOptions(), (opt: MuteOption) => {
         MenuItem({ content: opt.label })
           .onClick(() => { setMute(this.row.snapshot.chat.id, opt.seconds); });
       }, (opt: MuteOption) => `${opt.seconds}`);
@@ -702,6 +703,18 @@ export struct ChatRow {
         content: $r('app.string.cl_add_to_folder'),
         builder: (): void => { this.folderSubMenu(); }
       });
+
+      if ((this.row.snapshot.chat.kind === 'basicGroup' || this.row.snapshot.chat.kind === 'supergroup' ||
+        this.row.snapshot.chat.kind === 'channel') &&
+        getChatStore().canManageGroup(this.row.snapshot.chat.id)) {
+        MenuItem({
+          symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.shield_checkered')),
+          content: getChatStore().pendingJoinRequestsCount(this.row.snapshot.chat.id) > 0
+            ? `${str('ga_title')} (${getChatStore().pendingJoinRequestsCount(this.row.snapshot.chat.id)})`
+            : str('ga_title')
+        })
+          .onClick(() => { navigateToGroupAdmin(this.row.snapshot.chat.id); });
+      }
 
       if (this.canClear()) {
         MenuItem({

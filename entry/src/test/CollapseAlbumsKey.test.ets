@@ -417,5 +417,41 @@ export default function collapseAlbumsKeyTest() {
       const only: MessageEntry[] = [media(10, 'a1', 1, '/1.jpg', users)];
       expect(collapseAlbums(only, hints(true, empty, true)).length).assertEqual(1);
     });
+
+    it('单条与相册行：引用发送者或缩略图变化时 key 必须变且行身份不变', 0, () => {
+      const users = usersOf();
+      const singleBefore: MessageEntry = cloneMessage(baseEntry(100, users));
+      singleBefore.replyToMessageId = 50;
+      singleBefore.replyText = 'quoted';
+      const singleSender: MessageEntry = cloneMessage(singleBefore);
+      singleSender.replySenderName = 'Ann';
+      const singleThumb: MessageEntry = cloneMessage(singleSender);
+      singleThumb.replyThumbPath = '/data/reply.jpg';
+
+      const s0: AlbumGroup = collapseAlbums([singleBefore])[0];
+      const s1: AlbumGroup = collapseAlbums([singleSender])[0];
+      const s2: AlbumGroup = collapseAlbums([singleThumb])[0];
+      expect(s1.key === s0.key).assertFalse();
+      expect(s2.key === s1.key).assertFalse();
+      expect(repeatRowKey(s1, 0, 0) === repeatRowKey(s0, 0, 0)).assertTrue();
+      expect(repeatRowKey(s2, 0, 0) === repeatRowKey(s1, 0, 0)).assertTrue();
+
+      const albumHead0: MessageEntry = media(200, 'reply-alb', 1, '/1.jpg', users);
+      albumHead0.replyToMessageId = 60;
+      const albumMember: MessageEntry = media(201, 'reply-alb', 2, '/2.jpg', users);
+      const albumHead1: MessageEntry = cloneMessage(albumHead0);
+      albumHead1.replySenderName = 'Ann';
+      albumHead1.replyText = 'original caption';
+      const albumHead2: MessageEntry = cloneMessage(albumHead1);
+      albumHead2.replyThumbPath = '/data/album_reply.jpg';
+
+      const a0: AlbumGroup = collapseAlbums([albumHead0, albumMember])[0];
+      const a1: AlbumGroup = collapseAlbums([albumHead1, albumMember])[0];
+      const a2: AlbumGroup = collapseAlbums([albumHead2, albumMember])[0];
+      expect(a1.key === a0.key).assertFalse();
+      expect(a2.key === a1.key).assertFalse();
+      expect(repeatRowKey(a1, 0, 0) === repeatRowKey(a0, 0, 0)).assertTrue();
+      expect(repeatRowKey(a2, 0, 0) === repeatRowKey(a1, 0, 0)).assertTrue();
+    });
   });
 }

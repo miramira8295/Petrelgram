@@ -29,10 +29,16 @@ import { PromptAction, router, promptAction, curves, RectShape } from '@kit.ArkU
 import { pasteboard } from '@kit.BasicServicesKit';
 import { banMember, deleteMessagesFromSender, removeMember, setMemberTag } from '../../store/ChatAdminApi';
 import {
-  MEMBER_ACTION_BAN, MEMBER_ACTION_DELETE_MESSAGES, MEMBER_ACTION_PROMOTE,
-  MEMBER_ACTION_REMOVE, MEMBER_ACTION_RESTRICT, MemberMenuOptions,
+  MEMBER_ACTION_BAN, MEMBER_ACTION_DELETE_MESSAGES, MEMBER_ACTION_MANAGE, MEMBER_ACTION_PROMOTE,
+  MEMBER_ACTION_REMOVE, MEMBER_ACTION_RESTRICT, MemberMenuOptions, ViewerAdminRights,
   memberMenuOptions, memberMenuSignature, MEMBER_ACTION_TITLE
 } from '../../util/memberMenu';
+import {
+  navigateToGroupAdmin, navigateToGroupJoinRequests, navigateToMemberPromote,
+  navigateToMemberRestrict, navigateToMemberTag
+} from '../../util/groupAdminNav';
+import { MemberManageSheet, MemberManageTarget } from '../groupadmin/MemberManageSheet';
+import { gaIconFg, gaPageBg, gaSoftFill } from '../groupadmin/GroupAdminShared';
 import { MemberRow } from './MemberRow';
 import { ProfileMediaRow } from './ProfileMediaRow';
 import { ProfileContentRow, profileContentKey } from './ProfileContentRow';
@@ -43,7 +49,7 @@ import {
   MEDIA_KINDS, MEDIA_KIND_ALL, MEDIA_KIND_PHOTO, MEDIA_KIND_VIDEO
 } from '../../util/mediaKindFilter';
 import { MemberTitleDialog } from './MemberTitleDialog';
-import { getTdClient } from '../../tdkit/Globals';
+import { getChatStore, getTdClient } from '../../tdkit/Globals';
 import {
   ChatProfileStore, MemberItem, ProfileContentItem,
   PROFILE_TAB_MEMBERS, PROFILE_TAB_MEDIA, PROFILE_TAB_FILES, PROFILE_TAB_LINKS,
@@ -115,18 +121,20 @@ interface ProfileTabItem {
   label: string;
 }
 
-const PROFILE_TABS: ProfileTabItem[] = [
-  { key: PROFILE_TAB_MEMBERS, label: str('ng_members') },
-  { key: PROFILE_TAB_MEDIA, label: str('cpp_media') },
-  { key: PROFILE_TAB_FILES, label: str('storage_file') },
-  { key: PROFILE_TAB_LINKS, label: str('cpp_links') },
-  { key: PROFILE_TAB_MUSIC, label: str('storage_audio') },
-  { key: PROFILE_TAB_POLLS, label: str('poll_word') },
-  { key: PROFILE_TAB_VOICE, label: str('storage_voice') },
-  { key: PROFILE_TAB_VIDEO_NOTES, label: str('cp_video_message') },
-  { key: PROFILE_TAB_GIFS, label: 'GIF' },
-  { key: PROFILE_TAB_GIFTS, label: str('cpp_gifts') }
-];
+function profileTabs(): ProfileTabItem[] {
+  return [
+    { key: PROFILE_TAB_MEMBERS, label: str('ng_members') },
+    { key: PROFILE_TAB_MEDIA, label: str('cpp_media') },
+    { key: PROFILE_TAB_FILES, label: str('storage_file') },
+    { key: PROFILE_TAB_LINKS, label: str('cpp_links') },
+    { key: PROFILE_TAB_MUSIC, label: str('storage_audio') },
+    { key: PROFILE_TAB_POLLS, label: str('poll_word') },
+    { key: PROFILE_TAB_VOICE, label: str('storage_voice') },
+    { key: PROFILE_TAB_VIDEO_NOTES, label: str('cp_video_message') },
+    { key: PROFILE_TAB_GIFS, label: 'GIF' },
+    { key: PROFILE_TAB_GIFTS, label: str('cpp_gifts') }
+  ];
+}
 
 // Group / channel detail page — visually mirrors ProfilePage (header, action
 // row, info card) with a member list instead of the personal tabs.
@@ -200,6 +208,11 @@ export struct ChatProfilePage {
   @State description: string = '';
   @State chatUsername: string = '';
   @State @Watch('syncMembersData') isChannel: boolean = false;
+  @State private isBasicGroup: boolean = false;
+  @State private isForum: boolean = false;
+  @State private pendingJoinRequestsCount: number = 0;
+  @State private memberSheetOpen: boolean = false;
+  @State private memberSheetTarget: MemberManageTarget | null = null;
   // 本页是不是直接叠在同一个会话的会话页上面（onReady 时定）。
   @State overOwnChat: boolean = false;
   @State isMuted: boolean = false;
@@ -483,7 +496,10 @@ export struct ChatProfilePage {
   });
 
   private openQr(): void {
-    if (this.qrOpen || this.chatId === 0 || this.chatUsername === '') { return; }
+    if (this.qrOpen || this.chatId === 0 ||
+      (this.chatUsername === '' && !this.canInviteMembers && !this.canManageChat)) {
+      return;
+    }
     this.qrOpen = true;
     this.qrCtrl.open();
   }
@@ -583,6 +599,11 @@ export struct ChatProfilePage {
     if (this.description !== s.description) { this.description = s.description; }
     if (this.chatUsername !== s.username) { this.chatUsername = s.username; }
     if (this.isChannel !== s.isChannel) { this.isChannel = s.isChannel; }
+    if (this.isBasicGroup !== s.isBasicGroup) { this.isBasicGroup = s.isBasicGroup; }
+    if (this.isForum !== s.isForum) { this.isForum = s.isForum; }
+    if (this.pendingJoinRequestsCount !== s.pendingJoinRequestsCount) {
+      this.pendingJoinRequestsCount = s.pendingJoinRequestsCount;
+    }
     if (this.isMuted !== s.isMuted) { this.isMuted = s.isMuted; }
     if (this.canManageVideoChats !== s.canManageVideoChats) { this.canManageVideoChats = s.canManageVideoChats; }
     if (this.canManageChat !== s.canManageChat) { this.canManageChat = s.canManageChat; }
@@ -682,8 +703,10 @@ export struct ChatProfilePage {
     getTdClient().send({ '@type': 'getAvailableChatBoostSlots' } as TdRequest)
       .then((slots: TdObject): void => {
         const list = (slots['slots'] as TdObject[] | undefined) ?? [];
+        const nowSec: number = Math.floor(Date.now() / 1000);
         const usable = list.find((slot: TdObject): boolean =>
-          ((slot['currently_boosted_chat_id'] as number | undefined) ?? 0) !== this.chatId);
+          ((slot['currently_boosted_chat_id'] as number | undefined) ?? 0) !== this.chatId &&
+          ((slot['cooldown_until_date'] as number | undefined) ?? 0) <= nowSec);
         if (usable === undefined) {
           showToast($r('app.string.cpp_no_boost_slots'), 2200);
           return;
@@ -1186,7 +1209,7 @@ export struct ChatProfilePage {
     if (this.tabsState !== 'ready') {
       return [];
     }
-    return PROFILE_TABS.filter((tab: ProfileTabItem): boolean =>
+    return profileTabs().filter((tab: ProfileTabItem): boolean =>
       this.availableTabKeys.indexOf(tab.key) >= 0);
   }
 
@@ -1669,11 +1692,8 @@ export struct ChatProfilePage {
               label: str('lv_manage_short'),
               textColor: COLOR_TEXT_PRIMARY,
               onTap: (): void => {
-                const params: Record<string, Object> = { 'chatId': this.chatId };
-                this.getUIContext().getRouter().pushUrl({ url: 'pages/main/GroupAdminPage', params })
-                  .catch((error: Error): void => {
-                    logE(`ChatProfilePage.openAdmin failed: ${error.message}`);
-                  });
+                this.pendingMemberReload = true;
+                navigateToGroupAdmin(this.chatId);
               }
             })
               .layoutWeight(1);
@@ -1707,6 +1727,37 @@ export struct ChatProfilePage {
         .backgroundColor($r('app.color.home_search_fill'))
         .border({ width: 0.7, color: $r('app.color.home_row_divider') })
         .alignItems(VerticalAlign.Center);
+      }
+      if (this.chatId !== 0 && this.canManageChat && this.pendingJoinRequestsCount > 0 &&
+        (this.viewerIsCreator || getChatStore().canApproveJoinRequests(this.chatId))) {
+        Row({ space: 10 }) {
+          SymbolGlyph($r('sys.symbol.person_badge_plus'))
+            .fontSize(18)
+            .fontColor([gaIconFg('orange', this.appDark)]);
+          Text(str('ga_pending_requests_banner', String(this.pendingJoinRequestsCount)))
+            .fontSize(13.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(gaIconFg('orange', this.appDark))
+            .layoutWeight(1)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis });
+          Text(str('ga_review_now'))
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(gaIconFg('orange', this.appDark));
+          SymbolGlyph($r('sys.symbol.chevron_right'))
+            .fontSize(13)
+            .fontColor([gaIconFg('orange', this.appDark)]);
+        }
+        .width('100%')
+        .padding({ left: 14, right: 12, top: 10, bottom: 10 })
+        .borderRadius(14)
+        .backgroundColor(gaSoftFill('orange', this.appDark))
+        .alignItems(VerticalAlign.Center)
+        .onClick((): void => {
+          this.pendingMemberReload = true;
+          navigateToGroupJoinRequests(this.chatId);
+        });
       }
     }
     .width('100%').padding({ left: this.pageMargin(), right: this.pageMargin(), top: GLASS_GAP });
@@ -1792,9 +1843,34 @@ export struct ChatProfilePage {
           .width('100%').padding({ top: 10, bottom: 10 })
           .alignItems(VerticalAlign.Center);
         }
-        if (this.description === '' && this.chatUsername === '') {
+        if (this.description === '' && this.chatUsername === '' &&
+          !this.canInviteMembers && !this.canManageChat) {
           Text($r('app.string.cpp_no_profile')).fontSize(14).fontColor($r('app.color.home_preview_text'))
             .padding({ top: 12, bottom: 12 });
+        }
+        if (this.chatId !== 0 && this.chatUsername === '' &&
+          (this.canInviteMembers || this.canManageChat)) {
+          if (this.description !== '') {
+            this.sectionDivider();
+          }
+          Row({ space: 12 }) {
+            Column({ space: 2 }) {
+              Text(str('ga_invite_links_title'))
+                .fontSize(15).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY);
+              Text(str('mp_show_qr'))
+                .fontSize(12.5).fontColor($r('app.color.home_preview_text'));
+            }
+            .alignItems(HorizontalAlign.Start).layoutWeight(1)
+            .onClick((): void => { this.openQr(); });
+            Row() {
+              SymbolGlyph($r('sys.symbol.qrcode')).fontSize(22).fontColor([COLOR_PRIMARY]);
+            }
+            .width(44).height(44).margin({ right: -9 }).justifyContent(FlexAlign.Center).flexShrink(0)
+            .accessibilityText($r('app.string.mp_show_qr'))
+            .onClick((): void => { this.openQr(); });
+          }
+          .width('100%').padding({ top: 10, bottom: 10 })
+          .alignItems(VerticalAlign.Center);
         }
         if (this.chatId !== 0) {
           this.sectionDivider();
@@ -1899,7 +1975,8 @@ export struct ChatProfilePage {
       },
       m.role,
       this.selfUserId !== 0 && m.userId === this.selfUserId,
-      this.isChannel
+      this.isChannel,
+      this.isBasicGroup
     );
   }
 
@@ -1911,12 +1988,39 @@ export struct ChatProfilePage {
         ` chatId=${this.chatId} userId=${m.userId}`);
       return;
     }
-    if (action === MEMBER_ACTION_TITLE) {
-      this.openTitleDialog(m);
+    if (action === MEMBER_ACTION_MANAGE) {
+      this.memberSheetTarget = {
+        chatId: this.chatId,
+        chatTitle: this.title,
+        userId: m.userId,
+        name: m.name,
+        initials: m.initials,
+        avatarPath: m.avatarPath,
+        role: m.role,
+        tag: m.tag,
+        isChannel: this.isChannel,
+        isBasicGroup: this.isBasicGroup,
+        isForum: this.isForum,
+        isRestricted: false,
+        isBanned: false,
+        canBeEdited: true
+      };
+      this.memberSheetOpen = true;
+    } else if (action === MEMBER_ACTION_TITLE) {
+      this.pendingMemberReload = true;
+      navigateToMemberTag({
+        'chatId': this.chatId,
+        'userId': m.userId,
+        'memberName': m.name,
+        'memberInitials': m.initials,
+        'memberAvatar': m.avatarPath,
+        'memberStatus': m.status,
+        'memberTag': m.tag
+      });
     } else if (action === MEMBER_ACTION_PROMOTE) {
-      this.openMemberPanel('pages/profile/MemberPromotePage', m);
+      this.openMemberPanel('MemberPromotePage', m);
     } else if (action === MEMBER_ACTION_RESTRICT) {
-      this.openMemberPanel('pages/profile/MemberRestrictPage', m);
+      this.openMemberPanel('MemberRestrictPage', m);
     } else if (action === MEMBER_ACTION_BAN) {
       this.confirmMemberAction(str('ga_ban_short'), str('mm_ban_confirm'), str('ga_ban_short'),
         (): Promise<void> => banMember(this.chatId, m.userId, false));
@@ -2032,7 +2136,7 @@ export struct ChatProfilePage {
 
   // 两个面板都是独立页面：它们要先读成员当前状态再回填，逻辑量不小，塞进
   // 这个已经很大的文件只会更难改。
-  private openMemberPanel(url: string, m: MemberItem): void {
+  private openMemberPanel(dest: string, m: MemberItem): void {
     const params: Record<string, Object> = {
       'chatId': this.chatId,
       'userId': m.userId,
@@ -2040,14 +2144,42 @@ export struct ChatProfilePage {
       'memberInitials': m.initials,
       'memberAvatar': m.avatarPath,
       'memberStatus': m.status,
-      'isChannel': this.isChannel
+      'isChannel': this.isChannel,
+      'isForum': this.isForum
     };
-    // 面板改完权限后成员的身份标签会变，回来必须重拉一次。
     this.pendingMemberReload = true;
-    this.getUIContext().getRouter().pushUrl({ url, params }).catch((error: Error): void => {
-      this.pendingMemberReload = false;
-      logE(`ChatProfilePage.openMemberPanel failed: ${error.message}`);
-    });
+    if (dest === 'MemberPromotePage') {
+      navigateToMemberPromote(params);
+    } else {
+      navigateToMemberRestrict(params);
+    }
+  }
+
+  private viewerAdminRights(): ViewerAdminRights {
+    return {
+      isCreator: this.viewerIsCreator,
+      canPromoteMembers: this.canPromoteMembers,
+      canRestrictMembers: this.canRestrictMembers,
+      canDeleteMessages: this.canDeleteMessages,
+      canManageTags: this.canManageTags
+    };
+  }
+
+  @Builder
+  private memberSheetBuilder() {
+    if (this.memberSheetTarget !== null) {
+      MemberManageSheet({
+        target: this.memberSheetTarget,
+        viewer: this.viewerAdminRights(),
+        onDismiss: (): void => {
+          this.memberSheetOpen = false;
+          this.memberSheetTarget = null;
+        },
+        onMutated: (): void => {
+          this.store?.reloadMembers();
+        }
+      });
+    }
   }
 
   // 公开链接的完整形式。展示和复制用同一个值，免得看到的和粘出来的不一致。
@@ -2850,6 +2982,20 @@ export struct ChatProfilePage {
         onClose: (): void => { this.viewerAvatarPath = ''; }
       }).zIndex(20);
     }
+    Column() {}
+      .width(0)
+      .height(0)
+      .hitTestBehavior(HitTestMode.None)
+      .bindSheet($$this.memberSheetOpen, this.memberSheetBuilder(), {
+        detents: [SheetSize.FIT_CONTENT],
+        showClose: false,
+        dragBar: true,
+        backgroundColor: gaPageBg(this.appDark),
+        onDisappear: (): void => {
+          this.memberSheetOpen = false;
+          this.memberSheetTarget = null;
+        }
+      });
     }
     .width('100%').height('100%');
     }

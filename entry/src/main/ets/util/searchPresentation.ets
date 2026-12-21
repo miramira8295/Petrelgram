@@ -61,11 +61,42 @@ export function searchSegments(text: string | undefined | null, query: string | 
 export function searchHit(text: string | undefined | null, query: string | undefined | null): boolean {
   return searchSegments(text, query).some((part: SearchSegment): boolean => part.hit);
 }
-export function searchExcerpt(text: string | undefined | null, query: string | undefined | null): string {
-  const content = text ?? '';
-  const at = content.toLowerCase().indexOf((query ?? '').trim().toLowerCase());
-  const start = at > 45 ? at - 30 : 0;
+export function searchExcerpt(
+  text: string | undefined | null,
+  query: string | undefined | null,
+  maxLeadChars: number = 30
+): string {
+  const content = (text ?? '').replace(/\r?\n+/g, ' ');
+  const needle = (query ?? '').trim().toLowerCase();
+  const lower = content.toLowerCase();
+  const at = (needle !== '' && lower.length === content.length) ? lower.indexOf(needle) : -1;
+  const lead = Math.max(8, maxLeadChars);
+  const before = Math.min(lead, 20);
+  const start = at > lead ? Math.max(0, at - before) : 0;
   return (start > 0 ? '…' : '') + content.slice(start, start + 220) + (content.length > start + 220 ? '…' : '');
+}
+
+export interface SearchBarAvoidance {
+  rightAvoidVp: number;
+  topAvoidVp: number;
+}
+
+export function searchBarWindowAvoid(
+  paneWidthVp: number,
+  inlineRightAvoidVp: number,
+  decorHeightVp: number,
+  topOffsetVp: number,
+  minRowWidthVp: number = 300
+): SearchBarAvoidance {
+  if (!Number.isFinite(inlineRightAvoidVp) || inlineRightAvoidVp <= 0) {
+    return { rightAvoidVp: 0, topAvoidVp: 0 };
+  }
+  if (Number.isFinite(paneWidthVp) && paneWidthVp > 0 && paneWidthVp - inlineRightAvoidVp < minRowWidthVp) {
+    const effectiveDecor = Number.isFinite(decorHeightVp) && decorHeightVp > 0 ? decorHeightVp : 56;
+    const offset = Number.isFinite(topOffsetVp) && topOffsetVp > 0 ? topOffsetVp : 0;
+    return { rightAvoidVp: 0, topAvoidVp: Math.max(0, effectiveDecor - offset) };
+  }
+  return { rightAvoidVp: inlineRightAvoidVp, topAvoidVp: 0 };
 }
 export function activeSearchUsernames(object: TdObject): string[] {
   const usernames = object['usernames'] as TdObject | undefined;

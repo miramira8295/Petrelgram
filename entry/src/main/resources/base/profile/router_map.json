@@ -86,6 +86,51 @@
       "buildFunction": "ChatSettingsPageBuilder"
     },
     {
+      "name": "AppearanceAccentPage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceAccentPage.ets",
+      "buildFunction": "AppearanceAccentPageBuilder"
+    },
+    {
+      "name": "AppearanceBubblePage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceBubblePage.ets",
+      "buildFunction": "AppearanceBubblePageBuilder"
+    },
+    {
+      "name": "AppearanceMaterialPage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceMaterialPage.ets",
+      "buildFunction": "AppearanceMaterialPageBuilder"
+    },
+    {
+      "name": "AppearanceEdgeBlurPage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceEdgeBlurPage.ets",
+      "buildFunction": "AppearanceEdgeBlurPageBuilder"
+    },
+    {
+      "name": "AppearanceChatListPage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceChatListPage.ets",
+      "buildFunction": "AppearanceChatListPageBuilder"
+    },
+    {
+      "name": "AppearanceIconPage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceIconPage.ets",
+      "buildFunction": "AppearanceIconPageBuilder"
+    },
+    {
+      "name": "AppearanceAppBgPage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceBackgroundPage.ets",
+      "buildFunction": "AppearanceAppBgPageBuilder"
+    },
+    {
+      "name": "AppearanceChatBgPage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceBackgroundPage.ets",
+      "buildFunction": "AppearanceChatBgPageBuilder"
+    },
+    {
+      "name": "AccountColorsPage",
+      "pageSourceFile": "src/main/ets/pages/main/AccountColorsPage.ets",
+      "buildFunction": "AccountColorsPageBuilder"
+    },
+    {
       "name": "MessageFilterPage",
       "pageSourceFile": "src/main/ets/pages/main/MessageFilterPage.ets",
       "buildFunction": "MessageFilterPageBuilder"
@@ -139,6 +184,91 @@
       "name": "ProxyPage",
       "pageSourceFile": "src/main/ets/pages/main/ProxyPage.ets",
       "buildFunction": "ProxyPageBuilder"
+    },
+    {
+      "name": "GroupAdminPage",
+      "pageSourceFile": "src/main/ets/pages/main/GroupAdminPage.ets",
+      "buildFunction": "GroupAdminPageBuilder"
+    },
+    {
+      "name": "GroupJoinRequestsPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupJoinRequestsPage.ets",
+      "buildFunction": "GroupJoinRequestsPageBuilder"
+    },
+    {
+      "name": "GroupMembersManagePage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupMembersManagePage.ets",
+      "buildFunction": "GroupMembersManagePageBuilder"
+    },
+    {
+      "name": "GroupPermissionsPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupPermissionsPage.ets",
+      "buildFunction": "GroupPermissionsPageBuilder"
+    },
+    {
+      "name": "GroupAdminsListPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupAdminsListPage.ets",
+      "buildFunction": "GroupAdminsListPageBuilder"
+    },
+    {
+      "name": "GroupInviteLinksPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupInviteLinksPage.ets",
+      "buildFunction": "GroupInviteLinksPageBuilder"
+    },
+    {
+      "name": "GroupInfoEditPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupInfoEditPage.ets",
+      "buildFunction": "GroupInfoEditPageBuilder"
+    },
+    {
+      "name": "GroupAutoDeletePage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupAutoDeletePage.ets",
+      "buildFunction": "GroupAutoDeletePageBuilder"
+    },
+    {
+      "name": "GroupPinnedManagePage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupPinnedManagePage.ets",
+      "buildFunction": "GroupPinnedManagePageBuilder"
+    },
+    {
+      "name": "MemberTagPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/MemberTagPage.ets",
+      "buildFunction": "MemberTagPageBuilder"
+    },
+    {
+      "name": "MemberPromotePage",
+      "pageSourceFile": "src/main/ets/pages/profile/MemberPromotePage.ets",
+      "buildFunction": "MemberPromotePageBuilder"
+    },
+    {
+      "name": "MemberRestrictPage",
+      "pageSourceFile": "src/main/ets/pages/profile/MemberRestrictPage.ets",
+      "buildFunction": "MemberRestrictPageBuilder"
+    },
+    {
+      "name": "GroupEventLogPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupEventLogPage.ets",
+      "buildFunction": "GroupEventLogPageBuilder"
+    },
+    {
+      "name": "GroupSafetyPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupSafetyPage.ets",
+      "buildFunction": "GroupSafetyPageBuilder"
+    },
+    {
+      "name": "GroupReactionsPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupReactionsPage.ets",
+      "buildFunction": "GroupReactionsPageBuilder"
+    },
+    {
+      "name": "GroupTopicsDiscussionPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupTopicsDiscussionPage.ets",
+      "buildFunction": "GroupTopicsDiscussionPageBuilder"
+    },
+    {
+      "name": "GroupOwnershipPage",
+      "pageSourceFile": "src/main/ets/pages/groupadmin/GroupOwnershipPage.ets",
+      "buildFunction": "GroupOwnershipPageBuilder"
     }
   ]
 }

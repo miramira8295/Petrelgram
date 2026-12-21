@@ -67,6 +67,7 @@ export struct PinnedListSheet {
   // 返回控制」）。登记在这里而不是往 ChatPage.handleBackPressed 里再加一个
   // if，正是这个登记处存在的理由。
   private unregisterBack: (() => void) | null = null;
+  private canManageProbed: boolean = false;
   // 面板关掉之后回来的异步响应一律丢弃。
   private seq: number = 0;
 
@@ -165,6 +166,9 @@ export struct PinnedListSheet {
     this.names = entries.map((e: PinnedEntry): string => this.resolveName(e.senderId));
     this.loadState = store.getPinnedLoadState();
     this.fillMissingNames(entries);
+    if (entries.length > 0 && !this.canManageProbed) {
+      this.probeCanManage();
+    }
   }
 
   // 已知的名字；不知道就空串，界面回落到会话名。
@@ -220,6 +224,7 @@ export struct PinnedListSheet {
     req['message_id'] = entries[0].id;
     getTdClient().send(req).then((props: TdObject): void => {
       if (seq === this.seq) {
+        this.canManageProbed = true;
         this.canManage = (props['can_be_pinned'] as boolean | undefined) ?? false;
       }
     }).catch((e: TdError): void => {

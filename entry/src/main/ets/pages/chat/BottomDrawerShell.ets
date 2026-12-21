@@ -18,6 +18,7 @@ export struct BottomDrawerShell {
   @StorageProp(MATERIAL_EPOCH) private materialEpoch: number = 0;
   @Prop bottomSafe: number;
   @Prop drawerHeight: number = BOTTOM_DRAWER_HEIGHT;
+  @Prop drawerRadius: number = 18;
   @Prop shellHeight: number = -1;
   @Prop topOverlap: number = 0;
   @Prop cardOffsetY: number = 0;
@@ -42,7 +43,7 @@ export struct BottomDrawerShell {
     Stack({ alignContent: Alignment.Top }) {
       // 抽屉保留半透明底和细描边；大面积背景不再采样滚动消息或叠投影。
       Stack() {
-        SystemGlassSurface({ plainOutline: true, radius: 18, fixedHeight: this.drawerHeight }) {
+        SystemGlassSurface({ plainOutline: true, radius: this.drawerRadius, fixedHeight: this.drawerHeight }) {
           Column() {
             this.content();
           }

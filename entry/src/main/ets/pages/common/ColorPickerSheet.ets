@@ -2,7 +2,9 @@
 // 方块不用 Canvas——底色是纯色相，上面叠「白→透明」「透明→黑」两层渐变，
 // 三层 Column 就是完整的 HSV 平面，色相变了只改底色那一层。
 import { hexToHsv, hsvToHex, isValidHex } from '../../util/colorMath';
-import { COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import {
+  COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY
+} from '../../util/theme';
 
 // 没用官方 HdsColorPicker（API 26）：它是封闭的旋钮，弹窗自管、没有确认/取消、
 // 整行也点不到。这里手写 SV 方块 + 色相条，各版本一致。
@@ -95,6 +97,10 @@ export struct ColorPickerSheet {
     this.onChange(hex);
   }
 
+  private canConfirm(): boolean {
+    return !this.hexInvalid && isValidHex(this.hexText.trim());
+  }
+
   build() {
     this.customPicker();
   }
@@ -169,8 +175,15 @@ export struct ColorPickerSheet {
             this.onClose();
           });
         Button($r('app.string.color_picker_confirm'), { type: ButtonType.Capsule })
-          .layoutWeight(1).height(40).fontSize(15).backgroundColor(COLOR_PRIMARY)
+          .layoutWeight(1).height(40).fontSize(15)
+          .fontColor(COLOR_ON_PRIMARY)
+          .backgroundColor(COLOR_PRIMARY)
+          .enabled(this.canConfirm())
+          .opacity(this.canConfirm() ? 1 : 0.45)
           .onClick((): void => {
+            if (!this.canConfirm()) {
+              return;
+            }
             this.onPick(this.current());
             this.onClose();
           });

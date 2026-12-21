@@ -80,7 +80,8 @@ export class DrawnBubbleAvatar extends DrawModifier {
       if (p.avatar.width > 0) {
         c.save(); c.translate(p.avatar.x * d, p.avatar.y * d);
         this.brush.setColor(p.avatarColor); c.attachBrush(this.brush);
-        c.drawCircle(19 * d, 19 * d, 19 * d); c.detachBrush();
+        if (this.avatarRound !== null) { c.drawRoundRect(this.avatarRound); }
+        c.detachBrush();
         if (p.initials !== null && !this.media?.avatarHasPath) {
           p.initials.paragraph.paint(c, (38 * d - p.initials.widthPx) / 2,
             (38 * d - p.initials.heightPx) / 2);
@@ -99,8 +100,9 @@ export class DrawnBubbleAvatar extends DrawModifier {
     // Prepared before painting; draw never allocates a native clip.
     if (this.avatarRound === null || this.avatarDensity !== p.density) {
       this.avatarDensity = p.density;
+      const r = (38 / 3) * p.density;
       this.avatarRound = new drawing.RoundRect({ left: 0, top: 0,
-        right: 38 * p.density, bottom: 38 * p.density }, 19 * p.density, 19 * p.density);
+        right: 38 * p.density, bottom: 38 * p.density }, r, r);
     }
     return this.avatarRound;
   }

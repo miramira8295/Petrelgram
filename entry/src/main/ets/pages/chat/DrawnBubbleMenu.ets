@@ -5,12 +5,16 @@ import { AlbumGroup } from '../../util/collapseAlbums';
 import { MessageBubbleActions, MessageBubbleRenderData } from './ReusableMessageBubble';
 import { editableCached, ensureEditable } from '../../util/messageEditable';
 import { deletableCached, ensureDeletable } from '../../util/messageDeletable';
+import {
+  MessageReadInfo, ensureReadInfo, readInfoCached, readInfoDisplayVisible,
+  readInfoInteractive, readInfoMenuLabel
+} from '../../util/messageReadInfo';
 import { getTdClient } from '../../tdkit/Globals';
 import { messageUrls } from '../../util/richText';
 import { reactionKeyFrom } from '../../util/reactions';
 import { showToast } from '../../util/toast';
 import { str } from '../../util/strings';
-import { COLOR_ICON_SECONDARY } from '../../util/theme';
+import { COLOR_ICON_SECONDARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { canBackgroundCache } from '../../util/backgroundCacheEligibility';
 import { isFavoriteSticker } from '../../store/FavoriteStickers';
 import { stickerSourceFileId } from '../../util/stickerSetItems';
@@ -34,10 +38,11 @@ export struct DrawnBubbleMenu {
   @Param nowSec: number = 0;
   @Local private editableTick: number = 0;
   @Local private deletableTick: number = 0;
+  @Local private readInfoTick: number = 0;
   private env = chatEnv;
   private active: boolean = false;
   private generation: number = 0;
-  aboutToAppear(): void { this.active = true; this.askEditable(); this.askDeletable(); }
+  aboutToAppear(): void { this.active = true; this.askEditable(); this.askDeletable(); this.askReadInfo(); }
   aboutToDisappear(): void { this.active = false; this.generation++; }
   @Computed
   private get urls(): string[] { return messageUrls(this.msg.text, this.msg.textEntities); }
@@ -83,6 +88,61 @@ export struct DrawnBubbleMenu {
       if (!this.active || this.generation !== generation) { return; }
       this.deletableTick = this.deletableTick + 1;
     });
+  }
+
+  private currentReadInfo(): MessageReadInfo | undefined {
+    return this.readInfoTick >= 0 ? readInfoCached(this.data.chatId, this.msg.id) : undefined;
+  }
+
+  private askReadInfo(): void {
+    const generation = this.generation;
+    const eligible: boolean = this.msg.isOutgoing &&
+      this.msg.contentType !== 'system' && this.msg.contentType !== 'hidden';
+    ensureReadInfo(getTdClient(), this.data.chatId, this.msg.id, eligible, (): void => {
+      if (!this.active || this.generation !== generation) { return; }
+      this.readInfoTick = this.readInfoTick + 1;
+    });
+  }
+
+  private onReadInfoClick(): void {
+    const info: MessageReadInfo | undefined = this.currentReadInfo();
+    if (info === undefined) {
+      return;
+    }
+    if (info.kind === 'viewers') {
+      this.actions.onOpenReadViewers(this.msg.id, info.viewers);
+    } else if (info.kind === 'myPrivacy') {
+      this.actions.onOpenReadDatePrivacy();
+    }
+  }
+
+  @Builder
+  readInfoMenuItem() {
+    Row({ space: 10 }) {
+      Row() {
+        SymbolGlyph($r('sys.symbol.checkmark')).fontSize(15).fontColor([COLOR_ICON_SECONDARY]);
+        SymbolGlyph($r('sys.symbol.checkmark')).fontSize(15).fontColor([COLOR_ICON_SECONDARY])
+          .margin({ left: -9 });
+      }
+      .alignItems(VerticalAlign.Center);
+
+      Text(this.currentReadInfo() !== undefined
+        ? readInfoMenuLabel(this.currentReadInfo() as MessageReadInfo,
+          this.nowSec > 0 ? this.nowSec : Math.floor(Date.now() / 1000))
+        : '')
+        .fontSize(14.5)
+        .fontColor(readInfoInteractive(this.currentReadInfo()) ? COLOR_TEXT_PRIMARY : COLOR_TEXT_SECONDARY)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .layoutWeight(1);
+
+      if (readInfoInteractive(this.currentReadInfo())) {
+        SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([COLOR_ICON_SECONDARY]);
+      }
+    }
+    .width('100%')
+    .padding({ left: 16, right: 16, top: 10, bottom: 10 })
+    .alignItems(VerticalAlign.Center);
   }
 
   private reactionChosen(reactionKey: string): boolean {
@@ -299,6 +359,12 @@ export struct DrawnBubbleMenu {
           symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.trash')).fontColor([Color.Red]),
           content: $r('app.string.delete')
         }).onClick((): void => { this.actions.onDeleteMsg(this.msg.id); });
+      }
+      if (readInfoDisplayVisible(this.currentReadInfo())) {
+        MenuItemGroup() {
+          MenuItem(this.readInfoMenuItem)
+            .onClick((): void => { this.onReadInfoClick(); });
+        }
       }
     }
     // 百分比宽度的表情行会让未定宽的 Menu 采用整屏约束，随后屏幕边界夹取会

@@ -12650,7 +12650,7 @@
     },
     {
       "name": "mc_info_off",
-      "value": "Увімкніть музичний центр, щоб бачити джерело, бітрейт і формат"
+      "value": "Увімкніть Музичний центр, щоб бачити параметри звуку, плейлист і додавати до колекцій."
     },
     {
       "name": "mc_cast",
@@ -12766,7 +12766,7 @@
     },
     {
       "name": "mc_shuffle",
-      "value": "Впереміш"
+      "value": "Випадковий старт"
     },
     {
       "name": "mc_delete_collection",
@@ -13235,6 +13235,10 @@
     {
       "name": "gs_objects",
       "value": "Люди / Групи / Канали"
+    },
+    {
+      "name": "gs_tab_names",
+      "value": "Імена"
     },
     {
       "name": "gs_choose_channel",
@@ -13775,6 +13779,1966 @@
     {
       "name": "ms_video_quality_original",
       "value": "Оригінал (макс.)"
+    },
+    {
+      "name": "ap_display_mode",
+      "value": "Display Mode"
+    },
+    {
+      "name": "ap_mode_light_short",
+      "value": "Light"
+    },
+    {
+      "name": "ap_mode_dark_short",
+      "value": "Dark"
+    },
+    {
+      "name": "ap_section_interface",
+      "value": "Interface"
+    },
+    {
+      "name": "ap_section_chats",
+      "value": "Chats"
+    },
+    {
+      "name": "ap_section_background",
+      "value": "Background"
+    },
+    {
+      "name": "ap_section_preview",
+      "value": "Preview"
+    },
+    {
+      "name": "ap_accent_system_default",
+      "value": "System Default"
+    },
+    {
+      "name": "ap_accent_status_use",
+      "value": "Use Accent for Status Bar"
+    },
+    {
+      "name": "ap_accent_status_use_sub",
+      "value": "When off, status bar icons switch automatically between black and white for light and dark mode"
+    },
+    {
+      "name": "ap_accent_account_link_sub",
+      "value": "Name and profile colours synced to your account"
+    },
+    {
+      "name": "ap_bubbles_title",
+      "value": "Message Bubbles"
+    },
+    {
+      "name": "ap_bubbles_sub",
+      "value": "Size %1$d pt · Radius %2$d pt"
+    },
+    {
+      "name": "ap_bubbles_reset_colors",
+      "value": "Reset Light & Dark Bubble Colours"
+    },
+    {
+      "name": "ap_bubbles_colors_light",
+      "value": "Light Bubble Colours"
+    },
+    {
+      "name": "ap_bubbles_colors_dark",
+      "value": "Dark Bubble Colours"
+    },
+    {
+      "name": "ap_material_preview_home",
+      "value": "Home"
+    },
+    {
+      "name": "ap_material_preview_chat",
+      "value": "Chat"
+    },
+    {
+      "name": "ap_material_light_sheet_title",
+      "value": "Choose Light Effect"
+    },
+    {
+      "name": "ap_material_light_level",
+      "value": "Light Effect"
+    },
+    {
+      "name": "ap_material_opacity_list",
+      "value": "List Opacity"
+    },
+    {
+      "name": "ap_material_opacity_bubble",
+      "value": "Bubble Opacity"
+    },
+    {
+      "name": "ap_material_opacity_sub",
+      "value": "Falls back to solid fills in power saving or when transparency is off"
+    },
+    {
+      "name": "ap_material_opacity_solid",
+      "value": "Solid (100%)"
+    },
+    {
+      "name": "ap_material_opacity_pct",
+      "value": "%1$d%%"
+    },
+    {
+      "name": "ap_material_edge_blur_sub",
+      "value": "Soft blur fade along the top and bottom screen edges"
+    },
+    {
+      "name": "ap_material_edge_blur_on",
+      "value": "On"
+    },
+    {
+      "name": "ap_material_edge_blur_off",
+      "value": "Off"
+    },
+    {
+      "name": "ap_edge_blur_by_page",
+      "value": "Per Page"
+    },
+    {
+      "name": "ap_edge_blur_by_page_sub",
+      "value": "Override top and bottom edge blur for Chat, Lists, or Other pages"
+    },
+    {
+      "name": "ap_edge_blur_top_short",
+      "value": "Top"
+    },
+    {
+      "name": "ap_edge_blur_bottom_short",
+      "value": "Bottom"
+    },
+    {
+      "name": "ap_chat_list_title",
+      "value": "Chat List"
+    },
+    {
+      "name": "ap_chat_list_preview_name",
+      "value": "Petrel Design"
+    },
+    {
+      "name": "ap_chat_list_preview_msg",
+      "value": "The redesigned appearance settings make previews and controls much clearer."
+    },
+    {
+      "name": "ap_chat_list_preview_time",
+      "value": "09:42"
+    },
+    {
+      "name": "ap_chat_list_related",
+      "value": "Related"
+    },
+    {
+      "name": "ap_app_bg_title",
+      "value": "App Background"
+    },
+    {
+      "name": "ap_chat_bg_title",
+      "value": "Chat Background"
+    },
+    {
+      "name": "ap_split_unified_bg_note",
+      "value": "Unified split background is on; both panes share the app background."
+    },
+    {
+      "name": "ap_bg_source_system",
+      "value": "System Default"
+    },
+    {
+      "name": "ap_bg_source_local",
+      "value": "Local Photo"
+    },
+    {
+      "name": "ap_bg_source_solid",
+      "value": "Solid Colour"
+    },
+    {
+      "name": "ap_bg_source_pattern",
+      "value": "Pattern"
+    },
+    {
+      "name": "ap_bg_source_gradient",
+      "value": "Gradient"
+    },
+    {
+      "name": "ap_bg_source_photo",
+      "value": "Wallpaper"
+    },
+    {
+      "name": "ap_bg_preview_home",
+      "value": "Home"
+    },
+    {
+      "name": "ap_bg_preview_chat",
+      "value": "Chat"
+    },
+    {
+      "name": "ap_bg_preview_raw",
+      "value": "Wallpaper"
+    },
+    {
+      "name": "ap_bg_preview_fullscreen",
+      "value": "Fullscreen Preview"
+    },
+    {
+      "name": "ap_bg_local_sheet_title",
+      "value": "Photos & Local Images"
+    },
+    {
+      "name": "ap_bg_local_sheet_sub",
+      "value": "Stored on this device only, never uploaded to Telegram"
+    },
+    {
+      "name": "ap_bg_local_sheet_entry",
+      "value": "Photos & Local Images"
+    },
+    {
+      "name": "ap_bg_local_clear_sub",
+      "value": "Removes only the local override and keeps your account default"
+    },
+    {
+      "name": "ap_bg_gallery_title",
+      "value": "Wallpaper Gallery"
+    },
+    {
+      "name": "ap_bg_gallery_retry",
+      "value": "Failed to load, tap to retry"
+    },
+    {
+      "name": "ap_bg_pattern_strength",
+      "value": "Pattern Intensity"
+    },
+    {
+      "name": "ap_bg_dim_amount",
+      "value": "Dark Dimming"
+    },
+    {
+      "name": "ap_bg_reset_app",
+      "value": "Reset App Background"
+    },
+    {
+      "name": "ap_bg_reset_chat_local",
+      "value": "Remove Local Chat Background"
+    },
+    {
+      "name": "ap_bg_reset_chat_account",
+      "value": "Reset Account Default Background"
+    },
+    {
+      "name": "ap_bg_confirm_apply_title",
+      "value": "Change Account Default?"
+    },
+    {
+      "name": "ap_bg_confirm_apply_body",
+      "value": "This syncs a new default chat background to all your devices."
+    },
+    {
+      "name": "ap_bg_confirm_apply_cta",
+      "value": "Set as Default"
+    },
+    {
+      "name": "ap_bg_confirm_reset_title",
+      "value": "Reset Account Default?"
+    },
+    {
+      "name": "ap_bg_confirm_reset_body",
+      "value": "Clears your synced default chat background and restores the system colour."
+    },
+    {
+      "name": "ap_bg_confirm_reset_cta",
+      "value": "Reset"
+    },
+    {
+      "name": "ap_bg_confirm_cancel",
+      "value": "Cancel"
+    },
+    {
+      "name": "ap_account_colors_title",
+      "value": "Account Colours"
+    },
+    {
+      "name": "ap_account_colors_local_link",
+      "value": "App Accent (This Device)"
+    },
+    {
+      "name": "ap_account_colors_local_link_sub",
+      "value": "Only changes buttons, links, and active tints on this device"
+    },
+    {
+      "name": "ap_icon_clear_hint",
+      "value": "Clear layered icons adapt to your home wallpaper"
+    },
+    {
+      "name": "ap_power_material_link",
+      "value": "Materials & Light"
+    },
+    {
+      "name": "ap_power_material_link_sub",
+      "value": "Switch to solid or adjust glass thickness and opacity"
+    },
+    {
+      "name": "ap_settings_moved_kw_appearance",
+      "value": "appearance theme dark night mode accent bubble material glass blur icon background wallpaper 外观 主题 深色 浅色 夜间 强调色 气泡 材质 玻璃 边缘虚化 图标 背景 壁纸"
+    },
+    {
+      "name": "ap_settings_moved_kw_interaction",
+      "value": "hide pinned send by enter in-app browser link 隐藏置顶 回车 发送 内置浏览器 链接"
+    },
+    {
+      "name": "ap_settings_moved_kw_power",
+      "value": "reduce animation animated sticker emoji material glass 减弱动态 动效 贴纸 表情 材质 玻璃"
+    },
+    {
+      "name": "ap_settings_moved_kw_profile",
+      "value": "account color name profile colour 账号颜色 名字颜色 资料页颜色"
+    },
+    {
+      "name": "ap_bg_empty_uploaded",
+      "value": "No imported photos yet"
+    },
+    {
+      "name": "ap_color_reset_item",
+      "value": "Reset"
+    },
+    {
+      "name": "ap_bg_fullscreen_close",
+      "value": "Close"
+    },
+    {
+      "name": "ap_bg_solid_mode_hint",
+      "value": "Solid mode covers the app background; tap to switch material mode"
+    },
+    {
+      "name": "ap_bg_opaque_panel_hint",
+      "value": "List panels are opaque; lower opacity to reveal the app background"
+    },
+    {
+      "name": "ap_bg_adjust_list_opacity",
+      "value": "Adjust List Opacity"
+    },
+    {
+      "name": "ap_bg_confirm_apply_replaces_local",
+      "value": "This syncs a new default chat background and removes the local photo override for this theme."
+    },
+    {
+      "name": "ap_bubbles_reset_confirm_title",
+      "value": "Reset bubble colours?"
+    },
+    {
+      "name": "ap_bubbles_reset_confirm_body",
+      "value": "This clears custom outgoing and incoming bubble colours for both light and dark mode."
+    },
+    {
+      "name": "ap_bubbles_reset_confirm_cta",
+      "value": "Reset"
+    },
+    {
+      "name": "ap_account_colors_sync_notice",
+      "value": "These colours sync to your Telegram account and are visible to others. Tapping a swatch only previews above; tap \"Sync to Account\" to apply."
+    },
+    {
+      "name": "ap_account_colors_sync_cta",
+      "value": "Sync to Account"
+    },
+    {
+      "name": "ap_account_colors_discard",
+      "value": "Revert"
+    },
+    {
+      "name": "ap_account_colors_synced",
+      "value": "Synced to account"
+    },
+    {
+      "name": "ap_account_colors_load_failed",
+      "value": "Could not load current account colours. Saving is paused to avoid clearing existing custom background emojis."
+    },
+    {
+      "name": "ap_account_colors_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "ap_account_profile_preview",
+      "value": "Profile header preview"
+    },
+    {
+      "name": "ap_bg_confirm_apply_mode_body",
+      "value": "This syncs a new %1$s default chat background to all your devices."
+    },
+    {
+      "name": "ap_bg_confirm_apply_mode_replaces_local",
+      "value": "This syncs a new %1$s default chat background and removes the local %1$s photo override."
+    },
+    {
+      "name": "ap_bg_confirm_reset_mode_body",
+      "value": "Clears your synced %1$s default chat background and restores the system colour."
+    },
+    {
+      "name": "ap_bg_confirm_reset_keeps_local",
+      "value": "Clears your synced %1$s default chat background; your local %1$s photo will stay displayed."
+    },
+    {
+      "name": "ap_bg_confirm_follow_both_title",
+      "value": "Follow system colour?"
+    },
+    {
+      "name": "ap_bg_confirm_follow_both_body",
+      "value": "Removes your local %1$s photo and clears your synced %1$s default chat background."
+    },
+    {
+      "name": "ap_bg_reset_chat_local_mode",
+      "value": "Remove local %1$s chat photo"
+    },
+    {
+      "name": "ap_bg_reset_chat_account_mode",
+      "value": "Reset account %1$s chat background"
+    },
+    {
+      "name": "ap_bg_reset_app_mode",
+      "value": "Reset local %1$s app background"
+    },
+    {
+      "name": "ap_chat_preview_date",
+      "value": "Today"
+    },
+    {
+      "name": "ap_material_power_paused",
+      "value": "Power saving is active; bubble transparency is paused"
+    },
+    {
+      "name": "ap_chat_list_solid_opacity_hint",
+      "value": "Solid mode is active; tap to enable translucency in Materials & Light"
+    },
+    {
+      "name": "ap_chat_list_preview_name_2",
+      "value": "Updates"
+    },
+    {
+      "name": "ap_chat_list_preview_msg_2",
+      "value": "Switch between 2-line and 3-line density to scan unread messages faster."
+    },
+    {
+      "name": "ap_chat_list_preview_time_2",
+      "value": "09:18"
+    },
+    {
+      "name": "ap_edge_blur_list_scope_note",
+      "value": "Top edge blur for Chat Lists applies to Archived Chats; Home, Contacts, Settings, and Search use bottom edge blur."
+    },
+    {
+      "name": "ap_edge_blur_a11y_switch",
+      "value": "%1$s, %2$s edge blur, %3$s"
+    },
+    {
+      "name": "ap_edge_blur_preview_target",
+      "value": "Preview: %1$s"
+    },
+    {
+      "name": "mb_read_today",
+      "value": "Today %1$s"
+    },
+    {
+      "name": "mb_read_yesterday",
+      "value": "Yesterday %1$s"
+    },
+    {
+      "name": "mb_read_by_count",
+      "value": "%1$d seen"
+    },
+    {
+      "name": "mb_read_by_title",
+      "value": "Seen by %1$d"
+    },
+    {
+      "name": "mb_read_date_hidden",
+      "value": "Show read time"
+    },
+    {
+      "name": "mb_read_viewers_empty",
+      "value": "No views yet"
+    },
+    {
+      "name": "mb_read_viewers_failed",
+      "value": "Failed to load viewers"
+    },
+    {
+      "name": "mc_empty_play_title",
+      "value": "Трек не вибрано"
+    },
+    {
+      "name": "mc_empty_play_desc",
+      "value": "Почніть із музики з чатів або знайдіть за назвою, виконавцем чи альбомом."
+    },
+    {
+      "name": "mc_empty_play_cta",
+      "value": "Знайти трек"
+    },
+    {
+      "name": "mc_empty_play_list",
+      "value": "Відкрити плейлист"
+    },
+    {
+      "name": "mc_source_msg",
+      "value": "Повідомлення"
+    },
+    {
+      "name": "mc_source_post",
+      "value": "Допис"
+    },
+    {
+      "name": "mc_longpost_no_collect",
+      "value": "Музику з довгих дописів поки не можна додавати до колекцій"
+    },
+    {
+      "name": "mc_cast_switch_section",
+      "value": "Змінити вивід"
+    },
+    {
+      "name": "mc_cast_empty_sub",
+      "value": "Відкрийте системний вибір виводу, щоб перевірити пристрої."
+    },
+    {
+      "name": "mc_playlist_source",
+      "value": "Медіатека чатів"
+    },
+    {
+      "name": "mc_add_to_hint",
+      "value": "Можна вибрати кілька колекцій. Позначте, щоб додати, зніміть — щоб прибрати."
+    },
+    {
+      "name": "mc_create_duplicate",
+      "value": "Колекція з такою назвою вже існує"
+    },
+    {
+      "name": "mc_empty_collections_title",
+      "value": "Колекцій ще немає"
+    },
+    {
+      "name": "mc_empty_collections_desc",
+      "value": "Упорядковуйте аудіоповідомлення з чатів у колекції, що зберігаються на цьому пристрої."
+    },
+    {
+      "name": "mc_detail_tracks",
+      "value": "Треки"
+    },
+    {
+      "name": "mc_detail_unavailable",
+      "value": "%1$d треків недоступні; початкові повідомлення можуть бути недосяжними."
+    },
+    {
+      "name": "mc_delete_confirm_title",
+      "value": "Видалити «%1$s»?"
+    },
+    {
+      "name": "mc_delete_confirm_desc",
+      "value": "Цю колекцію буде видалено з пристрою. Початкові повідомлення та інші колекції залишаться."
+    },
+    {
+      "name": "mc_search_intro",
+      "value": "Медіатека чатів і %1$s шукаються автоматично.\nПошук через %2$s запускається вручну."
+    },
+    {
+      "name": "mc_search_all_count",
+      "value": "Усі треки · %1$d"
+    },
+    {
+      "name": "mc_search_library_count",
+      "value": "Медіатека · %1$d"
+    },
+    {
+      "name": "mc_search_library_empty_sub",
+      "value": "Отримані аудіоповідомлення з’являться тут."
+    },
+    {
+      "name": "mc_search_chatbot_btn",
+      "value": "Шукати"
+    },
+    {
+      "name": "mc_search_chatbot_again",
+      "value": "Ще раз"
+    },
+    {
+      "name": "mc_search_chatbot_retry",
+      "value": "Повторити"
+    },
+    {
+      "name": "mc_search_bot_note",
+      "value": "Автопошук. Під час відтворення використовується наявне повідомлення або трек надсилається в чат із ботом."
+    },
+    {
+      "name": "emoji_hint_input",
+      "value": "Торкніться для вводу"
+    },
+    {
+      "name": "emoji_hint_send",
+      "value": "Торкніться для надсилання"
+    },
+    {
+      "name": "sp_search_custom_emoji",
+      "value": "Пошук власних емодзі"
+    },
+    {
+      "name": "sp_custom_emoji_section",
+      "value": "Власні емодзі"
+    },
+    {
+      "name": "sp_search_results",
+      "value": "Результати"
+    },
+    {
+      "name": "sp_preview_drag_hint",
+      "value": "Проведіть на перегляд, щоб надіслати; відпустіть тут, щоб скасувати"
+    },
+    {
+      "name": "sp_preview_release_send",
+      "value": "Відпустіть, щоб надіслати"
+    },
+    {
+      "name": "dm_back_edit",
+      "value": "Back to edit"
+    },
+    {
+      "name": "dm_confirm_execute",
+      "value": "Confirm"
+    },
+    {
+      "name": "dm_irreversible_note",
+      "value": "These actions cannot be undone. Please confirm before proceeding."
+    },
+    {
+      "name": "dm_review_steps",
+      "value": "The following actions will apply to %s:"
+    },
+    {
+      "name": "dm_review_title",
+      "value": "Confirm scope"
+    },
+    {
+      "name": "ft_hide_general",
+      "value": "Hide General topic"
+    },
+    {
+      "name": "ft_show_general",
+      "value": "Show General topic"
+    },
+    {
+      "name": "ga_add_admin",
+      "value": "Add admin"
+    },
+    {
+      "name": "ga_admin_editable_note",
+      "value": "You can only edit admins appointed by you or with fewer rights."
+    },
+    {
+      "name": "ga_admin_team_count",
+      "value": "Admin team (%s)"
+    },
+    {
+      "name": "ga_admins_title",
+      "value": "Administrators"
+    },
+    {
+      "name": "ga_all_sources",
+      "value": "All sources"
+    },
+    {
+      "name": "ga_allow_all",
+      "value": "Allow all"
+    },
+    {
+      "name": "ga_allowed_count",
+      "value": "%1$s / %2$s allowed"
+    },
+    {
+      "name": "ga_approve_all",
+      "value": "Approve all"
+    },
+    {
+      "name": "ga_approve_all_hint",
+      "value": "Approve all %s pending join requests in the current filter."
+    },
+    {
+      "name": "ga_approve_all_q",
+      "value": "Approve all requests?"
+    },
+    {
+      "name": "ga_auto_delete_note",
+      "value": "Auto-delete only applies to new messages sent after changing this setting."
+    },
+    {
+      "name": "ga_auto_delete_summary",
+      "value": "Current: %s"
+    },
+    {
+      "name": "ga_avatar_updated",
+      "value": "Photo updated"
+    },
+    {
+      "name": "ga_back_to_admin",
+      "value": "Back to group admin"
+    },
+    {
+      "name": "ga_ban_member_q",
+      "value": "Ban this member?"
+    },
+    {
+      "name": "ga_basic_group_type_note",
+      "value": "Basic groups do not support public usernames or join requests."
+    },
+    {
+      "name": "ga_batch_approved_done",
+      "value": "All join requests approved"
+    },
+    {
+      "name": "ga_batch_declined_done",
+      "value": "All join requests declined"
+    },
+    {
+      "name": "ga_can_rejoin",
+      "value": "Can rejoin after removal"
+    },
+    {
+      "name": "ga_cannot_rejoin",
+      "value": "Cannot rejoin while banned"
+    },
+    {
+      "name": "ga_change_avatar",
+      "value": "Change photo"
+    },
+    {
+      "name": "ga_chat_history",
+      "value": "Chat history"
+    },
+    {
+      "name": "ga_clean_sender_messages",
+      "value": "Also delete their messages"
+    },
+    {
+      "name": "ga_clear_bio",
+      "value": "Clear bio"
+    },
+    {
+      "name": "ga_clear_bio_hint",
+      "value": "Clearing the bio removes the description from the group profile."
+    },
+    {
+      "name": "ga_clear_bio_q",
+      "value": "Clear description?"
+    },
+    {
+      "name": "ga_clear_revoked",
+      "value": "Delete revoked links"
+    },
+    {
+      "name": "ga_clear_revoked_hint",
+      "value": "Permanently delete all revoked invite links created by you."
+    },
+    {
+      "name": "ga_clear_revoked_q",
+      "value": "Delete all revoked links?"
+    },
+    {
+      "name": "ga_confirm_demote",
+      "value": "Revoke admin"
+    },
+    {
+      "name": "ga_confirm_mute",
+      "value": "Mute for %s"
+    },
+    {
+      "name": "ga_confirm_private",
+      "value": "Make private"
+    },
+    {
+      "name": "ga_confirm_unban",
+      "value": "Unban"
+    },
+    {
+      "name": "ga_copy_failed",
+      "value": "Copy failed"
+    },
+    {
+      "name": "ga_copy_link",
+      "value": "Copy link"
+    },
+    {
+      "name": "ga_count_items",
+      "value": "%s items"
+    },
+    {
+      "name": "ga_count_people",
+      "value": "%s"
+    },
+    {
+      "name": "ga_create_link",
+      "value": "Create invite link"
+    },
+    {
+      "name": "ga_create_topics",
+      "value": "Create topics"
+    },
+    {
+      "name": "ga_created_by_me",
+      "value": "Created by me"
+    },
+    {
+      "name": "ga_decline_all",
+      "value": "Decline all"
+    },
+    {
+      "name": "ga_decline_all_hint",
+      "value": "Decline all %s pending join requests in the current filter."
+    },
+    {
+      "name": "ga_decline_all_q",
+      "value": "Decline all requests?"
+    },
+    {
+      "name": "ga_default_perms_note",
+      "value": "Applies to all non-admin members unless overridden individually."
+    },
+    {
+      "name": "ga_delete_link_q",
+      "value": "Delete this link?"
+    },
+    {
+      "name": "ga_delete_revoked_link",
+      "value": "Delete revoked link"
+    },
+    {
+      "name": "ga_deleted_account",
+      "value": "Deleted Account"
+    },
+    {
+      "name": "ga_demote_hint",
+      "value": "This member will lose all administrator rights."
+    },
+    {
+      "name": "ga_demote_q",
+      "value": "Remove admin rights?"
+    },
+    {
+      "name": "ga_deny_all",
+      "value": "Deny all"
+    },
+    {
+      "name": "ga_direct_join",
+      "value": "Direct join"
+    },
+    {
+      "name": "ga_direct_join_approval",
+      "value": "Approve new members"
+    },
+    {
+      "name": "ga_direct_join_approval_note",
+      "value": "New members joining via invite link require admin approval."
+    },
+    {
+      "name": "ga_disabled",
+      "value": "Off"
+    },
+    {
+      "name": "ga_edit_group_info",
+      "value": "Edit group info"
+    },
+    {
+      "name": "ga_edit_link",
+      "value": "Edit invite link"
+    },
+    {
+      "name": "ga_edit_own_tag",
+      "value": "Edit own tag"
+    },
+    {
+      "name": "ga_edit_restriction",
+      "value": "Edit restrictions"
+    },
+    {
+      "name": "ga_enabled",
+      "value": "On"
+    },
+    {
+      "name": "ga_expires_at",
+      "value": "Expires %s"
+    },
+    {
+      "name": "ga_expiry_duration",
+      "value": "Expiration"
+    },
+    {
+      "name": "ga_expiry_forever",
+      "value": "No expiration"
+    },
+    {
+      "name": "ga_filter_by_source",
+      "value": "Filter by link"
+    },
+    {
+      "name": "ga_group_default_off",
+      "value": "Disabled in group defaults"
+    },
+    {
+      "name": "ga_group_members",
+      "value": "Members"
+    },
+    {
+      "name": "ga_group_type_and_join",
+      "value": "Group type & join"
+    },
+    {
+      "name": "ga_group_type_title",
+      "value": "Group type"
+    },
+    {
+      "name": "ga_history_private_note",
+      "value": "When hidden, new members only see messages sent after they joined."
+    },
+    {
+      "name": "ga_history_public_locked",
+      "value": "Chat history is always visible in public groups."
+    },
+    {
+      "name": "ga_history_visible_new",
+      "value": "Chat history for new members"
+    },
+    {
+      "name": "ga_in_group_manage",
+      "value": "Member management"
+    },
+    {
+      "name": "ga_info_visible_note",
+      "value": "Group name, photo, and description are visible to all members."
+    },
+    {
+      "name": "ga_invite_links_title",
+      "value": "Invite links"
+    },
+    {
+      "name": "ga_join_conditions",
+      "value": "Join settings"
+    },
+    {
+      "name": "ga_join_requests_title",
+      "value": "Join requests"
+    },
+    {
+      "name": "ga_join_rules",
+      "value": "Join rules"
+    },
+    {
+      "name": "ga_joined_count",
+      "value": "%s joined"
+    },
+    {
+      "name": "ga_joining_group",
+      "value": "How to join"
+    },
+    {
+      "name": "ga_kind_basic",
+      "value": "Basic group"
+    },
+    {
+      "name": "ga_kind_channel",
+      "value": "Channel"
+    },
+    {
+      "name": "ga_kind_forum",
+      "value": "Forum group"
+    },
+    {
+      "name": "ga_kind_supergroup",
+      "value": "Supergroup"
+    },
+    {
+      "name": "ga_limit_none",
+      "value": "No limit"
+    },
+    {
+      "name": "ga_link_created_no_copy",
+      "value": "Link created (copy failed)"
+    },
+    {
+      "name": "ga_link_creator",
+      "value": "Creator"
+    },
+    {
+      "name": "ga_link_detail",
+      "value": "Link details"
+    },
+    {
+      "name": "ga_link_joined_members",
+      "value": "Joined via this link"
+    },
+    {
+      "name": "ga_link_name",
+      "value": "Link name"
+    },
+    {
+      "name": "ga_link_name_hint",
+      "value": "Only visible to admins"
+    },
+    {
+      "name": "ga_links_active",
+      "value": "Active"
+    },
+    {
+      "name": "ga_links_revoked",
+      "value": "Revoked"
+    },
+    {
+      "name": "ga_load_failed_short",
+      "value": "Failed to load"
+    },
+    {
+      "name": "ga_make_private_hint",
+      "value": "Your public username will be released and may be taken by someone else."
+    },
+    {
+      "name": "ga_make_private_q",
+      "value": "Make group private?"
+    },
+    {
+      "name": "ga_manage_member",
+      "value": "Manage member"
+    },
+    {
+      "name": "ga_manage_tags",
+      "value": "Manage tags"
+    },
+    {
+      "name": "ga_manage_topics",
+      "value": "Manage topics"
+    },
+    {
+      "name": "ga_media_draft_note",
+      "value": "Changes take effect after you save permissions."
+    },
+    {
+      "name": "ga_member_limit",
+      "value": "User limit"
+    },
+    {
+      "name": "ga_member_tag",
+      "value": "Member tag"
+    },
+    {
+      "name": "ga_member_tag_hint",
+      "value": "Up to 16 characters, no emoji"
+    },
+    {
+      "name": "ga_member_tag_note",
+      "value": "Visible to everyone in messages and the member list."
+    },
+    {
+      "name": "ga_members_can",
+      "value": "What members can do"
+    },
+    {
+      "name": "ga_membership_section",
+      "value": "Membership"
+    },
+    {
+      "name": "ga_message_preview",
+      "value": "Message preview"
+    },
+    {
+      "name": "ga_mute_duration",
+      "value": "Mute duration"
+    },
+    {
+      "name": "ga_no_banned_members",
+      "value": "No banned members"
+    },
+    {
+      "name": "ga_no_invite_links",
+      "value": "No invite links yet"
+    },
+    {
+      "name": "ga_no_link_members",
+      "value": "No members joined via this link yet"
+    },
+    {
+      "name": "ga_no_members_found",
+      "value": "No matching members"
+    },
+    {
+      "name": "ga_no_pending_requests",
+      "value": "No pending join requests"
+    },
+    {
+      "name": "ga_no_pending_requests_sub",
+      "value": "New requests will appear here when users apply to join."
+    },
+    {
+      "name": "ga_no_pinned_messages",
+      "value": "No pinned messages"
+    },
+    {
+      "name": "ga_no_restricted_members",
+      "value": "No restricted members"
+    },
+    {
+      "name": "ga_not_applicable",
+      "value": "Not applicable"
+    },
+    {
+      "name": "ga_ordinary_member",
+      "value": "Member"
+    },
+    {
+      "name": "ga_other_links",
+      "value": "Other links"
+    },
+    {
+      "name": "ga_pending_count",
+      "value": "%s pending"
+    },
+    {
+      "name": "ga_pending_requests_banner",
+      "value": "%s pending join requests"
+    },
+    {
+      "name": "ga_pinned_count_title",
+      "value": "Pinned messages (%s)"
+    },
+    {
+      "name": "ga_pinned_message",
+      "value": "Pinned message"
+    },
+    {
+      "name": "ga_pinned_messages",
+      "value": "Pinned messages"
+    },
+    {
+      "name": "ga_primary_link_note",
+      "value": "The primary link cannot be revoked, only reset to invalidate the old one."
+    },
+    {
+      "name": "ga_private_group",
+      "value": "Private group"
+    },
+    {
+      "name": "ga_private_group_desc",
+      "value": "Joinable only via invite link"
+    },
+    {
+      "name": "ga_public_address",
+      "value": "Public link"
+    },
+    {
+      "name": "ga_public_group",
+      "value": "Public group"
+    },
+    {
+      "name": "ga_public_group_desc",
+      "value": "Anyone can find and join via public link"
+    },
+    {
+      "name": "ga_quick_mute",
+      "value": "Quick mute"
+    },
+    {
+      "name": "ga_quick_mute_hint",
+      "value": "Temporarily restrict this member from sending messages in %s."
+    },
+    {
+      "name": "ga_remove_member_hint",
+      "value": "The member will be removed and can rejoin later if invited."
+    },
+    {
+      "name": "ga_remove_member_q",
+      "value": "Remove this member?"
+    },
+    {
+      "name": "ga_remove_tag",
+      "value": "Remove tag"
+    },
+    {
+      "name": "ga_requests_bio_note",
+      "value": "Approved users join the group immediately."
+    },
+    {
+      "name": "ga_requests_load_failed",
+      "value": "Could not load join requests. Tap to retry."
+    },
+    {
+      "name": "ga_requires_approval",
+      "value": "Requires approval"
+    },
+    {
+      "name": "ga_requires_approval_hint",
+      "value": "User limit is unavailable when approval is enabled."
+    },
+    {
+      "name": "ga_reset_primary",
+      "value": "Reset primary link"
+    },
+    {
+      "name": "ga_reset_primary_hint",
+      "value": "The previous primary link will stop working immediately."
+    },
+    {
+      "name": "ga_reset_primary_q",
+      "value": "Reset primary link?"
+    },
+    {
+      "name": "ga_restore_group_default",
+      "value": "This member will regain default group permissions."
+    },
+    {
+      "name": "ga_restricted_and_banned",
+      "value": "Restricted & banned"
+    },
+    {
+      "name": "ga_restricted_banned_summary",
+      "value": "%1$s restricted · %2$s banned"
+    },
+    {
+      "name": "ga_restricted_forever",
+      "value": "Restricted forever"
+    },
+    {
+      "name": "ga_retention_duration",
+      "value": "Retention time"
+    },
+    {
+      "name": "ga_review_now",
+      "value": "Review"
+    },
+    {
+      "name": "ga_revoke_link",
+      "value": "Revoke link"
+    },
+    {
+      "name": "ga_revoke_link_hint",
+      "value": "Once revoked, no one can join with this link."
+    },
+    {
+      "name": "ga_revoke_link_q",
+      "value": "Revoke this link?"
+    },
+    {
+      "name": "ga_rights_changed_locked",
+      "value": "You do not have permission to edit group settings."
+    },
+    {
+      "name": "ga_role_footer_note",
+      "value": "Your current role is %s. Available options match your rights."
+    },
+    {
+      "name": "ga_saved",
+      "value": "Saved"
+    },
+    {
+      "name": "ga_search_members_hint",
+      "value": "Search members"
+    },
+    {
+      "name": "ga_section_members_rights",
+      "value": "Members & permissions"
+    },
+    {
+      "name": "ga_section_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "ga_send_content",
+      "value": "Send media & content"
+    },
+    {
+      "name": "ga_send_content_count",
+      "value": "%1$s/%2$s"
+    },
+    {
+      "name": "ga_send_interval",
+      "value": "Message interval"
+    },
+    {
+      "name": "ga_send_reactions",
+      "value": "Send reactions"
+    },
+    {
+      "name": "ga_send_text_messages",
+      "value": "Send text messages"
+    },
+    {
+      "name": "ga_separate_settings",
+      "value": "Additional settings"
+    },
+    {
+      "name": "ga_shown_in_group",
+      "value": "Shown in group"
+    },
+    {
+      "name": "ga_slow_mode_headline",
+      "value": "Slow mode: %s"
+    },
+    {
+      "name": "ga_slow_mode_note",
+      "value": "Limits how often members can send messages. Admins are exempt."
+    },
+    {
+      "name": "ga_status_banned",
+      "value": "Banned"
+    },
+    {
+      "name": "ga_status_restricted",
+      "value": "Restricted"
+    },
+    {
+      "name": "ga_tab_all",
+      "value": "All"
+    },
+    {
+      "name": "ga_tab_banned",
+      "value": "Banned"
+    },
+    {
+      "name": "ga_tab_restricted",
+      "value": "Restricted"
+    },
+    {
+      "name": "ga_tag_preview_sample",
+      "value": "Hello everyone, welcome!"
+    },
+    {
+      "name": "ga_target_not_editable",
+      "value": "You cannot edit this administrator's rights."
+    },
+    {
+      "name": "ga_time_hours_ago",
+      "value": "%sh ago"
+    },
+    {
+      "name": "ga_time_just_now",
+      "value": "Just now"
+    },
+    {
+      "name": "ga_time_minutes_ago",
+      "value": "%sm ago"
+    },
+    {
+      "name": "ga_unban",
+      "value": "Unban"
+    },
+    {
+      "name": "ga_unban_hint",
+      "value": "%s will be able to rejoin via invite link."
+    },
+    {
+      "name": "ga_unban_q",
+      "value": "Unban this user?"
+    },
+    {
+      "name": "ga_unpin_all",
+      "value": "Unpin all"
+    },
+    {
+      "name": "ga_unpin_all_hint",
+      "value": "Unpin all messages in this group. Messages will not be deleted."
+    },
+    {
+      "name": "ga_unpin_all_q",
+      "value": "Unpin all messages?"
+    },
+    {
+      "name": "ga_unrestrict",
+      "value": "Lift restrictions"
+    },
+    {
+      "name": "ga_unrestrict_hint",
+      "value": "This member will regain default group permissions."
+    },
+    {
+      "name": "ga_unrestrict_q",
+      "value": "Lift restrictions?"
+    },
+    {
+      "name": "ga_until_time",
+      "value": "Until %s"
+    },
+    {
+      "name": "ga_view_link_requests",
+      "value": "View join requests"
+    },
+    {
+      "name": "ga_you_badge",
+      "value": "You"
+    },
+    {
+      "name": "mm_one_hour",
+      "value": "1 hour"
+    },
+    {
+      "name": "ga_upgrade_supergroup_title",
+      "value": "Upgrade to Supergroup"
+    },
+    {
+      "name": "ga_upgrade_supergroup_desc",
+      "value": "Unlock granular permissions, event log, topics, and anti-spam"
+    },
+    {
+      "name": "ga_upgrade_supergroup_q",
+      "value": "Upgrade to Supergroup?"
+    },
+    {
+      "name": "ga_upgrade_supergroup_hint",
+      "value": "This action cannot be undone. Chat history and members will be preserved, and you will gain public links, event logs, anti-spam, topics, and granular permissions."
+    },
+    {
+      "name": "ga_upgrade_confirm",
+      "value": "Upgrade Now"
+    },
+    {
+      "name": "ga_upgrade_done",
+      "value": "Upgraded to supergroup"
+    },
+    {
+      "name": "ga_upgrade_note",
+      "value": "Only the owner can upgrade a basic group to a supergroup. The admin page will reopen automatically once done."
+    },
+    {
+      "name": "ga_send_welcome_messages",
+      "value": "Send Welcome Messages"
+    },
+    {
+      "name": "ga_event_log_title",
+      "value": "Recent Actions"
+    },
+    {
+      "name": "ga_safety_title",
+      "value": "Safety & Privacy"
+    },
+    {
+      "name": "ga_safety_on_count",
+      "value": "%s enabled"
+    },
+    {
+      "name": "ga_reactions_title",
+      "value": "Reactions"
+    },
+    {
+      "name": "ga_reactions_all",
+      "value": "All reactions"
+    },
+    {
+      "name": "ga_reactions_none",
+      "value": "Disabled"
+    },
+    {
+      "name": "ga_reactions_some_count",
+      "value": "%s selected"
+    },
+    {
+      "name": "ga_topics_discussion_title",
+      "value": "Topics & Discussion"
+    },
+    {
+      "name": "ga_topics_on",
+      "value": "Topics enabled"
+    },
+    {
+      "name": "ga_discussion_linked",
+      "value": "Linked"
+    },
+    {
+      "name": "ga_discussion_unlinked",
+      "value": "Not linked"
+    },
+    {
+      "name": "ga_ownership_section",
+      "value": "Ownership"
+    },
+    {
+      "name": "ga_ownership_title",
+      "value": "Ownership & Danger Zone"
+    },
+    {
+      "name": "ga_event_recent",
+      "value": "Only actions from the past 48 hours are kept"
+    },
+    {
+      "name": "ga_event_search_hint",
+      "value": "Search actor, content, or event..."
+    },
+    {
+      "name": "ga_event_all_admins",
+      "value": "All"
+    },
+    {
+      "name": "ga_event_filter_title",
+      "value": "Filter Events"
+    },
+    {
+      "name": "ga_event_filter_members",
+      "value": "Members"
+    },
+    {
+      "name": "ga_event_filter_messages",
+      "value": "Messages"
+    },
+    {
+      "name": "ga_event_filter_perms",
+      "value": "Permissions"
+    },
+    {
+      "name": "ga_event_filter_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "ga_event_filter_links",
+      "value": "Invite Links"
+    },
+    {
+      "name": "ga_event_filter_topics",
+      "value": "Topics"
+    },
+    {
+      "name": "ga_event_reset_filter",
+      "value": "Reset"
+    },
+    {
+      "name": "ga_event_apply_filter",
+      "value": "Apply"
+    },
+    {
+      "name": "ga_event_empty",
+      "value": "No matching recent actions"
+    },
+    {
+      "name": "ga_event_system_actor",
+      "value": "System / Telegram"
+    },
+    {
+      "name": "ga_event_antispam_badge",
+      "value": "Anti-spam"
+    },
+    {
+      "name": "ga_event_detail_title",
+      "value": "Event Details"
+    },
+    {
+      "name": "ga_event_type_label",
+      "value": "Action"
+    },
+    {
+      "name": "ga_event_before",
+      "value": "Before"
+    },
+    {
+      "name": "ga_event_after",
+      "value": "After"
+    },
+    {
+      "name": "ga_event_impact",
+      "value": "Details"
+    },
+    {
+      "name": "ga_event_appeal_antispam",
+      "value": "Report False Positive"
+    },
+    {
+      "name": "ga_event_appeal_sent",
+      "value": "False positive reported to Telegram"
+    },
+    {
+      "name": "ga_event_message_edited",
+      "value": "Edited a message"
+    },
+    {
+      "name": "ga_event_message_deleted",
+      "value": "Deleted a message"
+    },
+    {
+      "name": "ga_event_message_pinned",
+      "value": "Pinned a message"
+    },
+    {
+      "name": "ga_event_message_unpinned",
+      "value": "Unpinned a message"
+    },
+    {
+      "name": "ga_event_member_joined",
+      "value": "Joined the group"
+    },
+    {
+      "name": "ga_event_member_joined_link",
+      "value": "Joined via invite link"
+    },
+    {
+      "name": "ga_event_member_joined_request",
+      "value": "Joined by approval"
+    },
+    {
+      "name": "ga_event_member_invited",
+      "value": "Invited a member"
+    },
+    {
+      "name": "ga_event_member_left",
+      "value": "Left the group"
+    },
+    {
+      "name": "ga_event_member_promoted",
+      "value": "Changed admin rights"
+    },
+    {
+      "name": "ga_event_member_restricted",
+      "value": "Changed member restrictions"
+    },
+    {
+      "name": "ga_event_member_tag_changed",
+      "value": "Changed member tag"
+    },
+    {
+      "name": "ga_event_title_changed",
+      "value": "Changed group title"
+    },
+    {
+      "name": "ga_event_desc_changed",
+      "value": "Changed group description"
+    },
+    {
+      "name": "ga_event_photo_changed",
+      "value": "Changed group photo"
+    },
+    {
+      "name": "ga_event_username_changed",
+      "value": "Changed public username"
+    },
+    {
+      "name": "ga_event_permissions_changed",
+      "value": "Changed default permissions"
+    },
+    {
+      "name": "ga_event_slow_mode_changed",
+      "value": "Changed slow mode delay"
+    },
+    {
+      "name": "ga_event_auto_delete_changed",
+      "value": "Changed auto-delete timer"
+    },
+    {
+      "name": "ga_event_history_toggled",
+      "value": "Toggled chat history visibility"
+    },
+    {
+      "name": "ga_event_protected_toggled",
+      "value": "Toggled content protection"
+    },
+    {
+      "name": "ga_event_antispam_toggled",
+      "value": "Toggled aggressive anti-spam"
+    },
+    {
+      "name": "ga_event_forum_toggled",
+      "value": "Toggled topics mode"
+    },
+    {
+      "name": "ga_event_reactions_changed",
+      "value": "Changed available reactions"
+    },
+    {
+      "name": "ga_event_linked_chat_changed",
+      "value": "Changed linked discussion group"
+    },
+    {
+      "name": "ga_event_link_edited",
+      "value": "Edited an invite link"
+    },
+    {
+      "name": "ga_event_link_revoked",
+      "value": "Revoked an invite link"
+    },
+    {
+      "name": "ga_event_link_deleted",
+      "value": "Deleted an invite link"
+    },
+    {
+      "name": "ga_event_topic_created",
+      "value": "Created a topic"
+    },
+    {
+      "name": "ga_event_topic_edited",
+      "value": "Edited a topic"
+    },
+    {
+      "name": "ga_event_topic_closed_toggled",
+      "value": "Closed or reopened a topic"
+    },
+    {
+      "name": "ga_event_topic_hidden_toggled",
+      "value": "Hid or unhid a topic"
+    },
+    {
+      "name": "ga_event_topic_deleted",
+      "value": "Deleted a topic"
+    },
+    {
+      "name": "ga_event_topic_pinned",
+      "value": "Pinned or unpinned a topic"
+    },
+    {
+      "name": "ga_event_unknown",
+      "value": "Other admin action"
+    },
+    {
+      "name": "ga_safety_section_abuse",
+      "value": "Anti-Spam"
+    },
+    {
+      "name": "ga_safety_antispam",
+      "value": "Aggressive Anti-Spam"
+    },
+    {
+      "name": "ga_safety_antispam_sub",
+      "value": "Let Telegram automatically remove suspected spam. Appeals are available in Recent Actions."
+    },
+    {
+      "name": "ga_safety_section_privacy",
+      "value": "Privacy & Visibility"
+    },
+    {
+      "name": "ga_safety_hide_members",
+      "value": "Hide Members"
+    },
+    {
+      "name": "ga_safety_hide_members_sub",
+      "value": "Only admins can view the full member list"
+    },
+    {
+      "name": "ga_safety_section_messages",
+      "value": "Content Protection"
+    },
+    {
+      "name": "ga_safety_protected_content",
+      "value": "Restrict Saving Content"
+    },
+    {
+      "name": "ga_safety_protected_content_sub",
+      "value": "Prevent members from forwarding, saving, or copying messages and media"
+    },
+    {
+      "name": "ga_safety_view_events",
+      "value": "View Recent Actions & Appeals"
+    },
+    {
+      "name": "ga_safety_footer_note",
+      "value": "Some options depend on group size and Telegram eligibility and will appear disabled when unavailable."
+    },
+    {
+      "name": "ga_reactions_members_can",
+      "value": "Allowed Reactions"
+    },
+    {
+      "name": "ga_reactions_some",
+      "value": "Only selected reactions"
+    },
+    {
+      "name": "ga_reactions_selected_count",
+      "value": "%s reactions selected"
+    },
+    {
+      "name": "ga_reactions_footer_note",
+      "value": "When disabled, members cannot add reactions to messages in this chat."
+    },
+    {
+      "name": "ga_topics_mode_section",
+      "value": "Topics Mode"
+    },
+    {
+      "name": "ga_topics_mode_toggle",
+      "value": "Enable Topics"
+    },
+    {
+      "name": "ga_topics_mode_note",
+      "value": "Organize group messages into separate topic threads. Admins can pin or hide topics."
+    },
+    {
+      "name": "ga_topics_disabled_linked",
+      "value": "Unlink this group from its channel before enabling Topics."
+    },
+    {
+      "name": "ga_join_to_send",
+      "value": "Join to Send Messages"
+    },
+    {
+      "name": "ga_join_to_send_sub",
+      "value": "Require visitors in a linked discussion group to join before sending messages"
+    },
+    {
+      "name": "ga_discussion_section",
+      "value": "Discussion Group"
+    },
+    {
+      "name": "ga_discussion_group",
+      "value": "Discussion Group"
+    },
+    {
+      "name": "ga_not_linked",
+      "value": "Not linked"
+    },
+    {
+      "name": "ga_linked_channel",
+      "value": "Linked Channel"
+    },
+    {
+      "name": "ga_discussion_link_from_channel",
+      "value": "To change or unlink the discussion group, manage it from the linked channel."
+    },
+    {
+      "name": "ga_discussion_unavailable_forum",
+      "value": "Forum groups cannot be linked as a channel discussion group."
+    },
+    {
+      "name": "ga_pick_discussion_title",
+      "value": "Choose Discussion Group"
+    },
+    {
+      "name": "ga_no_suitable_discussions",
+      "value": "No suitable supergroups found (must be owned by you and not a forum)"
+    },
+    {
+      "name": "ga_unlink_discussion",
+      "value": "Unlink Discussion Group"
+    },
+    {
+      "name": "ga_unlink_discussion_q",
+      "value": "Unlink Discussion Group?"
+    },
+    {
+      "name": "ga_unlink_discussion_hint",
+      "value": "New channel posts will no longer appear in the group. Existing messages remain intact."
+    },
+    {
+      "name": "ga_danger_section",
+      "value": "Danger Zone"
+    },
+    {
+      "name": "ga_ownership_creator_only",
+      "value": "Only the owner can transfer ownership or delete this group."
+    },
+    {
+      "name": "ga_transfer_title",
+      "value": "Transfer Ownership"
+    },
+    {
+      "name": "ga_transfer_entry_sub",
+      "value": "Transfer creator rights to another member"
+    },
+    {
+      "name": "ga_transfer_desc",
+      "value": "The selected member will become the new owner and your role will change to administrator. Two-step verification password is required."
+    },
+    {
+      "name": "ga_transfer_pick_recipient",
+      "value": "Choose New Owner"
+    },
+    {
+      "name": "ga_recipient_admin",
+      "value": "Admin"
+    },
+    {
+      "name": "ga_recipient_member",
+      "value": "Member"
+    },
+    {
+      "name": "ga_transfer_elig_ok",
+      "value": "Your account is eligible to transfer ownership."
+    },
+    {
+      "name": "ga_transfer_elig_2fa_needed",
+      "value": "Enable Two-Step Verification in Privacy & Security before transferring ownership."
+    },
+    {
+      "name": "ga_transfer_elig_pw_fresh",
+      "value": "Your 2FA password was changed too recently. Try again in %s."
+    },
+    {
+      "name": "ga_transfer_elig_session_fresh",
+      "value": "This session is too new. Try again in %s."
+    },
+    {
+      "name": "ga_transfer_elig_unknown",
+      "value": "Unable to verify transfer eligibility right now."
+    },
+    {
+      "name": "ga_transfer_headline",
+      "value": "Transfer ownership to %s"
+    },
+    {
+      "name": "ga_transfer_ack",
+      "value": "I understand I cannot reclaim ownership myself"
+    },
+    {
+      "name": "ga_transfer_next_verify",
+      "value": "Continue to Password Verification"
+    },
+    {
+      "name": "ga_transfer_verify_2fa",
+      "value": "Verify 2FA Password"
+    },
+    {
+      "name": "ga_transfer_2fa_hint",
+      "value": "Enter your Telegram Two-Step Verification password to confirm."
+    },
+    {
+      "name": "ga_transfer_password_hint",
+      "value": "2FA Password"
+    },
+    {
+      "name": "ga_transfer_confirm_btn",
+      "value": "Confirm Transfer"
+    },
+    {
+      "name": "ga_transfer_wrong_password",
+      "value": "Incorrect password. Please try again."
+    },
+    {
+      "name": "ga_transfer_done",
+      "value": "Ownership transferred"
+    },
+    {
+      "name": "ga_transfer_footer_note",
+      "value": "Ownership transfer requires 2FA and Telegram session security checks."
+    },
+    {
+      "name": "ga_please_verify",
+      "value": "Please enter your 2FA password"
+    },
+    {
+      "name": "ga_dissolve_title",
+      "value": "Delete Group"
+    },
+    {
+      "name": "ga_dissolve_entry_sub",
+      "value": "Permanently delete the group for everyone"
+    },
+    {
+      "name": "ga_dissolve_headline",
+      "value": "Delete \"%s\" permanently?"
+    },
+    {
+      "name": "ga_dissolve_impact",
+      "value": "This deletes the group and all messages for all %s members."
+    },
+    {
+      "name": "ga_dissolve_input_label",
+      "value": "Type the exact group title to confirm"
+    },
+    {
+      "name": "ga_dissolve_ack",
+      "value": "I understand this action cannot be undone"
+    },
+    {
+      "name": "ga_dissolve_confirm_btn",
+      "value": "Delete Group Permanently"
+    },
+    {
+      "name": "ga_dissolve_done",
+      "value": "Group deleted"
+    },
+    {
+      "name": "ga_dissolve_footer_note",
+      "value": "Once deleted, invite links and history cannot be recovered."
     }
   ]
 }

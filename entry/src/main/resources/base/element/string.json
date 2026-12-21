@@ -2434,7 +2434,7 @@
     },
     {
       "name": "accent_profile_updated",
-      "value": "资料页颜色已更新，App 主色已联动（已打开的页面重进后生效）"
+      "value": "资料页颜色已更新"
     },
     {
       "name": "accent_waiting_palette",
@@ -12926,7 +12926,7 @@
     },
     {
       "name": "mc_info_off",
-      "value": "开启音乐中心以查看音源、码率与格式信息"
+      "value": "开启音乐中心，查看音源信息、使用播放列表和添加到合集。"
     },
     {
       "name": "mc_cast",
@@ -13042,7 +13042,7 @@
     },
     {
       "name": "mc_shuffle",
-      "value": "随机播放"
+      "value": "随机起播"
     },
     {
       "name": "mc_delete_collection",
@@ -14591,6 +14591,1966 @@
     {
       "name": "ms_video_quality_original",
       "value": "原片（最高）"
+    },
+    {
+      "name": "ap_display_mode",
+      "value": "显示模式"
+    },
+    {
+      "name": "ap_mode_light_short",
+      "value": "浅色"
+    },
+    {
+      "name": "ap_mode_dark_short",
+      "value": "深色"
+    },
+    {
+      "name": "ap_section_interface",
+      "value": "界面"
+    },
+    {
+      "name": "ap_section_chats",
+      "value": "聊天"
+    },
+    {
+      "name": "ap_section_background",
+      "value": "背景"
+    },
+    {
+      "name": "ap_section_preview",
+      "value": "预览"
+    },
+    {
+      "name": "ap_accent_system_default",
+      "value": "系统默认"
+    },
+    {
+      "name": "ap_accent_status_use",
+      "value": "状态栏图标使用强调色"
+    },
+    {
+      "name": "ap_accent_status_use_sub",
+      "value": "关闭后，状态栏图标会随浅色和深色模式自动切换黑白"
+    },
+    {
+      "name": "ap_accent_account_link_sub",
+      "value": "同步到账号的名字色与资料页颜色"
+    },
+    {
+      "name": "ap_bubbles_title",
+      "value": "消息气泡"
+    },
+    {
+      "name": "ap_bubbles_sub",
+      "value": "字号 %1$d pt · 圆角 %2$d pt"
+    },
+    {
+      "name": "ap_bubbles_reset_colors",
+      "value": "恢复浅色和深色气泡颜色"
+    },
+    {
+      "name": "ap_bubbles_colors_light",
+      "value": "浅色气泡颜色"
+    },
+    {
+      "name": "ap_bubbles_colors_dark",
+      "value": "深色气泡颜色"
+    },
+    {
+      "name": "ap_material_preview_home",
+      "value": "首页"
+    },
+    {
+      "name": "ap_material_preview_chat",
+      "value": "聊天"
+    },
+    {
+      "name": "ap_material_light_sheet_title",
+      "value": "选择沉浸光感等级"
+    },
+    {
+      "name": "ap_material_light_level",
+      "value": "光感等级"
+    },
+    {
+      "name": "ap_material_opacity_list",
+      "value": "列表不透明度"
+    },
+    {
+      "name": "ap_material_opacity_bubble",
+      "value": "气泡不透明度"
+    },
+    {
+      "name": "ap_material_opacity_sub",
+      "value": "省电模式或关闭透明度时自动回退到纯色"
+    },
+    {
+      "name": "ap_material_opacity_solid",
+      "value": "纯色（100%）"
+    },
+    {
+      "name": "ap_material_opacity_pct",
+      "value": "%1$d%%"
+    },
+    {
+      "name": "ap_material_edge_blur_sub",
+      "value": "控制屏幕顶部与底部的渐隐模糊"
+    },
+    {
+      "name": "ap_material_edge_blur_on",
+      "value": "已开启"
+    },
+    {
+      "name": "ap_material_edge_blur_off",
+      "value": "已关闭"
+    },
+    {
+      "name": "ap_edge_blur_by_page",
+      "value": "按页面调整"
+    },
+    {
+      "name": "ap_edge_blur_by_page_sub",
+      "value": "为聊天、列表或其他页面单独覆盖顶部与底部"
+    },
+    {
+      "name": "ap_edge_blur_top_short",
+      "value": "顶部"
+    },
+    {
+      "name": "ap_edge_blur_bottom_short",
+      "value": "底部"
+    },
+    {
+      "name": "ap_chat_list_title",
+      "value": "聊天列表"
+    },
+    {
+      "name": "ap_chat_list_preview_name",
+      "value": "Petrel 设计组"
+    },
+    {
+      "name": "ap_chat_list_preview_msg",
+      "value": "新版外观设置已经完成分拆，预览和调节更直观了。"
+    },
+    {
+      "name": "ap_chat_list_preview_time",
+      "value": "09:42"
+    },
+    {
+      "name": "ap_chat_list_related",
+      "value": "相关设置"
+    },
+    {
+      "name": "ap_app_bg_title",
+      "value": "应用背景"
+    },
+    {
+      "name": "ap_chat_bg_title",
+      "value": "聊天背景"
+    },
+    {
+      "name": "ap_split_unified_bg_note",
+      "value": "分栏统一背景已开启，两栏共用应用背景。"
+    },
+    {
+      "name": "ap_bg_source_system",
+      "value": "系统默认"
+    },
+    {
+      "name": "ap_bg_source_local",
+      "value": "本机图片"
+    },
+    {
+      "name": "ap_bg_source_solid",
+      "value": "纯色"
+    },
+    {
+      "name": "ap_bg_source_pattern",
+      "value": "图案"
+    },
+    {
+      "name": "ap_bg_source_gradient",
+      "value": "渐变"
+    },
+    {
+      "name": "ap_bg_source_photo",
+      "value": "网络壁纸"
+    },
+    {
+      "name": "ap_bg_preview_home",
+      "value": "首页效果"
+    },
+    {
+      "name": "ap_bg_preview_chat",
+      "value": "聊天效果"
+    },
+    {
+      "name": "ap_bg_preview_raw",
+      "value": "背景图"
+    },
+    {
+      "name": "ap_bg_preview_fullscreen",
+      "value": "全屏预览"
+    },
+    {
+      "name": "ap_bg_local_sheet_title",
+      "value": "相册与本机图片"
+    },
+    {
+      "name": "ap_bg_local_sheet_sub",
+      "value": "仅保存在本机，不上传到 Telegram 服务器"
+    },
+    {
+      "name": "ap_bg_local_sheet_entry",
+      "value": "相册与本机图片"
+    },
+    {
+      "name": "ap_bg_local_clear_sub",
+      "value": "只清除本机覆盖，保留账号默认背景"
+    },
+    {
+      "name": "ap_bg_gallery_title",
+      "value": "背景库"
+    },
+    {
+      "name": "ap_bg_gallery_retry",
+      "value": "加载失败，点击重试"
+    },
+    {
+      "name": "ap_bg_pattern_strength",
+      "value": "图案浓度"
+    },
+    {
+      "name": "ap_bg_dim_amount",
+      "value": "深色遮罩"
+    },
+    {
+      "name": "ap_bg_reset_app",
+      "value": "恢复应用背景默认"
+    },
+    {
+      "name": "ap_bg_reset_chat_local",
+      "value": "移除本机聊天背景"
+    },
+    {
+      "name": "ap_bg_reset_chat_account",
+      "value": "恢复账号默认聊天背景"
+    },
+    {
+      "name": "ap_bg_confirm_apply_title",
+      "value": "修改账号默认背景？"
+    },
+    {
+      "name": "ap_bg_confirm_apply_body",
+      "value": "此操作会同步修改你的账号默认聊天背景，所有设备都会更新。"
+    },
+    {
+      "name": "ap_bg_confirm_apply_cta",
+      "value": "设为账号默认"
+    },
+    {
+      "name": "ap_bg_confirm_reset_title",
+      "value": "恢复账号默认背景？"
+    },
+    {
+      "name": "ap_bg_confirm_reset_body",
+      "value": "将清除账号同步的默认聊天背景，恢复为系统纯色底。"
+    },
+    {
+      "name": "ap_bg_confirm_reset_cta",
+      "value": "恢复默认"
+    },
+    {
+      "name": "ap_bg_confirm_cancel",
+      "value": "取消"
+    },
+    {
+      "name": "ap_account_colors_title",
+      "value": "账号颜色"
+    },
+    {
+      "name": "ap_account_colors_local_link",
+      "value": "应用强调色（本机）"
+    },
+    {
+      "name": "ap_account_colors_local_link_sub",
+      "value": "只改变这台设备上的按钮、链接与选中态颜色"
+    },
+    {
+      "name": "ap_icon_clear_hint",
+      "value": "透明分层图标在桌面随壁纸显现"
+    },
+    {
+      "name": "ap_power_material_link",
+      "value": "材质与光感"
+    },
+    {
+      "name": "ap_power_material_link_sub",
+      "value": "切换纯色或调整玻璃厚度与透明度"
+    },
+    {
+      "name": "ap_settings_moved_kw_appearance",
+      "value": "appearance theme dark night mode accent bubble material glass blur icon background wallpaper 外观 主题 深色 浅色 夜间 强调色 气泡 材质 玻璃 边缘虚化 图标 背景 壁纸"
+    },
+    {
+      "name": "ap_settings_moved_kw_interaction",
+      "value": "hide pinned send by enter in-app browser link 隐藏置顶 回车 发送 内置浏览器 链接"
+    },
+    {
+      "name": "ap_settings_moved_kw_power",
+      "value": "reduce animation animated sticker emoji material glass 减弱动态 动效 贴纸 表情 材质 玻璃"
+    },
+    {
+      "name": "ap_settings_moved_kw_profile",
+      "value": "account color name profile colour 账号颜色 名字颜色 资料页颜色"
+    },
+    {
+      "name": "ap_bg_empty_uploaded",
+      "value": "暂无已导入的本机图片"
+    },
+    {
+      "name": "ap_color_reset_item",
+      "value": "恢复默认"
+    },
+    {
+      "name": "ap_bg_fullscreen_close",
+      "value": "关闭"
+    },
+    {
+      "name": "ap_bg_solid_mode_hint",
+      "value": "纯色模式会完全遮挡应用背景，点此切换材质模式"
+    },
+    {
+      "name": "ap_bg_opaque_panel_hint",
+      "value": "列表面板当前为不透明，调整后可在首页透出应用背景"
+    },
+    {
+      "name": "ap_bg_adjust_list_opacity",
+      "value": "调整列表底色"
+    },
+    {
+      "name": "ap_bg_confirm_apply_replaces_local",
+      "value": "此操作会同步修改账号默认聊天背景，并移除当前模式的本机图片覆盖。"
+    },
+    {
+      "name": "ap_bubbles_reset_confirm_title",
+      "value": "恢复默认气泡颜色？"
+    },
+    {
+      "name": "ap_bubbles_reset_confirm_body",
+      "value": "将清除浅色与深色模式下自定义的发送和接收气泡颜色，恢复为默认配色。"
+    },
+    {
+      "name": "ap_bubbles_reset_confirm_cta",
+      "value": "恢复默认"
+    },
+    {
+      "name": "ap_account_colors_sync_notice",
+      "value": "以下颜色会同步到你的 Telegram 账号，其他用户也能看到。点击色块仅在上方预览，点击「同步到账号」后生效。"
+    },
+    {
+      "name": "ap_account_colors_sync_cta",
+      "value": "同步到账号"
+    },
+    {
+      "name": "ap_account_colors_discard",
+      "value": "还原"
+    },
+    {
+      "name": "ap_account_colors_synced",
+      "value": "已同步到账号"
+    },
+    {
+      "name": "ap_account_colors_load_failed",
+      "value": "无法读取账号当前颜色配置，为避免覆盖原有自定义背景表情，已暂停提交。"
+    },
+    {
+      "name": "ap_account_colors_retry",
+      "value": "重试"
+    },
+    {
+      "name": "ap_account_profile_preview",
+      "value": "资料页顶部预览"
+    },
+    {
+      "name": "ap_bg_confirm_apply_mode_body",
+      "value": "此操作会同步修改你的账号%1$s默认聊天背景，所有设备都会更新。"
+    },
+    {
+      "name": "ap_bg_confirm_apply_mode_replaces_local",
+      "value": "此操作会同步修改账号%1$s默认聊天背景，并移除当前%1$s模式的本机图片覆盖。"
+    },
+    {
+      "name": "ap_bg_confirm_reset_mode_body",
+      "value": "将清除账号同步的%1$s默认聊天背景，恢复为系统纯色底。"
+    },
+    {
+      "name": "ap_bg_confirm_reset_keeps_local",
+      "value": "将清除账号同步的%1$s默认聊天背景；你设置的本机%1$s图片仍会继续显示。"
+    },
+    {
+      "name": "ap_bg_confirm_follow_both_title",
+      "value": "跟随系统纯色？"
+    },
+    {
+      "name": "ap_bg_confirm_follow_both_body",
+      "value": "将同时移除本机%1$s图片并清除账号同步的%1$s默认聊天背景，恢复为系统纯色底。"
+    },
+    {
+      "name": "ap_bg_reset_chat_local_mode",
+      "value": "移除本机%1$s聊天图片"
+    },
+    {
+      "name": "ap_bg_reset_chat_account_mode",
+      "value": "恢复账号%1$s默认聊天背景"
+    },
+    {
+      "name": "ap_bg_reset_app_mode",
+      "value": "恢复本机%1$s应用背景"
+    },
+    {
+      "name": "ap_chat_preview_date",
+      "value": "今天"
+    },
+    {
+      "name": "ap_material_power_paused",
+      "value": "省电模式已开启，气泡透明效果已自动暂停"
+    },
+    {
+      "name": "ap_chat_list_solid_opacity_hint",
+      "value": "当前为纯色模式，点此前往材质与光感开启半透明"
+    },
+    {
+      "name": "ap_chat_list_preview_name_2",
+      "value": "通知与动态"
+    },
+    {
+      "name": "ap_chat_list_preview_msg_2",
+      "value": "支持按两行或三行预览消息密度，让未读内容一眼可见。"
+    },
+    {
+      "name": "ap_chat_list_preview_time_2",
+      "value": "09:18"
+    },
+    {
+      "name": "ap_edge_blur_list_scope_note",
+      "value": "聊天列表的顶部虚化作用于「已归档聊天」，首页、联系人、设置与搜索仅使用底部虚化。"
+    },
+    {
+      "name": "ap_edge_blur_a11y_switch",
+      "value": "%1$s，%2$s虚化，%3$s"
+    },
+    {
+      "name": "ap_edge_blur_preview_target",
+      "value": "预览：%1$s"
+    },
+    {
+      "name": "mb_read_today",
+      "value": "今天 %1$s"
+    },
+    {
+      "name": "mb_read_yesterday",
+      "value": "昨天 %1$s"
+    },
+    {
+      "name": "mb_read_by_count",
+      "value": "%1$d 人已读"
+    },
+    {
+      "name": "mb_read_by_title",
+      "value": "已读成员（%1$d）"
+    },
+    {
+      "name": "mb_read_date_hidden",
+      "value": "显示已读时间"
+    },
+    {
+      "name": "mb_read_viewers_empty",
+      "value": "暂无已读记录"
+    },
+    {
+      "name": "mb_read_viewers_failed",
+      "value": "加载已读名单失败"
+    },
+    {
+      "name": "mc_empty_play_title",
+      "value": "还没选歌"
+    },
+    {
+      "name": "mc_empty_play_desc",
+      "value": "可以从聊天里收到的音乐开始，也可以搜索歌曲、歌手或专辑。"
+    },
+    {
+      "name": "mc_empty_play_cta",
+      "value": "去挑一首"
+    },
+    {
+      "name": "mc_empty_play_list",
+      "value": "查看播放列表"
+    },
+    {
+      "name": "mc_source_msg",
+      "value": "原消息"
+    },
+    {
+      "name": "mc_source_post",
+      "value": "原帖"
+    },
+    {
+      "name": "mc_longpost_no_collect",
+      "value": "长帖中的音乐暂不支持加入合集"
+    },
+    {
+      "name": "mc_cast_switch_section",
+      "value": "切换输出"
+    },
+    {
+      "name": "mc_cast_empty_sub",
+      "value": "可以打开系统流转选择器查看设备。"
+    },
+    {
+      "name": "mc_playlist_source",
+      "value": "聊天曲库"
+    },
+    {
+      "name": "mc_add_to_hint",
+      "value": "可选多个合集。勾选即加入，取消勾选即移出。"
+    },
+    {
+      "name": "mc_create_duplicate",
+      "value": "已有同名合集，请换一个名称"
+    },
+    {
+      "name": "mc_empty_collections_title",
+      "value": "还没有合集"
+    },
+    {
+      "name": "mc_empty_collections_desc",
+      "value": "可以把聊天里的音频消息整理成合集，合集只保存在本机。"
+    },
+    {
+      "name": "mc_detail_tracks",
+      "value": "歌曲"
+    },
+    {
+      "name": "mc_detail_unavailable",
+      "value": "%1$d 首歌曲暂不可用，可能无法读取原消息。"
+    },
+    {
+      "name": "mc_delete_confirm_title",
+      "value": "删除「%1$s」？"
+    },
+    {
+      "name": "mc_delete_confirm_desc",
+      "value": "这个合集将从本机移除。聊天里的原消息和其他合集都会保留。"
+    },
+    {
+      "name": "mc_search_intro",
+      "value": "输入后会自动搜索聊天曲库和 %1$s。\n使用 %2$s 需要手动发起搜索。"
+    },
+    {
+      "name": "mc_search_all_count",
+      "value": "全部歌曲 · %1$d"
+    },
+    {
+      "name": "mc_search_library_count",
+      "value": "聊天曲库 · %1$d"
+    },
+    {
+      "name": "mc_search_library_empty_sub",
+      "value": "收到的音频消息会显示在这里。"
+    },
+    {
+      "name": "mc_search_chatbot_btn",
+      "value": "搜索"
+    },
+    {
+      "name": "mc_search_chatbot_again",
+      "value": "重新搜"
+    },
+    {
+      "name": "mc_search_chatbot_retry",
+      "value": "重试"
+    },
+    {
+      "name": "mc_search_bot_note",
+      "value": "自动搜索。播放时会复用已有消息，或将歌曲发到与该机器人的私聊。"
+    },
+    {
+      "name": "emoji_hint_input",
+      "value": "点按输入"
+    },
+    {
+      "name": "emoji_hint_send",
+      "value": "点按发送"
+    },
+    {
+      "name": "sp_search_custom_emoji",
+      "value": "搜索自定义表情"
+    },
+    {
+      "name": "sp_custom_emoji_section",
+      "value": "自定义表情"
+    },
+    {
+      "name": "sp_search_results",
+      "value": "搜索结果"
+    },
+    {
+      "name": "sp_preview_drag_hint",
+      "value": "滑入图片发送，原地松开取消"
+    },
+    {
+      "name": "sp_preview_release_send",
+      "value": "松开发送"
+    },
+    {
+      "name": "dm_back_edit",
+      "value": "返回修改"
+    },
+    {
+      "name": "dm_confirm_execute",
+      "value": "确认执行"
+    },
+    {
+      "name": "dm_irreversible_note",
+      "value": "这些操作不可撤销，请确认影响范围后再执行。"
+    },
+    {
+      "name": "dm_review_steps",
+      "value": "将对 %s 执行以下操作："
+    },
+    {
+      "name": "dm_review_title",
+      "value": "确认处理范围"
+    },
+    {
+      "name": "ft_hide_general",
+      "value": "隐藏综合话题"
+    },
+    {
+      "name": "ft_show_general",
+      "value": "显示综合话题"
+    },
+    {
+      "name": "ga_add_admin",
+      "value": "添加管理员"
+    },
+    {
+      "name": "ga_admin_editable_note",
+      "value": "仅可编辑由你任命或权限低于你的管理员。"
+    },
+    {
+      "name": "ga_admin_team_count",
+      "value": "管理团队（%s）"
+    },
+    {
+      "name": "ga_admins_title",
+      "value": "管理员"
+    },
+    {
+      "name": "ga_all_sources",
+      "value": "全部来源"
+    },
+    {
+      "name": "ga_allow_all",
+      "value": "全部允许"
+    },
+    {
+      "name": "ga_allowed_count",
+      "value": "已允许 %1$s / %2$s 项"
+    },
+    {
+      "name": "ga_approve_all",
+      "value": "全部同意"
+    },
+    {
+      "name": "ga_approve_all_hint",
+      "value": "将通过当前筛选下的 %s 条入群申请。"
+    },
+    {
+      "name": "ga_approve_all_q",
+      "value": "确认全部同意？"
+    },
+    {
+      "name": "ga_auto_delete_note",
+      "value": "自动删除仅影响之后新发送的消息，已有历史消息不会被清除。"
+    },
+    {
+      "name": "ga_auto_delete_summary",
+      "value": "当前：%s"
+    },
+    {
+      "name": "ga_avatar_updated",
+      "value": "头像已更新"
+    },
+    {
+      "name": "ga_back_to_admin",
+      "value": "返回群管理"
+    },
+    {
+      "name": "ga_ban_member_q",
+      "value": "确认封禁此成员？"
+    },
+    {
+      "name": "ga_basic_group_type_note",
+      "value": "普通群暂不支持公开用户名或入群审批；升级为超级群后可使用。"
+    },
+    {
+      "name": "ga_batch_approved_done",
+      "value": "已全部通过入群申请"
+    },
+    {
+      "name": "ga_batch_declined_done",
+      "value": "已全部拒绝入群申请"
+    },
+    {
+      "name": "ga_can_rejoin",
+      "value": "移出后仍可重新加入"
+    },
+    {
+      "name": "ga_cannot_rejoin",
+      "value": "封禁后无法自行加入"
+    },
+    {
+      "name": "ga_change_avatar",
+      "value": "更换群头像"
+    },
+    {
+      "name": "ga_chat_history",
+      "value": "聊天记录"
+    },
+    {
+      "name": "ga_clean_sender_messages",
+      "value": "同时清除该成员消息"
+    },
+    {
+      "name": "ga_clear_bio",
+      "value": "清空简介"
+    },
+    {
+      "name": "ga_clear_bio_hint",
+      "value": "简介清空后，群资料页将不再显示描述内容。"
+    },
+    {
+      "name": "ga_clear_bio_q",
+      "value": "确认清空简介？"
+    },
+    {
+      "name": "ga_clear_revoked",
+      "value": "清空已撤销链接"
+    },
+    {
+      "name": "ga_clear_revoked_hint",
+      "value": "将永久删除你创建的全部已撤销邀请链接。"
+    },
+    {
+      "name": "ga_clear_revoked_q",
+      "value": "确认清空已撤销链接？"
+    },
+    {
+      "name": "ga_confirm_demote",
+      "value": "确认撤销"
+    },
+    {
+      "name": "ga_confirm_mute",
+      "value": "禁言 %s"
+    },
+    {
+      "name": "ga_confirm_private",
+      "value": "设为私密"
+    },
+    {
+      "name": "ga_confirm_unban",
+      "value": "确认解封"
+    },
+    {
+      "name": "ga_copy_failed",
+      "value": "复制失败"
+    },
+    {
+      "name": "ga_copy_link",
+      "value": "复制链接"
+    },
+    {
+      "name": "ga_count_items",
+      "value": "%s 条"
+    },
+    {
+      "name": "ga_count_people",
+      "value": "%s 人"
+    },
+    {
+      "name": "ga_create_link",
+      "value": "创建邀请链接"
+    },
+    {
+      "name": "ga_create_topics",
+      "value": "创建话题"
+    },
+    {
+      "name": "ga_created_by_me",
+      "value": "由我创建"
+    },
+    {
+      "name": "ga_decline_all",
+      "value": "全部拒绝"
+    },
+    {
+      "name": "ga_decline_all_hint",
+      "value": "将拒绝当前筛选下的 %s 条入群申请。"
+    },
+    {
+      "name": "ga_decline_all_q",
+      "value": "确认全部拒绝？"
+    },
+    {
+      "name": "ga_default_perms_note",
+      "value": "以上权限适用于所有非管理员成员，管理员可在「限制」中单独覆盖。"
+    },
+    {
+      "name": "ga_delete_link_q",
+      "value": "确认删除此链接？"
+    },
+    {
+      "name": "ga_delete_revoked_link",
+      "value": "删除已撤销链接"
+    },
+    {
+      "name": "ga_deleted_account",
+      "value": "已注销账号"
+    },
+    {
+      "name": "ga_demote_hint",
+      "value": "撤销后该成员将恢复为普通成员，不再拥有管理权限。"
+    },
+    {
+      "name": "ga_demote_q",
+      "value": "撤销管理员权限？"
+    },
+    {
+      "name": "ga_deny_all",
+      "value": "全部禁止"
+    },
+    {
+      "name": "ga_direct_join",
+      "value": "直接加入"
+    },
+    {
+      "name": "ga_direct_join_approval",
+      "value": "通过链接加入需审批"
+    },
+    {
+      "name": "ga_direct_join_approval_note",
+      "value": "开启后，新成员通过邀请链接加入时需由管理员审核。"
+    },
+    {
+      "name": "ga_disabled",
+      "value": "未开启"
+    },
+    {
+      "name": "ga_edit_group_info",
+      "value": "编辑群信息"
+    },
+    {
+      "name": "ga_edit_link",
+      "value": "编辑邀请链接"
+    },
+    {
+      "name": "ga_edit_own_tag",
+      "value": "编辑自己的标签"
+    },
+    {
+      "name": "ga_edit_restriction",
+      "value": "编辑限制"
+    },
+    {
+      "name": "ga_enabled",
+      "value": "已开启"
+    },
+    {
+      "name": "ga_expires_at",
+      "value": "过期于 %s"
+    },
+    {
+      "name": "ga_expiry_duration",
+      "value": "有效期"
+    },
+    {
+      "name": "ga_expiry_forever",
+      "value": "永久有效"
+    },
+    {
+      "name": "ga_filter_by_source",
+      "value": "按来源筛选"
+    },
+    {
+      "name": "ga_group_default_off",
+      "value": "群默认已关闭"
+    },
+    {
+      "name": "ga_group_members",
+      "value": "群成员"
+    },
+    {
+      "name": "ga_group_type_and_join",
+      "value": "群类型与加入方式"
+    },
+    {
+      "name": "ga_group_type_title",
+      "value": "群类型"
+    },
+    {
+      "name": "ga_history_private_note",
+      "value": "隐藏后，新加入成员只能看到入群后的新消息。"
+    },
+    {
+      "name": "ga_history_public_locked",
+      "value": "公开群的聊天记录始终对新成员可见。"
+    },
+    {
+      "name": "ga_history_visible_new",
+      "value": "新成员可见历史记录"
+    },
+    {
+      "name": "ga_in_group_manage",
+      "value": "群内管理"
+    },
+    {
+      "name": "ga_info_visible_note",
+      "value": "群名称、头像与简介将对群内所有成员可见。"
+    },
+    {
+      "name": "ga_invite_links_title",
+      "value": "邀请链接"
+    },
+    {
+      "name": "ga_join_conditions",
+      "value": "加入条件"
+    },
+    {
+      "name": "ga_join_requests_title",
+      "value": "入群申请"
+    },
+    {
+      "name": "ga_join_rules",
+      "value": "加入规则"
+    },
+    {
+      "name": "ga_joined_count",
+      "value": "已加入 %s 人"
+    },
+    {
+      "name": "ga_joining_group",
+      "value": "加入方式"
+    },
+    {
+      "name": "ga_kind_basic",
+      "value": "普通群组"
+    },
+    {
+      "name": "ga_kind_channel",
+      "value": "频道"
+    },
+    {
+      "name": "ga_kind_forum",
+      "value": "话题群组"
+    },
+    {
+      "name": "ga_kind_supergroup",
+      "value": "超级群组"
+    },
+    {
+      "name": "ga_limit_none",
+      "value": "不限人数"
+    },
+    {
+      "name": "ga_link_created_no_copy",
+      "value": "链接已创建（未能自动复制）"
+    },
+    {
+      "name": "ga_link_creator",
+      "value": "创建者"
+    },
+    {
+      "name": "ga_link_detail",
+      "value": "链接详情"
+    },
+    {
+      "name": "ga_link_joined_members",
+      "value": "通过此链接加入"
+    },
+    {
+      "name": "ga_link_name",
+      "value": "链接名称"
+    },
+    {
+      "name": "ga_link_name_hint",
+      "value": "仅管理员可见，便于区分来源"
+    },
+    {
+      "name": "ga_links_active",
+      "value": "有效链接"
+    },
+    {
+      "name": "ga_links_revoked",
+      "value": "已撤销"
+    },
+    {
+      "name": "ga_load_failed_short",
+      "value": "加载失败"
+    },
+    {
+      "name": "ga_make_private_hint",
+      "value": "转为私密群后，原公开用户名将被释放，其他人可能立即占用。"
+    },
+    {
+      "name": "ga_make_private_q",
+      "value": "确认转为私密群？"
+    },
+    {
+      "name": "ga_manage_member",
+      "value": "管理此成员"
+    },
+    {
+      "name": "ga_manage_tags",
+      "value": "管理成员标签"
+    },
+    {
+      "name": "ga_manage_topics",
+      "value": "管理话题"
+    },
+    {
+      "name": "ga_media_draft_note",
+      "value": "修改将在返回上一页并点击保存后生效。"
+    },
+    {
+      "name": "ga_member_limit",
+      "value": "人数上限"
+    },
+    {
+      "name": "ga_member_tag",
+      "value": "群成员标签"
+    },
+    {
+      "name": "ga_member_tag_hint",
+      "value": "最多 16 个字符，不支持表情"
+    },
+    {
+      "name": "ga_member_tag_note",
+      "value": "该标签将在群消息和成员列表中对所有人展示。"
+    },
+    {
+      "name": "ga_members_can",
+      "value": "成员可以"
+    },
+    {
+      "name": "ga_membership_section",
+      "value": "成员资格"
+    },
+    {
+      "name": "ga_message_preview",
+      "value": "消息预览"
+    },
+    {
+      "name": "ga_mute_duration",
+      "value": "禁言时长"
+    },
+    {
+      "name": "ga_no_banned_members",
+      "value": "暂无已封禁成员"
+    },
+    {
+      "name": "ga_no_invite_links",
+      "value": "暂无邀请链接"
+    },
+    {
+      "name": "ga_no_link_members",
+      "value": "暂无成员通过此链接加入"
+    },
+    {
+      "name": "ga_no_members_found",
+      "value": "未找到匹配的成员"
+    },
+    {
+      "name": "ga_no_pending_requests",
+      "value": "暂无待审核申请"
+    },
+    {
+      "name": "ga_no_pending_requests_sub",
+      "value": "有新用户申请入群时会在这里显示。"
+    },
+    {
+      "name": "ga_no_pinned_messages",
+      "value": "暂无置顶消息"
+    },
+    {
+      "name": "ga_no_restricted_members",
+      "value": "暂无受限成员"
+    },
+    {
+      "name": "ga_not_applicable",
+      "value": "不适用"
+    },
+    {
+      "name": "ga_ordinary_member",
+      "value": "普通成员"
+    },
+    {
+      "name": "ga_other_links",
+      "value": "其他链接"
+    },
+    {
+      "name": "ga_pending_count",
+      "value": "待审核 %s 人"
+    },
+    {
+      "name": "ga_pending_requests_banner",
+      "value": "有 %s 条入群申请待审核"
+    },
+    {
+      "name": "ga_pinned_count_title",
+      "value": "置顶消息（%s）"
+    },
+    {
+      "name": "ga_pinned_message",
+      "value": "置顶消息"
+    },
+    {
+      "name": "ga_pinned_messages",
+      "value": "置顶消息"
+    },
+    {
+      "name": "ga_primary_link_note",
+      "value": "主链接无法手动撤销，但可重置生成新链接并使旧链接失效。"
+    },
+    {
+      "name": "ga_private_group",
+      "value": "私密群组"
+    },
+    {
+      "name": "ga_private_group_desc",
+      "value": "仅可通过邀请链接加入"
+    },
+    {
+      "name": "ga_public_address",
+      "value": "公开地址"
+    },
+    {
+      "name": "ga_public_group",
+      "value": "公开群组"
+    },
+    {
+      "name": "ga_public_group_desc",
+      "value": "任何人都可以通过公开链接找到并加入"
+    },
+    {
+      "name": "ga_quick_mute",
+      "value": "快捷禁言"
+    },
+    {
+      "name": "ga_quick_mute_hint",
+      "value": "将在 %s 中临时限制该成员发送消息和媒体。"
+    },
+    {
+      "name": "ga_remove_member_hint",
+      "value": "该成员会被移出当前群组，之后仍可通过邀请重新加入。"
+    },
+    {
+      "name": "ga_remove_member_q",
+      "value": "移出此成员？"
+    },
+    {
+      "name": "ga_remove_tag",
+      "value": "清除标签"
+    },
+    {
+      "name": "ga_requests_bio_note",
+      "value": "审核通过后对方将立即加入群组。"
+    },
+    {
+      "name": "ga_requests_load_failed",
+      "value": "入群申请加载失败，点击重试"
+    },
+    {
+      "name": "ga_requires_approval",
+      "value": "需要审批"
+    },
+    {
+      "name": "ga_requires_approval_hint",
+      "value": "开启审批后不可设置人数上限。"
+    },
+    {
+      "name": "ga_reset_primary",
+      "value": "重置主链接"
+    },
+    {
+      "name": "ga_reset_primary_hint",
+      "value": "旧的主邀请链接将立即失效，已分享出去的旧链接无法继续加入。"
+    },
+    {
+      "name": "ga_reset_primary_q",
+      "value": "确认重置主链接？"
+    },
+    {
+      "name": "ga_restore_group_default",
+      "value": "解除后将恢复为群组的默认发言与操作权限。"
+    },
+    {
+      "name": "ga_restricted_and_banned",
+      "value": "受限与封禁"
+    },
+    {
+      "name": "ga_restricted_banned_summary",
+      "value": "受限 %1$s · 封禁 %2$s"
+    },
+    {
+      "name": "ga_restricted_forever",
+      "value": "永久受限"
+    },
+    {
+      "name": "ga_retention_duration",
+      "value": "消息保留时长"
+    },
+    {
+      "name": "ga_review_now",
+      "value": "立即审核"
+    },
+    {
+      "name": "ga_revoke_link",
+      "value": "撤销链接"
+    },
+    {
+      "name": "ga_revoke_link_hint",
+      "value": "撤销后该链接立即失效，无法再用于加入群组。"
+    },
+    {
+      "name": "ga_revoke_link_q",
+      "value": "确认撤销此链接？"
+    },
+    {
+      "name": "ga_rights_changed_locked",
+      "value": "你当前没有修改群权限的资格，以下为只读状态。"
+    },
+    {
+      "name": "ga_role_footer_note",
+      "value": "你当前的身份为「%s」，可见范围按你的实际权限显示。"
+    },
+    {
+      "name": "ga_saved",
+      "value": "已保存"
+    },
+    {
+      "name": "ga_search_members_hint",
+      "value": "搜索成员昵称或用户名"
+    },
+    {
+      "name": "ga_section_members_rights",
+      "value": "成员与权限"
+    },
+    {
+      "name": "ga_section_settings",
+      "value": "群组设置"
+    },
+    {
+      "name": "ga_send_content",
+      "value": "发送媒体与内容"
+    },
+    {
+      "name": "ga_send_content_count",
+      "value": "%1$s/%2$s"
+    },
+    {
+      "name": "ga_send_interval",
+      "value": "发言间隔"
+    },
+    {
+      "name": "ga_send_reactions",
+      "value": "发送表情回应"
+    },
+    {
+      "name": "ga_send_text_messages",
+      "value": "发送文字消息"
+    },
+    {
+      "name": "ga_separate_settings",
+      "value": "独立设置"
+    },
+    {
+      "name": "ga_shown_in_group",
+      "value": "群内显示"
+    },
+    {
+      "name": "ga_slow_mode_headline",
+      "value": "当前慢速模式：%s"
+    },
+    {
+      "name": "ga_slow_mode_note",
+      "value": "限制普通成员连续发言的最小时间间隔，管理员不受影响。"
+    },
+    {
+      "name": "ga_status_banned",
+      "value": "已封禁"
+    },
+    {
+      "name": "ga_status_restricted",
+      "value": "已受限"
+    },
+    {
+      "name": "ga_tab_all",
+      "value": "全部"
+    },
+    {
+      "name": "ga_tab_banned",
+      "value": "已封禁"
+    },
+    {
+      "name": "ga_tab_restricted",
+      "value": "已受限"
+    },
+    {
+      "name": "ga_tag_preview_sample",
+      "value": "大家好，欢迎加入群组！"
+    },
+    {
+      "name": "ga_target_not_editable",
+      "value": "你无法编辑该管理员的权限，当前为只读状态。"
+    },
+    {
+      "name": "ga_time_hours_ago",
+      "value": "%s 小时前"
+    },
+    {
+      "name": "ga_time_just_now",
+      "value": "刚刚"
+    },
+    {
+      "name": "ga_time_minutes_ago",
+      "value": "%s 分钟前"
+    },
+    {
+      "name": "ga_unban",
+      "value": "解除封禁"
+    },
+    {
+      "name": "ga_unban_hint",
+      "value": "解除后 %s 将可重新通过链接或邀请加入。"
+    },
+    {
+      "name": "ga_unban_q",
+      "value": "确认解除封禁？"
+    },
+    {
+      "name": "ga_unpin_all",
+      "value": "取消全部置顶"
+    },
+    {
+      "name": "ga_unpin_all_hint",
+      "value": "将取消本群所有置顶消息，消息本身不会被删除。"
+    },
+    {
+      "name": "ga_unpin_all_q",
+      "value": "确认取消全部置顶？"
+    },
+    {
+      "name": "ga_unrestrict",
+      "value": "解除限制"
+    },
+    {
+      "name": "ga_unrestrict_hint",
+      "value": "解除后该成员将恢复群内默认权限。"
+    },
+    {
+      "name": "ga_unrestrict_q",
+      "value": "确认解除限制？"
+    },
+    {
+      "name": "ga_until_time",
+      "value": "至 %s"
+    },
+    {
+      "name": "ga_view_link_requests",
+      "value": "查看此链接的申请"
+    },
+    {
+      "name": "ga_you_badge",
+      "value": "我"
+    },
+    {
+      "name": "mm_one_hour",
+      "value": "1 小时"
+    },
+    {
+      "name": "ga_upgrade_supergroup_title",
+      "value": "升级为超级群"
+    },
+    {
+      "name": "ga_upgrade_supergroup_desc",
+      "value": "解锁权限细控、管理记录、话题、防垃圾等功能"
+    },
+    {
+      "name": "ga_upgrade_supergroup_q",
+      "value": "升级为超级群？"
+    },
+    {
+      "name": "ga_upgrade_supergroup_hint",
+      "value": "升级后无法退回基础群。历史消息和现有成员会被保留，之后可使用公开链接、管理记录、反垃圾、话题与更精细的权限控制。"
+    },
+    {
+      "name": "ga_upgrade_confirm",
+      "value": "立即升级"
+    },
+    {
+      "name": "ga_upgrade_done",
+      "value": "已升级为超级群"
+    },
+    {
+      "name": "ga_upgrade_note",
+      "value": "仅群主可将基础群升级为超级群，升级过程由 Telegram 服务器完成，升级后会自动打开新群管理页。"
+    },
+    {
+      "name": "ga_send_welcome_messages",
+      "value": "发送欢迎消息"
+    },
+    {
+      "name": "ga_event_log_title",
+      "value": "管理记录"
+    },
+    {
+      "name": "ga_safety_title",
+      "value": "群安全"
+    },
+    {
+      "name": "ga_safety_on_count",
+      "value": "%s 项已开启"
+    },
+    {
+      "name": "ga_reactions_title",
+      "value": "可用回应"
+    },
+    {
+      "name": "ga_reactions_all",
+      "value": "全部回应"
+    },
+    {
+      "name": "ga_reactions_none",
+      "value": "已关闭"
+    },
+    {
+      "name": "ga_reactions_some_count",
+      "value": "已选 %s 个"
+    },
+    {
+      "name": "ga_topics_discussion_title",
+      "value": "话题与讨论"
+    },
+    {
+      "name": "ga_topics_on",
+      "value": "已开启话题"
+    },
+    {
+      "name": "ga_discussion_linked",
+      "value": "已关联"
+    },
+    {
+      "name": "ga_discussion_unlinked",
+      "value": "未关联"
+    },
+    {
+      "name": "ga_ownership_section",
+      "value": "所有权"
+    },
+    {
+      "name": "ga_ownership_title",
+      "value": "群主操作"
+    },
+    {
+      "name": "ga_event_recent",
+      "value": "仅保留最近 48 小时的管理操作记录"
+    },
+    {
+      "name": "ga_event_search_hint",
+      "value": "搜索操作人、内容或事件..."
+    },
+    {
+      "name": "ga_event_all_admins",
+      "value": "全部"
+    },
+    {
+      "name": "ga_event_filter_title",
+      "value": "筛选事件"
+    },
+    {
+      "name": "ga_event_filter_members",
+      "value": "成员变动"
+    },
+    {
+      "name": "ga_event_filter_messages",
+      "value": "消息操作"
+    },
+    {
+      "name": "ga_event_filter_perms",
+      "value": "权限与限制"
+    },
+    {
+      "name": "ga_event_filter_settings",
+      "value": "群设置"
+    },
+    {
+      "name": "ga_event_filter_links",
+      "value": "邀请链接"
+    },
+    {
+      "name": "ga_event_filter_topics",
+      "value": "话题"
+    },
+    {
+      "name": "ga_event_reset_filter",
+      "value": "重置"
+    },
+    {
+      "name": "ga_event_apply_filter",
+      "value": "应用筛选"
+    },
+    {
+      "name": "ga_event_empty",
+      "value": "暂无符合条件的管理记录"
+    },
+    {
+      "name": "ga_event_system_actor",
+      "value": "系统 / Telegram"
+    },
+    {
+      "name": "ga_event_antispam_badge",
+      "value": "反垃圾自动删除"
+    },
+    {
+      "name": "ga_event_detail_title",
+      "value": "事件详情"
+    },
+    {
+      "name": "ga_event_type_label",
+      "value": "事件类型"
+    },
+    {
+      "name": "ga_event_before",
+      "value": "变更前"
+    },
+    {
+      "name": "ga_event_after",
+      "value": "变更后"
+    },
+    {
+      "name": "ga_event_impact",
+      "value": "相关内容"
+    },
+    {
+      "name": "ga_event_appeal_antispam",
+      "value": "误删申诉（反垃圾）"
+    },
+    {
+      "name": "ga_event_appeal_sent",
+      "value": "已向 Telegram 提交误删申诉"
+    },
+    {
+      "name": "ga_event_message_edited",
+      "value": "编辑了消息"
+    },
+    {
+      "name": "ga_event_message_deleted",
+      "value": "删除了消息"
+    },
+    {
+      "name": "ga_event_message_pinned",
+      "value": "置顶了消息"
+    },
+    {
+      "name": "ga_event_message_unpinned",
+      "value": "取消置顶了消息"
+    },
+    {
+      "name": "ga_event_member_joined",
+      "value": "加入了群组"
+    },
+    {
+      "name": "ga_event_member_joined_link",
+      "value": "通过邀请链接加入"
+    },
+    {
+      "name": "ga_event_member_joined_request",
+      "value": "通过入群申请加入"
+    },
+    {
+      "name": "ga_event_member_invited",
+      "value": "邀请了成员"
+    },
+    {
+      "name": "ga_event_member_left",
+      "value": "退出了群组"
+    },
+    {
+      "name": "ga_event_member_promoted",
+      "value": "变更了管理员权限"
+    },
+    {
+      "name": "ga_event_member_restricted",
+      "value": "变更了成员限制"
+    },
+    {
+      "name": "ga_event_member_tag_changed",
+      "value": "修改了成员头衔"
+    },
+    {
+      "name": "ga_event_title_changed",
+      "value": "修改了群名称"
+    },
+    {
+      "name": "ga_event_desc_changed",
+      "value": "修改了群简介"
+    },
+    {
+      "name": "ga_event_photo_changed",
+      "value": "更换了群头像"
+    },
+    {
+      "name": "ga_event_username_changed",
+      "value": "修改了公开链接"
+    },
+    {
+      "name": "ga_event_permissions_changed",
+      "value": "更新了成员默认权限"
+    },
+    {
+      "name": "ga_event_slow_mode_changed",
+      "value": "调整了慢速模式"
+    },
+    {
+      "name": "ga_event_auto_delete_changed",
+      "value": "调整了自动删除时长"
+    },
+    {
+      "name": "ga_event_history_toggled",
+      "value": "调整了新成员历史记录可见性"
+    },
+    {
+      "name": "ga_event_protected_toggled",
+      "value": "调整了防转发/内容保护"
+    },
+    {
+      "name": "ga_event_antispam_toggled",
+      "value": "调整了强力反垃圾"
+    },
+    {
+      "name": "ga_event_forum_toggled",
+      "value": "调整了话题模式"
+    },
+    {
+      "name": "ga_event_reactions_changed",
+      "value": "更新了可用回应"
+    },
+    {
+      "name": "ga_event_linked_chat_changed",
+      "value": "变更了关联讨论群"
+    },
+    {
+      "name": "ga_event_link_edited",
+      "value": "编辑了邀请链接"
+    },
+    {
+      "name": "ga_event_link_revoked",
+      "value": "撤销了邀请链接"
+    },
+    {
+      "name": "ga_event_link_deleted",
+      "value": "删除了邀请链接"
+    },
+    {
+      "name": "ga_event_topic_created",
+      "value": "创建了话题"
+    },
+    {
+      "name": "ga_event_topic_edited",
+      "value": "编辑了话题"
+    },
+    {
+      "name": "ga_event_topic_closed_toggled",
+      "value": "关闭/重开了话题"
+    },
+    {
+      "name": "ga_event_topic_hidden_toggled",
+      "value": "隐藏/显示了话题"
+    },
+    {
+      "name": "ga_event_topic_deleted",
+      "value": "删除了话题"
+    },
+    {
+      "name": "ga_event_topic_pinned",
+      "value": "置顶/取消置顶了话题"
+    },
+    {
+      "name": "ga_event_unknown",
+      "value": "其他管理操作"
+    },
+    {
+      "name": "ga_safety_section_abuse",
+      "value": "反垃圾与防护"
+    },
+    {
+      "name": "ga_safety_antispam",
+      "value": "强力反垃圾"
+    },
+    {
+      "name": "ga_safety_antispam_sub",
+      "value": "由 Telegram 自动识别并移除疑似垃圾消息，误删可在管理记录申诉"
+    },
+    {
+      "name": "ga_safety_section_privacy",
+      "value": "隐私与成员可见性"
+    },
+    {
+      "name": "ga_safety_hide_members",
+      "value": "隐藏成员列表"
+    },
+    {
+      "name": "ga_safety_hide_members_sub",
+      "value": "仅管理员可查看完整成员列表"
+    },
+    {
+      "name": "ga_safety_section_messages",
+      "value": "内容保护"
+    },
+    {
+      "name": "ga_safety_protected_content",
+      "value": "禁止保存与转发"
+    },
+    {
+      "name": "ga_safety_protected_content_sub",
+      "value": "禁止成员转发、保存或截图群内消息与媒体"
+    },
+    {
+      "name": "ga_safety_view_events",
+      "value": "查看管理记录与申诉"
+    },
+    {
+      "name": "ga_safety_footer_note",
+      "value": "部分开关受群人数与权限限制；若 Telegram 未开放对应权限，开关会自动置灰。"
+    },
+    {
+      "name": "ga_reactions_members_can",
+      "value": "成员可使用"
+    },
+    {
+      "name": "ga_reactions_some",
+      "value": "仅允许选中的回应"
+    },
+    {
+      "name": "ga_reactions_selected_count",
+      "value": "已选 %s 个回应表情"
+    },
+    {
+      "name": "ga_reactions_footer_note",
+      "value": "关闭回应后，群内消息将不再显示表情回应入口。"
+    },
+    {
+      "name": "ga_topics_mode_section",
+      "value": "话题模式"
+    },
+    {
+      "name": "ga_topics_mode_toggle",
+      "value": "开启话题（Forum）"
+    },
+    {
+      "name": "ga_topics_mode_note",
+      "value": "开启后群消息将按话题分栏组织，管理员可在话题列表管理置顶与归档。"
+    },
+    {
+      "name": "ga_topics_disabled_linked",
+      "value": "此群已关联为频道讨论群，需先解除关联后才能开启话题模式。"
+    },
+    {
+      "name": "ga_join_to_send",
+      "value": "仅成员可发言"
+    },
+    {
+      "name": "ga_join_to_send_sub",
+      "value": "关联频道的讨论群内，访客需先加群才能回复消息"
+    },
+    {
+      "name": "ga_discussion_section",
+      "value": "讨论群关联"
+    },
+    {
+      "name": "ga_discussion_group",
+      "value": "关联讨论群"
+    },
+    {
+      "name": "ga_not_linked",
+      "value": "未关联"
+    },
+    {
+      "name": "ga_linked_channel",
+      "value": "已关联频道"
+    },
+    {
+      "name": "ga_discussion_link_from_channel",
+      "value": "如需变更或解除讨论群关联，请前往对应频道的管理页操作。"
+    },
+    {
+      "name": "ga_discussion_unavailable_forum",
+      "value": "话题群不能直接关联频道讨论群，请先关闭话题模式。"
+    },
+    {
+      "name": "ga_pick_discussion_title",
+      "value": "选择讨论群"
+    },
+    {
+      "name": "ga_no_suitable_discussions",
+      "value": "暂无可关联的超级群（需你是该群群主且非话题群）"
+    },
+    {
+      "name": "ga_unlink_discussion",
+      "value": "解除讨论群关联"
+    },
+    {
+      "name": "ga_unlink_discussion_q",
+      "value": "解除讨论群关联？"
+    },
+    {
+      "name": "ga_unlink_discussion_hint",
+      "value": "解除后频道新动态将不再自动同步到该群评论区，已有消息不会删除。"
+    },
+    {
+      "name": "ga_danger_section",
+      "value": "危险操作"
+    },
+    {
+      "name": "ga_ownership_creator_only",
+      "value": "仅群主可执行所有权转让或解散群组操作。"
+    },
+    {
+      "name": "ga_transfer_title",
+      "value": "转让群主"
+    },
+    {
+      "name": "ga_transfer_entry_sub",
+      "value": "将群主身份永久移交给其他成员"
+    },
+    {
+      "name": "ga_transfer_desc",
+      "value": "转让后对方将成为新群主，你的身份会降为普通管理员（或按服务器默认权限保留）。此操作需验证两步验证密码。"
+    },
+    {
+      "name": "ga_transfer_pick_recipient",
+      "value": "选择新群主"
+    },
+    {
+      "name": "ga_recipient_admin",
+      "value": "管理员"
+    },
+    {
+      "name": "ga_recipient_member",
+      "value": "成员"
+    },
+    {
+      "name": "ga_transfer_elig_ok",
+      "value": "当前会话满足转让条件，可继续验证密码。"
+    },
+    {
+      "name": "ga_transfer_elig_2fa_needed",
+      "value": "请先在隐私与安全中开启两步验证（2FA）后再转让群主。"
+    },
+    {
+      "name": "ga_transfer_elig_pw_fresh",
+      "value": "两步验证密码修改时间过近，请等待 %s 后重试。"
+    },
+    {
+      "name": "ga_transfer_elig_session_fresh",
+      "value": "当前设备登录时间过短，请等待 %s 后重试。"
+    },
+    {
+      "name": "ga_transfer_elig_unknown",
+      "value": "暂时无法确认转让资格，请稍后重试。"
+    },
+    {
+      "name": "ga_transfer_headline",
+      "value": "即将把群主转让给 %s"
+    },
+    {
+      "name": "ga_transfer_ack",
+      "value": "我已了解转让后无法自行收回群主身份"
+    },
+    {
+      "name": "ga_transfer_next_verify",
+      "value": "下一步：输入密码验证"
+    },
+    {
+      "name": "ga_transfer_verify_2fa",
+      "value": "验证两步验证密码"
+    },
+    {
+      "name": "ga_transfer_2fa_hint",
+      "value": "请输入你的 Telegram 两步验证密码以确认转让群主。"
+    },
+    {
+      "name": "ga_transfer_password_hint",
+      "value": "两步验证密码"
+    },
+    {
+      "name": "ga_transfer_confirm_btn",
+      "value": "确认转让"
+    },
+    {
+      "name": "ga_transfer_wrong_password",
+      "value": "密码错误，请重试"
+    },
+    {
+      "name": "ga_transfer_done",
+      "value": "群主身份已转让"
+    },
+    {
+      "name": "ga_transfer_footer_note",
+      "value": "转让群主必须满足 Telegram 安全冷却期并启用两步验证。"
+    },
+    {
+      "name": "ga_please_verify",
+      "value": "请先验证两步验证密码"
+    },
+    {
+      "name": "ga_dissolve_title",
+      "value": "解散群组"
+    },
+    {
+      "name": "ga_dissolve_entry_sub",
+      "value": "永久删除群组及所有聊天记录"
+    },
+    {
+      "name": "ga_dissolve_headline",
+      "value": "永久解散「%s」？"
+    },
+    {
+      "name": "ga_dissolve_impact",
+      "value": "将永久删除此群及全部消息，影响约 %s 位成员。"
+    },
+    {
+      "name": "ga_dissolve_input_label",
+      "value": "输入完整群名称以确认解散"
+    },
+    {
+      "name": "ga_dissolve_ack",
+      "value": "我确认此操作不可撤销，所有成员将被移除"
+    },
+    {
+      "name": "ga_dissolve_confirm_btn",
+      "value": "确认解散群组"
+    },
+    {
+      "name": "ga_dissolve_done",
+      "value": "群组已解散"
+    },
+    {
+      "name": "ga_dissolve_footer_note",
+      "value": "解散后群组链接与历史记录将立即失效且无法恢复。"
     }
   ]
 }

@@ -188,7 +188,15 @@ export class ForumTopicsStore {
         this.reload();
         return;
       }
-      this.applyUpdate(applyTopicInfoUpdate(this.rows, this.chatId, u));
+      const prevEmojiId: string = this.rows.find(
+        (row: ForumTopicRow): boolean => row.threadId === topicId)?.iconCustomEmojiId ?? '';
+      const nextRows: ForumTopicRow[] = applyTopicInfoUpdate(this.rows, this.chatId, u);
+      const nextEmojiId: string = nextRows.find(
+        (row: ForumTopicRow): boolean => row.threadId === topicId)?.iconCustomEmojiId ?? '';
+      this.applyUpdate(nextRows);
+      if (nextEmojiId !== '' && nextEmojiId !== prevEmojiId) {
+        this.resolveTopicCustomEmojis(this.loadSeq, this.chatId);
+      }
     }));
     this.unsubs.push(this.client.onUpdate('updateForumTopic', (u: TdObject): void => {
       if (((u['chat_id'] as number | undefined) ?? 0) !== this.chatId) {

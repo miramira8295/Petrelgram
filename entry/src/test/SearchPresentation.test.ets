@@ -4,7 +4,8 @@ import { TdBridge } from '../main/ets/tdkit/TdTypes';
 import { GlobalSearchStore, SearchRow } from '../main/ets/store/GlobalSearchStore';
 import { describe, expect, it } from '@ohos/hypium';
 import { searchSegments, searchHit, searchExcerpt, messageMatch, messageScopeRequest,
-  channelSearchCursor, activeSearchUsernames, SEARCH_TAB_RECENT, searchTabForQuery } from '../main/ets/util/searchPresentation';
+  channelSearchCursor, activeSearchUsernames, SEARCH_TAB_RECENT, searchTabForQuery,
+  searchBarWindowAvoid } from '../main/ets/util/searchPresentation';
 import { TdObject } from '../main/ets/tdkit/TdTypes';
 import { rememberSearchSession, takeSearchSession, forgetSearchSession } from '../main/ets/util/searchSession';
 
@@ -260,6 +261,93 @@ export default function searchPresentationTest() {
       const response: TdObject = { '@type': 'messages' }; const message: TdObject = { '@type': 'message' }; message['id'] = 17;
       response['messages'] = [message]; expect(channelSearchCursor(response, '')).assertEqual('17');
       expect(channelSearchCursor(response, '17')).assertEqual('');
+    });
+    it('multiline excerpts fold newlines and pull hits within visible lines', 0, () => {
+      const preview = searchExcerpt('第一行\n第二行\r\n设计方案讨论', '设计', 12);
+      expect(preview.includes('\n')).assertFalse();
+      expect(preview.includes('\r')).assertFalse();
+      expect(preview.includes('设计')).assertTrue();
+      const shortTitle = searchExcerpt('非常长的群组名称用于测试单行省略场景设计频道', '设计', 12);
+      expect(shortTitle.startsWith('…')).assertTrue();
+      expect(shortTitle.includes('设计')).assertTrue();
+    });
+    it('narrow split panes move the search bar below window decor controls', 0, () => {
+      const narrow = searchBarWindowAvoid(360, 128, 56, 14);
+      expect(narrow.rightAvoidVp).assertEqual(0);
+      expect(narrow.topAvoidVp).assertEqual(42);
+      const wide = searchBarWindowAvoid(540, 128, 56, 14);
+      expect(wide.rightAvoidVp).assertEqual(128);
+      expect(wide.topAvoidVp).assertEqual(0);
+      const none = searchBarWindowAvoid(360, 0, 56, 14);
+      expect(none.rightAvoidVp).assertEqual(0);
+      expect(none.topAvoidVp).assertEqual(0);
+    });
+    it('delayed avatar downloads fan out to every bucket sharing the same file', 0, async () => {
+      const bridge = new SearchBridge(); const client = new TdClient(bridge); client.start();
+      const store = new GlobalSearchStore(client);
+      const makeChannel = (id: number): TdObject => {
+        const small: TdObject = { '@type': 'file' }; small['id'] = 777;
+        const photo: TdObject = { '@type': 'chatPhotoInfo' }; photo['small'] = small;
+        const type: TdObject = { '@type': 'chatTypeSupergroup' };
+        type['is_channel'] = true; type['supergroup_id'] = 99;
+        const chat: TdObject = { '@type': 'chat' };
+        chat['id'] = id; chat['title'] = '共享头像频道'; chat['type'] = type; chat['photo'] = photo;
+        return chat;
+      };
+      store.retryChannels();
+      store.searchChats('共享');
+      const joinedIdx = bridge.sent.findIndex((r: TdObject): boolean => r['@type'] === 'getChats');
+      const similarIdx = bridge.sent.findIndex((r: TdObject): boolean => r['@type'] === 'getRecommendedChats');
+      const localSearchIdx = bridge.sent.findIndex((r: TdObject): boolean => r['@type'] === 'searchChats');
+      bridge.reply(joinedIdx, chatIds([42]));
+      bridge.reply(similarIdx, chatIds([42]));
+      bridge.reply(localSearchIdx, chatIds([42]));
+      await settleSearch();
+      const pubSearchIdx = bridge.sent.findIndex((r: TdObject): boolean => r['@type'] === 'searchPublicChats');
+      bridge.reply(pubSearchIdx, chatIds([]));
+      await settleSearch();
+      const getChatIndices: number[] = [];
+      for (let i = 0; i < bridge.sent.length; i++) {
+        if (bridge.sent[i]['@type'] === 'getChat' && bridge.sent[i]['chat_id'] === 42) {
+          getChatIndices.push(i);
+        }
+      }
+      expect(getChatIndices.length).assertEqual(3);
+      for (const idx of getChatIndices) {
+        bridge.reply(idx, makeChannel(42));
+      }
+      await settleSearch();
+      const dlIndices: number[] = [];
+      for (let i = 0; i < bridge.sent.length; i++) {
+        if (bridge.sent[i]['@type'] === 'downloadFile' && bridge.sent[i]['file_id'] === 777) {
+          dlIndices.push(i);
+        }
+      }
+      expect(dlIndices.length).assertEqual(1);
+      const local: TdObject = { '@type': 'localFile' }; local['is_downloading_completed'] = true; local['path'] = '/tmp/shared-42.jpg';
+      const file: TdObject = { '@type': 'file' }; file['id'] = 777; file['local'] = local;
+      bridge.reply(dlIndices[0], file);
+      await settleSearch();
+      expect(store.joinedChannels.find((r: SearchRow): boolean => r.chatId === 42)!.avatarPath).assertEqual('/tmp/shared-42.jpg');
+      expect(store.similarChannels.find((r: SearchRow): boolean => r.chatId === 42)!.avatarPath).assertEqual('/tmp/shared-42.jpg');
+      expect(store.results.find((r: SearchRow): boolean => r.chatId === 42)!.avatarPath).assertEqual('/tmp/shared-42.jpg');
+
+      // Subsequent lookup sharing file 777 reuses the cached path without re-downloading.
+      const prevCount = bridge.sent.length;
+      store.searchChats('再搜');
+      const nextLocalIdx = bridge.sent.findIndex((r: TdObject, i: number): boolean => i >= prevCount && r['@type'] === 'searchChats');
+      bridge.reply(nextLocalIdx, chatIds([42]));
+      await settleSearch();
+      const nextPubIdx = bridge.sent.findIndex((r: TdObject, i: number): boolean => i >= prevCount && r['@type'] === 'searchPublicChats');
+      bridge.reply(nextPubIdx, chatIds([]));
+      await settleSearch();
+      const nextGetChatIdx = bridge.sent.findIndex((r: TdObject, i: number): boolean => i >= prevCount && r['@type'] === 'getChat' && r['chat_id'] === 42);
+      bridge.reply(nextGetChatIdx, makeChannel(42));
+      await settleSearch();
+      const extraDownloads = bridge.sent.filter((r: TdObject): boolean => r['@type'] === 'downloadFile' && r['file_id'] === 777).length;
+      expect(extraDownloads).assertEqual(1);
+      expect(store.results.find((r: SearchRow): boolean => r.chatId === 42)!.avatarPath).assertEqual('/tmp/shared-42.jpg');
+      store.close(); client.dispose();
     });
   });
 }

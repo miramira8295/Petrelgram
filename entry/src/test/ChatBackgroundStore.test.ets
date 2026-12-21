@@ -10,7 +10,7 @@ import {
   invalidateDefaultSnapshot, migrateLegacyAppWallpaperStates, parseSnapshot, serialiseSnapshot
 } from '../main/ets/store/ChatBackgroundStore';
 import {
-  KEY_APP_BG_LIGHT, KEY_APP_BG_STATE_LIGHT
+  KEY_APP_BG_LIGHT, KEY_APP_BG_STATE_LIGHT, KEY_LOCAL_BG_DARK, KEY_LOCAL_BG_LIGHT
 } from '../main/ets/store/AppSettings';
 import { gradientStops } from '../main/ets/util/backgroundPresentation';
 
@@ -111,6 +111,25 @@ export default function chatBackgroundStoreTest() {
       h.bridge.onReceive(JSON.stringify({ '@type': 'updateDefaultBackground', 'for_dark_theme': false,
         'background': solidFillBackground(0x123456)['background'] }));
       expect(h.store.current().colors.length).assertEqual(0);
+    });
+    it('存在本机自选壁纸时实时 updateDefaultBackground 不得覆盖它', 0, () => {
+      const prev = AppStorage.get<string>(KEY_LOCAL_BG_LIGHT) ?? '';
+      try {
+        AppStorage.setOrCreate(KEY_LOCAL_BG_LIGHT, '/files/local_bg_light_123.jpg');
+        const h = harness(false);
+        h.store.open(0);
+        expect(h.store.current().path).assertEqual('/files/local_bg_light_123.jpg');
+        h.bridge.onReceive(JSON.stringify({
+          '@type': 'updateDefaultBackground',
+          'for_dark_theme': false,
+          'background': solidFillBackground(0x123456)['background']
+        }));
+        expect(h.store.current().path).assertEqual('/files/local_bg_light_123.jpg');
+        expect(h.store.current().colors.length).assertEqual(0);
+        h.store.close();
+      } finally {
+        AppStorage.setOrCreate(KEY_LOCAL_BG_LIGHT, prev);
+      }
     });
     it('成功选择的新壁纸不会被旧getChat结果覆盖', 0, async () => {
       const h = harness(false); h.store.open(7);
@@ -482,6 +501,73 @@ export default function chatBackgroundStoreTest() {
       expect(h.store.current().colors[0]).assertEqual('#AAAAAA');
       // The shared default snapshot must still be the earlier, unrelated one.
       expect(defaultChatBackgroundSnapshot(false).colors[0]).assertEqual('#777777');
+    });
+
+    it('P1-03 浅色系统默认→深色本地图→切回浅色系统默认不残留深色图', 0, () => {
+      const prevDark = AppStorage.get<string>(KEY_LOCAL_BG_DARK) ?? '';
+      const prevLight = AppStorage.get<string>(KEY_LOCAL_BG_LIGHT) ?? '';
+      try {
+        AppStorage.setOrCreate(KEY_LOCAL_BG_DARK, '/files/local_bg_dark_p103.jpg');
+        AppStorage.setOrCreate(KEY_LOCAL_BG_LIGHT, '');
+        let dark: boolean = false;
+        const bridge = new FakeBridge();
+        const client = new TdClient(bridge);
+        const users = new UserStore(client);
+        const chats = new ChatStore(client, users);
+        const themes = new ChatThemeStore(client);
+        client.start();
+        const store = new ChatBackgroundStore(client, chats, themes, (): boolean => dark);
+        bridge.onReceive(JSON.stringify({ '@type': 'updateDefaultBackground', 'for_dark_theme': false }));
+        store.open(0);
+        expect(store.current().path).assertEqual('');
+        dark = true;
+        store.refresh();
+        expect(store.current().path).assertEqual('/files/local_bg_dark_p103.jpg');
+        dark = false;
+        store.refresh();
+        expect(store.current().path).assertEqual('');
+        store.close();
+      } finally {
+        AppStorage.setOrCreate(KEY_LOCAL_BG_DARK, prevDark);
+        AppStorage.setOrCreate(KEY_LOCAL_BG_LIGHT, prevLight);
+      }
+    });
+
+    it('P1-03 浅色云端下载在途切到深色本地图后迟到文件不污染显示与快照', 0, () => {
+      const prevDark = AppStorage.get<string>(KEY_LOCAL_BG_DARK) ?? '';
+      const prevLight = AppStorage.get<string>(KEY_LOCAL_BG_LIGHT) ?? '';
+      try {
+        invalidateDefaultSnapshot(true);
+        invalidateDefaultSnapshot(false);
+        AppStorage.setOrCreate(KEY_LOCAL_BG_DARK, '/files/local_bg_dark_race.jpg');
+        AppStorage.setOrCreate(KEY_LOCAL_BG_LIGHT, '');
+        let dark: boolean = false;
+        const bridge = new FakeBridge();
+        const client = new TdClient(bridge);
+        const users = new UserStore(client);
+        const chats = new ChatStore(client, users);
+        const themes = new ChatThemeStore(client);
+        client.start();
+        const store = new ChatBackgroundStore(client, chats, themes, (): boolean => dark);
+        store.open(0);
+        const file: TdObject = { '@type': 'file', 'id': 27 };
+        const document: TdObject = { '@type': 'document', 'document': file };
+        const type: TdObject = { '@type': 'backgroundTypeWallpaper', 'is_blurred': false, 'is_moving': false };
+        const bg: TdObject = { '@type': 'background', 'type': type, 'document': document };
+        bridge.onReceive(JSON.stringify({ '@type': 'updateDefaultBackground', 'for_dark_theme': false, 'background': bg }));
+        expect(bridge.lastType()).assertEqual('downloadFile');
+        dark = true;
+        store.refresh();
+        expect(store.current().path).assertEqual('/files/local_bg_dark_race.jpg');
+        const local: TdObject = { 'is_downloading_completed': true, 'path': '/cloud_light.jpg' };
+        bridge.onReceive(JSON.stringify({ '@type': 'updateFile', 'file': { '@type': 'file', 'id': 27, 'local': local } as TdObject }));
+        expect(store.current().path).assertEqual('/files/local_bg_dark_race.jpg');
+        expect(defaultChatBackgroundSnapshot(true).path).assertEqual('');
+        store.close();
+      } finally {
+        AppStorage.setOrCreate(KEY_LOCAL_BG_DARK, prevDark);
+        AppStorage.setOrCreate(KEY_LOCAL_BG_LIGHT, prevLight);
+      }
     });
   });
 }

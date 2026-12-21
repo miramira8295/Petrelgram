@@ -2,8 +2,8 @@ import { showToast } from '../../util/toast';
 import { bundleManager } from '@kit.AbilityKit';
 import { BusinessError, deviceInfo } from '@kit.BasicServicesKit';
 import { promptAction } from '@kit.ArkUI';
-import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_ON_PRIMARY
-} from '../../util/theme';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_ON_PRIMARY } from '../../util/theme';
+import { APPEARANCE_EPOCH } from '../../util/appearance';
 import { str } from '../../util/strings';
 import { logE } from '../../util/log';
 import {
@@ -26,14 +26,49 @@ const SWATCH_RADIUS: number = 19;
 // **调用方必须自己挡版本**：这个组件在 API 26 以下不该被渲染（那两个函数在低版本
 // 上根本不存在）。组件内部仍然再挡一次，因为"入口藏起来了"和"调用挡住了"是两件
 // 事，前者将来加第二个入口就会失效。
+// 资源名 → Resource。
+//
+// **只能写成这样一串 if**：$r() 的参数必须是编译期字面量，拼不出
+// `$r('app.media.' + name)`。目录里存的是名字（那张表要被单测读，塞不进
+// Resource），落到界面这一层就得有人把名字翻成 Resource，而 ArkTS 没给别的
+// 口子。加图标时这里是四个必改点之一。
+export function iconPreviewResourceOf(name: string): Resource {
+  if (name === 'iconprev_classic') { return $r('app.media.iconprev_classic'); }
+  if (name === 'iconprev_frost') { return $r('app.media.iconprev_frost'); }
+  if (name === 'iconprev_neon') { return $r('app.media.iconprev_neon'); }
+  if (name === 'iconprev_aurora') { return $r('app.media.iconprev_aurora'); }
+  if (name === 'iconprev_midnight') { return $r('app.media.iconprev_midnight'); }
+  if (name === 'iconprev_graphite') { return $r('app.media.iconprev_graphite'); }
+  if (name === 'iconprev_forest') { return $r('app.media.iconprev_forest'); }
+  if (name === 'iconprev_sunset') { return $r('app.media.iconprev_sunset'); }
+  if (name === 'iconprev_violet') { return $r('app.media.iconprev_violet'); }
+  if (name === 'iconprev_nightflight') { return $r('app.media.iconprev_nightflight'); }
+  if (name === 'iconprev_classic_clear') { return $r('app.media.iconprev_classic_clear'); }
+  if (name === 'iconprev_frost_clear') { return $r('app.media.iconprev_frost_clear'); }
+  if (name === 'iconprev_neon_clear') { return $r('app.media.iconprev_neon_clear'); }
+  if (name === 'iconprev_aurora_clear') { return $r('app.media.iconprev_aurora_clear'); }
+  // 兜底是默认那张而不是空——名字对不上时给一张看得见的图，比给一个空洞更
+  // 容易在开发期被发现。
+  return $r('app.media.iconprev_default');
+}
+
+function isClearIconOption(option: AppIconOption): boolean {
+  return option.preview.endsWith('_clear') || option.name === 'nightflight';
+}
+
 @Component
 export struct AppIconPicker {
+  @StorageProp(APPEARANCE_EPOCH) appearanceEpoch: number = 0;
   // 当前生效的图标名。空串 = 默认。
   @State private selected: string = APP_ICON_DEFAULT;
   // 正在切换的那一张。切换是异步的，期间禁掉整组点击——连点两张时系统按哪一次为
   // 准是未定义的，而界面已经高亮了后点的那张，两者会对不上。
   @State private applying: boolean = false;
   private options: AppIconOption[] = appIconOptions();
+
+  private accent(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
+  }
 
   aboutToAppear(): void {
     this.loadSelection();
@@ -83,41 +118,31 @@ export struct AppIconPicker {
     });
   }
 
-  // 资源名 → Resource。
-  //
-  // **只能写成这样一串 if**：$r() 的参数必须是编译期字面量，拼不出
-  // `$r('app.media.' + name)`。目录里存的是名字（那张表要被单测读，塞不进
-  // Resource），落到界面这一层就得有人把名字翻成 Resource，而 ArkTS 没给别的
-  // 口子。加图标时这里是四个必改点之一。
   private previewOf(name: string): Resource {
-    if (name === 'iconprev_classic') { return $r('app.media.iconprev_classic'); }
-    if (name === 'iconprev_frost') { return $r('app.media.iconprev_frost'); }
-    if (name === 'iconprev_neon') { return $r('app.media.iconprev_neon'); }
-    if (name === 'iconprev_aurora') { return $r('app.media.iconprev_aurora'); }
-    if (name === 'iconprev_midnight') { return $r('app.media.iconprev_midnight'); }
-    if (name === 'iconprev_graphite') { return $r('app.media.iconprev_graphite'); }
-    if (name === 'iconprev_forest') { return $r('app.media.iconprev_forest'); }
-    if (name === 'iconprev_sunset') { return $r('app.media.iconprev_sunset'); }
-    if (name === 'iconprev_violet') { return $r('app.media.iconprev_violet'); }
-    if (name === 'iconprev_nightflight') { return $r('app.media.iconprev_nightflight'); }
-    if (name === 'iconprev_classic_clear') { return $r('app.media.iconprev_classic_clear'); }
-    if (name === 'iconprev_frost_clear') { return $r('app.media.iconprev_frost_clear'); }
-    if (name === 'iconprev_neon_clear') { return $r('app.media.iconprev_neon_clear'); }
-    if (name === 'iconprev_aurora_clear') { return $r('app.media.iconprev_aurora_clear'); }
-    // 兜底是默认那张而不是空——名字对不上时给一张看得见的图，比给一个空洞更
-    // 容易在开发期被发现。
-    return $r('app.media.iconprev_default');
+    return iconPreviewResourceOf(name);
   }
 
   @Builder
   swatch(option: AppIconOption) {
     Column({ space: 6 }) {
       Stack() {
+        if (isClearIconOption(option)) {
+          Column()
+            .width(SWATCH)
+            .height(SWATCH)
+            .borderRadius(SWATCH_RADIUS)
+            .linearGradient({
+              angle: 135,
+              colors: [['#5E7896', 0], ['#9DB4CC', 1]]
+            })
+            .border({ width: 0.8, color: '#26000000' });
+        }
         // 预览图由脚本从桌面图标那两层合成，来源与真实图标完全相同——所以这里
         // 直接贴图，不再拿底色现拼（后加的三张各有各的前景，拼不出来）。
         Image(this.previewOf(option.preview))
           .width(SWATCH).height(SWATCH)
           .borderRadius(SWATCH_RADIUS)
+          .border({ width: isClearIconOption(option) ? 0.6 : 0, color: '#22FFFFFF' })
           .draggable(false);
         if (this.selected === option.name) {
           // 选中标记压在右下角，而不是盖住中间——用户要同时看清选中的是哪一张。
@@ -126,7 +151,7 @@ export struct AppIconPicker {
               .fontSize(13).fontColor([COLOR_ON_PRIMARY]);
           }
           .width(22).height(22).borderRadius(11)
-          .backgroundColor(COLOR_PRIMARY)
+          .backgroundColor(this.accent())
           .justifyContent(FlexAlign.Center)
           .border({ width: 2, color: $r('app.color.surface') })
           .offset({ x: 5, y: 5 });

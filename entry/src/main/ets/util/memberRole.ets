@@ -17,12 +17,15 @@ export interface MemberRole {
   title: string;
 }
 
-export function memberRoleOf(status: TdObject | undefined): MemberRole {
+export function memberRoleOf(status: TdObject | undefined, memberTag: string = ''): MemberRole {
   if (status === undefined) {
     return { kind: MEMBER_ROLE_NONE, title: '' };
   }
   const type: string = (status['@type'] as string | undefined) ?? '';
-  const custom: string = ((status['custom_title'] as string | undefined) ?? '').trim();
+  const tagText: string = memberTag.trim();
+  const custom: string = tagText !== ''
+    ? tagText
+    : ((status['custom_title'] as string | undefined) ?? '').trim();
   if (type === 'chatMemberStatusCreator') {
     return { kind: MEMBER_ROLE_CREATOR, title: custom };
   }

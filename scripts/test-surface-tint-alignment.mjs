@@ -75,25 +75,33 @@ const chain=new Proxy({}, {get:()=>()=>chain});
 context.Column=callback=>{callback();return chain;};context.Divider=()=>{dividers++;return chain;};
 context.COLOR_SURFACE='#ffffff';context.CARD_RADIUS=17;
 run(read('util/wallpaperSlot'),'wallpaper slot policy');
-run(`class AdjustmentProbe {${member(backgroundPage,'effectiveSlot')}\n${adjustment}}
-globalThis.AdjustmentProbe=AdjustmentProbe;`,'adjustmentsCard production');
 const rasterSource=read('util/chatBackgroundRaster'),rasterAst=ts.createSourceFile('raster.ets',rasterSource,ts.ScriptTarget.Latest,true);
 run(rasterAst.statements.find(n=>ts.isFunctionDeclaration(n)&&n.name.text==='wallpaperTakesUserDim').getText(rasterAst),'wallpaper dim eligibility');
+run(`class AdjustmentProbe {${member(backgroundPage,'effectiveSlot')}\n${member(backgroundPage,'currentIsPattern')}\n${member(backgroundPage,'showsDim')}\n${adjustment}}
+globalThis.AdjustmentProbe=AdjustmentProbe;`,'adjustmentsCard production');
 const settings=read('store/AppSettings'),settingsAst=ts.createSourceFile('AppSettings.ets',settings,ts.ScriptTarget.Latest,true);
 run(settingsAst.statements.find(n=>ts.isVariableStatement(n)&&n.declarationList.declarations.some(d=>d.name.getText(settingsAst)==='CHAT_DIM_MAX')).getText(settingsAst),'dim limit');
 run(`class PreviewProbe {${member(read('pages/main/WallpaperPreview'),'darkDim')}}
 globalThis.PreviewProbe=PreviewProbe;`,'WallpaperPreview production');
 for(const slot of ['appLight','chatLight','appDark','chatDark']){
  const dark=slot.endsWith('Dark');
- const probe=new context.AdjustmentProbe();probe.slotId=slot;probe.forDark=dark;
- probe.patternAdjustment=()=>patterns++;probe.dimAdjustment=()=>masks++;
- patterns=0;masks=0;dividers=0;probe.adjustmentsCard();
- assert.equal(patterns,1,slot+' retains texture control');assert.equal(masks,dark?1:0,slot+' dim control');
- assert.equal(dividers,dark?1:0,slot+' dim divider must disappear with its control');
+ const cases=[
+  {wallpaper:{isPattern:false,colors:['#111111'],path:''},wantP:0,wantM:0},
+  {wallpaper:{isPattern:false,colors:['#111111','#222222'],path:''},wantP:0,wantM:dark?1:0},
+  {wallpaper:{isPattern:false,colors:[],path:'/photo.jpg'},wantP:0,wantM:dark?1:0},
+  {wallpaper:{isPattern:true,colors:['#111111','#222222'],path:'/pattern.svg'},wantP:1,wantM:dark?1:0}
+ ];
+ for(const tc of cases){
+  const probe=new context.AdjustmentProbe();probe.slotId=slot;probe.forDark=dark;probe.currentBackground=tc.wallpaper;
+  probe.patternAdjustment=()=>patterns++;probe.dimAdjustment=()=>masks++;
+  patterns=0;masks=0;dividers=0;probe.adjustmentsCard();
+  assert.equal(patterns,tc.wantP,slot+' pattern control');assert.equal(masks,tc.wantM,slot+' dim control');
+  assert.equal(dividers,(tc.wantP&&tc.wantM)?1:0,slot+' divider only when both controls render');
+ }
  const preview=new context.PreviewProbe();preview.dark=dark;preview.dimAmount=.3;
  for(const wallpaper of [{colors:[],path:'/photo.jpg'},{colors:['#111111','#222222'],path:''}]){
   preview.wallpaper=wallpaper;assert.equal(preview.darkDim(),dark ? 0.3 : 0,slot+' preview ignores persisted dim for light slots');
  }
  preview.wallpaper={colors:['#111111'],path:''};assert.equal(preview.darkDim(),0,slot+' solid stays free of user mask');
 }
-console.log('PASS: 10 real Hypium cases; glass preserves default/custom/numeric bubble hues and contrasting text; independent tint settings, invalid values, seven filter-free card surfaces; light wallpaper has no dim layer.');
+console.log('PASS: 10 real Hypium cases; glass preserves default/custom/numeric bubble hues and contrasting text; independent tint settings, invalid values, seven filter-free card surfaces; conditional pattern/dim sliders; light wallpaper has no dim layer.');

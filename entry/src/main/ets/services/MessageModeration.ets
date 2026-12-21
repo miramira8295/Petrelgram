@@ -37,8 +37,12 @@ export async function loadMessageModeration(
   const sender: TdRequest = { '@type': 'getChatMember' };
   sender['chat_id'] = chatId;
   sender['member_id'] = member(target.userId);
-  const requests: TdRequest[] = [chat, self, sender];
-  const values: TdObject[] = await Promise.all(requests.map((request: TdRequest): Promise<TdObject> => client.send(request, 15000)));
+  const values: TdObject[] = await Promise.all([
+    client.send(chat, 15000),
+    client.send(self, 15000),
+    // 已退群/频道身份发送者查不到成员详情时不能连带清掉举报/清消息权限。
+    client.send(sender, 15000).catch((): TdObject => ({}))
+  ]);
   const type: TdObject = (values[0]['type'] as TdObject | undefined) ?? { '@type': '' };
   const viewer: TdObject = (values[1]['status'] as TdObject | undefined) ?? { '@type': '' };
   const status: TdObject = (values[2]['status'] as TdObject | undefined) ?? { '@type': '' };

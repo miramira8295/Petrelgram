@@ -17,6 +17,7 @@ import {
   KEY_POWER_EFFECT_REACTION,
   KEY_POWER_EFFECT_REPLY,
   KEY_POWER_PARTICLES,
+  KEY_REDUCE_ANIM,
   KEY_POWER_SMOOTH_TRANSITIONS,
   KEY_POWER_ANIMATED_AVATAR,
   KEY_POWER_STICKERS,
@@ -35,6 +36,7 @@ import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../u
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { HdsSubDestination } from '../common/HdsSubDestination';
+import { navigateToSetting } from '../../util/settingsNav';
 import { BLUR_MAX_VP, EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -98,6 +100,7 @@ export struct PowerUsagePage {
   @StorageLink(KEY_POWER_CALL_ANIMATIONS) callAnimations: boolean = true;
   @StorageLink(KEY_POWER_PARTICLES) particles: boolean = true;
   @StorageLink(KEY_POWER_SMOOTH_TRANSITIONS) smoothTransitions: boolean = true;
+  @StorageLink(KEY_REDUCE_ANIM) reduceAnim: boolean = false;
   @StorageLink(KEY_POWER_STICKER_AUTOPLAY) stickerAutoplay: boolean = true;
   @StorageLink(KEY_POWER_STICKER_LOOP) stickerLoop: boolean = true;
   @StorageLink(KEY_POWER_EMOJI_CHAT) emojiChat: boolean = true;
@@ -609,6 +612,45 @@ export struct PowerUsagePage {
           Text($r('app.string.power_smooth_note'))
             .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%')
             .padding({ left: 15, right: 15 });
+          Column() {
+            Row({ space: 12 }) {
+              Column({ space: 2 }) {
+                Text($r('app.string.chat_settings_reduce_anim'))
+                  .fontSize(16).fontColor(COLOR_TEXT_PRIMARY).width('100%');
+                Text($r('app.string.chat_settings_reduce_anim_sub'))
+                  .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+              Toggle({ type: ToggleType.Switch, isOn: this.reduceAnim })
+                .selectedColor(COLOR_PRIMARY)
+                .onChange((v: boolean): void => {
+                  this.reduceAnim = v;
+                  setBoolean(KEY_REDUCE_ANIM, v);
+                });
+            }
+            .width('100%')
+            .padding({ left: 18, right: 16, top: 12, bottom: 12 })
+            .alignItems(VerticalAlign.Center);
+
+            Divider().strokeWidth(0.7).color($r('app.color.divider')).margin({ left: 18, right: 18 });
+
+            Row({ space: 12 }) {
+              Column({ space: 2 }) {
+                Text($r('app.string.ap_power_material_link'))
+                  .fontSize(16).fontColor(COLOR_TEXT_PRIMARY).width('100%');
+                Text($r('app.string.ap_power_material_link_sub'))
+                  .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+              }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+              SymbolGlyph($r('sys.symbol.chevron_right'))
+                .fontSize(15).fontColor([COLOR_TEXT_SECONDARY]);
+            }
+            .width('100%')
+            .padding({ left: 18, right: 16, top: 12, bottom: 12 })
+            .alignItems(VerticalAlign.Center)
+            .onClick((): void => {
+              navigateToSetting('AppearanceMaterialPage', undefined, 'content');
+            });
+          }
+          .width('100%').backgroundColor(CARD_BG).borderRadius(CARD_RADIUS);
           this.keepAliveCard();
         }
         .width('100%')

@@ -90,6 +90,9 @@ export function buildChatEntry(input: ChatEntryBuildInput): ChatEntry {
   const lastMessageId: number = messageIdOf(lastMsg);
   const sender = lastMsg?.['sender_id'] as TdObject | undefined;
   const senderIsUser = sender?.['@type'] !== 'messageSenderChat';
+  const rawPending = chat['pending_join_requests'] as TdObject | undefined;
+  const pendingJoinRequestsCount: number = (rawPending?.['total_count'] as number | undefined) ?? 0;
+  const pendingJoinRequestUserIds: number[] = (rawPending?.['user_ids'] as number[] | undefined) ?? [];
   const entry: ChatEntry = {
     id,
     revision: previous !== undefined ? previous.revision + 1 : 0,
@@ -132,7 +135,9 @@ export function buildChatEntry(input: ChatEntryBuildInput): ChatEntry {
     themeName: (chat['theme_name'] as string | undefined) ?? '',
     liveGroupCallId: groupCallId,
     isLive: sameGroupCall ? previous!.isLive : false,
-    isRtmpLive: sameGroupCall ? previous!.isRtmpLive : false
+    isRtmpLive: sameGroupCall ? previous!.isRtmpLive : false,
+    pendingJoinRequestsCount,
+    pendingJoinRequestUserIds
   };
   return entry;
 }
@@ -180,5 +185,8 @@ export function compareChatEntries(local: ChatEntry, remote: ChatEntry): string 
   if (local.isSavedMessages !== remote.isSavedMessages) { return 'isSavedMessages'; }
   if (local.themeName !== remote.themeName) { return 'themeName'; }
   if (local.liveGroupCallId !== remote.liveGroupCallId) { return 'liveGroupCallId'; }
+  if ((local.pendingJoinRequestsCount ?? 0) !== (remote.pendingJoinRequestsCount ?? 0)) {
+    return 'pendingJoinRequestsCount';
+  }
   return '';
 }

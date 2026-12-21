@@ -1,640 +1,759 @@
-import { showToast } from '../../util/toast';
-import { router, promptAction } from '@kit.ArkUI';
-import { pasteboard } from '@kit.BasicServicesKit';
-import { getTdClient, getUserStore } from '../../tdkit/Globals';
+import { HdsNavDestination } from '@kit.UIDesignKit';
+import {
+  AdminChatKind, GroupAdminSnapshot, getJoinRequestsPage, loadGroupAdminSnapshot
+} from '../../store/ChatAdminApi';
+import { getChatStore, getTdClient, getUserStore } from '../../tdkit/Globals';
 import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
-import { KeyedListDataSource } from '../common/KeyedListDataSource';
-import { guardKey } from '../../util/keyGuard';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
+import { allAdminRights } from '../../util/adminRights';
+import { LANGUAGE_EPOCH } from '../../util/appLanguage';
+import { avatarInitialOf } from '../../util/avatarInitial';
+import { mediaOnCount, MEDIA_PERMISSION_KEYS } from '../../util/chatPermissions';
+import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
+import {
+  GROUP_ADMINS_LIST_DEST, GROUP_AUTO_DELETE_DEST, GROUP_EVENT_LOG_DEST, GROUP_INFO_EDIT_DEST,
+  GROUP_INVITE_LINKS_DEST, GROUP_MEMBERS_MANAGE_DEST, GROUP_OWNERSHIP_DEST,
+  GROUP_PERMISSIONS_DEST, GROUP_PINNED_MANAGE_DEST, GROUP_REACTIONS_DEST, GROUP_SAFETY_DEST,
+  GROUP_TOPICS_DISCUSSION_DEST, navigateToGroupAdminSub, navigateToGroupJoinRequests
+} from '../../util/groupAdminNav';
+import { formatMemberCount } from '../../util/formatMemberCount';
+import { logE } from '../../util/log';
+import { str } from '../../util/strings';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
+import { AvatarView } from '../chatlist/AvatarView';
+import {
+  GA_HEADER_H, GaDivider, GaNavRow, GaPageHeader, GaSectionHeader, GaStatusNotice,
+  gaAutoDeleteSummary, gaHorizontalPad, gaIconFg, gaPageBg, gaSlowModeLabel, gaSoftFill,
+  gaSurfaceBg
+} from '../groupadmin/GroupAdminShared';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import {
-  AdminRow, InviteLinkRow, JoinRequestRow, banMember, createInviteLink,
-  demoteMember, deleteMessagesFromSender, getAdministrators, getInviteLinks,
-  checkUsernameAvailable, deleteMessagesByDate, getJoinRequests, promoteMember,
-  processJoinRequest, revokeInviteLink, setChatDescription, setChatPermissions,
-  setChatTitle, setPublicUsername, setSlowMode
-} from '../../store/ChatAdminApi';
-import { defaultAdminRights } from '../../util/adminRights';
-import {
-  GroupPermissions, PERM_SEND_OTHER, anyMedia, defaultPermissions, permissionValue,
-  permissionsFromTd, withAllMedia, withPermission
-} from '../../util/chatPermissions';
-import {
-  COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY
-} from '../../util/theme';
-import { str } from '../../util/strings';
-import { LANGUAGE_EPOCH } from '../../util/appLanguage';
-import { logE } from '../../util/log';
-import { contentSideGutter } from '../../util/contentWidth';
+import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
 
-const CARD_RADIUS: number = 14;
-// 群级面板把九个媒体标志合成一格开关，这是那一格的伪 key。
-const MEDIA_TOGGLE_KEY: string = 'sendMedia';
-const SLOW_MODE_VALUES: number[] = [0, 10, 30, 60, 300, 900, 3600];
-// A function, not a const: the labels come from str(), which resolves at call
-// time. A module-level array would be built before the string source is
-// installed and would then keep that language.
-function slowModeLabels(): string[] {
-  return [str('slow_off'), str('slow_10s'), str('slow_30s'), str('slow_1m'),
-    str('slow_5m'), str('slow_15m'), str('slow_1h')];
-}
-
-interface AdminPageParams {
+interface GroupAdminParam {
   chatId?: number;
 }
 
-// 名单卡片的行数据：名字在同步时解析好，LazyForEach 的 key 和行内容都只读这些字段。
-interface JoinRequestItem {
-  userId: number;
-  name: string;
+@Builder
+export function GroupAdminPageBuilder(): void {
+  GroupAdminPage();
 }
 
-interface AdminItem {
-  userId: number;
-  name: string;
-  isCreator: boolean;
-  customTitle: string;
-}
-
-function requestKey(item: JoinRequestItem): string {
-  return `req_${item.userId}_${item.name}`;
-}
-
-function adminKey(item: AdminItem): string {
-  return `adm_${item.userId}_${item.isCreator}_${item.customTitle}_${item.name}`;
-}
-
-function linkKey(row: InviteLinkRow): string {
-  return `lnk_${row.link}_${row.name}_${row.isPrimary}`;
-}
-
-@Entry
 @Component
-struct GroupAdminPage {
-  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
+export struct GroupAdminPage {
+  private navStack: NavPathStack | undefined = undefined;
+  private readonly chatDestToken: number = allocChatDestToken();
+  @StorageProp(LANGUAGE_EPOCH) private langEpoch: number = 0;
+  @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
+  @StorageProp('topSafeHeight') private topSafe: number = 0;
+  @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp('screenWidthVp') private screenW: number = 360;
   @StorageProp(KEY_EDGE_BLUR_ON) private edgeBlurOn: boolean = EDGE_BLUR_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_TOP_ON) private edgeBlurTopOn: boolean = EDGE_BLUR_TOP_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_BOTTOM_ON) private edgeBlurBottomOn: boolean = EDGE_BLUR_BOTTOM_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_OTHER_TOP) private edgeBlurOtherTop: string = EDGE_BLUR_FOLLOW;
   @StorageProp(KEY_EDGE_BLUR_OTHER_BOTTOM) private edgeBlurOtherBottom: string = EDGE_BLUR_FOLLOW;
-  @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
-  @StorageProp('topSafeHeight') topSafe: number = 0;
-  @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
-  // 窗口宽（不是屏幕宽），限宽用。平板上把一列拉满 2880px 眼睛要横扫一行。
-  @StorageProp('screenWidthVp') screenW: number = 360;
-  @State title: string = '';
-  @State private listViewH: number = 0;
-  @State description: string = '';
-  @State permissions: GroupPermissions = defaultPermissions();
-  @State slowModeIndex: number = 0;
-  @State @Watch('syncAdminsData') admins: AdminRow[] = [];
-  @State @Watch('syncLinksData') links: InviteLinkRow[] = [];
-  @State @Watch('syncRequestsData') requests: JoinRequestRow[] = [];
-  @State loadState: string = 'loading';
-  @State busy: boolean = false;
-  @State publicUsername: string = '';
-  private supergroupId: number = 0;
+
+  @State private loadState: string = 'loading'; // loading | ready | error
+  @State private loadError: string = '';
+  @State private refreshing: boolean = false;
+  @State private snapshot: GroupAdminSnapshot | null = null;
+  @State private avatarPath: string = '';
+  @State private requestCount: number = 0;
+  @State private requestUserIds: number[] = [];
+  @State private requestError: boolean = false;
+  @State private pinnedCount: number = 0;
+  @State private userEpoch: number = 0;
+
   private chatId: number = 0;
   private active: boolean = false;
-  // 三张名单卡各自的 LazyForEach 数据源（见 syncRequestsData / syncAdminsData / syncLinksData）。
-  private requestsData: KeyedListDataSource<JoinRequestItem> = new KeyedListDataSource<JoinRequestItem>('ga-requests');
-  private adminsData: KeyedListDataSource<AdminItem> = new KeyedListDataSource<AdminItem>('ga-admins');
-  private linksData: KeyedListDataSource<InviteLinkRow> = new KeyedListDataSource<InviteLinkRow>('ga-links');
+  private initialized: boolean = false;
+  private loadSeq: number = 0;
+  private unsubUsers: (() => void) | null = null;
+  private unsubPending: (() => void) | null = null;
+  private unsubChat: (() => void) | null = null;
 
   aboutToAppear(): void {
     this.active = true;
-    const params = this.getUIContext().getRouter().getParams() as AdminPageParams | undefined;
-    this.chatId = params?.chatId ?? 0;
-    this.load();
+    this.unsubUsers = getUserStore().subscribe((): void => {
+      if (this.active) { this.userEpoch++; }
+    });
+    this.unsubPending = getTdClient().onUpdate('updateChatPendingJoinRequests', (u: TdObject): void => {
+      if (!this.active || ((u['chat_id'] as number | undefined) ?? 0) !== this.chatId) { return; }
+      const info = u['pending_join_requests'] as TdObject | undefined;
+      this.requestCount = (info?.['total_count'] as number | undefined) ?? 0;
+      const ids = (info?.['user_ids'] as number[] | undefined) ?? [];
+      this.requestUserIds = ids.slice(0, 3);
+      for (const uid of this.requestUserIds) { getUserStore().ensure(uid); }
+    });
   }
 
   aboutToDisappear(): void {
     this.active = false;
+    this.loadSeq++;
+    markChatDestHidden(this.chatDestToken, true);
+    this.unsubUsers?.();
+    this.unsubUsers = null;
+    this.unsubPending?.();
+    this.unsubPending = null;
+    this.unsubChat?.();
+    this.unsubChat = null;
   }
 
-  private load(): void {
-    if (this.chatId === 0) { this.loadState = 'error'; return; }
-    this.loadState = 'loading';
-    const chatReq: TdRequest = { '@type': 'getChat' };
-    chatReq['chat_id'] = this.chatId;
-    getTdClient().send(chatReq).then((chat: TdObject): void => {
-      if (!this.active) { return; }
-      this.title = (chat['title'] as string | undefined) ?? '';
-      this.permissions = permissionsFromTd(chat['permissions'] as TdObject | undefined);
-      const type = chat['type'] as TdObject | undefined;
-      this.supergroupId = type !== undefined
-        ? ((type['supergroup_id'] as number | undefined) ?? 0) : 0;
-      this.loadState = 'ready';
-    }).catch((error: TdError): void => {
-      if (!this.active) { return; }
-      logE(`GroupAdminPage.load failed: ${error.message}`);
+  private handleReady(ctx: NavDestinationContext): void {
+    this.navStack = ctx.pathStack;
+    const param = ctx.pathInfo.param as GroupAdminParam | undefined;
+    const nextChatId = param?.chatId ?? 0;
+    if (this.initialized && nextChatId === this.chatId) {
+      return;
+    }
+    this.chatId = nextChatId;
+    this.initialized = true;
+    this.unsubChat?.();
+    if (this.chatId !== 0) {
+      this.unsubChat = getChatStore().subscribeChat(this.chatId, (): void => {
+        if (!this.active) { return; }
+        const entry = getChatStore().entryOf(this.chatId);
+        if (entry !== undefined) {
+          this.requestCount = entry.pendingJoinRequestsCount ?? this.requestCount;
+          if (entry.avatarPath !== '') { this.avatarPath = entry.avatarPath; }
+        }
+      });
+    }
+    this.refresh(true);
+  }
+
+  private handleShown(): void {
+    markChatDestShown(this.chatDestToken);
+    if (this.initialized && this.loadState === 'ready') {
+      this.refresh(false);
+    }
+  }
+
+  private goBack(): void {
+    this.navStack?.pop();
+  }
+
+  private refresh(initial: boolean): void {
+    if (this.chatId === 0) {
       this.loadState = 'error';
-    });
-    getAdministrators(this.chatId).then((rows: AdminRow[]): void => {
-      if (this.active) {
-        this.admins = rows;
-        for (const row of rows) { getUserStore().ensure(row.userId); }
+      this.loadError = str('load_failed');
+      return;
+    }
+    const seq = ++this.loadSeq;
+    if (initial) {
+      this.loadState = 'loading';
+      this.loadError = '';
+    } else {
+      this.refreshing = true;
+    }
+    loadGroupAdminSnapshot(this.chatId).then((snap: GroupAdminSnapshot): void => {
+      if (!this.active || seq !== this.loadSeq) { return; }
+      this.snapshot = snap;
+      const cachedEntry = getChatStore().entryOf(this.chatId);
+      if (cachedEntry !== undefined && cachedEntry.avatarPath !== '') {
+        this.avatarPath = cachedEntry.avatarPath;
+      } else if (snap.avatarFileId > 0) {
+        this.downloadAvatar(snap.avatarFileId, seq);
       }
-    }).catch((): void => {});
-    getInviteLinks(this.chatId, 0).then((rows: InviteLinkRow[]): void => {
-      if (this.active) { this.links = rows; }
-    }).catch((): void => {});
-    getJoinRequests(this.chatId).then((rows: JoinRequestRow[]): void => {
-      if (this.active) {
-        this.requests = rows;
-        for (const row of rows) { getUserStore().ensure(row.userId); }
+      this.requestCount = snap.pendingJoinRequestsCount;
+      this.requestUserIds = snap.pendingJoinRequestUserIds.slice(0, 3);
+      for (const uid of this.requestUserIds) { getUserStore().ensure(uid); }
+      this.loadState = 'ready';
+      this.refreshing = false;
+      this.loadPinnedCount(seq);
+      if (this.canApproveRequests(snap)) {
+        this.loadPendingRequests(seq);
+      } else {
+        this.requestError = false;
       }
-    }).catch((): void => {});
-  }
-
-  private nameOf(userId: number): string {
-    const name = getUserStore().displayName(userId);
-    return name !== '' ? name : str('ga_user_id', userId);
-  }
-
-  // 入群申请变了（加载、批准/拒绝后移除）：交给 LazyForEach。
-  private syncRequestsData(): void {
-    const items: JoinRequestItem[] = this.requests.map((r: JoinRequestRow): JoinRequestItem => {
-      const item: JoinRequestItem = { userId: r.userId, name: this.nameOf(r.userId) };
-      return item;
-    });
-    this.requestsData.update(items,
-      items.map((i: JoinRequestItem): string => `${i.userId}`),
-      items.map((i: JoinRequestItem): string => requestKey(i)));
-  }
-
-  private syncAdminsData(): void {
-    const items: AdminItem[] = this.admins.map((r: AdminRow): AdminItem => {
-      const item: AdminItem = {
-        userId: r.userId, name: this.nameOf(r.userId), isCreator: r.isCreator, customTitle: r.customTitle
-      };
-      return item;
-    });
-    this.adminsData.update(items,
-      items.map((i: AdminItem): string => `${i.userId}`),
-      items.map((i: AdminItem): string => adminKey(i)));
-  }
-
-  private syncLinksData(): void {
-    this.linksData.update(this.links,
-      this.links.map((r: InviteLinkRow): string => r.link),
-      this.links.map((r: InviteLinkRow): string => linkKey(r)));
-  }
-
-  private copyLink(link: string): void {
-    const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, link);
-    pasteboard.getSystemPasteboard().setData(data).then((): void => {
-      showToast($r('app.string.copied'), 1300);
-    }).catch((): void => {});
-  }
-
-  private revokeLink(link: string): void {
-    revokeInviteLink(this.chatId, link).then((): void => {
-      showToast($r('app.string.ga_link_revoked'), 1400);
-      this.load();
-    }).catch((e: TdError): void => this.fail(e, str('ga_revoke_failed')));
-  }
-
-  private fail(error: TdError, fallback: string): void {
-    this.busy = false;
-    logE(`GroupAdminPage: ${error.message}`);
-    showToast(error.message.indexOf('rights') >= 0 || error.message.indexOf('ADMIN') >= 0
-        ? $r('app.string.ga_no_permission') : fallback, 1700);
-  }
-
-  private saveTitle(): void {
-    const value = this.title.trim();
-    if (value === '' || this.busy) { return; }
-    this.busy = true;
-    setChatTitle(this.chatId, value).then((): void => {
-      this.busy = false;
-      showToast($r('app.string.ga_name_updated'), 1400);
-    }).catch((e: TdError): void => this.fail(e, str('ga_name_failed')));
-  }
-
-  private saveDescription(): void {
-    if (this.busy) { return; }
-    this.busy = true;
-    setChatDescription(this.chatId, this.description.trim()).then((): void => {
-      this.busy = false;
-      showToast($r('app.string.ga_bio_updated'), 1400);
-    }).catch((e: TdError): void => this.fail(e, str('ga_bio_failed')));
-  }
-
-  // Permission switches write the whole set — TDLib has no partial update.
-  //
-  // 'sendMedia' 是界面上的合并开关：群级面板只给一格，落到 TDLib 是九个媒体
-  // 标志一起写。单人限制面板才逐项展开。
-  private togglePermission(key: string, value: boolean): void {
-    const next: GroupPermissions = key === MEDIA_TOGGLE_KEY
-      ? withAllMedia(this.permissions, value)
-      : withPermission(this.permissions, key, value);
-    const previous = this.permissions;
-    this.permissions = next;
-    setChatPermissions(this.chatId, next).catch((e: TdError): void => {
-      this.permissions = previous;
-      this.fail(e, str('ga_permission_failed'));
+    }).catch((err: TdError): void => {
+      if (!this.active || seq !== this.loadSeq) { return; }
+      logE(`GroupAdminPage.refresh failed: ${err.message}`);
+      this.refreshing = false;
+      if (initial || this.snapshot === null) {
+        this.loadState = 'error';
+        this.loadError = err.message || str('load_failed');
+      }
     });
   }
 
-  private chooseSlowMode(): void {
-    this.getUIContext().getPromptAction().showActionMenu({
-      title: $r('app.string.ga_slow_mode'),
-      buttons: slowModeLabels().slice(0, 6).map((text: string): promptAction.Button =>
-        ({ text, color: '#3390EC' } as promptAction.Button)) as
-        [promptAction.Button, promptAction.Button?, promptAction.Button?,
-          promptAction.Button?, promptAction.Button?, promptAction.Button?]
-    }).then((chosen): void => {
-      const seconds = SLOW_MODE_VALUES[chosen.index];
-      if (seconds === undefined) { return; }
-      setSlowMode(this.chatId, seconds).then((): void => {
-        this.slowModeIndex = chosen.index;
-        showToast(seconds === 0 ? $r('app.string.ga_slow_off') : str('ga_slow_interval', slowModeLabels()[chosen.index]), 1600);
-      }).catch((e: TdError): void => this.fail(e, str('ga_slow_failed')));
+  private downloadAvatar(fileId: number, seq: number): void {
+    const req: TdRequest = { '@type': 'downloadFile' };
+    req['file_id'] = fileId;
+    req['priority'] = 1;
+    req['synchronous'] = true;
+    getTdClient().send(req, 15000).then((file: TdObject): void => {
+      if (!this.active || seq !== this.loadSeq) { return; }
+      const local = file['local'] as TdObject | undefined;
+      if (local?.['is_downloading_completed'] === true) {
+        const path = (local['path'] as string | undefined) ?? '';
+        if (path !== '') { this.avatarPath = path; }
+      }
     }).catch((): void => {});
   }
 
-  private memberActions(userId: number, isAdmin: boolean): void {
-    const labels: string[] = isAdmin ? [str('ga_demote')] : [str('ga_promote'), str('ga_ban'), str('ga_delete_all')];
-    this.getUIContext().getPromptAction().showActionMenu({
-      title: this.nameOf(userId),
-      buttons: labels.map((text: string): promptAction.Button =>
-        ({ text, color: text.indexOf(str('ga_ban_short')) >= 0 || text.indexOf(str('delete')) >= 0
-          ? '#E5484D' : '#3390EC' } as promptAction.Button)) as
-        [promptAction.Button, promptAction.Button?, promptAction.Button?,
-          promptAction.Button?, promptAction.Button?, promptAction.Button?]
-    }).then((chosen): void => {
-      const label = labels[chosen.index];
-      if (label === undefined) { return; }
-      let task: Promise<void> | null = null;
-      if (label === str('ga_demote')) { task = demoteMember(this.chatId, userId); }
-      else if (label === str('ga_promote')) {
-        task = promoteMember(this.chatId, userId, '', defaultAdminRights());
+  private loadPendingRequests(seq: number): void {
+    getJoinRequestsPage(this.chatId, '', '', 0, 0, 3).then((page): void => {
+      if (!this.active || seq !== this.loadSeq) { return; }
+      this.requestError = false;
+      if (page.totalCount >= 0) {
+        this.requestCount = page.totalCount;
       }
-      else if (label === str('ga_ban')) { task = banMember(this.chatId, userId, false); }
-      else { task = deleteMessagesFromSender(this.chatId, userId); }
-      task.then((): void => {
-        showToast($r('app.string.ga_done'), 1400);
-        this.load();
-      }).catch((e: TdError): void => this.fail(e, str('ga_failed')));
-    }).catch((): void => {});
-  }
-
-  // Public username: '' turns the group private. Availability is checked
-  // before writing so the user gets a precise reason.
-  private savePublicUsername(): void {
-    if (this.busy) { return; }
-    const value = this.publicUsername.trim();
-    this.busy = true;
-    const check: Promise<string> = value === ''
-      ? Promise.resolve('') : checkUsernameAvailable(this.chatId, value);
-    check.then((issue: string): Promise<void> => {
-      if (issue !== '') { return Promise.reject(new TdError(400, issue)); }
-      if (this.supergroupId === 0) {
-        return Promise.reject(new TdError(400, str('ga_public_supergroup_only')));
-      }
-      return setPublicUsername(this.supergroupId, value);
-    }).then((): void => {
-      this.busy = false;
-      showToast(value === '' ? $r('app.string.ga_now_private') : str('ga_public_link_set', value), 1900);
-    }).catch((e: TdError): void => {
-      this.busy = false;
-      showToast(e.message, 1900);
+      this.requestUserIds = page.requests.map((r): number => r.userId).slice(0, 3);
+      for (const uid of this.requestUserIds) { getUserStore().ensure(uid); }
+    }).catch((err: TdError): void => {
+      if (!this.active || seq !== this.loadSeq) { return; }
+      logE(`GroupAdminPage.requests failed: ${err.message}`);
+      this.requestError = true;
     });
   }
 
-  private deleteTodayMessages(): void {
-    this.getUIContext().getPromptAction().showDialog({
-      title: $r('app.string.ga_delete_today'),
-      message: $r('app.string.ga_delete_today_confirm'),
-      buttons: [
-        { text: $r('app.string.cancel'), color: '#8E8E93' },
-        { text: $r('app.string.delete'), color: '#E5484D' }
-      ]
-    }).then((result): void => {
-      if (result.index !== 1) { return; }
-      const now = Math.floor(Date.now() / 1000);
-      const start = new Date();
-      start.setHours(0, 0, 0, 0);
-      deleteMessagesByDate(this.chatId, Math.floor(start.getTime() / 1000), now).then((): void => {
-        showToast($r('app.string.deleted'), 1500);
-      }).catch((e: TdError): void => this.fail(e, str('delete_failed')));
+  private loadPinnedCount(seq: number): void {
+    const req: TdRequest = { '@type': 'getChatMessageCount' };
+    req['chat_id'] = this.chatId;
+    req['filter'] = { '@type': 'searchMessagesFilterPinned' } as TdObject;
+    req['return_local'] = false;
+    getTdClient().send(req, 12000).then((res: TdObject): void => {
+      if (!this.active || seq !== this.loadSeq) { return; }
+      this.pinnedCount = (res['count'] as number | undefined) ?? 0;
     }).catch((): void => {});
   }
 
-  private newInviteLink(): void {
-    if (this.busy) { return; }
-    this.busy = true;
-    createInviteLink(this.chatId, '', 0, false).then((link: string): void => {
-      this.busy = false;
-      if (link !== '') {
-        const data = pasteboard.createData(pasteboard.MIMETYPE_TEXT_PLAIN, link);
-        pasteboard.getSystemPasteboard().setData(data).catch((): void => {});
-        showToast($r('app.string.ga_link_created'), 1700);
-      }
-      this.load();
-    }).catch((e: TdError): void => this.fail(e, str('ga_link_failed')));
+  private kind(): AdminChatKind {
+    return this.snapshot?.chatKind ?? 'supergroup';
   }
 
-  private handleRequest(userId: number, approve: boolean): void {
-    processJoinRequest(this.chatId, userId, approve).then((): void => {
-      this.requests = this.requests.filter((r: JoinRequestRow): boolean => r.userId !== userId);
-      showToast(approve ? $r('app.string.ga_approved') : $r('app.string.ga_declined'), 1400);
-    }).catch((e: TdError): void => this.fail(e, str('ga_handle_failed')));
+  private canApproveRequests(snap: GroupAdminSnapshot): boolean {
+    if (snap.chatKind === 'channel') { return false; }
+    return snap.viewerIsCreator || snap.viewerRights.inviteUsers;
+  }
+
+  private canChangeInfo(): boolean {
+    const s = this.snapshot;
+    return s !== null && (s.viewerIsCreator || s.viewerRights.changeInfo);
+  }
+
+  private canInvite(): boolean {
+    const s = this.snapshot;
+    return s !== null && (s.viewerIsCreator || s.viewerRights.inviteUsers);
+  }
+
+  private canRestrict(): boolean {
+    const s = this.snapshot;
+    return s !== null && s.chatKind === 'supergroup' && (s.viewerIsCreator || s.viewerRights.restrictMembers);
+  }
+
+  private canPin(): boolean {
+    const s = this.snapshot;
+    return s !== null && (s.viewerIsCreator || s.viewerRights.pinMessages);
+  }
+
+  private canAutoDelete(): boolean {
+    const s = this.snapshot;
+    return s !== null && (s.viewerIsCreator || s.viewerRights.changeInfo || s.viewerRights.deleteMessages);
+  }
+
+  private canViewMembers(): boolean {
+    const s = this.snapshot;
+    return s !== null && s.canGetMembers;
+  }
+
+  private canViewAdmins(): boolean {
+    const s = this.snapshot;
+    return s !== null && (s.viewerIsCreator || s.viewerStatusType === 'chatMemberStatusAdministrator');
+  }
+
+  private canViewEventLog(): boolean {
+    const s = this.snapshot;
+    return s !== null && s.chatKind !== 'basic' &&
+      (s.viewerIsCreator || s.viewerStatusType === 'chatMemberStatusAdministrator');
+  }
+
+  private canOpenSafety(): boolean {
+    const s = this.snapshot;
+    return s !== null && s.chatKind !== 'basic' &&
+      (s.viewerIsCreator || s.viewerRights.changeInfo || s.canToggleAggressiveAntiSpam || s.canHideMembers);
+  }
+
+  private canManageReactions(): boolean {
+    const s = this.snapshot;
+    return s !== null && (s.viewerIsCreator || s.viewerRights.changeInfo);
+  }
+
+  private canManageTopicsOrDiscussion(): boolean {
+    const s = this.snapshot;
+    return s !== null && s.chatKind !== 'basic' &&
+      (s.viewerIsCreator || s.viewerRights.changeInfo || s.viewerRights.manageTopics);
+  }
+
+  private safetySummary(): string {
+    const s = this.snapshot;
+    if (s === null) { return ''; }
+    let count: number = 0;
+    if (s.hasAggressiveAntiSpamEnabled) { count++; }
+    if (s.hasHiddenMembers) { count++; }
+    if (s.hasProtectedContent) { count++; }
+    return count > 0 ? str('ga_safety_on_count', String(count)) : '';
+  }
+
+  private reactionsSummary(): string {
+    const s = this.snapshot;
+    if (s === null) { return ''; }
+    if (s.availableReactions.mode === 'all') { return str('ga_reactions_all'); }
+    if (s.availableReactions.mode === 'none') { return str('ga_reactions_none'); }
+    return str('ga_reactions_some_count', String(s.availableReactions.emojis.length));
+  }
+
+  private topicsDiscussionSummary(): string {
+    const s = this.snapshot;
+    if (s === null) { return ''; }
+    if (s.chatKind === 'channel') {
+      return s.linkedChatId !== 0 ? str('ga_discussion_linked') : str('ga_discussion_unlinked');
+    }
+    return s.isForum ? str('ga_topics_on') : '';
+  }
+
+  private roleBadge(): string {
+    const s = this.snapshot;
+    if (s === null) { return ''; }
+    if (s.viewerIsCreator) { return str('ga_creator'); }
+    return s.viewerStatusType === 'chatMemberStatusAdministrator' ? str('ga_admin') : '';
+  }
+
+  private groupTypeSubtitle(): string {
+    const s = this.snapshot;
+    if (s === null) { return ''; }
+    const kindLabel: string = s.chatKind === 'basic'
+      ? str('ga_kind_basic')
+      : (s.chatKind === 'channel' ? str('ga_kind_channel')
+        : (s.isForum ? str('ga_kind_forum') : str('ga_kind_supergroup')));
+    const countLabel: string = s.memberCount > 0
+      ? str('subtitle_member_count', formatMemberCount(s.memberCount),
+        s.chatKind === 'channel' ? str('subscribers_word') : str('members_word'))
+      : '';
+    return countLabel !== '' ? `${kindLabel} · ${countLabel}` : kindLabel;
+  }
+
+  private groupTypeValue(): string {
+    const s = this.snapshot;
+    if (s === null) { return ''; }
+    if (s.chatKind === 'basic') { return str('ga_kind_basic'); }
+    return s.username !== '' ? str('ga_public_group') : str('ga_private_group');
+  }
+
+  private restrictedSummary(): string {
+    const s = this.snapshot;
+    if (s === null) { return ''; }
+    if (s.restrictedCount === 0 && s.bannedCount === 0) {
+      return '';
+    }
+    return str('ga_restricted_banned_summary', String(s.restrictedCount), String(s.bannedCount));
+  }
+
+  private openAddMembers(): void {
+    const params: Record<string, Object> = { 'addToChatId': this.chatId };
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/main/NewGroupPage', params })
+      .catch((err: Error): void => { logE(`GroupAdminPage.openAddMembers failed: ${err.message}`); });
   }
 
   @Builder
-  header() {
-    Row({ space: 8 }) {
-      Button() {
-        SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(24).fontColor([COLOR_TEXT_PRIMARY]);
-      }.width(40).height(40).borderRadius(20).backgroundColor(Color.Transparent)
-      .onClick((): void => { this.getUIContext().getRouter().back(); });
-      Text($r('app.string.ga_title')).fontSize(22).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
-        .layoutWeight(1);
-      if (this.busy) { LoadingProgress().width(20).height(20).color(COLOR_PRIMARY); }
-    }.width('100%').height(52).padding({ left: 8, right: 16 }).alignItems(VerticalAlign.Center);
-  }
-
-  // 按 key 读状态，而不是把值当 @Builder 参数传进来 —— 值参数不会随
-  // @State 变化重新求值，开关会停在旧状态（同 ChatProfilePage.muteButton）。
-  private permissionSwitchValue(key: string): boolean {
-    if (key === MEDIA_TOGGLE_KEY) { return anyMedia(this.permissions); }
-    return permissionValue(this.permissions, key);
-  }
-
-  @Builder
-  permissionRow(label: string, key: string) {
+  private stackedRequestAvatars() {
     Row() {
-      Text(label).fontSize(15).fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1);
-      Toggle({ type: ToggleType.Switch, isOn: this.permissionSwitchValue(key) }).selectedColor(COLOR_PRIMARY)
-        .onChange((next: boolean): void => this.togglePermission(key, next));
-    }.width('100%').height(48).padding({ left: 14, right: 12 });
-  }
-
-  // 名单卡的标题放在 ListItemGroup 的 header 里：做成组里的第一项的话，组的 divider
-  // 会在标题和第一行之间多画一条线。三个都是无参 @Builder，直接读 @State。
-  @Builder
-  requestsHeader() {
-    Text(str('ga_join_requests', this.requests.length)).fontSize(12)
-      .fontColor(COLOR_TEXT_SECONDARY).width('100%')
-      .padding({ left: 14, top: 12, bottom: 4 });
-  }
-
-  @Builder
-  adminsHeader() {
-    Text(str('ga_admins', this.admins.length)).fontSize(12)
-      .fontColor(COLOR_TEXT_SECONDARY).width('100%')
-      .padding({ left: 14, top: 12, bottom: 4 });
+      ForEach(this.requestUserIds, (uid: number, index: number) => {
+        Stack() {
+          AvatarView({
+            avatarPath: this.userEpoch < 0 ? '' : getUserStore().avatarPath(uid),
+            animPath: '',
+            animationPaused: true,
+            initials: avatarInitialOf(getUserStore().displayName(uid) || '?'),
+            colorSeed: uid,
+            avatarSize: 26
+          });
+        }
+        .border({ width: 1.5, color: gaSoftFill('green', this.appDark) })
+        .borderRadius(10)
+        .margin({ left: index === 0 ? 0 : -8 });
+      }, (uid: number, index: number): string => `reqav_${index}_${uid}_${this.userEpoch}`);
+    }
+    .alignItems(VerticalAlign.Center);
   }
 
   @Builder
-  linksHeader() {
-    Row() {
-      Text(str('ga_invite_links', this.links.length)).fontSize(12)
-        .fontColor(COLOR_TEXT_SECONDARY).layoutWeight(1);
-      Text($r('app.string.ga_new')).fontSize(13).fontColor(COLOR_PRIMARY)
-        .onClick((): void => this.newInviteLink());
-    }.width('100%').padding({ left: 14, right: 14, top: 12, bottom: 4 });
+  private quickActionTile(icon: string, label: string, action: () => void) {
+    Column({ space: 6 }) {
+      SymbolGlyph($r(icon))
+        .fontSize(21)
+        .fontColor([gaIconFg('green', this.appDark)]);
+      Text(label)
+        .fontSize(12.5)
+        .fontWeight(FontWeight.Medium)
+        .fontColor(COLOR_TEXT_PRIMARY)
+        .maxLines(1)
+        .textOverflow({ overflow: TextOverflow.Ellipsis });
+    }
+    .layoutWeight(1)
+    .height(72)
+    .justifyContent(FlexAlign.Center)
+    .alignItems(HorizontalAlign.Center)
+    .borderRadius(16)
+    .backgroundColor(gaSurfaceBg(this.appDark))
+    .onClick(action);
+  }
+
+  private edgeBlurTopActive(): boolean {
+    return edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop);
+  }
+
+  private edgeBlurBottomActive(): boolean {
+    return edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom);
   }
 
   build() {
-    // header 画在内容层之上、不占布局高度：列表从屏幕最上沿开始铺垫，
-    // 顶部那条渐变模糊才有东西可糊（内容穿过 header 底下）。
-    Stack({ alignContent: Alignment.Top }) {
-      if (this.loadState === 'loading') {
-        Column({ space: 9 }) {
-          LoadingProgress().width(32).height(32).color(COLOR_PRIMARY);
-          Text($r('app.string.ga_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-        }.width('100%').height('100%').justifyContent(FlexAlign.Center);
-      } else if (this.loadState === 'error') {
-        Column({ space: 10 }) {
-          Text($r('app.string.load_failed')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY);
-          Button($r('app.string.settings_reload')).onClick((): void => this.load());
-        }.width('100%').height('100%').justifyContent(FlexAlign.Center);
-      } else {
-        // 每张卡片各占一项；三张名单卡是 ListItemGroup，行走 LazyForEach + 复用行——
-        // 大群的管理员、入群申请、邀请链接可以上百条，原来 ForEach 一次全建。
-        List({ space: 12 }) {
-          ListItem() {
-            Column({ space: 10 }) {
-              Text($r('app.string.ga_basic')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY).width('100%');
-              TextInput({ placeholder: $r('app.string.ng_group_name'), text: this.title })
-                .fontSize(15).backgroundColor(COLOR_PAGE_BG).borderRadius(10)
-                .onChange((value: string): void => { this.title = value; })
-                .onSubmit((): void => this.saveTitle());
-              TextArea({ placeholder: $r('app.string.ga_group_bio'), text: this.description })
-                .fontSize(14).height(72).backgroundColor(COLOR_PAGE_BG).borderRadius(10)
-                .onChange((value: string): void => { this.description = value; });
-              Row({ space: 10 }) {
-                Button($r('app.string.ga_save_name')).layoutWeight(1).height(38).fontSize(14)
-                  .onClick((): void => this.saveTitle());
-                Button($r('app.string.ga_save_bio')).layoutWeight(1).height(38).fontSize(14)
-                  .onClick((): void => this.saveDescription());
-              }.width('100%');
-              Row({ space: 8 }) {
-                Text('t.me/').fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
-                TextInput({ placeholder: $r('app.string.ga_public_username'), text: this.publicUsername })
-                  .fontSize(14).layoutWeight(1).backgroundColor(COLOR_PAGE_BG).borderRadius(10)
-                  .onChange((value: string): void => { this.publicUsername = value; });
-                Button($r('app.string.save')).height(34).fontSize(13)
-                  .onClick((): void => this.savePublicUsername());
-              }.width('100%');
-            }
-            .width('100%').padding(14).backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
+    HdsNavDestination() {
+      Stack({ alignContent: Alignment.Top }) {
+        if (this.loadState === 'loading') {
+          Column({ space: 10 }) {
+            LoadingProgress().width(30).height(30).color(COLOR_PRIMARY);
+            Text($r('app.string.ga_loading')).fontSize(13.5).fontColor(COLOR_TEXT_SECONDARY);
           }
-
-          ListItem() {
+          .width('100%').height('100%').justifyContent(FlexAlign.Center);
+        } else if (this.loadState === 'error' || this.snapshot === null) {
+          Column({ space: 12 }) {
+            SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
+              .fontSize(32).fontColor([COLOR_TEXT_SECONDARY]);
+            Text(this.loadError !== '' ? this.loadError : $r('app.string.load_failed'))
+              .fontSize(15).fontColor(COLOR_TEXT_PRIMARY).textAlign(TextAlign.Center);
+            Button($r('app.string.settings_retry'))
+              .height(40)
+              .padding({ left: 22, right: 22 })
+              .borderRadius(20)
+              .backgroundColor(COLOR_PRIMARY)
+              .onClick((): void => { this.refresh(true); });
+          }
+          .width('100%').height('100%').padding({ left: 24, right: 24 })
+          .justifyContent(FlexAlign.Center);
+        } else {
+          Scroll() {
             Column() {
-              Text($r('app.string.ga_member_rights')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
-                .width('100%').padding({ left: 14, top: 12, bottom: 4 });
-              this.permissionRow(str('ga_send_messages'), 'sendMessages');
-              this.permissionRow(str('ga_send_media'), MEDIA_TOGGLE_KEY);
-              this.permissionRow(str('ga_send_polls'), 'sendPolls');
-              this.permissionRow(str('ga_send_stickers'), PERM_SEND_OTHER);
-              this.permissionRow(str('ga_embed_links'), 'addLinkPreviews');
-              this.permissionRow(str('ga_change_info'), 'changeInfo');
-              this.permissionRow(str('ga_invite_users'), 'inviteUsers');
-              this.permissionRow(str('ga_pin_messages'), 'pinMessages');
-              Row() {
-                Text($r('app.string.ga_slow_mode')).fontSize(15).fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1);
-                Text(slowModeLabels()[this.slowModeIndex]).fontSize(14).fontColor(COLOR_PRIMARY);
-              }.width('100%').height(48).padding({ left: 14, right: 14 })
-              .onClick((): void => this.chooseSlowMode());
-            }.width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
+              // ── 群身份卡 ──
+              Row({ space: 12 }) {
+                AvatarView({
+                  avatarPath: this.avatarPath,
+                  animPath: '',
+                  animationPaused: true,
+                  initials: avatarInitialOf(this.snapshot.title || '?'),
+                  colorSeed: this.chatId,
+                  avatarSize: 54
+                });
+                Column({ space: 3 }) {
+                  Text(this.snapshot.title)
+                    .fontSize(18)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(COLOR_TEXT_PRIMARY)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis });
+                  Text(this.groupTypeSubtitle())
+                    .fontSize(13)
+                    .fontColor(COLOR_TEXT_SECONDARY)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis });
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1);
 
-          }
-
-          if (this.requests.length > 0) {
-            ListItemGroup({ header: this.requestsHeader() }) {
-              LazyForEach(this.requestsData, (item: JoinRequestItem) => {
-                ListItem() {
-                  JoinRequestRowView({
-                    userId: item.userId,
-                    name: item.name,
-                    onDecide: (userId: number, approve: boolean): void => { this.handleRequest(userId, approve); }
+                if (this.canChangeInfo()) {
+                  Button({ type: ButtonType.Circle }) {
+                    SymbolGlyph($r('sys.symbol.square_and_pencil'))
+                      .fontSize(18).fontColor([COLOR_TEXT_PRIMARY]);
+                  }
+                  .width(38).height(38)
+                  .backgroundColor(gaSurfaceBg(this.appDark))
+                  .onClick((): void => {
+                    navigateToGroupAdminSub(GROUP_INFO_EDIT_DEST, { 'chatId': this.chatId });
                   });
                 }
-              }, (item: JoinRequestItem, index: number): string =>
-                guardKey(this.requestsData.keyTableId, index, requestKey(item)));
-            }
-            .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
-          }
-
-          ListItemGroup({ header: this.adminsHeader() }) {
-            LazyForEach(this.adminsData, (item: AdminItem) => {
-              ListItem() {
-                GroupAdminRowView({ name: item.name, isCreator: item.isCreator, customTitle: item.customTitle });
               }
-              .onClick((): void => {
-                if (!item.isCreator) { this.memberActions(item.userId, true); }
-              });
-            }, (item: AdminItem, index: number): string =>
-              guardKey(this.adminsData.keyTableId, index, adminKey(item)));
-          }
-          .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
+              .width('100%')
+              .padding({ top: 10, bottom: 14 })
+              .alignItems(VerticalAlign.Center);
 
-          ListItemGroup({ header: this.linksHeader() }) {
-            LazyForEach(this.linksData, (row: InviteLinkRow) => {
-              ListItem() {
-                InviteLinkRowView({
-                  link: row.link,
-                  name: row.name,
-                  isPrimary: row.isPrimary,
-                  onCopy: (link: string): void => { this.copyLink(link); },
-                  onRevoke: (link: string): void => { this.revokeLink(link); }
+              // ── 待审入群申请横幅 / 分区错误重试条 ──
+              if (this.canApproveRequests(this.snapshot)) {
+                if (this.requestError) {
+                  Column() {
+                    GaStatusNotice({
+                      icon: 'sys.symbol.arrow_clockwise',
+                      tint: 'orange',
+                      message: str('ga_requests_load_failed'),
+                      actionText: str('settings_retry'),
+                      onAction: (): void => { this.loadPendingRequests(this.loadSeq); }
+                    });
+                  }
+                  .margin({ bottom: 12 });
+                } else if (this.requestCount > 0) {
+                  Row({ space: 10 }) {
+                    if (this.requestUserIds.length > 0) {
+                      this.stackedRequestAvatars();
+                    }
+                    Text(str('ga_pending_requests_banner', String(this.requestCount)))
+                      .fontSize(14.5)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(gaIconFg('green', this.appDark))
+                      .layoutWeight(1);
+                    Text($r('app.string.ga_review_now'))
+                      .fontSize(13)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(gaIconFg('green', this.appDark));
+                    SymbolGlyph($r('sys.symbol.chevron_right'))
+                      .fontSize(13)
+                      .fontColor([gaIconFg('green', this.appDark)]);
+                  }
+                  .width('100%')
+                  .height(48)
+                  .padding({ left: 12, right: 12 })
+                  .margin({ bottom: 12 })
+                  .borderRadius(14)
+                  .backgroundColor(gaSoftFill('green', this.appDark))
+                  .alignItems(VerticalAlign.Center)
+                  .onClick((): void => {
+                    navigateToGroupJoinRequests(this.chatId);
+                  });
+                }
+              }
+
+              // ── 快捷操作卡 ──
+              if (this.canInvite() || this.canViewEventLog()) {
+                Row({ space: 10 }) {
+                  if (this.canInvite()) {
+                    this.quickActionTile('sys.symbol.person_badge_plus', str('ng_add_members'), (): void => {
+                      this.openAddMembers();
+                    });
+                    this.quickActionTile('sys.symbol.link', str('ga_invite_links_title'), (): void => {
+                      navigateToGroupAdminSub(GROUP_INVITE_LINKS_DEST, { 'chatId': this.chatId });
+                    });
+                  }
+                  if (this.canViewEventLog()) {
+                    this.quickActionTile('sys.symbol.clock', str('ga_event_log_title'), (): void => {
+                      navigateToGroupAdminSub(GROUP_EVENT_LOG_DEST, { 'chatId': this.chatId });
+                    });
+                  }
+                }
+                .width('100%')
+                .margin({ bottom: 6 });
+              }
+
+              // ── 成员与权限 ──
+              GaSectionHeader({ title: str('ga_section_members_rights') });
+              if (this.canViewMembers()) {
+                GaNavRow({
+                  icon: 'sys.symbol.person_2',
+                  tint: 'green',
+                  title: str('ga_group_members'),
+                  valueText: this.snapshot.memberCount > 0 ? str('ga_count_people', String(this.snapshot.memberCount)) : '',
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, { 'chatId': this.chatId, 'initialTab': 'all' });
+                  }
                 });
               }
-            }, (row: InviteLinkRow, index: number): string =>
-              guardKey(this.linksData.keyTableId, index, linkKey(row)));
-          }
-          .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
+              if (this.canViewAdmins()) {
+                GaNavRow({
+                  icon: 'sys.symbol.checkmark_shield',
+                  tint: 'blue',
+                  title: str('ga_admins_title'),
+                  valueText: this.snapshot.adminCount > 0 ? str('ga_count_people', String(this.snapshot.adminCount)) : '',
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_ADMINS_LIST_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
+              if (this.snapshot.chatKind !== 'channel' && this.canChangeInfo()) {
+                GaNavRow({
+                  icon: 'sys.symbol.slider_horizontal_2',
+                  tint: 'purple',
+                  title: str('ga_member_rights'),
+                  valueText: str('ga_send_content_count',
+                    String(mediaOnCount(this.snapshot.permissions)),
+                    String(MEDIA_PERMISSION_KEYS.length)),
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_PERMISSIONS_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
+              if (this.canRestrict()) {
+                GaNavRow({
+                  icon: 'sys.symbol.nosign',
+                  tint: 'orange',
+                  title: str('ga_restricted_and_banned'),
+                  valueText: this.restrictedSummary(),
+                  showDivider: false,
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, { 'chatId': this.chatId, 'initialTab': 'restricted' });
+                  }
+                });
+              } else {
+                GaDivider({ indent: 46 });
+              }
 
-          ListItem() {
-            Row({ space: 10 }) {
-              SymbolGlyph($r('sys.symbol.trash')).fontSize(17).fontColor(['#E5484D']);
-              Text($r('app.string.ga_delete_today_all')).fontSize(15).fontColor('#E5484D').layoutWeight(1);
+              // ── 群设置 ──
+              GaSectionHeader({ title: str('ga_section_settings') });
+              if (this.canChangeInfo()) {
+                GaNavRow({
+                  icon: 'sys.symbol.globe_badge_heart',
+                  tint: 'blue',
+                  title: str('ga_group_type_and_join'),
+                  valueText: this.groupTypeValue(),
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_INFO_EDIT_DEST, { 'chatId': this.chatId, 'initialTab': 'type' });
+                  }
+                });
+              }
+              if (this.snapshot.chatKind === 'supergroup' && this.canChangeInfo()) {
+                GaNavRow({
+                  icon: 'sys.symbol.timer',
+                  tint: 'orange',
+                  title: str('ga_slow_mode'),
+                  valueText: gaSlowModeLabel(this.snapshot.slowModeDelay),
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_PERMISSIONS_DEST, { 'chatId': this.chatId, 'initialTab': 'slow' });
+                  }
+                });
+              }
+              if (this.canAutoDelete()) {
+                GaNavRow({
+                  icon: 'sys.symbol.clock',
+                  tint: 'blue',
+                  title: str('cp_auto_delete_title'),
+                  valueText: gaAutoDeleteSummary(this.snapshot.autoDeleteTime),
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_AUTO_DELETE_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
+              if (this.canPin()) {
+                GaNavRow({
+                  icon: 'sys.symbol.pin',
+                  tint: 'purple',
+                  title: str('ga_pinned_messages'),
+                  valueText: this.pinnedCount > 0 ? str('ga_count_items', String(this.pinnedCount)) : '',
+                  showDivider: this.canOpenSafety() || this.canManageReactions() || this.canManageTopicsOrDiscussion() || this.canApproveRequests(this.snapshot),
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_PINNED_MANAGE_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
+              if (this.canOpenSafety()) {
+                GaNavRow({
+                  icon: 'sys.symbol.checkmark_shield',
+                  tint: 'green',
+                  title: str('ga_safety_title'),
+                  valueText: this.safetySummary(),
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_SAFETY_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
+              if (this.canManageReactions()) {
+                GaNavRow({
+                  icon: 'sys.symbol.face_smiling',
+                  tint: 'purple',
+                  title: str('ga_reactions_title'),
+                  valueText: this.reactionsSummary(),
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_REACTIONS_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
+              if (this.canManageTopicsOrDiscussion()) {
+                GaNavRow({
+                  icon: 'sys.symbol.number',
+                  tint: 'blue',
+                  title: str('ga_topics_discussion_title'),
+                  valueText: this.topicsDiscussionSummary(),
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_TOPICS_DISCUSSION_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
+              if (this.canApproveRequests(this.snapshot)) {
+                GaNavRow({
+                  icon: 'sys.symbol.person_badge_plus',
+                  tint: 'green',
+                  title: str('ga_join_requests_title'),
+                  valueText: this.requestError
+                    ? str('ga_load_failed_short')
+                    : (this.requestCount > 0 ? String(this.requestCount) : ''),
+                  showDivider: false,
+                  onTap: (): void => {
+                    navigateToGroupJoinRequests(this.chatId);
+                  }
+                });
+              }
+
+              // ── 所有权（仅群主可见，覆盖基础群/超级群/频道）──
+              if (this.snapshot.viewerIsCreator) {
+                GaSectionHeader({ title: str('ga_ownership_section') });
+                GaNavRow({
+                  icon: 'sys.symbol.arrow_left_arrow_right',
+                  tint: 'red',
+                  title: str('ga_ownership_title'),
+                  showDivider: false,
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_OWNERSHIP_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
+
+              // 身份说明页脚（只读，不提供身份切换）
+              if (this.roleBadge() !== '') {
+                Text(str('ga_role_footer_note', this.roleBadge()))
+                  .fontSize(12)
+                  .lineHeight(18)
+                  .fontColor(COLOR_TEXT_SECONDARY)
+                  .width('100%')
+                  .padding({ top: 18, bottom: 8 });
+              }
             }
-            .width('100%').height(48).padding({ left: 14, right: 14 })
-            .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
-            .onClick((): void => this.deleteTodayMessages());
+            .width('100%')
+            .padding({
+              top: this.topSafe + GA_HEADER_H + 6,
+              left: gaHorizontalPad(this.screenW),
+              right: gaHorizontalPad(this.screenW),
+              bottom: this.bottomSafe + 32
+            });
           }
+          .width('100%')
+          .height('100%')
+          .scrollBar(BarState.Off)
+          .align(Alignment.Top);
 
-          ListItem() {
-            Text($r('app.string.ga_note'))
-              .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).lineHeight(18).width('100%');
+          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
+            ScrollEdgeBlurOverlay({
+              showTop: this.edgeBlurTopActive(),
+              showBottom: this.edgeBlurBottomActive(),
+              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
+            });
           }
         }
-        .width('100%').height('100%').scrollBar(BarState.Off).cachedCount(4)
-        // 限宽做在 List 的内边距上而不是 List 的宽度上：List 仍铺满窗口，
-        // 两侧让出来的留白因此还在它的命中区里，手指按在留白上照样能滚页面。
-        // 手机上 contentSideGutter 恒为 0，两个值逐像素等于改动前的 12。
-        .padding({
-          left: 12 + contentSideGutter(this.screenW),
-          right: 12 + contentSideGutter(this.screenW)
-        })
-        // 底部留白原来是内容列的 padding（随内容滚动），在 List 上对应 contentEndOffset。
-        .contentEndOffset(this.bottomSafe + 24)
-        .contentStartOffset(this.topSafe + 56 + 12)
-        .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop) || edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.listViewH, edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop), edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
-        .clip(false)
-        .onAreaChange((_o: Area, n: Area): void => {
-          const h: number = n.height as number;
-          if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
+
+        GaPageHeader({
+          title: str('ga_title'),
+          badgeText: this.roleBadge(),
+          busy: this.refreshing,
+          onBack: (): void => { this.goBack(); }
         });
       }
-      Column() {
-        this.header();
-      }
       .width('100%')
-      .padding({ top: this.topSafe })
-      .hitTestBehavior(HitTestMode.Transparent)
+      .height('100%')
+      .backgroundColor(gaPageBg(this.appDark))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
     }
-    .width('100%').height('100%').backgroundColor(COLOR_PAGE_BG)
-    // 没有这一行时页面的布局区停在安全区边界，状态栏那一条不归页面画，
-    // 露出的是窗口底色。padding 只负责把内容让开，铺满是另一回事。
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
-  }
-}
-
-// 入群申请的一行。复用组件；两个按钮只报 userId（这个回调跟着节点进出复用池，不攥行对象）。
-@Reusable
-@Component
-struct JoinRequestRowView {
-  @Prop userId: number = 0;
-  @Prop name: string = '';
-  onDecide: (userId: number, approve: boolean) => void = (_userId: number, _approve: boolean): void => {};
-
-  build() {
-    Row({ space: 8 }) {
-      Text(this.name).fontSize(15).fontColor(COLOR_TEXT_PRIMARY)
-        .layoutWeight(1).maxLines(1)
-        .textOverflow({ overflow: TextOverflow.Ellipsis });
-      Button($r('app.string.ga_approve')).height(32).fontSize(13)
-        .onClick((): void => { this.onDecide(this.userId, true); });
-      Button($r('app.string.ga_decline')).height(32).fontSize(13)
-        .backgroundColor(COLOR_PAGE_BG).fontColor('#E5484D')
-        .onClick((): void => { this.onDecide(this.userId, false); });
-    }.width('100%').height(52).padding({ left: 14, right: 12 });
-  }
-}
-
-// 管理员名单的一行。复用组件；点击在页面的 ListItem 上。
-@Reusable
-@Component
-struct GroupAdminRowView {
-  @Prop name: string = '';
-  @Prop isCreator: boolean = false;
-  @Prop customTitle: string = '';
-
-  build() {
-    Row({ space: 8 }) {
-      Column({ space: 2 }) {
-        Text(this.name).fontSize(15).fontColor(COLOR_TEXT_PRIMARY)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        Text(this.isCreator ? $r('app.string.ga_creator')
-          : (this.customTitle !== '' ? this.customTitle : $r('app.string.ga_admin')))
-          .fontSize(11).fontColor(COLOR_TEXT_SECONDARY);
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-      if (!this.isCreator) {
-        SymbolGlyph($r('sys.symbol.more')).fontSize(18)
-          .fontColor([COLOR_ICON_SECONDARY]);
-      }
-    }
-    .width('100%').height(54).padding({ left: 14, right: 14 });
-  }
-}
-
-// 邀请链接的一行。复用组件；复制 / 撤销只报链接串。
-@Reusable
-@Component
-struct InviteLinkRowView {
-  @Prop link: string = '';
-  @Prop name: string = '';
-  @Prop isPrimary: boolean = false;
-  onCopy: (link: string) => void = (_link: string): void => {};
-  onRevoke: (link: string) => void = (_link: string): void => {};
-
-  build() {
-    Row({ space: 8 }) {
-      Column({ space: 2 }) {
-        Text(this.name !== '' ? this.name : (this.isPrimary ? $r('app.string.ga_primary_link') : $r('app.string.ga_invite_link')))
-          .fontSize(14).fontColor(COLOR_TEXT_PRIMARY);
-        Text(this.link).fontSize(11).fontColor(COLOR_TEXT_SECONDARY)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-      SymbolGlyph($r('sys.symbol.doc')).fontSize(16)
-        .fontColor([COLOR_PRIMARY])
-        .onClick((): void => { this.onCopy(this.link); });
-      if (!this.isPrimary) {
-        SymbolGlyph($r('sys.symbol.trash')).fontSize(16).fontColor(['#E5484D'])
-          .onClick((): void => { this.onRevoke(this.link); });
-      }
-    }.width('100%').height(56).padding({ left: 14, right: 14 });
+    .hideTitleBar(true)
+    .onReady((ctx: NavDestinationContext): void => { this.handleReady(ctx); })
+    .onShown((): void => { this.handleShown(); })
+    .onHidden((): void => { markChatDestHidden(this.chatDestToken, false); });
   }
 }

@@ -22,7 +22,7 @@ export struct DrawnChromeIslands {
   private avatarAt(index: number): SenderAvatarSpec {
     if (this.avatars[index] === undefined) { this.avatars[index] = new SenderAvatarSpecCache(); }
     return this.avatars[index].prepare(this.msg.commentReplierIds[index] ?? 0, true,
-      this.msg.commentReplierAvatarPaths[index] ?? '', '?', 22, false);
+      this.msg.commentReplierAvatarPaths[index] ?? '', '?', 22, false, true);
   }
   private fill(): ResourceColor { return this.msg.isOutgoing ? this.themeBubbleOut || COLOR_BUBBLE_OUT : COLOR_BUBBLE_IN; }
   private source(path: string): string { return path.startsWith('/') ? `file://${path}` : path; }

@@ -1,14 +1,5 @@
-import { showToast } from '../../util/toast';
-import { promptAction, router } from '@kit.ArkUI';
+import { HdsNavDestination } from '@kit.UIDesignKit';
 import { getTdClient } from '../../tdkit/Globals';
-import { SystemGlassSurface } from '../chat/SystemGlassSurface';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
-import {
-  EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
-  KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
-  KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
-} from '../../util/edgeBlurSetting';
 import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
 import {
   MemberStatusInfo, demoteMember, getMemberStatus, promoteMember
@@ -16,31 +7,34 @@ import {
 import {
   AdminRights, RIGHT_CHANGE_INFO, RIGHT_DELETE_MESSAGES, RIGHT_DELETE_STORIES,
   RIGHT_EDIT_MESSAGES, RIGHT_EDIT_STORIES, RIGHT_INVITE_USERS, RIGHT_IS_ANONYMOUS,
-  RIGHT_MANAGE_VIDEO_CHATS, RIGHT_PIN_MESSAGES, RIGHT_POST_MESSAGES,
-  RIGHT_POST_STORIES, RIGHT_PROMOTE_MEMBERS, RIGHT_RESTRICT_MEMBERS,
-  STORY_RIGHT_KEYS, adminRightValue, allAdminRights, defaultAdminRights,
-  limitAdminRights, storyRightsOnCount, withAdminRight
+  RIGHT_MANAGE_TAGS, RIGHT_MANAGE_TOPICS, RIGHT_MANAGE_VIDEO_CHATS, RIGHT_PIN_MESSAGES,
+  RIGHT_POST_MESSAGES, RIGHT_POST_STORIES, RIGHT_PROMOTE_MEMBERS, RIGHT_RESTRICT_MEMBERS,
+  RIGHT_SEND_WELCOME_MESSAGES, STORY_RIGHT_KEYS, adminRightValue, allAdminRights,
+  defaultAdminRightsFor, limitAdminRights, storyRightsOnCount, withAdminRight
 } from '../../util/adminRights';
-import {
-  MemberHeaderCard, PANEL_CARD_RADIUS, PanelGroupRow, PanelSectionTitle, PanelSwitchRow
-} from './MemberPanelParts';
-import {
-  COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY,
-  KEY_APP_DARK
-} from '../../util/theme';
-import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
+import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
 import { logE } from '../../util/log';
-import { contentSideGutter } from '../../util/contentWidth';
+import { str } from '../../util/strings';
+import { showToast } from '../../util/toast';
+import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
+import { AvatarView } from '../chatlist/AvatarView';
+import {
+  GA_HEADER_H, GaConfirmSheetBody, GaDivider, GaNavRow, GaPageHeader, GaSectionHeader,
+  GaStatusNotice, GaToggleRow, gaDangerColor, gaErrorText, gaHorizontalPad, gaPageBg,
+  gaSoftFill, gaSurfaceBg
+} from '../groupadmin/GroupAdminShared';
+import {
+  EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
+  KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
+  KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
+} from '../../util/edgeBlurSetting';
+import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
 
-// 单个成员的「提权 / 编辑管理员权限」面板：setChatMemberStatus +
-// chatMemberStatusAdministrator，带 custom_title 与 chatAdministratorRights。
-//
-// 同样是先读后写：进来先把对方现在的 rights 和头衔读出来回填。另外还要读
-// **自己**的 rights——授不出去比自己大的权限，界面上先把这些行置灰，而不是
-// 让用户点完再吃一个 TDLib 的拒绝。
-
-const DANGER_COLOR: string = '#E5484D';
+// 单个成员的「提权 / 编辑管理员权限」页面（HdsNavDestination，Decision 2A）。
+// TDLib 1.8.72 已移除 chatMemberStatusAdministrator.custom_title，改用外层
+// chatMember.tag + setChatMemberTag，保存时仅在标题变化时额外写入标签。
 
 interface PromoteParams {
   chatId?: number;
@@ -50,6 +44,7 @@ interface PromoteParams {
   memberAvatar?: string;
   memberStatus?: string;
   isChannel?: boolean;
+  isForum?: boolean;
 }
 
 interface RightRow {
@@ -65,42 +60,63 @@ function storyRows(): RightRow[] {
   ];
 }
 
-@Entry
+@Builder
+export function MemberPromotePageBuilder(): void {
+  MemberPromotePage();
+}
+
 @Component
-struct MemberPromotePage {
-  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
+export struct MemberPromotePage {
+  private navStack: NavPathStack | undefined = undefined;
+  private readonly chatDestToken: number = allocChatDestToken();
   @StorageProp(KEY_EDGE_BLUR_ON) private edgeBlurOn: boolean = EDGE_BLUR_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_TOP_ON) private edgeBlurTopOn: boolean = EDGE_BLUR_TOP_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_BOTTOM_ON) private edgeBlurBottomOn: boolean = EDGE_BLUR_BOTTOM_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_OTHER_TOP) private edgeBlurOtherTop: string = EDGE_BLUR_FOLLOW;
   @StorageProp(KEY_EDGE_BLUR_OTHER_BOTTOM) private edgeBlurOtherBottom: string = EDGE_BLUR_FOLLOW;
-  @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
+  @StorageProp(LANGUAGE_EPOCH) private langEpoch: number = 0;
   @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
-  @StorageProp('topSafeHeight') topSafe: number = 0;
-  @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
-  // 窗口宽（不是屏幕宽），限宽用。平板上把一列拉满 2880px 眼睛要横扫一行。
-  @StorageProp('screenWidthVp') screenW: number = 360;
-  @State loadState: string = 'loading'; // loading | ready | error
-  @State busy: boolean = false;
-  @State rights: AdminRights = allAdminRights(false);
-  @State private listViewH: number = 0;
-  // 自己的权限上限。群主是 allAdminRights(true)，与任何集合相交都是原集合。
-  @State ownRights: AdminRights = allAdminRights(false);
-  @State customTitle: string = '';
-  @State isAdmin: boolean = false;
-  @State storiesExpanded: boolean = false;
-  @State memberName: string = '';
-  @State memberInitials: string = '?';
-  @State memberAvatar: string = '';
-  @State memberStatus: string = '';
+  @StorageProp('topSafeHeight') private topSafe: number = 0;
+  @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp('screenWidthVp') private screenW: number = 360;
+
+  @State private loadState: string = 'loading'; // loading | ready | error
+  @State private busy: boolean = false;
+  @State private rights: AdminRights = allAdminRights(false);
+  @State private ownRights: AdminRights = allAdminRights(false);
+  @State private customTitle: string = '';
+  @State private isAdmin: boolean = false;
+  @State private targetCanBeEdited: boolean = true;
+  @State private isChannel: boolean = false;
+  @State private isForum: boolean = false;
+  @State private storiesExpanded: boolean = false;
+  @State private showDemoteSheet: boolean = false;
+  @State private memberName: string = '';
+  @State private memberInitials: string = '?';
+  @State private memberAvatar: string = '';
+  @State private memberStatus: string = '';
+
+  private origTitle: string = '';
   private chatId: number = 0;
   private userId: number = 0;
-  private isChannel: boolean = false;
+  private initialized: boolean = false;
   private active: boolean = false;
 
   aboutToAppear(): void {
     this.active = true;
-    const params = this.getUIContext().getRouter().getParams() as PromoteParams | undefined;
+  }
+
+  aboutToDisappear(): void {
+    this.active = false;
+    markChatDestHidden(this.chatDestToken, true);
+  }
+
+  private handleReady(ctx: NavDestinationContext): void {
+    this.navStack = ctx.pathStack;
+    const params = ctx.pathInfo.param as PromoteParams | undefined;
+    if (this.initialized && (params?.chatId ?? 0) === this.chatId && (params?.userId ?? 0) === this.userId) {
+      return;
+    }
     this.chatId = params?.chatId ?? 0;
     this.userId = params?.userId ?? 0;
     this.memberName = params?.memberName ?? '';
@@ -108,11 +124,17 @@ struct MemberPromotePage {
     this.memberAvatar = params?.memberAvatar ?? '';
     this.memberStatus = params?.memberStatus ?? '';
     this.isChannel = params?.isChannel ?? false;
+    this.isForum = params?.isForum ?? false;
+    this.initialized = true;
     this.load();
   }
 
-  aboutToDisappear(): void {
-    this.active = false;
+  private edgeBlurTopActive(): boolean {
+    return edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop);
+  }
+
+  private edgeBlurBottomActive(): boolean {
+    return edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom);
   }
 
   private load(): void {
@@ -121,35 +143,55 @@ struct MemberPromotePage {
       return;
     }
     this.loadState = 'loading';
-    getTdClient().send({ '@type': 'getMe' } as TdRequest, 15000)
-      .then((me: TdObject): Promise<MemberStatusInfo> => {
-        const selfId = (me['id'] as number | undefined) ?? 0;
-        return getMemberStatus(this.chatId, selfId);
-      })
-      .then((mine: MemberStatusInfo): Promise<MemberStatusInfo> => {
-        if (this.active) {
-          this.ownRights = mine.rights;
+    const chatReq: TdRequest = { '@type': 'getChat' };
+    chatReq['chat_id'] = this.chatId;
+    Promise.all([
+      getTdClient().send({ '@type': 'getMe' } as TdRequest, 15000),
+      getTdClient().send(chatReq, 15000).catch((): TdObject => ({}))
+    ]).then((pair: TdObject[]): Promise<MemberStatusInfo> => {
+      const selfId: number = (pair[0]['id'] as number | undefined) ?? 0;
+      const typeObj = pair[1]['type'] as TdObject | undefined;
+      if (this.active && typeObj !== undefined) {
+        if (typeObj['@type'] === 'chatTypeSupergroup') {
+          this.isChannel = typeObj['is_channel'] === true;
+          const sgId = (typeObj['supergroup_id'] as number | undefined) ?? 0;
+          if (sgId > 0) {
+            const sgReq: TdRequest = { '@type': 'getSupergroup' };
+            sgReq['supergroup_id'] = sgId;
+            getTdClient().send(sgReq, 10000).then((sg: TdObject): void => {
+              if (this.active) {
+                this.isForum = sg['is_forum'] === true;
+              }
+            }).catch((): void => {});
+          }
         }
-        return getMemberStatus(this.chatId, this.userId);
-      })
-      .then((target: MemberStatusInfo): void => {
-        if (!this.active) {
-          return;
-        }
-        this.isAdmin = target.type === 'chatMemberStatusAdministrator';
-        this.customTitle = target.customTitle;
-        // 还不是管理员时给一份常用勾选做起点，但先削到自己有的范围内。
-        const proposed: AdminRights = this.isAdmin ? target.rights : defaultAdminRights();
-        this.rights = limitAdminRights(proposed, this.ownRights);
-        this.loadState = 'ready';
-      })
-      .catch((error: TdError): void => {
-        if (!this.active) {
-          return;
-        }
-        logE(`MemberPromotePage.load failed: ${error.message}`);
-        this.loadState = 'error';
-      });
+      }
+      return getMemberStatus(this.chatId, selfId);
+    }).then((mine: MemberStatusInfo): Promise<MemberStatusInfo> => {
+      if (this.active) {
+        this.ownRights = mine.rights;
+      }
+      return getMemberStatus(this.chatId, this.userId);
+    }).then((target: MemberStatusInfo): void => {
+      if (!this.active) {
+        return;
+      }
+      this.isAdmin = target.type === 'chatMemberStatusAdministrator';
+      this.targetCanBeEdited = !this.isAdmin || target.canBeEdited;
+      this.origTitle = target.tag !== '' ? target.tag : target.customTitle;
+      this.customTitle = this.origTitle;
+      const proposed: AdminRights = this.isAdmin
+        ? target.rights
+        : defaultAdminRightsFor(this.isChannel, this.isForum);
+      this.rights = limitAdminRights(proposed, this.ownRights, true);
+      this.loadState = 'ready';
+    }).catch((error: TdError): void => {
+      if (!this.active) {
+        return;
+      }
+      logE(`MemberPromotePage.load failed: ${error.message}`);
+      this.loadState = 'error';
+    });
   }
 
   private toggleRight(key: string, value: boolean): void {
@@ -159,244 +201,341 @@ struct MemberPromotePage {
   private fail(error: TdError): void {
     this.busy = false;
     logE(`MemberPromotePage: ${error.message}`);
-    showToast(error.message.indexOf('rights') >= 0 || error.message.indexOf('ADMIN') >= 0
-        ? str('ga_no_permission') : str('ga_failed'), 1700);
+    showToast(gaErrorText(error.message, str('ga_failed')), 1800);
   }
 
   private save(): void {
-    if (this.busy || this.chatId === 0 || this.userId === 0) {
+    if (this.busy || !this.targetCanBeEdited || this.chatId === 0 || this.userId === 0) {
       return;
     }
     this.busy = true;
-    // 再削一次：ownRights 是异步读回来的，理论上可能在编辑期间变小。
-    const granted = limitAdminRights(this.rights, this.ownRights);
-    promoteMember(this.chatId, this.userId, this.customTitle.trim(), granted).then((): void => {
-      this.busy = false;
-      showToast(str('ga_done'), 1400);
-      this.getUIContext().getRouter().back();
-    }).catch((error: TdError): void => { this.fail(error); });
+    const granted: AdminRights = limitAdminRights(this.rights, this.ownRights, true);
+    promoteMember(this.chatId, this.userId, this.customTitle.trim(), granted, this.origTitle)
+      .then((): void => {
+        if (!this.active) { return; }
+        this.busy = false;
+        this.origTitle = this.customTitle.trim();
+        showToast(str('ga_saved'), 1400);
+        this.navStack?.pop();
+      }).catch((error: TdError): void => {
+        if (!this.active) { return; }
+        this.fail(error);
+      });
   }
 
-  private dismiss(): void {
+  private confirmDemote(): void {
     if (this.busy) {
       return;
     }
-    this.getUIContext().getPromptAction().showDialog({
-      title: str('ga_demote'),
-      message: this.memberName,
-      buttons: [
-        { text: $r('app.string.cancel'), color: '#8E8E93' },
-        { text: $r('app.string.ga_demote'), color: DANGER_COLOR }
-      ]
-    }).then((result: promptAction.ShowDialogSuccessResponse): void => {
-      if (result.index !== 1) {
-        return;
-      }
-      this.busy = true;
-      demoteMember(this.chatId, this.userId).then((): void => {
-        this.busy = false;
-        showToast(str('ga_done'), 1400);
-        this.getUIContext().getRouter().back();
-      }).catch((error: TdError): void => { this.fail(error); });
-    }).catch((): void => {});
+    this.busy = true;
+    demoteMember(this.chatId, this.userId).then((): void => {
+      if (!this.active) { return; }
+      this.busy = false;
+      this.showDemoteSheet = false;
+      showToast(str('ga_done'), 1400);
+      this.navStack?.pop();
+    }).catch((error: TdError): void => {
+      if (!this.active) { return; }
+      this.showDemoteSheet = false;
+      this.fail(error);
+    });
+  }
+
+  private canEditRight(key: string): boolean {
+    if (!this.targetCanBeEdited) { return false; }
+    // 非匿名管理员编辑匿名管理员时，保留对方匿名状态且不允许取消。
+    if (key === RIGHT_IS_ANONYMOUS && !adminRightValue(this.ownRights, RIGHT_IS_ANONYMOUS)) {
+      return false;
+    }
+    return adminRightValue(this.ownRights, key);
   }
 
   @Builder
-  header() {
-    Row({ space: 8 }) {
-      Button() {
-        SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(24).fontColor([COLOR_TEXT_PRIMARY]);
-      }.width(40).height(40).borderRadius(20).backgroundColor(Color.Transparent)
-      .onClick((): void => { this.getUIContext().getRouter().back(); });
-      Text(this.isAdmin ? str('mm_edit_admin') : str('mm_promote'))
-        .fontSize(22).fontWeight(FontWeight.Bold)
-        .fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-      if (this.busy) {
-        LoadingProgress().width(20).height(20).color(COLOR_PRIMARY);
-      }
-    }.width('100%').height(52).padding({ left: 8, right: 16 })
-    .alignItems(VerticalAlign.Center);
+  demoteSheetBuilder() {
+    GaConfirmSheetBody({
+      title: str('ga_demote_q'),
+      targetName: this.memberName,
+      targetSubtitle: this.origTitle !== '' ? this.origTitle : this.memberStatus,
+      targetAvatar: this.memberAvatar,
+      targetInitials: this.memberInitials,
+      targetSeed: this.userId,
+      message: str('ga_demote_hint'),
+      confirmText: str('ga_confirm_demote'),
+      danger: true,
+      busy: this.busy,
+      onConfirm: (): void => { this.confirmDemote(); },
+      onCancel: (): void => { this.showDemoteSheet = false; }
+    });
   }
 
   @Builder
-  rightsCard() {
+  rightsSection() {
     Column() {
-      PanelSectionTitle({ titleText: str('mm_admin_rights') });
-      PanelSwitchRow({
-        rowLabel: str('ga_change_info'),
+      GaSectionHeader({ title: str('mm_admin_rights') });
+      GaToggleRow({
+        title: str('ga_change_info'),
         rowValue: adminRightValue(this.rights, RIGHT_CHANGE_INFO),
-        rowEnabled: adminRightValue(this.ownRights, RIGHT_CHANGE_INFO),
+        rowEnabled: this.canEditRight(RIGHT_CHANGE_INFO),
         onToggle: (v: boolean): void => { this.toggleRight(RIGHT_CHANGE_INFO, v); }
       });
-      // 发布/编辑消息只在频道里有意义，群里给了也没有对应的界面。
       if (this.isChannel) {
-        PanelSwitchRow({
-          rowLabel: str('mm_post_messages'),
+        GaToggleRow({
+          title: str('mm_post_messages'),
           rowValue: adminRightValue(this.rights, RIGHT_POST_MESSAGES),
-          rowEnabled: adminRightValue(this.ownRights, RIGHT_POST_MESSAGES),
+          rowEnabled: this.canEditRight(RIGHT_POST_MESSAGES),
           onToggle: (v: boolean): void => { this.toggleRight(RIGHT_POST_MESSAGES, v); }
         });
-        PanelSwitchRow({
-          rowLabel: str('mm_edit_messages'),
+        GaToggleRow({
+          title: str('mm_edit_messages'),
           rowValue: adminRightValue(this.rights, RIGHT_EDIT_MESSAGES),
-          rowEnabled: adminRightValue(this.ownRights, RIGHT_EDIT_MESSAGES),
+          rowEnabled: this.canEditRight(RIGHT_EDIT_MESSAGES),
           onToggle: (v: boolean): void => { this.toggleRight(RIGHT_EDIT_MESSAGES, v); }
         });
       }
-      PanelSwitchRow({
-        rowLabel: str('mm_right_delete_messages'),
+      GaToggleRow({
+        title: str('mm_right_delete_messages'),
         rowValue: adminRightValue(this.rights, RIGHT_DELETE_MESSAGES),
-        rowEnabled: adminRightValue(this.ownRights, RIGHT_DELETE_MESSAGES),
+        rowEnabled: this.canEditRight(RIGHT_DELETE_MESSAGES),
         onToggle: (v: boolean): void => { this.toggleRight(RIGHT_DELETE_MESSAGES, v); }
       });
-      PanelSwitchRow({
-        rowLabel: str('mm_right_restrict'),
-        rowValue: adminRightValue(this.rights, RIGHT_RESTRICT_MEMBERS),
-        rowEnabled: adminRightValue(this.ownRights, RIGHT_RESTRICT_MEMBERS),
-        onToggle: (v: boolean): void => { this.toggleRight(RIGHT_RESTRICT_MEMBERS, v); }
-      });
-      PanelSwitchRow({
-        rowLabel: str('mm_right_invite'),
+      if (!this.isChannel) {
+        GaToggleRow({
+          title: str('mm_right_restrict'),
+          rowValue: adminRightValue(this.rights, RIGHT_RESTRICT_MEMBERS),
+          rowEnabled: this.canEditRight(RIGHT_RESTRICT_MEMBERS),
+          onToggle: (v: boolean): void => { this.toggleRight(RIGHT_RESTRICT_MEMBERS, v); }
+        });
+      }
+      GaToggleRow({
+        title: str('mm_right_invite'),
         rowValue: adminRightValue(this.rights, RIGHT_INVITE_USERS),
-        rowEnabled: adminRightValue(this.ownRights, RIGHT_INVITE_USERS),
+        rowEnabled: this.canEditRight(RIGHT_INVITE_USERS),
         onToggle: (v: boolean): void => { this.toggleRight(RIGHT_INVITE_USERS, v); }
       });
-      PanelSwitchRow({
-        rowLabel: str('ga_pin_messages'),
-        rowValue: adminRightValue(this.rights, RIGHT_PIN_MESSAGES),
-        rowEnabled: adminRightValue(this.ownRights, RIGHT_PIN_MESSAGES),
-        onToggle: (v: boolean): void => { this.toggleRight(RIGHT_PIN_MESSAGES, v); }
-      });
-      PanelGroupRow({
-        rowLabel: str('mm_manage_stories'),
-        onCount: storyRightsOnCount(this.rights),
-        totalCount: STORY_RIGHT_KEYS.length,
-        expanded: this.storiesExpanded,
+      if (!this.isChannel) {
+        GaToggleRow({
+          title: str('ga_pin_messages'),
+          rowValue: adminRightValue(this.rights, RIGHT_PIN_MESSAGES),
+          rowEnabled: this.canEditRight(RIGHT_PIN_MESSAGES),
+          onToggle: (v: boolean): void => { this.toggleRight(RIGHT_PIN_MESSAGES, v); }
+        });
+      }
+      if (this.isForum && !this.isChannel) {
+        GaToggleRow({
+          title: str('ga_manage_topics'),
+          rowValue: adminRightValue(this.rights, RIGHT_MANAGE_TOPICS),
+          rowEnabled: this.canEditRight(RIGHT_MANAGE_TOPICS),
+          onToggle: (v: boolean): void => { this.toggleRight(RIGHT_MANAGE_TOPICS, v); }
+        });
+      }
+      if (!this.isChannel) {
+        GaToggleRow({
+          title: str('ga_manage_tags'),
+          rowValue: adminRightValue(this.rights, RIGHT_MANAGE_TAGS),
+          rowEnabled: this.canEditRight(RIGHT_MANAGE_TAGS),
+          onToggle: (v: boolean): void => { this.toggleRight(RIGHT_MANAGE_TAGS, v); }
+        });
+        GaToggleRow({
+          title: str('ga_send_welcome_messages'),
+          rowValue: adminRightValue(this.rights, RIGHT_SEND_WELCOME_MESSAGES),
+          rowEnabled: this.canEditRight(RIGHT_SEND_WELCOME_MESSAGES),
+          onToggle: (v: boolean): void => { this.toggleRight(RIGHT_SEND_WELCOME_MESSAGES, v); }
+        });
+      }
+      GaNavRow({
+        title: str('mm_manage_stories'),
+        valueText: `${storyRightsOnCount(this.rights)}/${STORY_RIGHT_KEYS.length}`,
+        showChevron: true,
         onTap: (): void => { this.storiesExpanded = !this.storiesExpanded; }
       });
       if (this.storiesExpanded) {
         ForEach(storyRows(), (row: RightRow) => {
-          PanelSwitchRow({
-            rowLabel: row.label,
-            rowValue: adminRightValue(this.rights, row.key),
-            rowEnabled: adminRightValue(this.ownRights, row.key),
-            indented: true,
-            onToggle: (v: boolean): void => { this.toggleRight(row.key, v); }
-          });
+          Row() {
+            GaToggleRow({
+              title: row.label,
+              rowValue: adminRightValue(this.rights, row.key),
+              rowEnabled: this.canEditRight(row.key),
+              onToggle: (v: boolean): void => { this.toggleRight(row.key, v); }
+            });
+          }.padding({ left: 16 }).width('100%');
         }, (row: RightRow): string =>
-          `${row.key}_${adminRightValue(this.rights, row.key)}_${adminRightValue(this.ownRights, row.key)}`);
+          `${row.key}_${adminRightValue(this.rights, row.key)}_${this.canEditRight(row.key)}`);
       }
-      PanelSwitchRow({
-        rowLabel: str('mm_manage_calls'),
+      GaToggleRow({
+        title: str('mm_manage_calls'),
         rowValue: adminRightValue(this.rights, RIGHT_MANAGE_VIDEO_CHATS),
-        rowEnabled: adminRightValue(this.ownRights, RIGHT_MANAGE_VIDEO_CHATS),
+        rowEnabled: this.canEditRight(RIGHT_MANAGE_VIDEO_CHATS),
         onToggle: (v: boolean): void => { this.toggleRight(RIGHT_MANAGE_VIDEO_CHATS, v); }
       });
-      PanelSwitchRow({
-        rowLabel: str('mm_anonymous'),
-        rowValue: adminRightValue(this.rights, RIGHT_IS_ANONYMOUS),
-        rowEnabled: adminRightValue(this.ownRights, RIGHT_IS_ANONYMOUS),
-        onToggle: (v: boolean): void => { this.toggleRight(RIGHT_IS_ANONYMOUS, v); }
-      });
-      PanelSwitchRow({
-        rowLabel: str('mm_add_admins'),
+      if (!this.isChannel) {
+        GaToggleRow({
+          title: str('mm_anonymous'),
+          rowValue: adminRightValue(this.rights, RIGHT_IS_ANONYMOUS),
+          rowEnabled: this.canEditRight(RIGHT_IS_ANONYMOUS),
+          onToggle: (v: boolean): void => { this.toggleRight(RIGHT_IS_ANONYMOUS, v); }
+        });
+      }
+      GaToggleRow({
+        title: str('mm_add_admins'),
         rowValue: adminRightValue(this.rights, RIGHT_PROMOTE_MEMBERS),
-        rowEnabled: adminRightValue(this.ownRights, RIGHT_PROMOTE_MEMBERS),
+        rowEnabled: this.canEditRight(RIGHT_PROMOTE_MEMBERS),
+        showDivider: false,
         onToggle: (v: boolean): void => { this.toggleRight(RIGHT_PROMOTE_MEMBERS, v); }
       });
       if (!adminRightValue(this.rights, RIGHT_PROMOTE_MEMBERS)) {
         Text($r('app.string.mm_no_add_admins_note'))
-          .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).lineHeight(17)
-          .width('100%').padding({ left: 14, right: 14, top: 2, bottom: 12 });
+          .fontSize(12)
+          .fontColor(COLOR_TEXT_SECONDARY)
+          .lineHeight(17)
+          .width('100%')
+          .padding({ top: 4, bottom: 8 });
       }
     }
-    .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(PANEL_CARD_RADIUS);
+    .width('100%');
   }
 
   build() {
-    Column() {
-      this.header();
-      if (this.loadState === 'loading') {
-        Column({ space: 9 }) {
-          LoadingProgress().width(32).height(32).color(COLOR_PRIMARY);
-          Text($r('app.string.ga_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
-      } else if (this.loadState === 'error') {
-        Column({ space: 10 }) {
-          Text($r('app.string.load_failed')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY);
-          Button($r('app.string.settings_reload')).onClick((): void => { this.load(); });
-        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
-      } else {
-        Scroll() {
+    HdsNavDestination() {
+      Stack({ alignContent: Alignment.Top }) {
+        if (this.loadState === 'loading') {
+          Column({ space: 9 }) {
+            LoadingProgress().width(32).height(32).color(COLOR_PRIMARY);
+            Text($r('app.string.ga_loading')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+          }.width('100%').height('100%').justifyContent(FlexAlign.Center);
+        } else if (this.loadState === 'error') {
           Column({ space: 12 }) {
-            MemberHeaderCard({
-              memberName: this.memberName, memberInitials: this.memberInitials,
-              memberAvatar: this.memberAvatar, memberStatus: this.memberStatus,
-              colorSeed: this.userId
-            });
+            Text($r('app.string.load_failed')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY);
+            Button($r('app.string.settings_reload'))
+              .backgroundColor(COLOR_PRIMARY)
+              .fontColor(Color.White)
+              .borderRadius(20)
+              .onClick((): void => { this.load(); });
+          }.width('100%').height('100%').justifyContent(FlexAlign.Center);
+        } else {
+          Scroll() {
             Column() {
-              PanelSectionTitle({ titleText: str('mm_custom_title') });
+              // 成员头部
+              Row({ space: 12 }) {
+                AvatarView({
+                  avatarPath: this.memberAvatar,
+                  animPath: '',
+                  animationPaused: true,
+                  initials: this.memberInitials,
+                  colorSeed: this.userId,
+                  avatarSize: 48
+                });
+                Column({ space: 2 }) {
+                  Text(this.memberName)
+                    .fontSize(16.5)
+                    .fontWeight(FontWeight.Bold)
+                    .fontColor(COLOR_TEXT_PRIMARY)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis });
+                  Text(this.memberStatus)
+                    .fontSize(13)
+                    .fontColor(COLOR_TEXT_SECONDARY)
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis });
+                }
+                .alignItems(HorizontalAlign.Start)
+                .layoutWeight(1);
+              }
+              .width('100%')
+              .padding({ top: 14, bottom: 14, left: 14, right: 14 })
+              .borderRadius(16)
+              .backgroundColor(gaSurfaceBg(this.appDark));
+
+              if (!this.targetCanBeEdited) {
+                Row() {
+                  GaStatusNotice({
+                    tint: 'orange',
+                    message: str('ga_target_not_editable')
+                  });
+                }.width('100%').padding({ top: 12 });
+              }
+
+              // 自定义头衔（外层 chatMember.tag）
+              GaSectionHeader({ title: str('mm_custom_title') });
               TextInput({ placeholder: $r('app.string.ga_admin'), text: this.customTitle })
-                .fontSize(15).backgroundColor(COLOR_PAGE_BG).borderRadius(10)
-                .margin({ left: 14, right: 14 })
+                .fontSize(15)
+                .fontColor(COLOR_TEXT_PRIMARY)
+                .backgroundColor(gaSurfaceBg(this.appDark))
+                .borderRadius(14)
+                .height(46)
+                .padding({ left: 14, right: 14 })
                 .maxLength(16)
+                .enabled(this.targetCanBeEdited)
                 .onChange((value: string): void => { this.customTitle = value; });
               Text($r('app.string.mm_custom_title_hint'))
-                .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).lineHeight(17)
-                .width('100%').padding({ left: 14, right: 14, top: 8, bottom: 12 });
-            }
-            .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(PANEL_CARD_RADIUS);
+                .fontSize(12)
+                .fontColor(COLOR_TEXT_SECONDARY)
+                .lineHeight(17)
+                .width('100%')
+                .padding({ top: 6, bottom: 4 });
 
-            this.rightsCard();
+              GaDivider({ indent: 0 });
+              this.rightsSection();
 
-            Button($r('app.string.save'))
-              .width('100%').height(44).fontSize(16)
-              .enabled(!this.busy)
-              .onClick((): void => { this.save(); });
-            if (this.isAdmin) {
-              Button($r('app.string.ga_demote'))
-                .width('100%').height(44).fontSize(15)
-                .backgroundColor(COLOR_SURFACE).fontColor(DANGER_COLOR)
-                .enabled(!this.busy)
-                .onClick((): void => { this.dismiss(); });
+              if (this.isAdmin && this.targetCanBeEdited) {
+                Button($r('app.string.ga_demote'))
+                  .width('100%')
+                  .height(46)
+                  .fontSize(15.5)
+                  .fontWeight(FontWeight.Medium)
+                  .backgroundColor(gaSoftFill('red', this.appDark))
+                  .fontColor(gaDangerColor(this.appDark))
+                  .borderRadius(23)
+                  .margin({ top: 20 })
+                  .enabled(!this.busy)
+                  .onClick((): void => { this.showDemoteSheet = true; });
+              }
             }
+            .width('100%')
+            .padding({
+              top: this.topSafe + GA_HEADER_H + 10,
+              left: gaHorizontalPad(this.screenW),
+              right: gaHorizontalPad(this.screenW),
+              bottom: this.bottomSafe + 32
+            });
           }
+          .align(Alignment.Top)
           .width('100%')
-          // 限宽做在内容列的内边距上而不是 Scroll 的宽度上：Scroll 仍铺满窗口，
-          // 两侧让出来的留白因此还在它的命中区里，手指按在留白上照样能滚页面。
-          // 手机上 contentSideGutter 恒为 0，两个值逐像素等于改动前的 12。
-          .padding({
-            top: this.topSafe + 56 + 12,
-            left: 12 + contentSideGutter(this.screenW),
-            right: 12 + contentSideGutter(this.screenW),
-            bottom: this.bottomSafe + 24
-          });
+          .height('100%')
+          .scrollBar(BarState.Off);
+
+          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
+            ScrollEdgeBlurOverlay({
+              showTop: this.edgeBlurTopActive(),
+              showBottom: this.edgeBlurBottomActive(),
+              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
+            });
+          }
         }
-        .align(Alignment.Top).width('100%').height('100%').scrollBar(BarState.Off)
-        .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop) || edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.listViewH, edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop), edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
-        .clip(false)
-        .onAreaChange((_o: Area, n: Area): void => {
-          const h: number = n.height as number;
-          if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
+
+        GaPageHeader({
+          title: this.isAdmin ? str('mm_edit_admin') : str('mm_promote'),
+          actionText: this.loadState === 'ready' && this.targetCanBeEdited ? str('save') : '',
+          actionEnabled: !this.busy && this.targetCanBeEdited,
+          busy: this.busy,
+          onBack: (): void => { this.navStack?.pop(); },
+          onAction: (): void => { this.save(); }
         });
       }
-      // 悬浮标题层：系统沉浸材质垫底（2026-11-18 全应用统一），否则滚动内容会从
-      // 标题两侧透出来。
-      Stack() {
-        SystemGlassSurface({ radius: 0, dark: this.appDark }) {
-          Column() {
-            this.header();
-          }
-          .width('100%')
-          .padding({ top: this.topSafe });
-        }
-      }
       .width('100%')
-      .hitTestBehavior(HitTestMode.Transparent);
+      .height('100%')
+      .backgroundColor(gaPageBg(this.appDark))
+      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
+      .bindSheet($$this.showDemoteSheet, this.demoteSheetBuilder(), {
+        detents: [SheetSize.FIT_CONTENT],
+        showClose: false,
+        dragBar: true,
+        backgroundColor: gaPageBg(this.appDark),
+        onDisappear: (): void => { this.showDemoteSheet = false; }
+      });
     }
-    .width('100%').height('100%').backgroundColor(COLOR_PAGE_BG)
-    // 背景铺进上下安全区，别依赖"全屏布局恰好覆盖"——聊天页深色黑边的教训。
-    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
+    .hideTitleBar(true)
+    .onReady((ctx: NavDestinationContext): void => { this.handleReady(ctx); })
+    .onShown((): void => { markChatDestShown(this.chatDestToken); })
+    .onHidden((): void => { markChatDestHidden(this.chatDestToken, false); });
   }
 }

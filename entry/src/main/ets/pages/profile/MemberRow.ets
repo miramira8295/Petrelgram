@@ -3,7 +3,7 @@ import { AvatarView } from '../chatlist/AvatarView';
 import { MemberItem } from '../../store/ChatProfileStore';
 import { MEMBER_ROLE_CREATOR, MEMBER_ROLE_NONE } from '../../util/memberRole';
 import {
-  MEMBER_ACTION_BAN, MEMBER_ACTION_DELETE_MESSAGES, MEMBER_ACTION_PROMOTE,
+  MEMBER_ACTION_BAN, MEMBER_ACTION_DELETE_MESSAGES, MEMBER_ACTION_MANAGE, MEMBER_ACTION_PROMOTE,
   MEMBER_ACTION_REMOVE, MEMBER_ACTION_RESTRICT, MEMBER_ACTION_TITLE, MemberMenuOptions,
   noMemberMenu
 } from '../../util/memberMenu';
@@ -128,8 +128,23 @@ export struct MemberRow {
           .borderRadius(10)
           .flexShrink(0);
       }
-      SymbolGlyph($r('sys.symbol.chevron_right'))
-        .fontSize(13).fontColor([$r('app.color.home_meta_text')]);
+      if (this.options.anyVisible) {
+        Button({ type: ButtonType.Circle }) {
+          Column({ space: 3 }) {
+            Row().width(3.4).height(3.4).borderRadius(1.7).backgroundColor($r('app.color.home_meta_text'));
+            Row().width(3.4).height(3.4).borderRadius(1.7).backgroundColor($r('app.color.home_meta_text'));
+            Row().width(3.4).height(3.4).borderRadius(1.7).backgroundColor($r('app.color.home_meta_text'));
+          }
+        }
+        .width(32)
+        .height(32)
+        .backgroundColor(Color.Transparent)
+        .accessibilityText(str('ga_manage_member'))
+        .onClick((): void => { this.onAction(this.member.userId, MEMBER_ACTION_MANAGE); });
+      } else {
+        SymbolGlyph($r('sys.symbol.chevron_right'))
+          .fontSize(13).fontColor([$r('app.color.home_meta_text')]);
+      }
     }
     .width('100%').constraintSize({ minHeight: 61 })
     .padding({ left: 16, right: 14, top: 10, bottom: 10 })

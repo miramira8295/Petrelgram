@@ -63,7 +63,7 @@ import {
   overlayBackdropBlur, overlayGlassFill, materialOff, plainBackdropBlur, MATERIAL_EPOCH
 } from '../../util/overlayMaterial';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
-import { DOCK_SIDE_PADDING, dockSidePadding } from '../../util/mainTabsWidth';
+import { DOCK_SIDE_PADDING, dockMiniSidePadding, dockSidePadding } from '../../util/mainTabsWidth';
 import { publishTabReTap } from '../../util/tabReTap';
 import { KEY_SHOW_CONTACTS_TAB } from '../../store/AppSettings';
 import { materialModifier, materialModifierWhen } from '../../util/materialModifier';
@@ -758,6 +758,12 @@ export struct MainScreen {
     return dockSidePadding(w, this.dockTabCount(), DOCK_SIDE_PADDING);
   }
 
+  private dockMiniPadding(): number {
+    const w: number = typeof this.dockWidth() === 'number'
+      ? this.dockWidth() as number : this.screenW;
+    return dockMiniSidePadding(w, this.dockTabCount(), DOCK_SIDE_PADDING, MINI_SIDE_MARGIN);
+  }
+
   private dockWidth(): Length {
     if (this.tab === 0) {
       return this.navBarWidth > 0 ? this.navBarWidth - this.folderRailInset : '100%';
@@ -1170,7 +1176,7 @@ export struct MainScreen {
         sideBarWidth: null,
         // 没有迷你条时复用迁移前那套留白算法（胶囊宽度回到原来的比例）；
         // 有迷你条时放开，否则页签和播放条挤在一起会重叠。
-        sideMargin: this.miniBarActive() ? MINI_SIDE_MARGIN : this.dockPadding(),
+        sideMargin: this.miniBarActive() ? this.dockMiniPadding() : this.dockPadding(),
         // 见 miniBarActive：音乐中心开着时常驻，关着时才是"有曲子在放才挂"。
         // 分栏时迷你播放条由自绘胶囊自己画（dock() 里的专辑球 / 播放条），这里不挂。
         miniBar: this.miniBarActive() && !this.leftFloatingDock()
@@ -1245,7 +1251,7 @@ export struct MainScreen {
           bottomMargin: this.dockBottomGap(),
           sideBarWidth: null,
           // 与手机端同一套留白规则：有迷你条时放开到 MINI_SIDE_MARGIN，否则页签和播放条叠在一起。
-          sideMargin: this.miniBarActive() ? MINI_SIDE_MARGIN : this.dockPadding(),
+          sideMargin: this.miniBarActive() ? this.dockMiniPadding() : this.dockPadding(),
           // **音乐中心/迷你播放条直接复用手机端那一份**（DockMiniBar 的 miniBar 槽），
           // 不再由平板自绘 dock() 画专辑球/播放条（用户 2026-11-07 修正：
           // 统一两端音乐中心实现，不是恢复平板旧 Dock）。

@@ -65,8 +65,12 @@ export struct SearchChatRow {
               highlightBg: true
             })
               .flexShrink(1);
-            if (this.identity?.kind === 'channel' || this.identity?.kind === 'group') {
-              SymbolGlyph($r(this.identity.kind === 'channel' ? 'sys.symbol.megaphone' : 'sys.symbol.person_2'))
+            if (this.identity?.kind === 'channel') {
+              SymbolGlyph($r('sys.symbol.speaker_wave_2'))
+                .fontSize(14)
+                .fontColor([$r('app.color.home_preview_text')]);
+            } else if (this.identity?.kind === 'group') {
+              SymbolGlyph($r('sys.symbol.person_2'))
                 .fontSize(14)
                 .fontColor([$r('app.color.home_preview_text')]);
             }
@@ -149,6 +153,23 @@ export struct SearchMessageRow {
   @Prop wallpaperOn: boolean = false;
   @Prop continuousPanel: boolean = false;
 
+  private matchReasonLabel(): string {
+    const q: string = (this.query ?? '').trim();
+    if (q === '') {
+      return '';
+    }
+    const bodyHit: boolean = searchHit(this.match?.body ?? '', q);
+    const fileHit: boolean = searchHit(this.match?.fileName ?? '', q);
+    if (fileHit) {
+      return [bodyHit ? str('gs_hit_message') : '', str('gs_hit_filename')]
+        .filter((label: string): boolean => label !== '').join(' · ');
+    }
+    if (!bodyHit) {
+      return str('gs_hit_message');
+    }
+    return '';
+  }
+
   @Styles
   normalStyle() {
     .backgroundColor(this.continuousPanel ? Color.Transparent : mainCardFill(this.wallpaperOn, false))
@@ -173,8 +194,12 @@ export struct SearchMessageRow {
               .maxLines(1)
               .textOverflow({ overflow: TextOverflow.Ellipsis })
               .flexShrink(1);
-            if (this.chatKind === 'channel' || this.chatKind === 'group') {
-              SymbolGlyph($r(this.chatKind === 'channel' ? 'sys.symbol.megaphone' : 'sys.symbol.person_2'))
+            if (this.chatKind === 'channel') {
+              SymbolGlyph($r('sys.symbol.speaker_wave_2'))
+                .fontSize(13.5)
+                .fontColor([$r('app.color.home_preview_text')]);
+            } else if (this.chatKind === 'group') {
+              SymbolGlyph($r('sys.symbol.person_2'))
                 .fontSize(13.5)
                 .fontColor([$r('app.color.home_preview_text')]);
             }
@@ -194,7 +219,7 @@ export struct SearchMessageRow {
         .alignItems(VerticalAlign.Center);
 
         SearchHitText({
-          text: searchExcerpt(this.match?.body || this.preview, this.query),
+          text: searchExcerpt(this.match?.body || this.preview, this.query, 22),
           query: this.match?.body ? this.query : '',
           textSize: 14,
           color: $r('app.color.home_preview_text'),
@@ -208,7 +233,7 @@ export struct SearchMessageRow {
               .fontSize(14)
               .fontColor([COLOR_PRIMARY]);
             SearchHitText({
-              text: searchExcerpt(this.match.fileName, this.query),
+              text: searchExcerpt(this.match.fileName, this.query, 18),
               query: this.query,
               textSize: 13,
               lines: 2,
@@ -222,10 +247,8 @@ export struct SearchMessageRow {
           .alignItems(VerticalAlign.Center);
         }
 
-        if (searchHit(this.match?.fileName ?? '', this.query)) {
-          Text([searchHit(this.match?.body ?? '', this.query) ? str('gs_hit_message') : '',
-            str('gs_hit_filename')]
-            .filter((label: string): boolean => label !== '').join(' · '))
+        if (this.matchReasonLabel() !== '') {
+          Text(this.matchReasonLabel())
             .fontSize(11.5)
             .fontColor(COLOR_PRIMARY);
         }

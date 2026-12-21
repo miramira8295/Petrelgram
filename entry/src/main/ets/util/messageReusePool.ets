@@ -150,6 +150,14 @@ export const REUSE_LIVE_BUCKET_LIMIT: number = 24;
 // 就**彻底退出枚举**，不再占我们这边的账。
 export const REUSE_BUCKET_DEFAULT_MAX_COUNT: number = 100;
 
+export const REUSE_SCOPE_EVICT_DELAY_MS: number = 220;
+export const REUSE_SCOPE_PRUNE_DELAY_MS: number = 800;
+export const REUSE_SCOPE_PRUNE_MAX_RETRIES: number = 3;
+
+export function messageReuseScopePrefix(scope: number): string {
+  return `chatPage${scope}_`;
+}
+
 // 一次封顶要写的一笔。分成「算」和「写」两步，是为了让整段判断脱离设备单测。
 export interface ReuseBucketWrite {
   info: IReusableInfo;
@@ -177,7 +185,8 @@ export function planReuseBuckets(
   target: number,
   lastSeen: Map<string, number>,
   nowMs: number,
-  limit: number
+  limit: number,
+  scopePrefix?: string
 ): ReuseCapPlan {
   const empty: ReuseCapPlan = { writes: [], lastSeen: new Map<string, number>() };
   if (info === undefined) {
@@ -198,6 +207,13 @@ export function planReuseBuckets(
       // 「没有 reuseId」的那一条，官方说它恒在。它不参与桶数统计，照常封顶。
       if (one.maxCount !== target) {
         writes.push({ info: one, maxCount: target });
+      }
+      continue;
+    }
+    if (scopePrefix !== undefined && !id.startsWith(scopePrefix)) {
+      // Reset cleared dead buckets from popped scopes back to default so they exit enumeration.
+      if (one.maxCount === 0 && one.count === 0) {
+        writes.push({ info: one, maxCount: REUSE_BUCKET_DEFAULT_MAX_COUNT });
       }
       continue;
     }
@@ -253,15 +269,283 @@ export function capReuseBuckets(
   pool: IReusePool,
   component: Function,
   target: number,
-  lastSeen: Map<string, number>
+  lastSeen: Map<string, number>,
+  scopePrefix?: string
 ): Map<string, number> {
   const plan: ReuseCapPlan = planReuseBuckets(
     pool.getReusableInfo(component), target, lastSeen, Date.now(),
-    REUSE_LIVE_BUCKET_LIMIT);
+    REUSE_LIVE_BUCKET_LIMIT, scopePrefix);
   for (let i = 0; i < plan.writes.length; i++) {
     plan.writes[i].info.maxCount = plan.writes[i].maxCount;
   }
   return plan.lastSeen;
+}
+
+export function planDrainReuseBuckets(
+  info: IReusableInfo[] | IReusableInfo | undefined,
+  scopePrefix?: string
+): ReuseBucketWrite[] {
+  if (info === undefined) {
+    return [];
+  }
+  const all: IReusableInfo[] = Array.isArray(info) ? info : [info];
+  const writes: ReuseBucketWrite[] = [];
+  for (let i = 0; i < all.length; i++) {
+    const one: IReusableInfo = all[i];
+    if (one === undefined || one === null || one.maxCount === 0) {
+      continue;
+    }
+    if (scopePrefix !== undefined && (one.reuseId === undefined || !one.reuseId.startsWith(scopePrefix))) {
+      continue;
+    }
+    writes.push({ info: one, maxCount: 0 });
+  }
+  return writes;
+}
+
+export function drainReuseBuckets(pool: IReusePool, component: Function, scopePrefix?: string): void {
+  const writes: ReuseBucketWrite[] = planDrainReuseBuckets(pool.getReusableInfo(component), scopePrefix);
+  for (let i = 0; i < writes.length; i++) {
+    writes[i].info.maxCount = writes[i].maxCount;
+  }
+}
+
+export function planRestoreReuseBuckets(
+  info: IReusableInfo[] | IReusableInfo | undefined,
+  target: number,
+  scopePrefix?: string
+): ReuseBucketWrite[] {
+  if (info === undefined) {
+    return [];
+  }
+  const all: IReusableInfo[] = Array.isArray(info) ? info : [info];
+  const writes: ReuseBucketWrite[] = [];
+  for (let i = 0; i < all.length; i++) {
+    const one: IReusableInfo = all[i];
+    if (one === undefined || one === null || one.maxCount !== 0) {
+      continue;
+    }
+    if (scopePrefix !== undefined && (one.reuseId === undefined || !one.reuseId.startsWith(scopePrefix))) {
+      continue;
+    }
+    writes.push({ info: one, maxCount: target });
+  }
+  return writes;
+}
+
+export function restoreReuseBuckets(
+  pool: IReusePool,
+  component: Function,
+  target: number,
+  scopePrefix?: string
+): void {
+  const writes: ReuseBucketWrite[] = planRestoreReuseBuckets(pool.getReusableInfo(component), target, scopePrefix);
+  for (let i = 0; i < writes.length; i++) {
+    writes[i].info.maxCount = writes[i].maxCount;
+  }
+}
+
+export function planPruneEvictedReuseBuckets(
+  info: IReusableInfo[] | IReusableInfo | undefined,
+  scopePrefix?: string
+): ReuseBucketWrite[] {
+  if (info === undefined) {
+    return [];
+  }
+  const all: IReusableInfo[] = Array.isArray(info) ? info : [info];
+  const writes: ReuseBucketWrite[] = [];
+  for (let i = 0; i < all.length; i++) {
+    const one: IReusableInfo = all[i];
+    if (one === undefined || one === null || one.reuseId === undefined) {
+      continue;
+    }
+    if (scopePrefix !== undefined && !one.reuseId.startsWith(scopePrefix)) {
+      continue;
+    }
+    if (one.maxCount === 0 && one.count === 0) {
+      writes.push({ info: one, maxCount: REUSE_BUCKET_DEFAULT_MAX_COUNT });
+    }
+  }
+  return writes;
+}
+
+export interface ReusePoolTimerScheduler {
+  setTimeout(fn: () => void, ms: number): number;
+  clearTimeout(id: number): void;
+}
+
+class DefaultReusePoolTimerScheduler implements ReusePoolTimerScheduler {
+  setTimeout(fn: () => void, ms: number): number {
+    return setTimeout(fn, ms);
+  }
+
+  clearTimeout(id: number): void {
+    clearTimeout(id);
+  }
+}
+
+const DEFAULT_TIMER_SCHEDULER: ReusePoolTimerScheduler = new DefaultReusePoolTimerScheduler();
+
+function hasPendingPurgeForPrefix(
+  info: IReusableInfo[] | IReusableInfo | undefined,
+  prefix: string
+): boolean {
+  if (info === undefined) {
+    return false;
+  }
+  const all: IReusableInfo[] = Array.isArray(info) ? info : [info];
+  for (let i = 0; i < all.length; i++) {
+    const one: IReusableInfo = all[i];
+    if (one !== undefined && one !== null && one.reuseId !== undefined &&
+      one.reuseId.startsWith(prefix) && one.maxCount === 0 && one.count > 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+export class MessageReusePoolCoordinator {
+  private pool: IReusePool | undefined = undefined;
+  private component: Function | undefined = undefined;
+  private evictTimer: number = -1;
+  private pruneTimer: number = -1;
+  private pendingEvictPrefixes: Set<string> = new Set<string>();
+  private pendingPruneRetries: Map<string, number> = new Map<string, number>();
+  private readonly scheduler: ReusePoolTimerScheduler;
+
+  constructor(scheduler?: ReusePoolTimerScheduler) {
+    this.scheduler = scheduler ?? DEFAULT_TIMER_SCHEDULER;
+  }
+
+  attach(pool: IReusePool, component: Function): void {
+    this.cancelTimers();
+    this.pendingEvictPrefixes.clear();
+    this.pendingPruneRetries.clear();
+    this.pool = pool;
+    this.component = component;
+  }
+
+  detach(pool?: IReusePool): void {
+    if (pool !== undefined && pool !== this.pool) {
+      return;
+    }
+    this.cancelTimers();
+    this.pendingEvictPrefixes.clear();
+    this.pendingPruneRetries.clear();
+    this.pool = undefined;
+    this.component = undefined;
+  }
+
+  getPool(): IReusePool | undefined {
+    return this.pool;
+  }
+
+  scheduleEvictScope(scope: number): void {
+    if (this.pool === undefined || this.component === undefined) {
+      return;
+    }
+    this.pendingEvictPrefixes.add(messageReuseScopePrefix(scope));
+    if (this.evictTimer === -1) {
+      this.evictTimer = this.scheduler.setTimeout((): void => {
+        this.runEvictPass();
+      }, REUSE_SCOPE_EVICT_DELAY_MS);
+    }
+  }
+
+  private cancelTimers(): void {
+    if (this.evictTimer !== -1) {
+      this.scheduler.clearTimeout(this.evictTimer);
+      this.evictTimer = -1;
+    }
+    if (this.pruneTimer !== -1) {
+      this.scheduler.clearTimeout(this.pruneTimer);
+      this.pruneTimer = -1;
+    }
+  }
+
+  private runEvictPass(): void {
+    this.evictTimer = -1;
+    const pool: IReusePool | undefined = this.pool;
+    const component: Function | undefined = this.component;
+    if (pool === undefined || component === undefined || this.pendingEvictPrefixes.size === 0) {
+      this.pendingEvictPrefixes.clear();
+      return;
+    }
+    const prefixes: string[] = Array.from(this.pendingEvictPrefixes);
+    this.pendingEvictPrefixes.clear();
+    try {
+      const info: IReusableInfo[] | IReusableInfo | undefined = pool.getReusableInfo(component);
+      for (let i = 0; i < prefixes.length; i++) {
+        const prefix: string = prefixes[i];
+        const writes: ReuseBucketWrite[] = planDrainReuseBuckets(info, prefix);
+        for (let j = 0; j < writes.length; j++) {
+          writes[j].info.maxCount = writes[j].maxCount;
+        }
+        this.pendingPruneRetries.set(prefix, 0);
+      }
+      this.armPruneTimer();
+    } catch (_err) {
+      // Ignore teardown races against a destroyed pool.
+    }
+  }
+
+  private armPruneTimer(): void {
+    if (this.pendingPruneRetries.size > 0 && this.pruneTimer === -1) {
+      this.pruneTimer = this.scheduler.setTimeout((): void => {
+        this.runPrunePass();
+      }, REUSE_SCOPE_PRUNE_DELAY_MS);
+    }
+  }
+
+  private runPrunePass(): void {
+    this.pruneTimer = -1;
+    const pool: IReusePool | undefined = this.pool;
+    const component: Function | undefined = this.component;
+    if (pool === undefined || component === undefined || this.pendingPruneRetries.size === 0) {
+      this.pendingPruneRetries.clear();
+      return;
+    }
+    const entries: [string, number][] = Array.from(this.pendingPruneRetries.entries());
+    this.pendingPruneRetries.clear();
+    try {
+      const info: IReusableInfo[] | IReusableInfo | undefined = pool.getReusableInfo(component);
+      for (let i = 0; i < entries.length; i++) {
+        const prefix: string = entries[i][0];
+        const retries: number = entries[i][1];
+        const writes: ReuseBucketWrite[] = planPruneEvictedReuseBuckets(info, prefix);
+        for (let j = 0; j < writes.length; j++) {
+          writes[j].info.maxCount = writes[j].maxCount;
+        }
+        if (hasPendingPurgeForPrefix(info, prefix) && retries < REUSE_SCOPE_PRUNE_MAX_RETRIES) {
+          this.pendingPruneRetries.set(prefix, retries + 1);
+        }
+      }
+      this.armPruneTimer();
+    } catch (_err) {
+      // Ignore teardown races against a destroyed pool.
+    }
+  }
+}
+
+const rootReusePoolCoordinator: MessageReusePoolCoordinator = new MessageReusePoolCoordinator();
+
+export function attachRootMessageReusePool(pool: IReusePool, component: Function): void {
+  rootReusePoolCoordinator.attach(pool, component);
+}
+
+export function detachRootMessageReusePool(pool?: IReusePool): void {
+  rootReusePoolCoordinator.detach(pool);
+}
+
+export function getRootMessageReusePool(): IReusePool | undefined {
+  return rootReusePoolCoordinator.getPool();
+}
+
+export function scheduleEvictMessageReuseScope(scope: number): void {
+  if (!globalReusePoolAvailable()) {
+    return;
+  }
+  rootReusePoolCoordinator.scheduleEvictScope(scope);
 }
 
 // ── 并存的宿主页面数（F-6 的另一半）──────────────────────────────────────

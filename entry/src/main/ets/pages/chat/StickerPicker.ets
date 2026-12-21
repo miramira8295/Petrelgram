@@ -27,11 +27,6 @@ import { i18n } from '@kit.LocalizationKit';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { looksLikeEmojiOnly } from '../../util/liveInteractionPresentation';
-import {
-  overlayGlassFill, overlayBackdropBlur, MATERIAL_EPOCH
-} from '../../util/overlayMaterial';
-import { materialModifier } from '../../util/materialModifier';
-import { NativeGlassHost } from './NativeGlassHost';
 import { logE, logI } from '../../util/log';
 import { stickerFramesCached, warmStickerFrameIndex } from '../../services/stickerFrameIndex';
 import { remoteUniqueIdOf } from '../../util/stickerSetItems';
@@ -317,12 +312,13 @@ const SET_LIMIT: number = 20;
 // server's trending packs, like the official client.
 @Component
 export struct StickerPicker {
-  // 材质档位（厚度/光感）改变时重绘。overlayMaterial 是 util，订阅不了
-  // AppStorage，只能由调用方订阅，同 LANGUAGE_EPOCH 的做法。
-  @StorageProp(MATERIAL_EPOCH) private materialEpoch: number = 0;
   @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
   onSearchFocus: () => void = (): void => {};
   onSearchClose: () => void = (): void => {};
+  // 仅会话抽屉传入 true；头像编辑器等复用处不显示「点按输入 / 点按发送」。
+  showActionHints: boolean = false;
+  @State private searchFocused: boolean = false;
+  @State private showStickyHeader: boolean = false;
   // 正在被按住的格子（setIdx_pos）。空串表示没有。
   @State private pressedCell: string = '';
   @State @Watch('syncPickerAnimate') private previewOpen: boolean = false;
@@ -788,9 +784,11 @@ export struct StickerPicker {
 
   // 关搜索时把结果和请求一起丢掉，回到当前包——否则再点开会闪一下旧结果。
   private toggleSearch(): void {
+    this.showStickyHeader = false;
     if (this.searchOpen) {
       this.searchSeq++;
       this.searchOpen = false;
+      this.searchFocused = false;
       this.searchQuery = '';
       this.searchItems = [];
       this.searchLoading = false;
@@ -806,6 +804,7 @@ export struct StickerPicker {
   private onSearchChanged(v: string): void {
     this.searchQuery = v;
     this.searchError = '';
+    this.showStickyHeader = false;
     if (this.searchTimer !== -1) {
       clearTimeout(this.searchTimer);
     }
@@ -985,8 +984,27 @@ export struct StickerPicker {
     this.downloadQueue.reprioritize((entry: BoundedDownloadEntry): number => this.distanceOfFile(entry.fileId));
   }
 
+  private isClassicSet(setIdx: number): boolean {
+    return setIdx >= 0 && setIdx < this.sets.length && this.sets[setIdx].id.startsWith('classic_');
+  }
+
+  private actionHintForSet(setIdx: number): Resource {
+    return this.isClassicSet(setIdx) ? $r('app.string.emoji_hint_input') : $r('app.string.emoji_hint_send');
+  }
+
+  private needsPackDivider(idx: number): boolean {
+    if (idx <= 0 || idx >= this.sets.length) {
+      return false;
+    }
+    const curId: string = this.sets[idx].id;
+    const prevId: string = this.sets[idx - 1].id;
+    return (!curId.startsWith('classic_') && prevId.startsWith('classic_')) ||
+      (curId !== 'fav' && curId !== 'recent' && (prevId === 'fav' || prevId === 'recent'));
+  }
+
   private selectSet(idx: number): void {
     this.contentError = '';
+    this.showStickyHeader = false;
     this.curSet = idx;
     this.anchor = idx;
     this.refreshGrid();
@@ -1032,7 +1050,18 @@ export struct StickerPicker {
     this.reprioritizeDownloads();
     this.requestVisibleSources();
     if (this.searchQuery.trim() !== '') {
+      if (this.showStickyHeader) {
+        this.showStickyHeader = false;
+      }
       return;
+    }
+    if (this.stickerType === 'custom_emoji' && this.showActionHints) {
+      const nextSticky: boolean = first > 0 && first < this.flatEntries.length && this.flatEntries[first].kind !== 'header';
+      if (nextSticky !== this.showStickyHeader) {
+        this.showStickyHeader = nextSticky;
+      }
+    } else if (this.showStickyHeader) {
+      this.showStickyHeader = false;
     }
     if (first >= 0 && first < this.flatEntries.length) {
       const owner = this.flatEntries[first].setIdx;
@@ -1266,8 +1295,17 @@ export struct StickerPicker {
       this.refreshTimer = -1;
     }
     if (this.searchQuery.trim() !== '') {
-      this.flatEntries = this.searchItems.map((st: StickerItem, idx: number): FlatEntry =>
+      const resultItems: FlatEntry[] = this.searchItems.map((st: StickerItem, idx: number): FlatEntry =>
         ({ kind: 'sticker', title: '', setIdx: -1, pos: idx, sticker: st }));
+      if (resultItems.length > 0 && this.showActionHints) {
+        this.flatEntries = [{
+          kind: 'header',
+          title: this.stickerType === 'custom_emoji' ? str('sp_custom_emoji_section') : str('sp_search_results'),
+          setIdx: -1, pos: -1, sticker: null
+        }, ...resultItems];
+      } else {
+        this.flatEntries = resultItems;
+      }
     } else {
       this.flatEntries = this.flatten();
     }
@@ -1539,8 +1577,8 @@ export struct StickerPicker {
       if (retry) {
         Text($r('app.string.settings_reload'))
           .fontSize(14).fontColor(COLOR_PRIMARY).fontWeight(FontWeight.Medium)
-          .padding({ left: 16, right: 16, top: 7, bottom: 7 })
-          .backgroundColor($r('app.color.selected_pill')).borderRadius(16)
+          .height(34).padding({ left: 18, right: 18 }).textAlign(TextAlign.Center)
+          .backgroundColor(accentSoft()).borderRadius(17)
           .onClick(() => { this.retryInitialLoad(); });
       }
     }
@@ -1568,98 +1606,137 @@ export struct StickerPicker {
           false
         );
       } else {
-        // 顶部这一行身兼两职：平时是包切换条，点右端的放大镜就整行变成搜索框。
-        // 原先搜索独占一行 30 高，在 260 的抽屉里和包条、标签条一起吃掉 108，
-        // 留给表情网格的还不到一半。
-        Stack({ alignContent: Alignment.End }) {
-          if (!this.searchOpen) {
-            // Pack tabs: cover thumbnails (official-style), title initial fallback.
+        // 顶部包切换条 / 原位搜索框
+        if (!this.searchOpen) {
+          Stack({ alignContent: Alignment.End }) {
             Scroll(this.tabScroller) {
               Row({ space: 6 }) {
                 ForEach(this.sets, (t: StickerSetTab, idx: number) => {
-                  Column() {
-                    if (t.iconPath !== '') {
-                      StickerPoster({ path: t.iconPath, boxWidth: 30, boxHeight: 30 });
-                    } else if (t.iconText !== '') {
-                      Text(t.iconText).fontSize(22);
-                    } else {
-                      Text(t.title.length > 0 ? t.title.substring(0, 1) : '?')
-                        .fontSize(15).fontWeight(FontWeight.Medium)
-                        .fontColor(this.curSet === idx ? COLOR_PRIMARY : COLOR_TEXT_PRIMARY);
+                  Row({ space: 6 }) {
+                    if (this.needsPackDivider(idx)) {
+                      Column()
+                        .width(0.5).height(19)
+                        .backgroundColor($r('app.color.home_row_divider'))
+                        .margin({ left: 2, right: 2 });
                     }
+                    Column() {
+                      if (t.id === 'fav') {
+                        SymbolGlyph($r('sys.symbol.star'))
+                          .fontSize(19)
+                          .fontColor([this.curSet === idx && this.searchQuery.trim() === ''
+                            ? COLOR_PRIMARY : COLOR_ICON_SECONDARY]);
+                      } else if (t.id === 'recent') {
+                        SymbolGlyph($r('sys.symbol.clock'))
+                          .fontSize(19)
+                          .fontColor([this.curSet === idx && this.searchQuery.trim() === ''
+                            ? COLOR_PRIMARY : COLOR_ICON_SECONDARY]);
+                      } else if (t.iconPath !== '') {
+                        StickerPoster({ path: t.iconPath, boxWidth: 30, boxHeight: 30 });
+                      } else if (t.iconText !== '') {
+                        Text(t.iconText).fontSize(22);
+                      } else {
+                        Text(t.title.length > 0 ? t.title.substring(0, 1) : '?')
+                          .fontSize(15).fontWeight(FontWeight.Medium)
+                          .fontColor(this.curSet === idx ? COLOR_PRIMARY : COLOR_TEXT_PRIMARY);
+                      }
+                    }
+                    .width(38).height(38)
+                    .justifyContent(FlexAlign.Center)
+                    .backgroundColor(this.curSet === idx && this.searchQuery.trim() === ''
+                      ? accentSoft() : Color.Transparent)
+                    .opacity(this.curSet === idx && this.searchQuery.trim() === '' ? 1 : 0.85)
+                    .borderRadius(12)
+                    .animation({
+                      duration: this.reduceAnimations || this.powerSaving ? 0 : 120,
+                      curve: Curve.EaseOut
+                    })
+                    .onClick(() => {
+                      this.searchQuery = '';
+                      this.searchItems = [];
+                      this.selectSet(idx);
+                    });
                   }
-                  .width(38).height(38)
-                  .justifyContent(FlexAlign.Center)
-                  .backgroundColor(this.curSet === idx && this.searchQuery.trim() === ''
-                    ? accentSoft() : Color.Transparent)
-                  .opacity(this.curSet === idx && this.searchQuery.trim() === '' ? 1 : 0.62)
-                  .borderRadius(8)
-                  .animation({
-                    duration: this.reduceAnimations || this.powerSaving ? 0 : 120,
-                    curve: Curve.EaseOut
-                  })
-                  .onClick(() => {
-                    this.searchQuery = '';
-                    this.searchItems = [];
-                    this.selectSet(idx);
-                  });
+                  .alignItems(VerticalAlign.Center);
                 }, (t: StickerSetTab) => `${t.id}_${t.iconPath}`);
               }
-              // 右边留出按钮的位置，否则最后一个包永远压在按钮底下点不着。
               .padding({ left: 10, right: 52 });
             }
             .scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off)
-            // 让内容自己在右端淡出，而不是拿一块底色去挡。垫底色那版试过，
-            // 玻璃面板上就是一块突兀的白，比露半个包还难看。
             .fadingEdge(true, { fadingEdgeLength: LengthMetrics.vp(28) })
             .width('100%').height(44);
-          } else if (this.allowSearch) {
+
+            if (this.allowSearch) {
+              Row() {
+                Column() {
+                  SymbolGlyph($r('sys.symbol.magnifyingglass'))
+                    .fontSize(16)
+                    .fontColor([COLOR_TEXT_PRIMARY]);
+                }
+                .width(32).height(32).borderRadius(16)
+                .backgroundColor($r('app.color.surface_alt'))
+                .justifyContent(FlexAlign.Center)
+                .alignItems(HorizontalAlign.Center);
+              }
+              .width(44).height(44)
+              .margin({ right: 5 })
+              .justifyContent(FlexAlign.Center)
+              .alignItems(VerticalAlign.Center)
+              .onClick(() => { this.toggleSearch(); });
+            }
+          }
+          .width('100%').height(44);
+        } else if (this.allowSearch) {
+          Row({ space: 6 }) {
             Row({ space: 6 }) {
               SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(15).fontColor([COLOR_ICON_SECONDARY]);
               TextInput({
                 text: this.searchQuery,
-                placeholder: this.stickerType === 'custom_emoji' ? $r('app.string.sp_search_emoji') : $r('app.string.sp_search_stickers')
+                placeholder: this.stickerType === 'custom_emoji'
+                  ? $r('app.string.sp_search_custom_emoji') : $r('app.string.sp_search_stickers')
               })
-                .fontSize(14).layoutWeight(1).height(30)
+                .fontSize(14).layoutWeight(1).height(33)
                 .backgroundColor(Color.Transparent).padding(0)
                 .placeholderColor(COLOR_TEXT_SECONDARY)
+                .caretColor(COLOR_PRIMARY)
                 .defaultFocus(true)
-                .onFocus((): void => { this.onSearchFocus(); })
+                .onFocus((): void => {
+                  this.searchFocused = true;
+                  this.onSearchFocus();
+                })
+                .onBlur((): void => { this.searchFocused = false; })
                 .onChange((v: string) => { this.onSearchChanged(v); });
-            }
-            // 宽度得把两边的外边距一起扣掉。写 100% 再挂 margin，父容器是
-            // Stack 且右对齐，多出来的 32 全从左边溢出去了。
-            .width('calc(100% - 64vp)').height(32)
-            .padding({ left: 12, right: 12 })
-            .backgroundColor($r('app.color.surface_alt')).borderRadius(16)
-            .alignItems(VerticalAlign.Center)
-            // 右边 48 是给常驻按钮留的位置。
-            .margin({ left: 16, right: 48 });
-          }
-
-          // 常驻搜索按钮沿用半透明底，不为贴纸列表增加背景模糊或材质阴影。
-          if (this.allowSearch) {
-            Row() {
-              Stack() {
-                NativeGlassHost({ surface: 'control', hostWidth: 32, hostHeight: 32, hostRadius: 16 });
-                Column() {
-                  SymbolGlyph(this.searchOpen ? $r('sys.symbol.xmark') : $r('sys.symbol.magnifyingglass'))
-                    .fontSize(17)
-                    .fontColor([this.searchOpen ? COLOR_PRIMARY : COLOR_ICON_SECONDARY]);
+              if (this.searchQuery !== '') {
+                Row() {
+                  SymbolGlyph($r('sys.symbol.xmark_circle_fill'))
+                    .fontSize(16).fontColor([COLOR_ICON_SECONDARY]);
                 }
-                .width(32).height(32)
-                .justifyContent(FlexAlign.Center);
+                .width(32).height(35)
+                .justifyContent(FlexAlign.Center)
+                .alignItems(VerticalAlign.Center)
+                .onClick((): void => { this.onSearchChanged(''); });
               }
-              .width(32).height(32)
-              .onClick(() => { this.toggleSearch(); });
             }
-            .width(48).height(44)
+            .layoutWeight(1).height(35)
+            .padding({ left: 12, right: 6 })
+            .backgroundColor($r('app.color.surface_alt'))
+            .borderRadius(15)
+            .border({ width: 1, color: this.searchFocused ? COLOR_PRIMARY : Color.Transparent })
+            .alignItems(VerticalAlign.Center);
+
+            Row() {
+              Text($r('app.string.cancel'))
+                .fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY);
+            }
+            .constraintSize({ minWidth: 40 }).height(40)
+            .padding({ left: 4, right: 4 })
             .justifyContent(FlexAlign.Center)
-            .padding({ right: 12 })
-            .hitTestBehavior(HitTestMode.Transparent);
+            .alignItems(VerticalAlign.Center)
+            .onClick((): void => { this.toggleSearch(); });
           }
+          .width('100%').height(44)
+          .padding({ left: 10, right: 8 })
+          .alignItems(VerticalAlign.Center);
         }
-        .width('100%').height(44);
         if (this.contentError !== '' && this.searchQuery.trim() === '') {
           Row({ space: 8 }) {
             SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
@@ -1704,40 +1781,71 @@ export struct StickerPicker {
           }
           .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
         } else {
-          Grid(this.gridScroller, this.gridLayout) {
-            // LazyForEach: only visible cells mount, so at most a screenful of
-            // Lottie canvases animate at once.
-            LazyForEach(this.gridData, (e: FlatEntry) => {
-              if (e.kind === 'header') {
-                GridItem() {
-                  Text(e.title)
-                    .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_SECONDARY)
-                    .width('100%')
-                    .padding({ top: 8, bottom: 2 });
+          Stack({ alignContent: Alignment.TopStart }) {
+            Grid(this.gridScroller, this.gridLayout) {
+              // LazyForEach: only visible cells mount, so at most a screenful of
+              // Lottie canvases animate at once.
+              LazyForEach(this.gridData, (e: FlatEntry) => {
+                if (e.kind === 'header') {
+                  GridItem() {
+                    Row({ space: 8 }) {
+                      Text(e.title)
+                        .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_SECONDARY)
+                        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .layoutWeight(1);
+                      if (this.showActionHints) {
+                        Text(this.actionHintForSet(e.setIdx))
+                          .fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY);
+                      }
+                    }
+                    .width('100%').height(30)
+                    .padding({ left: 4, right: 4 })
+                    .alignItems(VerticalAlign.Center);
+                  }
+                } else if (e.sticker !== null) {
+                  GridItem() {
+                    this.stickerCell(e.sticker, `${e.setIdx}_${e.pos}`);
+                  }
                 }
-              } else if (e.sticker !== null) {
-                GridItem() {
-                  this.stickerCell(e.sticker, `${e.setIdx}_${e.pos}`);
-                }
+              }, (e: FlatEntry, index: number) => guardKey('stickers', index,
+                e.kind === 'header'
+                  ? `h_${e.setIdx}`
+                  // 末尾的到达状态令牌是**刷新通道**：不带它的话，srcPath 落地时
+                  // 发出的 CHANGE 打不出更新（ArkUI：键值不变则组件不更新），
+                  // 格子会一直停在缩略图上。见 stickerArrivalToken 的说明。
+                  : `s_${e.setIdx}_${e.pos}_${e.sticker!.fileId}_${stickerArrivalToken(e.sticker!)}`));
+            }
+            .columnsTemplate(mediaPanelTemplate(this.gridColumns()))
+            .columnsGap(6).rowsGap(6)
+            // 预加载只留上下各一行（默认是一整屏的行数，最多 16）：屏外挂着的格子一样在建图、开动画。
+            .cachedCount(1)
+            .padding({ left: 10, right: 10, top: 4, bottom: 10 })
+            .width('100%').height('100%')
+            .onScrollIndex((first: number, last: number) => { this.onGridScrolled(first, last); })
+            // 滑动时整屏定格，停稳后屏幕上的先放、逐个起播（util/stickerPanelGate）。
+            .onScrollStart((): void => { pauseStickerPanelForScroll(); })
+            .onScrollStop((): void => { resumeStickerPanelAfterScroll(); });
+
+            // 表情页吸顶分组提示（方案 2A）：零破坏 Grid 虚拟化、无模糊开销、穿透滚动手势。
+            if (this.showStickyHeader && this.stickerType === 'custom_emoji' && this.showActionHints
+              && this.searchQuery.trim() === '' && this.curSet >= 0 && this.curSet < this.sets.length) {
+              Row({ space: 8 }) {
+                Text(this.sets[this.curSet].title)
+                  .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_SECONDARY)
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
+                Text(this.actionHintForSet(this.curSet))
+                  .fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY);
               }
-            }, (e: FlatEntry, index: number) => guardKey('stickers', index,
-              e.kind === 'header'
-                ? `h_${e.setIdx}`
-                // 末尾的到达状态令牌是**刷新通道**：不带它的话，srcPath 落地时
-                // 发出的 CHANGE 打不出更新（ArkUI：键值不变则组件不更新），
-                // 格子会一直停在缩略图上。见 stickerArrivalToken 的说明。
-                : `s_${e.setIdx}_${e.pos}_${e.sticker!.fileId}_${stickerArrivalToken(e.sticker!)}`));
+              .width('100%').height(30)
+              .padding({ left: 14, right: 14 })
+              .alignItems(VerticalAlign.Center)
+              .backgroundColor($r('app.color.surface'))
+              .opacity(0.95)
+              .border({ width: { bottom: 0.5 }, color: $r('app.color.home_row_divider') })
+              .hitTestBehavior(HitTestMode.None);
+            }
           }
-          .columnsTemplate(mediaPanelTemplate(this.gridColumns()))
-          .columnsGap(6).rowsGap(6)
-          // 预加载只留上下各一行（默认是一整屏的行数，最多 16）：屏外挂着的格子一样在建图、开动画。
-          .cachedCount(1)
-          .padding({ left: 10, right: 10, top: 4, bottom: 10 })
-          .layoutWeight(1).width('100%')
-          .onScrollIndex((first: number, last: number) => { this.onGridScrolled(first, last); })
-          // 滑动时整屏定格，停稳后屏幕上的先放、逐个起播（util/stickerPanelGate）。
-          .onScrollStart((): void => { pauseStickerPanelForScroll(); })
-          .onScrollStop((): void => { resumeStickerPanelAfterScroll(); });
+          .layoutWeight(1).width('100%');
         }
       }
     }

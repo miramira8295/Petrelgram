@@ -18,7 +18,8 @@ export function validInviteQr(invite: TdObject, nowSeconds: number): QrLink {
 
 // 只读取现有链接，不自动创建或撤销群邀请。每次打开/到期刷新都重查身份。
 export async function fetchChatQrLink(client: ChatQrClient, chatId: number,
-  current: () => boolean = (): boolean => true): Promise<QrLink> {
+  current: () => boolean = (): boolean => true,
+  specificInviteLink: string = ''): Promise<QrLink> {
   const read = async (type: string, key: string, value: number | string): Promise<TdObject> => {
     if (!current()) { throw new TdError(499, 'QR closed'); }
     const request: TdRequest = { '@type': type };
@@ -27,6 +28,15 @@ export async function fetchChatQrLink(client: ChatQrClient, chatId: number,
     if (!current()) { throw new TdError(499, 'QR closed'); }
     return result;
   };
+  if (specificInviteLink !== '') {
+    const request: TdRequest = { '@type': 'getChatInviteLink' };
+    request['chat_id'] = chatId;
+    request['invite_link'] = specificInviteLink;
+    if (!current()) { throw new TdError(499, 'QR closed'); }
+    const invite = await client.send(request, 15000);
+    if (!current()) { throw new TdError(499, 'QR closed'); }
+    return validInviteQr(invite, Math.ceil(Date.now() / 1000));
+  }
   const chat = await read('getChat', 'chat_id', chatId);
   const type = chat['type'] as TdObject | undefined;
   const isSuper = type?.['@type'] === 'chatTypeSupergroup';

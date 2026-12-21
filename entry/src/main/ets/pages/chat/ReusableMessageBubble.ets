@@ -7,6 +7,7 @@ import { MessageTextLayout } from '../../util/messageTextInput';
 import { StickerMessageBubble } from './StickerMessageBubble';
 import { AlbumGroup } from '../../util/collapseAlbums';
 import { ReactionInfo } from '../../store/MessageEntry';
+import { MessageViewerEntry } from '../../util/messageReadInfo';
 import { BubbleFocusChannel } from '../../util/bubbleFocusChannel';
 import { RowLeaveChannel } from '../../util/rowLeaveChannel';
 import { checkRenderedGroup } from '../../util/rowIdentityGuard';
@@ -91,6 +92,8 @@ export interface MessageBubbleActions {
   onStopPoll: (messageId: number) => void;
   onReplaceMedia: (messageId: number) => void;
   onPollVoters: (messageId: number) => void;
+  onOpenReadViewers: (messageId: number, viewers: MessageViewerEntry[]) => void;
+  onOpenReadDatePrivacy: () => void;
   onSetDefaultReaction: (emoji: string) => void;
   onCopyText: (messageId: number) => void;
   onSelectText: (messageId: number) => void;
@@ -206,7 +209,10 @@ const EMPTY_ACTIONS: MessageBubbleActions = {
   onTranslateMsg: (_id: number): void => {},
   onPinMsg: (_id: number, _unpin: boolean): void => {},
   onStopPoll: (_id: number): void => {}, onReplaceMedia: (_id: number): void => {},
-  onPollVoters: (_id: number): void => {}, onSetDefaultReaction: (_emoji: string): void => {},
+  onPollVoters: (_id: number): void => {},
+  onOpenReadViewers: (_id: number, _viewers: MessageViewerEntry[]): void => {},
+  onOpenReadDatePrivacy: (): void => {},
+  onSetDefaultReaction: (_emoji: string): void => {},
   onCopyText: (_id: number): void => {}, onSelectText: (_id: number): void => {},
   onCopyCode: (_text: string): void => {},
   onCopyLink: (_id: number): void => {}, onForwardMessages: (_ids: number[]): void => {},

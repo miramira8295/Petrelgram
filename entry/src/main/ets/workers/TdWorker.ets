@@ -295,9 +295,14 @@ function patchChat(obj: Record<string, Object>, base: TdObject): TdObject | null
   // ArkTS 不允许 delete，所以拷贝时直接跳过这个键——保留旧值会让 worker 的
   // 预览停在删掉的那条上（真机上正是这批 diff 的来源）。
   const dropLastMessage: boolean = type === 'updateChatLastMessage' && obj['last_message'] === undefined;
+  const dropPendingJoinRequests: boolean = type === 'updateChatPendingJoinRequests' &&
+    (obj['pending_join_requests'] === undefined || obj['pending_join_requests'] === null);
   const chat: TdObject = {};
   for (const key of Object.keys(base)) {
     if (dropLastMessage && key === 'last_message') {
+      continue;
+    }
+    if (dropPendingJoinRequests && key === 'pending_join_requests') {
       continue;
     }
     chat[key] = base[key];
@@ -362,6 +367,13 @@ function patchChat(obj: Record<string, Object>, base: TdObject): TdObject | null
   }
   if (type === 'updateChatBackground') {
     chat['background'] = obj['background'];
+    return chat;
+  }
+  if (type === 'updateChatPendingJoinRequests') {
+    const pending: Object | undefined = obj['pending_join_requests'];
+    if (pending !== undefined && pending !== null) {
+      chat['pending_join_requests'] = pending;
+    }
     return chat;
   }
   return null;

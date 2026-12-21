@@ -304,8 +304,8 @@ export struct StickerSetsPage {
         .padding({ left: 12, right: 12 })
         // 底部留白原来是内容列的 padding（随内容滚动），在 List 上对应 contentEndOffset。
         .contentEndOffset(this.bottomSafe + 24)
-        // 不裁剪，内容才能穿到标题栏底下——渐变模糊模糊的正是这部分。
-        .clip(false);
+        // 搜索框固定在 List 上方，必须裁剪列表视口，避免滚动项越界压住搜索框。
+        .clip(true);
       }
       }
       .width('100%').height('100%')

@@ -55,6 +55,12 @@ export interface ChatHeaderMenuParams {
   onTogglePinned: () => void;
   canClearHistory: boolean;
   canLeaveChat: boolean;
+  canManageGroup?: boolean;
+  canAutoDelete?: boolean;
+  autoDeleteLabel?: string;
+  pendingRequestsCount?: number;
+  onGroupAdmin?: () => void;
+  onJoinRequests?: () => void;
   onSearch: () => void;
   onToggleMute: () => void;
   onAddToFolder: () => void;
@@ -82,6 +88,12 @@ struct ChatHeaderMenu {
   onTogglePinned: () => void = (): void => {};
   canClearHistory: boolean = false;
   canLeaveChat: boolean = false;
+  canManageGroup: boolean = false;
+  canAutoDelete: boolean = true;
+  autoDeleteLabel: string = '';
+  pendingRequestsCount: number = 0;
+  onGroupAdmin: () => void = (): void => {};
+  onJoinRequests: () => void = (): void => {};
   onSearch: () => void = (): void => {};
   onToggleMute: () => void = (): void => {};
   onAddToFolder: () => void = (): void => {};
@@ -187,6 +199,7 @@ struct ChatHeaderMenu {
       str('cp_search'), str('cp_hide_pinned'), str('cp_show_pinned'),
       str('cp_updating_notifications'), str('cp_unmute'), str('cp_mute'),
       str('cl_add_to_folder'), str('cp_auto_delete'), str('cp_jump_to_date'),
+      str('ga_title'), str('ga_join_requests_title'),
       str('cp_stop_location'),
       str('cp_translate_chat_off'), str('cp_translate_chat_on'),
       str('cp_clear_history'), str('cp_leave_channel'), str('cp_leave_group')
@@ -223,11 +236,24 @@ struct ChatHeaderMenu {
         actionMenuRow(this.pinnedHidden ? 'sys.symbol.eye' : 'sys.symbol.eye_slash',
           this.pinnedHidden ? str('cp_show_pinned') : str('cp_hide_pinned'), false, this.onTogglePinned);
         Divider().color($r('app.color.divider')).strokeWidth(0.7);
+        if (this.canManageGroup) {
+          actionMenuRow('sys.symbol.shield_checkered', str('ga_title'), false, this.onGroupAdmin);
+          Divider().color($r('app.color.divider')).strokeWidth(0.7);
+        }
+        if (this.pendingRequestsCount > 0) {
+          actionMenuRow('sys.symbol.person_badge_plus',
+            `${str('ga_join_requests_title')} (${this.pendingRequestsCount})`, false, this.onJoinRequests);
+          Divider().color($r('app.color.divider')).strokeWidth(0.7);
+        }
         this.folderParentRow();
         Divider().color($r('app.color.divider')).strokeWidth(0.7);
       }
-      actionMenuRow('sys.symbol.clock', str('cp_auto_delete'), false, this.onAutoDelete);
-      Divider().color($r('app.color.divider')).strokeWidth(0.7);
+      if (this.canAutoDelete) {
+        actionMenuRow('sys.symbol.clock',
+          this.autoDeleteLabel !== '' ? `${str('cp_auto_delete')} · ${this.autoDeleteLabel}` : str('cp_auto_delete'),
+          false, this.onAutoDelete);
+        Divider().color($r('app.color.divider')).strokeWidth(0.7);
+      }
       actionMenuRow('sys.symbol.calendar_badge_clock', str('cp_jump_to_date'), false, this.onJumpToDate);
       if (this.liveLocationActive) {
         actionMenuRow('sys.symbol.stop_circle', str('cp_stop_location'), true, this.onStopLocation);
@@ -272,6 +298,12 @@ function chatHeaderMenuLayer(params: ChatHeaderMenuParams) {
     onTogglePinned: params.onTogglePinned,
     canClearHistory: params.canClearHistory,
     canLeaveChat: params.canLeaveChat,
+    canManageGroup: params.canManageGroup ?? false,
+    canAutoDelete: params.canAutoDelete ?? true,
+    autoDeleteLabel: params.autoDeleteLabel ?? '',
+    pendingRequestsCount: params.pendingRequestsCount ?? 0,
+    onGroupAdmin: params.onGroupAdmin ?? ((): void => {}),
+    onJoinRequests: params.onJoinRequests ?? ((): void => {}),
     onSearch: params.onSearch,
     onToggleMute: params.onToggleMute,
     onAddToFolder: params.onAddToFolder,
@@ -294,6 +326,7 @@ export class ChatHeaderMenuController {
   private lastTarget: string = '';
   private lastBanner: number = 0;
   private lastParams: ChatHeaderMenuParams | null = null;
+  private swappingPanel: boolean = false;
 
   isOpen(): boolean {
     return this.content !== null;
@@ -307,6 +340,7 @@ export class ChatHeaderMenuController {
     this.lastTarget = targetId;
     this.lastBanner = topBannerHeight;
     this.lastParams = params;
+    this.swappingPanel = false;
     const wrapped: ChatHeaderMenuParams = this.wrapActions(params);
     try {
       const node: ComponentContent<ChatHeaderMenuParams> =
@@ -334,6 +368,11 @@ export class ChatHeaderMenuController {
         //      背景（模糊就画在那儿）清掉了。所以这里也不设。
         backgroundBlurStyle: containerBlur('menu'),
         systemMaterial: overlayMaterial('menu'),
+        onWillDisappear: (): void => {
+          if (this.content === node && !this.swappingPanel) {
+            this.onVisibilityChange(false);
+          }
+        },
         onDidDisappear: (): void => { this.finish(node); }
       }).catch((error: Object): void => {
         this.finish(node);
@@ -361,6 +400,7 @@ export class ChatHeaderMenuController {
     }
     const next: ChatHeaderMenuParams = base;
     next.panel = panel;
+    this.swappingPanel = true;
     this.close((): void => {
       this.open(uiContext, target, banner, next, visibility);
     });
@@ -405,6 +445,12 @@ export class ChatHeaderMenuController {
       onTogglePinned: (): void => { this.close(params.onTogglePinned); },
       canClearHistory: params.canClearHistory,
       canLeaveChat: params.canLeaveChat,
+      canManageGroup: params.canManageGroup ?? false,
+      canAutoDelete: params.canAutoDelete ?? true,
+      autoDeleteLabel: params.autoDeleteLabel ?? '',
+      pendingRequestsCount: params.pendingRequestsCount ?? 0,
+      onGroupAdmin: (): void => { this.close(params.onGroupAdmin); },
+      onJoinRequests: (): void => { this.close(params.onJoinRequests); },
       onSearch: (): void => { this.close(params.onSearch); },
       onToggleMute: (): void => { this.close(params.onToggleMute); },
       onAddToFolder: (): void => { this.close(params.onAddToFolder); },
@@ -421,9 +467,13 @@ export class ChatHeaderMenuController {
     if (this.content !== node) {
       return;
     }
+    const keepVisibleForSwap: boolean = this.swappingPanel && this.pendingAction !== null;
+    this.swappingPanel = false;
     this.content = null;
     this.uiContext = null;
-    this.onVisibilityChange(false);
+    if (!keepVisibleForSwap) {
+      this.onVisibilityChange(false);
+    }
     this.onVisibilityChange = (): void => {};
     node.dispose();
     this.runPendingAction();

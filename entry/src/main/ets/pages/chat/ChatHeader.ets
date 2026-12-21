@@ -17,6 +17,8 @@ import { shouldSuppressTouchFollow } from '../../util/mouseInteraction';
 // Each capsule owns its material and press feedback within the page's custom title bar.
 export const CHAT_HEADER_ACTION_SIZE: number = 42;
 export const CHAT_HEADER_RADIUS: number = 22;
+export const CHAT_HEADER_AVATAR_SIZE: number = 38;
+export const CHAT_HEADER_IDENTITY_RADIUS: number = CHAT_HEADER_AVATAR_SIZE / 3;
 
 // 状态管理 V2（B2 批：六个 V1 宿主迁 @ComponentV2）。迁移本身不为性能——它是
 // **前置**：V1 @Component 既不能声明 @Param，也订阅不了 @ObservedV2 类上的
@@ -100,20 +102,17 @@ export struct ChatHeader {
   // 置顶条显隐。页面那边包了 animateTo，本组件只负责把点击抛上去。
   @Event onTogglePinned: () => void = (): void => {};
 
-  // 返回 / 菜单两颗键的按压态、菜单图标的展开态，全部显式驱动（2026-09-15）。
-  //
-  // 原来是 stateStyles + 键上常驻的 .animation(120)、两个图标上常驻的 .animation(180)。常驻修饰器在
-  // ChatHeader **每次**重渲染时都会开隐式动画上下文，并在里面冲刷渲染任务——进会话时真实壁纸颜色到货、
-  // 返回键图标换色被卷了进去，系统给符号配了一个 1.4s 的弹簧缩放（先压到 0.92 再冲到 1.02）；它下面是
-  // 带 backdropBlur 的胶囊，RS 整页每帧重算模糊、关掉硬件合成，连续 1.4s（trace 20260915T174809，调用链
-  // CustomNodeUpdate ChatHeader → JSAnimation duration:120 → Text paint → SetSymbolAnimation）。
-  // 现在 animateTo 只包按压 / 展开这一个状态，别的更新不再进动画。
+  // 返回 / 菜单两颗键的按压态仍由 onTouch 内的 animateTo 显式驱动（2026-09-15）；
+  // 菜单图标的展开态则由 menuShow 直接驱动外层包装节点的 .animation(...)，
+  // 不走 @Monitor + animateTo：V2 下 @Monitor 内的 animateTo 因异步标脏会丢帧成无动画跳变，
+  // 且 .animation(...) 只挂在尺寸/颜色都不读 onLightBg/onDarkBg 的外层包装容器上（绝不挂在
+  // SymbolGlyph 上），避免进会话时壁纸色到货触发 SetSymbolAnimation 与整页模糊失效。
+  // （trace 20260915T174809 根因：原常驻修饰器挂在 SymbolGlyph 上且与换色同节点。）
   //
   // 低于 API 26 自己画玻璃时底色必须半透明，否则 backdropBlur 被盖死；按下时也留在玻璃上（换成不透明的
   // surface_alt 会让玻璃"闪一下变实心"），按压反馈由 opacity + scale 表达。
   @Local private backPressed: boolean = false;
   @Local private menuPressed: boolean = false;
-  @Local private menuIconOpen: boolean = false;
   @Local private pinnedPressed: boolean = false;
   // 身份胶囊的按压态：变换必须作用在**带玻璃的那一层**（外层 Stack），
   // 否则只有文字/头像在缩，系统材质那块玻璃纹丝不动——观感就是「没有按压」。
@@ -130,7 +129,6 @@ export struct ChatHeader {
   private typingAnimTimer: number = -1;
 
   aboutToAppear(): void {
-    this.menuIconOpen = this.menuShow;
     this.syncTypingAnimTimer();
   }
 
@@ -202,16 +200,6 @@ export struct ChatHeader {
       return 0.92;
     }
     return 0.78;
-  }
-
-  @Monitor('menuShow')
-  onMenuShowChanged(): void {
-    this.getUIContext().animateTo({
-      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
-      curve: Curve.EaseInOut
-    }, (): void => {
-      this.menuIconOpen = this.menuShow;
-    });
   }
 
   // 1 = 按下，0 = 抬起 / 取消，-1 = 其它（Move 不动状态）。
@@ -394,25 +382,49 @@ export struct ChatHeader {
         surface: 'control'
       });
       Row() {
-      // 菜单展开时汉堡变叉。两个图标叠着做交叉淡入淡出 + 反向旋转，比直接
-      // 替换更像"同一个东西转过去了"。SVG 是位图路径、没法真正形变，这是
-      // 视觉上最接近的做法。
+      // 菜单展开时三点变叉。两个图标叠着做交叉淡入淡出 + 反向旋转，比直接
+      // 替换更像"同一个东西转过去了"。
       //
-      // 系统符号库里没有汉堡线条（list_bullet 带项目符号，不是一回事），
-      // 所以横线用自带的 SVG；fillColor 能染色，深浅色主题下跟其它图标一致。
+      // 与 TopGlassAction.ets（dots_horizontal）及 V8 顶栏一致，直接绘制横向三点，
+      // 避免 sys.symbol.more 在鸿蒙里渲染成 2×2 四点图标。
       Stack() {
-        Image($r('app.media.ic_header_menu'))
-          .width(18).height(18)
-          .fillColor(chromeTextColorOf(this.onLightBg, this.onDarkBg))
-          .draggable(false)
-          // 交叉淡入 + 反向旋转由 onMenuShowChanged 的 animateTo 驱动，图标上不挂常驻 .animation()
-          // （理由见本组件开头按压态那段）。
-          .opacity(this.menuIconOpen ? 0 : 1)
-          .rotate({ angle: this.menuIconOpen ? 90 : 0 });
-        SymbolGlyph($r('sys.symbol.xmark'))
-          .fontSize(19).fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)])
-          .opacity(this.menuIconOpen ? 1 : 0)
-          .rotate({ angle: this.menuIconOpen ? 0 : -90 });
+        Row({ space: 3.5 }) {
+          Row().width(3.6).height(3.6).borderRadius(1.8)
+            .backgroundColor(chromeTextColorOf(this.onLightBg, this.onDarkBg));
+          Row().width(3.6).height(3.6).borderRadius(1.8)
+            .backgroundColor(chromeTextColorOf(this.onLightBg, this.onDarkBg));
+          Row().width(3.6).height(3.6).borderRadius(1.8)
+            .backgroundColor(chromeTextColorOf(this.onLightBg, this.onDarkBg));
+        }
+        .width(20)
+        .height(20)
+        .alignItems(VerticalAlign.Center)
+        .justifyContent(FlexAlign.Center)
+        .hitTestBehavior(HitTestMode.None)
+        // 外层容器仅随 menuShow 变更做淡入淡出 + 缩放 + 反向旋转，不读壁纸颜色。
+        .opacity(this.menuShow ? 0 : 1)
+        .scale({ x: this.menuShow ? 0.6 : 1, y: this.menuShow ? 0.6 : 1 })
+        .rotate({ angle: this.menuShow ? 90 : 0 })
+        .animation({
+          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 240),
+          curve: Curve.FastOutSlowIn
+        });
+        Stack() {
+          SymbolGlyph($r('sys.symbol.xmark'))
+            .fontSize(19)
+            .fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)]);
+        }
+        .width(20)
+        .height(20)
+        .alignContent(Alignment.Center)
+        .hitTestBehavior(HitTestMode.None)
+        .opacity(this.menuShow ? 1 : 0)
+        .scale({ x: this.menuShow ? 1 : 0.6, y: this.menuShow ? 1 : 0.6 })
+        .rotate({ angle: this.menuShow ? 0 : -90 })
+        .animation({
+          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 240),
+          curve: Curve.FastOutSlowIn
+        });
       }
       .width(CHAT_HEADER_ACTION_SIZE).height(CHAT_HEADER_ACTION_SIZE);
     }
@@ -454,7 +466,7 @@ export struct ChatHeader {
       // 材质层再由外壳自己量到的像素铺。
       Stack() {
         // 三颗胶囊共用 control 基准：厚度随设置变化，材质外投阴影统一关闭。
-        SystemGlassSurface({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled, radius: CHAT_HEADER_RADIUS, fill: true, dark: this.appDark, surface: 'control' }) {
+        SystemGlassSurface({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled, radius: CHAT_HEADER_IDENTITY_RADIUS, fill: true, dark: this.appDark, surface: 'control' }) {
           Row({ space: 10 }) {
       AvatarView({
         avatarPath: this.header.avatarPath,
@@ -465,13 +477,12 @@ export struct ChatHeader {
         animationPaused: !this.animationsAllowed,
         initials: this.header.initials,
         colorSeed: this.chatId,
-        avatarSize: 38,
+        avatarSize: CHAT_HEADER_AVATAR_SIZE,
         autoDeleteTime: this.header.autoDeleteTime,
         // 「我的收藏」判定不读任何 @Trace（现查 ChatStore），本来就该在 build
         // 期间现取；不再由页面算好经 @Param 传入。
         savedMessages: this.header.isSavedMessages()
-      })
-        .margin({ left: -4, right: 0 });
+      });
       Column() {
         Row() {
           Text(this.header.titleTextOf())
@@ -485,6 +496,7 @@ export struct ChatHeader {
           this.titleAccessory();
         }
         .width('100%')
+        .justifyContent(FlexAlign.Center)
         .alignItems(VerticalAlign.Center);
         // B8：副标题不再由页面用 headerText().subtitleText 算好传入——那样页面
         // build 就订阅了 subtitle/secretSubtitle，对方在线/输入中每次翻转都要
@@ -526,6 +538,7 @@ export struct ChatHeader {
             .flexShrink(0);
           }
           .width('100%')
+          .justifyContent(FlexAlign.Center)
           .alignItems(VerticalAlign.Center)
           .margin({ top: 1 });
         } else {
@@ -534,11 +547,12 @@ export struct ChatHeader {
             .fontColor(this.header.state === 'error' ? '#E64646' : this.fgSecondary())
             .maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .textAlign(TextAlign.Center)
             .margin({ top: 1 });
         }
       }
       .layoutWeight(1)
-      .alignItems(HorizontalAlign.Start);
+      .alignItems(HorizontalAlign.Center);
             // 置顶条的显隐键（2026-11-18 用户口径）：不单独占一颗胶囊，直接挂在
             // 身份胶囊内部的最右端——胶囊本身就是「群组名称信息展示的顶栏」，
             // 箭头属于它的附属操作。方向语义：置顶条正在显示 → 朝上，点一下收起；
@@ -568,7 +582,7 @@ export struct ChatHeader {
               }
               .width(30)
               .height('100%')
-              .borderRadius(15)
+              .borderRadius(CHAT_HEADER_IDENTITY_RADIUS)
               .hoverEffect(HoverEffect.Highlight)
               .justifyContent(FlexAlign.Center)
               .opacity(this.pinnedPressed ? 0.72 : 1)
@@ -589,7 +603,7 @@ export struct ChatHeader {
           .hitTestBehavior(HitTestMode.Transparent)
           // 有箭头时右内边距收窄：箭头自己占了 30vp 的命中区，再留 12 会把图标
           // 顶到离胶囊边缘太远的地方，视觉上像浮在半空。
-          .padding({ left: 7, right: this.pinnedAvailable ? 4 : 12 })
+          .padding({ left: 2, right: this.pinnedAvailable ? 4 : 12 })
           // 按压态不再用 stateStyles（那只作用于本 Row，玻璃在外层 Stack 上）。
           // 改为驱动 identityPressed，由外层 Stack 连同系统材质一起缩放/变暗。
           .onTouch((event: TouchEvent): void => {
@@ -613,7 +627,7 @@ export struct ChatHeader {
       }
       .layoutWeight(1)
       .height(CHAT_HEADER_ACTION_SIZE)
-      .borderRadius(CHAT_HEADER_RADIUS)
+      .borderRadius(CHAT_HEADER_IDENTITY_RADIUS)
       .hoverEffect(HoverEffect.Highlight)
       // 玻璃层（SystemGlassSurface 的材质承载）跟着一起缩，才是整颗胶囊的按压反馈。
       .opacity(this.identityPressed ? 0.78 : 1)

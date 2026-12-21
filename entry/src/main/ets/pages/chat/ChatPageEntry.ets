@@ -3,8 +3,6 @@ import {
   isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
 import { ChatPage } from './ChatPage';
-import { ReusableMessageBubble } from './ReusableMessageBubble';
-import { globalReusePoolAvailable } from '../../util/messageReusePool';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
 import { MATERIAL_EPOCH } from '../../util/overlayMaterial';
@@ -136,89 +134,11 @@ struct ChatPageChrome {
   }
 }
 
-// 消息行外壳的**全局复用池宿主**（API 26 起）。
-//
-// 它只做一件事：在 ChatPageChrome 之上多一层，把 reusePool / poolAccepts 挂
-// 出去。官方《全局复用：集中化的组件回收与复用》——复用组件创建或销毁时，
-// 框架「向上遍历组件树」找接纳该类型的全局池；找不到就退回父组件的默认池。
-// 所以宿主只需要是 ReusableMessageBubble 的**任一祖先**，不必是它的父组件，
-// 也不必知道列表长什么样。
-//
-// ── 为什么必须是单独一层，而不是把参数写在 ChatPageChrome 或 ChatPage 上 ──
-//
-// reusePool / poolAccepts 是**装饰器参数**，编译期就定死，没有任何运行时开关。
-// 而这个能力从 API 26 才有，本仓 compatibleSdkVersion 是 6.0.0(20)。要做成
-// 双路径，唯一的办法是让「挂了池的组件」和「没挂池的组件」是两个不同的类，
-// 在运行时按设备版本二选一地**实例化**——见下面的 ChatPageBuilder。
-//
-// 低版本上这个 struct 只是一个从不被 new 出来的类：ChatPageBuilder 那条 if
-// 永远走 else，池配置一次也不会被触碰，行为与 P4 完全一致（回退到默认复用池）。
-//
-// 每个池的宿主是一份导航页面。分栏或堆叠时每页仍可回收自己的气泡，弹出其中一页
-// 就丢弃该页的池。气泡 reuseId 一直按页面隔离，其他页面也不能复用已退出页的节点。
-//
-// freezeWhenInactive 必须显式给（官方使用限制：「配置 reusePool 和 poolAccepts
-// 启用全局复用的同时，需要额外配置 freezeWhenInactive 参数」）。给 false 是
-// 因为 ChatPageChrome 现在就是不冻结的（@Component 不写这个参数即为 false），
-// 这一层不该顺手改变冻结语义。
-// ── preRender 为什么没有开：它和首屏分级揭示是打架的 ────────────────────
-//
-// 全局池的第三项能力是 IReusePool.preRender(builder, times)：调度**空闲任务**
-// 提前把复用组件建好放进池子，「加快初始渲染速度」。本页已经有一套解决首屏的
-// 机制——首屏分级揭示（initialMessageStage：进页面先只放 1 行真身、其余是估高
-// 占位，之后每次 release 只放行 1 行）。两者都在解决首屏，所以必须挑一个，
-// 不能两个都开着还不说。
-//
-// **结论：保留分级揭示，不开 preRender。** 三条理由，从硬到软：
-//
-// 1. 同一个窗口、同一条线程，而且抢的正是对方赖以成立的那点空隙。
-//    分级揭示的整个机制就是「每个 VSync 只允许建一行」这条硬上限——
-//    nextInitialMessageRevealCount 的注释记着为什么是 1 而不是 3：一对含贴纸的
-//    行能吃掉 26~28ms，六行挤进一次布局是 65ms。而 preRender 是**空闲任务**，
-//    它跑的就是每帧建完那一行之后剩下的那段空闲。在首屏窗口里开 preRender，
-//    等于一边限流一边从旁路灌水，被拖长的恰好是分级揭示要保护的那几帧。
-//
-// 2. 首屏那一刻**不知道该预建哪个桶**。全局池是按 reuseId 分区存放的，
-//    REUSE_ID_LEVEL = 'medium' 之下 rowReuseId 是一个 12 维的字符串，完全由
-//    行自己的数据算出来。而 preRender 必须在数据到达之前调用才谈得上「提前」
-//    ——那时一行消息都还没有，猜错的桶里那个实例不会被任何一行取走，只是白建
-//    一次、再白占一份内存。
-//
-// 3. preRender 吃的是 WrappedBuilder<[]>（零参 @Builder），意味着要在里面凭空
-//    造一个 AlbumGroup / MessageEntry 喂给 ReusableMessageBubble。而这棵子树
-//    挂载时是有副作用的：ReusableMessageBubble.aboutToAppear 会按
-//    rowId 向当前页面的 MessageRowPresentations 订阅，更深的 MessageBubble
-//    会按内容发起缩略图/媒体的取数。拿一条**不存在的消息**去跑这些，副作用是
-//    真的会发出去的。
-//
-// 导航栈里保留的页面返回时可以继续使用自己池中的气泡；
-// 不需要伪造数据，也不会让另一个聊天页接走这些节点。
-//
-// 什么时候可以回头再看这条：如果上机数据显示首屏的瓶颈不在**建树**而在别处，
-// 或者分级揭示被证明可以撤掉，那时 preRender 才有位置——调用点是本组件的
-// aboutToAppear（官方示例就在那里），拿 UIUtils.getCustomComponentContext(this)
-// .getReusePool() 取池。在那之前，这里刻意什么都不做。
-@ComponentV2({
-  reusePool: 'perInstance',
-  poolAccepts: [ReusableMessageBubble],
-  freezeWhenInactive: false
-})
-struct ChatPagePoolHost {
-  build() {
-    ChatPageChrome();
-  }
-}
-
+// API 26+ 的 ReusableMessageBubble 全局复用池已上提到根宿主 MainScreenPoolHost
+// （见 Index.ets 中基于 globalReusePoolAvailable() 的双路径分发），避免每次 pop
+// 退场尾帧同步销毁本页复用池里的全部气泡；退出后按 chatPage${scope}_ 延迟异步驱逐。
+// 低版本设备（API 20~25）仍走默认复用池。
 @Builder
 export function ChatPageBuilder(): void {
-  // 双路径。形状照 util/overlayMaterial.ets：判定是一个纯函数吃设备版本，
-  // 调用点只问「赢了没有」。
-  //
-  // 低版本这一支与 P4 逐字节相同：ChatPageChrome 直接上，
-  // ReusableMessageBubble 用父组件的默认复用池，rowReuseId 分档照旧生效。
-  if (globalReusePoolAvailable()) {
-    ChatPagePoolHost();
-  } else {
-    ChatPageChrome();
-  }
+  ChatPageChrome();
 }

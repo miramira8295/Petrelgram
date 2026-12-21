@@ -33,12 +33,14 @@ export interface MuteOption {
   seconds: number;
 }
 
-export const MUTE_OPTIONS: MuteOption[] = [
-  { label: str('ca_mute_1h'), seconds: 3600 },
-  { label: str('ca_mute_8h'), seconds: 8 * 3600 },
-  { label: str('ca_mute_2d'), seconds: 2 * 24 * 3600 },
-  { label: str('ca_mute_forever'), seconds: MUTE_LONG }
-];
+export function muteOptions(): MuteOption[] {
+  return [
+    { label: str('ca_mute_1h'), seconds: 3600 },
+    { label: str('ca_mute_8h'), seconds: 8 * 3600 },
+    { label: str('ca_mute_2d'), seconds: 2 * 24 * 3600 },
+    { label: str('ca_mute_forever'), seconds: MUTE_LONG }
+  ];
+}
 
 function fail(what: string, e: TdError): void {
   logE(`ChatActions.${what} failed: ${e.message}`);
