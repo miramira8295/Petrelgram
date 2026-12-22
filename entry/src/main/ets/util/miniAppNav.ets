@@ -5,12 +5,17 @@ import { MessageEntry } from '../store/MessageEntry';
 import { getTdClient } from '../tdkit/Globals';
 import { TdObject, TdRequest } from '../tdkit/TdTypes';
 import { endLinkNav } from './linkTapGuard';
+import { openMiniAppOverlay } from './miniAppRuntime';
 import { logW } from './log';
 
 let pushing: boolean = false;
 let resolvingMessage: boolean = false;
 
 export function openMiniAppPage(launch: MiniAppLaunch): void {
+  if (openMiniAppOverlay(launch)) {
+    endLinkNav();
+    return;
+  }
   if (pushing) { return; }
   pushing = true;
   pushUrl({ url: 'pages/web/MiniAppPage', params: launch }).catch((): void => {

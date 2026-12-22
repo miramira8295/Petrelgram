@@ -20,7 +20,10 @@ export function messageLinkRouteDiagnostic(info: TdObject, route: Record<string,
         topicId = (topic['direct_messages_chat_topic_id'] as number | undefined) ?? 0; break;
       default: reason = 'unsupported-topic'; break;
     }
-    if (reason === 'ok' && (!Number.isSafeInteger(topicId) || topicId <= 0)) {
+    const validId = type === 'messageTopicDirectMessages'
+      ? (Number.isSafeInteger(topicId) && topicId !== 0)
+      : (Number.isSafeInteger(topicId) && topicId > 0);
+    if (reason === 'ok' && !validId) {
       reason = 'invalid-topic-id';
     }
   }
@@ -50,7 +53,10 @@ export function messageLinkRoute(info: TdObject): Record<string, Object> | null 
       default: return null; // Do not silently open a different scope for unknown topic types.
     }
     const id = (topic[field] as number | undefined) ?? 0;
-    if (!Number.isSafeInteger(id) || id <= 0) { return null; }
+    const validId = topic['@type'] === 'messageTopicDirectMessages'
+      ? (Number.isSafeInteger(id) && id !== 0)
+      : (Number.isSafeInteger(id) && id > 0);
+    if (!validId) { return null; }
     params[key] = id;
   }
   const message = info['message'] as TdObject | undefined;

@@ -27,6 +27,11 @@ assert.equal(ctx.messageLinkRoute({chat_id:0,message:{id}}),null);
 assert.equal(ctx.messageLinkRoute({...makeInfo(null),topic_id:{'@type':'messageTopicUnknown',id:42}}),null);
 assert.equal(ctx.messageLinkRoute({...makeInfo(null),topic_id:{'@type':'messageTopicThread',message_thread_id:0}}),null);
 assert.equal(ctx.routeScopeKey(ctx.messageLinkRoute({...makeInfo(topics[1]),message:null})),'thread:42','topic-only links keep their scope');
+const negDirect = {'@type':'messageTopicDirectMessages',direct_messages_chat_topic_id:-200};
+assert.equal(ctx.routeScopeKey(ctx.messageLinkRoute(makeInfo(negDirect))),'direct:-200','negative DM topic ID preserved');
+assert.equal(ctx.messageLinkRoute({...makeInfo(null),topic_id:{'@type':'messageTopicDirectMessages',direct_messages_chat_topic_id:0}}),null);
+assert.equal(ctx.messageLinkRoute({...makeInfo(null),topic_id:{'@type':'messageTopicForum',forum_topic_id:-200}}),null);
+assert.ok(ctx.messageLinkRouteDiagnostic(makeInfo(negDirect),ctx.messageLinkRoute(makeInfo(negDirect))).endsWith('reason=ok'));
 for (const [info, reason] of [
  [makeInfo(null), 'ok'],
  [{...makeInfo(null), chat_id:0}, 'invalid-chat-id'],

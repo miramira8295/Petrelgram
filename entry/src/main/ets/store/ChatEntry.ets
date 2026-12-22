@@ -63,6 +63,7 @@ export interface ChatEntry {
   background: TdObject | null;
   themeName: string;
   liveGroupCallId: number; // current video chat/group call bound to this chat
+  liveHasParticipants?: boolean; // chat.video_chat.has_participants
   isLive: boolean;        // true only after groupCall.is_active is confirmed
   isRtmpLive: boolean;
   // 私聊对方当前是否在线（来自 UserStore 的 updateUser / updateUserStatus）。
@@ -94,7 +95,8 @@ export function cloneEntry(e: ChatEntry): ChatEntry {
     canDeleteForAllUsers: e.canDeleteForAllUsers,
     isSavedMessages: e.isSavedMessages,
     background: e.background, themeName: e.themeName,
-    liveGroupCallId: e.liveGroupCallId, isLive: e.isLive, isRtmpLive: e.isRtmpLive,
+    liveGroupCallId: e.liveGroupCallId, liveHasParticipants: e.liveHasParticipants ?? false,
+    isLive: e.isLive, isRtmpLive: e.isRtmpLive,
     isOnline: e.isOnline ?? false,
     pendingJoinRequestsCount: e.pendingJoinRequestsCount ?? 0,
     pendingJoinRequestUserIds: e.pendingJoinRequestUserIds ?? []

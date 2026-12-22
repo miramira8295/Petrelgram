@@ -124,11 +124,34 @@ export struct RichMessageView {
     return undefined;
   }
 
+  private contiguousSpanCodeText(spans: RichSpan[], index: number): string {
+    const current: RichSpan | undefined = spans[index];
+    if (current === undefined || !current.code || current.url !== '' || this.isSpoilerHidden(current)) {
+      return '';
+    }
+    let left: number = index;
+    while (left > 0) {
+      const prev: RichSpan = spans[left - 1];
+      if (!prev.code || prev.url !== '' || this.isSpoilerHidden(prev)) { break; }
+      left--;
+    }
+    let right: number = index;
+    while (right + 1 < spans.length) {
+      const next: RichSpan = spans[right + 1];
+      if (!next.code || next.url !== '' || this.isSpoilerHidden(next)) { break; }
+      right++;
+    }
+    if (left === right) { return current.text; }
+    const parts: string[] = [];
+    for (let k: number = left; k <= right; k++) { parts.push(spans[k].text); }
+    return parts.join('');
+  }
+
   // 一段行内文字。样式逐 span 生效，带 url 的染成主色并可点。
   @Builder
   spanText(spans: RichSpan[], size: number, weight: FontWeight, color: ResourceColor) {
     Text() {
-      ForEach(spans, (s: RichSpan) => {
+      ForEach(spans, (s: RichSpan, i: number) => {
         // 公式排好了就贴图（ImageSpan 能嵌在 Text 里，行内公式要的正是这个）；
         // 还没排好、或者公式本身有语法错，退回等宽显示 LaTeX 原文——比空着强。
         if (!this.isSpoilerHidden(s) && s.math && this.mathImageOf(s.text, size) !== undefined) {
@@ -151,7 +174,9 @@ export struct RichMessageView {
           .fontFamily(s.code ? 'monospace' : undefined)
           .onClick(this.isSpoilerHidden(s)
             ? (): void => { this.spoilersRevealed = true; }
-            : s.url !== '' ? (): void => { this.onOpenUrl(s.url); } : undefined);
+            : s.url !== '' ? (): void => { this.onOpenUrl(s.url); }
+            : s.code ? (): void => { copyPlainText(this.contiguousSpanCodeText(spans, i), str('copied')); }
+            : undefined);
         }
       }, (s: RichSpan, i: number) => `sp_${i}_${s.text.length}_${s.url}_${s.math ? 1 : 0}`);
     }
@@ -204,7 +229,7 @@ export struct RichMessageView {
   tableCell(cell: RichCell, width: number, bordered: boolean, lastCol: boolean) {
     Column() {
     Text() {
-      ForEach(cell.spans, (s: RichSpan) => {
+      ForEach(cell.spans, (s: RichSpan, i: number) => {
         Span(this.isSpoilerHidden(s) ? str('mb_spoiler') : s.text)
           .fontSize(s.code ? CELL_SIZE - 1 : CELL_SIZE)
           .fontWeight(cell.header || s.bold ? FontWeight.Bold : FontWeight.Normal)
@@ -218,7 +243,9 @@ export struct RichMessageView {
           .fontFamily(s.code ? 'monospace' : undefined)
           .onClick(this.isSpoilerHidden(s)
             ? (): void => { this.spoilersRevealed = true; }
-            : s.url !== '' ? (): void => { this.onOpenUrl(s.url); } : undefined);
+            : s.url !== '' ? (): void => { this.onOpenUrl(s.url); }
+            : s.code ? (): void => { copyPlainText(this.contiguousSpanCodeText(cell.spans, i), str('copied')); }
+            : undefined);
       }, (s: RichSpan, i: number) => `tc_${i}_${s.text.length}_${s.url}`);
     }
     .width('100%')

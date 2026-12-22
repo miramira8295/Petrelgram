@@ -103,6 +103,13 @@ export default function memberMenuTest() {
       const banned = memberMenuOptions(CREATOR, MEMBER_ROLE_NONE, false, false, false, true, false, true);
       expect(banned.showUnban).assertTrue();
       expect(banned.showBan).assertFalse();
+
+      const nonMember = memberMenuOptions(CREATOR, MEMBER_ROLE_NONE, false, false, false, true, false, false, false);
+      expect(nonMember.showRemove).assertFalse();
+
+      const taggerLockedAdmin = viewer(false, false, false, false, true);
+      expect(memberMenuOptions(taggerLockedAdmin, MEMBER_ROLE_ADMIN, false, false, false, false).showEditTitle).assertFalse();
+      expect(memberMenuOptions(CREATOR, MEMBER_ROLE_ADMIN, false, false, false, false).showEditTitle).assertTrue();
     });
   });
 }

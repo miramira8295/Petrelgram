@@ -58,6 +58,7 @@ export struct GroupAdminsListPage {
   private chatId: number = 0;
   private initialized: boolean = false;
   private active: boolean = false;
+  private loadSeq: number = 0;
   private unsubUsers: (() => void) | null = null;
   private rowsData: KeyedListDataSource<AdminDisplayRow> =
     new KeyedListDataSource<AdminDisplayRow>('ga-admins-list');
@@ -74,6 +75,7 @@ export struct GroupAdminsListPage {
 
   aboutToDisappear(): void {
     this.active = false;
+    this.loadSeq++;
     markChatDestHidden(this.chatDestToken, true);
     this.unsubUsers?.();
     this.unsubUsers = null;
@@ -97,20 +99,21 @@ export struct GroupAdminsListPage {
 
   private load(): void {
     if (this.chatId === 0) { this.loadState = 'error'; return; }
+    const seq: number = ++this.loadSeq;
     if (this.snapshot === null) { this.loadState = 'loading'; }
     this.loadError = '';
     Promise.all([
       loadGroupAdminSnapshot(this.chatId),
       getAdministrators(this.chatId)
     ]).then((pair): void => {
-      if (!this.active) { return; }
+      if (!this.active || seq !== this.loadSeq) { return; }
       this.snapshot = pair[0] as GroupAdminSnapshot;
       this.admins = pair[1] as AdminRow[];
       for (const r of this.admins) { getUserStore().ensure(r.userId); }
       this.syncData();
       this.loadState = 'ready';
     }).catch((err: TdError): void => {
-      if (!this.active) { return; }
+      if (!this.active || seq !== this.loadSeq) { return; }
       logE(`GroupAdminsListPage.load failed: ${err.message}`);
       this.loadState = 'error';
       this.loadError = gaErrorText(err.message, str('load_failed'));
@@ -150,7 +153,7 @@ export struct GroupAdminsListPage {
   private openAdmin(item: AdminDisplayRow): void {
     const s = this.snapshot;
     if (s === null) { return; }
-    if (item.isCreator || !item.canBeEdited) {
+    if (item.isCreator || item.isSelf || !item.canBeEdited || !this.canAddAdmins()) {
       return;
     }
     navigateToMemberPromote({
@@ -162,6 +165,7 @@ export struct GroupAdminsListPage {
       'memberStatus': item.customTitle !== '' ? item.customTitle : str('ga_admin'),
       'memberTag': item.customTitle,
       'isChannel': s.chatKind === 'channel',
+      'isBasicGroup': s.chatKind === 'basic',
       'isForum': s.isForum
     });
   }
@@ -221,20 +225,35 @@ export struct GroupAdminsListPage {
                   });
                 }
 
-                GaSectionHeader({ title: str('ga_admin_team_count', String(this.admins.length)) });
+                GaSectionHeader({
+                  title: (this.query.trim() !== '' || this.admins.length >= 200)
+                    ? str('ga_loaded_count', String(this.filteredItems().length))
+                    : str('ga_admin_team_count', String(this.admins.length))
+                });
               }.width('100%').padding({ top: 8 });
             }
 
-            LazyForEach(this.rowsData, (item: AdminDisplayRow, idx: number) => {
+            if (this.query.trim() !== '' && this.rowsData.totalCount() === 0) {
               ListItem() {
-                AdminListCardRow({
-                  item,
-                  showDivider: idx < this.rowsData.totalCount() - 1,
-                  onTap: (row: AdminDisplayRow): void => { this.openAdmin(row); }
-                });
+                Text(str('ga_no_members_found'))
+                  .fontSize(14).fontColor(COLOR_TEXT_SECONDARY)
+                  .width('100%').textAlign(TextAlign.Center)
+                  .padding({ top: 28, bottom: 28 });
               }
-            }, (item: AdminDisplayRow, index: number): string =>
-              guardKey(this.rowsData.keyTableId, index, `${item.userId}_${item.name}_${item.customTitle}`));
+            } else {
+              LazyForEach(this.rowsData, (item: AdminDisplayRow, idx: number) => {
+                ListItem() {
+                  AdminListCardRow({
+                    item,
+                    canEditAdmins: this.canAddAdmins(),
+                    showDivider: idx < this.rowsData.totalCount() - 1,
+                    onTap: (row: AdminDisplayRow): void => { this.openAdmin(row); }
+                  });
+                }
+              }, (item: AdminDisplayRow, index: number): string =>
+                guardKey(this.rowsData.keyTableId, index,
+                  `${item.userId}_${item.name}_${item.customTitle}_${item.canBeEdited ? 1 : 0}_${item.avatarPath}`));
+            }
 
             ListItem() {
               Text($r('app.string.ga_admin_editable_note'))
@@ -272,6 +291,7 @@ export struct GroupAdminsListPage {
 struct AdminListCardRow {
   @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
   @Prop item: AdminDisplayRow;
+  @Prop canEditAdmins: boolean = false;
   @Prop showDivider: boolean = true;
   onTap: (item: AdminDisplayRow) => void = (): void => {};
 
@@ -304,7 +324,7 @@ struct AdminListCardRow {
             .padding({ left: 8, right: 8, top: 3, bottom: 3 })
             .borderRadius(8)
             .backgroundColor(gaSoftFill('green', this.appDark));
-        } else if (this.item.canBeEdited) {
+        } else if (!this.item.isCreator && this.item.canBeEdited && this.canEditAdmins) {
           SymbolGlyph($r('sys.symbol.chevron_right'))
             .fontSize(13).fontColor([COLOR_TEXT_SECONDARY]).opacity(0.65);
         }

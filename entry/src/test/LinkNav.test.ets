@@ -28,6 +28,11 @@ export default function linkNavTest() {
     it('bare_plus_not_invite', 0, () => {
       expect(inviteLinkOf('https://t.me/+')).assertEqual('');
     });
+    it('tg_join_scheme', 0, () => {
+      expect(inviteLinkOf('tg://join?invite=AbCd123')).assertEqual('https://t.me/+AbCd123');
+      expect(inviteLinkOf('tg:join?invite=AbCd123')).assertEqual('https://t.me/+AbCd123');
+      expect(inviteLinkOf('tg://join?invite=123456')).assertEqual('');
+    });
   });
   describe('bareUsernameOf_invites_excluded', () => {
     it('plus_link_excluded', 0, () => {
@@ -48,12 +53,14 @@ export default function linkNavTest() {
       expect(isTelegramInternalUrl('https://telegram.dog/somebot?start=x')).assertTrue();
       expect(isTelegramInternalUrl('tg://resolve?domain=telegram')).assertTrue();
       expect(isTelegramInternalUrl('tg://user?id=123')).assertTrue();
+      expect(isTelegramInternalUrl('tg:join?invite=AbCd123')).assertTrue();
       expect(isTelegramInternalUrl('@durov')).assertTrue();
     });
     it('external_web_urls_are_not_internal', 0, () => {
       expect(isTelegramInternalUrl('https://example.com/t.me/fake')).assertFalse();
       expect(isTelegramInternalUrl('https://tele.gram.me/x')).assertFalse();
       expect(isTelegramInternalUrl('https://t.me.evil.com/abc')).assertFalse();
+      expect(isTelegramInternalUrl('tgx:resolve?domain=foo')).assertFalse();
       expect(isTelegramInternalUrl('http://example.com')).assertFalse();
     });
   });

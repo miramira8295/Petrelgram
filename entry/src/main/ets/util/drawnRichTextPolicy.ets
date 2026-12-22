@@ -87,6 +87,7 @@ export interface DrawnRichSource {
   degradedReason?: string;
   nestingDepth?: number;
   hasEmbed?: boolean;
+  codeBlock?: boolean;
   anchorNames?: string[];
   anchorPaths?: Map<string, DrawnAnchorBranch | null>;
   footnotes?: Map<string, DrawnRichSource>;
@@ -198,13 +199,15 @@ export class DrawnRichSourceCache {
 function discardDrawnRichSource(_reason: string): DrawnRichSource | null { return null; }
 
 export function buildDrawnRichSource(content: string, runs: RichRun[],
-  reject: (reason: string) => DrawnRichSource | null = discardDrawnRichSource): DrawnRichSource | null {
+  reject: (reason: string) => DrawnRichSource | null = discardDrawnRichSource,
+  includeInlineCode: boolean = true): DrawnRichSource | null {
   const links: DrawnRichLink[] = [];
   const targets = new Set<string>();
   let position: number = 0;
   let spokenStart: number = 0;
   let spokenFirst: DrawnRichLink | null = null;
   let previousLink: DrawnRichLink | null = null;
+  let copyGroupStart: number = -1;
   // O(text length + runs): no per-character entity search, pairwise run
   // comparisons or growing concatenation. Cached parser output is read-only.
   for (const run of runs) {
@@ -212,32 +215,69 @@ export function buildDrawnRichSource(content: string, runs: RichRun[],
     if (run.offset !== position || !content.startsWith(run.text, position)) { return reject('run-offset'); }
     const end: number = position + run.text.length;
     if (run.url !== '') {
-      const continued: boolean = previousLink !== null && previousLink.end === position &&
-        previousLink.url === run.url;
+      const continued: boolean = previousLink !== null && previousLink.action === undefined &&
+        previousLink.end === position && previousLink.url === run.url;
+      if (!continued && spokenFirst !== null && previousLink !== null) {
+        const groupText: string = content.substring(spokenStart, previousLink.end);
+        spokenFirst.accessibilityLabel = groupText;
+        if (copyGroupStart >= 0) {
+          for (let k: number = copyGroupStart; k < links.length; k++) { links[k].label = groupText; }
+          copyGroupStart = -1;
+        }
+      }
       const link: DrawnRichLink = {
         start: position, end, label: run.text, url: run.url,
         hidesUrl: linkTextHidesUrl(run.text, run.url),
         accessibilityLabel: run.text, accessibilityFirst: !continued
       };
       if (!continued) {
-        if (spokenFirst !== null && previousLink !== null) {
-          spokenFirst.accessibilityLabel = content.substring(spokenStart, previousLink.end);
-        }
         spokenStart = position; spokenFirst = link;
       } else if (spokenFirst !== null) {
         link.group = spokenFirst;
       }
       links.push(link); targets.add(run.url); previousLink = link;
+    } else if (includeInlineCode && run.code && run.math === undefined) {
+      const continued: boolean = previousLink !== null && previousLink.action === 'copy' &&
+        previousLink.end === position;
+      if (!continued && spokenFirst !== null && previousLink !== null) {
+        const groupText: string = content.substring(spokenStart, previousLink.end);
+        spokenFirst.accessibilityLabel = groupText;
+        if (copyGroupStart >= 0) {
+          for (let k: number = copyGroupStart; k < links.length; k++) { links[k].label = groupText; }
+          copyGroupStart = -1;
+        }
+      }
+      const link: DrawnRichLink = {
+        action: 'copy',
+        start: position, end, label: run.text, url: '',
+        hidesUrl: false,
+        accessibilityLabel: run.text, accessibilityFirst: !continued
+      };
+      if (!continued) {
+        spokenStart = position; spokenFirst = link; copyGroupStart = links.length;
+      } else if (spokenFirst !== null) {
+        link.group = spokenFirst;
+      }
+      links.push(link); previousLink = link;
     } else {
       if (spokenFirst !== null && previousLink !== null) {
-        spokenFirst.accessibilityLabel = content.substring(spokenStart, previousLink.end);
+        const groupText: string = content.substring(spokenStart, previousLink.end);
+        spokenFirst.accessibilityLabel = groupText;
+        if (copyGroupStart >= 0) {
+          for (let k: number = copyGroupStart; k < links.length; k++) { links[k].label = groupText; }
+          copyGroupStart = -1;
+        }
       }
-      spokenFirst = null; previousLink = null;
+      spokenFirst = null; previousLink = null; copyGroupStart = -1;
     }
     position = end;
   }
   if (spokenFirst !== null && previousLink !== null) {
-    spokenFirst.accessibilityLabel = content.substring(spokenStart, previousLink.end);
+    const groupText: string = content.substring(spokenStart, previousLink.end);
+    spokenFirst.accessibilityLabel = groupText;
+    if (copyGroupStart >= 0) {
+      for (let k: number = copyGroupStart; k < links.length; k++) { links[k].label = groupText; }
+    }
   }
   if (position !== content.length) { return reject('text-coverage'); }
   return { content, runs, links, targets, rtl: drawnFirstStrongRtl(content) };
@@ -259,7 +299,8 @@ export function drawnRichBlockSource(segment: RichSegment): DrawnRichSource | nu
     const run: RichRun = { offset: 0, text: segment.text, code: true, spoiler: false,
       bold: false, italic: false, underline: false, strike: false,
       customEmojiId: '', link: false, url: '' };
-    result = buildDrawnRichSource(segment.text, [run]);
+    result = buildDrawnRichSource(segment.text, [run], discardDrawnRichSource, false);
+    if (result !== null) { result.codeBlock = true; }
   } else if ((segment.kind === 'text' || segment.kind === 'quote') && segment.runs.length > 0) {
     const parts: string[] = [];
     const runs: RichRun[] = [];
@@ -305,6 +346,7 @@ export interface DrawnRichHit {
 export function isWholeBlockSingleLink(source: DrawnRichSource): boolean {
   if (source.content.length === 0 || source.links.length === 0) { return false; }
   const first = source.links[0];
+  if (first.action !== undefined) { return false; }
   if (first.start !== 0 || source.links[source.links.length - 1].end !== source.content.length) { return false; }
   for (let i: number = 1; i < source.links.length; i++) {
     if ((source.links[i].group ?? source.links[i]) !== first) { return false; }

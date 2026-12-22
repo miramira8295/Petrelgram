@@ -66,7 +66,7 @@ function buildPipAudioCard(params: PipAudioCardParams) {
   .width('100%')
   .height('100%')
   .padding({ left: 12, right: 12, top: 8, bottom: 28 })
-  .backgroundColor('#FF141820')
+  .backgroundColor('#FF122E2B')
   .justifyContent(FlexAlign.Center)
   .alignItems(HorizontalAlign.Center)
 }
@@ -77,7 +77,7 @@ export class PipAudioCardNodeController extends NodeController {
     title: '',
     subtitle: '',
     badge: '',
-    accentColor: '#FF4CA3FF'
+    accentColor: '#FF78DFBF'
   };
 
   update(next: PipAudioCardParams): void {
@@ -402,11 +402,44 @@ export class VideoSurfaceNodeController extends NodeController {
   }
 }
 
+class FreePipXComponentController extends XComponentController {
+  private onCreatedCb: (surfaceId: string) => void;
+  private onChangedCb: (surfaceId: string, width: number, height: number) => void;
+  private onDestroyedCb: (surfaceId: string) => void;
+
+  constructor(
+    onCreated: (surfaceId: string) => void,
+    onChanged: (surfaceId: string, width: number, height: number) => void,
+    onDestroyed: (surfaceId: string) => void
+  ) {
+    super();
+    this.onCreatedCb = onCreated;
+    this.onChangedCb = onChanged;
+    this.onDestroyedCb = onDestroyed;
+  }
+
+  onSurfaceCreated(surfaceId: string): void {
+    this.onCreatedCb(surfaceId);
+  }
+
+  onSurfaceChanged(surfaceId: string, rect: SurfaceRect): void {
+    this.onChangedCb(surfaceId, Math.round(rect.surfaceWidth), Math.round(rect.surfaceHeight));
+  }
+
+  onSurfaceDestroyed(surfaceId: string): void {
+    this.onDestroyedCb(surfaceId);
+  }
+}
+
 class SystemPipManager {
   private owners: Map<string, SystemPipOwnerConfig> = new Map<string, SystemPipOwnerConfig>();
   private activeOwnerId: string | null = null;
   private controller: PiPWindow.PiPController | null = null;
-  private pipXComponentController: XComponentController = new XComponentController();
+  private freePipNode: typeNode.XComponent | null = null;
+  private freePipController: FreePipXComponentController | null = null;
+  private freePipSurfaceId: string = '';
+  private freePipWidth: number = 0;
+  private freePipHeight: number = 0;
   private audioCardController: PipAudioCardNodeController = new PipAudioCardNodeController();
   private pipRunning: boolean = false;
   private restoring: boolean = false;
@@ -694,11 +727,28 @@ class SystemPipManager {
       this.audioCardController.update(owner.audioCard);
     }
     const dims: PipDimensions = normalizePipDimensions(owner.contentWidth, owner.contentHeight, useAudioCard);
+    let createdFreeController: FreePipXComponentController | null = null;
+    if (owner.sharedNodeController === undefined) {
+      createdFreeController = new FreePipXComponentController(
+        (surfaceId: string): void => {
+          if (gen !== this.creatingGeneration) { return; }
+          this.handleFreePipSurfaceCreated(surfaceId);
+        },
+        (surfaceId: string, width: number, height: number): void => {
+          if (gen !== this.creatingGeneration) { return; }
+          this.handleFreePipSurfaceChanged(surfaceId, width, height);
+        },
+        (surfaceId: string): void => {
+          if (gen !== this.creatingGeneration) { return; }
+          this.handleFreePipSurfaceDestroyed(surfaceId);
+        }
+      );
+    }
     const pipConfig: PiPWindow.PiPConfiguration = {
       context: abilityContext,
       componentController: owner.sharedNodeController !== undefined
         ? owner.sharedNodeController.xComponentController
-        : this.pipXComponentController,
+        : (createdFreeController as FreePipXComponentController),
       templateType: owner.templateType,
       contentWidth: dims.width,
       contentHeight: dims.height,
@@ -712,27 +762,47 @@ class SystemPipManager {
     }
 
     let created: PiPWindow.PiPController;
+    let createdFreeNode: typeNode.XComponent | null = null;
     try {
       if (owner.sharedNodeController !== undefined && uiContext !== null) {
         const contentNode: typeNode.XComponent = owner.sharedNodeController.ensureNode(uiContext);
         created = await PiPWindow.create(pipConfig, contentNode);
+      } else if (uiContext !== null) {
+        // Live/Call PiP needs a real unmounted typeNode.XComponent so HarmonyOS
+        // actually creates a render surface and fires onSurfaceCreated; passing
+        // a bare XComponentController to 1-arg PiPWindow.create yields an empty
+        // surfaceId and a permanently black PiP window.
+        this.freePipSurfaceId = '';
+        this.freePipWidth = 0;
+        this.freePipHeight = 0;
+        createdFreeNode = typeNode.createNode(uiContext, 'XComponent', {
+          type: XComponentType.SURFACE,
+          controller: createdFreeController as FreePipXComponentController
+        });
+        createdFreeNode.attribute.width('100%').height('100%');
+        created = await PiPWindow.create(pipConfig, createdFreeNode);
       } else {
         created = await PiPWindow.create(pipConfig);
       }
     } catch (caught) {
+      if (createdFreeNode !== null) {
+        try { createdFreeNode.dispose(); } catch (_) {}
+      }
       const err = caught as BusinessError;
       logE(`SystemPipManager.create(${owner.ownerId}) failed code=${err?.code}: ${err?.message}`);
       return;
     }
 
     if (gen !== this.creatingGeneration || !this.owners.has(owner.ownerId)) {
-      this.releaseDetachedController(created);
+      this.releaseDetachedController(created, createdFreeNode);
       return;
     }
 
     const latest: SystemPipOwnerConfig = this.owners.get(owner.ownerId) ?? owner;
     this.activeOwnerId = owner.ownerId;
     this.controller = created;
+    this.freePipNode = createdFreeNode;
+    this.freePipController = createdFreeNode !== null ? createdFreeController : null;
     this.boundStructureKey = this.structureKeyOf(latest);
     this.attachedSurfaceId = '';
     this.restoring = false;
@@ -833,20 +903,93 @@ class SystemPipManager {
     }
   }
 
+  private handleFreePipSurfaceCreated(surfaceId: string): void {
+    if (surfaceId === '') {
+      return;
+    }
+    this.freePipSurfaceId = surfaceId;
+    try {
+      const rect: SurfaceRect | undefined = this.freePipController?.getXComponentSurfaceRect();
+      if (rect !== undefined && rect.surfaceWidth > 0 && rect.surfaceHeight > 0) {
+        this.freePipWidth = Math.round(rect.surfaceWidth);
+        this.freePipHeight = Math.round(rect.surfaceHeight);
+      }
+    } catch (_) {}
+    if (this.activeOwnerId === null) {
+      return;
+    }
+    const owner: SystemPipOwnerConfig | undefined = this.owners.get(this.activeOwnerId);
+    if (owner !== undefined && owner.sharedNodeController === undefined) {
+      this.tryAttachFreePipSurface(owner);
+    }
+  }
+
+  private handleFreePipSurfaceChanged(surfaceId: string, width: number, height: number): void {
+    if (surfaceId !== '') {
+      this.freePipSurfaceId = surfaceId;
+    }
+    if (width > 0 && height > 0) {
+      this.freePipWidth = width;
+      this.freePipHeight = height;
+    }
+    if (this.activeOwnerId === null) {
+      return;
+    }
+    const owner: SystemPipOwnerConfig | undefined = this.owners.get(this.activeOwnerId);
+    if (owner === undefined || owner.sharedNodeController !== undefined || owner.audioCard !== undefined) {
+      return;
+    }
+    if (this.freePipSurfaceId !== '' && this.attachedSurfaceId !== this.freePipSurfaceId) {
+      this.tryAttachFreePipSurface(owner);
+    } else if (width > 0 && height > 0) {
+      owner.onPipSizeChanged?.(width, height);
+    }
+  }
+
+  private handleFreePipSurfaceDestroyed(surfaceId: string): void {
+    if (this.freePipSurfaceId === surfaceId) {
+      this.freePipSurfaceId = '';
+      this.freePipWidth = 0;
+      this.freePipHeight = 0;
+    }
+    if (this.attachedSurfaceId === surfaceId) {
+      this.attachedSurfaceId = '';
+    }
+  }
+
   private tryAttachFreePipSurface(owner: SystemPipOwnerConfig): void {
     if (owner.onAttachPipSurface === undefined || owner.audioCard !== undefined) {
       return;
     }
     try {
-      const sid: string = this.pipXComponentController.getXComponentSurfaceId();
+      let sid: string = this.freePipSurfaceId;
+      if (sid === '' && this.freePipController !== null) {
+        sid = this.freePipController.getXComponentSurfaceId();
+        if (sid !== '') {
+          this.freePipSurfaceId = sid;
+        }
+      }
       if (sid === '' || sid === this.attachedSurfaceId) {
         return;
       }
-      const rect: SurfaceRect = this.pipXComponentController.getXComponentSurfaceRect();
+      let rectW: number = this.freePipWidth;
+      let rectH: number = this.freePipHeight;
+      if ((rectW <= 0 || rectH <= 0) && this.freePipController !== null) {
+        try {
+          const rect: SurfaceRect = this.freePipController.getXComponentSurfaceRect();
+          if (rect.surfaceWidth > 0 && rect.surfaceHeight > 0) {
+            rectW = Math.round(rect.surfaceWidth);
+            rectH = Math.round(rect.surfaceHeight);
+            this.freePipWidth = rectW;
+            this.freePipHeight = rectH;
+          }
+        } catch (_) {}
+      }
       const dims = normalizePipDimensions(owner.contentWidth, owner.contentHeight, false);
-      const w: number = rect.surfaceWidth > 0 ? Math.round(rect.surfaceWidth) : dims.width;
-      const h: number = rect.surfaceHeight > 0 ? Math.round(rect.surfaceHeight) : dims.height;
+      const w: number = rectW > 0 ? rectW : dims.width;
+      const h: number = rectH > 0 ? rectH : dims.height;
       this.attachedSurfaceId = sid;
+      logI(`SystemPipManager free surface attached owner=${owner.ownerId} sid=${sid} ${w}x${h}`);
       owner.onAttachPipSurface(sid, w, h);
     } catch (_) {}
   }
@@ -858,7 +1001,13 @@ class SystemPipManager {
     const prior: Promise<void> | null = this.pendingTeardown;
     this.creatingGeneration++;
     const ctrl = this.controller;
+    const freeNode = this.freePipNode;
     this.controller = null;
+    this.freePipNode = null;
+    this.freePipController = null;
+    this.freePipSurfaceId = '';
+    this.freePipWidth = 0;
+    this.freePipHeight = 0;
     this.activeOwnerId = null;
     this.boundStructureKey = '';
     const wasRunning = this.pipRunning;
@@ -880,6 +1029,9 @@ class SystemPipManager {
       }
       this.programStoppingOwnerId = null;
       this.finishPipStop(owner, false);
+      if (freeNode !== null) {
+        try { freeNode.dispose(); } catch (_) {}
+      }
     })();
     this.pendingTeardown = runPromise;
     try {
@@ -891,12 +1043,23 @@ class SystemPipManager {
     }
   }
 
-  private releaseDetachedController(ctrl: PiPWindow.PiPController): void {
+  private releaseDetachedController(
+    ctrl: PiPWindow.PiPController,
+    freeNode: typeNode.XComponent | null = null
+  ): void {
     try {
       ctrl.setAutoStartEnabled(false);
       this.detachControllerListeners(ctrl);
-      ctrl.stopPiP().catch((): void => {});
-    } catch (_) {}
+      ctrl.stopPiP().catch((): void => {}).finally((): void => {
+        if (freeNode !== null) {
+          try { freeNode.dispose(); } catch (_) {}
+        }
+      });
+    } catch (_) {
+      if (freeNode !== null) {
+        try { freeNode.dispose(); } catch (_) {}
+      }
+    }
   }
 
   private detachControllerListeners(ctrl: PiPWindow.PiPController): void {

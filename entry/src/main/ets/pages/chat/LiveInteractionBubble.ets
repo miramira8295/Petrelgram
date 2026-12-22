@@ -4,14 +4,12 @@ import {
 import { LiveInteractionEntry } from '../../util/liveInteractionPresentation';
 import { linkifyRuns } from '../../util/linkify';
 import { RichRun } from '../../util/richText';
-
-const INTERACTION_TEXT: string = '#F3F7F9';
-const INTERACTION_SUBTEXT: string = '#80919D';
-const INTERACTION_GREEN: string = '#39D98A';
-const INTERACTION_ACCENT: string = '#64A8FF';
-const INTERACTION_AVATAR_COLORS: string[] = [
-  '#4C9AFF', '#9C6ADE', '#E06C75', '#2CB67D', '#E39B3A', '#4CB8C4'
-];
+import { KEY_APP_DARK } from '../../util/theme';
+import { AvatarView } from '../chatlist/AvatarView';
+import {
+  LV_AVATAR_INTERACTION, lvAccent, lvAccentWash, lvBlue, lvRed, lvSky,
+  lvTextPrimary, lvTextSecondary
+} from './LiveV8Shared';
 
 function interactionMessageTime(timestamp: number): string {
   const value = new Date(timestamp * 1000);
@@ -40,6 +38,7 @@ export struct LiveInteractionBubble {
   @Prop message: LiveInteractionEntry;
   // 这条是不是刚到的数据（页面用 KeyedListDataSource.isFresh 判定）。
   @Prop animateIn: boolean = false;
+  @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
   onLinkTap: (url: string) => void = (_url: string): void => {};
 
   @Builder
@@ -47,87 +46,110 @@ export struct LiveInteractionBubble {
     Text() {
       ForEach(linkifyRuns(this.message.text, []), (run: RichRun) => {
         Span(run.text)
-          .fontColor(run.link ? INTERACTION_ACCENT : INTERACTION_TEXT)
+          .fontColor(run.link ? lvAccent(this.appDark) : lvTextPrimary(this.appDark))
           .decoration({
             type: run.link ? TextDecorationType.Underline : TextDecorationType.None,
-            color: INTERACTION_ACCENT
+            color: lvAccent(this.appDark)
           })
           .onClick((): void => {
             if (run.link) { this.onLinkTap(run.url); }
           });
       }, (run: RichRun, index: number): string => `interaction_${index}_${run.offset}_${run.text}`);
     }
-    .fontSize(14).fontColor(INTERACTION_TEXT)
-    .lineHeight(19).wordBreak(WordBreak.BREAK_WORD)
-    .constraintSize({ maxWidth: 270 });
+    .fontSize(15.5)
+    .fontColor(lvTextPrimary(this.appDark))
+    .lineHeight(22)
+    .wordBreak(WordBreak.BREAK_WORD)
+    .width('100%');
   }
 
-  @Builder
-  avatar() {
-    if (this.message.senderAvatarPath !== '') {
-      Image(this.message.senderAvatarPath.startsWith('/')
-        ? `file://${this.message.senderAvatarPath}` : this.message.senderAvatarPath).draggable(false)
-        .width(32).height(32).borderRadius(16).objectFit(ImageFit.Cover);
-    } else {
-      Stack() {
-        Circle({ width: 32, height: 32 })
-          .fill(INTERACTION_AVATAR_COLORS[
-            Math.abs(this.message.colorSeed) % INTERACTION_AVATAR_COLORS.length
-          ]);
-        Text(this.message.senderInitials)
-          .fontSize(12).fontWeight(FontWeight.Medium).fontColor(Color.White);
-      }.width(32).height(32);
-    }
+  private senderColor(): string {
+    if (this.message.isFromOwner) { return lvAccent(this.appDark); }
+    return lvTextSecondary(this.appDark);
   }
 
   build() {
-    Row({ space: 8 }) {
-      this.avatar();
-      if (this.message.emojiOnly) {
-        Row({ space: 7 }) {
-          Text(this.message.senderName).fontSize(11).fontWeight(FontWeight.Medium)
-            .fontColor(this.message.isFromOwner ? INTERACTION_GREEN : INTERACTION_ACCENT)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-          Text(this.message.text).fontSize(28);
-        }
-        .padding({ left: 10, right: 12, top: 4, bottom: 4 })
-        .backgroundColor('#D91A2731').borderRadius(18);
-      } else {
-        Column({ space: 3 }) {
-          Row({ space: 6 }) {
-            Text(this.message.senderName)
-              .fontSize(11).fontWeight(FontWeight.Medium)
-              .fontColor(this.message.isFromOwner ? INTERACTION_GREEN : INTERACTION_ACCENT)
-              .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-            if (this.message.isFromOwner) {
-              Text($r('app.string.live_host')).fontSize(8).fontWeight(FontWeight.Bold).fontColor('#082018')
-                .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-                .backgroundColor(INTERACTION_GREEN).borderRadius(6);
-            }
-            Text(interactionMessageTime(this.message.date)).fontSize(9).fontColor('#738491');
+    Row({ space: 11 }) {
+      AvatarView({
+        avatarPath: this.message.senderAvatarPath,
+        animPath: '',
+        animationPaused: true,
+        initials: this.message.senderInitials || '?',
+        colorSeed: this.message.colorSeed,
+        avatarSize: LV_AVATAR_INTERACTION
+      });
+
+      Column({ space: 3 }) {
+        Row({ space: 6 }) {
+          Text(this.message.senderName)
+            .fontSize(13)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.senderColor())
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .constraintSize({ maxWidth: '62%' });
+          if (this.message.isFromOwner) {
+            Text($r('app.string.live_host'))
+              .fontSize(10.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(lvAccent(this.appDark))
+              .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+              .backgroundColor(lvAccentWash(this.appDark))
+              .borderRadius(6);
+          } else if (this.message.source === 'channel') {
+            Text($r('app.string.lv_channel_post_tag'))
+              .fontSize(10.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(lvBlue(this.appDark))
+              .padding({ left: 6, right: 6, top: 1, bottom: 1 })
+              .backgroundColor(lvSky(this.appDark))
+              .borderRadius(6);
           }
+          Blank();
+          Text(interactionMessageTime(this.message.date))
+            .fontSize(11)
+            .fontColor(lvTextSecondary(this.appDark));
+        }
+        .width('100%')
+        .alignItems(VerticalAlign.Center);
+
+        if (this.message.emojiOnly) {
+          Text(this.message.text)
+            .fontSize(26)
+            .lineHeight(32)
+            .margin({ top: 1 });
+        } else {
           if (this.message.photoPath !== '') {
             Image(this.message.photoPath.startsWith('/')
-              ? `file://${this.message.photoPath}` : this.message.photoPath).draggable(false)
-              .width(176).height(108).borderRadius(10)
-              .objectFit(ImageFit.Cover).margin({ top: 3 });
+              ? `file://${this.message.photoPath}` : this.message.photoPath)
+              .draggable(false)
+              .width(149)
+              .height(87)
+              .borderRadius(14)
+              .objectFit(ImageFit.Cover)
+              .margin({ top: 3, bottom: 2 });
           }
           if (this.message.text !== '') {
             this.interactionText();
           }
-          if (this.message.sendState === 'pending') {
-            Text($r('app.string.sending')).fontSize(9).fontColor(INTERACTION_SUBTEXT);
-          } else if (this.message.sendState === 'failed') {
-            Text($r('app.string.send_failed')).fontSize(9).fontColor('#FF8190');
-          }
         }
-        .alignItems(HorizontalAlign.Start)
-        .padding({ left: 10, right: 12, top: 7, bottom: 8 })
-        .backgroundColor(this.message.isFromOwner ? '#DD19392F' : '#DF17242E')
-        .borderRadius({ topLeft: 5, topRight: 16, bottomLeft: 16, bottomRight: 16 });
+
+        if (this.message.sendState === 'pending') {
+          Text($r('app.string.sending'))
+            .fontSize(11)
+            .fontColor(lvTextSecondary(this.appDark));
+        } else if (this.message.sendState === 'failed') {
+          Text($r('app.string.send_failed'))
+            .fontSize(11)
+            .fontColor(lvRed(this.appDark));
+        }
       }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start);
     }
-    .width('100%').alignItems(VerticalAlign.Top)
+    .width('100%')
+    .padding({ top: 9, bottom: 9 })
+    .alignItems(VerticalAlign.Top)
     .transition(bubbleTransition(this.animateIn));
   }
 }

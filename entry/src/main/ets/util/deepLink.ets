@@ -161,7 +161,16 @@ export function tgSchemeToUrl(rawUri: string): string {
       return uri;
     }
     const post = queryParam(query, 'post');
-    return post !== '' ? `https://t.me/${domain}/${post}` : `https://t.me/${domain}`;
+    const restParts: string[] = [];
+    for (const pair of query.split('&')) {
+      if (pair === '') { continue; }
+      const eq = pair.indexOf('=');
+      const key = eq >= 0 ? pair.substring(0, eq) : pair;
+      if (key === 'domain' || key === 'post') { continue; }
+      restParts.push(pair);
+    }
+    const base = post !== '' ? `https://t.me/${domain}/${post}` : `https://t.me/${domain}`;
+    return restParts.length > 0 ? `${base}?${restParts.join('&')}` : base;
   }
   if (action === 'join') {
     const invite = queryParam(query, 'invite');

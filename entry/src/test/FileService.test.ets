@@ -35,7 +35,9 @@ function seedChat(store: ChatStore, bridge: FakeBridge, id: number, photoFileId:
   const pos: TdObject = { '@type': 'chatPosition' };
   pos['list'] = list; pos['order'] = '100'; pos['is_pinned'] = false;
   const chat: TdObject = { '@type': 'chat' };
-  chat['id'] = id; chat['title'] = 'X'; chat['positions'] = [pos]; chat['unread_count'] = 0;
+  const chatType: TdObject = { '@type': 'chatTypeBasicGroup' };
+  chatType['basic_group_id'] = Math.abs(id);
+  chat['id'] = id; chat['title'] = 'X'; chat['type'] = chatType; chat['positions'] = [pos]; chat['unread_count'] = 0;
   if (photoFileId !== 0) {
     const small: TdObject = { '@type': 'file' }; small['id'] = photoFileId;
     const photo: TdObject = { '@type': 'chatPhotoInfo' }; photo['small'] = small;

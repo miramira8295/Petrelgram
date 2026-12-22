@@ -97,6 +97,25 @@ export class ChatMirror {
     this.entries.set(chatId, next);
   }
 
+  setVideoChat(chatId: number, groupCallId: number, hasParticipants: boolean): boolean {
+    const entry: ChatEntry | undefined = this.entries.get(chatId);
+    if (entry === undefined) { return false; }
+    const sameCall: boolean = entry.liveGroupCallId === groupCallId;
+    const nextLive: boolean = sameCall && groupCallId > 0 ? entry.isLive : false;
+    const nextRtmp: boolean = sameCall && groupCallId > 0 ? entry.isRtmpLive : false;
+    if (sameCall && (entry.liveHasParticipants === true) === hasParticipants &&
+      entry.isLive === nextLive && entry.isRtmpLive === nextRtmp) {
+      return false;
+    }
+    const next: ChatEntry = cloneEntry(entry);
+    next.liveGroupCallId = groupCallId;
+    next.liveHasParticipants = hasParticipants;
+    next.isLive = nextLive;
+    next.isRtmpLive = nextRtmp;
+    this.entries.set(chatId, next);
+    return true;
+  }
+
   setOnline(chatId: number, online: boolean): boolean {
     const entry: ChatEntry | undefined = this.entries.get(chatId);
     if (entry === undefined || entry.kind !== 'private' || entry.isSavedMessages || (entry.isOnline === true) === online) {

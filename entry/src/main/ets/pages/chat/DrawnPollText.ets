@@ -1,4 +1,6 @@
 import { PollRichSource } from '../../util/pollRichSource';
+import { copyPlainText } from '../../util/clipboard';
+import { str } from '../../util/strings';
 import { logW } from '../../util/log';
 import { MessageEntry } from '../../store/MessageEntry';
 import { TdObject } from '../../tdkit/TdTypes';
@@ -54,6 +56,7 @@ export struct DrawnPollText {
   private activate(link: DrawnRichLink): void {
     if (!this.onBeforeLink()) { return; }
     if (link.action === 'spoiler') { this.revealed = true; }
+    else if (link.action === 'copy') { copyPlainText(link.label, str('copied')); }
     else if (link.url !== '') { this.onLink(link.url, link.hidesUrl); }
   }
   build() {

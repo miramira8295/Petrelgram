@@ -103,7 +103,7 @@ export class MessageDeleteSession {
         host.clearLeaving();
         host.ui().getPromptAction().showToast({ message: str('ga_failed'), duration: 2000 });
       });
-    }, options, target?.name || target?.userId.toString() || '');
+    }, options, target?.name || target?.userId.toString() || '', frozenIds.length);
   }
 
   dispose(): void {

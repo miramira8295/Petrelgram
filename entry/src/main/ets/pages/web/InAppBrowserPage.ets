@@ -7,7 +7,9 @@ import { BusinessError } from '@kit.BasicServicesKit';
 import { openUrl } from '../../util/openUrl';
 import { refreshWebBridge } from '../../store/ProxyApi';
 import { webBrowserTarget } from '../../util/webBrowserNav';
-import { normalizeTelegramLink } from '../../util/linkNav';
+import { normalizeTelegramLink, isTelegramInternalUrl } from '../../util/linkNav';
+import { normalizeTgScheme } from '../../util/deepLink';
+import { handleMiniAppBackPress } from '../../util/miniAppRuntime';
 import { openTelegramLink } from '../../util/openTelegramLink';
 import {
   COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY,
@@ -63,6 +65,9 @@ struct InAppBrowserPage {
   }
 
   onBackPress(): boolean {
+    if (handleMiniAppBackPress()) {
+      return true;
+    }
     try {
       if (this.controller.accessBackward()) {
         this.controller.backward();
@@ -78,8 +83,11 @@ struct InAppBrowserPage {
   // Telegram resources tapped inside a web page belong back in the app; only
   // real web navigation stays inside this WebView.
   private interceptTelegram(url: string): boolean {
-    if (url.startsWith('tg://') || normalizeTelegramLink(url) !== '') {
-      openTelegramLink(this.getUIContext().getHostContext() as common.UIAbilityContext, url, false);
+    if (isTelegramInternalUrl(url)) {
+      const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      const target: string = normalizeTgScheme(url);
+      this.getUIContext().getRouter().back();
+      openTelegramLink(context, target, false);
       return true;
     }
     // 非 http(s) 的私有 scheme（baiduboxapp:// 一类的拉起自家 App 跳转）不能

@@ -30,7 +30,8 @@ import {
 } from '../../store/AppSettings';
 import { CHAT_LIST_NOW, CHAT_MENU_OPEN } from './ChatListFreeze';
 import { CHAT_LIST_RENDER_ACTIVE_KEY } from '../../util/chatListRenderGate';
-import { navigateToDirectMessagesTopics, navigateToForumTopics } from '../../util/profileNav';
+import { openConversationTarget } from '../../util/chatEntryNav';
+import { navigateToForumTopics } from '../../util/profileNav';
 import {
   closeForumDrawer, FORUM_DRAWER_CLOSE_MS, FORUM_DRAWER_OPEN_MS,
   KEY_ACTIVE_FORUM_CHAT_ID, KEY_ACTIVE_FORUM_OPEN, openForumDrawer
@@ -709,9 +710,10 @@ export struct ChatRow {
         getChatStore().canManageGroup(this.row.snapshot.chat.id)) {
         MenuItem({
           symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.shield_checkered')),
-          content: getChatStore().pendingJoinRequestsCount(this.row.snapshot.chat.id) > 0
-            ? `${str('ga_title')} (${getChatStore().pendingJoinRequestsCount(this.row.snapshot.chat.id)})`
-            : str('ga_title')
+          content: getChatStore().canApproveJoinRequests(this.row.snapshot.chat.id) &&
+            getChatStore().pendingJoinRequestsCount(this.row.snapshot.chat.id) > 0
+            ? `${this.row.snapshot.chat.kind === 'channel' ? str('ga_channel_title') : str('ga_title')} (${getChatStore().pendingJoinRequestsCount(this.row.snapshot.chat.id)})`
+            : (this.row.snapshot.chat.kind === 'channel' ? str('ga_channel_title') : str('ga_title'))
         })
           .onClick(() => { navigateToGroupAdmin(this.row.snapshot.chat.id); });
       }
@@ -1069,8 +1071,8 @@ export struct ChatRow {
           const directParams: Record<string, Object> = {
             'chatId': this.row.snapshot.chat.id, 'title': this.row.snapshot.chat.title
           };
-          navigateToDirectMessagesTopics(
-            directParams, chatListRowOrigin(this.listKey, this.continuousPanel));
+          openConversationTarget(
+            directParams, chatListRowOrigin(this.listKey, this.continuousPanel)).catch(logChatNavFailure);
           return;
         }
         // 论坛超级群：首页列表点击展开「左侧会话头像窄栏 + 右侧话题列表」双栏视图（图 1 形态）；

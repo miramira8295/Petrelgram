@@ -102,5 +102,31 @@ export default function chatMirrorTest() {
       expect(mirror.get(2)!.isMarkedUnread).assertFalse();
       expect(mirror.get(2)!.revision).assertEqual(1);
     });
+
+    it('setOnline 与 setVideoChat 变更会推进 revision 并按需清理直播态', 0, (): void => {
+      const mirror = new ChatMirror();
+      const priv = entryOf(10, 'p', 0);
+      mirror.apply([priv]);
+      expect(mirror.setOnline(10, true)).assertTrue();
+      expect(mirror.get(10)!.isOnline).assertTrue();
+      expect(mirror.get(10)!.revision).assertEqual(1);
+      expect(mirror.setOnline(10, true)).assertFalse();
+
+      const grp = entryOf(-20, 'g', 0);
+      grp.kind = 'supergroup';
+      grp.liveGroupCallId = 77;
+      grp.liveHasParticipants = false;
+      mirror.apply([grp]);
+      mirror.setLiveFlags(-20, true, false);
+      expect(mirror.setVideoChat(-20, 77, true)).assertTrue();
+      expect(mirror.get(-20)!.liveHasParticipants).assertTrue();
+      expect(mirror.get(-20)!.isLive).assertTrue();
+      expect(mirror.setVideoChat(-20, 88, false)).assertTrue();
+      expect(mirror.get(-20)!.liveGroupCallId).assertEqual(88);
+      expect(mirror.get(-20)!.isLive).assertFalse();
+      expect(mirror.setVideoChat(-20, 0, false)).assertTrue();
+      expect(mirror.get(-20)!.liveGroupCallId).assertEqual(0);
+      expect(mirror.get(-20)!.isLive).assertFalse();
+    });
   });
 }

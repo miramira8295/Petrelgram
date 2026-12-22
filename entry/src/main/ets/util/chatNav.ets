@@ -1,6 +1,6 @@
 import { KEY_FORCE_SINGLE_COLUMN } from '../store/AppSettings';
 import { queuePendingNav } from './pendingNav';
-import { requestChatJump } from './chatJumpChannel';
+import { requestChatDraft, requestChatJump } from './chatJumpChannel';
 import { logE } from './log';
 import { canPrefetchChat, prefetchInitialPage } from './chatPrefetch';
 import { getChatStore } from '../tdkit/Globals';
@@ -146,8 +146,15 @@ export function navigateToChat(
   // 否则「资料页点媒体」「搜索到已打开会话里的消息」都只是回到那一页、停在
   // 原来的位置（issue #80、#102）。push 那条不用管，它本来就把参数带进去了。
   const jumpTo: number = numberField(params, 'jumpTo');
+  const draftRaw: Object | undefined = params['draftText'] as Object | undefined;
+  const draftText: string = typeof draftRaw === 'string' ? draftRaw : '';
+  const targetChatId: number = numberField(params, 'chatId');
+  const targetScope: string = routeScopeKey(params);
   if (decision.action === 'skip') {
-    requestChatJump(numberField(params, 'chatId'), jumpTo, routeScopeKey(params));
+    requestChatJump(targetChatId, jumpTo, targetScope);
+    if (draftText !== '') {
+      requestChatDraft(targetChatId, draftText, targetScope);
+    }
     return Promise.resolve();
   }
   if (decision.action === 'popTo') {
@@ -157,7 +164,10 @@ export function navigateToChat(
       stack.pop(false);
     }
     // 出栈之后再发：那一页这时才在眼前，滚动落点也才量得准。
-    requestChatJump(numberField(params, 'chatId'), jumpTo, routeScopeKey(params));
+    requestChatJump(targetChatId, jumpTo, targetScope);
+    if (draftText !== '') {
+      requestChatDraft(targetChatId, draftText, targetScope);
+    }
     return Promise.resolve();
   }
   // onNavBarStateChange(false) arrives after HdsNavigation has started the

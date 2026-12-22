@@ -17,6 +17,9 @@ export class UserStore {
   private deleted: Set<number> = new Set<number>();
   private bots: Set<number> = new Set<number>();
   private onlineUsers: Set<number> = new Set<number>();
+  private onlineExpires: Map<number, number> = new Map<number, number>();
+  private onlineExpiryTimer: number = -1;
+  private onlineExpiryDeadlineSec: number = 0;
   private names: Map<number, string> = new Map();
   private usernames: Map<number, string[]> = new Map();
   private photos: Map<number, number> = new Map();
@@ -30,13 +33,37 @@ export class UserStore {
   private topicBots: Set<number> = new Set();
   private userTopicBots: Set<number> = new Set();
   private requested: Set<number> = new Set();  // getUser sent
+  private refreshing: Set<number> = new Set(); // active refreshUser RPC
   private listeners: Array<() => void> = [];
+  private onlineListeners: Array<(userId: number) => void> = [];
 
   subscribe(listener: () => void): () => void {
     this.listeners = [...this.listeners, listener];
     return (): void => {
       this.listeners = this.listeners.filter((item: () => void): boolean => item !== listener);
     };
+  }
+
+  subscribeOnline(listener: (userId: number) => void): () => void {
+    this.onlineListeners = [...this.onlineListeners, listener];
+    return (): void => {
+      this.onlineListeners = this.onlineListeners.filter((item: (userId: number) => void): boolean => item !== listener);
+    };
+  }
+
+  private emitOnlineChanged(userId: number): void {
+    for (const listener of this.onlineListeners) {
+      listener(userId);
+    }
+  }
+
+  close(): void {
+    if (this.onlineExpiryTimer !== -1) {
+      clearTimeout(this.onlineExpiryTimer);
+      this.onlineExpiryTimer = -1;
+    }
+    this.onlineExpiryDeadlineSec = 0;
+    this.refreshing.clear();
   }
 
   private notify(): void {
@@ -71,7 +98,16 @@ export class UserStore {
   isDeleted(userId: number): boolean { return this.deleted.has(userId); }
 
   isOnline(userId: number): boolean {
-    return !this.deleted.has(userId) && !this.bots.has(userId) && this.onlineUsers.has(userId);
+    if (this.deleted.has(userId) || this.bots.has(userId) || !this.onlineUsers.has(userId)) {
+      return false;
+    }
+    const exp: number = this.onlineExpires.get(userId) ?? 0;
+    if (exp > 0 && exp <= Math.floor(Date.now() / 1000)) {
+      this.onlineUsers.delete(userId);
+      this.onlineExpires.delete(userId);
+      return false;
+    }
+    return true;
   }
 
   // Small profile-photo file id for a user (0 if none / not yet known).
@@ -135,9 +171,27 @@ export class UserStore {
     this.requested.add(userId);
     const req: TdRequest = { '@type': 'getUser' };
     req['user_id'] = userId;
-    this.client.send(req).catch((e: TdError) => {
+    this.client.send(req).then((user: TdObject): void => {
+      this.applyUser(user);
+    }).catch((e: TdError) => {
       this.requested.delete(userId);
       logE(`UserStore.getUser(${userId}) failed: ${e.message}`);
+    });
+  }
+
+  refreshUser(userId: number): void {
+    if (userId <= 0 || this.refreshing.has(userId)) {
+      return;
+    }
+    this.refreshing.add(userId);
+    const req: TdRequest = { '@type': 'getUser' };
+    req['user_id'] = userId;
+    this.client.send(req).then((user: TdObject): void => {
+      this.refreshing.delete(userId);
+      this.applyUser(user);
+    }).catch((e: TdError) => {
+      this.refreshing.delete(userId);
+      logE(`UserStore.refreshUser(${userId}) failed: ${e.message}`);
     });
   }
 
@@ -155,10 +209,15 @@ export class UserStore {
     if (user === undefined) {
       return;
     }
+    this.applyUser(user);
+  }
+
+  private applyUser(user: TdObject): void {
     const id = user['id'] as number | undefined;
     if (id === undefined) {
       return;
     }
+    const wasOnline: boolean = this.isOnline(id);
     if (isDeletedUser(user)) { this.deleted.add(id); } else { this.deleted.delete(id); }
     const userType = user['type'] as TdObject | undefined;
     if ((userType?.['@type'] as string | undefined) === 'userTypeBot') {
@@ -239,7 +298,14 @@ export class UserStore {
     } else {
       this.userTopicBots.delete(id);
     }
+    if (this.isOnline(id) !== wasOnline) {
+      this.emitOnlineChanged(id);
+    }
     this.notify();
+  }
+
+  isBot(userId: number): boolean {
+    return this.bots.has(userId);
   }
 
   private onUserStatus(update: TdObject): void {
@@ -247,15 +313,85 @@ export class UserStore {
     if (id <= 0) {
       return;
     }
-    this.applyUserStatus(id, update['status'] as TdObject | undefined);
+    if (this.applyUserStatus(id, update['status'] as TdObject | undefined)) {
+      this.emitOnlineChanged(id);
+    }
     this.notify();
   }
 
-  private applyUserStatus(userId: number, status: TdObject | undefined): void {
+  private applyUserStatus(userId: number, status: TdObject | undefined): boolean {
+    const wasOnline: boolean = this.isOnline(userId);
     if ((status?.['@type'] as string | undefined) === 'userStatusOnline') {
-      this.onlineUsers.add(userId);
+      const expires: number = (status?.['expires'] as number | undefined) ?? 0;
+      const nowSec: number = Math.floor(Date.now() / 1000);
+      if (expires > 0 && expires <= nowSec) {
+        this.onlineUsers.delete(userId);
+        this.onlineExpires.delete(userId);
+      } else {
+        this.onlineUsers.add(userId);
+        if (expires > 0) {
+          this.onlineExpires.set(userId, expires);
+          this.scheduleOnlineExpiry();
+        } else {
+          this.onlineExpires.delete(userId);
+        }
+      }
     } else {
       this.onlineUsers.delete(userId);
+      this.onlineExpires.delete(userId);
+    }
+    return this.isOnline(userId) !== wasOnline;
+  }
+
+  private scheduleOnlineExpiry(): void {
+    const nowSec: number = Math.floor(Date.now() / 1000);
+    let earliest: number = 0;
+    this.onlineExpires.forEach((exp: number): void => {
+      if (exp > 0 && (earliest === 0 || exp < earliest)) {
+        earliest = exp;
+      }
+    });
+    if (earliest === 0) {
+      if (this.onlineExpiryTimer !== -1) {
+        clearTimeout(this.onlineExpiryTimer);
+        this.onlineExpiryTimer = -1;
+        this.onlineExpiryDeadlineSec = 0;
+      }
+      return;
+    }
+    if (this.onlineExpiryTimer !== -1 && this.onlineExpiryDeadlineSec <= earliest) {
+      return;
+    }
+    if (this.onlineExpiryTimer !== -1) {
+      clearTimeout(this.onlineExpiryTimer);
+    }
+    this.onlineExpiryDeadlineSec = earliest;
+    const delayMs: number = Math.max(500, (earliest - nowSec) * 1000 + 250);
+    this.onlineExpiryTimer = setTimeout((): void => {
+      this.onlineExpiryTimer = -1;
+      this.onlineExpiryDeadlineSec = 0;
+      this.pruneExpiredOnline();
+    }, delayMs);
+  }
+
+  private pruneExpiredOnline(): void {
+    const nowSec: number = Math.floor(Date.now() / 1000);
+    const expired: number[] = [];
+    this.onlineExpires.forEach((exp: number, uid: number): void => {
+      if (exp > 0 && exp <= nowSec) {
+        expired.push(uid);
+      }
+    });
+    for (const uid of expired) {
+      this.onlineExpires.delete(uid);
+      this.onlineUsers.delete(uid);
+    }
+    this.scheduleOnlineExpiry();
+    if (expired.length > 0) {
+      for (const uid of expired) {
+        this.emitOnlineChanged(uid);
+      }
+      this.notify();
     }
   }
 }

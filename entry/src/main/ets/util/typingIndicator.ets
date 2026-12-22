@@ -35,7 +35,7 @@ export function typingActionKind(type: string): string {
 export function typingActionInScope(update: TdObject, threadRootId: number,
   forumTopicId: number, directMessagesTopicId: number): boolean {
   const topic = update['topic_id'] as TdObject | undefined;
-  if (directMessagesTopicId > 0) {
+  if (directMessagesTopicId !== 0) {
     return topic !== undefined && topic['@type'] === 'messageTopicDirectMessages' &&
       topic['direct_messages_chat_topic_id'] === directMessagesTopicId;
   }

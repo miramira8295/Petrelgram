@@ -6,6 +6,8 @@ import { AvatarView } from '../chatlist/AvatarView';
 import { contentSideGutter } from '../../util/contentWidth';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
+import { formatTTL } from '../../util/formatTTL';
+import { SLOW_MODE_PRESETS } from '../../util/chatPermissions';
 import { str } from '../../util/strings';
 
 // Petrelgram V8 群管理统一视觉规范（对齐全部 18 组 UED 设计稿与深浅色主题）
@@ -95,7 +97,14 @@ export function gaRelativeTime(epochSeconds: number): string {
 
 export function gaErrorText(rawMessage: string, fallback: string): string {
   const upper: string = rawMessage.toUpperCase();
-  if (upper.indexOf('RIGHTS') >= 0 || upper.indexOf('ADMIN') >= 0 || upper.indexOf('FORBIDDEN') >= 0) {
+  const isNonPermAdminErr: boolean = upper.indexOf('ADMIN_RIGHTS_EMPTY') >= 0 ||
+    upper.indexOf('ADMINS_TOO_MUCH') >= 0 ||
+    upper.indexOf('ADMIN_RANK_INVALID') >= 0 ||
+    upper.indexOf('ADMIN_RANK_EMOJI') >= 0;
+  if (!isNonPermAdminErr && (upper.indexOf('CHAT_ADMIN_REQUIRED') >= 0 ||
+    upper.indexOf('RIGHT_FORBIDDEN') >= 0 ||
+    upper.indexOf('FORBIDDEN') >= 0 ||
+    upper.indexOf('RIGHTS') >= 0)) {
     return str('ga_no_permission');
   }
   return fallback !== '' ? fallback : rawMessage;
@@ -103,26 +112,32 @@ export function gaErrorText(rawMessage: string, fallback: string): string {
 
 export function gaAutoDeleteSummary(seconds: number): string {
   if (seconds <= 0) { return str('close'); }
-  if (seconds <= 86400) { return str('ps_1_day'); }
-  if (seconds <= 604800) { return str('ps_1_week'); }
-  if (seconds <= 2678400) { return str('ps_1_month'); }
-  return `${Math.round(seconds / 86400)}d`;
+  if (seconds === 86400) { return str('ps_1_day'); }
+  if (seconds === 604800) { return str('ps_1_week'); }
+  if (seconds === 2592000 || seconds === 2678400) { return str('ps_1_month'); }
+  if (seconds === 31536000) { return `1${str('ttl_badge_year')}`; }
+  if (seconds % 86400 === 0) {
+    return `${Math.round(seconds / 86400)}${str('ttl_badge_day')}`;
+  }
+  return formatTTL(seconds);
 }
 
 export function gaSlowModeLabel(seconds: number): string {
   if (seconds <= 0) { return str('slow_off'); }
-  if (seconds <= 10) { return str('slow_10s'); }
-  if (seconds <= 30) { return str('slow_30s'); }
-  if (seconds <= 60) { return str('slow_1m'); }
-  if (seconds <= 300) { return str('slow_5m'); }
-  if (seconds <= 900) { return str('slow_15m'); }
-  return str('slow_1h');
+  if (seconds === 5) { return str('slow_5s'); }
+  if (seconds === 10) { return str('slow_10s'); }
+  if (seconds === 30) { return str('slow_30s'); }
+  if (seconds === 60) { return str('slow_1m'); }
+  if (seconds === 300) { return str('slow_5m'); }
+  if (seconds === 900) { return str('slow_15m'); }
+  if (seconds === 3600) { return str('slow_1h'); }
+  return formatTTL(seconds);
 }
 
-export const GA_SLOW_MODE_VALUES: number[] = [0, 10, 30, 60, 300, 900, 3600];
+export const GA_SLOW_MODE_VALUES: number[] = SLOW_MODE_PRESETS;
 
 export function gaSlowModeLabels(): string[] {
-  return [str('slow_off'), str('slow_10s'), str('slow_30s'), str('slow_1m'),
+  return [str('slow_off'), str('slow_5s'), str('slow_10s'), str('slow_30s'), str('slow_1m'),
     str('slow_5m'), str('slow_15m'), str('slow_1h')];
 }
 
@@ -236,12 +251,17 @@ export struct GaPageHeader {
             .backgroundColor(this.appDark ? '#24FFFFFF' : '#CCF3F6F4')
             .border({ width: 0.6, color: this.appDark ? '#2BFFFFFF' : '#14000000' })
             .borderRadius(20)
+            .enabled(this.actionEnabled)
+            .opacity(this.actionEnabled ? 1 : 0.45)
             .stateEffect(false)
             .onTouch((event: TouchEvent): void => {
+              if (!this.actionEnabled) { return; }
               if (event.type === TouchType.Down) { this.iconPressed = true; }
               else if (event.type === TouchType.Up || event.type === TouchType.Cancel) { this.iconPressed = false; }
             })
-            .onClick((): void => { this.onAction(); });
+            .onClick((): void => {
+              if (this.actionEnabled) { this.onAction(); }
+            });
           }
           .width(40)
           .height(40)
@@ -261,7 +281,7 @@ export struct GaPageHeader {
     .width('100%')
     .padding({ top: this.topSafe })
     .backgroundColor(this.appDark ? '#E6101513' : '#EBFFFFFF')
-    .hitTestBehavior(HitTestMode.Transparent);
+    .hitTestBehavior(HitTestMode.Default);
   }
 }
 

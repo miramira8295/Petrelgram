@@ -1,4 +1,5 @@
 import { TdObject } from '../tdkit/TdTypes';
+import { adminRightsFromTd, isActiveCreatorStatus } from './adminRights';
 
 // 群/成员权限集，形状一比一对齐 TDLib 的 chatPermissions。
 //
@@ -167,10 +168,18 @@ export function withPermission(
 export function withAllMedia(p: GroupPermissions, value: boolean): GroupPermissions {
   let next: GroupPermissions = p;
   for (const key of MEDIA_PERMISSION_KEYS) {
-    next = withPermission(next, key, value);
+    // 禁止发消息时不允许打开链接预览，避免提交无意义或被拒状态。
+    if (key === PERM_ADD_LINK_PREVIEWS && value && !p.sendMessages) {
+      next = withPermission(next, key, false);
+    } else {
+      next = withPermission(next, key, value);
+    }
   }
   return next;
 }
+
+export const SLOW_MODE_PRESETS: number[] = [0, 5, 10, 30, 60, 300, 900, 3600];
+export const AUTO_DELETE_PRESETS: number[] = [0, 86400, 604800, 2678400, 31536000];
 
 // 「9/10」左边那个数：媒体子组里开着的项数。
 export function mediaOnCount(p: GroupPermissions): number {
@@ -261,4 +270,27 @@ export function restrictUntilDate(nowSeconds: number, durationSeconds: number): 
     return RESTRICT_FOREVER;
   }
   return Math.floor(nowSeconds) + durationSeconds;
+}
+
+// 统一计算当前用户在话题群内是否可以新建话题（独立话题页与分栏页共用）。
+export function canCreateForumTopic(
+  status: TdObject | undefined, chatPerms: GroupPermissions
+): boolean {
+  if (isActiveCreatorStatus(status)) {
+    return true;
+  }
+  const type = (status?.['@type'] as string | undefined) ?? '';
+  if (type === 'chatMemberStatusAdministrator') {
+    const rights = adminRightsFromTd(status?.['rights'] as TdObject | undefined);
+    return rights.manageTopics || chatPerms.createTopics;
+  }
+  if (type === 'chatMemberStatusMember') {
+    return chatPerms.createTopics;
+  }
+  if (type === 'chatMemberStatusRestricted') {
+    const isMember = status?.['is_member'] !== false;
+    const memberPerms = permissionsFromTd(status?.['permissions'] as TdObject | undefined);
+    return isMember && chatPerms.createTopics && memberPerms.createTopics;
+  }
+  return false;
 }

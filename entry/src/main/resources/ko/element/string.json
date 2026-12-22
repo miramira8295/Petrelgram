@@ -14394,175 +14394,175 @@
     },
     {
       "name": "dm_back_edit",
-      "value": "Back to edit"
+      "value": "수정으로 돌아가기"
     },
     {
       "name": "dm_confirm_execute",
-      "value": "Confirm"
+      "value": "확인"
     },
     {
       "name": "dm_irreversible_note",
-      "value": "These actions cannot be undone. Please confirm before proceeding."
+      "value": "이 작업은 되돌릴 수 없습니다. 적용 범위를 확인한 후 진행하세요."
     },
     {
       "name": "dm_review_steps",
-      "value": "The following actions will apply to %s:"
+      "value": "%s에 다음 작업이 적용됩니다:"
     },
     {
       "name": "dm_review_title",
-      "value": "Confirm scope"
+      "value": "적용 범위 확인"
     },
     {
       "name": "ft_hide_general",
-      "value": "Hide General topic"
+      "value": "일반 토픽 숨기기"
     },
     {
       "name": "ft_show_general",
-      "value": "Show General topic"
+      "value": "일반 토픽 표시"
     },
     {
       "name": "ga_add_admin",
-      "value": "Add admin"
+      "value": "관리자 추가"
     },
     {
       "name": "ga_admin_editable_note",
-      "value": "You can only edit admins appointed by you or with fewer rights."
+      "value": "내가 임명했거나 나보다 권한이 낮은 관리자만 편집할 수 있습니다."
     },
     {
       "name": "ga_admin_team_count",
-      "value": "Admin team (%s)"
+      "value": "관리자 팀 (%s)"
     },
     {
       "name": "ga_admins_title",
-      "value": "Administrators"
+      "value": "관리자"
     },
     {
       "name": "ga_all_sources",
-      "value": "All sources"
+      "value": "모든 링크"
     },
     {
       "name": "ga_allow_all",
-      "value": "Allow all"
+      "value": "모두 허용"
     },
     {
       "name": "ga_allowed_count",
-      "value": "%1$s / %2$s allowed"
+      "value": "%1$s / %2$s 허용됨"
     },
     {
       "name": "ga_approve_all",
-      "value": "Approve all"
+      "value": "모두 승인"
     },
     {
       "name": "ga_approve_all_hint",
-      "value": "Approve all %s pending join requests in the current filter."
+      "value": "현재 필터의 대기 중인 가입 요청 %s건을 모두 승인합니다."
     },
     {
       "name": "ga_approve_all_q",
-      "value": "Approve all requests?"
+      "value": "모든 요청을 승인할까요?"
     },
     {
       "name": "ga_auto_delete_note",
-      "value": "Auto-delete only applies to new messages sent after changing this setting."
+      "value": "자동 삭제는 이 설정을 변경한 후 전송되는 새 메시지에만 적용됩니다."
     },
     {
       "name": "ga_auto_delete_summary",
-      "value": "Current: %s"
+      "value": "현재: %s"
     },
     {
       "name": "ga_avatar_updated",
-      "value": "Photo updated"
+      "value": "그룹 사진이 업데이트되었습니다"
     },
     {
       "name": "ga_back_to_admin",
-      "value": "Back to group admin"
+      "value": "그룹 관리로 돌아가기"
     },
     {
       "name": "ga_ban_member_q",
-      "value": "Ban this member?"
+      "value": "이 멤버를 차단하시겠습니까?"
     },
     {
       "name": "ga_basic_group_type_note",
-      "value": "Basic groups do not support public usernames or join requests."
+      "value": "기본 그룹에서는 공개 사용자명이나 가입 요청을 지원하지 않습니다. 슈퍼그룹으로 업그레이드한 후 이용할 수 있습니다."
     },
     {
       "name": "ga_batch_approved_done",
-      "value": "All join requests approved"
+      "value": "모든 가입 요청을 승인했습니다"
     },
     {
       "name": "ga_batch_declined_done",
-      "value": "All join requests declined"
+      "value": "모든 가입 요청을 거절했습니다"
     },
     {
       "name": "ga_can_rejoin",
-      "value": "Can rejoin after removal"
+      "value": "내보낸 후 다시 가입 가능"
     },
     {
       "name": "ga_cannot_rejoin",
-      "value": "Cannot rejoin while banned"
+      "value": "차단된 동안 다시 가입 불가"
     },
     {
       "name": "ga_change_avatar",
-      "value": "Change photo"
+      "value": "사진 변경"
     },
     {
       "name": "ga_chat_history",
-      "value": "Chat history"
+      "value": "대화 기록"
     },
     {
       "name": "ga_clean_sender_messages",
-      "value": "Also delete their messages"
+      "value": "이 멤버의 메시지도 삭제"
     },
     {
       "name": "ga_clear_bio",
-      "value": "Clear bio"
+      "value": "소개 지우기"
     },
     {
       "name": "ga_clear_bio_hint",
-      "value": "Clearing the bio removes the description from the group profile."
+      "value": "소개를 지우면 그룹 프로필에서 설명이 표시되지 않습니다."
     },
     {
       "name": "ga_clear_bio_q",
-      "value": "Clear description?"
+      "value": "소개를 지우시겠습니까?"
     },
     {
       "name": "ga_clear_revoked",
-      "value": "Delete revoked links"
+      "value": "폐기된 링크 삭제"
     },
     {
       "name": "ga_clear_revoked_hint",
-      "value": "Permanently delete all revoked invite links created by you."
+      "value": "내가 만든 모든 폐기된 초대 링크를 영구적으로 삭제합니다."
     },
     {
       "name": "ga_clear_revoked_q",
-      "value": "Delete all revoked links?"
+      "value": "폐기된 링크를 모두 삭제하시겠습니까?"
     },
     {
       "name": "ga_confirm_demote",
-      "value": "Revoke admin"
+      "value": "관리자 해제"
     },
     {
       "name": "ga_confirm_mute",
-      "value": "Mute for %s"
+      "value": "%s 동안 음소거"
     },
     {
       "name": "ga_confirm_private",
-      "value": "Make private"
+      "value": "비공개로 전환"
     },
     {
       "name": "ga_confirm_unban",
-      "value": "Unban"
+      "value": "차단 해제"
     },
     {
       "name": "ga_copy_failed",
-      "value": "Copy failed"
+      "value": "복사에 실패했습니다"
     },
     {
       "name": "ga_copy_link",
-      "value": "Copy link"
+      "value": "링크 복사"
     },
     {
       "name": "ga_count_items",
-      "value": "%s items"
+      "value": "%s개"
     },
     {
       "name": "ga_count_people",
@@ -14570,479 +14570,479 @@
     },
     {
       "name": "ga_create_link",
-      "value": "Create invite link"
+      "value": "초대 링크 만들기"
     },
     {
       "name": "ga_create_topics",
-      "value": "Create topics"
+      "value": "토픽 만들기"
     },
     {
       "name": "ga_created_by_me",
-      "value": "Created by me"
+      "value": "내가 만든 링크"
     },
     {
       "name": "ga_decline_all",
-      "value": "Decline all"
+      "value": "모두 거절"
     },
     {
       "name": "ga_decline_all_hint",
-      "value": "Decline all %s pending join requests in the current filter."
+      "value": "현재 필터의 대기 중인 가입 요청 %s건을 모두 거절합니다."
     },
     {
       "name": "ga_decline_all_q",
-      "value": "Decline all requests?"
+      "value": "모든 요청을 거절할까요?"
     },
     {
       "name": "ga_default_perms_note",
-      "value": "Applies to all non-admin members unless overridden individually."
+      "value": "개별적으로 제한하지 않는 한 관리자를 제외한 모든 멤버에게 적용됩니다."
     },
     {
       "name": "ga_delete_link_q",
-      "value": "Delete this link?"
+      "value": "이 링크를 삭제하시겠습니까?"
     },
     {
       "name": "ga_delete_revoked_link",
-      "value": "Delete revoked link"
+      "value": "폐기된 링크 삭제"
     },
     {
       "name": "ga_deleted_account",
-      "value": "Deleted Account"
+      "value": "탈퇴한 계정"
     },
     {
       "name": "ga_demote_hint",
-      "value": "This member will lose all administrator rights."
+      "value": "이 멤버는 모든 관리자 권한을 잃고 일반 멤버로 변경됩니다."
     },
     {
       "name": "ga_demote_q",
-      "value": "Remove admin rights?"
+      "value": "관리자 권한을 해제할까요?"
     },
     {
       "name": "ga_deny_all",
-      "value": "Deny all"
+      "value": "모두 차단"
     },
     {
       "name": "ga_direct_join",
-      "value": "Direct join"
+      "value": "바로 가입"
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "Approve new members"
+      "value": "직접 가입 승인 필요"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "New members joining via invite link require admin approval."
+      "value": "초대 링크 없는 직접 가입에만 적용되며 기존 링크는 개별 설정을 유지합니다."
     },
     {
       "name": "ga_disabled",
-      "value": "Off"
+      "value": "꺼짐"
     },
     {
       "name": "ga_edit_group_info",
-      "value": "Edit group info"
+      "value": "그룹 정보 편집"
     },
     {
       "name": "ga_edit_link",
-      "value": "Edit invite link"
+      "value": "초대 링크 편집"
     },
     {
       "name": "ga_edit_own_tag",
-      "value": "Edit own tag"
+      "value": "내 태그 편집"
     },
     {
       "name": "ga_edit_restriction",
-      "value": "Edit restrictions"
+      "value": "제한 편집"
     },
     {
       "name": "ga_enabled",
-      "value": "On"
+      "value": "켜짐"
     },
     {
       "name": "ga_expires_at",
-      "value": "Expires %s"
+      "value": "만료: %s"
     },
     {
       "name": "ga_expiry_duration",
-      "value": "Expiration"
+      "value": "유효 기간"
     },
     {
       "name": "ga_expiry_forever",
-      "value": "No expiration"
+      "value": "만료 없음"
     },
     {
       "name": "ga_filter_by_source",
-      "value": "Filter by link"
+      "value": "링크별 필터"
     },
     {
       "name": "ga_group_default_off",
-      "value": "Disabled in group defaults"
+      "value": "그룹 기본값에서 꺼짐"
     },
     {
       "name": "ga_group_members",
-      "value": "Members"
+      "value": "멤버"
     },
     {
       "name": "ga_group_type_and_join",
-      "value": "Group type & join"
+      "value": "그룹 유형 및 가입 방식"
     },
     {
       "name": "ga_group_type_title",
-      "value": "Group type"
+      "value": "그룹 유형"
     },
     {
       "name": "ga_history_private_note",
-      "value": "When hidden, new members only see messages sent after they joined."
+      "value": "숨기면 새 멤버는 가입 이후에 전송된 메시지만 볼 수 있습니다."
     },
     {
       "name": "ga_history_public_locked",
-      "value": "Chat history is always visible in public groups."
+      "value": "공개 그룹에서는 대화 기록이 항상 새 멤버에게 보입니다."
     },
     {
       "name": "ga_history_visible_new",
-      "value": "Chat history for new members"
+      "value": "새 멤버의 대화 기록 공개"
     },
     {
       "name": "ga_in_group_manage",
-      "value": "Member management"
+      "value": "멤버 관리"
     },
     {
       "name": "ga_info_visible_note",
-      "value": "Group name, photo, and description are visible to all members."
+      "value": "그룹 이름, 사진 및 소개는 모든 멤버에게 표시됩니다."
     },
     {
       "name": "ga_invite_links_title",
-      "value": "Invite links"
+      "value": "초대 링크"
     },
     {
       "name": "ga_join_conditions",
-      "value": "Join settings"
+      "value": "가입 설정"
     },
     {
       "name": "ga_join_requests_title",
-      "value": "Join requests"
+      "value": "가입 요청"
     },
     {
       "name": "ga_join_rules",
-      "value": "Join rules"
+      "value": "가입 규칙"
     },
     {
       "name": "ga_joined_count",
-      "value": "%s joined"
+      "value": "%s명 가입"
     },
     {
       "name": "ga_joining_group",
-      "value": "How to join"
+      "value": "가입 방법"
     },
     {
       "name": "ga_kind_basic",
-      "value": "Basic group"
+      "value": "기본 그룹"
     },
     {
       "name": "ga_kind_channel",
-      "value": "Channel"
+      "value": "채널"
     },
     {
       "name": "ga_kind_forum",
-      "value": "Forum group"
+      "value": "포럼 그룹"
     },
     {
       "name": "ga_kind_supergroup",
-      "value": "Supergroup"
+      "value": "슈퍼그룹"
     },
     {
       "name": "ga_limit_none",
-      "value": "No limit"
+      "value": "제한 없음"
     },
     {
       "name": "ga_link_created_no_copy",
-      "value": "Link created (copy failed)"
+      "value": "링크 생성됨 (복사 실패)"
     },
     {
       "name": "ga_link_creator",
-      "value": "Creator"
+      "value": "생성자"
     },
     {
       "name": "ga_link_detail",
-      "value": "Link details"
+      "value": "링크 상세"
     },
     {
       "name": "ga_link_joined_members",
-      "value": "Joined via this link"
+      "value": "이 링크로 가입한 멤버"
     },
     {
       "name": "ga_link_name",
-      "value": "Link name"
+      "value": "링크 이름"
     },
     {
       "name": "ga_link_name_hint",
-      "value": "Only visible to admins"
+      "value": "관리자에게만 표시됩니다"
     },
     {
       "name": "ga_links_active",
-      "value": "Active"
+      "value": "유효함"
     },
     {
       "name": "ga_links_revoked",
-      "value": "Revoked"
+      "value": "폐기됨"
     },
     {
       "name": "ga_load_failed_short",
-      "value": "Failed to load"
+      "value": "불러오기 실패"
     },
     {
       "name": "ga_make_private_hint",
-      "value": "Your public username will be released and may be taken by someone else."
+      "value": "공개 사용자명이 해제되며 다른 사람이 즉시 사용할 수 있습니다."
     },
     {
       "name": "ga_make_private_q",
-      "value": "Make group private?"
+      "value": "비공개 그룹으로 전환하시겠습니까?"
     },
     {
       "name": "ga_manage_member",
-      "value": "Manage member"
+      "value": "멤버 관리"
     },
     {
       "name": "ga_manage_tags",
-      "value": "Manage tags"
+      "value": "태그 관리"
     },
     {
       "name": "ga_manage_topics",
-      "value": "Manage topics"
+      "value": "토픽 관리"
     },
     {
       "name": "ga_media_draft_note",
-      "value": "Changes take effect after you save permissions."
+      "value": "변경 사항은 권한을 저장한 후에 적용됩니다."
     },
     {
       "name": "ga_member_limit",
-      "value": "User limit"
+      "value": "인원 제한"
     },
     {
       "name": "ga_member_tag",
-      "value": "Member tag"
+      "value": "멤버 태그"
     },
     {
       "name": "ga_member_tag_hint",
-      "value": "Up to 16 characters, no emoji"
+      "value": "최대 16자, 이모지 불가"
     },
     {
       "name": "ga_member_tag_note",
-      "value": "Visible to everyone in messages and the member list."
+      "value": "메시지와 멤버 목록에서 모든 사람에게 표시됩니다."
     },
     {
       "name": "ga_members_can",
-      "value": "What members can do"
+      "value": "멤버에게 허용할 작업"
     },
     {
       "name": "ga_membership_section",
-      "value": "Membership"
+      "value": "멤버십"
     },
     {
       "name": "ga_message_preview",
-      "value": "Message preview"
+      "value": "메시지 미리보기"
     },
     {
       "name": "ga_mute_duration",
-      "value": "Mute duration"
+      "value": "음소거 기간"
     },
     {
       "name": "ga_no_banned_members",
-      "value": "No banned members"
+      "value": "차단된 멤버가 없습니다"
     },
     {
       "name": "ga_no_invite_links",
-      "value": "No invite links yet"
+      "value": "아직 초대 링크가 없습니다"
     },
     {
       "name": "ga_no_link_members",
-      "value": "No members joined via this link yet"
+      "value": "아직 이 링크로 가입한 멤버가 없습니다"
     },
     {
       "name": "ga_no_members_found",
-      "value": "No matching members"
+      "value": "일치하는 멤버가 없습니다"
     },
     {
       "name": "ga_no_pending_requests",
-      "value": "No pending join requests"
+      "value": "대기 중인 가입 요청이 없습니다"
     },
     {
       "name": "ga_no_pending_requests_sub",
-      "value": "New requests will appear here when users apply to join."
+      "value": "새로운 가입 요청이 오면 여기에 표시됩니다."
     },
     {
       "name": "ga_no_pinned_messages",
-      "value": "No pinned messages"
+      "value": "고정된 메시지가 없습니다"
     },
     {
       "name": "ga_no_restricted_members",
-      "value": "No restricted members"
+      "value": "제한된 멤버가 없습니다"
     },
     {
       "name": "ga_not_applicable",
-      "value": "Not applicable"
+      "value": "해당 없음"
     },
     {
       "name": "ga_ordinary_member",
-      "value": "Member"
+      "value": "멤버"
     },
     {
       "name": "ga_other_links",
-      "value": "Other links"
+      "value": "기타 링크"
     },
     {
       "name": "ga_pending_count",
-      "value": "%s pending"
+      "value": "대기 중 %s명"
     },
     {
       "name": "ga_pending_requests_banner",
-      "value": "%s pending join requests"
+      "value": "대기 중인 가입 요청 %s건"
     },
     {
       "name": "ga_pinned_count_title",
-      "value": "Pinned messages (%s)"
+      "value": "고정된 메시지 (%s)"
     },
     {
       "name": "ga_pinned_message",
-      "value": "Pinned message"
+      "value": "고정된 메시지"
     },
     {
       "name": "ga_pinned_messages",
-      "value": "Pinned messages"
+      "value": "고정된 메시지"
     },
     {
       "name": "ga_primary_link_note",
-      "value": "The primary link cannot be revoked, only reset to invalidate the old one."
+      "value": "기본 링크는 폐기할 수 없지만, 재설정하여 이전 링크를 무효화할 수 있습니다."
     },
     {
       "name": "ga_private_group",
-      "value": "Private group"
+      "value": "비공개 그룹"
     },
     {
       "name": "ga_private_group_desc",
-      "value": "Joinable only via invite link"
+      "value": "초대 링크로만 가입 가능"
     },
     {
       "name": "ga_public_address",
-      "value": "Public link"
+      "value": "공개 링크"
     },
     {
       "name": "ga_public_group",
-      "value": "Public group"
+      "value": "공개 그룹"
     },
     {
       "name": "ga_public_group_desc",
-      "value": "Anyone can find and join via public link"
+      "value": "누구나 공개 링크로 찾아서 가입 가능"
     },
     {
       "name": "ga_quick_mute",
-      "value": "Quick mute"
+      "value": "빠른 음소거"
     },
     {
       "name": "ga_quick_mute_hint",
-      "value": "Temporarily restrict this member from sending messages in %s."
+      "value": "%s에서 이 멤버의 메시지 및 미디어 전송을 일시적으로 제한합니다."
     },
     {
       "name": "ga_remove_member_hint",
-      "value": "The member will be removed and can rejoin later if invited."
+      "value": "이 멤버는 그룹에서 내보내지며, 나중에 초대받으면 다시 가입할 수 있습니다."
     },
     {
       "name": "ga_remove_member_q",
-      "value": "Remove this member?"
+      "value": "이 멤버를 내보내시겠습니까?"
     },
     {
       "name": "ga_remove_tag",
-      "value": "Remove tag"
+      "value": "태그 삭제"
     },
     {
       "name": "ga_requests_bio_note",
-      "value": "Approved users join the group immediately."
+      "value": "승인된 사용자는 즉시 그룹에 가입됩니다."
     },
     {
       "name": "ga_requests_load_failed",
-      "value": "Could not load join requests. Tap to retry."
+      "value": "가입 요청을 불러오지 못했습니다. 탭하여 다시 시도하세요."
     },
     {
       "name": "ga_requires_approval",
-      "value": "Requires approval"
+      "value": "승인 필요"
     },
     {
       "name": "ga_requires_approval_hint",
-      "value": "User limit is unavailable when approval is enabled."
+      "value": "승인을 활성화하면 인원 제한을 설정할 수 없습니다."
     },
     {
       "name": "ga_reset_primary",
-      "value": "Reset primary link"
+      "value": "기본 링크 재설정"
     },
     {
       "name": "ga_reset_primary_hint",
-      "value": "The previous primary link will stop working immediately."
+      "value": "이전 기본 링크는 즉시 사용할 수 없게 됩니다."
     },
     {
       "name": "ga_reset_primary_q",
-      "value": "Reset primary link?"
+      "value": "기본 링크를 재설정하시겠습니까?"
     },
     {
       "name": "ga_restore_group_default",
-      "value": "This member will regain default group permissions."
+      "value": "이 멤버는 그룹의 기본 권한을 다시 얻게 됩니다."
     },
     {
       "name": "ga_restricted_and_banned",
-      "value": "Restricted & banned"
+      "value": "제한 및 차단"
     },
     {
       "name": "ga_restricted_banned_summary",
-      "value": "%1$s restricted · %2$s banned"
+      "value": "제한 %1$s · 차단 %2$s"
     },
     {
       "name": "ga_restricted_forever",
-      "value": "Restricted forever"
+      "value": "영구 제한"
     },
     {
       "name": "ga_retention_duration",
-      "value": "Retention time"
+      "value": "보관 기간"
     },
     {
       "name": "ga_review_now",
-      "value": "Review"
+      "value": "검토"
     },
     {
       "name": "ga_revoke_link",
-      "value": "Revoke link"
+      "value": "링크 폐기"
     },
     {
       "name": "ga_revoke_link_hint",
-      "value": "Once revoked, no one can join with this link."
+      "value": "폐기 후에는 이 링크로 가입할 수 없습니다."
     },
     {
       "name": "ga_revoke_link_q",
-      "value": "Revoke this link?"
+      "value": "이 링크를 폐기할까요?"
     },
     {
       "name": "ga_rights_changed_locked",
-      "value": "You do not have permission to edit group settings."
+      "value": "그룹 설정을 수정할 권한이 없습니다."
     },
     {
       "name": "ga_role_footer_note",
-      "value": "Your current role is %s. Available options match your rights."
+      "value": "현재 역할은 %s입니다. 표시되는 항목은 보유 권한에 따라 다릅니다."
     },
     {
       "name": "ga_saved",
-      "value": "Saved"
+      "value": "저장됨"
     },
     {
       "name": "ga_search_members_hint",
-      "value": "Search members"
+      "value": "멤버 검색"
     },
     {
       "name": "ga_section_members_rights",
-      "value": "Members & permissions"
+      "value": "멤버 및 권한"
     },
     {
       "name": "ga_section_settings",
-      "value": "Settings"
+      "value": "설정"
     },
     {
       "name": "ga_send_content",
-      "value": "Send media & content"
+      "value": "미디어 및 콘텐츠 전송"
     },
     {
       "name": "ga_send_content_count",
@@ -15050,695 +15050,1419 @@
     },
     {
       "name": "ga_send_interval",
-      "value": "Message interval"
+      "value": "메시지 간격"
     },
     {
       "name": "ga_send_reactions",
-      "value": "Send reactions"
+      "value": "반응 보내기"
     },
     {
       "name": "ga_send_text_messages",
-      "value": "Send text messages"
+      "value": "텍스트 메시지 보내기"
     },
     {
       "name": "ga_separate_settings",
-      "value": "Additional settings"
+      "value": "추가 설정"
     },
     {
       "name": "ga_shown_in_group",
-      "value": "Shown in group"
+      "value": "그룹 내 표시"
     },
     {
       "name": "ga_slow_mode_headline",
-      "value": "Slow mode: %s"
+      "value": "슬로우 모드: %s"
     },
     {
       "name": "ga_slow_mode_note",
-      "value": "Limits how often members can send messages. Admins are exempt."
+      "value": "멤버가 연속으로 메시지를 보낼 수 있는 빈도를 제한합니다. 관리자는 예외입니다."
     },
     {
       "name": "ga_status_banned",
-      "value": "Banned"
+      "value": "차단됨"
     },
     {
       "name": "ga_status_restricted",
-      "value": "Restricted"
+      "value": "제한됨"
     },
     {
       "name": "ga_tab_all",
-      "value": "All"
+      "value": "전체"
     },
     {
       "name": "ga_tab_banned",
-      "value": "Banned"
+      "value": "차단됨"
     },
     {
       "name": "ga_tab_restricted",
-      "value": "Restricted"
+      "value": "제한됨"
     },
     {
       "name": "ga_tag_preview_sample",
-      "value": "Hello everyone, welcome!"
+      "value": "안녕하세요, 모두 환영합니다!"
     },
     {
       "name": "ga_target_not_editable",
-      "value": "You cannot edit this administrator's rights."
+      "value": "이 관리자의 권한은 편집할 수 없습니다."
     },
     {
       "name": "ga_time_hours_ago",
-      "value": "%sh ago"
+      "value": "%s시간 전"
     },
     {
       "name": "ga_time_just_now",
-      "value": "Just now"
+      "value": "방금 전"
     },
     {
       "name": "ga_time_minutes_ago",
-      "value": "%sm ago"
+      "value": "%s분 전"
     },
     {
       "name": "ga_unban",
-      "value": "Unban"
+      "value": "차단 해제"
     },
     {
       "name": "ga_unban_hint",
-      "value": "%s will be able to rejoin via invite link."
+      "value": "%s님이 초대 링크를 통해 다시 가입할 수 있게 됩니다."
     },
     {
       "name": "ga_unban_q",
-      "value": "Unban this user?"
+      "value": "차단을 해제하시겠습니까?"
     },
     {
       "name": "ga_unpin_all",
-      "value": "Unpin all"
+      "value": "모두 고정 해제"
     },
     {
       "name": "ga_unpin_all_hint",
-      "value": "Unpin all messages in this group. Messages will not be deleted."
+      "value": "이 그룹의 모든 고정 메시지를 해제합니다. 메시지는 삭제되지 않습니다."
     },
     {
       "name": "ga_unpin_all_q",
-      "value": "Unpin all messages?"
+      "value": "모든 메시지의 고정을 해제하시겠습니까?"
     },
     {
       "name": "ga_unrestrict",
-      "value": "Lift restrictions"
+      "value": "제한 해제"
     },
     {
       "name": "ga_unrestrict_hint",
-      "value": "This member will regain default group permissions."
+      "value": "이 멤버는 그룹의 기본 권한을 다시 얻게 됩니다."
     },
     {
       "name": "ga_unrestrict_q",
-      "value": "Lift restrictions?"
+      "value": "제한을 해제하시겠습니까?"
     },
     {
       "name": "ga_until_time",
-      "value": "Until %s"
+      "value": "%s까지"
     },
     {
       "name": "ga_view_link_requests",
-      "value": "View join requests"
+      "value": "가입 요청 보기"
     },
     {
       "name": "ga_you_badge",
-      "value": "You"
+      "value": "나"
     },
     {
       "name": "mm_one_hour",
-      "value": "1 hour"
+      "value": "1시간"
     },
     {
       "name": "ga_upgrade_supergroup_title",
-      "value": "Upgrade to Supergroup"
+      "value": "슈퍼그룹으로 업그레이드"
     },
     {
       "name": "ga_upgrade_supergroup_desc",
-      "value": "Unlock granular permissions, event log, topics, and anti-spam"
+      "value": "세부 권한, 최근 활동, 토픽 및 스팸 방지 잠금 해제"
     },
     {
       "name": "ga_upgrade_supergroup_q",
-      "value": "Upgrade to Supergroup?"
+      "value": "슈퍼그룹으로 업그레이드하시겠습니까?"
     },
     {
       "name": "ga_upgrade_supergroup_hint",
-      "value": "This action cannot be undone. Chat history and members will be preserved, and you will gain public links, event logs, anti-spam, topics, and granular permissions."
+      "value": "이 작업은 되돌릴 수 없습니다. 대화 기록과 멤버는 유지되며 공개 링크, 최근 활동, 스팸 방지, 토픽 및 세부 권한 제어 기능을 사용할 수 있습니다."
     },
     {
       "name": "ga_upgrade_confirm",
-      "value": "Upgrade Now"
+      "value": "지금 업그레이드"
     },
     {
       "name": "ga_upgrade_done",
-      "value": "Upgraded to supergroup"
+      "value": "슈퍼그룹으로 업그레이드되었습니다"
     },
     {
       "name": "ga_upgrade_note",
-      "value": "Only the owner can upgrade a basic group to a supergroup. The admin page will reopen automatically once done."
+      "value": "소유자만 기본 그룹을 슈퍼그룹으로 업그레이드할 수 있습니다. 완료되면 관리 페이지가 자동으로 다시 열립니다."
     },
     {
       "name": "ga_send_welcome_messages",
-      "value": "Send Welcome Messages"
+      "value": "환영 메시지 보내기"
     },
     {
       "name": "ga_event_log_title",
-      "value": "Recent Actions"
+      "value": "최근 활동"
     },
     {
       "name": "ga_safety_title",
-      "value": "Safety & Privacy"
+      "value": "안전 및 개인정보"
     },
     {
       "name": "ga_safety_on_count",
-      "value": "%s enabled"
+      "value": "%s개 켜짐"
     },
     {
       "name": "ga_reactions_title",
-      "value": "Reactions"
+      "value": "반응"
     },
     {
       "name": "ga_reactions_all",
-      "value": "All reactions"
+      "value": "모든 반응"
     },
     {
       "name": "ga_reactions_none",
-      "value": "Disabled"
+      "value": "꺼짐"
     },
     {
       "name": "ga_reactions_some_count",
-      "value": "%s selected"
+      "value": "%s개 선택됨"
     },
     {
       "name": "ga_topics_discussion_title",
-      "value": "Topics & Discussion"
+      "value": "토픽 및 토론"
     },
     {
       "name": "ga_topics_on",
-      "value": "Topics enabled"
+      "value": "토픽 켜짐"
     },
     {
       "name": "ga_discussion_linked",
-      "value": "Linked"
+      "value": "연결됨"
     },
     {
       "name": "ga_discussion_unlinked",
-      "value": "Not linked"
+      "value": "연결 안 됨"
     },
     {
       "name": "ga_ownership_section",
-      "value": "Ownership"
+      "value": "소유권"
     },
     {
       "name": "ga_ownership_title",
-      "value": "Ownership & Danger Zone"
+      "value": "소유권 및 위험 구역"
     },
     {
       "name": "ga_event_recent",
-      "value": "Only actions from the past 48 hours are kept"
+      "value": "최근 48시간 이내의 활동만 보관됩니다"
     },
     {
       "name": "ga_event_search_hint",
-      "value": "Search actor, content, or event..."
+      "value": "작업자, 내용 또는 활동 검색..."
     },
     {
       "name": "ga_event_all_admins",
-      "value": "All"
+      "value": "전체"
     },
     {
       "name": "ga_event_filter_title",
-      "value": "Filter Events"
+      "value": "활동 필터"
     },
     {
       "name": "ga_event_filter_members",
-      "value": "Members"
+      "value": "멤버"
     },
     {
       "name": "ga_event_filter_messages",
-      "value": "Messages"
+      "value": "메시지"
     },
     {
       "name": "ga_event_filter_perms",
-      "value": "Permissions"
+      "value": "권한 및 제한"
     },
     {
       "name": "ga_event_filter_settings",
-      "value": "Settings"
+      "value": "설정"
     },
     {
       "name": "ga_event_filter_links",
-      "value": "Invite Links"
+      "value": "초대 링크"
     },
     {
       "name": "ga_event_filter_topics",
-      "value": "Topics"
+      "value": "토픽"
     },
     {
       "name": "ga_event_reset_filter",
-      "value": "Reset"
+      "value": "초기화"
     },
     {
       "name": "ga_event_apply_filter",
-      "value": "Apply"
+      "value": "적용"
     },
     {
       "name": "ga_event_empty",
-      "value": "No matching recent actions"
+      "value": "일치하는 최근 활동이 없습니다"
     },
     {
       "name": "ga_event_system_actor",
-      "value": "System / Telegram"
+      "value": "시스템 / Telegram"
     },
     {
       "name": "ga_event_antispam_badge",
-      "value": "Anti-spam"
+      "value": "스팸 자동 삭제"
     },
     {
       "name": "ga_event_detail_title",
-      "value": "Event Details"
+      "value": "활동 상세"
     },
     {
       "name": "ga_event_type_label",
-      "value": "Action"
+      "value": "활동 유형"
     },
     {
       "name": "ga_event_before",
-      "value": "Before"
+      "value": "변경 전"
     },
     {
       "name": "ga_event_after",
-      "value": "After"
+      "value": "변경 후"
     },
     {
       "name": "ga_event_impact",
-      "value": "Details"
+      "value": "세부 정보"
     },
     {
       "name": "ga_event_appeal_antispam",
-      "value": "Report False Positive"
+      "value": "오탐 신고"
     },
     {
       "name": "ga_event_appeal_sent",
-      "value": "False positive reported to Telegram"
+      "value": "Telegram에 오탐을 신고했습니다"
     },
     {
       "name": "ga_event_message_edited",
-      "value": "Edited a message"
+      "value": "메시지를 편집함"
     },
     {
       "name": "ga_event_message_deleted",
-      "value": "Deleted a message"
+      "value": "메시지를 삭제함"
     },
     {
       "name": "ga_event_message_pinned",
-      "value": "Pinned a message"
+      "value": "메시지를 고정함"
     },
     {
       "name": "ga_event_message_unpinned",
-      "value": "Unpinned a message"
+      "value": "메시지 고정을 해제함"
     },
     {
       "name": "ga_event_member_joined",
-      "value": "Joined the group"
+      "value": "그룹에 가입함"
     },
     {
       "name": "ga_event_member_joined_link",
-      "value": "Joined via invite link"
+      "value": "초대 링크로 가입함"
     },
     {
       "name": "ga_event_member_joined_request",
-      "value": "Joined by approval"
+      "value": "승인을 통해 가입함"
     },
     {
       "name": "ga_event_member_invited",
-      "value": "Invited a member"
+      "value": "멤버를 초대함"
     },
     {
       "name": "ga_event_member_left",
-      "value": "Left the group"
+      "value": "그룹을 나감"
     },
     {
       "name": "ga_event_member_promoted",
-      "value": "Changed admin rights"
+      "value": "관리자 권한을 변경함"
     },
     {
       "name": "ga_event_member_restricted",
-      "value": "Changed member restrictions"
+      "value": "멤버 제한을 변경함"
     },
     {
       "name": "ga_event_member_tag_changed",
-      "value": "Changed member tag"
+      "value": "멤버 태그를 변경함"
     },
     {
       "name": "ga_event_title_changed",
-      "value": "Changed group title"
+      "value": "그룹 이름을 변경함"
     },
     {
       "name": "ga_event_desc_changed",
-      "value": "Changed group description"
+      "value": "그룹 소개를 변경함"
     },
     {
       "name": "ga_event_photo_changed",
-      "value": "Changed group photo"
+      "value": "그룹 사진을 변경함"
     },
     {
       "name": "ga_event_username_changed",
-      "value": "Changed public username"
+      "value": "공개 링크를 변경함"
     },
     {
       "name": "ga_event_permissions_changed",
-      "value": "Changed default permissions"
+      "value": "기본 권한을 변경함"
     },
     {
       "name": "ga_event_slow_mode_changed",
-      "value": "Changed slow mode delay"
+      "value": "슬로우 모드 간격을 변경함"
     },
     {
       "name": "ga_event_auto_delete_changed",
-      "value": "Changed auto-delete timer"
+      "value": "자동 삭제 타이머를 변경함"
     },
     {
       "name": "ga_event_history_toggled",
-      "value": "Toggled chat history visibility"
+      "value": "새 멤버의 대화 기록 공개 여부를 변경함"
     },
     {
       "name": "ga_event_protected_toggled",
-      "value": "Toggled content protection"
+      "value": "콘텐츠 보호 설정을 변경함"
     },
     {
       "name": "ga_event_antispam_toggled",
-      "value": "Toggled aggressive anti-spam"
+      "value": "강력한 스팸 방지를 변경함"
     },
     {
       "name": "ga_event_forum_toggled",
-      "value": "Toggled topics mode"
+      "value": "토픽 모드를 변경함"
     },
     {
       "name": "ga_event_reactions_changed",
-      "value": "Changed available reactions"
+      "value": "허용된 반응을 변경함"
     },
     {
       "name": "ga_event_linked_chat_changed",
-      "value": "Changed linked discussion group"
+      "value": "연결된 토론 그룹을 변경함"
     },
     {
       "name": "ga_event_link_edited",
-      "value": "Edited an invite link"
+      "value": "초대 링크를 편집함"
     },
     {
       "name": "ga_event_link_revoked",
-      "value": "Revoked an invite link"
+      "value": "초대 링크를 폐기함"
     },
     {
       "name": "ga_event_link_deleted",
-      "value": "Deleted an invite link"
+      "value": "초대 링크를 삭제함"
     },
     {
       "name": "ga_event_topic_created",
-      "value": "Created a topic"
+      "value": "토픽을 만듦"
     },
     {
       "name": "ga_event_topic_edited",
-      "value": "Edited a topic"
+      "value": "토픽을 편집함"
     },
     {
       "name": "ga_event_topic_closed_toggled",
-      "value": "Closed or reopened a topic"
+      "value": "토픽을 닫거나 다시 염"
     },
     {
       "name": "ga_event_topic_hidden_toggled",
-      "value": "Hid or unhid a topic"
+      "value": "토픽을 숨기거나 표시함"
     },
     {
       "name": "ga_event_topic_deleted",
-      "value": "Deleted a topic"
+      "value": "토픽을 삭제함"
     },
     {
       "name": "ga_event_topic_pinned",
-      "value": "Pinned or unpinned a topic"
+      "value": "토픽을 고정하거나 해제함"
     },
     {
       "name": "ga_event_unknown",
-      "value": "Other admin action"
+      "value": "기타 관리 활동"
     },
     {
       "name": "ga_safety_section_abuse",
-      "value": "Anti-Spam"
+      "value": "스팸 방지"
     },
     {
       "name": "ga_safety_antispam",
-      "value": "Aggressive Anti-Spam"
+      "value": "강력한 스팸 방지"
     },
     {
       "name": "ga_safety_antispam_sub",
-      "value": "Let Telegram automatically remove suspected spam. Appeals are available in Recent Actions."
+      "value": "Telegram이 스팸으로 의심되는 메시지를 자동으로 삭제하도록 합니다. 오탐은 최근 활동에서 신고할 수 있습니다."
     },
     {
       "name": "ga_safety_section_privacy",
-      "value": "Privacy & Visibility"
+      "value": "개인정보 및 공개 설정"
     },
     {
       "name": "ga_safety_hide_members",
-      "value": "Hide Members"
+      "value": "멤버 숨기기"
     },
     {
       "name": "ga_safety_hide_members_sub",
-      "value": "Only admins can view the full member list"
+      "value": "관리자만 전체 멤버 목록을 볼 수 있음"
     },
     {
       "name": "ga_safety_section_messages",
-      "value": "Content Protection"
+      "value": "콘텐츠 보호"
     },
     {
       "name": "ga_safety_protected_content",
-      "value": "Restrict Saving Content"
+      "value": "콘텐츠 저장 제한"
     },
     {
       "name": "ga_safety_protected_content_sub",
-      "value": "Prevent members from forwarding, saving, or copying messages and media"
+      "value": "멤버가 메시지 및 미디어를 전달, 저장 또는 복사하지 못하도록 제한"
     },
     {
       "name": "ga_safety_view_events",
-      "value": "View Recent Actions & Appeals"
+      "value": "최근 활동 및 오탐 신고 보기"
     },
     {
       "name": "ga_safety_footer_note",
-      "value": "Some options depend on group size and Telegram eligibility and will appear disabled when unavailable."
+      "value": "일부 옵션은 그룹 규모와 Telegram 조건에 따라 달라지며 사용할 수 없을 때는 비활성화됩니다."
     },
     {
       "name": "ga_reactions_members_can",
-      "value": "Allowed Reactions"
+      "value": "허용된 반응"
     },
     {
       "name": "ga_reactions_some",
-      "value": "Only selected reactions"
+      "value": "선택한 반응만 허용"
     },
     {
       "name": "ga_reactions_selected_count",
-      "value": "%s reactions selected"
+      "value": "반응 %s개 선택됨"
     },
     {
       "name": "ga_reactions_footer_note",
-      "value": "When disabled, members cannot add reactions to messages in this chat."
+      "value": "끄면 멤버들이 이 대화의 메시지에 반응을 추가할 수 없습니다."
     },
     {
       "name": "ga_topics_mode_section",
-      "value": "Topics Mode"
+      "value": "토픽 모드"
     },
     {
       "name": "ga_topics_mode_toggle",
-      "value": "Enable Topics"
+      "value": "토픽 활성화"
     },
     {
       "name": "ga_topics_mode_note",
-      "value": "Organize group messages into separate topic threads. Admins can pin or hide topics."
+      "value": "그룹 메시지를 별도의 토픽 스레드로 정리합니다. 관리자는 토픽을 고정하거나 숨길 수 있습니다."
     },
     {
       "name": "ga_topics_disabled_linked",
-      "value": "Unlink this group from its channel before enabling Topics."
+      "value": "토픽을 활성화하기 전에 먼저 채널과의 연결을 해제하세요."
     },
     {
       "name": "ga_join_to_send",
-      "value": "Join to Send Messages"
+      "value": "메시지 전송 시 가입 필요"
     },
     {
       "name": "ga_join_to_send_sub",
-      "value": "Require visitors in a linked discussion group to join before sending messages"
+      "value": "연결된 토론 그룹에서 방문자가 메시지를 보내기 전에 먼저 가입하도록 요구합니다"
     },
     {
       "name": "ga_discussion_section",
-      "value": "Discussion Group"
+      "value": "토론 그룹"
     },
     {
       "name": "ga_discussion_group",
-      "value": "Discussion Group"
+      "value": "토론 그룹"
     },
     {
       "name": "ga_not_linked",
-      "value": "Not linked"
+      "value": "연결 안 됨"
     },
     {
       "name": "ga_linked_channel",
-      "value": "Linked Channel"
+      "value": "연결된 채널"
     },
     {
       "name": "ga_discussion_link_from_channel",
-      "value": "To change or unlink the discussion group, manage it from the linked channel."
+      "value": "토론 그룹을 변경하거나 연결 해제하려면 연결된 채널의 관리 페이지에서 설정하세요."
     },
     {
       "name": "ga_discussion_unavailable_forum",
-      "value": "Forum groups cannot be linked as a channel discussion group."
+      "value": "포럼 그룹은 채널의 토론 그룹으로 연결할 수 없습니다. 먼저 토픽 모드를 꺼주세요."
     },
     {
       "name": "ga_pick_discussion_title",
-      "value": "Choose Discussion Group"
+      "value": "토론 그룹 선택"
     },
     {
       "name": "ga_no_suitable_discussions",
-      "value": "No suitable supergroups found (must be owned by you and not a forum)"
+      "value": "연결 가능한 슈퍼그룹이 없습니다 (본인이 소유자이며 포럼이 아닌 그룹이어야 함)"
     },
     {
       "name": "ga_unlink_discussion",
-      "value": "Unlink Discussion Group"
+      "value": "토론 그룹 연결 해제"
     },
     {
       "name": "ga_unlink_discussion_q",
-      "value": "Unlink Discussion Group?"
+      "value": "토론 그룹 연결을 해제할까요?"
     },
     {
       "name": "ga_unlink_discussion_hint",
-      "value": "New channel posts will no longer appear in the group. Existing messages remain intact."
+      "value": "새 채널 게시물이 더 이상 이 그룹에 표시되지 않습니다. 기존 메시지는 유지됩니다."
     },
     {
       "name": "ga_danger_section",
-      "value": "Danger Zone"
+      "value": "위험 구역"
     },
     {
       "name": "ga_ownership_creator_only",
-      "value": "Only the owner can transfer ownership or delete this group."
+      "value": "소유권 이전이나 그룹 삭제는 소유자만 할 수 있습니다."
     },
     {
       "name": "ga_transfer_title",
-      "value": "Transfer Ownership"
+      "value": "소유권 이전"
     },
     {
       "name": "ga_transfer_entry_sub",
-      "value": "Transfer creator rights to another member"
+      "value": "다른 멤버에게 소유자 권한 영구 이전"
     },
     {
       "name": "ga_transfer_desc",
-      "value": "The selected member will become the new owner and your role will change to administrator. Two-step verification password is required."
+      "value": "선택한 멤버가 새 소유자가 되며 본인은 관리자로 변경됩니다. 2단계 인증 비밀번호가 필요합니다."
     },
     {
       "name": "ga_transfer_pick_recipient",
-      "value": "Choose New Owner"
+      "value": "새 소유자 선택"
     },
     {
       "name": "ga_recipient_admin",
-      "value": "Admin"
+      "value": "관리자"
     },
     {
       "name": "ga_recipient_member",
-      "value": "Member"
+      "value": "멤버"
     },
     {
       "name": "ga_transfer_elig_ok",
-      "value": "Your account is eligible to transfer ownership."
+      "value": "이 계정은 소유권을 이전할 수 있습니다."
     },
     {
       "name": "ga_transfer_elig_2fa_needed",
-      "value": "Enable Two-Step Verification in Privacy & Security before transferring ownership."
+      "value": "소유권을 이전하기 전에 개인정보 및 보안에서 2단계 인증(2FA)을 먼저 활성화하세요."
     },
     {
       "name": "ga_transfer_elig_pw_fresh",
-      "value": "Your 2FA password was changed too recently. Try again in %s."
+      "value": "2FA 비밀번호를 변경한 지 얼마 되지 않았습니다. %s 후에 다시 시도하세요."
     },
     {
       "name": "ga_transfer_elig_session_fresh",
-      "value": "This session is too new. Try again in %s."
+      "value": "이 세션이 너무 최근에 로그인되었습니다. %s 후에 다시 시도하세요."
     },
     {
       "name": "ga_transfer_elig_unknown",
-      "value": "Unable to verify transfer eligibility right now."
+      "value": "지금은 소유권 이전 자격을 확인할 수 없습니다. 잠시 후 다시 시도하세요."
     },
     {
       "name": "ga_transfer_headline",
-      "value": "Transfer ownership to %s"
+      "value": "%s님에게 소유권 이전"
     },
     {
       "name": "ga_transfer_ack",
-      "value": "I understand I cannot reclaim ownership myself"
+      "value": "직접 소유권을 되찾을 수 없음을 이해합니다"
     },
     {
       "name": "ga_transfer_next_verify",
-      "value": "Continue to Password Verification"
+      "value": "다음: 비밀번호 인증"
     },
     {
       "name": "ga_transfer_verify_2fa",
-      "value": "Verify 2FA Password"
+      "value": "2FA 비밀번호 확인"
     },
     {
       "name": "ga_transfer_2fa_hint",
-      "value": "Enter your Telegram Two-Step Verification password to confirm."
+      "value": "확인을 위해 Telegram 2단계 인증 비밀번호를 입력하세요."
     },
     {
       "name": "ga_transfer_password_hint",
-      "value": "2FA Password"
+      "value": "2FA 비밀번호"
     },
     {
       "name": "ga_transfer_confirm_btn",
-      "value": "Confirm Transfer"
+      "value": "이전 확인"
     },
     {
       "name": "ga_transfer_wrong_password",
-      "value": "Incorrect password. Please try again."
+      "value": "비밀번호가 올바르지 않습니다. 다시 시도하세요."
     },
     {
       "name": "ga_transfer_done",
-      "value": "Ownership transferred"
+      "value": "소유권이 이전되었습니다"
     },
     {
       "name": "ga_transfer_footer_note",
-      "value": "Ownership transfer requires 2FA and Telegram session security checks."
+      "value": "소유권 이전에는 2FA와 Telegram 세션 보안 확인이 필요합니다."
     },
     {
       "name": "ga_please_verify",
-      "value": "Please enter your 2FA password"
+      "value": "2단계 인증(2FA) 비밀번호를 입력하세요"
     },
     {
       "name": "ga_dissolve_title",
-      "value": "Delete Group"
+      "value": "그룹 삭제"
     },
     {
       "name": "ga_dissolve_entry_sub",
-      "value": "Permanently delete the group for everyone"
+      "value": "모든 멤버의 그룹과 대화 기록 영구 삭제"
     },
     {
       "name": "ga_dissolve_headline",
-      "value": "Delete \"%s\" permanently?"
+      "value": "\"%s\" 그룹을 영구 삭제하시겠습니까?"
     },
     {
       "name": "ga_dissolve_impact",
-      "value": "This deletes the group and all messages for all %s members."
+      "value": "이 그룹과 모든 메시지가 전체 %s명의 멤버에게서 영구적으로 삭제됩니다."
     },
     {
       "name": "ga_dissolve_input_label",
-      "value": "Type the exact group title to confirm"
+      "value": "확인하려면 정확한 그룹 이름을 입력하세요"
     },
     {
       "name": "ga_dissolve_ack",
-      "value": "I understand this action cannot be undone"
+      "value": "이 작업은 되돌릴 수 없음을 이해합니다"
     },
     {
       "name": "ga_dissolve_confirm_btn",
-      "value": "Delete Group Permanently"
+      "value": "그룹 영구 삭제"
     },
     {
       "name": "ga_dissolve_done",
-      "value": "Group deleted"
+      "value": "그룹이 삭제되었습니다"
     },
     {
       "name": "ga_dissolve_footer_note",
-      "value": "Once deleted, invite links and history cannot be recovered."
+      "value": "삭제 후에는 초대 링크와 대화 기록을 복구할 수 없습니다."
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "Action failed: %s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "Allow live messages"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "Viewers can send comments and reactions during the live stream"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "Allowed %s to speak"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "Audio live"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "Voice stage"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "Cam off"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "Cam on"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "The host has not allowed you to unmute"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "Channel"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "Choose broadcast mode"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "Everyone will be disconnected immediately. This action cannot be undone."
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "End live"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "End live for everyone?"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "Keep live"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "Copy invite link"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "Live chat"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "Disconnect all viewers and end this live stream now"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "Confirm end for all"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "End for everyone"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "Close the stream and disconnect everyone"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "Enter live"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "Keep editing"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "Posted to channel"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "Live chat unavailable"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "This message cannot be posted to live chat right now. Sending it to the channel makes it visible to all subscribers. Continue?"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "Flip"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "Voice chat, camera, and screen sharing"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "Invite link copied"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "No invite link available"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "Join group live"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "You can rejoin anytime from the top bar."
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "Leave live stream?"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "The live stream continues for others"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "Others will remain in the live stream"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "Listening"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "Manage live"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "Manage or leave"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "Live messages turned off"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "Live messages turned on"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "Unmute"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "They will need host permission before unmuting again."
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "In voice live stream"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "Mute participant?"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "New participants can unmute"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "New participants start muted"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "Mute new participants"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "New joiners must be allowed to speak by hosts"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s online"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "Title, messages, mute new joiners, invite link"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "Room settings"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "Enter live title"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "Live title"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "Live title updated"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "RTMP URL & key"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "Hide key"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "Broadcast from OBS or external streaming tools"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "Could not load RTMP credentials"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "Loading RTMP credentials…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "Reset key"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "Stream key reset"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "Reset stream key"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "Keep your server URL and stream key private. Reset immediately if leaked."
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "Server URL"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "Show key"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "Stream key"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "Notifications, chats, and everything on your screen will be visible to everyone in the live stream."
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "Start sharing"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "Share your screen?"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s is speaking"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "Pick how to broadcast. You can manage settings anytime once live."
+    },
+    {
+      "name": "lv_start_now",
+      "value": "Start now"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "This stream is scheduled. Starting now notifies members and begins broadcasting immediately."
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "Start scheduled live now?"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "Stop share"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "View RTMP URL & key"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "Watch live stream"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "메시지 %s개 선택됨"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5초"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "구독자"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "차단된 구독자"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "채널 관리"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "가입 요청"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "채널 유형 및 링크"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "채널 소유자 작업"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "채널 설정"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "구독자 및 권한"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "구독자 차단"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "채널 다이렉트 메시지 관리"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "일부 세부정보를 불러오지 못했습니다. 표시된 값이 불완전할 수 있습니다."
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "멤버 상태를 불러올 수 없습니다. 다시 시도해 주세요."
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "공개 링크는 소유자만 변경할 수 있습니다."
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "이 채팅에는 여러 사용자 이름이 있으며, 여기에는 기본 공개 사용자 이름만 표시됩니다."
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "권한은 저장되었지만 직함/태그를 업데이트하지 못했습니다. 다시 시도해 주세요."
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "사용자 지정/유료 반응 %s개는 그대로 유지됩니다."
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "기존 만료 유지 (%s까지)"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "기존 제한 유지 (%s명)"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "링크 제한을 해제할까요?"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "만료 기간이 무제한으로 변경됩니다."
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "인원 제한이 무제한으로 변경됩니다."
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "%s이(가) 만든 폐기된 초대 링크를 모두 영구 삭제합니다. 활성 링크에는 영향이 없습니다."
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "이 폐기된 링크 기록은 영구적으로 삭제됩니다. 활성 링크는 유지됩니다."
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "이 요청을 거절할까요?"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "거절해도 차단되지 않으며 다시 신청할 수 있습니다."
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "범위: \"%s\" 출처의 모든 대기 요청(불러오지 않은 항목 포함)."
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "범위: 이 채팅의 모든 대기 요청(불러오지 않은 항목 포함)."
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "모든 요청 보기"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "불러옴 %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "연결 전 그룹 설정 변경 필요"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "계속하고 연결"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "\"%s\"은(는) 기본 그룹입니다. 연결하면 슈퍼그룹으로 영구 업그레이드되며 이전 대화가 새 멤버에게 공개됩니다. 계속할까요?"
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "\"%s\"은(는) 현재 새 멤버에게 기록이 숨겨져 있습니다. 연결하면 전체 기록이 공개됩니다. 계속할까요?"
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "업그레이드 및 기록 공개 필요"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "기록 공개 필요"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "되돌릴 수 없음: 확인 즉시 소유권을 잃게 됩니다."
+    },
+    {
+      "name": "mi_already_members",
+      "value": "선택한 사용자는 이미 참여 중입니다"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "이 채널에는 직접 추가할 수 없습니다. 초대 링크를 사용해 주세요."
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "추가하지 못했습니다. 다시 시도해 주세요."
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "채널 다이렉트 메시지"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "전체"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "읽지 않음"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "이름 또는 마지막 메시지 검색"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "불러온 대화의 이름과 마지막 메시지만 검색합니다"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "대화 이름과 마지막 메시지 검색"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "불러온 대화만 표시"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "더 불러오기"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "불러오는 중…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "더 이상 대화가 없습니다"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "추가 메시지를 불러오지 못했습니다"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "아직 메시지가 없습니다"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "이 채널로 보낸 메시지가 여기에 표시됩니다."
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "메시지를 불러올 수 없습니다"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "네트워크 연결을 확인하고 다시 시도하세요."
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "다시 불러오기"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "아직 일치하는 대화가 없습니다"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "이전 대화를 더 불러오거나 다른 검색어를 입력해 보세요."
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "일치하는 대화가 없습니다"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "다른 이름이나 검색어를 시도해 보세요."
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "검색 지우기"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "불러온 대화 중 읽지 않은 항목 없음"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "불러온 대화를 모두 읽었습니다."
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "읽지 않은 메시지가 없습니다"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "새로 읽지 않은 메시지가 여기에 표시됩니다."
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "모든 대화 보기"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "채널 다이렉트 메시지 검색"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "검색 종료"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "검색어 지우기"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "채널 다이렉트 메시지 불러오는 중"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "읽지 않음 %s개"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "읽지 않음으로 표시됨"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "대화 필터"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "최소화"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "미니 앱 복원"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "전화번호 공유"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "\"%1$s\"이(가) 내 전화번호에 접근하도록 허용하시겠습니까?"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "공유"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "설정"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "그룹에 봇 추가"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "채널에 봇 추가"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "\"%1$s\"을(를) 추가할 그룹 또는 채널 선택"
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "관리자로 추가"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "\"%1$s\"을(를) 다음 권한으로 \"%2$s\"의 관리자로 추가합니다:\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "관리자로 추가"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "\"%1$s\"에 봇을 추가했습니다"
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "봇 추가에 실패했습니다"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "추가할 수 있는 그룹이 없습니다"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "관리할 수 있는 채널이 없습니다"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "채팅 선택"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "공유 대상…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "봇 사용자 이름을 가져올 수 없습니다"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "미니 앱에서 나가시겠습니까?"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "미니 앱을 종료하거나 플로팅 버튼으로 최소화하여 백그라운드에서 계속 실행할 수 있습니다."
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "최소화하여 계속 실행"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "미니 앱 종료"
     }
   ]
 }

@@ -14394,175 +14394,175 @@
     },
     {
       "name": "dm_back_edit",
-      "value": "Back to edit"
+      "value": "Повернутися до редагування"
     },
     {
       "name": "dm_confirm_execute",
-      "value": "Confirm"
+      "value": "Підтвердити"
     },
     {
       "name": "dm_irreversible_note",
-      "value": "These actions cannot be undone. Please confirm before proceeding."
+      "value": "Ці дії неможливо скасувати. Будь ласка, підтвердьте перед продовженням."
     },
     {
       "name": "dm_review_steps",
-      "value": "The following actions will apply to %s:"
+      "value": "До %s буде застосовано такі дії:"
     },
     {
       "name": "dm_review_title",
-      "value": "Confirm scope"
+      "value": "Підтвердіть дію"
     },
     {
       "name": "ft_hide_general",
-      "value": "Hide General topic"
+      "value": "Сховати загальну тему"
     },
     {
       "name": "ft_show_general",
-      "value": "Show General topic"
+      "value": "Показати загальну тему"
     },
     {
       "name": "ga_add_admin",
-      "value": "Add admin"
+      "value": "Додати адміністратора"
     },
     {
       "name": "ga_admin_editable_note",
-      "value": "You can only edit admins appointed by you or with fewer rights."
+      "value": "Ви можете редагувати лише адміністраторів, призначених вами або з меншими правами."
     },
     {
       "name": "ga_admin_team_count",
-      "value": "Admin team (%s)"
+      "value": "Адміністратори (%s)"
     },
     {
       "name": "ga_admins_title",
-      "value": "Administrators"
+      "value": "Адміністратори"
     },
     {
       "name": "ga_all_sources",
-      "value": "All sources"
+      "value": "Усі джерела"
     },
     {
       "name": "ga_allow_all",
-      "value": "Allow all"
+      "value": "Дозволити все"
     },
     {
       "name": "ga_allowed_count",
-      "value": "%1$s / %2$s allowed"
+      "value": "Дозволено: %1$s із %2$s"
     },
     {
       "name": "ga_approve_all",
-      "value": "Approve all"
+      "value": "Схвалити всі"
     },
     {
       "name": "ga_approve_all_hint",
-      "value": "Approve all %s pending join requests in the current filter."
+      "value": "Схвалити всі запити на вступ (%s) у поточному фільтрі."
     },
     {
       "name": "ga_approve_all_q",
-      "value": "Approve all requests?"
+      "value": "Схвалити всі заявки?"
     },
     {
       "name": "ga_auto_delete_note",
-      "value": "Auto-delete only applies to new messages sent after changing this setting."
+      "value": "Автовидалення діє лише для нових повідомлень, надісланих після зміни цього налаштування."
     },
     {
       "name": "ga_auto_delete_summary",
-      "value": "Current: %s"
+      "value": "Зараз: %s"
     },
     {
       "name": "ga_avatar_updated",
-      "value": "Photo updated"
+      "value": "Фото оновлено"
     },
     {
       "name": "ga_back_to_admin",
-      "value": "Back to group admin"
+      "value": "До керування групою"
     },
     {
       "name": "ga_ban_member_q",
-      "value": "Ban this member?"
+      "value": "Заблокувати учасника?"
     },
     {
       "name": "ga_basic_group_type_note",
-      "value": "Basic groups do not support public usernames or join requests."
+      "value": "Звичайні групи не підтримують публічні імена та запити на вступ. Оновіть до супергрупи."
     },
     {
       "name": "ga_batch_approved_done",
-      "value": "All join requests approved"
+      "value": "Усі запити на вступ схвалено"
     },
     {
       "name": "ga_batch_declined_done",
-      "value": "All join requests declined"
+      "value": "Усі запити на вступ відхилено"
     },
     {
       "name": "ga_can_rejoin",
-      "value": "Can rejoin after removal"
+      "value": "Може повернутися після видалення"
     },
     {
       "name": "ga_cannot_rejoin",
-      "value": "Cannot rejoin while banned"
+      "value": "Не може повернутися під час блокування"
     },
     {
       "name": "ga_change_avatar",
-      "value": "Change photo"
+      "value": "Змінити фото"
     },
     {
       "name": "ga_chat_history",
-      "value": "Chat history"
+      "value": "Історія чату"
     },
     {
       "name": "ga_clean_sender_messages",
-      "value": "Also delete their messages"
+      "value": "Також видалити його повідомлення"
     },
     {
       "name": "ga_clear_bio",
-      "value": "Clear bio"
+      "value": "Очистити опис"
     },
     {
       "name": "ga_clear_bio_hint",
-      "value": "Clearing the bio removes the description from the group profile."
+      "value": "Після очищення опис більше не відображатиметься у профілі групи."
     },
     {
       "name": "ga_clear_bio_q",
-      "value": "Clear description?"
+      "value": "Очистити опис?"
     },
     {
       "name": "ga_clear_revoked",
-      "value": "Delete revoked links"
+      "value": "Видалити відкликані посилання"
     },
     {
       "name": "ga_clear_revoked_hint",
-      "value": "Permanently delete all revoked invite links created by you."
+      "value": "Назавжди видалити всі відкликані посилання-запрошення, створені вами."
     },
     {
       "name": "ga_clear_revoked_q",
-      "value": "Delete all revoked links?"
+      "value": "Видалити всі відкликані посилання?"
     },
     {
       "name": "ga_confirm_demote",
-      "value": "Revoke admin"
+      "value": "Зняти права"
     },
     {
       "name": "ga_confirm_mute",
-      "value": "Mute for %s"
+      "value": "Заглушити на %s"
     },
     {
       "name": "ga_confirm_private",
-      "value": "Make private"
+      "value": "Зробити приватною"
     },
     {
       "name": "ga_confirm_unban",
-      "value": "Unban"
+      "value": "Розблокувати"
     },
     {
       "name": "ga_copy_failed",
-      "value": "Copy failed"
+      "value": "Не вдалося скопіювати"
     },
     {
       "name": "ga_copy_link",
-      "value": "Copy link"
+      "value": "Копіювати посилання"
     },
     {
       "name": "ga_count_items",
-      "value": "%s items"
+      "value": "%s шт."
     },
     {
       "name": "ga_count_people",
@@ -14570,479 +14570,479 @@
     },
     {
       "name": "ga_create_link",
-      "value": "Create invite link"
+      "value": "Створити посилання-запрошення"
     },
     {
       "name": "ga_create_topics",
-      "value": "Create topics"
+      "value": "Створення тем"
     },
     {
       "name": "ga_created_by_me",
-      "value": "Created by me"
+      "value": "Створені мною"
     },
     {
       "name": "ga_decline_all",
-      "value": "Decline all"
+      "value": "Відхилити всі"
     },
     {
       "name": "ga_decline_all_hint",
-      "value": "Decline all %s pending join requests in the current filter."
+      "value": "Відхилити всі запити на вступ (%s) у поточному фільтрі."
     },
     {
       "name": "ga_decline_all_q",
-      "value": "Decline all requests?"
+      "value": "Відхилити всі заявки?"
     },
     {
       "name": "ga_default_perms_note",
-      "value": "Applies to all non-admin members unless overridden individually."
+      "value": "Діє для всіх учасників без прав адміністратора, якщо не встановлено окремі обмеження."
     },
     {
       "name": "ga_delete_link_q",
-      "value": "Delete this link?"
+      "value": "Видалити це посилання?"
     },
     {
       "name": "ga_delete_revoked_link",
-      "value": "Delete revoked link"
+      "value": "Видалити відкликане посилання"
     },
     {
       "name": "ga_deleted_account",
-      "value": "Deleted Account"
+      "value": "Видалений обліковий запис"
     },
     {
       "name": "ga_demote_hint",
-      "value": "This member will lose all administrator rights."
+      "value": "Цей учасник втратить усі права адміністратора."
     },
     {
       "name": "ga_demote_q",
-      "value": "Remove admin rights?"
+      "value": "Зняти права адміністратора?"
     },
     {
       "name": "ga_deny_all",
-      "value": "Deny all"
+      "value": "Заборонити все"
     },
     {
       "name": "ga_direct_join",
-      "value": "Direct join"
+      "value": "Прямий вступ"
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "Approve new members"
+      "value": "Схвалення прямого входу"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "New members joining via invite link require admin approval."
+      "value": "Діє лише для прямого входу; наявні посилання зберігають свої налаштування."
     },
     {
       "name": "ga_disabled",
-      "value": "Off"
+      "value": "Вимк."
     },
     {
       "name": "ga_edit_group_info",
-      "value": "Edit group info"
+      "value": "Зміна профілю групи"
     },
     {
       "name": "ga_edit_link",
-      "value": "Edit invite link"
+      "value": "Змінити посилання-запрошення"
     },
     {
       "name": "ga_edit_own_tag",
-      "value": "Edit own tag"
+      "value": "Змінити власний тег"
     },
     {
       "name": "ga_edit_restriction",
-      "value": "Edit restrictions"
+      "value": "Змінити обмеження"
     },
     {
       "name": "ga_enabled",
-      "value": "On"
+      "value": "Увімк."
     },
     {
       "name": "ga_expires_at",
-      "value": "Expires %s"
+      "value": "Дійсне до %s"
     },
     {
       "name": "ga_expiry_duration",
-      "value": "Expiration"
+      "value": "Термін дії"
     },
     {
       "name": "ga_expiry_forever",
-      "value": "No expiration"
+      "value": "Без терміну дії"
     },
     {
       "name": "ga_filter_by_source",
-      "value": "Filter by link"
+      "value": "Фільтр за посиланням"
     },
     {
       "name": "ga_group_default_off",
-      "value": "Disabled in group defaults"
+      "value": "Вимкнено в налаштуваннях групи"
     },
     {
       "name": "ga_group_members",
-      "value": "Members"
+      "value": "Учасники"
     },
     {
       "name": "ga_group_type_and_join",
-      "value": "Group type & join"
+      "value": "Тип групи та вступ"
     },
     {
       "name": "ga_group_type_title",
-      "value": "Group type"
+      "value": "Тип групи"
     },
     {
       "name": "ga_history_private_note",
-      "value": "When hidden, new members only see messages sent after they joined."
+      "value": "Якщо сховано, нові учасники бачитимуть лише повідомлення, надіслані після їхнього вступу."
     },
     {
       "name": "ga_history_public_locked",
-      "value": "Chat history is always visible in public groups."
+      "value": "У публічних групах історія чату завжди видима новим учасникам."
     },
     {
       "name": "ga_history_visible_new",
-      "value": "Chat history for new members"
+      "value": "Історія чату для нових учасників"
     },
     {
       "name": "ga_in_group_manage",
-      "value": "Member management"
+      "value": "Керування учасниками"
     },
     {
       "name": "ga_info_visible_note",
-      "value": "Group name, photo, and description are visible to all members."
+      "value": "Назва, фото й опис групи видимі всім учасникам."
     },
     {
       "name": "ga_invite_links_title",
-      "value": "Invite links"
+      "value": "Посилання-запрошення"
     },
     {
       "name": "ga_join_conditions",
-      "value": "Join settings"
+      "value": "Параметри вступу"
     },
     {
       "name": "ga_join_requests_title",
-      "value": "Join requests"
+      "value": "Запити на вступ"
     },
     {
       "name": "ga_join_rules",
-      "value": "Join rules"
+      "value": "Правила вступу"
     },
     {
       "name": "ga_joined_count",
-      "value": "%s joined"
+      "value": "Приєдналися: %s"
     },
     {
       "name": "ga_joining_group",
-      "value": "How to join"
+      "value": "Як приєднатися"
     },
     {
       "name": "ga_kind_basic",
-      "value": "Basic group"
+      "value": "Звичайна група"
     },
     {
       "name": "ga_kind_channel",
-      "value": "Channel"
+      "value": "Канал"
     },
     {
       "name": "ga_kind_forum",
-      "value": "Forum group"
+      "value": "Група з темами"
     },
     {
       "name": "ga_kind_supergroup",
-      "value": "Supergroup"
+      "value": "Супергрупа"
     },
     {
       "name": "ga_limit_none",
-      "value": "No limit"
+      "value": "Без ліміту"
     },
     {
       "name": "ga_link_created_no_copy",
-      "value": "Link created (copy failed)"
+      "value": "Посилання створено (не вдалося скопіювати)"
     },
     {
       "name": "ga_link_creator",
-      "value": "Creator"
+      "value": "Автор"
     },
     {
       "name": "ga_link_detail",
-      "value": "Link details"
+      "value": "Деталі посилання"
     },
     {
       "name": "ga_link_joined_members",
-      "value": "Joined via this link"
+      "value": "Приєдналися за цим посиланням"
     },
     {
       "name": "ga_link_name",
-      "value": "Link name"
+      "value": "Назва посилання"
     },
     {
       "name": "ga_link_name_hint",
-      "value": "Only visible to admins"
+      "value": "Видна лише адміністраторам"
     },
     {
       "name": "ga_links_active",
-      "value": "Active"
+      "value": "Активні"
     },
     {
       "name": "ga_links_revoked",
-      "value": "Revoked"
+      "value": "Відкликані"
     },
     {
       "name": "ga_load_failed_short",
-      "value": "Failed to load"
+      "value": "Помилка завантаження"
     },
     {
       "name": "ga_make_private_hint",
-      "value": "Your public username will be released and may be taken by someone else."
+      "value": "Ваше публічне ім'я користувача звільниться, і його може зайняти хтось інший."
     },
     {
       "name": "ga_make_private_q",
-      "value": "Make group private?"
+      "value": "Зробити групу приватною?"
     },
     {
       "name": "ga_manage_member",
-      "value": "Manage member"
+      "value": "Керування учасником"
     },
     {
       "name": "ga_manage_tags",
-      "value": "Manage tags"
+      "value": "Керування тегами"
     },
     {
       "name": "ga_manage_topics",
-      "value": "Manage topics"
+      "value": "Керування темами"
     },
     {
       "name": "ga_media_draft_note",
-      "value": "Changes take effect after you save permissions."
+      "value": "Зміни набудуть чинності після збереження дозволів."
     },
     {
       "name": "ga_member_limit",
-      "value": "User limit"
+      "value": "Ліміт учасників"
     },
     {
       "name": "ga_member_tag",
-      "value": "Member tag"
+      "value": "Тег учасника"
     },
     {
       "name": "ga_member_tag_hint",
-      "value": "Up to 16 characters, no emoji"
+      "value": "До 16 символів, без емодзі"
     },
     {
       "name": "ga_member_tag_note",
-      "value": "Visible to everyone in messages and the member list."
+      "value": "Видимий усім у повідомленнях і списку учасників."
     },
     {
       "name": "ga_members_can",
-      "value": "What members can do"
+      "value": "Що можуть робити учасники"
     },
     {
       "name": "ga_membership_section",
-      "value": "Membership"
+      "value": "Членство"
     },
     {
       "name": "ga_message_preview",
-      "value": "Message preview"
+      "value": "Попередній перегляд повідомлення"
     },
     {
       "name": "ga_mute_duration",
-      "value": "Mute duration"
+      "value": "Тривалість заглушення"
     },
     {
       "name": "ga_no_banned_members",
-      "value": "No banned members"
+      "value": "Немає заблокованих учасників"
     },
     {
       "name": "ga_no_invite_links",
-      "value": "No invite links yet"
+      "value": "Посилань-запрошень ще немає"
     },
     {
       "name": "ga_no_link_members",
-      "value": "No members joined via this link yet"
+      "value": "За цим посиланням ще ніхто не приєднався"
     },
     {
       "name": "ga_no_members_found",
-      "value": "No matching members"
+      "value": "Відповідних учасників не знайдено"
     },
     {
       "name": "ga_no_pending_requests",
-      "value": "No pending join requests"
+      "value": "Немає запитів на розгляд"
     },
     {
       "name": "ga_no_pending_requests_sub",
-      "value": "New requests will appear here when users apply to join."
+      "value": "Нові запити з'являтимуться тут, коли користувачі подаватимуть заявку на вступ."
     },
     {
       "name": "ga_no_pinned_messages",
-      "value": "No pinned messages"
+      "value": "Немає закріплених повідомлень"
     },
     {
       "name": "ga_no_restricted_members",
-      "value": "No restricted members"
+      "value": "Немає обмежених учасників"
     },
     {
       "name": "ga_not_applicable",
-      "value": "Not applicable"
+      "value": "Не застосовується"
     },
     {
       "name": "ga_ordinary_member",
-      "value": "Member"
+      "value": "Учасник"
     },
     {
       "name": "ga_other_links",
-      "value": "Other links"
+      "value": "Інші посилання"
     },
     {
       "name": "ga_pending_count",
-      "value": "%s pending"
+      "value": "Очікують: %s"
     },
     {
       "name": "ga_pending_requests_banner",
-      "value": "%s pending join requests"
+      "value": "Запитів на вступ очікує: %s"
     },
     {
       "name": "ga_pinned_count_title",
-      "value": "Pinned messages (%s)"
+      "value": "Закріплені повідомлення (%s)"
     },
     {
       "name": "ga_pinned_message",
-      "value": "Pinned message"
+      "value": "Закріплене повідомлення"
     },
     {
       "name": "ga_pinned_messages",
-      "value": "Pinned messages"
+      "value": "Закріплені повідомлення"
     },
     {
       "name": "ga_primary_link_note",
-      "value": "The primary link cannot be revoked, only reset to invalidate the old one."
+      "value": "Основне посилання не можна відкликати, але можна скинути, щоб старе перестало працювати."
     },
     {
       "name": "ga_private_group",
-      "value": "Private group"
+      "value": "Приватна група"
     },
     {
       "name": "ga_private_group_desc",
-      "value": "Joinable only via invite link"
+      "value": "Вступ лише за посиланням-запрошенням"
     },
     {
       "name": "ga_public_address",
-      "value": "Public link"
+      "value": "Публічне посилання"
     },
     {
       "name": "ga_public_group",
-      "value": "Public group"
+      "value": "Публічна група"
     },
     {
       "name": "ga_public_group_desc",
-      "value": "Anyone can find and join via public link"
+      "value": "Будь-хто може знайти та приєднатися за публічним посиланням"
     },
     {
       "name": "ga_quick_mute",
-      "value": "Quick mute"
+      "value": "Швидке заглушення"
     },
     {
       "name": "ga_quick_mute_hint",
-      "value": "Temporarily restrict this member from sending messages in %s."
+      "value": "Тимчасово обмежити цьому учаснику надсилання повідомлень у %s."
     },
     {
       "name": "ga_remove_member_hint",
-      "value": "The member will be removed and can rejoin later if invited."
+      "value": "Учасника буде видалено, і він зможе повернутися пізніше за запрошенням."
     },
     {
       "name": "ga_remove_member_q",
-      "value": "Remove this member?"
+      "value": "Видалити цього учасника?"
     },
     {
       "name": "ga_remove_tag",
-      "value": "Remove tag"
+      "value": "Видалити тег"
     },
     {
       "name": "ga_requests_bio_note",
-      "value": "Approved users join the group immediately."
+      "value": "Схвалені користувачі одразу приєднаються до групи."
     },
     {
       "name": "ga_requests_load_failed",
-      "value": "Could not load join requests. Tap to retry."
+      "value": "Не вдалося завантажити запити. Торкніться, щоб повторити."
     },
     {
       "name": "ga_requires_approval",
-      "value": "Requires approval"
+      "value": "Потрібне схвалення"
     },
     {
       "name": "ga_requires_approval_hint",
-      "value": "User limit is unavailable when approval is enabled."
+      "value": "Ліміт учасників недоступний, коли увімкнено схвалення запитів."
     },
     {
       "name": "ga_reset_primary",
-      "value": "Reset primary link"
+      "value": "Скинути основне посилання"
     },
     {
       "name": "ga_reset_primary_hint",
-      "value": "The previous primary link will stop working immediately."
+      "value": "Попереднє основне посилання негайно перестане працювати."
     },
     {
       "name": "ga_reset_primary_q",
-      "value": "Reset primary link?"
+      "value": "Скинути основне посилання?"
     },
     {
       "name": "ga_restore_group_default",
-      "value": "This member will regain default group permissions."
+      "value": "Цей учасник отримає стандартні дозволи групи."
     },
     {
       "name": "ga_restricted_and_banned",
-      "value": "Restricted & banned"
+      "value": "Обмежені та заблоковані"
     },
     {
       "name": "ga_restricted_banned_summary",
-      "value": "%1$s restricted · %2$s banned"
+      "value": "Обмежено: %1$s · Заблоковано: %2$s"
     },
     {
       "name": "ga_restricted_forever",
-      "value": "Restricted forever"
+      "value": "Обмежено назавжди"
     },
     {
       "name": "ga_retention_duration",
-      "value": "Retention time"
+      "value": "Час зберігання"
     },
     {
       "name": "ga_review_now",
-      "value": "Review"
+      "value": "Розглянути"
     },
     {
       "name": "ga_revoke_link",
-      "value": "Revoke link"
+      "value": "Відкликати посилання"
     },
     {
       "name": "ga_revoke_link_hint",
-      "value": "Once revoked, no one can join with this link."
+      "value": "Після відкликання ніхто не зможе приєднатися за цим посиланням."
     },
     {
       "name": "ga_revoke_link_q",
-      "value": "Revoke this link?"
+      "value": "Відкликати це посилання?"
     },
     {
       "name": "ga_rights_changed_locked",
-      "value": "You do not have permission to edit group settings."
+      "value": "У вас немає прав на зміну налаштувань групи."
     },
     {
       "name": "ga_role_footer_note",
-      "value": "Your current role is %s. Available options match your rights."
+      "value": "Ваша поточна роль: %s. Доступні опції відповідають вашим правам."
     },
     {
       "name": "ga_saved",
-      "value": "Saved"
+      "value": "Збережено"
     },
     {
       "name": "ga_search_members_hint",
-      "value": "Search members"
+      "value": "Пошук учасників"
     },
     {
       "name": "ga_section_members_rights",
-      "value": "Members & permissions"
+      "value": "Учасники та дозволи"
     },
     {
       "name": "ga_section_settings",
-      "value": "Settings"
+      "value": "Налаштування"
     },
     {
       "name": "ga_send_content",
-      "value": "Send media & content"
+      "value": "Надсилання медіа та контенту"
     },
     {
       "name": "ga_send_content_count",
@@ -15050,695 +15050,1419 @@
     },
     {
       "name": "ga_send_interval",
-      "value": "Message interval"
+      "value": "Інтервал повідомлень"
     },
     {
       "name": "ga_send_reactions",
-      "value": "Send reactions"
+      "value": "Надсилання реакцій"
     },
     {
       "name": "ga_send_text_messages",
-      "value": "Send text messages"
+      "value": "Надсилання текстових повідомлень"
     },
     {
       "name": "ga_separate_settings",
-      "value": "Additional settings"
+      "value": "Додаткові налаштування"
     },
     {
       "name": "ga_shown_in_group",
-      "value": "Shown in group"
+      "value": "Показується в групі"
     },
     {
       "name": "ga_slow_mode_headline",
-      "value": "Slow mode: %s"
+      "value": "Повільний режим: %s"
     },
     {
       "name": "ga_slow_mode_note",
-      "value": "Limits how often members can send messages. Admins are exempt."
+      "value": "Обмежує частоту надсилання повідомлень учасниками. Не стосується адміністраторів."
     },
     {
       "name": "ga_status_banned",
-      "value": "Banned"
+      "value": "Заблокований"
     },
     {
       "name": "ga_status_restricted",
-      "value": "Restricted"
+      "value": "Обмежений"
     },
     {
       "name": "ga_tab_all",
-      "value": "All"
+      "value": "Усі"
     },
     {
       "name": "ga_tab_banned",
-      "value": "Banned"
+      "value": "Заблоковані"
     },
     {
       "name": "ga_tab_restricted",
-      "value": "Restricted"
+      "value": "Обмежені"
     },
     {
       "name": "ga_tag_preview_sample",
-      "value": "Hello everyone, welcome!"
+      "value": "Усім привіт, ласкаво просимо!"
     },
     {
       "name": "ga_target_not_editable",
-      "value": "You cannot edit this administrator's rights."
+      "value": "Ви не можете змінювати права цього адміністратора."
     },
     {
       "name": "ga_time_hours_ago",
-      "value": "%sh ago"
+      "value": "%s год тому"
     },
     {
       "name": "ga_time_just_now",
-      "value": "Just now"
+      "value": "Щойно"
     },
     {
       "name": "ga_time_minutes_ago",
-      "value": "%sm ago"
+      "value": "%s хв тому"
     },
     {
       "name": "ga_unban",
-      "value": "Unban"
+      "value": "Розблокувати"
     },
     {
       "name": "ga_unban_hint",
-      "value": "%s will be able to rejoin via invite link."
+      "value": "%s зможе знову приєднатися за посиланням-запрошенням."
     },
     {
       "name": "ga_unban_q",
-      "value": "Unban this user?"
+      "value": "Розблокувати цього користувача?"
     },
     {
       "name": "ga_unpin_all",
-      "value": "Unpin all"
+      "value": "Відкріпити всі"
     },
     {
       "name": "ga_unpin_all_hint",
-      "value": "Unpin all messages in this group. Messages will not be deleted."
+      "value": "Відкріпити всі повідомлення в групі. Самі повідомлення не буде видалено."
     },
     {
       "name": "ga_unpin_all_q",
-      "value": "Unpin all messages?"
+      "value": "Відкріпити всі повідомлення?"
     },
     {
       "name": "ga_unrestrict",
-      "value": "Lift restrictions"
+      "value": "Зняти обмеження"
     },
     {
       "name": "ga_unrestrict_hint",
-      "value": "This member will regain default group permissions."
+      "value": "Цей учасник отримає стандартні дозволи групи."
     },
     {
       "name": "ga_unrestrict_q",
-      "value": "Lift restrictions?"
+      "value": "Зняти обмеження?"
     },
     {
       "name": "ga_until_time",
-      "value": "Until %s"
+      "value": "До %s"
     },
     {
       "name": "ga_view_link_requests",
-      "value": "View join requests"
+      "value": "Переглянути запити"
     },
     {
       "name": "ga_you_badge",
-      "value": "You"
+      "value": "Ви"
     },
     {
       "name": "mm_one_hour",
-      "value": "1 hour"
+      "value": "1 година"
     },
     {
       "name": "ga_upgrade_supergroup_title",
-      "value": "Upgrade to Supergroup"
+      "value": "Оновити до супергрупи"
     },
     {
       "name": "ga_upgrade_supergroup_desc",
-      "value": "Unlock granular permissions, event log, topics, and anti-spam"
+      "value": "Гнучкі права, журнал подій, теми й антиспам"
     },
     {
       "name": "ga_upgrade_supergroup_q",
-      "value": "Upgrade to Supergroup?"
+      "value": "Оновити до супергрупи?"
     },
     {
       "name": "ga_upgrade_supergroup_hint",
-      "value": "This action cannot be undone. Chat history and members will be preserved, and you will gain public links, event logs, anti-spam, topics, and granular permissions."
+      "value": "Цю дію неможливо скасувати. Історія та учасники збережуться, а ви отримаєте публічні посилання, останні дії, антиспам, теми та гнучкі дозволи."
     },
     {
       "name": "ga_upgrade_confirm",
-      "value": "Upgrade Now"
+      "value": "Оновити зараз"
     },
     {
       "name": "ga_upgrade_done",
-      "value": "Upgraded to supergroup"
+      "value": "Оновлено до супергрупи"
     },
     {
       "name": "ga_upgrade_note",
-      "value": "Only the owner can upgrade a basic group to a supergroup. The admin page will reopen automatically once done."
+      "value": "Лише власник може оновити звичайну групу до супергрупи. Сторінка керування відкриється автоматично."
     },
     {
       "name": "ga_send_welcome_messages",
-      "value": "Send Welcome Messages"
+      "value": "Надсилати вітання"
     },
     {
       "name": "ga_event_log_title",
-      "value": "Recent Actions"
+      "value": "Останні дії"
     },
     {
       "name": "ga_safety_title",
-      "value": "Safety & Privacy"
+      "value": "Безпека та приватність"
     },
     {
       "name": "ga_safety_on_count",
-      "value": "%s enabled"
+      "value": "Увімкнено: %s"
     },
     {
       "name": "ga_reactions_title",
-      "value": "Reactions"
+      "value": "Реакції"
     },
     {
       "name": "ga_reactions_all",
-      "value": "All reactions"
+      "value": "Усі реакції"
     },
     {
       "name": "ga_reactions_none",
-      "value": "Disabled"
+      "value": "Вимкнено"
     },
     {
       "name": "ga_reactions_some_count",
-      "value": "%s selected"
+      "value": "Вибрано: %s"
     },
     {
       "name": "ga_topics_discussion_title",
-      "value": "Topics & Discussion"
+      "value": "Теми та обговорення"
     },
     {
       "name": "ga_topics_on",
-      "value": "Topics enabled"
+      "value": "Теми увімкнено"
     },
     {
       "name": "ga_discussion_linked",
-      "value": "Linked"
+      "value": "Підключена"
     },
     {
       "name": "ga_discussion_unlinked",
-      "value": "Not linked"
+      "value": "Не підключена"
     },
     {
       "name": "ga_ownership_section",
-      "value": "Ownership"
+      "value": "Власність"
     },
     {
       "name": "ga_ownership_title",
-      "value": "Ownership & Danger Zone"
+      "value": "Власність і небезпечна зона"
     },
     {
       "name": "ga_event_recent",
-      "value": "Only actions from the past 48 hours are kept"
+      "value": "Зберігаються лише дії за останні 48 годин"
     },
     {
       "name": "ga_event_search_hint",
-      "value": "Search actor, content, or event..."
+      "value": "Пошук автора, вмісту або події..."
     },
     {
       "name": "ga_event_all_admins",
-      "value": "All"
+      "value": "Усі"
     },
     {
       "name": "ga_event_filter_title",
-      "value": "Filter Events"
+      "value": "Фільтр подій"
     },
     {
       "name": "ga_event_filter_members",
-      "value": "Members"
+      "value": "Учасники"
     },
     {
       "name": "ga_event_filter_messages",
-      "value": "Messages"
+      "value": "Повідомлення"
     },
     {
       "name": "ga_event_filter_perms",
-      "value": "Permissions"
+      "value": "Дозволи"
     },
     {
       "name": "ga_event_filter_settings",
-      "value": "Settings"
+      "value": "Налаштування"
     },
     {
       "name": "ga_event_filter_links",
-      "value": "Invite Links"
+      "value": "Запрошення"
     },
     {
       "name": "ga_event_filter_topics",
-      "value": "Topics"
+      "value": "Теми"
     },
     {
       "name": "ga_event_reset_filter",
-      "value": "Reset"
+      "value": "Скинути"
     },
     {
       "name": "ga_event_apply_filter",
-      "value": "Apply"
+      "value": "Застосувати"
     },
     {
       "name": "ga_event_empty",
-      "value": "No matching recent actions"
+      "value": "Немає відповідних останніх дій"
     },
     {
       "name": "ga_event_system_actor",
-      "value": "System / Telegram"
+      "value": "Система / Telegram"
     },
     {
       "name": "ga_event_antispam_badge",
-      "value": "Anti-spam"
+      "value": "Антиспам"
     },
     {
       "name": "ga_event_detail_title",
-      "value": "Event Details"
+      "value": "Деталі події"
     },
     {
       "name": "ga_event_type_label",
-      "value": "Action"
+      "value": "Дія"
     },
     {
       "name": "ga_event_before",
-      "value": "Before"
+      "value": "До"
     },
     {
       "name": "ga_event_after",
-      "value": "After"
+      "value": "Після"
     },
     {
       "name": "ga_event_impact",
-      "value": "Details"
+      "value": "Деталі"
     },
     {
       "name": "ga_event_appeal_antispam",
-      "value": "Report False Positive"
+      "value": "Повідомити про помилку"
     },
     {
       "name": "ga_event_appeal_sent",
-      "value": "False positive reported to Telegram"
+      "value": "Повідомлення про помилкове видалення надіслано в Telegram"
     },
     {
       "name": "ga_event_message_edited",
-      "value": "Edited a message"
+      "value": "Відредагував(ла) повідомлення"
     },
     {
       "name": "ga_event_message_deleted",
-      "value": "Deleted a message"
+      "value": "Видалив(ла) повідомлення"
     },
     {
       "name": "ga_event_message_pinned",
-      "value": "Pinned a message"
+      "value": "Закріпив(ла) повідомлення"
     },
     {
       "name": "ga_event_message_unpinned",
-      "value": "Unpinned a message"
+      "value": "Відкріпив(ла) повідомлення"
     },
     {
       "name": "ga_event_member_joined",
-      "value": "Joined the group"
+      "value": "Приєднався(-лася) до групи"
     },
     {
       "name": "ga_event_member_joined_link",
-      "value": "Joined via invite link"
+      "value": "Приєднався(-лася) за посиланням"
     },
     {
       "name": "ga_event_member_joined_request",
-      "value": "Joined by approval"
+      "value": "Приєднався(-лася) за запитом"
     },
     {
       "name": "ga_event_member_invited",
-      "value": "Invited a member"
+      "value": "Запросив(ла) учасника"
     },
     {
       "name": "ga_event_member_left",
-      "value": "Left the group"
+      "value": "Покинув(ла) групу"
     },
     {
       "name": "ga_event_member_promoted",
-      "value": "Changed admin rights"
+      "value": "Змінив(ла) права адміністратора"
     },
     {
       "name": "ga_event_member_restricted",
-      "value": "Changed member restrictions"
+      "value": "Змінив(ла) обмеження учасника"
     },
     {
       "name": "ga_event_member_tag_changed",
-      "value": "Changed member tag"
+      "value": "Змінив(ла) тег учасника"
     },
     {
       "name": "ga_event_title_changed",
-      "value": "Changed group title"
+      "value": "Змінив(ла) назву групи"
     },
     {
       "name": "ga_event_desc_changed",
-      "value": "Changed group description"
+      "value": "Змінив(ла) опис групи"
     },
     {
       "name": "ga_event_photo_changed",
-      "value": "Changed group photo"
+      "value": "Змінив(ла) фото групи"
     },
     {
       "name": "ga_event_username_changed",
-      "value": "Changed public username"
+      "value": "Змінив(ла) публічне посилання"
     },
     {
       "name": "ga_event_permissions_changed",
-      "value": "Changed default permissions"
+      "value": "Змінив(ла) дозволи за замовчуванням"
     },
     {
       "name": "ga_event_slow_mode_changed",
-      "value": "Changed slow mode delay"
+      "value": "Змінив(ла) повільний режим"
     },
     {
       "name": "ga_event_auto_delete_changed",
-      "value": "Changed auto-delete timer"
+      "value": "Змінив(ла) таймер автовидалення"
     },
     {
       "name": "ga_event_history_toggled",
-      "value": "Toggled chat history visibility"
+      "value": "Змінив(ла) видимість історії чату"
     },
     {
       "name": "ga_event_protected_toggled",
-      "value": "Toggled content protection"
+      "value": "Змінив(ла) захист контенту"
     },
     {
       "name": "ga_event_antispam_toggled",
-      "value": "Toggled aggressive anti-spam"
+      "value": "Змінив(ла) агресивний антиспам"
     },
     {
       "name": "ga_event_forum_toggled",
-      "value": "Toggled topics mode"
+      "value": "Змінив(ла) режим тем"
     },
     {
       "name": "ga_event_reactions_changed",
-      "value": "Changed available reactions"
+      "value": "Змінив(ла) доступні реакції"
     },
     {
       "name": "ga_event_linked_chat_changed",
-      "value": "Changed linked discussion group"
+      "value": "Змінив(ла) групу для обговорення"
     },
     {
       "name": "ga_event_link_edited",
-      "value": "Edited an invite link"
+      "value": "Змінив(ла) посилання-запрошення"
     },
     {
       "name": "ga_event_link_revoked",
-      "value": "Revoked an invite link"
+      "value": "Відкликав(ла) посилання-запрошення"
     },
     {
       "name": "ga_event_link_deleted",
-      "value": "Deleted an invite link"
+      "value": "Видалив(ла) посилання-запрошення"
     },
     {
       "name": "ga_event_topic_created",
-      "value": "Created a topic"
+      "value": "Створив(ла) тему"
     },
     {
       "name": "ga_event_topic_edited",
-      "value": "Edited a topic"
+      "value": "Змінив(ла) тему"
     },
     {
       "name": "ga_event_topic_closed_toggled",
-      "value": "Closed or reopened a topic"
+      "value": "Закрив(ла) або відкрив(ла) тему"
     },
     {
       "name": "ga_event_topic_hidden_toggled",
-      "value": "Hid or unhid a topic"
+      "value": "Сховав(ла) або показав(ла) тему"
     },
     {
       "name": "ga_event_topic_deleted",
-      "value": "Deleted a topic"
+      "value": "Видалив(ла) тему"
     },
     {
       "name": "ga_event_topic_pinned",
-      "value": "Pinned or unpinned a topic"
+      "value": "Закріпив(ла) або відкріпив(ла) тему"
     },
     {
       "name": "ga_event_unknown",
-      "value": "Other admin action"
+      "value": "Інша дія адміністратора"
     },
     {
       "name": "ga_safety_section_abuse",
-      "value": "Anti-Spam"
+      "value": "Антиспам"
     },
     {
       "name": "ga_safety_antispam",
-      "value": "Aggressive Anti-Spam"
+      "value": "Агресивний антиспам"
     },
     {
       "name": "ga_safety_antispam_sub",
-      "value": "Let Telegram automatically remove suspected spam. Appeals are available in Recent Actions."
+      "value": "Дозволити Telegram автоматично видаляти підозрілий спам. Оскаржити можна в «Останніх діях»."
     },
     {
       "name": "ga_safety_section_privacy",
-      "value": "Privacy & Visibility"
+      "value": "Конфіденційність і видимість"
     },
     {
       "name": "ga_safety_hide_members",
-      "value": "Hide Members"
+      "value": "Сховати учасників"
     },
     {
       "name": "ga_safety_hide_members_sub",
-      "value": "Only admins can view the full member list"
+      "value": "Лише адміністратори можуть бачити повний список учасників"
     },
     {
       "name": "ga_safety_section_messages",
-      "value": "Content Protection"
+      "value": "Захист контенту"
     },
     {
       "name": "ga_safety_protected_content",
-      "value": "Restrict Saving Content"
+      "value": "Заборонити копіювання"
     },
     {
       "name": "ga_safety_protected_content_sub",
-      "value": "Prevent members from forwarding, saving, or copying messages and media"
+      "value": "Заборонити учасникам пересилати, зберігати й копіювати повідомлення та медіа"
     },
     {
       "name": "ga_safety_view_events",
-      "value": "View Recent Actions & Appeals"
+      "value": "Останні дії та оскарження"
     },
     {
       "name": "ga_safety_footer_note",
-      "value": "Some options depend on group size and Telegram eligibility and will appear disabled when unavailable."
+      "value": "Деякі параметри залежать від розміру групи та вимог Telegram і будуть недоступні за обмежень."
     },
     {
       "name": "ga_reactions_members_can",
-      "value": "Allowed Reactions"
+      "value": "Дозволені реакції"
     },
     {
       "name": "ga_reactions_some",
-      "value": "Only selected reactions"
+      "value": "Лише вибрані реакції"
     },
     {
       "name": "ga_reactions_selected_count",
-      "value": "%s reactions selected"
+      "value": "Вибрано реакцій: %s"
     },
     {
       "name": "ga_reactions_footer_note",
-      "value": "When disabled, members cannot add reactions to messages in this chat."
+      "value": "Якщо вимкнено, учасники не зможуть додавати реакції до повідомлень у цьому чаті."
     },
     {
       "name": "ga_topics_mode_section",
-      "value": "Topics Mode"
+      "value": "Режим тем"
     },
     {
       "name": "ga_topics_mode_toggle",
-      "value": "Enable Topics"
+      "value": "Увімкнути теми"
     },
     {
       "name": "ga_topics_mode_note",
-      "value": "Organize group messages into separate topic threads. Admins can pin or hide topics."
+      "value": "Упорядкуйте повідомлення групи в окремі теми. Адміністратори можуть закріплювати або ховати теми."
     },
     {
       "name": "ga_topics_disabled_linked",
-      "value": "Unlink this group from its channel before enabling Topics."
+      "value": "Від'єднайте цю групу від каналу перед увімкненням тем."
     },
     {
       "name": "ga_join_to_send",
-      "value": "Join to Send Messages"
+      "value": "Вступ для надсилання повідомлень"
     },
     {
       "name": "ga_join_to_send_sub",
-      "value": "Require visitors in a linked discussion group to join before sending messages"
+      "value": "Відвідувачі пов'язаної групи обговорення мають спочатку вступити, щоб писати повідомлення"
     },
     {
       "name": "ga_discussion_section",
-      "value": "Discussion Group"
+      "value": "Група для обговорення"
     },
     {
       "name": "ga_discussion_group",
-      "value": "Discussion Group"
+      "value": "Група для обговорення"
     },
     {
       "name": "ga_not_linked",
-      "value": "Not linked"
+      "value": "Не підключена"
     },
     {
       "name": "ga_linked_channel",
-      "value": "Linked Channel"
+      "value": "Підключений канал"
     },
     {
       "name": "ga_discussion_link_from_channel",
-      "value": "To change or unlink the discussion group, manage it from the linked channel."
+      "value": "Щоб змінити або від'єднати групу для обговорення, керуйте нею зі зв'язаного каналу."
     },
     {
       "name": "ga_discussion_unavailable_forum",
-      "value": "Forum groups cannot be linked as a channel discussion group."
+      "value": "Групи з темами не можна підключити як групу обговорення каналу."
     },
     {
       "name": "ga_pick_discussion_title",
-      "value": "Choose Discussion Group"
+      "value": "Оберіть групу для обговорення"
     },
     {
       "name": "ga_no_suitable_discussions",
-      "value": "No suitable supergroups found (must be owned by you and not a forum)"
+      "value": "Відповідних супергруп не знайдено (потрібно бути власником, без тем)"
     },
     {
       "name": "ga_unlink_discussion",
-      "value": "Unlink Discussion Group"
+      "value": "Від'єднати групу обговорення"
     },
     {
       "name": "ga_unlink_discussion_q",
-      "value": "Unlink Discussion Group?"
+      "value": "Відв’язати групу обговорень?"
     },
     {
       "name": "ga_unlink_discussion_hint",
-      "value": "New channel posts will no longer appear in the group. Existing messages remain intact."
+      "value": "Нові дописи каналу більше не з'являтимуться в групі. Наявні повідомлення залишаться."
     },
     {
       "name": "ga_danger_section",
-      "value": "Danger Zone"
+      "value": "Небезпечна зона"
     },
     {
       "name": "ga_ownership_creator_only",
-      "value": "Only the owner can transfer ownership or delete this group."
+      "value": "Лише власник може передати права власності або видалити цю групу."
     },
     {
       "name": "ga_transfer_title",
-      "value": "Transfer Ownership"
+      "value": "Передати власність"
     },
     {
       "name": "ga_transfer_entry_sub",
-      "value": "Transfer creator rights to another member"
+      "value": "Передати права власника іншому учаснику"
     },
     {
       "name": "ga_transfer_desc",
-      "value": "The selected member will become the new owner and your role will change to administrator. Two-step verification password is required."
+      "value": "Обраний учасник стане новим власником, а ваша роль зміниться на адміністратора. Потрібен пароль 2FA."
     },
     {
       "name": "ga_transfer_pick_recipient",
-      "value": "Choose New Owner"
+      "value": "Оберіть нового власника"
     },
     {
       "name": "ga_recipient_admin",
-      "value": "Admin"
+      "value": "Адміністратор"
     },
     {
       "name": "ga_recipient_member",
-      "value": "Member"
+      "value": "Учасник"
     },
     {
       "name": "ga_transfer_elig_ok",
-      "value": "Your account is eligible to transfer ownership."
+      "value": "Ваш обліковий запис відповідає вимогам для передачі власності."
     },
     {
       "name": "ga_transfer_elig_2fa_needed",
-      "value": "Enable Two-Step Verification in Privacy & Security before transferring ownership."
+      "value": "Увімкніть двоетапну перевірку (2FA) в розділі «Конфіденційність і безпека» перед передачею власності."
     },
     {
       "name": "ga_transfer_elig_pw_fresh",
-      "value": "Your 2FA password was changed too recently. Try again in %s."
+      "value": "Ваш пароль 2FA було змінено занадто недавно. Спробуйте знову через %s."
     },
     {
       "name": "ga_transfer_elig_session_fresh",
-      "value": "This session is too new. Try again in %s."
+      "value": "Цей сеанс занадто новий. Спробуйте знову через %s."
     },
     {
       "name": "ga_transfer_elig_unknown",
-      "value": "Unable to verify transfer eligibility right now."
+      "value": "Зараз не вдалося перевірити можливість передачі власності."
     },
     {
       "name": "ga_transfer_headline",
-      "value": "Transfer ownership to %s"
+      "value": "Передати власність %s"
     },
     {
       "name": "ga_transfer_ack",
-      "value": "I understand I cannot reclaim ownership myself"
+      "value": "Я розумію, що не зможу повернути власність самостійно"
     },
     {
       "name": "ga_transfer_next_verify",
-      "value": "Continue to Password Verification"
+      "value": "Перейти до перевірки пароля"
     },
     {
       "name": "ga_transfer_verify_2fa",
-      "value": "Verify 2FA Password"
+      "value": "Підтвердити пароль 2FA"
     },
     {
       "name": "ga_transfer_2fa_hint",
-      "value": "Enter your Telegram Two-Step Verification password to confirm."
+      "value": "Введіть пароль двоетапної перевірки Telegram для підтвердження."
     },
     {
       "name": "ga_transfer_password_hint",
-      "value": "2FA Password"
+      "value": "Пароль 2FA"
     },
     {
       "name": "ga_transfer_confirm_btn",
-      "value": "Confirm Transfer"
+      "value": "Підтвердити передачу"
     },
     {
       "name": "ga_transfer_wrong_password",
-      "value": "Incorrect password. Please try again."
+      "value": "Невірний пароль. Спробуйте ще раз."
     },
     {
       "name": "ga_transfer_done",
-      "value": "Ownership transferred"
+      "value": "Права власності передано"
     },
     {
       "name": "ga_transfer_footer_note",
-      "value": "Ownership transfer requires 2FA and Telegram session security checks."
+      "value": "Передача власності потребує 2FA та перевірки безпеки сеансу Telegram."
     },
     {
       "name": "ga_please_verify",
-      "value": "Please enter your 2FA password"
+      "value": "Введіть пароль 2FA"
     },
     {
       "name": "ga_dissolve_title",
-      "value": "Delete Group"
+      "value": "Видалити групу"
     },
     {
       "name": "ga_dissolve_entry_sub",
-      "value": "Permanently delete the group for everyone"
+      "value": "Назавжди видалити групу для всіх"
     },
     {
       "name": "ga_dissolve_headline",
-      "value": "Delete \"%s\" permanently?"
+      "value": "Видалити «%s» назавжди?"
     },
     {
       "name": "ga_dissolve_impact",
-      "value": "This deletes the group and all messages for all %s members."
+      "value": "Групу та всі повідомлення буде видалено для всіх учасників (%s)."
     },
     {
       "name": "ga_dissolve_input_label",
-      "value": "Type the exact group title to confirm"
+      "value": "Введіть точну назву групи для підтвердження"
     },
     {
       "name": "ga_dissolve_ack",
-      "value": "I understand this action cannot be undone"
+      "value": "Я розумію, що ця дія незворотна"
     },
     {
       "name": "ga_dissolve_confirm_btn",
-      "value": "Delete Group Permanently"
+      "value": "Видалити групу назавжди"
     },
     {
       "name": "ga_dissolve_done",
-      "value": "Group deleted"
+      "value": "Групу видалено"
     },
     {
       "name": "ga_dissolve_footer_note",
-      "value": "Once deleted, invite links and history cannot be recovered."
+      "value": "Після видалення посилання-запрошення та історію неможливо буде відновити."
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "Action failed: %s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "Allow live messages"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "Viewers can send comments and reactions during the live stream"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "Allowed %s to speak"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "Audio live"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "Voice stage"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "Cam off"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "Cam on"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "The host has not allowed you to unmute"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "Channel"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "Choose broadcast mode"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "Everyone will be disconnected immediately. This action cannot be undone."
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "End live"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "End live for everyone?"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "Keep live"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "Copy invite link"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "Live chat"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "Disconnect all viewers and end this live stream now"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "Confirm end for all"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "End for everyone"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "Close the stream and disconnect everyone"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "Enter live"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "Keep editing"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "Posted to channel"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "Live chat unavailable"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "This message cannot be posted to live chat right now. Sending it to the channel makes it visible to all subscribers. Continue?"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "Flip"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "Voice chat, camera, and screen sharing"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "Invite link copied"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "No invite link available"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "Join group live"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "You can rejoin anytime from the top bar."
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "Leave live stream?"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "The live stream continues for others"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "Others will remain in the live stream"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "Listening"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "Manage live"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "Manage or leave"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "Live messages turned off"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "Live messages turned on"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "Unmute"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "They will need host permission before unmuting again."
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "In voice live stream"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "Mute participant?"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "New participants can unmute"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "New participants start muted"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "Mute new participants"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "New joiners must be allowed to speak by hosts"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s online"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "Title, messages, mute new joiners, invite link"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "Room settings"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "Enter live title"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "Live title"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "Live title updated"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "RTMP URL & key"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "Hide key"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "Broadcast from OBS or external streaming tools"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "Could not load RTMP credentials"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "Loading RTMP credentials…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "Reset key"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "Stream key reset"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "Reset stream key"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "Keep your server URL and stream key private. Reset immediately if leaked."
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "Server URL"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "Show key"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "Stream key"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "Notifications, chats, and everything on your screen will be visible to everyone in the live stream."
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "Start sharing"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "Share your screen?"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s is speaking"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "Pick how to broadcast. You can manage settings anytime once live."
+    },
+    {
+      "name": "lv_start_now",
+      "value": "Start now"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "This stream is scheduled. Starting now notifies members and begins broadcasting immediately."
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "Start scheduled live now?"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "Stop share"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "View RTMP URL & key"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "Watch live stream"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "Вибрано повідомлень: %s"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5 с"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "Підписники"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "Заблоковані підписники"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "Керування каналом"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "Заявки на приєднання"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "Тип каналу та посилання"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "Дії власника"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "Налаштування каналу"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "Підписники та права"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "Блокування підписників"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "Керування особистими повідомленнями"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "Не вдалося завантажити частину відомостей. Дані можуть бути неповними."
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "Не вдалося завантажити статус учасника. Спробуйте ще раз."
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "Змінювати публічне посилання може лише власник."
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "Цей чат має кілька імен користувачів; тут показано основне."
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "Права збережено, але не вдалося оновити тег/титул. Спробуйте ще раз."
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "Буде збережено особливих/платних реакцій: %s."
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "Зберегти термін (до %s)"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "Зберегти ліміт (%s)"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "Зняти обмеження посилання?"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "Термін дії зміниться на безстроковий."
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "Ліміт користувачів стане необмеженим."
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "Назавжди видалити всі відкликані посилання, створені %s. Активні посилання не зміняться."
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "Запис про відкликане посилання буде видалено назавжди."
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "Відхилити цю заявку?"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "Відхилення не блокує користувача."
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "Область: усі заявки з «%s» (включно з незавантаженими)."
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "Область: усі заявки в цьому чаті (включно з незавантаженими)."
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "Показати всі заявки"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "Завантажено: %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "Потрібна зміна групи"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "Продовжити та прив’язати"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "«%s» — звичайна група. Прив’язка назавжди оновить її до супергрупи й відкриє історію новим учасникам."
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "У «%s» історію приховано. Прив’язка відкриє історію новим учасникам. Продовжити?"
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "Потрібне оновлення та відкриття історії"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "Потрібно відкрити історію"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "Незворотно: після підтвердження ви одразу втратите права власника."
+    },
+    {
+      "name": "mi_already_members",
+      "value": "Вибрані користувачі вже в чаті"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "Неможливо напряму додавати учасників до каналу. Використайте посилання-запрошення."
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "Не вдалося додати учасників. Спробуйте ще раз."
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "Особисті повідомлення каналу"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "Усі"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "Непрочитані"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "Пошук за ім’ям або повідомленням"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "Пошук лише серед завантажених діалогів"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "Пошук за іменами й останніми повідомленнями"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "Лише завантажені діалоги"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "Завантажити ще"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "Завантаження…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "Більше діалогів немає"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "Не вдалося завантажити ще"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "Особистих повідомлень ще немає"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "Повідомлення цьому каналу з’являться тут."
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "Не вдалося завантажити повідомлення"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "Перевірте з’єднання з мережею та повторіть."
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "Перезавантажити"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "Збігів поки не знайдено"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "Завантажте раніші діалоги або змініть запит."
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "Немає відповідних діалогів"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "Спробуйте інше ім’я або ключове слово."
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "Очистити пошук"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "Серед завантажених немає непрочитаних"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "Усі завантажені діалоги вже прочитано."
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "Немає непрочитаних повідомлень"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "Нові непрочитані повідомлення з’являться тут."
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "Показати всі діалоги"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "Пошук особистих повідомлень каналу"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "Вийти з пошуку"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "Очистити запит"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "Завантаження особистих повідомлень каналу"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "Непрочитаних: %s"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "Позначено як непрочитане"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "Фільтр діалогів"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "Згорнути"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "Відкрити мінізастосунок"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "Поділитися номером"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "Дозволити «%1$s» отримати ваш номер телефону?"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "Поділитися"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "Налаштування"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "Додати бота до групи"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "Додати бота до каналу"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "Виберіть групу або канал для «%1$s»"
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "Призначити адміністратором"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "Додати «%1$s» адміністратором у «%2$s» із такими правами:\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "Додати"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "Бота додано до «%1$s»"
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "Не вдалося додати бота"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "Немає відповідних груп"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "Немає каналів з правами керування"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "Виберіть чат"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "Поділитися в…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "Не вдалося отримати імʼя бота"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "Вийти з мінізастосунку?"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "Ви можете вийти з мінізастосунку або згорнути його у плаваючу кнопку для роботи у фоні."
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "Згорнути у фон"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "Вийти з мінізастосунку"
     }
   ]
 }

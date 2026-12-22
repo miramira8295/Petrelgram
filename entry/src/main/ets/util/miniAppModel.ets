@@ -18,6 +18,25 @@ export interface MiniAppResult {
   requireSameOrigin: boolean;
 }
 
+export function isSameMiniAppLaunch(current: MiniAppLaunch | null, next: MiniAppLaunch): boolean {
+  if (current === null) { return false; }
+  if (current.botUserId <= 0 || current.botUserId !== next.botUserId) { return false; }
+  if (current.kind !== next.kind) { return false; }
+  const curUrl: string = (current.url ?? '').trim();
+  const nextUrl: string = (next.url ?? '').trim();
+  const curShort: string = (current.shortName ?? '').trim();
+  const nextShort: string = (next.shortName ?? '').trim();
+  const curStart: string = (current.startParameter ?? '').trim();
+  const nextStart: string = (next.startParameter ?? '').trim();
+  if (curUrl !== nextUrl) { return false; }
+  if (curShort !== nextShort) { return false; }
+  if (curStart !== nextStart) { return false; }
+  if (current.kind === 'web' || current.kind === 'attach' || current.kind === 'main') {
+    return current.chatId === next.chatId;
+  }
+  return true;
+}
+
 export function resolveMessageMiniAppBotId(
   viaBotUserId: number, senderIsUser: boolean, senderId: number
 ): number {

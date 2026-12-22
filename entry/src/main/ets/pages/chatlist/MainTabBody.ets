@@ -2,8 +2,8 @@ import { navigationHaptics } from '../../services/NavigationHaptics';
 import { OneShotFrameCallback } from '../../util/oneShotFrameCallback';
 import { ChatListRowState, ChatRowFlags } from './ChatListRowState';
 import { FOLDER_TAGS_ENABLED, FolderInfo } from '../../store/FolderStore';
-import { EDGE_OVERLAY_VP } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_FORCE_OFF, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_LIST_BOTTOM, KEY_EDGE_BLUR_LIST_TOP, KEY_EDGE_BLUR_ON,
@@ -27,8 +27,7 @@ import { getChatStore, getFolderStore } from '../../tdkit/Globals';
 import { ChatEntry, effectiveMuted } from '../../store/ChatEntry';
 import { CHAT_ROW_VERTICAL_GUTTER, ChatRow } from './ChatRow';
 import { ChatRowSpec, chatRowSpec } from '../../util/chatRowMetrics';
-import { KEY_FORCE_SINGLE_COLUMN } from '../../store/AppSettings';
-import { KEY_APP_BG_ON } from '../../store/AppSettings';
+import { KEY_APP_BG_ON, KEY_FORCE_SINGLE_COLUMN } from '../../store/AppSettings';
 import { MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import {
   KEY_SURFACE_GLASS_ON, SURFACE_GLASS_EPOCH, SURFACE_GLASS_ON_DEFAULT, surfaceGlassFill
@@ -91,6 +90,7 @@ export struct MainTabBody {
   // 材质纪元让用户改厚度/光感后这一行跟着重绘（同 ChatRow）。
   @StorageProp(MATERIAL_EPOCH) private materialEpoch: number = 0;
   @StorageProp(KEY_APP_BG_ON) private appWallpaperOn: boolean = false;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
   // 归档卡片跟会话卡片走同一个「界面模糊质感」开关（见 archiveGlassOn）。
   @StorageProp(KEY_SURFACE_GLASS_ON) private surfaceGlass: boolean = SURFACE_GLASS_ON_DEFAULT;
   @StorageProp(SURFACE_GLASS_EPOCH) private surfaceGlassEpoch: number = 0;
@@ -890,7 +890,13 @@ export struct MainTabBody {
           }
         },
         edgeEffect: CHAT_SWIPE_EDGE_EFFECT
-      } as SwipeActionOptions : {} as SwipeActionOptions);
+      } as SwipeActionOptions : {} as SwipeActionOptions)
+      .transition(
+        TransitionEffect.OPACITY.combine(TransitionEffect.translate({ x: 12 })).animation({
+          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180),
+          curve: Curve.EaseOut
+        })
+      );
   }
 
   @Builder
@@ -930,6 +936,7 @@ export struct MainTabBody {
     // 容器上顶了 EDGE_OVERLAY_VP（见 build 里的负 margin），列表内容的起点跟着
     // 一起上移了；这里补回来，首行才不会被屏幕顶边切掉（之前只露出未读数角标）。
     .contentStartOffset(this.listStartInset())
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.BOTTOM])
     .onWillScroll((offset: number, _state: ScrollState, source: ScrollSource): ScrollResult => {
       if (this.archiveGesture.settling) {
         return { offsetRemain: source === ScrollSource.SCROLLER_ANIMATION || source === ScrollSource.SCROLLER ? offset : 0 };
@@ -1042,14 +1049,12 @@ export struct MainTabBody {
       // Fixed viewport: archive and chats move together inside the same list.
       Stack() {
         this.chatList();
-        if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-          ScrollEdgeBlurOverlay({
-            showTop: this.edgeBlurTopActive(),
-            showBottom: this.edgeBlurBottomActive()
-          });
-        }
       }
       .width('100%')
+      // 边缘虚化遵循用户设置与转场渲染门控；关闭或转场期间通过 ScrollEdgeBlurBinder 彻底摘除 linearGradientBlur。
+      .attributeModifier(this.edgeBlur.bind(
+        edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+        this.listViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()))
       .onAreaChange((_old: Area, area: Area): void => {
         const h: number = Number(area.height);
         if (h > 0 && Math.abs(h - this.listViewH) > 0.5) {

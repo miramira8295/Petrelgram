@@ -1,8 +1,10 @@
 import { showToast } from '../../util/toast';
+import { handleMiniAppBackPress } from '../../util/miniAppRuntime';
 import { router, promptAction } from '@kit.ArkUI';
 import { ContactsStore, ContactItem } from '../../store/ContactsStore';
 import { TD_SESSION_EPOCH, TD_ACCOUNT_SWITCHING } from '../../tdkit/AccountRegistry';
 import { loadMemberInviteContext, submitMemberInvites } from '../../util/chatMemberInvite';
+import { gaErrorText } from '../groupadmin/GroupAdminShared';
 import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -95,6 +97,8 @@ struct NewGroupPage {
   @State addToChatId: number = 0;
   @State inviteReady: boolean = false;
   @State inviteTargetTitle: string = '';
+  @State inviteIsBasicGroup: boolean = false;
+  @State inviteChannelBlocked: boolean = false;
   private inviteExcludedIds: Set<number> = new Set<number>();
   private inviteClient: TdClient | null = null;
   private inviteEpoch: number = 0;
@@ -115,18 +119,27 @@ struct NewGroupPage {
         this.addToChatId, (): boolean => this.inviteCurrent());
       if (!this.inviteCurrent()) { return; }
       this.inviteTargetTitle = context.title;
+      this.inviteIsBasicGroup = context.isBasicGroup;
+      this.inviteChannelBlocked = context.channelDirectAddBlocked === true;
       this.inviteExcludedIds.add(context.selfUserId);
       this.maxSelectableMembers = context.maxSelectable;
-      this.inviteReady = true;
+      this.inviteReady = !this.inviteChannelBlocked;
+      if (this.inviteChannelBlocked) {
+        this.createError = str('mi_channel_use_invite_link');
+      }
       this.syncContactsData();
     } catch (error) {
       if (!this.inviteCurrent()) { return; }
-      this.createError = str('mi_failed', (error as Error).message);
+      this.createError = gaErrorText((error as Error).message, str('mi_failed_generic'));
     }
   }
 
   private async addMembers(): Promise<void> {
     if (!this.createActionEnabled() || this.inviteClient === null || !this.inviteCurrent()) { return; }
+    if (this.inviteChannelBlocked) {
+      this.createError = str('mi_channel_use_invite_link');
+      return;
+    }
     this.creating = true;
     this.createError = '';
     try {
@@ -134,10 +147,12 @@ struct NewGroupPage {
       const result = await submitMemberInvites(
         (request: TdRequest, timeoutMs: number): Promise<TdObject> => client.send(request, timeoutMs),
         this.addToChatId, this.selectedIds.slice(),
-        (): boolean => this.inviteCurrent());
+        (): boolean => this.inviteCurrent(), 0);
       if (!this.inviteCurrent()) { return; }
       for (const id of [...result.addedUserIds, ...result.existingUserIds]) { this.inviteExcludedIds.add(id); }
-      this.maxSelectableMembers = Math.max(0, this.maxSelectableMembers - result.addedUserIds.length);
+      if (this.inviteIsBasicGroup) {
+        this.maxSelectableMembers = Math.max(0, this.maxSelectableMembers - result.addedUserIds.length);
+      }
       this.selectedIds = result.failedUserIds;
       this.syncContactsData();
       if (result.failedUserIds.length > 0) {
@@ -145,6 +160,8 @@ struct NewGroupPage {
       } else {
         if (result.addedUserIds.length > 0) {
           showToast(str('mi_added', result.addedUserIds.length));
+        } else if (result.existingUserIds.length > 0) {
+          showToast(str('mi_already_members'));
         }
         this.getUIContext().getRouter().back();
       }
@@ -152,7 +169,11 @@ struct NewGroupPage {
       if (!this.inviteCurrent()) { return; }
       const message = (error as Error).message;
       this.creationOutcomeUnknown = requestOutcomeUncertain(message) || message === 'INVITE_RESULT_UNKNOWN';
-      this.createError = this.creationOutcomeUnknown ? str('mi_timeout') : str('mi_failed', message);
+      this.createError = this.creationOutcomeUnknown
+        ? str('mi_timeout')
+        : (message === 'CHANNEL_DIRECT_ADD_LIMIT'
+          ? str('mi_channel_use_invite_link')
+          : gaErrorText(message, str('mi_failed_generic')));
     } finally {
       // 会话变化时丢弃旧结果，同时解除仍存活页面的返回锁。
       if (this.active) { this.creating = false; }
@@ -243,6 +264,7 @@ struct NewGroupPage {
   }
 
   onBackPress(): boolean {
+    if (handleMiniAppBackPress()) { return true; }
     if (this.creating || this.openingCreatedChat) { return true; }
     if (this.naming) {
       this.back();
@@ -434,7 +456,7 @@ struct NewGroupPage {
     }
     if (!this.naming) { return !this.loading; }
     if (this.creating || this.openingCreatedChat || this.creationOutcomeUnknown) { return false; }
-    if (this.createdChatId > 0) { return true; }
+    if (this.createdChatId !== 0) { return true; }
     // 频道不要求成员（创建后可选拉人）。
     return newGroupTitleError(this.title) === '' &&
       (this.kind === 'channel' || this.selectedIds.length > 0);
@@ -445,12 +467,12 @@ struct NewGroupPage {
     if (!this.naming) { return str('next'); }
     if (this.openingCreatedChat) { return str('opening'); }
     if (this.creating) { return str('creating'); }
-    if (this.createdChatId > 0) { return str('open'); }
+    if (this.createdChatId !== 0) { return str('open'); }
     return str('create');
   }
 
   private createGroup(): void {
-    if (this.createdChatId > 0) {
+    if (this.createdChatId !== 0) {
       this.openCreatedGroup();
       return;
     }
@@ -482,7 +504,7 @@ struct NewGroupPage {
       if (!this.active || sequence !== this.creationSequence) { return; }
       this.creating = false;
       const parsed: NewBasicGroupResult = parseNewBasicGroupResult(result);
-      if (parsed.chatId <= 0) {
+      if (parsed.chatId === 0) {
         // A malformed success must never turn the Create button back into a
         // second create request; the first group may already exist remotely.
         this.creationOutcomeUnknown = true;
@@ -529,7 +551,7 @@ struct NewGroupPage {
       if (!this.active || sequence !== this.creationSequence) { return; }
       this.creating = false;
       const chatId: number = (result['id'] as number | undefined) ?? 0;
-      if (chatId <= 0) {
+      if (chatId === 0) {
         this.creationOutcomeUnknown = true;
         this.createError = str('ng_result_unknown');
         return;
@@ -566,7 +588,7 @@ struct NewGroupPage {
 
   private openCreatedGroup(): void {
     const chatId = this.createdChatId;
-    if (chatId <= 0 || this.openingCreatedChat) { return; }
+    if (chatId === 0 || this.openingCreatedChat) { return; }
     this.openingCreatedChat = true;
     this.createError = '';
     const params: Record<string, Object> = { 'chatId': chatId };

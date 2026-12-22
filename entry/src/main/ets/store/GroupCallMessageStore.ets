@@ -127,6 +127,15 @@ export class GroupCallMessageStore {
     if (senderType === 'messageSenderUser') {
       const userName = this.users.displayName(senderId);
       senderName = userName !== '' ? userName : (knownName !== '' ? knownName : str('gcm_viewer'));
+      const cachedAvatar = this.users.avatarPath(senderId);
+      if (cachedAvatar !== '') {
+        this.senderAvatars.set(senderKey, cachedAvatar);
+      } else {
+        const photoFileId = this.users.photoFileId(senderId);
+        if (photoFileId > 0) {
+          this.requestAvatar(photoFileId, senderKey);
+        }
+      }
       this.users.ensure(senderId);
     } else if (senderType === 'messageSenderChat') {
       senderName = knownName !== '' ? knownName : str('gn_channel');
@@ -177,6 +186,16 @@ export class GroupCallMessageStore {
 
   private onSendFailed(update: TdObject): void {
     if (((update['group_call_id'] as number | undefined) ?? 0) !== this.groupCallId) { return; }
+    const failedMessageId = (update['message_id'] as number | undefined) ?? 0;
+    if (failedMessageId !== 0) {
+      const prevLen = this.messages.length;
+      this.messages = this.messages.filter(
+        (m: GroupCallMessageEntry): boolean => m.id !== failedMessageId
+      );
+      if (this.messages.length !== prevLen) {
+        this.notify();
+      }
+    }
     const error = update['error'] as TdObject | undefined;
     const message = error !== undefined
       ? ((error['message'] as string | undefined) ?? str('gcm_send_failed'))

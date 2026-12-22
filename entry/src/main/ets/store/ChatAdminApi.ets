@@ -1,5 +1,5 @@
 import { getTdClient } from '../tdkit/Globals';
-import { TdObject, TdRequest } from '../tdkit/TdTypes';
+import { TdError, TdObject, TdRequest } from '../tdkit/TdTypes';
 import { str } from '../util/strings';
 import {
   AdminRights, adminRightsFromTd, adminRightsToTd, allAdminRights, isActiveCreatorStatus
@@ -148,6 +148,10 @@ export interface GroupAdminSnapshot {
   hasAggressiveAntiSpamEnabled: boolean;
   canToggleAggressiveAntiSpam: boolean;
   linkedChatId: number;
+  fullInfoLoaded?: boolean;
+  fullInfoError?: string;
+  canBeDeletedForAllUsers?: boolean;
+  hasMultipleUsernames?: boolean;
 }
 
 export interface ChatEventLogPage {
@@ -162,6 +166,8 @@ export interface DiscussionChatOption {
   username: string;
   avatarFileId: number;
   memberCount: number;
+  isBasicGroup?: boolean;
+  isAllHistoryAvailable?: boolean;
 }
 
 export async function setChatTitle(chatId: number, title: string): Promise<void> {
@@ -242,17 +248,32 @@ export async function getAdministrators(chatId: number): Promise<AdminRow[]> {
         };
       }).filter((r: AdminRow): boolean => r.userId > 0);
   }
-  const request: TdRequest = { '@type': 'getChatAdministrators' };
-  request['chat_id'] = chatId;
-  const result = await getTdClient().send(request, 15000);
+  const req: TdRequest = { '@type': 'getChatAdministrators' };
+  req['chat_id'] = chatId;
+  const pair: TdObject[] = await Promise.all([
+    getTdClient().send({ '@type': 'getMe' } as TdRequest, 15000).catch((): TdObject => ({})),
+    getTdClient().send(req, 15000)
+  ]);
+  const meRes: TdObject = pair[0];
+  const result: TdObject = pair[1];
+  const selfUserId: number = (meRes['id'] as number | undefined) ?? 0;
+  const bgId: number = (type?.['basic_group_id'] as number | undefined) ?? 0;
+  let viewerIsCreator: boolean = false;
+  if (bgId > 0) {
+    const bgReq: TdRequest = { '@type': 'getBasicGroup' };
+    bgReq['basic_group_id'] = bgId;
+    const bg = await getTdClient().send(bgReq, 10000).catch((): TdObject => ({}));
+    viewerIsCreator = isActiveCreatorStatus(bg['status'] as TdObject | undefined);
+  }
   return ((result['administrators'] as TdObject[] | undefined) ?? []).map(
     (row: TdObject): AdminRow => {
+      const uid = (row['user_id'] as number | undefined) ?? 0;
       const isCreator = (row['is_owner'] as boolean | undefined) ?? false;
       return {
-        userId: (row['user_id'] as number | undefined) ?? 0,
+        userId: uid,
         isCreator,
         customTitle: (row['custom_title'] as string | undefined) ?? '',
-        canBeEdited: !isCreator
+        canBeEdited: !isCreator && viewerIsCreator && uid !== selfUserId
       };
     }
   );
@@ -303,11 +324,8 @@ export async function getMemberStatus(
   };
 }
 
-// 提为管理员 / 改管理员权限。TDLib 1.8.72 已从 chatMemberStatusAdministrator 移除
-// custom_title，改用外层 chatMember.tag + setChatMemberTag；这里按变化单独写入标签。
-export async function promoteMember(
-  chatId: number, userId: number, customTitle: string, rights: AdminRights,
-  previousTitle?: string
+export async function promoteMemberStatusOnly(
+  chatId: number, userId: number, rights: AdminRights
 ): Promise<void> {
   const status: TdObject = { '@type': 'chatMemberStatusAdministrator' };
   status['rights'] = adminRightsToTd(rights);
@@ -316,6 +334,15 @@ export async function promoteMember(
   request['member_id'] = memberSender(userId);
   request['status'] = status;
   await getTdClient().send(request, 15000);
+}
+
+// 提为管理员 / 改管理员权限。TDLib 1.8.72 已从 chatMemberStatusAdministrator 移除
+// custom_title，改用外层 chatMember.tag + setChatMemberTag；这里按变化单独写入标签。
+export async function promoteMember(
+  chatId: number, userId: number, customTitle: string, rights: AdminRights,
+  previousTitle?: string
+): Promise<void> {
+  await promoteMemberStatusOnly(chatId, userId, rights);
   const nextTitle = customTitle.trim();
   const prevTitle = (previousTitle ?? '').trim();
   if (nextTitle !== prevTitle) {
@@ -809,19 +836,29 @@ export async function loadGroupAdminSnapshot(chatId: number): Promise<GroupAdmin
     canHideMembers: false,
     hasAggressiveAntiSpamEnabled: false,
     canToggleAggressiveAntiSpam: false,
-    linkedChatId: 0
+    linkedChatId: 0,
+    fullInfoLoaded: true,
+    fullInfoError: '',
+    canBeDeletedForAllUsers: (chat['can_be_deleted_for_all_users'] as boolean | undefined) ?? false,
+    hasMultipleUsernames: false
   };
   if (supergroupId > 0) {
     const sgReq: TdRequest = { '@type': 'getSupergroup' };
     sgReq['supergroup_id'] = supergroupId;
     const fullReq: TdRequest = { '@type': 'getSupergroupFullInfo' };
     fullReq['supergroup_id'] = supergroupId;
+    let fiFailedMsg: string = '';
     const sgPair: TdObject[] = await Promise.all([
       client.send(sgReq, 15000),
-      client.send(fullReq, 15000).catch((): TdObject => ({}))
+      client.send(fullReq, 15000).catch((err: TdError): TdObject => {
+        fiFailedMsg = err.message || 'load_failed';
+        return {};
+      })
     ]);
     const sg = sgPair[0];
     const fi = sgPair[1];
+    snapshot.fullInfoLoaded = fiFailedMsg === '';
+    snapshot.fullInfoError = fiFailedMsg;
     snapshot.chatKind = sg['is_channel'] === true ? 'channel' : 'supergroup';
     snapshot.isForum = sg['is_forum'] === true;
     snapshot.hasForumTabs = sg['has_forum_tabs'] === true;
@@ -832,6 +869,7 @@ export async function loadGroupAdminSnapshot(chatId: number): Promise<GroupAdmin
     const editable = (usernames?.['editable_username'] as string | undefined) ?? '';
     const activeNames = (usernames?.['active_usernames'] as string[] | undefined) ?? [];
     snapshot.username = editable !== '' ? editable : (activeNames.length > 0 ? activeNames[0] : '');
+    snapshot.hasMultipleUsernames = activeNames.length > 1;
     const status = sg['status'] as TdObject | undefined;
     snapshot.viewerStatusType = (status?.['@type'] as string | undefined) ?? '';
     snapshot.viewerIsCreator = isActiveCreatorStatus(status);
@@ -861,12 +899,18 @@ export async function loadGroupAdminSnapshot(chatId: number): Promise<GroupAdmin
     bgReq['basic_group_id'] = basicGroupId;
     const fullReq: TdRequest = { '@type': 'getBasicGroupFullInfo' };
     fullReq['basic_group_id'] = basicGroupId;
+    let fiFailedMsg: string = '';
     const bgPair: TdObject[] = await Promise.all([
       client.send(bgReq, 15000),
-      client.send(fullReq, 15000).catch((): TdObject => ({}))
+      client.send(fullReq, 15000).catch((err: TdError): TdObject => {
+        fiFailedMsg = err.message || 'load_failed';
+        return {};
+      })
     ]);
     const bg = bgPair[0];
     const fi = bgPair[1];
+    snapshot.fullInfoLoaded = fiFailedMsg === '';
+    snapshot.fullInfoError = fiFailedMsg;
     snapshot.chatKind = 'basic';
     snapshot.memberCount = (bg['member_count'] as number | undefined) ?? 0;
     snapshot.canGetMembers = true;
@@ -954,11 +998,12 @@ export async function setChatProtectedContent(
 }
 
 export async function setChatAvailableReactions(
-  chatId: number, mode: AvailableReactionsMode, emojis: string[], maxCount: number
+  chatId: number, mode: AvailableReactionsMode, emojis: string[], maxCount: number,
+  extraReactions: TdObject[] = []
 ): Promise<void> {
   const req: TdRequest = { '@type': 'setChatAvailableReactions' };
   req['chat_id'] = chatId;
-  req['available_reactions'] = buildAvailableReactionsTd(mode, emojis, maxCount);
+  req['available_reactions'] = buildAvailableReactionsTd(mode, emojis, maxCount, extraReactions);
   await getTdClient().send(req, 15000);
 }
 
@@ -994,25 +1039,39 @@ export async function getSuitableDiscussionChats(): Promise<DiscussionChatOption
       const photo = chat['photo'] as TdObject | undefined;
       const small = photo?.['small'] as TdObject | undefined;
       const typeObj = chat['type'] as TdObject | undefined;
+      const isBasicGroup: boolean = ((typeObj?.['@type'] as string | undefined) ?? '') === 'chatTypeBasicGroup';
       let username: string = '';
       let memberCount: number = 0;
+      let isAllHistoryAvailable: boolean = true;
       const sgId: number = (typeObj?.['supergroup_id'] as number | undefined) ?? 0;
       if (sgId > 0) {
         const sgReq: TdRequest = { '@type': 'getSupergroup' };
         sgReq['supergroup_id'] = sgId;
-        const sg = await client.send(sgReq, 10000).catch((): TdObject => ({}));
+        const fiReq: TdRequest = { '@type': 'getSupergroupFullInfo' };
+        fiReq['supergroup_id'] = sgId;
+        const pair: TdObject[] = await Promise.all([
+          client.send(sgReq, 10000).catch((): TdObject => ({})),
+          client.send(fiReq, 10000).catch((): TdObject => ({}))
+        ]);
+        const sg: TdObject = pair[0];
+        const fi: TdObject = pair[1];
         const un = sg['usernames'] as TdObject | undefined;
         const editable = (un?.['editable_username'] as string | undefined) ?? '';
         const actives = (un?.['active_usernames'] as string[] | undefined) ?? [];
         username = editable !== '' ? editable : (actives.length > 0 ? actives[0] : '');
         memberCount = (sg['member_count'] as number | undefined) ?? 0;
+        isAllHistoryAvailable = fi['is_all_history_available'] !== false;
+      } else if (isBasicGroup) {
+        isAllHistoryAvailable = false;
       }
       options.push({
         chatId: cid,
         title: (chat['title'] as string | undefined) ?? `${cid}`,
         username,
         avatarFileId: (small?.['id'] as number | undefined) ?? 0,
-        memberCount
+        memberCount,
+        isBasicGroup,
+        isAllHistoryAvailable
       });
     } catch (_) {
       // 跳过单个无法读取的候选群。

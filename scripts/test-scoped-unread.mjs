@@ -401,7 +401,7 @@ assert.deepEqual(badge,[999]); assert.equal(timers.size,0);
   const dmReqs = [];
   const dmEv = new Map();
   const dmClient = {
-    send: req => new Promise(resolve => dmReqs.push({ req, resolve })),
+    send: req => new Promise((resolve, reject) => dmReqs.push({ req, resolve, reject })),
     onUpdate: (type, fn) => {
       dmEv.set(type, fn);
       return () => dmEv.delete(type);
@@ -431,6 +431,78 @@ assert.deepEqual(badge,[999]); assert.equal(timers.size,0);
     }
   });
   assert.equal(latestRows[0].unreadCount, 0, 'DM topic monotonic watermark resists stale server response');
+
+  // Verify structured media preview extraction (no emoji reverse-inference)
+  dmEv.get('updateDirectMessagesChatTopic')({
+    topic: {
+      chat_id: -700, id: 10, order: '90',
+      sender_id: { '@type': 'messageSenderUser', user_id: 43 },
+      unread_count: 1, last_read_inbox_message_id: 0,
+      last_message: { id: 600, date: 1700000010, content: { '@type': 'messagePhoto', caption: { text: 'Sea' } } }
+    }
+  });
+  dmEv.get('updateDirectMessagesChatTopic')({
+    topic: {
+      chat_id: -700, id: 11, order: '80',
+      sender_id: { '@type': 'messageSenderUser', user_id: 44 },
+      unread_count: 0, last_read_inbox_message_id: 0,
+      last_message: { id: 601, date: 1700000020, content: { '@type': 'messageDocument', document: { file_name: 'brief.pdf' } } }
+    }
+  });
+  const photoRow = latestRows.find(r => r.id === 10);
+  const fileRow = latestRows.find(r => r.id === 11);
+  assert.equal(photoRow.lastMessageMediaKind, 'photo');
+  assert.equal(photoRow.lastMessageText, 'Sea');
+  assert.equal(fileRow.lastMessageMediaKind, 'file');
+  assert.equal(fileRow.lastMessageText, 'brief.pdf');
+
+  // Verify pagination meta: loadingMore, loadMoreError (retains rows), retry clears error, 404 => allLoaded
+  let latestMeta = null;
+  let latestState = '';
+  const unsubMeta = dm.subscribe((rows, st, meta) => {
+    latestRows = rows;
+    latestState = st;
+    latestMeta = meta;
+  });
+  const flushDm = async () => { for (let i = 0; i < 4; i++) await Promise.resolve(); };
+  const takeLoadReq = () => {
+    const idx = dmReqs.findIndex(item => item.req['@type'] === 'loadDirectMessagesChatTopics');
+    assert.ok(idx >= 0, 'expected loadDirectMessagesChatTopics request');
+    return dmReqs.splice(idx, 1)[0];
+  };
+  // Resolve initial open loadMore
+  takeLoadReq().resolve({});
+  await flushDm();
+  assert.equal(latestState, 'ready');
+  assert.equal(latestMeta.loadingMore, false);
+  assert.equal(latestMeta.allLoaded, false);
+  assert.equal(latestMeta.loadMoreError, false);
+
+  // Trigger second page and fail with 500 -> keeps rows and sets loadMoreError=true
+  dm.loadMore();
+  assert.equal(latestMeta.loadingMore, true);
+  takeLoadReq().reject({ code: 500, message: 'network' });
+  await flushDm();
+  assert.equal(latestState, 'ready');
+  assert.equal(latestMeta.loadingMore, false);
+  assert.equal(latestMeta.loadMoreError, true);
+  assert.equal(latestRows.length, 3, 'loadMore failure must retain existing rows');
+
+  // Retry second page and hit 404 -> clears loadMoreError and marks allLoaded=true
+  dm.loadMore();
+  assert.equal(latestMeta.loadMoreError, false);
+  takeLoadReq().reject({ code: 404, message: 'not found' });
+  await flushDm();
+  assert.equal(latestMeta.allLoaded, true);
+  assert.equal(latestMeta.loadMoreError, false);
+
+  // Verify refreshVisible deduplicates and caps at 12 topics
+  dmReqs.length = 0;
+  dm.refreshVisible(9, [9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22]);
+  assert.equal(dmReqs.length, 12, 'refreshVisible must cap at 12 unique topics');
+  assert.equal(dmReqs[0].req['@type'], 'getDirectMessagesChatTopic');
+  assert.equal(dmReqs[0].req['topic_id'], 9);
+  unsubMeta();
   dm.close();
 }
 

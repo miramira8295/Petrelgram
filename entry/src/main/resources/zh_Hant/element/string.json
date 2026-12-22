@@ -14630,11 +14630,11 @@
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "透過連結加入需審批"
+      "value": "直接加入需審批"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "開啟後，新成員透過邀請連結加入時需由管理員審核。"
+      "value": "僅影響未透過邀請連結的直接加入；已有邀請連結仍按各自設定執行。"
     },
     {
       "name": "ga_disabled",
@@ -15743,6 +15743,730 @@
     {
       "name": "ga_dissolve_footer_note",
       "value": "解散後邀請連結與歷史紀錄將立即失效且無法復原。"
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "操作失敗：%s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "允許直播互動訊息"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "開啟後觀眾可在直播間發送留言與表情"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "已允許 %s 發言"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "音訊直播"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "語音舞台"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "關相機"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "開相機"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "主持人暫未允許你開麥發言"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "頻道訊息"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "選擇開播方式"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "結束後所有觀眾與成員都會立即斷開連線，此操作無法復原。"
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "確認結束"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "結束全員直播？"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "繼續直播"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "複製直播邀請連結"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "直播互動"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "立即斷開所有觀眾並結束本場直播"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "確認結束全員直播"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "結束全員直播"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "關閉本場直播並斷開所有參與者"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "進入直播"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "返回編輯"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "改為發頻道"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "已發送到頻道"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "直播互動不可用"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "目前訊息無法直接發送到直播互動，改為發送到頻道後所有訂閱者都會看到。確定繼續？"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "翻轉"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "支援語音連麥、開相機與螢幕共享"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "邀請連結已複製"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "暫無可用邀請連結"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "加入群組直播"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "離開後可隨時從群組或頻道頂部重新進入。"
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "離開直播？"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "僅自己離開"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "僅自己離開"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "直播會繼續進行，其他觀眾不受影響"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "其他觀眾與成員會繼續留在直播間"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "正在收聽"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "管理直播"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "管理或離開直播"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "已關閉直播互動訊息"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "已開啟直播互動訊息"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "靜音"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "開麥"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "確認靜音"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "靜音後對方需要等待主持人再次允許發言才能開麥。"
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "正在參與語音直播"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "將成員靜音？"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "新加入成員可自由開麥"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "新加入成員預設靜音"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "新成員預設靜音"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "新進入直播間的成員需要主持人允許後才能發言"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s 人在線"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "標題、互動開關、新成員靜音與邀請連結"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "直播間設定"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "輸入直播標題"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "直播標題"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "直播標題已更新"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "已複製"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "推流位址與金鑰"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "隱藏金鑰"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "使用 OBS 等外部工具推流到本頻道/群組"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "無法取得推流資訊，請重試"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "正在取得推流資訊…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "確認重設金鑰"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "推流金鑰已重設"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "重設推流金鑰"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "請勿向他人洩漏推流位址與金鑰。若已洩漏，請立即重設。"
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "伺服器位址 (URL)"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "顯示金鑰"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "推流金鑰 (Stream Key)"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "開始共享螢幕後，通知、聊天內容與螢幕上的一切都會被直播間成員即時看到。"
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "開始共享"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "確認共享螢幕？"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "改為發頻道"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s 正在發言"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "選擇合適的方式發起直播，可在開播後隨時進入直播間管理。"
+    },
+    {
+      "name": "lv_start_now",
+      "value": "立即開播"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "目前是一場預約直播，立即開播後會立刻通知成員並開始廣播。"
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "立即開始預約直播？"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "停止共享"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "檢視推流位址與金鑰"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "進入直播間"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "已選取 %s 則訊息"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5 秒"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "訂閱者"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "已封禁訂閱者"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "頻道管理"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "加入申請"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "頻道類型與連結"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "頻道擁有者操作"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "頻道設定"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "訂閱者與授權"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "封禁訂閱者"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "管理頻道私訊"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "部分詳細資料讀取失敗，目前顯示可能不完整，請重試重新整理。"
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "無法讀取該成員目前狀態，請重試後再操作。"
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "僅群主或頻道擁有者可以修改公開地址。"
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "此會話包含多個使用者名稱，此處僅顯示目前主公開地址。"
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "權限已更新，但頭銜/標籤未儲存，請重試。"
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "已保留 %s 個自訂/付費回應（此處不提供增刪）。"
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "保持原有效期（至 %s）"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "保持原限額（%s 人）"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "確認放寬連結限制？"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "有效期將改為「永久有效」。"
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "人數上限將改為「不限人數」。"
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "將永久刪除「%s」建立的全部已撤銷邀請連結，不會影響有效連結。"
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "刪除後該已撤銷連結紀錄無法復原，但不會影響其他有效連結。"
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "確認拒絕此申請？"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "拒絕不會封禁對方，對方仍可透過其他有效方式重新申請。"
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "範圍：僅來源「%s」下的全部待審申請（含未載入項目）。"
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "範圍：全群/頻道的全部待審申請（含未載入項目）。"
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "檢視全部申請"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "已載入 %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "關聯前需要調整群設定"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "確認並關聯"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "「%s」目前是基礎群。關聯為討論群會先將其不可逆地升級為超級群，並向新成員公開全部歷史訊息。是否繼續？"
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "「%s」目前隱藏了新成員歷史紀錄。關聯為討論群會向新成員公開全部歷史訊息。是否繼續？"
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "需升級為超級群並公開歷史"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "需公開歷史紀錄"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "此操作無法撤銷：確認後你將立即失去擁有者身份。"
+    },
+    {
+      "name": "mi_already_members",
+      "value": "所選使用者均已在群內"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "頻道人數超過限制，不支援直接新增，請改用邀請連結。"
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "新增失敗，請重試"
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "頻道私訊"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "全部"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "未讀"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "搜尋名稱或最後一則訊息"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "僅比對已載入對話的名稱和最後一則訊息"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "比對對話名稱和最後一則訊息"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "僅顯示已載入的對話"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "繼續載入"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "載入中…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "沒有更多對話了"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "更多私訊載入失敗"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "暫時沒有私訊"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "傳給這個頻道的私訊會顯示在這裡。"
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "暫時無法載入私訊"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "請檢查網路連線後重試。"
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "重新載入"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "暫未找到相符的對話"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "繼續載入較早的來訊，或換個關鍵字。"
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "沒有相符的對話"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "換個名稱或關鍵字再試試。"
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "清空搜尋"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "目前沒有未讀"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "目前載入的對話中沒有未讀。"
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "沒有未讀私訊"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "新的未讀私訊會顯示在這裡。"
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "查看全部對話"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "搜尋頻道私訊"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "退出搜尋"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "清除關鍵字"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "正在載入頻道私訊"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "%s 則未讀"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "標記為未讀"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "篩選對話"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "最小化"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "恢復小程式"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "分享手機號碼"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "允許「%1$s」取得你的手機號碼嗎？"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "分享"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "設定"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "新增機器人至群組"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "新增機器人至頻道"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "選擇要新增「%1$s」的群組或頻道"
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "設為管理員"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "將「%1$s」新增為「%2$s」的管理員，並授予以下權限：\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "新增為管理員"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "已新增機器人至「%1$s」"
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "新增機器人失敗"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "沒有可新增機器人的群組"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "沒有可管理的頻道"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "選擇聊天"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "分享至…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "無法取得機器人使用者名稱"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "離開小程式？"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "你可以直接退出小程式，或最小化到懸浮球在背景繼續執行。"
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "最小化執行"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "退出小程式"
     }
   ]
 }

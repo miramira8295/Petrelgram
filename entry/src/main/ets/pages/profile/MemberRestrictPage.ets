@@ -31,8 +31,8 @@ import {
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 
 // 单个成员的「限制权限」页面（HdsNavDestination，Decision 2A）。
 // 关键修复：使用 RestrictDeadline 保留已有的精确到期时间戳（含 >30 天限制），
@@ -108,6 +108,8 @@ export struct MemberRestrictPage {
   @State private showUnrestrictSheet: boolean = false;
   @State private deadline: RestrictDeadline = { mode: 'forever', originalUntil: 0, durationSeconds: 0 };
   @State private memberName: string = '';
+  @State private scrollViewH: number = 0;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
   @State private memberInitials: string = '?';
   @State private memberAvatar: string = '';
   @State private memberStatus: string = '';
@@ -466,15 +468,14 @@ export struct MemberRestrictPage {
           .align(Alignment.Top)
           .width('100%')
           .height('100%')
-          .scrollBar(BarState.Off);
-
-          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-            ScrollEdgeBlurOverlay({
-              showTop: this.edgeBlurTopActive(),
-              showBottom: this.edgeBlurBottomActive(),
-              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
-            });
-          }
+          .scrollBar(BarState.Off)
+          .onAreaChange((_old: Area, area: Area): void => {
+            const h: number = Number(area.height);
+            if (h > 0 && Math.abs(h - this.scrollViewH) > 0.5) { this.scrollViewH = h; }
+          })
+          .attributeModifier(this.edgeBlur.bind(
+            edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+            this.scrollViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()));
         }
 
         GaPageHeader({

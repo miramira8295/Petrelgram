@@ -14394,175 +14394,175 @@
     },
     {
       "name": "dm_back_edit",
-      "value": "Back to edit"
+      "value": "Quay lại chỉnh sửa"
     },
     {
       "name": "dm_confirm_execute",
-      "value": "Confirm"
+      "value": "Xác nhận"
     },
     {
       "name": "dm_irreversible_note",
-      "value": "These actions cannot be undone. Please confirm before proceeding."
+      "value": "Các thao tác này không thể hoàn tác. Vui lòng xác nhận phạm vi trước khi tiếp tục."
     },
     {
       "name": "dm_review_steps",
-      "value": "The following actions will apply to %s:"
+      "value": "Các thao tác sau sẽ áp dụng cho %s:"
     },
     {
       "name": "dm_review_title",
-      "value": "Confirm scope"
+      "value": "Xác nhận phạm vi"
     },
     {
       "name": "ft_hide_general",
-      "value": "Hide General topic"
+      "value": "Ẩn chủ đề Chung"
     },
     {
       "name": "ft_show_general",
-      "value": "Show General topic"
+      "value": "Hiện chủ đề Chung"
     },
     {
       "name": "ga_add_admin",
-      "value": "Add admin"
+      "value": "Thêm quản trị viên"
     },
     {
       "name": "ga_admin_editable_note",
-      "value": "You can only edit admins appointed by you or with fewer rights."
+      "value": "Bạn chỉ có thể chỉnh sửa quản trị viên do bạn bổ nhiệm hoặc có ít quyền hơn bạn."
     },
     {
       "name": "ga_admin_team_count",
-      "value": "Admin team (%s)"
+      "value": "Ban quản trị (%s)"
     },
     {
       "name": "ga_admins_title",
-      "value": "Administrators"
+      "value": "Quản trị viên"
     },
     {
       "name": "ga_all_sources",
-      "value": "All sources"
+      "value": "Tất cả liên kết"
     },
     {
       "name": "ga_allow_all",
-      "value": "Allow all"
+      "value": "Cho phép tất cả"
     },
     {
       "name": "ga_allowed_count",
-      "value": "%1$s / %2$s allowed"
+      "value": "Đã cho phép %1$s / %2$s"
     },
     {
       "name": "ga_approve_all",
-      "value": "Approve all"
+      "value": "Duyệt tất cả"
     },
     {
       "name": "ga_approve_all_hint",
-      "value": "Approve all %s pending join requests in the current filter."
+      "value": "Phê duyệt toàn bộ %s yêu cầu tham gia đang chờ trong bộ lọc hiện tại."
     },
     {
       "name": "ga_approve_all_q",
-      "value": "Approve all requests?"
+      "value": "Chấp thuận tất cả?"
     },
     {
       "name": "ga_auto_delete_note",
-      "value": "Auto-delete only applies to new messages sent after changing this setting."
+      "value": "Tự động xóa chỉ áp dụng cho tin nhắn mới được gửi sau khi thay đổi cài đặt này."
     },
     {
       "name": "ga_auto_delete_summary",
-      "value": "Current: %s"
+      "value": "Hiện tại: %s"
     },
     {
       "name": "ga_avatar_updated",
-      "value": "Photo updated"
+      "value": "Đã cập nhật ảnh nhóm"
     },
     {
       "name": "ga_back_to_admin",
-      "value": "Back to group admin"
+      "value": "Quay lại quản lý nhóm"
     },
     {
       "name": "ga_ban_member_q",
-      "value": "Ban this member?"
+      "value": "Cấm thành viên này?"
     },
     {
       "name": "ga_basic_group_type_note",
-      "value": "Basic groups do not support public usernames or join requests."
+      "value": "Nhóm cơ bản không hỗ trợ tên người dùng công khai hoặc yêu cầu tham gia. Hãy nâng cấp lên siêu nhóm để sử dụng."
     },
     {
       "name": "ga_batch_approved_done",
-      "value": "All join requests approved"
+      "value": "Đã duyệt tất cả yêu cầu tham gia"
     },
     {
       "name": "ga_batch_declined_done",
-      "value": "All join requests declined"
+      "value": "Đã từ chối tất cả yêu cầu tham gia"
     },
     {
       "name": "ga_can_rejoin",
-      "value": "Can rejoin after removal"
+      "value": "Có thể tham gia lại sau khi bị xóa"
     },
     {
       "name": "ga_cannot_rejoin",
-      "value": "Cannot rejoin while banned"
+      "value": "Không thể tham gia lại khi đang bị cấm"
     },
     {
       "name": "ga_change_avatar",
-      "value": "Change photo"
+      "value": "Đổi ảnh"
     },
     {
       "name": "ga_chat_history",
-      "value": "Chat history"
+      "value": "Lịch sử trò chuyện"
     },
     {
       "name": "ga_clean_sender_messages",
-      "value": "Also delete their messages"
+      "value": "Đồng thời xóa tin nhắn của thành viên này"
     },
     {
       "name": "ga_clear_bio",
-      "value": "Clear bio"
+      "value": "Xóa giới thiệu"
     },
     {
       "name": "ga_clear_bio_hint",
-      "value": "Clearing the bio removes the description from the group profile."
+      "value": "Khi xóa giới thiệu, phần mô tả sẽ không còn hiển thị trên hồ sơ nhóm."
     },
     {
       "name": "ga_clear_bio_q",
-      "value": "Clear description?"
+      "value": "Xóa phần mô tả?"
     },
     {
       "name": "ga_clear_revoked",
-      "value": "Delete revoked links"
+      "value": "Xóa liên kết đã thu hồi"
     },
     {
       "name": "ga_clear_revoked_hint",
-      "value": "Permanently delete all revoked invite links created by you."
+      "value": "Xóa vĩnh viễn tất cả liên kết mời đã thu hồi do bạn tạo."
     },
     {
       "name": "ga_clear_revoked_q",
-      "value": "Delete all revoked links?"
+      "value": "Xóa tất cả liên kết đã thu hồi?"
     },
     {
       "name": "ga_confirm_demote",
-      "value": "Revoke admin"
+      "value": "Thu hồi quyền"
     },
     {
       "name": "ga_confirm_mute",
-      "value": "Mute for %s"
+      "value": "Cấm nhắn tin %s"
     },
     {
       "name": "ga_confirm_private",
-      "value": "Make private"
+      "value": "Chuyển sang riêng tư"
     },
     {
       "name": "ga_confirm_unban",
-      "value": "Unban"
+      "value": "Bỏ cấm"
     },
     {
       "name": "ga_copy_failed",
-      "value": "Copy failed"
+      "value": "Sao chép thất bại"
     },
     {
       "name": "ga_copy_link",
-      "value": "Copy link"
+      "value": "Sao chép liên kết"
     },
     {
       "name": "ga_count_items",
-      "value": "%s items"
+      "value": "%s mục"
     },
     {
       "name": "ga_count_people",
@@ -14570,479 +14570,479 @@
     },
     {
       "name": "ga_create_link",
-      "value": "Create invite link"
+      "value": "Tạo liên kết mời"
     },
     {
       "name": "ga_create_topics",
-      "value": "Create topics"
+      "value": "Tạo chủ đề"
     },
     {
       "name": "ga_created_by_me",
-      "value": "Created by me"
+      "value": "Do tôi tạo"
     },
     {
       "name": "ga_decline_all",
-      "value": "Decline all"
+      "value": "Từ chối tất cả"
     },
     {
       "name": "ga_decline_all_hint",
-      "value": "Decline all %s pending join requests in the current filter."
+      "value": "Từ chối toàn bộ %s yêu cầu tham gia đang chờ trong bộ lọc hiện tại."
     },
     {
       "name": "ga_decline_all_q",
-      "value": "Decline all requests?"
+      "value": "Từ chối tất cả?"
     },
     {
       "name": "ga_default_perms_note",
-      "value": "Applies to all non-admin members unless overridden individually."
+      "value": "Áp dụng cho tất cả thành viên không phải quản trị viên, trừ khi được ghi đè riêng."
     },
     {
       "name": "ga_delete_link_q",
-      "value": "Delete this link?"
+      "value": "Xóa liên kết này?"
     },
     {
       "name": "ga_delete_revoked_link",
-      "value": "Delete revoked link"
+      "value": "Xóa liên kết đã thu hồi"
     },
     {
       "name": "ga_deleted_account",
-      "value": "Deleted Account"
+      "value": "Tài khoản đã xóa"
     },
     {
       "name": "ga_demote_hint",
-      "value": "This member will lose all administrator rights."
+      "value": "Thành viên này sẽ mất toàn bộ quyền quản trị viên và trở thành thành viên thường."
     },
     {
       "name": "ga_demote_q",
-      "value": "Remove admin rights?"
+      "value": "Gỡ quyền quản trị?"
     },
     {
       "name": "ga_deny_all",
-      "value": "Deny all"
+      "value": "Cấm tất cả"
     },
     {
       "name": "ga_direct_join",
-      "value": "Direct join"
+      "value": "Tham gia trực tiếp"
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "Approve new members"
+      "value": "Duyệt tham gia trực tiếp"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "New members joining via invite link require admin approval."
+      "value": "Chỉ áp dụng khi tham gia trực tiếp. Liên kết mời hiện có giữ nguyên cài đặt."
     },
     {
       "name": "ga_disabled",
-      "value": "Off"
+      "value": "Tắt"
     },
     {
       "name": "ga_edit_group_info",
-      "value": "Edit group info"
+      "value": "Sửa thông tin nhóm"
     },
     {
       "name": "ga_edit_link",
-      "value": "Edit invite link"
+      "value": "Sửa liên kết mời"
     },
     {
       "name": "ga_edit_own_tag",
-      "value": "Edit own tag"
+      "value": "Sửa thẻ của bạn"
     },
     {
       "name": "ga_edit_restriction",
-      "value": "Edit restrictions"
+      "value": "Chỉnh sửa hạn chế"
     },
     {
       "name": "ga_enabled",
-      "value": "On"
+      "value": "Bật"
     },
     {
       "name": "ga_expires_at",
-      "value": "Expires %s"
+      "value": "Hết hạn: %s"
     },
     {
       "name": "ga_expiry_duration",
-      "value": "Expiration"
+      "value": "Thời hạn"
     },
     {
       "name": "ga_expiry_forever",
-      "value": "No expiration"
+      "value": "Không hết hạn"
     },
     {
       "name": "ga_filter_by_source",
-      "value": "Filter by link"
+      "value": "Lọc theo liên kết"
     },
     {
       "name": "ga_group_default_off",
-      "value": "Disabled in group defaults"
+      "value": "Đang tắt theo mặc định của nhóm"
     },
     {
       "name": "ga_group_members",
-      "value": "Members"
+      "value": "Thành viên"
     },
     {
       "name": "ga_group_type_and_join",
-      "value": "Group type & join"
+      "value": "Loại nhóm và cách tham gia"
     },
     {
       "name": "ga_group_type_title",
-      "value": "Group type"
+      "value": "Loại nhóm"
     },
     {
       "name": "ga_history_private_note",
-      "value": "When hidden, new members only see messages sent after they joined."
+      "value": "Khi ẩn, thành viên mới chỉ thấy các tin nhắn gửi sau khi họ tham gia."
     },
     {
       "name": "ga_history_public_locked",
-      "value": "Chat history is always visible in public groups."
+      "value": "Lịch sử trò chuyện luôn hiển thị đối với thành viên mới trong nhóm công khai."
     },
     {
       "name": "ga_history_visible_new",
-      "value": "Chat history for new members"
+      "value": "Lịch sử trò chuyện cho thành viên mới"
     },
     {
       "name": "ga_in_group_manage",
-      "value": "Member management"
+      "value": "Quản lý thành viên"
     },
     {
       "name": "ga_info_visible_note",
-      "value": "Group name, photo, and description are visible to all members."
+      "value": "Tên nhóm, ảnh và mô tả hiển thị với tất cả thành viên."
     },
     {
       "name": "ga_invite_links_title",
-      "value": "Invite links"
+      "value": "Liên kết mời"
     },
     {
       "name": "ga_join_conditions",
-      "value": "Join settings"
+      "value": "Điều kiện tham gia"
     },
     {
       "name": "ga_join_requests_title",
-      "value": "Join requests"
+      "value": "Yêu cầu tham gia"
     },
     {
       "name": "ga_join_rules",
-      "value": "Join rules"
+      "value": "Quy tắc tham gia"
     },
     {
       "name": "ga_joined_count",
-      "value": "%s joined"
+      "value": "%s đã tham gia"
     },
     {
       "name": "ga_joining_group",
-      "value": "How to join"
+      "value": "Cách tham gia"
     },
     {
       "name": "ga_kind_basic",
-      "value": "Basic group"
+      "value": "Nhóm cơ bản"
     },
     {
       "name": "ga_kind_channel",
-      "value": "Channel"
+      "value": "Kênh"
     },
     {
       "name": "ga_kind_forum",
-      "value": "Forum group"
+      "value": "Nhóm diễn đàn"
     },
     {
       "name": "ga_kind_supergroup",
-      "value": "Supergroup"
+      "value": "Siêu nhóm"
     },
     {
       "name": "ga_limit_none",
-      "value": "No limit"
+      "value": "Không giới hạn"
     },
     {
       "name": "ga_link_created_no_copy",
-      "value": "Link created (copy failed)"
+      "value": "Đã tạo liên kết (sao chép thất bại)"
     },
     {
       "name": "ga_link_creator",
-      "value": "Creator"
+      "value": "Người tạo"
     },
     {
       "name": "ga_link_detail",
-      "value": "Link details"
+      "value": "Chi tiết liên kết"
     },
     {
       "name": "ga_link_joined_members",
-      "value": "Joined via this link"
+      "value": "Đã tham gia qua liên kết này"
     },
     {
       "name": "ga_link_name",
-      "value": "Link name"
+      "value": "Tên liên kết"
     },
     {
       "name": "ga_link_name_hint",
-      "value": "Only visible to admins"
+      "value": "Chỉ quản trị viên mới nhìn thấy"
     },
     {
       "name": "ga_links_active",
-      "value": "Active"
+      "value": "Đang hoạt động"
     },
     {
       "name": "ga_links_revoked",
-      "value": "Revoked"
+      "value": "Đã thu hồi"
     },
     {
       "name": "ga_load_failed_short",
-      "value": "Failed to load"
+      "value": "Tải thất bại"
     },
     {
       "name": "ga_make_private_hint",
-      "value": "Your public username will be released and may be taken by someone else."
+      "value": "Tên người dùng công khai của bạn sẽ được giải phóng và người khác có thể lấy ngay."
     },
     {
       "name": "ga_make_private_q",
-      "value": "Make group private?"
+      "value": "Chuyển nhóm sang riêng tư?"
     },
     {
       "name": "ga_manage_member",
-      "value": "Manage member"
+      "value": "Quản lý thành viên"
     },
     {
       "name": "ga_manage_tags",
-      "value": "Manage tags"
+      "value": "Quản lý thẻ"
     },
     {
       "name": "ga_manage_topics",
-      "value": "Manage topics"
+      "value": "Quản lý chủ đề"
     },
     {
       "name": "ga_media_draft_note",
-      "value": "Changes take effect after you save permissions."
+      "value": "Thay đổi sẽ có hiệu lực sau khi bạn lưu quyền."
     },
     {
       "name": "ga_member_limit",
-      "value": "User limit"
+      "value": "Giới hạn số người"
     },
     {
       "name": "ga_member_tag",
-      "value": "Member tag"
+      "value": "Thẻ thành viên"
     },
     {
       "name": "ga_member_tag_hint",
-      "value": "Up to 16 characters, no emoji"
+      "value": "Tối đa 16 ký tự, không dùng biểu tượng cảm xúc"
     },
     {
       "name": "ga_member_tag_note",
-      "value": "Visible to everyone in messages and the member list."
+      "value": "Hiển thị với mọi người trong tin nhắn và danh sách thành viên."
     },
     {
       "name": "ga_members_can",
-      "value": "What members can do"
+      "value": "Thành viên có thể"
     },
     {
       "name": "ga_membership_section",
-      "value": "Membership"
+      "value": "Tư cách thành viên"
     },
     {
       "name": "ga_message_preview",
-      "value": "Message preview"
+      "value": "Xem trước tin nhắn"
     },
     {
       "name": "ga_mute_duration",
-      "value": "Mute duration"
+      "value": "Thời gian cấm nhắn tin"
     },
     {
       "name": "ga_no_banned_members",
-      "value": "No banned members"
+      "value": "Không có thành viên bị cấm"
     },
     {
       "name": "ga_no_invite_links",
-      "value": "No invite links yet"
+      "value": "Chưa có liên kết mời nào"
     },
     {
       "name": "ga_no_link_members",
-      "value": "No members joined via this link yet"
+      "value": "Chưa có thành viên nào tham gia qua liên kết này"
     },
     {
       "name": "ga_no_members_found",
-      "value": "No matching members"
+      "value": "Không tìm thấy thành viên phù hợp"
     },
     {
       "name": "ga_no_pending_requests",
-      "value": "No pending join requests"
+      "value": "Không có yêu cầu tham gia đang chờ"
     },
     {
       "name": "ga_no_pending_requests_sub",
-      "value": "New requests will appear here when users apply to join."
+      "value": "Các yêu cầu mới sẽ hiển thị ở đây khi có người xin vào nhóm."
     },
     {
       "name": "ga_no_pinned_messages",
-      "value": "No pinned messages"
+      "value": "Không có tin nhắn được ghim"
     },
     {
       "name": "ga_no_restricted_members",
-      "value": "No restricted members"
+      "value": "Không có thành viên bị hạn chế"
     },
     {
       "name": "ga_not_applicable",
-      "value": "Not applicable"
+      "value": "Không áp dụng"
     },
     {
       "name": "ga_ordinary_member",
-      "value": "Member"
+      "value": "Thành viên"
     },
     {
       "name": "ga_other_links",
-      "value": "Other links"
+      "value": "Liên kết khác"
     },
     {
       "name": "ga_pending_count",
-      "value": "%s pending"
+      "value": "%s đang chờ"
     },
     {
       "name": "ga_pending_requests_banner",
-      "value": "%s pending join requests"
+      "value": "%s yêu cầu tham gia đang chờ duyệt"
     },
     {
       "name": "ga_pinned_count_title",
-      "value": "Pinned messages (%s)"
+      "value": "Tin nhắn đã ghim (%s)"
     },
     {
       "name": "ga_pinned_message",
-      "value": "Pinned message"
+      "value": "Tin nhắn đã ghim"
     },
     {
       "name": "ga_pinned_messages",
-      "value": "Pinned messages"
+      "value": "Tin nhắn đã ghim"
     },
     {
       "name": "ga_primary_link_note",
-      "value": "The primary link cannot be revoked, only reset to invalidate the old one."
+      "value": "Liên kết chính không thể thu hồi, chỉ có thể đặt lại để vô hiệu hóa liên kết cũ."
     },
     {
       "name": "ga_private_group",
-      "value": "Private group"
+      "value": "Nhóm riêng tư"
     },
     {
       "name": "ga_private_group_desc",
-      "value": "Joinable only via invite link"
+      "value": "Chỉ có thể tham gia qua liên kết mời"
     },
     {
       "name": "ga_public_address",
-      "value": "Public link"
+      "value": "Liên kết công khai"
     },
     {
       "name": "ga_public_group",
-      "value": "Public group"
+      "value": "Nhóm công khai"
     },
     {
       "name": "ga_public_group_desc",
-      "value": "Anyone can find and join via public link"
+      "value": "Bất kỳ ai cũng có thể tìm và tham gia qua liên kết công khai"
     },
     {
       "name": "ga_quick_mute",
-      "value": "Quick mute"
+      "value": "Cấm nhắn tin nhanh"
     },
     {
       "name": "ga_quick_mute_hint",
-      "value": "Temporarily restrict this member from sending messages in %s."
+      "value": "Tạm thời hạn chế thành viên này gửi tin nhắn và phương tiện trong %s."
     },
     {
       "name": "ga_remove_member_hint",
-      "value": "The member will be removed and can rejoin later if invited."
+      "value": "Thành viên này sẽ bị xóa khỏi nhóm và có thể tham gia lại sau nếu được mời."
     },
     {
       "name": "ga_remove_member_q",
-      "value": "Remove this member?"
+      "value": "Xóa thành viên này?"
     },
     {
       "name": "ga_remove_tag",
-      "value": "Remove tag"
+      "value": "Xóa thẻ"
     },
     {
       "name": "ga_requests_bio_note",
-      "value": "Approved users join the group immediately."
+      "value": "Người dùng được duyệt sẽ tham gia nhóm ngay lập tức."
     },
     {
       "name": "ga_requests_load_failed",
-      "value": "Could not load join requests. Tap to retry."
+      "value": "Không thể tải yêu cầu tham gia. Chạm để thử lại."
     },
     {
       "name": "ga_requires_approval",
-      "value": "Requires approval"
+      "value": "Cần phê duyệt"
     },
     {
       "name": "ga_requires_approval_hint",
-      "value": "User limit is unavailable when approval is enabled."
+      "value": "Không thể đặt giới hạn số người khi bật phê duyệt."
     },
     {
       "name": "ga_reset_primary",
-      "value": "Reset primary link"
+      "value": "Đặt lại liên kết chính"
     },
     {
       "name": "ga_reset_primary_hint",
-      "value": "The previous primary link will stop working immediately."
+      "value": "Liên kết chính cũ sẽ ngừng hoạt động ngay lập tức."
     },
     {
       "name": "ga_reset_primary_q",
-      "value": "Reset primary link?"
+      "value": "Đặt lại liên kết chính?"
     },
     {
       "name": "ga_restore_group_default",
-      "value": "This member will regain default group permissions."
+      "value": "Thành viên này sẽ nhận lại các quyền mặc định của nhóm."
     },
     {
       "name": "ga_restricted_and_banned",
-      "value": "Restricted & banned"
+      "value": "Hạn chế và bị cấm"
     },
     {
       "name": "ga_restricted_banned_summary",
-      "value": "%1$s restricted · %2$s banned"
+      "value": "Hạn chế %1$s · Bị cấm %2$s"
     },
     {
       "name": "ga_restricted_forever",
-      "value": "Restricted forever"
+      "value": "Hạn chế vĩnh viễn"
     },
     {
       "name": "ga_retention_duration",
-      "value": "Retention time"
+      "value": "Thời gian lưu giữ"
     },
     {
       "name": "ga_review_now",
-      "value": "Review"
+      "value": "Xem xét"
     },
     {
       "name": "ga_revoke_link",
-      "value": "Revoke link"
+      "value": "Thu hồi liên kết"
     },
     {
       "name": "ga_revoke_link_hint",
-      "value": "Once revoked, no one can join with this link."
+      "value": "Sau khi thu hồi, không ai có thể tham gia qua liên kết này."
     },
     {
       "name": "ga_revoke_link_q",
-      "value": "Revoke this link?"
+      "value": "Thu hồi liên kết này?"
     },
     {
       "name": "ga_rights_changed_locked",
-      "value": "You do not have permission to edit group settings."
+      "value": "Bạn không có quyền chỉnh sửa cài đặt nhóm."
     },
     {
       "name": "ga_role_footer_note",
-      "value": "Your current role is %s. Available options match your rights."
+      "value": "Vai trò hiện tại của bạn là %s. Các tùy chọn hiển thị tương ứng với quyền của bạn."
     },
     {
       "name": "ga_saved",
-      "value": "Saved"
+      "value": "Đã lưu"
     },
     {
       "name": "ga_search_members_hint",
-      "value": "Search members"
+      "value": "Tìm kiếm thành viên"
     },
     {
       "name": "ga_section_members_rights",
-      "value": "Members & permissions"
+      "value": "Thành viên và quyền"
     },
     {
       "name": "ga_section_settings",
-      "value": "Settings"
+      "value": "Cài đặt"
     },
     {
       "name": "ga_send_content",
-      "value": "Send media & content"
+      "value": "Gửi phương tiện và nội dung"
     },
     {
       "name": "ga_send_content_count",
@@ -15050,695 +15050,1419 @@
     },
     {
       "name": "ga_send_interval",
-      "value": "Message interval"
+      "value": "Khoảng cách gửi tin"
     },
     {
       "name": "ga_send_reactions",
-      "value": "Send reactions"
+      "value": "Gửi cảm xúc"
     },
     {
       "name": "ga_send_text_messages",
-      "value": "Send text messages"
+      "value": "Gửi tin nhắn văn bản"
     },
     {
       "name": "ga_separate_settings",
-      "value": "Additional settings"
+      "value": "Cài đặt bổ sung"
     },
     {
       "name": "ga_shown_in_group",
-      "value": "Shown in group"
+      "value": "Hiển thị trong nhóm"
     },
     {
       "name": "ga_slow_mode_headline",
-      "value": "Slow mode: %s"
+      "value": "Chế độ chậm: %s"
     },
     {
       "name": "ga_slow_mode_note",
-      "value": "Limits how often members can send messages. Admins are exempt."
+      "value": "Giới hạn tần suất thành viên có thể gửi tin nhắn. Quản trị viên được miễn."
     },
     {
       "name": "ga_status_banned",
-      "value": "Banned"
+      "value": "Đã bị cấm"
     },
     {
       "name": "ga_status_restricted",
-      "value": "Restricted"
+      "value": "Bị hạn chế"
     },
     {
       "name": "ga_tab_all",
-      "value": "All"
+      "value": "Tất cả"
     },
     {
       "name": "ga_tab_banned",
-      "value": "Banned"
+      "value": "Bị cấm"
     },
     {
       "name": "ga_tab_restricted",
-      "value": "Restricted"
+      "value": "Hạn chế"
     },
     {
       "name": "ga_tag_preview_sample",
-      "value": "Hello everyone, welcome!"
+      "value": "Xin chào mọi người, chào mừng đến nhóm!"
     },
     {
       "name": "ga_target_not_editable",
-      "value": "You cannot edit this administrator's rights."
+      "value": "Bạn không thể chỉnh sửa quyền của quản trị viên này."
     },
     {
       "name": "ga_time_hours_ago",
-      "value": "%sh ago"
+      "value": "%s giờ trước"
     },
     {
       "name": "ga_time_just_now",
-      "value": "Just now"
+      "value": "Vừa xong"
     },
     {
       "name": "ga_time_minutes_ago",
-      "value": "%sm ago"
+      "value": "%s phút trước"
     },
     {
       "name": "ga_unban",
-      "value": "Unban"
+      "value": "Bỏ cấm"
     },
     {
       "name": "ga_unban_hint",
-      "value": "%s will be able to rejoin via invite link."
+      "value": "%s sẽ có thể tham gia lại qua liên kết mời."
     },
     {
       "name": "ga_unban_q",
-      "value": "Unban this user?"
+      "value": "Bỏ cấm người dùng này?"
     },
     {
       "name": "ga_unpin_all",
-      "value": "Unpin all"
+      "value": "Bỏ ghim tất cả"
     },
     {
       "name": "ga_unpin_all_hint",
-      "value": "Unpin all messages in this group. Messages will not be deleted."
+      "value": "Bỏ ghim toàn bộ tin nhắn trong nhóm này. Tin nhắn sẽ không bị xóa."
     },
     {
       "name": "ga_unpin_all_q",
-      "value": "Unpin all messages?"
+      "value": "Bỏ ghim tất cả tin nhắn?"
     },
     {
       "name": "ga_unrestrict",
-      "value": "Lift restrictions"
+      "value": "Gỡ hạn chế"
     },
     {
       "name": "ga_unrestrict_hint",
-      "value": "This member will regain default group permissions."
+      "value": "Thành viên này sẽ nhận lại các quyền mặc định của nhóm."
     },
     {
       "name": "ga_unrestrict_q",
-      "value": "Lift restrictions?"
+      "value": "Gỡ hạn chế?"
     },
     {
       "name": "ga_until_time",
-      "value": "Until %s"
+      "value": "Đến %s"
     },
     {
       "name": "ga_view_link_requests",
-      "value": "View join requests"
+      "value": "Xem yêu cầu tham gia"
     },
     {
       "name": "ga_you_badge",
-      "value": "You"
+      "value": "Bạn"
     },
     {
       "name": "mm_one_hour",
-      "value": "1 hour"
+      "value": "1 giờ"
     },
     {
       "name": "ga_upgrade_supergroup_title",
-      "value": "Upgrade to Supergroup"
+      "value": "Nâng cấp lên siêu nhóm"
     },
     {
       "name": "ga_upgrade_supergroup_desc",
-      "value": "Unlock granular permissions, event log, topics, and anti-spam"
+      "value": "Mở khóa quyền chi tiết, nhật ký hoạt động, chủ đề và chống thư rác"
     },
     {
       "name": "ga_upgrade_supergroup_q",
-      "value": "Upgrade to Supergroup?"
+      "value": "Nâng cấp lên siêu nhóm?"
     },
     {
       "name": "ga_upgrade_supergroup_hint",
-      "value": "This action cannot be undone. Chat history and members will be preserved, and you will gain public links, event logs, anti-spam, topics, and granular permissions."
+      "value": "Thao tác này không thể hoàn tác. Lịch sử trò chuyện và thành viên sẽ được giữ nguyên, đồng thời bạn sẽ có liên kết công khai, hoạt động gần đây, chống thư rác, chủ đề và phân quyền chi tiết."
     },
     {
       "name": "ga_upgrade_confirm",
-      "value": "Upgrade Now"
+      "value": "Nâng cấp ngay"
     },
     {
       "name": "ga_upgrade_done",
-      "value": "Upgraded to supergroup"
+      "value": "Đã nâng cấp lên siêu nhóm"
     },
     {
       "name": "ga_upgrade_note",
-      "value": "Only the owner can upgrade a basic group to a supergroup. The admin page will reopen automatically once done."
+      "value": "Chỉ chủ sở hữu mới có thể nâng cấp nhóm cơ bản lên siêu nhóm. Trang quản lý sẽ tự động mở lại sau khi hoàn tất."
     },
     {
       "name": "ga_send_welcome_messages",
-      "value": "Send Welcome Messages"
+      "value": "Gửi tin nhắn chào mừng"
     },
     {
       "name": "ga_event_log_title",
-      "value": "Recent Actions"
+      "value": "Hoạt động gần đây"
     },
     {
       "name": "ga_safety_title",
-      "value": "Safety & Privacy"
+      "value": "An toàn và quyền riêng tư"
     },
     {
       "name": "ga_safety_on_count",
-      "value": "%s enabled"
+      "value": "Đã bật %s"
     },
     {
       "name": "ga_reactions_title",
-      "value": "Reactions"
+      "value": "Cảm xúc"
     },
     {
       "name": "ga_reactions_all",
-      "value": "All reactions"
+      "value": "Tất cả cảm xúc"
     },
     {
       "name": "ga_reactions_none",
-      "value": "Disabled"
+      "value": "Đã tắt"
     },
     {
       "name": "ga_reactions_some_count",
-      "value": "%s selected"
+      "value": "Đã chọn %s"
     },
     {
       "name": "ga_topics_discussion_title",
-      "value": "Topics & Discussion"
+      "value": "Chủ đề và thảo luận"
     },
     {
       "name": "ga_topics_on",
-      "value": "Topics enabled"
+      "value": "Đã bật chủ đề"
     },
     {
       "name": "ga_discussion_linked",
-      "value": "Linked"
+      "value": "Đã liên kết"
     },
     {
       "name": "ga_discussion_unlinked",
-      "value": "Not linked"
+      "value": "Chưa liên kết"
     },
     {
       "name": "ga_ownership_section",
-      "value": "Ownership"
+      "value": "Quyền sở hữu"
     },
     {
       "name": "ga_ownership_title",
-      "value": "Ownership & Danger Zone"
+      "value": "Quyền sở hữu và vùng nguy hiểm"
     },
     {
       "name": "ga_event_recent",
-      "value": "Only actions from the past 48 hours are kept"
+      "value": "Chỉ lưu các hoạt động trong 48 giờ gần nhất"
     },
     {
       "name": "ga_event_search_hint",
-      "value": "Search actor, content, or event..."
+      "value": "Tìm người thao tác, nội dung hoặc sự kiện..."
     },
     {
       "name": "ga_event_all_admins",
-      "value": "All"
+      "value": "Tất cả"
     },
     {
       "name": "ga_event_filter_title",
-      "value": "Filter Events"
+      "value": "Lọc hoạt động"
     },
     {
       "name": "ga_event_filter_members",
-      "value": "Members"
+      "value": "Thành viên"
     },
     {
       "name": "ga_event_filter_messages",
-      "value": "Messages"
+      "value": "Tin nhắn"
     },
     {
       "name": "ga_event_filter_perms",
-      "value": "Permissions"
+      "value": "Quyền và hạn chế"
     },
     {
       "name": "ga_event_filter_settings",
-      "value": "Settings"
+      "value": "Cài đặt"
     },
     {
       "name": "ga_event_filter_links",
-      "value": "Invite Links"
+      "value": "Liên kết mời"
     },
     {
       "name": "ga_event_filter_topics",
-      "value": "Topics"
+      "value": "Chủ đề"
     },
     {
       "name": "ga_event_reset_filter",
-      "value": "Reset"
+      "value": "Đặt lại"
     },
     {
       "name": "ga_event_apply_filter",
-      "value": "Apply"
+      "value": "Áp dụng"
     },
     {
       "name": "ga_event_empty",
-      "value": "No matching recent actions"
+      "value": "Không có hoạt động phù hợp gần đây"
     },
     {
       "name": "ga_event_system_actor",
-      "value": "System / Telegram"
+      "value": "Hệ thống / Telegram"
     },
     {
       "name": "ga_event_antispam_badge",
-      "value": "Anti-spam"
+      "value": "Tự động xóa spam"
     },
     {
       "name": "ga_event_detail_title",
-      "value": "Event Details"
+      "value": "Chi tiết hoạt động"
     },
     {
       "name": "ga_event_type_label",
-      "value": "Action"
+      "value": "Loại hoạt động"
     },
     {
       "name": "ga_event_before",
-      "value": "Before"
+      "value": "Trước thay đổi"
     },
     {
       "name": "ga_event_after",
-      "value": "After"
+      "value": "Sau thay đổi"
     },
     {
       "name": "ga_event_impact",
-      "value": "Details"
+      "value": "Chi tiết"
     },
     {
       "name": "ga_event_appeal_antispam",
-      "value": "Report False Positive"
+      "value": "Báo cáo xóa nhầm"
     },
     {
       "name": "ga_event_appeal_sent",
-      "value": "False positive reported to Telegram"
+      "value": "Đã gửi báo cáo xóa nhầm tới Telegram"
     },
     {
       "name": "ga_event_message_edited",
-      "value": "Edited a message"
+      "value": "Đã chỉnh sửa tin nhắn"
     },
     {
       "name": "ga_event_message_deleted",
-      "value": "Deleted a message"
+      "value": "Đã xóa tin nhắn"
     },
     {
       "name": "ga_event_message_pinned",
-      "value": "Pinned a message"
+      "value": "Đã ghim tin nhắn"
     },
     {
       "name": "ga_event_message_unpinned",
-      "value": "Unpinned a message"
+      "value": "Đã bỏ ghim tin nhắn"
     },
     {
       "name": "ga_event_member_joined",
-      "value": "Joined the group"
+      "value": "Đã tham gia nhóm"
     },
     {
       "name": "ga_event_member_joined_link",
-      "value": "Joined via invite link"
+      "value": "Đã tham gia qua liên kết mời"
     },
     {
       "name": "ga_event_member_joined_request",
-      "value": "Joined by approval"
+      "value": "Đã tham gia sau khi được duyệt"
     },
     {
       "name": "ga_event_member_invited",
-      "value": "Invited a member"
+      "value": "Đã mời thành viên"
     },
     {
       "name": "ga_event_member_left",
-      "value": "Left the group"
+      "value": "Đã rời nhóm"
     },
     {
       "name": "ga_event_member_promoted",
-      "value": "Changed admin rights"
+      "value": "Đã thay đổi quyền quản trị"
     },
     {
       "name": "ga_event_member_restricted",
-      "value": "Changed member restrictions"
+      "value": "Đã thay đổi hạn chế thành viên"
     },
     {
       "name": "ga_event_member_tag_changed",
-      "value": "Changed member tag"
+      "value": "Đã thay đổi thẻ thành viên"
     },
     {
       "name": "ga_event_title_changed",
-      "value": "Changed group title"
+      "value": "Đã thay đổi tên nhóm"
     },
     {
       "name": "ga_event_desc_changed",
-      "value": "Changed group description"
+      "value": "Đã thay đổi mô tả nhóm"
     },
     {
       "name": "ga_event_photo_changed",
-      "value": "Changed group photo"
+      "value": "Đã thay đổi ảnh nhóm"
     },
     {
       "name": "ga_event_username_changed",
-      "value": "Changed public username"
+      "value": "Đã thay đổi liên kết công khai"
     },
     {
       "name": "ga_event_permissions_changed",
-      "value": "Changed default permissions"
+      "value": "Đã thay đổi quyền mặc định"
     },
     {
       "name": "ga_event_slow_mode_changed",
-      "value": "Changed slow mode delay"
+      "value": "Đã đổi thời gian chế độ chậm"
     },
     {
       "name": "ga_event_auto_delete_changed",
-      "value": "Changed auto-delete timer"
+      "value": "Đã đổi hẹn giờ tự động xóa"
     },
     {
       "name": "ga_event_history_toggled",
-      "value": "Toggled chat history visibility"
+      "value": "Đã đổi hiển thị lịch sử trò chuyện cho thành viên mới"
     },
     {
       "name": "ga_event_protected_toggled",
-      "value": "Toggled content protection"
+      "value": "Đã bật/tắt bảo vệ nội dung"
     },
     {
       "name": "ga_event_antispam_toggled",
-      "value": "Toggled aggressive anti-spam"
+      "value": "Đã bật/tắt chống thư rác mạnh"
     },
     {
       "name": "ga_event_forum_toggled",
-      "value": "Toggled topics mode"
+      "value": "Đã bật/tắt chế độ chủ đề"
     },
     {
       "name": "ga_event_reactions_changed",
-      "value": "Changed available reactions"
+      "value": "Đã thay đổi cảm xúc khả dụng"
     },
     {
       "name": "ga_event_linked_chat_changed",
-      "value": "Changed linked discussion group"
+      "value": "Đã thay đổi nhóm thảo luận liên kết"
     },
     {
       "name": "ga_event_link_edited",
-      "value": "Edited an invite link"
+      "value": "Đã sửa liên kết mời"
     },
     {
       "name": "ga_event_link_revoked",
-      "value": "Revoked an invite link"
+      "value": "Đã thu hồi liên kết mời"
     },
     {
       "name": "ga_event_link_deleted",
-      "value": "Deleted an invite link"
+      "value": "Đã xóa liên kết mời"
     },
     {
       "name": "ga_event_topic_created",
-      "value": "Created a topic"
+      "value": "Đã tạo chủ đề"
     },
     {
       "name": "ga_event_topic_edited",
-      "value": "Edited a topic"
+      "value": "Đã chỉnh sửa chủ đề"
     },
     {
       "name": "ga_event_topic_closed_toggled",
-      "value": "Closed or reopened a topic"
+      "value": "Đã đóng hoặc mở lại chủ đề"
     },
     {
       "name": "ga_event_topic_hidden_toggled",
-      "value": "Hid or unhid a topic"
+      "value": "Đã ẩn hoặc hiện chủ đề"
     },
     {
       "name": "ga_event_topic_deleted",
-      "value": "Deleted a topic"
+      "value": "Đã xóa chủ đề"
     },
     {
       "name": "ga_event_topic_pinned",
-      "value": "Pinned or unpinned a topic"
+      "value": "Đã ghim hoặc bỏ ghim chủ đề"
     },
     {
       "name": "ga_event_unknown",
-      "value": "Other admin action"
+      "value": "Thao tác quản trị khác"
     },
     {
       "name": "ga_safety_section_abuse",
-      "value": "Anti-Spam"
+      "value": "Chống thư rác"
     },
     {
       "name": "ga_safety_antispam",
-      "value": "Aggressive Anti-Spam"
+      "value": "Chống thư rác mạnh"
     },
     {
       "name": "ga_safety_antispam_sub",
-      "value": "Let Telegram automatically remove suspected spam. Appeals are available in Recent Actions."
+      "value": "Để Telegram tự động xóa tin nhắn nghi là spam. Có thể khiếu nại xóa nhầm trong Hoạt động gần đây."
     },
     {
       "name": "ga_safety_section_privacy",
-      "value": "Privacy & Visibility"
+      "value": "Quyền riêng tư và hiển thị"
     },
     {
       "name": "ga_safety_hide_members",
-      "value": "Hide Members"
+      "value": "Ẩn thành viên"
     },
     {
       "name": "ga_safety_hide_members_sub",
-      "value": "Only admins can view the full member list"
+      "value": "Chỉ quản trị viên mới xem được danh sách thành viên đầy đủ"
     },
     {
       "name": "ga_safety_section_messages",
-      "value": "Content Protection"
+      "value": "Bảo vệ nội dung"
     },
     {
       "name": "ga_safety_protected_content",
-      "value": "Restrict Saving Content"
+      "value": "Hạn chế lưu nội dung"
     },
     {
       "name": "ga_safety_protected_content_sub",
-      "value": "Prevent members from forwarding, saving, or copying messages and media"
+      "value": "Ngăn thành viên chuyển tiếp, lưu hoặc sao chép tin nhắn và phương tiện"
     },
     {
       "name": "ga_safety_view_events",
-      "value": "View Recent Actions & Appeals"
+      "value": "Xem hoạt động gần đây và khiếu nại"
     },
     {
       "name": "ga_safety_footer_note",
-      "value": "Some options depend on group size and Telegram eligibility and will appear disabled when unavailable."
+      "value": "Một số tùy chọn phụ thuộc vào quy mô nhóm và điều kiện của Telegram; chúng sẽ bị làm mờ khi không khả dụng."
     },
     {
       "name": "ga_reactions_members_can",
-      "value": "Allowed Reactions"
+      "value": "Cảm xúc được phép"
     },
     {
       "name": "ga_reactions_some",
-      "value": "Only selected reactions"
+      "value": "Chỉ cảm xúc đã chọn"
     },
     {
       "name": "ga_reactions_selected_count",
-      "value": "%s reactions selected"
+      "value": "Đã chọn %s cảm xúc"
     },
     {
       "name": "ga_reactions_footer_note",
-      "value": "When disabled, members cannot add reactions to messages in this chat."
+      "value": "Khi tắt, thành viên không thể thả cảm xúc vào tin nhắn trong nhóm này."
     },
     {
       "name": "ga_topics_mode_section",
-      "value": "Topics Mode"
+      "value": "Chế độ chủ đề"
     },
     {
       "name": "ga_topics_mode_toggle",
-      "value": "Enable Topics"
+      "value": "Bật chủ đề"
     },
     {
       "name": "ga_topics_mode_note",
-      "value": "Organize group messages into separate topic threads. Admins can pin or hide topics."
+      "value": "Sắp xếp tin nhắn nhóm thành các luồng chủ đề riêng biệt. Quản trị viên có thể ghim hoặc ẩn chủ đề."
     },
     {
       "name": "ga_topics_disabled_linked",
-      "value": "Unlink this group from its channel before enabling Topics."
+      "value": "Hãy hủy liên kết nhóm này khỏi kênh trước khi bật Chủ đề."
     },
     {
       "name": "ga_join_to_send",
-      "value": "Join to Send Messages"
+      "value": "Tham gia để gửi tin nhắn"
     },
     {
       "name": "ga_join_to_send_sub",
-      "value": "Require visitors in a linked discussion group to join before sending messages"
+      "value": "Yêu cầu khách truy cập nhóm thảo luận liên kết phải tham gia trước khi gửi tin nhắn"
     },
     {
       "name": "ga_discussion_section",
-      "value": "Discussion Group"
+      "value": "Nhóm thảo luận"
     },
     {
       "name": "ga_discussion_group",
-      "value": "Discussion Group"
+      "value": "Nhóm thảo luận"
     },
     {
       "name": "ga_not_linked",
-      "value": "Not linked"
+      "value": "Chưa liên kết"
     },
     {
       "name": "ga_linked_channel",
-      "value": "Linked Channel"
+      "value": "Kênh đã liên kết"
     },
     {
       "name": "ga_discussion_link_from_channel",
-      "value": "To change or unlink the discussion group, manage it from the linked channel."
+      "value": "Để thay đổi hoặc hủy liên kết nhóm thảo luận, hãy thao tác từ kênh đã liên kết."
     },
     {
       "name": "ga_discussion_unavailable_forum",
-      "value": "Forum groups cannot be linked as a channel discussion group."
+      "value": "Nhóm diễn đàn không thể liên kết làm nhóm thảo luận của kênh. Hãy tắt chế độ chủ đề trước."
     },
     {
       "name": "ga_pick_discussion_title",
-      "value": "Choose Discussion Group"
+      "value": "Chọn nhóm thảo luận"
     },
     {
       "name": "ga_no_suitable_discussions",
-      "value": "No suitable supergroups found (must be owned by you and not a forum)"
+      "value": "Không tìm thấy siêu nhóm phù hợp (phải do bạn làm chủ và không phải diễn đàn)"
     },
     {
       "name": "ga_unlink_discussion",
-      "value": "Unlink Discussion Group"
+      "value": "Hủy liên kết nhóm thảo luận"
     },
     {
       "name": "ga_unlink_discussion_q",
-      "value": "Unlink Discussion Group?"
+      "value": "Hủy liên kết nhóm thảo luận?"
     },
     {
       "name": "ga_unlink_discussion_hint",
-      "value": "New channel posts will no longer appear in the group. Existing messages remain intact."
+      "value": "Các bài đăng mới trên kênh sẽ không còn xuất hiện trong nhóm. Tin nhắn hiện có vẫn được giữ nguyên."
     },
     {
       "name": "ga_danger_section",
-      "value": "Danger Zone"
+      "value": "Khu vực nguy hiểm"
     },
     {
       "name": "ga_ownership_creator_only",
-      "value": "Only the owner can transfer ownership or delete this group."
+      "value": "Chỉ chủ sở hữu mới có thể chuyển quyền sở hữu hoặc xóa nhóm này."
     },
     {
       "name": "ga_transfer_title",
-      "value": "Transfer Ownership"
+      "value": "Chuyển quyền sở hữu"
     },
     {
       "name": "ga_transfer_entry_sub",
-      "value": "Transfer creator rights to another member"
+      "value": "Chuyển vĩnh viễn quyền chủ sở hữu cho thành viên khác"
     },
     {
       "name": "ga_transfer_desc",
-      "value": "The selected member will become the new owner and your role will change to administrator. Two-step verification password is required."
+      "value": "Thành viên được chọn sẽ trở thành chủ sở hữu mới và bạn sẽ chuyển thành quản trị viên. Yêu cầu mật khẩu xác minh hai bước."
     },
     {
       "name": "ga_transfer_pick_recipient",
-      "value": "Choose New Owner"
+      "value": "Chọn chủ sở hữu mới"
     },
     {
       "name": "ga_recipient_admin",
-      "value": "Admin"
+      "value": "Quản trị viên"
     },
     {
       "name": "ga_recipient_member",
-      "value": "Member"
+      "value": "Thành viên"
     },
     {
       "name": "ga_transfer_elig_ok",
-      "value": "Your account is eligible to transfer ownership."
+      "value": "Tài khoản của bạn đủ điều kiện chuyển quyền sở hữu."
     },
     {
       "name": "ga_transfer_elig_2fa_needed",
-      "value": "Enable Two-Step Verification in Privacy & Security before transferring ownership."
+      "value": "Hãy bật Xác minh hai bước (2FA) trong Quyền riêng tư và bảo mật trước khi chuyển quyền sở hữu."
     },
     {
       "name": "ga_transfer_elig_pw_fresh",
-      "value": "Your 2FA password was changed too recently. Try again in %s."
+      "value": "Mật khẩu 2FA của bạn vừa được thay đổi. Vui lòng thử lại sau %s."
     },
     {
       "name": "ga_transfer_elig_session_fresh",
-      "value": "This session is too new. Try again in %s."
+      "value": "Phiên đăng nhập này còn quá mới. Vui lòng thử lại sau %s."
     },
     {
       "name": "ga_transfer_elig_unknown",
-      "value": "Unable to verify transfer eligibility right now."
+      "value": "Hiện không thể xác minh điều kiện chuyển quyền sở hữu. Vui lòng thử lại sau."
     },
     {
       "name": "ga_transfer_headline",
-      "value": "Transfer ownership to %s"
+      "value": "Chuyển quyền sở hữu cho %s"
     },
     {
       "name": "ga_transfer_ack",
-      "value": "I understand I cannot reclaim ownership myself"
+      "value": "Tôi hiểu mình không thể tự lấy lại quyền sở hữu"
     },
     {
       "name": "ga_transfer_next_verify",
-      "value": "Continue to Password Verification"
+      "value": "Tiếp tục: Xác minh mật khẩu"
     },
     {
       "name": "ga_transfer_verify_2fa",
-      "value": "Verify 2FA Password"
+      "value": "Xác minh mật khẩu 2FA"
     },
     {
       "name": "ga_transfer_2fa_hint",
-      "value": "Enter your Telegram Two-Step Verification password to confirm."
+      "value": "Nhập mật khẩu xác minh hai bước Telegram của bạn để xác nhận."
     },
     {
       "name": "ga_transfer_password_hint",
-      "value": "2FA Password"
+      "value": "Mật khẩu 2FA"
     },
     {
       "name": "ga_transfer_confirm_btn",
-      "value": "Confirm Transfer"
+      "value": "Xác nhận chuyển"
     },
     {
       "name": "ga_transfer_wrong_password",
-      "value": "Incorrect password. Please try again."
+      "value": "Mật khẩu không chính xác. Vui lòng thử lại."
     },
     {
       "name": "ga_transfer_done",
-      "value": "Ownership transferred"
+      "value": "Đã chuyển quyền sở hữu"
     },
     {
       "name": "ga_transfer_footer_note",
-      "value": "Ownership transfer requires 2FA and Telegram session security checks."
+      "value": "Chuyển quyền sở hữu yêu cầu bật 2FA và vượt qua kiểm tra bảo mật phiên của Telegram."
     },
     {
       "name": "ga_please_verify",
-      "value": "Please enter your 2FA password"
+      "value": "Vui lòng nhập mật khẩu xác minh hai bước (2FA)"
     },
     {
       "name": "ga_dissolve_title",
-      "value": "Delete Group"
+      "value": "Xóa nhóm"
     },
     {
       "name": "ga_dissolve_entry_sub",
-      "value": "Permanently delete the group for everyone"
+      "value": "Xóa vĩnh viễn nhóm và lịch sử đối với mọi người"
     },
     {
       "name": "ga_dissolve_headline",
-      "value": "Delete \"%s\" permanently?"
+      "value": "Xóa vĩnh viễn \"%s\"?"
     },
     {
       "name": "ga_dissolve_impact",
-      "value": "This deletes the group and all messages for all %s members."
+      "value": "Thao tác này sẽ xóa nhóm và toàn bộ tin nhắn đối với tất cả %s thành viên."
     },
     {
       "name": "ga_dissolve_input_label",
-      "value": "Type the exact group title to confirm"
+      "value": "Nhập chính xác tên nhóm để xác nhận"
     },
     {
       "name": "ga_dissolve_ack",
-      "value": "I understand this action cannot be undone"
+      "value": "Tôi hiểu thao tác này không thể hoàn tác"
     },
     {
       "name": "ga_dissolve_confirm_btn",
-      "value": "Delete Group Permanently"
+      "value": "Xóa nhóm vĩnh viễn"
     },
     {
       "name": "ga_dissolve_done",
-      "value": "Group deleted"
+      "value": "Đã xóa nhóm"
     },
     {
       "name": "ga_dissolve_footer_note",
-      "value": "Once deleted, invite links and history cannot be recovered."
+      "value": "Sau khi xóa, liên kết mời và lịch sử trò chuyện không thể khôi phục."
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "Action failed: %s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "Allow live messages"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "Viewers can send comments and reactions during the live stream"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "Allowed %s to speak"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "Audio live"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "Voice stage"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "Cam off"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "Cam on"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "The host has not allowed you to unmute"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "Channel"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "Choose broadcast mode"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "Everyone will be disconnected immediately. This action cannot be undone."
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "End live"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "End live for everyone?"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "Keep live"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "Copy invite link"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "Live chat"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "Disconnect all viewers and end this live stream now"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "Confirm end for all"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "End for everyone"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "Close the stream and disconnect everyone"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "Enter live"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "Keep editing"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "Posted to channel"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "Live chat unavailable"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "This message cannot be posted to live chat right now. Sending it to the channel makes it visible to all subscribers. Continue?"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "Flip"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "Voice chat, camera, and screen sharing"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "Invite link copied"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "No invite link available"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "Join group live"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "You can rejoin anytime from the top bar."
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "Leave live stream?"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "The live stream continues for others"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "Others will remain in the live stream"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "Listening"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "Manage live"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "Manage or leave"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "Live messages turned off"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "Live messages turned on"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "Unmute"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "They will need host permission before unmuting again."
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "In voice live stream"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "Mute participant?"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "New participants can unmute"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "New participants start muted"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "Mute new participants"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "New joiners must be allowed to speak by hosts"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s online"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "Title, messages, mute new joiners, invite link"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "Room settings"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "Enter live title"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "Live title"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "Live title updated"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "RTMP URL & key"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "Hide key"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "Broadcast from OBS or external streaming tools"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "Could not load RTMP credentials"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "Loading RTMP credentials…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "Reset key"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "Stream key reset"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "Reset stream key"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "Keep your server URL and stream key private. Reset immediately if leaked."
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "Server URL"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "Show key"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "Stream key"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "Notifications, chats, and everything on your screen will be visible to everyone in the live stream."
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "Start sharing"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "Share your screen?"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s is speaking"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "Pick how to broadcast. You can manage settings anytime once live."
+    },
+    {
+      "name": "lv_start_now",
+      "value": "Start now"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "This stream is scheduled. Starting now notifies members and begins broadcasting immediately."
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "Start scheduled live now?"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "Stop share"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "View RTMP URL & key"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "Watch live stream"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "Đã chọn %s tin nhắn"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5 giây"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "Người đăng ký"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "Người đăng ký bị chặn"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "Quản lý kênh"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "Yêu cầu tham gia"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "Loại kênh & liên kết"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "Thao tác chủ sở hữu"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "Cài đặt kênh"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "Người đăng ký & quyền"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "Chặn người đăng ký"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "Quản lý tin nhắn trực tiếp"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "Không thể tải một số thông tin chi tiết. Dữ liệu có thể chưa đầy đủ."
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "Không thể tải trạng thái thành viên này. Vui lòng thử lại."
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "Chỉ chủ sở hữu mới có thể đổi liên kết công khai."
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "Cuộc trò chuyện có nhiều tên người dùng; chỉ hiển thị tên chính."
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "Đã lưu quyền, nhưng không thể cập nhật danh hiệu/nhãn."
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "%s cảm xúc tùy chỉnh/trả phí sẽ được giữ nguyên."
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "Giữ hạn cũ (đến %s)"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "Giữ giới hạn (%s người)"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "Bỏ giới hạn liên kết?"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "Thời hạn sẽ chuyển thành không hết hạn."
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "Giới hạn số người sẽ thành không giới hạn."
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "Xóa vĩnh viễn mọi liên kết đã thu hồi do %s tạo. Liên kết đang hoạt động không bị ảnh hưởng."
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "Bản ghi liên kết đã thu hồi sẽ bị xóa vĩnh viễn."
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "Từ chối yêu cầu này?"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "Từ chối sẽ không chặn người dùng này."
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "Phạm vi: mọi yêu cầu từ \"%s\" (gồm cả mục chưa tải)."
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "Phạm vi: mọi yêu cầu trong cuộc trò chuyện (gồm cả mục chưa tải)."
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "Xem tất cả yêu cầu"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "Đã tải %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "Cần cập nhật nhóm"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "Tiếp tục & Liên kết"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "\"%s\" là nhóm cơ bản. Liên kết sẽ nâng cấp vĩnh viễn thành siêu nhóm và công khai lịch sử."
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "\"%s\" đang ẩn lịch sử. Liên kết sẽ công khai lịch sử cho thành viên mới."
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "Cần nâng cấp & mở lịch sử"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "Sẽ công khai lịch sử"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "Không thể hoàn tác: bạn sẽ mất quyền sở hữu ngay lập tức."
+    },
+    {
+      "name": "mi_already_members",
+      "value": "Người dùng đã chọn đều đã ở trong nhóm"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "Không thể thêm trực tiếp vào kênh. Vui lòng dùng liên kết mời."
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "Không thể thêm thành viên. Vui lòng thử lại."
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "Tin nhắn trực tiếp kênh"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "Tất cả"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "Chưa đọc"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "Tìm tên hoặc tin nhắn cuối"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "Chỉ khớp với các cuộc trò chuyện đã tải"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "Khớp tên và tin nhắn cuối"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "Chỉ hiển thị các cuộc trò chuyện đã tải"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "Tải thêm"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "Đang tải…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "Không còn cuộc trò chuyện nào"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "Tải thêm tin nhắn thất bại"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "Chưa có tin nhắn trực tiếp"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "Tin nhắn gửi tới kênh này sẽ hiển thị ở đây."
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "Không thể tải tin nhắn"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "Kiểm tra kết nối mạng và thử lại."
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "Tải lại"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "Chưa tìm thấy kết quả phù hợp"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "Tải tin nhắn cũ hơn hoặc thử từ khóa khác."
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "Không có cuộc trò chuyện phù hợp"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "Hãy thử tên hoặc từ khóa khác."
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "Xóa tìm kiếm"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "Không có tin chưa đọc đã tải"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "Các cuộc trò chuyện đã tải đều đã đọc."
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "Không có tin nhắn chưa đọc"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "Tin nhắn chưa đọc mới sẽ xuất hiện tại đây."
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "Xem tất cả cuộc trò chuyện"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "Tìm tin nhắn trực tiếp kênh"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "Thoát tìm kiếm"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "Xóa từ khóa"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "Đang tải tin nhắn trực tiếp kênh"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "%s chưa đọc"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "Được đánh dấu chưa đọc"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "Lọc cuộc trò chuyện"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "Thu nhỏ"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "Mở lại Mini App"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "Chia sẻ số điện thoại"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "Cho phép \"%1$s\" truy cập số điện thoại của bạn?"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "Chia sẻ"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "Cài đặt"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "Thêm bot vào nhóm"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "Thêm bot vào kênh"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "Chọn nhóm hoặc kênh cho \"%1$s\""
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "Thêm làm quản trị viên"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "Thêm \"%1$s\" làm quản trị viên của \"%2$s\" với các quyền sau:\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "Thêm làm quản trị viên"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "Đã thêm bot vào \"%1$s\""
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "Không thể thêm bot"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "Không có nhóm phù hợp"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "Không có kênh bạn có thể quản lý"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "Chọn cuộc trò chuyện"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "Chia sẻ tới…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "Không thể lấy tên người dùng của bot"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "Rời khỏi Ứng dụng nhỏ?"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "Bạn có thể thoát Ứng dụng nhỏ hoặc thu nhỏ thành nút nổi để tiếp tục chạy nền."
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "Thu nhỏ và chạy nền"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "Thoát Ứng dụng nhỏ"
     }
   ]
 }

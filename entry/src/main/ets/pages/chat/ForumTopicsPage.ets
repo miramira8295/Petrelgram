@@ -2,7 +2,7 @@ import { showToast } from '../../util/toast';
 import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
 import { getChatStore, getTdClient } from '../../tdkit/Globals';
 import { toggleGeneralForumTopicHidden } from '../../store/ChatAdminApi';
-import { permissionsFromTd } from '../../util/chatPermissions';
+import { canCreateForumTopic, permissionsFromTd } from '../../util/chatPermissions';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import { ForumTopicRow as TopicRow } from '../../util/forumTopicModel';
 import { ForumTopicsStore } from '../../store/ForumTopicsStore';
@@ -111,7 +111,8 @@ export struct ForumTopicsPage {
       if (!this.active || reqChatId !== this.chatId) { return; }
       this.canManageTopics = getChatStore().canManageTopics(this.chatId);
       const perms = permissionsFromTd(chat['permissions'] as TdObject | undefined);
-      this.canCreateTopics = this.canManageTopics || perms.createTopics;
+      const status = getChatStore().viewerStatusOf(this.chatId);
+      this.canCreateTopics = this.canManageTopics || canCreateForumTopic(status, perms);
     }).catch((): void => {});
   }
 
@@ -142,7 +143,8 @@ export struct ForumTopicsPage {
 
   // 迁移前是 onPageShow，改由 HdsNavDestination.onShown() 触发。
   private handleShown(): void {
-    // 从话题内返回时刷新未读数/最后消息。
+    // 从话题内返回时刷新未读数/最后消息与创建权限。
+    this.refreshTopicRights();
     if (this.loadState === 'ready') {
       this.topicsStore.reload();
     }

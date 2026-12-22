@@ -1,7 +1,7 @@
 import { HdsNavDestination } from '@kit.UIDesignKit';
-import { promptAction } from '@kit.ArkUI';
 import {
-  InviteLinkRow, JoinRequestRow, getInviteLinksPage, getJoinRequestsPage,
+  GroupAdminSnapshot, InviteLinkCreatorCount, InviteLinkRow, JoinRequestRow,
+  getInviteLinkCounts, getInviteLinksPage, getJoinRequestsPage, loadGroupAdminSnapshot,
   processAllJoinRequests, processJoinRequest
 } from '../../store/ChatAdminApi';
 import { getTdClient, getUserStore } from '../../tdkit/Globals';
@@ -63,7 +63,13 @@ export struct GroupJoinRequestsPage {
   @State private sourceLink: string = '';
   @State private sourceName: string = '';
   @State private inviteLinks: InviteLinkRow[] = [];
-  @State private batchSheetOpen: boolean = false;
+  @State private loadingLinks: boolean = false;
+  @State private sheetOpen: boolean = false;
+  @State private sheetKind: string = ''; // batch | rejectOne | sourcePicker
+  @State private pendingRejectUserId: number = 0;
+  @State private pendingRejectName: string = '';
+  @State private pendingRejectAvatar: string = '';
+  @State private isChannel: boolean = false;
   @State private batchApprove: boolean = true;
   @State private batchBusy: boolean = false;
   @State private userEpoch: number = 0;
@@ -108,12 +114,56 @@ export struct GroupJoinRequestsPage {
     this.loadSourceLinks();
   }
 
-  private loadSourceLinks(): void {
+  private async loadSourceLinks(): Promise<void> {
     if (this.chatId === 0) { return; }
-    getInviteLinksPage(this.chatId, 0, false, 0, '', 50).then((page): void => {
+    this.loadingLinks = true;
+    try {
+      const snap: GroupAdminSnapshot = await loadGroupAdminSnapshot(this.chatId);
       if (!this.active) { return; }
-      this.inviteLinks = page.links;
-    }).catch((): void => {});
+      this.isChannel = snap.chatKind === 'channel';
+      const counts: InviteLinkCreatorCount[] = await getInviteLinkCounts(this.chatId).catch((): InviteLinkCreatorCount[] => []);
+      if (!this.active) { return; }
+      const creatorIds: number[] = [];
+      for (const c of counts) {
+        if (c.userId > 0 && creatorIds.indexOf(c.userId) < 0) {
+          creatorIds.push(c.userId);
+        }
+      }
+      if (creatorIds.length === 0 && snap.selfUserId > 0) {
+        creatorIds.push(snap.selfUserId);
+      }
+      const allLinks: InviteLinkRow[] = [];
+      const seenLinks = new Set<string>();
+      for (const cid of creatorIds) {
+        let offsetDate: number = 0;
+        let offsetLink: string = '';
+        for (let pageIdx = 0; pageIdx < 10; pageIdx++) {
+          const page = await getInviteLinksPage(this.chatId, cid, false, offsetDate, offsetLink, 50)
+            .catch(() => null);
+          if (!this.active) { return; }
+          if (page === null || page.links.length === 0) { break; }
+          let added = 0;
+          for (const link of page.links) {
+            if (!seenLinks.has(link.link)) {
+              seenLinks.add(link.link);
+              allLinks.push(link);
+              added++;
+            }
+          }
+          if (!page.hasMore || added === 0) { break; }
+          const last = page.links[page.links.length - 1];
+          offsetDate = last.date;
+          offsetLink = last.link;
+        }
+      }
+      if (this.active) {
+        this.inviteLinks = allLinks;
+      }
+    } finally {
+      if (this.active) {
+        this.loadingLinks = false;
+      }
+    }
   }
 
   private reload(): void {
@@ -123,6 +173,8 @@ export struct GroupJoinRequestsPage {
       return;
     }
     const seq = ++this.loadSeq;
+    this.loadingMore = false;
+    this.hasMore = false;
     this.loadState = 'loading';
     this.loadError = '';
     getJoinRequestsPage(this.chatId, this.sourceLink, '', 0, 0, 50).then((page): void => {
@@ -176,8 +228,18 @@ export struct GroupJoinRequestsPage {
     );
   }
 
+  private requestReject(userId: number): void {
+    if (this.batchBusy || this.busyIds.has(userId)) { return; }
+    this.pendingRejectUserId = userId;
+    this.pendingRejectName = getUserStore().displayName(userId) || str('ga_user_id', userId);
+    this.pendingRejectAvatar = getUserStore().avatarPath(userId);
+    this.sheetKind = 'rejectOne';
+    this.sheetOpen = true;
+  }
+
   private decide(userId: number, approve: boolean): void {
-    if (this.busyIds.has(userId)) { return; }
+    if (this.batchBusy || this.busyIds.has(userId)) { return; }
+    const seq: number = this.loadSeq;
     const nextBusy = new Set<number>(this.busyIds);
     nextBusy.add(userId);
     this.busyIds = nextBusy;
@@ -187,6 +249,7 @@ export struct GroupJoinRequestsPage {
       const cleared = new Set<number>(this.busyIds);
       cleared.delete(userId);
       this.busyIds = cleared;
+      if (seq !== this.loadSeq) { return; }
       this.getUIContext().animateTo({
         duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 200),
         curve: Curve.EaseOut
@@ -203,31 +266,24 @@ export struct GroupJoinRequestsPage {
       this.busyIds = cleared;
       this.syncData();
       showToast(gaErrorText(err.message, str('ga_handle_failed')), 1800);
-      this.reload();
     });
   }
 
   private openSourcePicker(): void {
-    const labels: string[] = [str('ga_all_sources')];
-    const links: string[] = [''];
-    for (const row of this.inviteLinks) {
-      if (labels.length >= 6) { break; }
-      labels.push(row.name !== '' ? row.name : (row.isPrimary ? str('ga_primary_link') : row.link));
-      links.push(row.link);
-    }
-    this.getUIContext().getPromptAction().showActionMenu({
-      title: str('ga_filter_by_source'),
-      buttons: labels.map((text: string): promptAction.Button =>
-        ({ text, color: '#0D6A4E' } as promptAction.Button)) as
-        [promptAction.Button, promptAction.Button?, promptAction.Button?,
-          promptAction.Button?, promptAction.Button?, promptAction.Button?]
-    }).then((chosen): void => {
-      if (chosen.index >= 0 && chosen.index < links.length) {
-        this.sourceLink = links[chosen.index];
-        this.sourceName = chosen.index === 0 ? '' : labels[chosen.index];
-        this.reload();
-      }
-    }).catch((): void => {});
+    this.sheetKind = 'sourcePicker';
+    this.sheetOpen = true;
+  }
+
+  private selectSource(link: string, name: string): void {
+    this.sheetOpen = false;
+    if (link === this.sourceLink) { return; }
+    this.sourceLink = link;
+    this.sourceName = name;
+    this.reload();
+  }
+
+  private linkDisplayLabel(row: InviteLinkRow): string {
+    return row.name !== '' ? row.name : (row.isPrimary ? str('ga_primary_link') : row.link);
   }
 
   private runBatch(): void {
@@ -236,7 +292,7 @@ export struct GroupJoinRequestsPage {
     processAllJoinRequests(this.chatId, this.sourceLink, this.batchApprove).then((): void => {
       if (!this.active) { return; }
       this.batchBusy = false;
-      this.batchSheetOpen = false;
+      this.sheetOpen = false;
       showToast(this.batchApprove ? str('ga_batch_approved_done') : str('ga_batch_declined_done'), 1600);
       this.reload();
     }).catch((err: TdError): void => {
@@ -246,19 +302,113 @@ export struct GroupJoinRequestsPage {
     });
   }
 
+  private batchMessage(): string {
+    const countText = String(this.totalCount > 0 ? this.totalCount : this.requests.length);
+    const base = this.batchApprove
+      ? str('ga_approve_all_hint', countText)
+      : str('ga_decline_all_hint', countText);
+    const scope = this.sourceName !== ''
+      ? str('ga_batch_scope_link', this.sourceName)
+      : str('ga_batch_scope_all');
+    return `${base}\n${scope}`;
+  }
+
   @Builder
-  private batchSheet() {
-    GaConfirmSheetBody({
-      title: this.batchApprove ? str('ga_approve_all_q') : str('ga_decline_all_q'),
-      message: this.batchApprove
-        ? str('ga_approve_all_hint', String(this.totalCount > 0 ? this.totalCount : this.requests.length))
-        : str('ga_decline_all_hint', String(this.totalCount > 0 ? this.totalCount : this.requests.length)),
-      confirmText: this.batchApprove ? str('ga_approve_all') : str('ga_decline_all'),
-      danger: !this.batchApprove,
-      busy: this.batchBusy,
-      onCancel: (): void => { this.batchSheetOpen = false; },
-      onConfirm: (): void => { this.runBatch(); }
-    });
+  private activeSheet() {
+    if (this.sheetKind === 'rejectOne') {
+      GaConfirmSheetBody({
+        title: str('ga_decline_one_q'),
+        targetName: this.pendingRejectName,
+        targetAvatar: this.pendingRejectAvatar,
+        targetInitials: avatarInitialOf(this.pendingRejectName || '?'),
+        targetSeed: this.pendingRejectUserId,
+        message: str('ga_decline_one_hint'),
+        confirmText: str('ga_decline'),
+        danger: true,
+        busy: this.busyIds.has(this.pendingRejectUserId),
+        onCancel: (): void => { this.sheetOpen = false; },
+        onConfirm: (): void => {
+          this.sheetOpen = false;
+          this.decide(this.pendingRejectUserId, false);
+        }
+      });
+    } else if (this.sheetKind === 'sourcePicker') {
+      Column({ space: 12 }) {
+        Row() {
+          Text(str('ga_filter_by_source'))
+            .fontSize(18).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
+            .layoutWeight(1);
+          Button({ type: ButtonType.Circle }) {
+            SymbolGlyph($r('sys.symbol.xmark')).fontSize(15).fontColor([COLOR_TEXT_SECONDARY]);
+          }
+          .width(30).height(30)
+          .backgroundColor(gaSurfaceBg(this.appDark))
+          .onClick((): void => { this.sheetOpen = false; });
+        }.width('100%');
+
+        Scroll() {
+          Column({ space: 8 }) {
+            Row({ space: 10 }) {
+              Text(str('ga_all_sources'))
+                .fontSize(15)
+                .fontWeight(this.sourceLink === '' ? FontWeight.Medium : FontWeight.Normal)
+                .fontColor(COLOR_TEXT_PRIMARY)
+                .layoutWeight(1);
+              if (this.sourceLink === '') {
+                SymbolGlyph($r('sys.symbol.checkmark'))
+                  .fontSize(16).fontColor([gaIconFg('green', this.appDark)]);
+              }
+            }
+            .width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 })
+            .borderRadius(14).backgroundColor(gaSurfaceBg(this.appDark))
+            .onClick((): void => { this.selectSource('', ''); });
+
+            if (this.loadingLinks && this.inviteLinks.length === 0) {
+              Row() { LoadingProgress().width(22).height(22).color(COLOR_PRIMARY); }
+                .width('100%').padding({ top: 16, bottom: 16 }).justifyContent(FlexAlign.Center);
+            } else {
+              ForEach(this.inviteLinks, (row: InviteLinkRow) => {
+                Row({ space: 10 }) {
+                  Column({ space: 2 }) {
+                    Text(this.linkDisplayLabel(row))
+                      .fontSize(15)
+                      .fontWeight(this.sourceLink === row.link ? FontWeight.Medium : FontWeight.Normal)
+                      .fontColor(COLOR_TEXT_PRIMARY)
+                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+                    if (row.pendingJoinRequestCount > 0) {
+                      Text(str('ga_pending_count', String(row.pendingJoinRequestCount)))
+                        .fontSize(12).fontColor(COLOR_TEXT_SECONDARY);
+                    }
+                  }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+                  if (this.sourceLink === row.link) {
+                    SymbolGlyph($r('sys.symbol.checkmark'))
+                      .fontSize(16).fontColor([gaIconFg('green', this.appDark)]);
+                  }
+                }
+                .width('100%').padding({ left: 14, right: 14, top: 10, bottom: 10 })
+                .borderRadius(14).backgroundColor(gaSurfaceBg(this.appDark))
+                .onClick((): void => { this.selectSource(row.link, this.linkDisplayLabel(row)); });
+              }, (row: InviteLinkRow): string =>
+                `src_${row.link}_${row.pendingJoinRequestCount}_${this.sourceLink === row.link ? 1 : 0}`);
+            }
+          }.width('100%');
+        }
+        .constraintSize({ maxHeight: 360 })
+        .scrollBar(BarState.Off);
+      }
+      .width('100%')
+      .padding({ left: 20, right: 20, top: 8, bottom: 24 });
+    } else {
+      GaConfirmSheetBody({
+        title: this.batchApprove ? str('ga_approve_all_q') : str('ga_decline_all_q'),
+        message: this.batchMessage(),
+        confirmText: this.batchApprove ? str('ga_approve_all') : str('ga_decline_all'),
+        danger: !this.batchApprove,
+        busy: this.batchBusy,
+        onCancel: (): void => { this.sheetOpen = false; },
+        onConfirm: (): void => { this.runBatch(); }
+      });
+    }
   }
 
   build() {
@@ -282,120 +432,143 @@ export struct GroupJoinRequestsPage {
           .width('100%').height('100%')
           .padding({ left: gaHorizontalPad(this.screenW), right: gaHorizontalPad(this.screenW) })
           .justifyContent(FlexAlign.Center);
-        } else if (this.requests.length === 0) {
-          Column({ space: 12 }) {
-            Stack({ alignContent: Alignment.Center }) {
-              SymbolGlyph($r('sys.symbol.checkmark_circle'))
-                .fontSize(30).fontColor([gaIconFg('green', this.appDark)]);
-            }
-            .width(64).height(64).borderRadius(20)
-            .backgroundColor(gaSoftFill('green', this.appDark));
-            Text($r('app.string.ga_no_pending_requests'))
-              .fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
-            Text($r('app.string.ga_no_pending_requests_sub'))
-              .fontSize(13.5).fontColor(COLOR_TEXT_SECONDARY);
-            Button($r('app.string.ga_back_to_admin'))
-              .height(42).padding({ left: 22, right: 22 }).borderRadius(21)
-              .backgroundColor(gaIconFg('green', this.appDark))
-              .fontColor(Color.White)
-              .margin({ top: 6 })
-              .onClick((): void => { this.navStack?.pop(); });
-          }
-          .width('100%').height('100%').justifyContent(FlexAlign.Center);
         } else {
-          List() {
-            ListItem() {
-              Column({ space: 10 }) {
-                Row() {
-                  Text(str('ga_pending_count', String(Math.max(this.totalCount, this.requests.length))))
-                    .fontSize(12.5).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_SECONDARY)
-                    .layoutWeight(1);
-                  Row({ space: 4 }) {
-                    Text(this.sourceName !== '' ? this.sourceName : str('ga_all_sources'))
-                      .fontSize(12.5).fontWeight(FontWeight.Medium)
-                      .fontColor(gaIconFg('green', this.appDark))
-                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-                    SymbolGlyph($r('sys.symbol.chevron_down'))
-                      .fontSize(11).fontColor([gaIconFg('green', this.appDark)]);
-                  }
-                  .onClick((): void => { this.openSourcePicker(); });
-                }.width('100%');
-
-                // A1: 一键批量同意 / 拒绝
-                Row({ space: 10 }) {
-                  Button($r('app.string.ga_decline_all'))
-                    .layoutWeight(1).height(36).fontSize(13)
-                    .fontColor(COLOR_TEXT_PRIMARY)
-                    .backgroundColor(gaSurfaceBg(this.appDark))
-                    .borderRadius(18)
-                    .onClick((): void => {
-                      this.batchApprove = false;
-                      this.batchSheetOpen = true;
-                    });
-                  Button($r('app.string.ga_approve_all'))
-                    .layoutWeight(1).height(36).fontSize(13)
-                    .fontWeight(FontWeight.Medium)
-                    .fontColor(Color.White)
-                    .backgroundColor(gaIconFg('green', this.appDark))
-                    .borderRadius(18)
-                    .onClick((): void => {
-                      this.batchApprove = true;
-                      this.batchSheetOpen = true;
-                    });
-                }.width('100%');
-              }.width('100%').padding({ top: 10, bottom: 10 });
-            }
-
-            LazyForEach(this.requestsData, (item: JoinRequestDisplayItem) => {
-              ListItem() {
-                JoinRequestCardRow({
-                  userId: item.userId,
-                  name: item.name,
-                  avatarPath: item.avatarPath,
-                  timeText: gaRelativeTime(item.date),
-                  bio: item.bio,
-                  busy: item.busy,
-                  onOpenProfile: (uid: number): void => { navigateToProfile({ 'userId': uid }); },
-                  onDecide: (uid: number, approve: boolean): void => { this.decide(uid, approve); }
-                });
+          Column() {
+            // 来源筛选条始终保留在空态与列表上方，避免筛选到空来源后无法切回全部
+            Row() {
+              Text(str('ga_pending_count', String(Math.max(this.totalCount, this.requests.length))))
+                .fontSize(12.5).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_SECONDARY)
+                .layoutWeight(1);
+              Row({ space: 4 }) {
+                Text(this.sourceName !== '' ? this.sourceName : str('ga_all_sources'))
+                  .fontSize(12.5).fontWeight(FontWeight.Medium)
+                  .fontColor(gaIconFg('green', this.appDark))
+                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+                SymbolGlyph($r('sys.symbol.chevron_down'))
+                  .fontSize(11).fontColor([gaIconFg('green', this.appDark)]);
               }
-              .transition(TransitionEffect.OPACITY.combine(TransitionEffect.scale({ x: 0.96, y: 0.96 })));
-            }, (item: JoinRequestDisplayItem, index: number): string =>
-              guardKey(this.requestsData.keyTableId, index, `${item.userId}_${item.busy ? 1 : 0}_${item.name}`));
+              .onClick((): void => { this.openSourcePicker(); });
+            }
+            .width('100%')
+            .padding({
+              top: this.topSafe + GA_HEADER_H + 10,
+              left: gaHorizontalPad(this.screenW),
+              right: gaHorizontalPad(this.screenW),
+              bottom: 8
+            });
 
-            if (this.hasMore) {
-              ListItem() {
-                Row() {
-                  if (this.loadingMore) {
-                    LoadingProgress().width(20).height(20).color(COLOR_PRIMARY);
-                  } else {
-                    Text($r('app.string.load_more'))
-                      .fontSize(14).fontColor(gaIconFg('green', this.appDark));
+            if (this.requests.length === 0) {
+              Column({ space: 12 }) {
+                Stack({ alignContent: Alignment.Center }) {
+                  SymbolGlyph($r('sys.symbol.checkmark_circle'))
+                    .fontSize(30).fontColor([gaIconFg('green', this.appDark)]);
+                }
+                .width(64).height(64).borderRadius(20)
+                .backgroundColor(gaSoftFill('green', this.appDark));
+                Text($r('app.string.ga_no_pending_requests'))
+                  .fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
+                Text($r('app.string.ga_no_pending_requests_sub'))
+                  .fontSize(13.5).fontColor(COLOR_TEXT_SECONDARY);
+                if (this.sourceLink !== '') {
+                  Button(str('ga_view_all_requests'))
+                    .height(42).padding({ left: 22, right: 22 }).borderRadius(21)
+                    .backgroundColor(gaIconFg('green', this.appDark))
+                    .fontColor(Color.White)
+                    .margin({ top: 6 })
+                    .onClick((): void => { this.selectSource('', ''); });
+                } else {
+                  Button($r('app.string.ga_back_to_admin'))
+                    .height(42).padding({ left: 22, right: 22 }).borderRadius(21)
+                    .backgroundColor(gaIconFg('green', this.appDark))
+                    .fontColor(Color.White)
+                    .margin({ top: 6 })
+                    .onClick((): void => { this.navStack?.pop(); });
+                }
+              }
+              .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
+            } else {
+              List() {
+                ListItem() {
+                  Row({ space: 10 }) {
+                    Button($r('app.string.ga_decline_all'))
+                      .layoutWeight(1).height(36).fontSize(13)
+                      .fontColor(COLOR_TEXT_PRIMARY)
+                      .backgroundColor(gaSurfaceBg(this.appDark))
+                      .borderRadius(18)
+                      .onClick((): void => {
+                        this.batchApprove = false;
+                        this.sheetKind = 'batch';
+                        this.sheetOpen = true;
+                      });
+                    Button($r('app.string.ga_approve_all'))
+                      .layoutWeight(1).height(36).fontSize(13)
+                      .fontWeight(FontWeight.Medium)
+                      .fontColor(Color.White)
+                      .backgroundColor(gaIconFg('green', this.appDark))
+                      .borderRadius(18)
+                      .onClick((): void => {
+                        this.batchApprove = true;
+                        this.sheetKind = 'batch';
+                        this.sheetOpen = true;
+                      });
+                  }.width('100%').padding({ top: 2, bottom: 10 });
+                }
+
+                LazyForEach(this.requestsData, (item: JoinRequestDisplayItem) => {
+                  ListItem() {
+                    JoinRequestCardRow({
+                      userId: item.userId,
+                      name: item.name,
+                      avatarPath: item.avatarPath,
+                      timeText: gaRelativeTime(item.date),
+                      bio: item.bio,
+                      busy: item.busy,
+                      onOpenProfile: (uid: number): void => { navigateToProfile({ 'userId': uid }); },
+                      onDecide: (uid: number, approve: boolean): void => {
+                        if (approve) { this.decide(uid, true); }
+                        else { this.requestReject(uid); }
+                      }
+                    });
+                  }
+                  .transition(TransitionEffect.OPACITY.combine(TransitionEffect.scale({ x: 0.96, y: 0.96 })));
+                }, (item: JoinRequestDisplayItem, index: number): string =>
+                  guardKey(this.requestsData.keyTableId, index, `${item.userId}_${item.busy ? 1 : 0}_${item.name}_${item.avatarPath}`));
+
+                if (this.hasMore) {
+                  ListItem() {
+                    Row() {
+                      if (this.loadingMore) {
+                        LoadingProgress().width(20).height(20).color(COLOR_PRIMARY);
+                      } else {
+                        Text($r('app.string.load_more'))
+                          .fontSize(14).fontColor(gaIconFg('green', this.appDark));
+                      }
+                    }
+                    .width('100%').height(48).justifyContent(FlexAlign.Center)
+                    .onClick((): void => { this.loadMore(); });
                   }
                 }
-                .width('100%').height(48).justifyContent(FlexAlign.Center)
-                .onClick((): void => { this.loadMore(); });
-              }
-            }
 
-            ListItem() {
-              Text($r('app.string.ga_requests_bio_note'))
-                .fontSize(12).lineHeight(18).fontColor(COLOR_TEXT_SECONDARY)
-                .width('100%').padding({ top: 14, bottom: 10 });
+                ListItem() {
+                  Text($r('app.string.ga_requests_bio_note'))
+                    .fontSize(12).lineHeight(18).fontColor(COLOR_TEXT_SECONDARY)
+                    .width('100%').padding({ top: 14, bottom: 10 });
+                }
+              }
+              .width('100%').layoutWeight(1).scrollBar(BarState.Off).cachedCount(6)
+              .padding({
+                left: gaHorizontalPad(this.screenW),
+                right: gaHorizontalPad(this.screenW)
+              })
+              .contentEndOffset(this.bottomSafe + 28)
+              .onReachEnd((): void => { this.loadMore(); });
             }
           }
-          .width('100%').height('100%').scrollBar(BarState.Off).cachedCount(6)
-          .padding({
-            left: gaHorizontalPad(this.screenW),
-            right: gaHorizontalPad(this.screenW)
-          })
-          .contentStartOffset(this.topSafe + GA_HEADER_H + 4)
-          .contentEndOffset(this.bottomSafe + 28)
-          .onReachEnd((): void => { this.loadMore(); });
+          .width('100%').height('100%');
         }
 
         GaPageHeader({
-          title: str('ga_join_requests_title'),
+          title: this.isChannel ? str('ga_channel_join_requests') : str('ga_join_requests_title'),
           actionIcon: 'sys.symbol.arrow_clockwise',
           onBack: (): void => { this.navStack?.pop(); },
           onAction: (): void => { this.reload(); }
@@ -404,12 +577,13 @@ export struct GroupJoinRequestsPage {
       .width('100%').height('100%')
       .backgroundColor(gaPageBg(this.appDark))
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
-      .bindSheet($$this.batchSheetOpen, this.batchSheet(), {
+      .bindSheet($$this.sheetOpen, this.activeSheet(), {
         height: SheetSize.FIT_CONTENT,
         dragBar: true,
         showClose: false,
         preferType: SheetType.BOTTOM,
-        backgroundColor: gaPageBg(this.appDark)
+        backgroundColor: gaPageBg(this.appDark),
+        onDisappear: (): void => { this.sheetOpen = false; }
       });
     }
     .hideTitleBar(true)

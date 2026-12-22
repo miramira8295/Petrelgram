@@ -39,14 +39,57 @@ export interface SearchIdentity {
 }
 export interface MessageMatch { body: string; fileName: string; }
 
+interface LowerOriginMap {
+  lower: string;
+  origStart: number[];
+  origEnd: number[];
+}
+
+// Builds a lowercased view with per-UTF-16-code-unit mapping back to original offsets.
+// Called only when content.toLowerCase().length !== content.length (e.g., Turkish İ).
+function lowerWithOriginMap(content: string): LowerOriginMap {
+  let lower: string = '';
+  const origStart: number[] = [];
+  const origEnd: number[] = [];
+  let i: number = 0;
+  while (i < content.length) {
+    const code: number = content.charCodeAt(i);
+    const step: number = (code >= 0xD800 && code <= 0xDBFF && i + 1 < content.length) ? 2 : 1;
+    const end: number = i + step;
+    const unit: string = content.slice(i, end);
+    const mapped: string = unit.toLowerCase();
+    lower += mapped;
+    for (let j = 0; j < mapped.length; j++) {
+      origStart.push(i);
+      origEnd.push(end);
+    }
+    i = end;
+  }
+  return { lower: lower, origStart: origStart, origEnd: origEnd };
+}
+
 // Literal, case-insensitive highlighting; no regular-expression interpretation of input.
 export function searchSegments(text: string | undefined | null, query: string | undefined | null): SearchSegment[] {
   const content = text ?? '';
   const needle = (query ?? '').trim().toLowerCase();
   if (needle === '') { return [{ text: content, hit: false }]; }
   const haystack = content.toLowerCase();
-  // Some Unicode lowercasing expands characters, invalidating UTF-16 offsets.
-  if (haystack.length !== content.length) { return [{ text: content, hit: false }]; }
+  if (haystack.length !== content.length) {
+    const map: LowerOriginMap = lowerWithOriginMap(content);
+    const result: SearchSegment[] = [];
+    let from = 0;
+    let at = map.lower.indexOf(needle);
+    while (at >= 0) {
+      const spanStart = map.origStart[at];
+      const spanEnd = map.origEnd[at + needle.length - 1];
+      if (spanStart > from) { result.push({ text: content.slice(from, spanStart), hit: false }); }
+      result.push({ text: content.slice(spanStart, spanEnd), hit: true });
+      from = spanEnd;
+      at = map.lower.indexOf(needle, at + needle.length);
+    }
+    if (from < content.length) { result.push({ text: content.slice(from), hit: false }); }
+    return result.length > 0 ? result : [{ text: content, hit: false }];
+  }
   const result: SearchSegment[] = [];
   let from = 0;
   let at = haystack.indexOf(needle);
@@ -69,8 +112,17 @@ export function searchExcerpt(
   const content = (text ?? '').replace(/\r?\n+/g, ' ');
   const needle = (query ?? '').trim().toLowerCase();
   const lower = content.toLowerCase();
-  const at = (needle !== '' && lower.length === content.length) ? lower.indexOf(needle) : -1;
-  const lead = Math.max(8, maxLeadChars);
+  let at = -1;
+  if (needle !== '') {
+    if (lower.length === content.length) {
+      at = lower.indexOf(needle);
+    } else {
+      const map: LowerOriginMap = lowerWithOriginMap(content);
+      const mappedAt = map.lower.indexOf(needle);
+      at = mappedAt >= 0 ? map.origStart[mappedAt] : -1;
+    }
+  }
+  const lead = Math.max(2, maxLeadChars);
   const before = Math.min(lead, 20);
   const start = at > lead ? Math.max(0, at - before) : 0;
   return (start > 0 ? '…' : '') + content.slice(start, start + 220) + (content.length > start + 220 ? '…' : '');

@@ -2,6 +2,7 @@ import { forgetSearchSession } from '../util/searchSession';
 import { attachRecentChatHistory, detachRecentChatHistory } from '../services/RecentChatHistoryService';
 import { attachProxyMigration, ensureProxyMigration, detachProxyMigration } from '../services/ProxyMigration';
 import { closeFloatingVideo } from '../util/floatingVideoRuntime';
+import { closeMiniAppOverlay } from '../util/miniAppRuntime';
 import { systemPipManager } from '../services/SystemPipManager';
 import { downloadSaveService } from '../services/DownloadSaveNotification';
 import { resetBackgroundCacheSession } from '../services/BackgroundCache';
@@ -49,6 +50,7 @@ import {
   KEY_WEBPUSH_ENABLED, KEY_WEBPUSH_ENDPOINT, KEY_WEBPUSH_MODE, KEY_WEBPUSH_P256DH
 } from '../store/AppSettings';
 import { StoryStore } from '../store/StoryStore';
+import { DirectMessagesTopicHub, DirectMessagesTopicStore } from '../store/DirectMessagesTopicStore';
 import { systemCallUi } from '../services/SystemCallUi';
 import { common } from '@kit.AbilityKit';
 import { TdError, TdObject, TdRequest } from './TdTypes';
@@ -75,6 +77,7 @@ let chatThemes: ChatThemeStore | undefined = undefined;
 let accentColors: AccentColorStore | undefined = undefined;
 let callSession: CallSession | undefined = undefined;
 let storyStore: StoryStore | undefined = undefined;
+let directMessagesTopics: DirectMessagesTopicHub | undefined = undefined;
 let notifications: NotificationService | undefined = undefined;
 let localPublisher: SystemNotificationPublisher | undefined;
 const messageNoticesBySlot: Map<string, AccountMessageNotices> = new Map();
@@ -290,6 +293,7 @@ function createRuntime(slotId: string): void {
     setMuted: (muted: boolean): void => session.setMuted(muted)
   });
   storyStore = new StoryStore(client);
+  directMessagesTopics = new DirectMessagesTopicHub(client);
   // 本地通知：应用后台但进程存活时，新消息/来电经系统通知触达。
   if (notifications !== undefined) {
     notifications.close();
@@ -324,10 +328,14 @@ function createRuntime(slotId: string): void {
         storyStore!.open();
         refreshActiveAccountSummary(runtimeClient);
         proxyAutoSwitchService.runtimeReady(runtimeClient);
+        chats?.refreshActiveStates(true);
       }
     } else if (client === runtimeClient && auth === runtimeAuth && stage !== AuthStage.Init) {
       runtimeReady = false;
-      if (stage === AuthStage.LoggedOut) { resetDownloadSession(); }
+      if (stage === AuthStage.LoggedOut) {
+        resetDownloadSession();
+        directMessagesTopics?.clearAll();
+      }
     }
   });
   try {
@@ -366,6 +374,8 @@ function createRuntime(slotId: string): void {
     chatThemes = undefined;
     accentColors = undefined;
     storyStore = undefined;
+    directMessagesTopics?.dispose();
+    directMessagesTopics = undefined;
     try {
       destroyTdNative();
     } catch (_cleanupError) {
@@ -518,7 +528,10 @@ export function resetDownloadSession(): void {
 async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
   resetDownloadSession();
   clearForumReadWatermarks();
+  directMessagesTopics?.dispose();
+  directMessagesTopics = undefined;
   await systemPipManager.stopAll();
+  closeMiniAppOverlay();
   closeFloatingVideo();
   sessionSecurity?.close();
   sessionSecurity = undefined;
@@ -560,6 +573,7 @@ async function stopRuntime(mode: RuntimeStopMode): Promise<void> {
     currentAuth.dispose();
   }
   currentClient?.dispose();
+  users?.close();
   try {
     destroyTdNative();
   } catch (caught) {
@@ -613,6 +627,13 @@ export function setTdOnlineState(online: boolean): void {
     return;
   }
   applyDesiredOnlineState(runtimeClient);
+}
+
+export function refreshHomeActiveStates(force: boolean = false): void {
+  if (!runtimeReady || headlessRuntime) {
+    return;
+  }
+  chats?.refreshActiveStates(force);
 }
 
 function bumpSessionEpoch(): void {
@@ -1033,6 +1054,16 @@ export function getCallSession(): CallSession {
 
 export function getStoryStore(): StoryStore {
   return storyStore!;
+}
+
+export function getDirectMessagesTopicStore(chatId: number, supergroupId: number = 0): DirectMessagesTopicStore {
+  if (directMessagesTopics !== undefined) {
+    if (supergroupId > 0) {
+      directMessagesTopics.registerSupergroup(chatId, supergroupId);
+    }
+    return directMessagesTopics.getStore(chatId);
+  }
+  return new DirectMessagesTopicStore(getTdClient());
 }
 
 // 供无 UI 上下文的服务（后台任务申请等）使用；EntryAbility 启动时写入。

@@ -79,6 +79,7 @@ export struct GroupPermissionsPage {
 
   private chatId: number = 0;
   private initialized: boolean = false;
+  private openedInSlowMode: boolean = false;
   private active: boolean = false;
 
   aboutToAppear(): void { this.active = true; }
@@ -94,6 +95,7 @@ export struct GroupPermissionsPage {
     if (this.initialized && (param?.chatId ?? 0) === this.chatId) { return; }
     this.chatId = param?.chatId ?? 0;
     const initTab = param?.initialTab ?? '';
+    this.openedInSlowMode = initTab === 'slow';
     this.mode = initTab === 'slow' ? 'slow' : (initTab === 'media' ? 'media' : 'main');
     this.initialized = true;
     this.load();
@@ -109,7 +111,7 @@ export struct GroupPermissionsPage {
       this.draftPerms = snap.permissions;
       this.originalSlow = snap.slowModeDelay;
       this.draftSlow = snap.slowModeDelay;
-      this.rightsLocked = !(snap.viewerIsCreator || snap.viewerRights.changeInfo);
+      this.rightsLocked = !(snap.viewerIsCreator || snap.viewerRights.restrictMembers);
       this.loadState = 'ready';
     }).catch((): void => {
       if (this.active) { this.loadState = 'error'; }
@@ -121,7 +123,7 @@ export struct GroupPermissionsPage {
   }
 
   private togglePerm(key: string, value: boolean): void {
-    if (this.rightsLocked) { return; }
+    if (this.rightsLocked || this.saving) { return; }
     let next = withPermission(this.draftPerms, key, value);
     // 关闭文字消息时联动关闭链接预览，避免无效组合。
     if (key === PERM_SEND_MESSAGES && !value) {
@@ -133,17 +135,20 @@ export struct GroupPermissionsPage {
   private savePermissions(): void {
     if (this.saving || this.rightsLocked || !this.hasPermChanges()) { return; }
     this.saving = true;
-    setChatPermissions(this.chatId, this.draftPerms).then((): void => {
+    // 快照当前提交的权限，避免保存途中修改导致假成功覆盖未保存草稿。
+    const sentPerms = this.draftPerms;
+    setChatPermissions(this.chatId, sentPerms).then((): void => {
       if (!this.active) { return; }
       this.saving = false;
-      this.originalPerms = this.draftPerms;
+      this.originalPerms = sentPerms;
       showToast(str('ga_saved'), 1400);
     }).catch((err: TdError): void => {
       if (!this.active) { return; }
       this.saving = false;
       logE(`GroupPermissionsPage.savePermissions failed: ${err.message}`);
       const upper = err.message.toUpperCase();
-      if (upper.indexOf('RIGHTS') >= 0 || upper.indexOf('ADMIN') >= 0 || upper.indexOf('FORBIDDEN') >= 0) {
+      if (upper.indexOf('CHAT_ADMIN_REQUIRED') >= 0 || upper.indexOf('RIGHT_FORBIDDEN') >= 0 ||
+        upper.indexOf('FORBIDDEN') >= 0) {
         this.rightsLocked = true;
       }
       showToast(gaErrorText(err.message, str('ga_permission_failed')), 1800);
@@ -153,17 +158,27 @@ export struct GroupPermissionsPage {
   private saveSlow(): void {
     if (this.saving || this.rightsLocked || this.draftSlow === this.originalSlow) { return; }
     this.saving = true;
-    setSlowMode(this.chatId, this.draftSlow).then((): void => {
+    const sentSlow = this.draftSlow;
+    setSlowMode(this.chatId, sentSlow).then((): void => {
       if (!this.active) { return; }
       this.saving = false;
-      this.originalSlow = this.draftSlow;
-      showToast(this.draftSlow === 0
+      this.originalSlow = sentSlow;
+      showToast(sentSlow === 0
         ? str('ga_slow_off')
-        : str('ga_slow_interval', gaSlowModeLabel(this.draftSlow)), 1500);
-      this.navStack?.pop();
+        : str('ga_slow_interval', gaSlowModeLabel(sentSlow)), 1500);
+      if (this.openedInSlowMode) {
+        this.navStack?.pop();
+      } else {
+        this.mode = 'main';
+      }
     }).catch((err: TdError): void => {
       if (!this.active) { return; }
       this.saving = false;
+      const upper = err.message.toUpperCase();
+      if (upper.indexOf('CHAT_ADMIN_REQUIRED') >= 0 || upper.indexOf('RIGHT_FORBIDDEN') >= 0 ||
+        upper.indexOf('FORBIDDEN') >= 0) {
+        this.rightsLocked = true;
+      }
       logE(`GroupPermissionsPage.saveSlow failed: ${err.message}`);
       showToast(gaErrorText(err.message, str('ga_slow_failed')), 1800);
     });
@@ -189,7 +204,7 @@ export struct GroupPermissionsPage {
   }
 
   private handleBack(): void {
-    if (this.mode === 'media') {
+    if (this.mode === 'media' || (this.mode === 'slow' && !this.openedInSlowMode)) {
       this.mode = 'main';
       return;
     }
@@ -209,7 +224,15 @@ export struct GroupPermissionsPage {
   }
 
   private allMediaAllowed(): boolean {
-    return mediaOnCount(this.draftPerms) === MEDIA_PERMISSION_KEYS.length;
+    const targetCount = this.draftPerms.sendMessages
+      ? MEDIA_PERMISSION_KEYS.length
+      : MEDIA_PERMISSION_KEYS.length - 1;
+    let on: number = 0;
+    for (const k of MEDIA_PERMISSION_KEYS) {
+      if (k === PERM_ADD_LINK_PREVIEWS && !this.draftPerms.sendMessages) { continue; }
+      if (permissionValue(this.draftPerms, k)) { on++; }
+    }
+    return on === targetCount;
   }
 
   build() {
@@ -255,13 +278,13 @@ export struct GroupPermissionsPage {
                     tint: item.tint,
                     title: item.label,
                     rowValue: permissionValue(this.draftPerms, item.key),
-                    rowEnabled: !this.rightsLocked &&
+                    rowEnabled: !this.rightsLocked && !this.saving &&
                       !(item.key === PERM_ADD_LINK_PREVIEWS && !this.draftPerms.sendMessages),
                     showDivider: idx < mediaItems().length - 1,
                     onToggle: (next: boolean): void => { this.togglePerm(item.key, next); }
                   });
                 }, (item: MediaToggleItem): string =>
-                  `${item.key}_${permissionValue(this.draftPerms, item.key)}_${this.draftPerms.sendMessages}`);
+                  `${item.key}_${permissionValue(this.draftPerms, item.key)}_${this.draftPerms.sendMessages}_${this.rightsLocked}_${this.saving}`);
                 Text($r('app.string.ga_media_draft_note'))
                   .fontSize(12).lineHeight(18).fontColor(COLOR_TEXT_SECONDARY)
                   .width('100%').padding({ top: 14 });
@@ -342,16 +365,18 @@ export struct GroupPermissionsPage {
                   tint: 'purple',
                   title: str('ga_change_info'),
                   rowValue: this.draftPerms.changeInfo,
-                  rowEnabled: !this.rightsLocked,
+                  rowEnabled: !this.rightsLocked && !this.saving,
+                  showDivider: this.snapshot.isForum || this.snapshot.chatKind === 'supergroup',
                   onToggle: (v: boolean): void => { this.togglePerm(PERM_CHANGE_INFO, v); }
                 });
                 if (this.snapshot.isForum) {
                   GaToggleRow({
-                    icon: 'sys.symbol.number',
+                    icon: 'sys.symbol.hash',
                     tint: 'blue',
                     title: str('ga_create_topics'),
                     rowValue: this.draftPerms.createTopics,
-                    rowEnabled: !this.rightsLocked,
+                    rowEnabled: !this.rightsLocked && !this.saving,
+                    showDivider: this.snapshot.chatKind === 'supergroup',
                     onToggle: (v: boolean): void => { this.togglePerm(PERM_CREATE_TOPICS, v); }
                   });
                 }
@@ -361,15 +386,15 @@ export struct GroupPermissionsPage {
                     tint: 'orange',
                     title: str('ga_send_reactions'),
                     rowValue: this.draftPerms.reactToMessages,
-                    rowEnabled: !this.rightsLocked,
+                    rowEnabled: !this.rightsLocked && !this.saving,
                     onToggle: (v: boolean): void => { this.togglePerm(PERM_REACT_TO_MESSAGES, v); }
                   });
                   GaToggleRow({
-                    icon: 'sys.symbol.tag',
+                    icon: 'sys.symbol.label',
                     tint: 'purple',
                     title: str('ga_edit_own_tag'),
                     rowValue: this.draftPerms.editTag,
-                    rowEnabled: !this.rightsLocked,
+                    rowEnabled: !this.rightsLocked && !this.saving,
                     showDivider: false,
                     onToggle: (v: boolean): void => { this.togglePerm(PERM_EDIT_TAG, v); }
                   });
@@ -382,19 +407,22 @@ export struct GroupPermissionsPage {
                     tint: 'orange',
                     title: str('ga_slow_mode'),
                     valueText: gaSlowModeLabel(this.originalSlow),
+                    showDivider: !this.rightsLocked,
                     onTap: (): void => { this.mode = 'slow'; }
                   });
-                  GaNavRow({
-                    icon: 'sys.symbol.nosign',
-                    tint: 'purple',
-                    title: str('ga_restricted_and_banned'),
-                    showDivider: false,
-                    onTap: (): void => {
-                      navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, {
-                        'chatId': this.chatId, 'initialTab': 'restricted'
-                      });
-                    }
-                  });
+                  if (!this.rightsLocked) {
+                    GaNavRow({
+                      icon: 'sys.symbol.nosign',
+                      tint: 'purple',
+                      title: str('ga_restricted_and_banned'),
+                      showDivider: false,
+                      onTap: (): void => {
+                        navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, {
+                          'chatId': this.chatId, 'initialTab': 'restricted'
+                        });
+                      }
+                    });
+                  }
                 }
 
                 Text($r('app.string.ga_default_perms_note'))
@@ -428,7 +456,7 @@ export struct GroupPermissionsPage {
     }
     .hideTitleBar(true)
     .onBackPressed((): boolean => {
-      if (this.mode === 'media') {
+      if (this.mode === 'media' || (this.mode === 'slow' && !this.openedInSlowMode)) {
         this.mode = 'main';
         return true;
       }

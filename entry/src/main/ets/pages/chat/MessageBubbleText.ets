@@ -265,8 +265,61 @@ export struct MessageBubbleText {
     return Math.max(12, this.env.msgTextSize - 2);
   }
 
+  private contiguousCodeText(runs: RichRun[], index: number): string {
+    const current: RichRun | undefined = runs[index];
+    if (current === undefined || !current.code || current.url !== '' ||
+      (current.spoiler && !this.spoilerRevealed(current))) {
+      return '';
+    }
+    let left: number = index;
+    while (left > 0) {
+      const prev: RichRun = runs[left - 1];
+      if (!prev.code || prev.url !== '' || (prev.spoiler && !this.spoilerRevealed(prev)) ||
+        prev.offset + prev.text.length !== runs[left].offset) { break; }
+      left--;
+    }
+    let right: number = index;
+    while (right + 1 < runs.length) {
+      const next: RichRun = runs[right + 1];
+      if (!next.code || next.url !== '' || (next.spoiler && !this.spoilerRevealed(next)) ||
+        runs[right].offset + runs[right].text.length !== next.offset) { break; }
+      right++;
+    }
+    if (left === right) { return current.text; }
+    const parts: string[] = [];
+    for (let k: number = left; k <= right; k++) { parts.push(runs[k].text); }
+    return parts.join('');
+  }
+
+  private contiguousCaptionCodeText(index: number): string {
+    const items: ReadonlyArray<InlineCaptionRun> = this.inlineCaptionCache.runs();
+    const current: RichRun | undefined = items[index]?.run;
+    if (current === undefined || !current.code || current.url !== '' ||
+      (current.spoiler && !this.spoilerRevealed(current))) {
+      return '';
+    }
+    let left: number = index;
+    while (left > 0) {
+      const prev: RichRun = items[left - 1].run;
+      if (!prev.code || prev.url !== '' || (prev.spoiler && !this.spoilerRevealed(prev)) ||
+        prev.offset + prev.text.length !== items[left].run.offset) { break; }
+      left--;
+    }
+    let right: number = index;
+    while (right + 1 < items.length) {
+      const next: RichRun = items[right + 1].run;
+      if (!next.code || next.url !== '' || (next.spoiler && !this.spoilerRevealed(next)) ||
+        items[right].run.offset + items[right].run.text.length !== next.offset) { break; }
+      right++;
+    }
+    if (left === right) { return current.text; }
+    const parts: string[] = [];
+    for (let k: number = left; k <= right; k++) { parts.push(items[k].run.text); }
+    return parts.join('');
+  }
+
   @Builder
-  richInlineRun(run: RichRun) {
+  richInlineRun(run: RichRun, copyText: string = '') {
     // Spoiler masking has priority over every nested style, including custom
     // emoji. Otherwise an emoji inside a spoiler is visible before reveal.
     if (run.spoiler && !this.spoilerRevealed(run)) {
@@ -385,6 +438,26 @@ export struct MessageBubbleText {
         .fontStyle(run.italic ? FontStyle.Italic : FontStyle.Normal)
         .fontFamily('')
         .fontColor(run.link ? this.accent() : bubbleTextFor(this.msg.isOutgoing));
+    } else if (run.code) {
+      Span(run.text)
+        .fontWeight(run.bold ? FontWeight.Bold : FontWeight.Normal)
+        .fontStyle(run.italic ? FontStyle.Italic : FontStyle.Normal)
+        .fontFamily('monospace')
+        .fontColor(run.link ? this.accent() : bubbleTextFor(this.msg.isOutgoing))
+        .decoration({
+          type: this.richRunDecoration(run),
+          color: run.link ? this.accent() : bubbleTextFor(this.msg.isOutgoing)
+        })
+        .textBackgroundStyle({
+          color: $r('app.color.code_surface'),
+          radius: 3
+        })
+        .stateStyles({ normal: msgLinkRunNormalStyle, pressed: msgLinkRunPressedStyle })
+        .onClick(() => {
+          if (this.context.gestureClaimed) { return; }
+          this.context.gestureClaimed = true;
+          this.actions.onCopyCode(copyText !== '' ? copyText : run.text);
+        });
     } else {
       // 这里刻意不挂 .animation()：普通 run 是气泡里数量最多的节点，一条常驻
       // 属性动画会按 run 数线性放大更新开销。2026-08-27 11:57 的真机 trace 里，
@@ -416,8 +489,8 @@ export struct MessageBubbleText {
   @Builder
   richRuns(params: RichRunsBuilderParams) {
     Text() {
-      ForEach(params.runs, (r: RichRun) => {
-        this.richInlineRun(r);
+      ForEach(params.runs, (r: RichRun, i: number) => {
+        this.richInlineRun(r, r.code && r.url === '' ? this.contiguousCodeText(params.runs, i) : '');
       }, (r: RichRun, i: number) => `run_${i}_${r.offset}_${r.text}`);
       if (this.timeReserveInText() && params.isLastSegment) {
         // fontSize 14 (not 11): when this reserve wraps onto its own line, the
@@ -480,8 +553,8 @@ export struct MessageBubbleText {
   inlineCaptionContent() {
     Column() {
       Text() {
-        ForEach(this.inlineCaptionItems(), (item: InlineCaptionRun) => {
-          this.richInlineRun(item.run);
+        ForEach(this.inlineCaptionItems(), (item: InlineCaptionRun, i: number) => {
+          this.richInlineRun(item.run, item.run.code && item.run.url === '' ? this.contiguousCaptionCodeText(i) : '');
         }, (item: InlineCaptionRun) => item.key);
         if (this.timeReserveInText() && this.inlineCaptionSegment()?.isLast === true) {
           Span(this.timeReserve()).fontSize(14).fontColor(Color.Transparent);
@@ -574,8 +647,8 @@ export struct MessageBubbleText {
           Column() {
             // Span-based rendering keeps links inside the quote tappable.
             Text() {
-              ForEach(seg.runs, (r: RichRun) => {
-                this.richInlineRun(r);
+              ForEach(seg.runs, (r: RichRun, i: number) => {
+                this.richInlineRun(r, r.code && r.url === '' ? this.contiguousCodeText(seg.runs, i) : '');
               }, (r: RichRun, i: number) => `qrun_${i}_${r.offset}_${r.text}`);
               if (this.timeReserveInText() && seg.isLast) {
                 Span(this.timeReserve()).fontSize(14).fontColor(Color.Transparent);

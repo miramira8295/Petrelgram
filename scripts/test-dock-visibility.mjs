@@ -79,7 +79,7 @@ function setup() {
     chatNavBarVisible: false, contactsNavBarVisible: false, settingsNavBarVisible: false, profileNavBarVisible: false,
     getUIContext: () => ({ postDelayedFrameCallback: cb => frames.push(cb.task), animateTo: (_, fn) => fn() }),
     miniBarHolder: { dispose() {} }, unsubNowPlaying: null, unsubVoice: null, unsubUnread: null,
-    unsubStore: null, unsubCall: null, store: null
+    unsubStore: null, unsubCall: null, store: null, syncDockUnreadMotion() {}
   });
   let chatPage = null;
   const handlers = pages.map(([path], tab) => {

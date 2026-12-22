@@ -1,4 +1,79 @@
 import { miniAppOrigin } from './miniAppModel';
+import { normalizeTelegramLink } from './linkNav';
+import { normalizeTgScheme } from './deepLink';
+
+export type MiniAppNavDecision = 'allow' | 'telegram' | 'external_web' | 'external_scheme' | 'block';
+
+export function resolveMiniAppTelegramUrl(raw: string): string {
+  const trimmed: string = raw.trim();
+  if (trimmed === '' || /[\s\u0000-\u001f\\]/.test(trimmed)) { return ''; }
+  if (/^tg:/i.test(trimmed)) {
+    const normalized: string = normalizeTgScheme(trimmed);
+    return /^tg:\/\/[a-z_]+(\?|\/|$)/i.test(normalized) ? normalized : '';
+  }
+  if (/^https?:\/\//i.test(trimmed)) {
+    return normalizeTelegramLink(trimmed) !== '' ? trimmed : '';
+  }
+  if (trimmed.startsWith('//')) {
+    return '';
+  }
+  if (trimmed.startsWith('/')) {
+    return `https://t.me${trimmed}`;
+  }
+  if (normalizeTelegramLink(trimmed) !== '') {
+    return trimmed;
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    return '';
+  }
+  return `https://t.me/${trimmed}`;
+}
+
+export function classifyMiniAppNavigation(url: string, isMainFrame: boolean): MiniAppNavDecision {
+  const trimmed: string = url.trim();
+  if (trimmed === '') { return 'block'; }
+  if (/^tg:\/\//i.test(trimmed) || /^tg:[a-z_]+(\?|$)/i.test(trimmed)) {
+    return 'telegram';
+  }
+  if (!isMainFrame) {
+    return 'allow';
+  }
+  const lower: string = trimmed.toLowerCase();
+  if (lower.startsWith('about:') || lower.startsWith('blob:') || lower.startsWith('data:')) {
+    return 'allow';
+  }
+  if (normalizeTelegramLink(trimmed) !== '') {
+    return 'telegram';
+  }
+  if (miniAppOrigin(trimmed) !== '') {
+    return 'allow';
+  }
+  if (lower.startsWith('http://')) {
+    return 'external_web';
+  }
+  if (lower.startsWith('javascript:') || lower.startsWith('file:') || lower.startsWith('content:')) {
+    return 'block';
+  }
+  if (/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) {
+    return 'external_scheme';
+  }
+  return 'block';
+}
+
+export function parseMiniAppChatTypes(raw: Object | undefined): string[] {
+  if (!Array.isArray(raw)) { return []; }
+  const allowed: string[] = ['users', 'bots', 'groups', 'channels'];
+  const out: string[] = [];
+  for (let i = 0; i < raw.length; i++) {
+    const item: Object | undefined = raw[i] as Object | undefined;
+    if (typeof item !== 'string') { continue; }
+    const val: string = item.trim().toLowerCase();
+    if (allowed.indexOf(val) >= 0 && out.indexOf(val) < 0) {
+      out.push(val);
+    }
+  }
+  return out;
+}
 
 export interface MiniAppEvent {
   name: string;

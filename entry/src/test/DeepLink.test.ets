@@ -15,6 +15,15 @@ export default function deepLinkTest() {
       expect(tgSchemeToUrl('tg:resolve?domain=foo')).assertEqual('https://t.me/foo');
       expect(tgSchemeToUrl('tg:resolve?domain=foo&post=12')).assertEqual('https://t.me/foo/12');
       expect(tgSchemeToUrl('tg:join?invite=HASH')).assertEqual('https://t.me/+HASH');
+      // 保留机器人登录、加群/加频道、预填草稿等额外参数。
+      expect(tgSchemeToUrl('tg://resolve?domain=mybot&start=login_1'))
+        .assertEqual('https://t.me/mybot?start=login_1');
+      expect(tgSchemeToUrl('tg://resolve?domain=mybot&startgroup=true&admin=post_messages+delete_messages'))
+        .assertEqual('https://t.me/mybot?startgroup=true&admin=post_messages+delete_messages');
+      expect(tgSchemeToUrl('tg:resolve?domain=mybot&startchannel=true&admin=post_messages'))
+        .assertEqual('https://t.me/mybot?startchannel=true&admin=post_messages');
+      expect(tgSchemeToUrl('tg://resolve?domain=mybot&text=123456'))
+        .assertEqual('https://t.me/mybot?text=123456');
       // 不是 tg 的一律不动，别把别的 scheme 也补上斜杠。
       expect(tgSchemeToUrl('tgx:resolve?domain=foo')).assertEqual('tgx:resolve?domain=foo');
       expect(tgSchemeToUrl('mailto:a@b.c')).assertEqual('mailto:a@b.c');

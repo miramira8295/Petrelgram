@@ -54,7 +54,7 @@ export class UnreadMentionSession {
   }
 
   private scoped(): boolean {
-    return this.scope.threadRootId > 0 || this.scope.forumTopicId > 0 || this.scope.directMessagesTopicId > 0;
+    return this.scope.threadRootId > 0 || this.scope.forumTopicId > 0 || this.scope.directMessagesTopicId !== 0;
   }
 
   private request(fromId: number, limit: number): TdRequest {

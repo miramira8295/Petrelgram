@@ -24,7 +24,9 @@ export default function groupEventModelTest() {
         'reactions': [
           { '@type': 'reactionTypeEmoji', 'emoji': '👍' } as TdObject,
           { '@type': 'reactionTypeEmoji', 'emoji': '👍' } as TdObject,
-          { '@type': 'reactionTypeEmoji', 'emoji': '🔥' } as TdObject
+          { '@type': 'reactionTypeEmoji', 'emoji': '🔥' } as TdObject,
+          { '@type': 'reactionTypeCustomEmoji', 'custom_emoji_id': '123456789' } as TdObject,
+          { '@type': 'reactionTypePaid' } as TdObject
         ]
       };
       const some = parseAvailableReactionsState(someRaw);
@@ -33,6 +35,16 @@ export default function groupEventModelTest() {
       expect(some.emojis[0]).assertEqual('👍');
       expect(some.emojis[1]).assertEqual('🔥');
       expect(some.maxReactionCount).assertEqual(5);
+      expect((some.extraReactions ?? []).length).assertEqual(2);
+
+      const customOnlyRaw: TdObject = {
+        '@type': 'chatAvailableReactionsSome',
+        'reactions': [{ '@type': 'reactionTypeCustomEmoji', 'custom_emoji_id': '999' } as TdObject]
+      };
+      const customOnly = parseAvailableReactionsState(customOnlyRaw);
+      expect(customOnly.mode).assertEqual('some');
+      expect(customOnly.emojis.length).assertEqual(0);
+      expect((customOnly.extraReactions ?? []).length).assertEqual(1);
 
       const noneRaw: TdObject = { '@type': 'chatAvailableReactionsSome', 'reactions': [] };
       const none = parseAvailableReactionsState(noneRaw);
@@ -40,18 +52,20 @@ export default function groupEventModelTest() {
       expect(none.emojis.length).assertEqual(0);
     });
 
-    it('buildAvailableReactionsTd produces valid TDLib 1.8.72 shapes', 0, () => {
+    it('buildAvailableReactionsTd produces valid TDLib 1.8.72 shapes and preserves extraReactions', 0, () => {
       const allTd = buildAvailableReactionsTd('all', [], 2);
       expect(allTd['@type']).assertEqual('chatAvailableReactionsAll');
       expect(allTd['max_reaction_count']).assertEqual(2);
 
-      const someTd = buildAvailableReactionsTd('some', ['👍', '❤️'], -1);
+      const extra: TdObject[] = [{ '@type': 'reactionTypeCustomEmoji', 'custom_emoji_id': '12345' } as TdObject];
+      const someTd = buildAvailableReactionsTd('some', ['👍', '❤️'], -1, extra);
       expect(someTd['@type']).assertEqual('chatAvailableReactionsSome');
       expect(someTd['max_reaction_count']).assertEqual(0);
       const list = someTd['reactions'] as TdObject[];
-      expect(list.length).assertEqual(2);
+      expect(list.length).assertEqual(3);
       expect(list[0]['@type']).assertEqual('reactionTypeEmoji');
       expect(list[1]['emoji']).assertEqual('❤️');
+      expect(list[2]['@type']).assertEqual('reactionTypeCustomEmoji');
 
       const noneTd = buildAvailableReactionsTd('none', ['👍'], 0);
       expect(noneTd['@type']).assertEqual('chatAvailableReactionsSome');
@@ -71,12 +85,13 @@ export default function groupEventModelTest() {
       expect(parseTransferEligibility(undefined).status).assertEqual('unknown');
     });
 
-    it('buildChatEventLogFilters sets all 14 boolean fields per preset', 0, () => {
+    it('buildChatEventLogFilters sets all 15 boolean fields per preset', 0, () => {
       const all = buildChatEventLogFilters(EVENT_FILTER_ALL);
       expect(all['@type']).assertEqual('chatEventLogFilters');
       expect(all['message_edits']).assertTrue();
       expect(all['forum_changes']).assertTrue();
       expect(all['subscription_extensions']).assertTrue();
+      expect(all['member_tag_changes']).assertTrue();
 
       const msg = buildChatEventLogFilters(EVENT_FILTER_MESSAGES);
       expect(msg['message_deletions']).assertTrue();
@@ -84,6 +99,7 @@ export default function groupEventModelTest() {
       expect(msg['message_pins']).assertTrue();
       expect(msg['member_joins']).assertFalse();
       expect(msg['invite_link_changes']).assertFalse();
+      expect(msg['member_tag_changes']).assertFalse();
 
       const links = buildChatEventLogFilters(EVENT_FILTER_LINKS);
       expect(links['invite_link_changes']).assertTrue();
@@ -132,8 +148,8 @@ export default function groupEventModelTest() {
       const perm = parseChatEvent(permRaw);
       expect(perm.category).assertEqual(EVENT_FILTER_PERMISSIONS);
       expect(perm.titleKey).assertEqual('ga_event_permissions_changed');
-      expect(perm.beforeText.indexOf('send photos') >= 0).assertTrue();
-      expect(perm.afterText.indexOf('send polls') >= 0).assertTrue();
+      expect(perm.beforeText.indexOf('-send photos') >= 0).assertTrue();
+      expect(perm.afterText.indexOf('+send polls') >= 0).assertTrue();
     });
   });
 }

@@ -31,6 +31,25 @@ export default function messageTopicScopeTest(): void {
       expect(conversationScopeId(1, 3, 42)).assertEqual(42);
     });
 
+    it('supports negative directMessagesTopicId across scope helpers', 0, (): void => {
+      const request: TdRequest = { '@type': 'sendMessage' };
+      applyMessageTopicScope(request, 0, 0, -200);
+      const topic = request['topic_id'] as TdObject;
+      expect(topic['@type']).assertEqual('messageTopicDirectMessages');
+      expect(topic['direct_messages_chat_topic_id']).assertEqual(-200);
+
+      const message: TdObject = { '@type': 'message' };
+      const msgTopic: TdObject = { '@type': 'messageTopicDirectMessages' };
+      msgTopic['direct_messages_chat_topic_id'] = -200;
+      message['topic_id'] = msgTopic;
+      expect(messageOutsideTopicScope(message, 0, 0, -200)).assertFalse();
+      expect(messageOutsideTopicScope(message, 0, 0, -201)).assertTrue();
+
+      const params: Record<string, Object> = { 'directMessagesTopicId': -200 };
+      expect(routeTopicId(params)).assertEqual(-200);
+      expect(conversationScopeId(0, 0, -200)).assertEqual(-200);
+    });
+
     it('matches_comment_thread_from_topic_id_and_legacy_field', 0, (): void => {
       const modern: TdObject = { '@type': 'message' };
       const topic: TdObject = { '@type': 'messageTopicThread' };

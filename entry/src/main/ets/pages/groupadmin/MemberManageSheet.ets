@@ -69,20 +69,43 @@ export struct MemberManageSheet {
   @State private busy: boolean = false;
   @State private loadedStatus: MemberStatusInfo | null = null;
   @State private statusLoaded: boolean = false;
+  @State private statusLoadFailed: boolean = false;
+  private alive: boolean = false;
+  private statusSeq: number = 0;
 
   private accent(): ResourceColor {
     return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
   }
 
   aboutToAppear(): void {
-    if (this.target.chatId > 0 && this.target.userId > 0) {
-      getMemberStatus(this.target.chatId, this.target.userId).then((info: MemberStatusInfo): void => {
-        this.loadedStatus = info;
-        this.statusLoaded = true;
-      }).catch((): void => {
-        this.statusLoaded = true;
-      });
+    this.alive = true;
+    this.loadStatus();
+  }
+
+  aboutToDisappear(): void {
+    this.alive = false;
+    this.statusSeq++;
+  }
+
+  private loadStatus(): void {
+    if (this.target.chatId === 0 || this.target.userId <= 0) {
+      this.statusLoaded = true;
+      this.statusLoadFailed = true;
+      return;
     }
+    const seq: number = ++this.statusSeq;
+    this.statusLoaded = false;
+    this.statusLoadFailed = false;
+    getMemberStatus(this.target.chatId, this.target.userId).then((info: MemberStatusInfo): void => {
+      if (!this.alive || seq !== this.statusSeq) { return; }
+      this.loadedStatus = info;
+      this.statusLoadFailed = false;
+      this.statusLoaded = true;
+    }).catch((): void => {
+      if (!this.alive || seq !== this.statusSeq) { return; }
+      this.statusLoadFailed = true;
+      this.statusLoaded = true;
+    });
   }
 
   private effectiveRole(): string {
@@ -123,7 +146,7 @@ export struct MemberManageSheet {
   }
 
   private options(): MemberMenuOptions {
-    if (this.target.chatId === 0 || this.target.userId <= 0) {
+    if (this.target.chatId === 0 || this.target.userId <= 0 || this.statusLoadFailed || !this.statusLoaded) {
       return noMemberMenu();
     }
     return memberMenuOptions(
@@ -134,7 +157,8 @@ export struct MemberManageSheet {
       this.target.isBasicGroup,
       this.effectiveEditable(),
       this.effectiveRestricted(),
-      this.effectiveBanned()
+      this.effectiveBanned(),
+      this.loadedStatus !== null ? this.loadedStatus.isMember : true
     );
   }
 
@@ -364,6 +388,16 @@ export struct MemberManageSheet {
         if (!this.statusLoaded) {
           Row() { LoadingProgress().width(20).height(20).color(this.accent()); }
             .width('100%').padding({ top: 14, bottom: 14 }).justifyContent(FlexAlign.Center);
+        } else if (this.statusLoadFailed) {
+          Column({ space: 10 }) {
+            Text($r('app.string.ga_member_status_load_failed'))
+              .fontSize(13.5).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
+            Button($r('app.string.settings_retry'))
+              .height(36).fontSize(14).padding({ left: 18, right: 18 })
+              .borderRadius(18).backgroundColor(this.accent()).fontColor(Color.White)
+              .onClick((): void => { this.loadStatus(); });
+          }
+          .width('100%').padding({ top: 14, bottom: 14 }).alignItems(HorizontalAlign.Center);
         } else {
           Column() {
             if (this.options().showQuickMute) {
@@ -391,7 +425,7 @@ export struct MemberManageSheet {
             }
             if (this.options().showEditTitle) {
               GaNavRow({
-                icon: 'sys.symbol.tag', tint: 'blue', title: str('ga_member_tag'),
+                icon: 'sys.symbol.label', tint: 'blue', title: str('ga_member_tag'),
                 valueText: this.effectiveTag(),
                 onTap: (): void => {
                   const params = this.openSubParams();
@@ -428,7 +462,7 @@ export struct MemberManageSheet {
               GaSectionHeader({ title: str('ga_membership_section') });
               if (this.options().showRemove) {
                 GaNavRow({
-                  icon: 'sys.symbol.person_crop_circle_badge_minus', tint: 'red',
+                  icon: 'sys.symbol.person_xmark', tint: 'red',
                   title: str('ga_remove_member'), valueText: str('ga_can_rejoin'), danger: true,
                   showDivider: this.options().showBan,
                   onTap: (): void => { this.step = 'remove'; }

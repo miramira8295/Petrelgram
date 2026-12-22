@@ -1,5 +1,5 @@
 import { pushUrl } from '../../util/uiContext';
-import { common } from '@kit.AbilityKit';
+import { abilityAccessCtrl, common } from '@kit.AbilityKit';
 import { PiPWindow } from '@kit.ArkUI';
 import { systemPipManager, SystemPipOwnerConfig } from '../../services/SystemPipManager';
 import { GroupCallParticipantsStore } from '../../store/GroupCallParticipantsStore';
@@ -10,9 +10,12 @@ import {
   GroupCallParticipantInfo, GroupCallStreamInfo, GroupCallVideoSource, LiveStreamState
 } from '../../tdkit/GroupCallTypes';
 import {
-  getGroupCall, leaveGroupCall, setGroupCallParticipantIsSpeaking
+  getGroupCall, leaveGroupCall, setGroupCallParticipantIsSpeaking,
+  toggleGroupCallParticipantIsMuted
 } from '../../tdkit/GroupCallApi';
 import { getTdClient } from '../../tdkit/Globals';
+import { TdError, TdObject } from '../../tdkit/TdTypes';
+import { groupCallGone } from '../../util/liveCallState';
 import { setLiveStreamKeepScreenOn } from './LiveViewerUi';
 import { decideHeadlessLivePipStopAction } from '../../util/systemPipPolicy';
 import { str } from '../../util/strings';
@@ -80,7 +83,17 @@ function copyLiveState(state: LiveStreamState): LiveStreamState {
     areMessagesAllowed: state.areMessagesAllowed,
     participantCount: state.participantCount,
     streams: state.streams,
-    error: state.error
+    error: state.error,
+    canBeManaged: state.canBeManaged ?? false,
+    isOwned: state.isOwned ?? false,
+    canToggleAreMessagesAllowed: state.canToggleAreMessagesAllowed ?? false,
+    muteNewParticipants: state.muteNewParticipants ?? false,
+    canToggleMuteNewParticipants: state.canToggleMuteNewParticipants ?? false,
+    scheduledStartDate: state.scheduledStartDate ?? 0,
+    enabledStartNotification: state.enabledStartNotification ?? false,
+    recordDuration: state.recordDuration ?? 0,
+    isVideoRecorded: state.isVideoRecorded ?? false,
+    canDeleteMessages: state.canDeleteMessages ?? false
   };
 }
 
@@ -107,6 +120,8 @@ export class LiveFloatingWindowController {
   private visualReady: boolean = false;
   private ended: boolean = false;
   private isMuted: boolean = true;
+  private selfParticipantId: TdObject | null = null;
+  private selfCanUnmute: boolean = true;
   private abilityContext: common.UIAbilityContext | null = null;
   private session: TgcallsGroupSession | null = null;
   private liveStore: LiveStreamStore | null = null;
@@ -216,7 +231,7 @@ export class LiveFloatingWindowController {
     }
     this.startSeamlessRuntime();
     setLiveStreamKeepScreenOn(abilityContext, true);
-    liveStreamBackgroundTask.start(abilityContext, !handoff.isMuted);
+    liveStreamBackgroundTask.start(abilityContext, !handoff.isMuted, true, this.title);
     this.bindPipSurface();
     this.syncSystemPip();
     return true;
@@ -364,6 +379,8 @@ export class LiveFloatingWindowController {
     this.restoringToFullPage = false;
     this.takingSession = false;
     this.closing = false;
+    this.selfParticipantId = null;
+    this.selfCanUnmute = true;
   }
 
   private dismissAndLeave(): void {
@@ -560,6 +577,18 @@ export class LiveFloatingWindowController {
     const current = participants.find(
       (participant: GroupCallParticipantInfo): boolean => participant.isCurrentUser
     );
+    if (current !== undefined) {
+      if (current.senderType === 'messageSenderUser') {
+        const sender: TdObject = { '@type': 'messageSenderUser' };
+        sender['user_id'] = current.senderId;
+        this.selfParticipantId = sender;
+      } else if (current.senderType === 'messageSenderChat') {
+        const sender: TdObject = { '@type': 'messageSenderChat' };
+        sender['chat_id'] = current.senderId;
+        this.selfParticipantId = sender;
+      }
+      this.selfCanUnmute = current.canUnmuteSelf ?? true;
+    }
     if (current !== undefined && current.isMuted !== this.isMuted) {
       this.isMuted = current.isMuted;
       this.session?.setMuted(current.isMuted);
@@ -691,8 +720,16 @@ export class LiveFloatingWindowController {
         this.liveStore?.applyGroupCall(groupCall);
       }
     } catch (caught) {
-      const error = caught as Error;
-      logE(`LiveFloating.refresh failed: ${error.message}`);
+      const err = caught as TdError;
+      if (groupCallGone(err.code ?? 0) && this.descriptor?.groupCallId === descriptor.groupCallId) {
+        this.clearReconnectTimer();
+        this.ended = true;
+        this.recovering = false;
+        this.status = str('lfw_ended');
+        this.dismissAndLeave();
+        return;
+      }
+      logE(`LiveFloating.refresh failed: ${err.message}`);
     } finally {
       this.refreshInFlight = false;
     }
@@ -736,7 +773,9 @@ export class LiveFloatingWindowController {
     };
     const onPipActiveChanged = (active: boolean, restored: boolean): void => {
       this.pipActive = active;
-      if (!active) {
+      if (active) {
+        this.bindPipSurface();
+      } else {
         this.pipSurfaceBinding = null;
         const action = decideHeadlessLivePipStopAction(
           restored, this.startingPip, this.restoringToFullPage, this.takingSession, this.closing
@@ -764,7 +803,7 @@ export class LiveFloatingWindowController {
           title: this.title,
           subtitle: this.status,
           badge: 'LIVE',
-          accentColor: '#FFFF405C'
+          accentColor: '#FF78DFBF'
         },
         onAttachPipSurface,
         onPipSizeChanged,
@@ -788,7 +827,7 @@ export class LiveFloatingWindowController {
         title: this.title,
         subtitle: this.status,
         badge: 'AUDIO',
-        accentColor: '#FF39D98A'
+        accentColor: '#FF78DFBF'
       },
       initialControlStatuses: [
         {
@@ -803,19 +842,52 @@ export class LiveFloatingWindowController {
       onPipDismissed,
       onControlEvent: (event: PiPWindow.ControlEventParam): void => {
         if (event.controlType === PiPWindow.PiPControlType.MICROPHONE_SWITCH) {
-          const cur = this.session;
-          if (cur === null) { return; }
-          const next = !this.isMuted;
-          if (cur.setMuted(next)) {
-            this.isMuted = next;
-            liveStreamBackgroundTask.setRecording(!next);
-            this.syncSystemPip();
-          }
+          this.handlePipMicToggle();
         } else if (event.controlType === PiPWindow.PiPControlType.HANG_UP_BUTTON) {
           this.dismissAndLeave();
         }
       }
     };
+  }
+
+  private async handlePipMicToggle(): Promise<void> {
+    const cur = this.session;
+    const desc = this.descriptor;
+    if (cur === null || desc === null) { return; }
+    const next = !this.isMuted;
+    if (!next) {
+      if (!this.selfCanUnmute) {
+        this.syncSystemPip();
+        return;
+      }
+      const ctx = this.abilityContext;
+      if (ctx !== null) {
+        try {
+          const atManager = abilityAccessCtrl.createAtManager();
+          const grant = await atManager.checkAccessToken(
+            ctx.applicationInfo.accessTokenId, 'ohos.permission.MICROPHONE'
+          );
+          if (grant !== abilityAccessCtrl.GrantStatus.PERMISSION_GRANTED) {
+            this.syncSystemPip();
+            return;
+          }
+        } catch (_) {
+          this.syncSystemPip();
+          return;
+        }
+      }
+    }
+    if (!cur.setMuted(next)) { return; }
+    this.isMuted = next;
+    liveStreamBackgroundTask.setRecording(!next);
+    this.syncSystemPip();
+    if (this.selfParticipantId !== null) {
+      toggleGroupCallParticipantIsMuted(
+        getTdClient(), desc.groupCallId, this.selfParticipantId, next
+      ).catch((err: TdError): void => {
+        logE(`LiveFloating.pipMute sync failed: ${err.message}`);
+      });
+    }
   }
 
   private syncSystemPip(): void {

@@ -269,5 +269,57 @@ export default function drawnRichTextTest(): void {
       expect(sameDrawnRichHitTarget(previewHit, hits[0])).assertTrue();
       expect(sameDrawnRichHitTarget(hits[0], otherPreviewHit)).assertFalse();
     });
+    it('inline_code_emits_copy_link_standalone_and_in_blockquote', 0, (): void => {
+      const cache = new DrawnRichSourceCache();
+      const standalone = cache.prepare('tap abc123 now', [richEntity('Code', 4, 6)])!;
+      expect(standalone.links.length).assertEqual(1);
+      expect(standalone.links[0].action).assertEqual('copy');
+      expect(standalone.links[0].label).assertEqual('abc123');
+      expect(standalone.links[0].url).assertEqual('');
+      expect(standalone.links[0].hidesUrl).assertFalse();
+      expect(standalone.links[0].start).assertEqual(4);
+      expect(standalone.links[0].end).assertEqual(10);
+      expect(standalone.targets.size).assertEqual(0);
+
+      const quoted = cache.prepare('口令：xyz789', [richEntity('BlockQuote', 0, 9), richEntity('Code', 3, 6)])!;
+      expect(quoted.blocks?.length).assertEqual(1);
+      expect(quoted.blocks![0].source.links.length).assertEqual(1);
+      expect(quoted.blocks![0].source.links[0].action).assertEqual('copy');
+      expect(quoted.blocks![0].source.links[0].label).assertEqual('xyz789');
+
+      const pureCode = cache.prepare('onlycode', [richEntity('Code', 0, 8)])!;
+      expect(isWholeBlockSingleLink(pureCode)).assertFalse();
+    });
+    it('contiguous_multirun_inline_code_groups_and_merges_copy_label', 0, (): void => {
+      const cache = new DrawnRichSourceCache();
+      const grouped = cache.prepare('abcDEFghi', [richEntity('Code', 0, 9), richEntity('Bold', 3, 3)])!;
+      expect(grouped.links.length).assertEqual(3);
+      expect(grouped.links[0].action).assertEqual('copy');
+      expect(grouped.links[0].accessibilityFirst).assertTrue();
+      expect(grouped.links[1].accessibilityFirst).assertFalse();
+      expect(grouped.links[2].accessibilityFirst).assertFalse();
+      expect(grouped.links[0].label).assertEqual('abcDEFghi');
+      expect(grouped.links[1].label).assertEqual('abcDEFghi');
+      expect(grouped.links[2].label).assertEqual('abcDEFghi');
+      expect(grouped.links[0].accessibilityLabel).assertEqual('abcDEFghi');
+      expect(grouped.links[1].group).assertEqual(grouped.links[0]);
+      expect(grouped.links[2].group).assertEqual(grouped.links[0]);
+      expect(grouped.targets.size).assertEqual(0);
+    });
+    it('inline_code_with_url_keeps_url_and_pre_blocks_skip_inline_copy', 0, (): void => {
+      const cache = new DrawnRichSourceCache();
+      const linkedCode = cache.prepare('docs', [richEntity('Code', 0, 4), richEntity('TextUrl', 0, 4, 'https://example.org')])!;
+      expect(linkedCode.links.length).assertEqual(1);
+      expect(linkedCode.links[0].action === undefined).assertTrue();
+      expect(linkedCode.links[0].url).assertEqual('https://example.org');
+      expect(linkedCode.targets.has('https://example.org')).assertTrue();
+
+      for (const kind of ['Pre', 'PreCode']) {
+        const pre = cache.prepare('const x = 1;', [richEntity(kind, 0, 12)])!;
+        expect(pre.blocks?.length).assertEqual(1);
+        expect(pre.blocks![0].source.codeBlock).assertTrue();
+        expect(pre.blocks![0].source.links.length).assertEqual(0);
+      }
+    });
   });
 }

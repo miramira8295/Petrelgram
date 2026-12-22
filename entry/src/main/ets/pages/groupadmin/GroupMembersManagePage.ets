@@ -71,9 +71,9 @@ export struct GroupMembersManagePage {
   @State private loadingMore: boolean = false;
   @State private loadingList: boolean = false;
   @State private userEpoch: number = 0;
-  @State private manageOpen: boolean = false;
+  @State private sheetOpen: boolean = false;
+  @State private sheetKind: string = ''; // '' | 'manage' | 'confirm'
   @State private manageTarget: MemberManageTarget | null = null;
-  @State private confirmOpen: boolean = false;
   @State private confirmMode: string = ''; // unrestrict | unban
   @State private confirmItem: ManagedMemberItem | null = null;
   @State private confirmBusy: boolean = false;
@@ -130,8 +130,11 @@ export struct GroupMembersManagePage {
     loadGroupAdminSnapshot(this.chatId).then((snap): void => {
       if (!this.active) { return; }
       this.snapshot = snap;
-      if (snap.chatKind !== 'supergroup') {
+      if (snap.chatKind === 'basic') {
         this.activeTab = 0;
+      } else if (snap.chatKind === 'channel') {
+        // Channel has 2 tabs: 0=all, 1=banned.
+        this.activeTab = this.activeTab >= 1 ? 1 : 0;
       }
       this.loadState = 'ready';
       this.reloadList();
@@ -141,6 +144,10 @@ export struct GroupMembersManagePage {
   }
 
   private currentFilter(): string {
+    if (this.kind() === 'channel') {
+      if (this.activeTab === 1) { return 'banned'; }
+      return this.searchQuery.trim() !== '' ? 'search' : 'recent';
+    }
     if (this.activeTab === 1) { return 'restricted'; }
     if (this.activeTab === 2) { return 'banned'; }
     return this.searchQuery.trim() !== '' ? 'search' : 'recent';
@@ -151,6 +158,8 @@ export struct GroupMembersManagePage {
     if (snap === null) { return; }
     const seq = ++this.listSeq;
     this.loadingList = true;
+    this.loadingMore = false;
+    this.hasMore = false;
     this.listError = '';
     if (snap.chatKind === 'basic') {
       const req: TdRequest = { '@type': 'getBasicGroupFullInfo' };
@@ -295,13 +304,21 @@ export struct GroupMembersManagePage {
     };
   }
 
+  private closeSheet(): void {
+    this.sheetOpen = false;
+    this.sheetKind = '';
+    this.manageTarget = null;
+    this.confirmItem = null;
+  }
+
   private openManage(item: ManagedMemberItem): void {
     const s = this.snapshot;
     if (s === null) { return; }
     if (item.isBanned) {
       this.confirmItem = item;
       this.confirmMode = 'unban';
-      this.confirmOpen = true;
+      this.sheetKind = 'confirm';
+      this.sheetOpen = true;
       return;
     }
     if (item.isCreator || item.userId === s.selfUserId) {
@@ -324,7 +341,8 @@ export struct GroupMembersManagePage {
       isBanned: item.isBanned,
       canBeEdited: item.canBeEdited
     };
-    this.manageOpen = true;
+    this.sheetKind = 'manage';
+    this.sheetOpen = true;
   }
 
   private runConfirm(): void {
@@ -337,7 +355,7 @@ export struct GroupMembersManagePage {
     task.then((): void => {
       if (!this.active) { return; }
       this.confirmBusy = false;
-      this.confirmOpen = false;
+      this.closeSheet();
       showToast(str('ga_done'), 1400);
       this.reloadList();
     }).catch((err: TdError): void => {
@@ -355,6 +373,9 @@ export struct GroupMembersManagePage {
       ? `${str('ga_tab_restricted')} ${s.restrictedCount}` : str('ga_tab_restricted');
     const banLabel = s !== null && s.bannedCount > 0
       ? `${str('ga_tab_banned')} ${s.bannedCount}` : str('ga_tab_banned');
+    if (this.kind() === 'channel') {
+      return [allLabel, banLabel];
+    }
     return [allLabel, restLabel, banLabel];
   }
 
@@ -365,36 +386,33 @@ export struct GroupMembersManagePage {
   }
 
   @Builder
-  private manageSheetContent() {
-    if (this.manageTarget !== null) {
-      MemberManageSheet({
-        target: this.manageTarget,
-        viewer: this.viewerRights(),
-        onDismiss: (): void => { this.manageOpen = false; },
-        onMutated: (): void => { this.loadSnapshot(); }
-      });
-    }
-  }
-
-  @Builder
-  private confirmSheetContent() {
-    if (this.confirmItem !== null) {
-      GaConfirmSheetBody({
-        title: this.confirmMode === 'unban' ? str('ga_unban_q') : str('ga_unrestrict_q'),
-        targetName: this.confirmItem.name,
-        targetSubtitle: this.confirmItem.subtitle,
-        targetAvatar: this.confirmItem.avatarPath,
-        targetInitials: avatarInitialOf(this.confirmItem.name || '?'),
-        targetSeed: this.confirmItem.userId,
-        message: this.confirmMode === 'unban'
-          ? str('ga_unban_hint', this.confirmItem.name)
-          : str('ga_unrestrict_hint'),
-        confirmText: this.confirmMode === 'unban' ? str('ga_confirm_unban') : str('ga_restore_group_default'),
-        busy: this.confirmBusy,
-        onCancel: (): void => { this.confirmOpen = false; },
-        onConfirm: (): void => { this.runConfirm(); }
-      });
-    }
+  private activeSheetContent() {
+    Column() {
+      if (this.sheetKind === 'manage' && this.manageTarget !== null) {
+        MemberManageSheet({
+          target: this.manageTarget,
+          viewer: this.viewerRights(),
+          onDismiss: (): void => { this.closeSheet(); },
+          onMutated: (): void => { this.loadSnapshot(); }
+        });
+      } else if (this.sheetKind === 'confirm' && this.confirmItem !== null) {
+        GaConfirmSheetBody({
+          title: this.confirmMode === 'unban' ? str('ga_unban_q') : str('ga_unrestrict_q'),
+          targetName: this.confirmItem.name,
+          targetSubtitle: this.confirmItem.subtitle,
+          targetAvatar: this.confirmItem.avatarPath,
+          targetInitials: avatarInitialOf(this.confirmItem.name || '?'),
+          targetSeed: this.confirmItem.userId,
+          message: this.confirmMode === 'unban'
+            ? str('ga_unban_hint', this.confirmItem.name)
+            : str('ga_unrestrict_hint'),
+          confirmText: this.confirmMode === 'unban' ? str('ga_confirm_unban') : str('ga_restore_group_default'),
+          busy: this.confirmBusy,
+          onCancel: (): void => { this.closeSheet(); },
+          onConfirm: (): void => { this.runConfirm(); }
+        });
+      }
+    }.width('100%');
   }
 
   private kind(): AdminChatKind {
@@ -429,7 +447,7 @@ export struct GroupMembersManagePage {
               .borderRadius(20).backgroundColor(gaSurfaceBg(this.appDark))
               .alignItems(VerticalAlign.Center);
 
-              if (this.kind() === 'supergroup' && (this.snapshot.viewerIsCreator || this.snapshot.viewerRights.restrictMembers)) {
+              if (this.kind() !== 'basic' && (this.snapshot.viewerIsCreator || this.snapshot.viewerRights.restrictMembers)) {
                 GaSegmentedControl({
                   labels: this.tabLabels(),
                   selectedIndex: this.activeTab,
@@ -464,9 +482,11 @@ export struct GroupMembersManagePage {
                 .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
             } else if (this.rows.length === 0) {
               Column({ space: 8 }) {
-                Text(this.activeTab === 1
-                  ? str('ga_no_restricted_members')
-                  : (this.activeTab === 2 ? str('ga_no_banned_members') : str('ga_no_members_found')))
+                Text(this.kind() === 'channel'
+                  ? (this.activeTab === 1 ? str('ga_no_banned_members') : str('ga_no_members_found'))
+                  : (this.activeTab === 1
+                    ? str('ga_no_restricted_members')
+                    : (this.activeTab === 2 ? str('ga_no_banned_members') : str('ga_no_members_found'))))
                   .fontSize(14.5).fontColor(COLOR_TEXT_SECONDARY);
               }
               .layoutWeight(1).width('100%').justifyContent(FlexAlign.Center);
@@ -514,7 +534,7 @@ export struct GroupMembersManagePage {
         }
 
         GaPageHeader({
-          title: str('ga_group_members'),
+          title: this.kind() === 'channel' ? str('ga_subscribers') : str('ga_group_members'),
           actionIcon: this.snapshot !== null && (this.snapshot.viewerIsCreator || this.snapshot.viewerRights.inviteUsers)
             ? 'sys.symbol.person_badge_plus' : '',
           onBack: (): void => { this.navStack?.pop(); },
@@ -524,19 +544,17 @@ export struct GroupMembersManagePage {
       .width('100%').height('100%')
       .backgroundColor(gaPageBg(this.appDark))
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
-      .bindSheet($$this.manageOpen, this.manageSheetContent(), {
+      .bindSheet($$this.sheetOpen, this.activeSheetContent(), {
         height: SheetSize.FIT_CONTENT,
         dragBar: true,
         showClose: false,
         preferType: SheetType.BOTTOM,
-        backgroundColor: gaPageBg(this.appDark)
-      })
-      .bindSheet($$this.confirmOpen, this.confirmSheetContent(), {
-        height: SheetSize.FIT_CONTENT,
-        dragBar: true,
-        showClose: false,
-        preferType: SheetType.BOTTOM,
-        backgroundColor: gaPageBg(this.appDark)
+        backgroundColor: gaPageBg(this.appDark),
+        onDisappear: (): void => {
+          this.sheetKind = '';
+          this.manageTarget = null;
+          this.confirmItem = null;
+        }
       });
     }
     .hideTitleBar(true)

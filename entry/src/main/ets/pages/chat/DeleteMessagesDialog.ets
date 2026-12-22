@@ -18,6 +18,7 @@ export interface DeleteMessagesDialogParams {
   scope: MessageDeleteScope;
   options: ModerationOptions;
   targetName: string;
+  selectedCount?: number;
   onConfirm: (choice: DeleteMessageChoice) => void;
   // 由打开方接上 closeCustomDialog——这一层不再持有 controller。
   onClose: () => void;
@@ -48,6 +49,7 @@ export struct DeleteMessagesDialog {
   scope: MessageDeleteScope = { self: false, all: false };
   options: ModerationOptions = noModeration();
   targetName: string = '';
+  selectedCount: number = 1;
   onConfirm: (choice: DeleteMessageChoice) => void = (): void => {};
   onClose: () => void = (): void => {};
   @State revoke: boolean = false;
@@ -66,9 +68,10 @@ export struct DeleteMessagesDialog {
     if (this.report) { out.push(str('ab_report_spam')); }
     if (this.memberAction === 'ban') { out.push(str('ga_ban')); }
     if (this.memberAction === 'remove') { out.push(str('ga_remove_member')); }
+    const effectiveRevoke: boolean = messageDeleteRevoke(this.scope, this.revoke, this.deleteAll);
     if (this.deleteAll) { out.push(str('ga_delete_all')); }
-    else if (this.revoke) { out.push(this.revokeLabel()); }
-    else { out.push(str(this.scope.all ? 'dm_scope_all' : 'dm_scope_self')); }
+    else if (effectiveRevoke) { out.push(this.revokeLabel()); }
+    else { out.push(str('dm_scope_self')); }
     return out;
   }
 
@@ -85,6 +88,10 @@ export struct DeleteMessagesDialog {
 
       if (this.reviewing) {
         Column({ space: 10 }) {
+          if (this.selectedCount > 0) {
+            Text(str('dm_review_count', String(this.selectedCount)))
+              .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY).width('100%');
+          }
           Text(str('dm_review_steps', this.targetName !== '' ? this.targetName : this.peerName))
             .fontSize(13.5).fontColor(COLOR_TEXT_SECONDARY).width('100%');
           ForEach(this.reviewSteps(), (stepLabel: string, idx: number) => {
@@ -124,6 +131,10 @@ export struct DeleteMessagesDialog {
       } else {
         Scroll() {
           Column({ space: 10 }) {
+            if (this.selectedCount > 0) {
+              Text(str('dm_review_count', String(this.selectedCount)))
+                .fontSize(13).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY).width('100%');
+            }
             if (this.scope.self && this.scope.all && !this.deleteAll) {
               DeleteActionOption({ label: this.revokeLabel(), selected: this.revoke,
                 onChange: (checked: boolean): void => { this.revoke = checked; } });
@@ -138,7 +149,7 @@ export struct DeleteMessagesDialog {
                 DeleteActionOption({ label: str('ab_report_spam'), selected: this.report,
                   onChange: (checked: boolean): void => { this.report = checked; } });
               }
-              if (this.options.deleteAll) {
+              if (this.options.deleteAll && this.scope.all) {
                 DeleteActionOption({ label: str('ga_delete_all'), selected: this.deleteAll,
                   onChange: (checked: boolean): void => { this.deleteAll = checked; } });
                 if (this.deleteAll) {
@@ -228,6 +239,7 @@ function deleteMessagesDialogLayer(p: DeleteMessagesDialogParams) {
     scope: p.scope,
     options: p.options,
     targetName: p.targetName,
+    selectedCount: p.selectedCount ?? 1,
     onConfirm: p.onConfirm,
     onClose: p.onClose
   })
@@ -237,7 +249,8 @@ function deleteMessagesDialogLayer(p: DeleteMessagesDialogParams) {
 // 必须 dispose，否则那棵子树泄漏；onDidDisappear 覆盖了点遮罩自动取消这条路。
 export function openDeleteMessagesDialog(ui: UIContext, peerName: string, scope: MessageDeleteScope,
   onConfirm: (choice: DeleteMessageChoice) => void,
-  options: ModerationOptions = noModeration(), targetName: string = ''): () => void {
+  options: ModerationOptions = noModeration(), targetName: string = '',
+  selectedCount: number = 1): () => void {
   let content: ComponentContent<DeleteMessagesDialogParams> | null = null;
   const close = (): void => {
     const open: ComponentContent<DeleteMessagesDialogParams> | null = content;
@@ -252,6 +265,7 @@ export function openDeleteMessagesDialog(ui: UIContext, peerName: string, scope:
     scope: scope,
     options: options,
     targetName: targetName,
+    selectedCount: selectedCount,
     onConfirm: onConfirm,
     onClose: close
   };

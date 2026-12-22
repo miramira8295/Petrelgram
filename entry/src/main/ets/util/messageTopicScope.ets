@@ -3,7 +3,7 @@ import { TdObject, TdRequest } from '../tdkit/TdTypes';
 export function messageTopicObject(
   threadRootId: number, forumTopicId: number, directMessagesTopicId: number
 ): TdObject | undefined {
-  if (directMessagesTopicId > 0) {
+  if (directMessagesTopicId !== 0) {
     const topic: TdObject = { '@type': 'messageTopicDirectMessages' };
     topic['direct_messages_chat_topic_id'] = directMessagesTopicId;
     return topic;
@@ -35,7 +35,7 @@ export function messageOutsideTopicScope(
   message: TdObject, threadRootId: number, forumTopicId: number,
   directMessagesTopicId: number
 ): boolean {
-  if (directMessagesTopicId > 0) {
+  if (directMessagesTopicId !== 0) {
     const topic = message['topic_id'] as TdObject | undefined;
     return topic === undefined ||
       ((topic['direct_messages_chat_topic_id'] as number | undefined) ?? 0) !== directMessagesTopicId;
@@ -65,13 +65,13 @@ export function routeTopicId(params: Record<string, Object> | undefined): number
     return 0;
   }
   const directId = (params['directMessagesTopicId'] as number | undefined) ?? 0;
-  return directId > 0 ? directId : ((params['forumTopicId'] as number | undefined) ?? 0);
+  return directId !== 0 ? directId : ((params['forumTopicId'] as number | undefined) ?? 0);
 }
 
 export function conversationScopeId(
   threadRootId: number, forumTopicId: number, directMessagesTopicId: number
 ): number {
-  if (directMessagesTopicId > 0) {
+  if (directMessagesTopicId !== 0) {
     return directMessagesTopicId;
   }
   if (forumTopicId !== 0) {
@@ -85,7 +85,7 @@ export function conversationScopeId(
 export function conversationScopeKey(
   threadRootId: number = 0, forumTopicId: number = 0, directMessagesTopicId: number = 0
 ): string {
-  if (directMessagesTopicId > 0) { return `direct:${directMessagesTopicId}`; }
+  if (directMessagesTopicId !== 0) { return `direct:${directMessagesTopicId}`; }
   if (forumTopicId !== 0) { return `forum:${forumTopicId}`; }
   if (threadRootId > 0) { return `thread:${threadRootId}`; }
   return 'chat';

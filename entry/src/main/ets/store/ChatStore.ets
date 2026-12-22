@@ -3,13 +3,14 @@ import { ChatListSubscription, ChatListPublicationMode } from './ChatListSubscri
 import { OrderSnapshot } from './chatListOrder';
 import { ChatMirror } from './chatMirror';
 import {
-  buildChatEntry, effectiveUnread, messageIdOf, smallPhotoIdOf, videoChatIdOf, backgroundOf,
-  compareChatEntries
+  buildChatEntry, effectiveUnread, messageIdOf, smallPhotoIdOf, videoChatIdOf,
+  videoChatHasParticipantsOf, backgroundOf, compareChatEntries
 } from './chatEntryFactory';
 import { groupCallGone, groupCallIsLive } from '../util/liveCallState';
 import { UnreadBadgeCounts } from '../util/unreadBadgeRule';
 import { actionBarCanUnarchiveOf, actionBarKindOf } from '../util/chatActionBar';
 import { TdClient, TimerFns } from '../tdkit/TdClient';
+import { getActiveTdUserId } from '../tdkit/Globals';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { UserStore } from './UserStore';
 import {
@@ -60,6 +61,10 @@ const ROW_SYNC_LATE_MATCH_MS: number = 320;
 // 真被撞上会打日志，不会悄悄截断（见 ensureFullyLoaded）。
 const MAX_FULL_LOAD_PAGES: number = 20;
 const MAX_LIVE_GROUP_CALL_CACHE: number = 512;
+const ACTIVE_STATE_REFRESH_MS: number = 15000;
+const MAX_ACTIVE_CONTACTS_REFRESH: number = 30;
+const MAX_ACTIVE_PRIVATE_REFRESH: number = 25;
+const MAX_ACTIVE_GROUP_FULL_INFO_PROBE: number = 15;
 
 interface GroupCallLiveState {
   isLive: boolean;
@@ -185,6 +190,10 @@ export class ChatStore {
   private administeredDirectMessagesSupergroupIds: Set<number> = new Set();
   private groupCallLoading: Set<number> = new Set();
   private liveGroupCallStates: Map<number, GroupCallLiveState> = new Map();
+  private lastActiveRefreshMs: number = 0;
+  private activeRefreshContactsInFlight: boolean = false;
+  private fullInfoProbing: Set<number> = new Set();
+  private pendingInitialRefresh: boolean = false;
   private defaultBackgroundLight: TdObject | null = null;
   private defaultBackgroundDark: TdObject | null = null;
   private defaultBackgroundLightKnown: boolean = false;
@@ -233,12 +242,16 @@ export class ChatStore {
     this.unsubs.push(client.onUpdate('updateChatAction', (u: TdObject) => this.onChatAction(u)));
     this.unsubs.push(client.onUpdate('updateUser', (u: TdObject) => this.onChatActionUser(u)));
     this.unsubs.push(client.onUpdate('updateUserStatus', (u: TdObject) => this.onUserStatus(u)));
+    if (typeof users.subscribeOnline === 'function') {
+      this.unsubs.push(users.subscribeOnline((uid: number): void => this.syncUserOnline(uid)));
+    }
     this.unsubs.push(client.onUpdate('updateOption', (u: TdObject) => this.onOption(u)));
     this.unsubs.push(client.onUpdate('updateNewChat', (u: TdObject) => this.onNewChat(u)));
     this.unsubs.push(client.onUpdate('updateChatPhoto', (u: TdObject) => this.onChatPhoto(u)));
     this.unsubs.push(client.onUpdate('updateChatDraftMessage', (u: TdObject) => this.onChatDraftMessage(u)));
     this.unsubs.push(client.onUpdate('updateSupergroup', (u: TdObject) => this.onSupergroup(u)));
     this.unsubs.push(client.onUpdate('updateBasicGroup', (u: TdObject) => this.onBasicGroup(u)));
+    this.unsubs.push(client.onUpdate('updateChatVideoChat', (u: TdObject) => this.onChatVideoChat(u)));
     this.unsubs.push(client.onUpdate('updateGroupCall', (u: TdObject) => this.onGroupCall(u)));
     // 默认背景也是元数据：ChatBackgroundStore 靠它决定"没自定义背景时画什么"。
     this.unsubs.push(client.onUpdate('updateDefaultBackground', (u: TdObject) => this.onDefaultBackground(u)));
@@ -283,6 +296,10 @@ export class ChatStore {
     this.groupCallChats.clear();
     this.groupCallLoading.clear();
     this.liveGroupCallStates.clear();
+    this.fullInfoProbing.clear();
+    this.activeRefreshContactsInFlight = false;
+    this.pendingInitialRefresh = false;
+    this.lastActiveRefreshMs = 0;
     this.animatedPhotoChats.clear();
   }
 
@@ -461,6 +478,9 @@ export class ChatStore {
       break selfIdGuard;
     }
     this.selfId = id;
+    if (this.mirror.setOnline(id, false)) {
+      this.notifySoon(id, true);
+    }
   }
 
   private onDefaultBackground(update: TdObject): void {
@@ -524,7 +544,7 @@ export class ChatStore {
     }
   }
 
-  private viewerStatusOf(chatId: number): TdObject | undefined {
+  viewerStatusOf(chatId: number): TdObject | undefined {
     const supergroupId = this.chatSupergroupIds.get(chatId);
     if (supergroupId !== undefined) {
       return this.supergroupStatuses.get(supergroupId);
@@ -561,7 +581,14 @@ export class ChatStore {
 
   canChangeAutoDelete(chatId: number): boolean {
     const kind = this.mirror.get(chatId)?.kind;
-    if (kind === 'private' || kind === 'secret') {
+    if (kind === 'secret') {
+      return true;
+    }
+    if (kind === 'private') {
+      const peerId = this.chatPrivateUserIds.get(chatId) ?? 0;
+      if (peerId === 777000 || (peerId > 0 && peerId === getActiveTdUserId())) {
+        return false;
+      }
       return true;
     }
     const status = this.viewerStatusOf(chatId);
@@ -572,7 +599,7 @@ export class ChatStore {
       return false;
     }
     const r = adminRightsFromTd(status?.['rights'] as TdObject | undefined);
-    return r.changeInfo || r.deleteMessages;
+    return r.changeInfo;
   }
 
   canManageTopics(chatId: number): boolean {
@@ -601,6 +628,10 @@ export class ChatStore {
 
   supergroupIdOf(chatId: number): number {
     return this.chatSupergroupIds.get(chatId) ?? 0;
+  }
+
+  basicGroupIdOf(chatId: number): number {
+    return this.chatBasicGroupIds.get(chatId) ?? 0;
   }
 
   supergroupMemberCount(chatId: number): number {
@@ -654,6 +685,10 @@ export class ChatStore {
       this.workerPinned.set(snapshot.key, new Set<number>(snapshot.pinned));
     }
     this.notify();
+    if (this.pendingInitialRefresh && this.listIds(MAIN).length > 0) {
+      this.pendingInitialRefresh = false;
+      this.refreshActiveStates(true);
+    }
   }
 
   // 仅供用例：把 worker 的两条投递（列表成员 + 实体）直接灌进来。
@@ -703,8 +738,12 @@ export class ChatStore {
     if (this.chatFilter !== undefined) {
       this.chatFilter.applyToEntry(entry);
     }
-    if (entry.kind !== 'private' || !this.users.knows(entry.id)) {
+    if (entry.kind !== 'private') {
       entry.isOnline = false;
+      return;
+    }
+    if (!this.users.knows(entry.id)) {
+      entry.isOnline = !entry.isSavedMessages && entry.id !== this.selfId && this.users.isOnline(entry.id);
       return;
     }
     const wasDeleted = entry.isDeletedUser === true;
@@ -757,6 +796,7 @@ export class ChatStore {
   compareWorkerEntries(entries: ChatEntry[]): void {
     const titleCandidates: Set<number> = new Set<number>();
     const previousGroupCalls: Map<number, number> = new Map<number, number>();
+    const previousHasParticipants: Map<number, boolean> = new Map<number, boolean>();
     for (const entry of entries) {
       if (this.chatFilter !== undefined) {
         this.chatFilter.recordWorkerEntry(entry);
@@ -766,6 +806,11 @@ export class ChatStore {
       const prevCallId: number = previous?.liveGroupCallId ?? 0;
       if (prevCallId > 0 || entry.liveGroupCallId > 0) {
         previousGroupCalls.set(entry.id, prevCallId);
+        previousHasParticipants.set(entry.id, previous?.liveHasParticipants === true);
+      }
+      if (entry.kind === 'private' && !entry.isSavedMessages && entry.id > 0 && entry.id !== this.selfId &&
+        !this.users.knows(entry.id)) {
+        this.users.ensure(entry.id);
       }
       this.previewSenders.bind(entry);
       const senderId = entry.lastSenderId ?? 0;
@@ -776,8 +821,12 @@ export class ChatStore {
     const changed: number[] = this.mirror.apply(entries, this.normalizePeer);
     if (previousGroupCalls.size > 0) {
       previousGroupCalls.forEach((prevCallId: number, id: number): void => {
-        const nextCallId: number = this.mirror.get(id)?.liveGroupCallId ?? 0;
-        if (prevCallId !== nextCallId || (nextCallId > 0 && this.groupCallChats.get(nextCallId) !== id)) {
+        const mirrored = this.mirror.get(id);
+        const nextCallId: number = mirrored?.liveGroupCallId ?? 0;
+        const participantsChanged: boolean =
+          (previousHasParticipants.get(id) === true) !== (mirrored?.liveHasParticipants === true);
+        if (prevCallId !== nextCallId ||
+          (nextCallId > 0 && (this.groupCallChats.get(nextCallId) !== id || participantsChanged))) {
           this.rememberGroupCall(id, prevCallId, nextCallId);
         }
       });
@@ -979,6 +1028,19 @@ export class ChatStore {
     }
     // Do not expose the mutable cached result to consumers.
     return { total: counts.total, unmuted: counts.unmuted };
+  }
+
+  unmutedUnreadChatIds(listKey: string): number[] {
+    const ids: number[] = [];
+    const list: number[] = this.listIds(listKey);
+    for (let i = 0; i < list.length; i++) {
+      const id: number = list[i];
+      const e = this.mirror.get(id);
+      if (e !== undefined && e.unreadCount > 0 && !effectiveMuted(e, scopeMutedForKind(e.kind))) {
+        ids.push(id);
+      }
+    }
+    return ids;
   }
 
 
@@ -1220,7 +1282,7 @@ export class ChatStore {
 
 
   private rememberGroupCall(chatId: number, previousId: number, groupCallId: number): void {
-    if (previousId > 0 && this.groupCallChats.get(previousId) === chatId) {
+    if (previousId > 0 && previousId !== groupCallId && this.groupCallChats.get(previousId) === chatId) {
       this.groupCallChats.delete(previousId);
       this.liveGroupCallStates.delete(previousId);
     }
@@ -1464,6 +1526,121 @@ export class ChatStore {
   }
 
 
+
+  private onChatVideoChat(update: TdObject): void {
+    const chatId: number = (update['chat_id'] as number | undefined) ?? 0;
+    if (chatId === 0) { return; }
+    const vc = update['video_chat'] as TdObject | undefined;
+    const groupCallId: number = videoChatIdOf(vc);
+    const hasParticipants: boolean = videoChatHasParticipantsOf(vc);
+    const prevCallId: number = this.mirror.get(chatId)?.liveGroupCallId ?? 0;
+    const changed: boolean = this.mirror.setVideoChat(chatId, groupCallId, hasParticipants);
+    if (groupCallId > 0 || prevCallId > 0) {
+      this.rememberGroupCall(chatId, prevCallId, groupCallId);
+    }
+    if (changed) {
+      this.notifySoon(chatId, true);
+    }
+  }
+
+  noteLiveGroupCall(chatId: number, groupCall: TdObject): void {
+    const groupCallId: number = (groupCall['id'] as number | undefined) ?? 0;
+    if (chatId === 0 || groupCallId <= 0) { return; }
+    if (this.groupCallChats.get(groupCallId) !== chatId) {
+      this.groupCallChats.set(groupCallId, chatId);
+      const entry = this.mirror.get(chatId);
+      if (entry !== undefined && entry.liveGroupCallId !== groupCallId) {
+        this.mirror.setVideoChat(chatId, groupCallId, groupCallIsLive(groupCall));
+      }
+    }
+    this.applyGroupCall(groupCall);
+  }
+
+  refreshActiveStates(force: boolean = false): void {
+    const now: number = Date.now();
+    if (!force && now - this.lastActiveRefreshMs < ACTIVE_STATE_REFRESH_MS) {
+      return;
+    }
+    const mainIds: number[] = this.listIds(MAIN);
+    if (mainIds.length === 0) {
+      this.pendingInitialRefresh = true;
+    }
+    this.lastActiveRefreshMs = now;
+    if (!this.activeRefreshContactsInFlight) {
+      this.activeRefreshContactsInFlight = true;
+      const contactsReq: TdRequest = { '@type': 'getContacts' };
+      this.client.send(contactsReq).then((result: TdObject): void => {
+        this.activeRefreshContactsInFlight = false;
+        const userIds: number[] = (result['user_ids'] as number[] | undefined) ?? [];
+        let refreshed: number = 0;
+        for (const uid of userIds) {
+          if (refreshed >= MAX_ACTIVE_CONTACTS_REFRESH) { break; }
+          if (uid <= 0 || uid === this.selfId) { continue; }
+          const entry = this.mirror.get(uid);
+          if (entry !== undefined && entry.kind === 'private' && !entry.isSavedMessages) {
+            this.users.refreshUser(uid);
+            refreshed++;
+          }
+        }
+      }).catch((error: TdError): void => {
+        this.activeRefreshContactsInFlight = false;
+        logE(`ChatStore.refreshActiveStates getContacts failed: ${error.message}`);
+      });
+    }
+    const allEntries: ChatEntry[] = this.mirror.values();
+    for (const entry of allEntries) {
+      if (entry.liveGroupCallId > 0) {
+        this.groupCallChats.set(entry.liveGroupCallId, entry.id);
+        this.requestGroupCall(entry.liveGroupCallId);
+      }
+    }
+    let privateCount: number = 0;
+    let groupProbeCount: number = 0;
+    for (const chatId of mainIds) {
+      const entry = this.mirror.get(chatId);
+      if (entry === undefined) { continue; }
+      if (entry.kind === 'private' && !entry.isSavedMessages && entry.id > 0 && entry.id !== this.selfId) {
+        if (privateCount < MAX_ACTIVE_PRIVATE_REFRESH) {
+          this.users.refreshUser(entry.id);
+          privateCount++;
+        }
+      } else if ((entry.kind === 'channel' || entry.kind === 'supergroup' || entry.kind === 'basicGroup') &&
+        groupProbeCount < MAX_ACTIVE_GROUP_FULL_INFO_PROBE) {
+        this.probeGroupFullInfo(chatId, entry.kind);
+        groupProbeCount++;
+      }
+      if (privateCount >= MAX_ACTIVE_PRIVATE_REFRESH && groupProbeCount >= MAX_ACTIVE_GROUP_FULL_INFO_PROBE) {
+        break;
+      }
+    }
+  }
+
+  private probeGroupFullInfo(chatId: number, kind: ChatKind): void {
+    if (this.fullInfoProbing.has(chatId)) { return; }
+    if (kind === 'basicGroup') {
+      const basicGroupId: number = this.chatBasicGroupIds.get(chatId) ?? 0;
+      if (basicGroupId <= 0) { return; }
+      this.fullInfoProbing.add(chatId);
+      const req: TdRequest = { '@type': 'getBasicGroupFullInfo' };
+      req['basic_group_id'] = basicGroupId;
+      this.client.send(req).then((): void => {
+        this.fullInfoProbing.delete(chatId);
+      }).catch((): void => {
+        this.fullInfoProbing.delete(chatId);
+      });
+      return;
+    }
+    const supergroupId: number = this.chatSupergroupIds.get(chatId) ?? 0;
+    if (supergroupId <= 0) { return; }
+    this.fullInfoProbing.add(chatId);
+    const req: TdRequest = { '@type': 'getSupergroupFullInfo' };
+    req['supergroup_id'] = supergroupId;
+    this.client.send(req).then((): void => {
+      this.fullInfoProbing.delete(chatId);
+    }).catch((): void => {
+      this.fullInfoProbing.delete(chatId);
+    });
+  }
 
   private onGroupCall(update: TdObject): void {
     const groupCall = update['group_call'] as TdObject | undefined;

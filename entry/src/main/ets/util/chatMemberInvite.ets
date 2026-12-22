@@ -1,4 +1,5 @@
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
+import { requestOutcomeUncertain } from './tdRequestTimeout';
 
 export type MemberInviteClient = (request: TdRequest, timeoutMs: number) => Promise<TdObject>;
 
@@ -8,6 +9,9 @@ export interface MemberInviteContext {
   selfUserId: number;
   maxSelectable: number;
   isBasicGroup: boolean;
+  isChannel?: boolean;
+  memberCount?: number;
+  channelDirectAddBlocked?: boolean;
 }
 
 export interface MemberInviteResult {
@@ -60,12 +64,15 @@ export async function loadMemberInviteContext(client: MemberInviteClient, chatId
   request[basic ? 'basic_group_id' : 'supergroup_id'] = type[basic ? 'basic_group_id' : 'supergroup_id'];
   const group = await client(request, 12000);
   requireActive(active);
+  const isChannel = !basic && group['is_channel'] === true;
+  const memberCount = (group['member_count'] as number | undefined) ?? 0;
   const canInvite = canInviteChatMembers(group['status'] as TdObject | undefined,
-    chat['permissions'] as TdObject | undefined, !basic && group['is_channel'] === true);
+    chat['permissions'] as TdObject | undefined, isChannel);
   if (!canInvite) { throw new Error('CHAT_ADMIN_REQUIRED'); }
   const me = await client({ '@type': 'getMe' } as TdRequest, 12000);
   requireActive(active);
-  let maxSelectable = 100; // TDLib 超级群/频道单次 addChatMembers 上限。
+  const channelDirectAddBlocked = isChannel && memberCount >= 200;
+  let maxSelectable = isChannel ? (channelDirectAddBlocked ? 0 : 100) : 100;
   if (basic) {
     let sizeMax = 200;
     try {
@@ -76,10 +83,18 @@ export async function loadMemberInviteContext(client: MemberInviteClient, chatId
       if (Number.isFinite(value) && value > 0) { sizeMax = Math.floor(value); }
     } catch (_error) { /* 旧版 TDLib 没有该选项时采用默认容量。 */ }
     requireActive(active);
-    maxSelectable = Math.max(0, sizeMax - ((group['member_count'] as number | undefined) ?? sizeMax));
+    maxSelectable = Math.max(0, sizeMax - (memberCount > 0 ? memberCount : sizeMax));
   }
-  return { title: (chat['title'] as string | undefined) ?? '', canInvite,
-    selfUserId: (me['id'] as number | undefined) ?? 0, maxSelectable, isBasicGroup: basic };
+  return {
+    title: (chat['title'] as string | undefined) ?? '',
+    canInvite,
+    selfUserId: (me['id'] as number | undefined) ?? 0,
+    maxSelectable,
+    isBasicGroup: basic,
+    isChannel,
+    memberCount,
+    channelDirectAddBlocked
+  };
 }
 
 export function parseMemberInviteResult(result: TdObject, userIds: number[],
@@ -95,8 +110,9 @@ export function parseMemberInviteResult(result: TdObject, userIds: number[],
 
 // 选人期间权限/成员关系可能变化。提交前重新查询，且在每个 await 后检查原账号/页面。
 export async function submitMemberInvites(client: MemberInviteClient, chatId: number, selectedIds: number[],
-  active: () => boolean): Promise<MemberInviteResult> {
+  active: () => boolean, forwardLimit: number = 0): Promise<MemberInviteResult> {
   const context = await loadMemberInviteContext(client, chatId, active);
+  if (context.channelDirectAddBlocked) { throw new Error('CHANNEL_DIRECT_ADD_LIMIT'); }
   const ids = Array.from(new Set(selectedIds)).filter((id: number): boolean => id > 0 && id !== context.selfUserId);
   const existingUserIds: number[] = [];
   const pending: number[] = [];
@@ -114,7 +130,9 @@ export async function submitMemberInvites(client: MemberInviteClient, chatId: nu
         return isPresentChatMember(member['status'] as TdObject | undefined);
       } catch (error) {
         const message = (error as TdError).message.toUpperCase();
-        if (message.indexOf('USER_NOT_PARTICIPANT') >= 0 || message.indexOf('MEMBER_NOT_FOUND') >= 0) { return false; }
+        if (message.indexOf('USER_NOT_PARTICIPANT') >= 0 ||
+          message.indexOf('MEMBER_NOT_FOUND') >= 0 ||
+          message.indexOf('CHAT MEMBER NOT FOUND') >= 0) { return false; }
         throw error as Error;
       }
     }));
@@ -126,29 +144,48 @@ export async function submitMemberInvites(client: MemberInviteClient, chatId: nu
   if (pending.length === 0) { return { addedUserIds: [], failedUserIds: [], existingUserIds }; }
   if (pending.length > context.maxSelectable) { throw new Error('USERS_TOO_MUCH'); }
   requireActive(active);
-  // TDLib 1.8.72 基础群禁止 addChatMembers 一次添加多人（报 "Can't add many members at once to a basic group chat"）。
-  if (context.isBasicGroup && pending.length > 1) {
+  // TDLib 基础群统一走 addChatMember（单人/多人都一致）；默认 forward_limit=0，未经确认绝不转发历史。
+  if (context.isBasicGroup) {
     const addedUserIds: number[] = [];
     const failedUserIds: number[] = [];
+    const safeForward: number = Math.max(0, Math.floor(forwardLimit));
     for (const uid of pending) {
       requireActive(active);
       const singleReq: TdRequest = { '@type': 'addChatMember' };
       singleReq['chat_id'] = chatId;
       singleReq['user_id'] = uid;
-      singleReq['forward_limit'] = 100;
+      singleReq['forward_limit'] = safeForward;
       try {
-        await client(singleReq, 15000);
-        addedUserIds.push(uid);
-      } catch (_err) {
+        const res = await client(singleReq, 15000);
+        requireActive(active);
+        const parsed = parseMemberInviteResult(res, [uid], []);
+        for (const okId of parsed.addedUserIds) { addedUserIds.push(okId); }
+        for (const badId of parsed.failedUserIds) { failedUserIds.push(badId); }
+      } catch (err) {
+        const msg = (err as Error).message ?? '';
+        if (msg === 'INVITE_SESSION_CHANGED' || requestOutcomeUncertain(msg)) {
+          throw err as Error;
+        }
         failedUserIds.push(uid);
       }
     }
     return { addedUserIds, failedUserIds, existingUserIds };
   }
-  const addRequest: TdRequest = { '@type': 'addChatMembers' };
-  addRequest['chat_id'] = chatId;
-  addRequest['user_ids'] = pending;
-  const result = await client(addRequest, 20000);
-  requireActive(active);
-  return parseMemberInviteResult(result, pending, existingUserIds);
+  // 超级群单批上限 20，频道单批上限 100。
+  const chunkSize = context.isChannel ? 100 : 20;
+  const addedUserIds: number[] = [];
+  const failedUserIds: number[] = [];
+  for (let offset = 0; offset < pending.length; offset += chunkSize) {
+    requireActive(active);
+    const chunk = pending.slice(offset, offset + chunkSize);
+    const addRequest: TdRequest = { '@type': 'addChatMembers' };
+    addRequest['chat_id'] = chatId;
+    addRequest['user_ids'] = chunk;
+    const result = await client(addRequest, 20000);
+    requireActive(active);
+    const parsed = parseMemberInviteResult(result, chunk, []);
+    for (const okId of parsed.addedUserIds) { addedUserIds.push(okId); }
+    for (const badId of parsed.failedUserIds) { failedUserIds.push(badId); }
+  }
+  return { addedUserIds, failedUserIds, existingUserIds };
 }

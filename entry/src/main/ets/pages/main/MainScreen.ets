@@ -39,7 +39,9 @@ import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import {
   COLOR_DIVIDER, COLOR_PRIMARY, COLOR_TAB_UNSELECTED, COLOR_TEXT_PRIMARY, darkResourceMode
 } from '../../util/theme';
-import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
+import {
+  KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration, powerFeatureEnabled
+} from '../../store/AppSettings';
 import { OneShotFrameCallback } from '../../util/oneShotFrameCallback';
 import { updateChecker, STORAGE_UPDATE_AVAILABLE } from '../../services/UpdateChecker';
 import { DividerMode, HdsTabs, HdsTabsController } from '@kit.UIDesignKit';
@@ -72,7 +74,11 @@ import { SystemGlassSurface } from '../chat/SystemGlassSurface';
 import { logE, logW } from '../../util/log';
 import { TD_ACCOUNT_SWITCHING } from '../../tdkit/AccountRegistry';
 import { KEY_HOME_ME_AVATAR, KEY_HOME_ME_AVATAR_READY, KEY_HOME_ME_USER_ID } from '../../util/accountSwitch';
-import { unreadBadgeText } from '../../util/unreadBadge';
+import { BADGE_TEXT_CAP, unreadBadgeText } from '../../util/unreadBadge';
+import { KEY_ACTIVE_CHAT_FOLDER, KEY_ACTIVE_FOLDER_UNMUTED } from '../../util/folderBadges';
+import {
+  canAnimateUnreadNumericFlip, resolveDockChatUnreadCount, resolveUnreadFlipUp
+} from '../../util/unreadBadgeRule';
 import { dismissTopSheet, openSheetCount } from '../../util/sheetDismissStack';
 import {
   SHORTCUT_ESCAPE, SHORTCUT_FIND, SHORTCUT_FOLDER, SHORTCUT_GLOBAL_SEARCH,
@@ -171,7 +177,7 @@ export struct MainScreen {
   @StorageProp(PROFILE_NAV_BAR_VISIBLE_KEY) @Watch('syncDock') private profileNavBarVisible: boolean = false;
   // 分栏时左栏铺的是哪个视图（见 util/leftPaneState）：'chats' 表示没盖。
   // 这三格（资料/联系人/设置）都不再是页签，选中态要跟着它走，而不是只跟 tab。
-  @StorageProp(KEY_LEFT_PANE_VIEW) private leftPaneView: string = LEFT_PANE_CHATS;
+  @StorageProp(KEY_LEFT_PANE_VIEW) @Watch('syncDockUnreadMotion') private leftPaneView: string = LEFT_PANE_CHATS;
 
   @State private dockShown: boolean = false;
   @State private dockMounted: boolean = false;
@@ -201,7 +207,15 @@ export struct MainScreen {
   // 落到 TabsController 上。
   @StorageLink('mainTabIndex') @Watch('onTabExternallyChanged') tab: number = 0;
   private appliedTab: number = 0;
-  @State unread: number = 0;
+  @State @Watch('syncDockUnreadMotion') unread: number = 0;
+  @StorageProp(KEY_ACTIVE_CHAT_FOLDER) @Watch('syncDockUnreadMotion') private activeFolderKey: string = 'main';
+  @StorageProp(KEY_ACTIVE_FOLDER_UNMUTED) @Watch('syncDockUnreadMotion') private activeFolderUnread: number = 0;
+  private dockUnreadPrev: number = 0;
+  @State private dockUnreadFlipUpActive: boolean = true;
+  private readonly dockUnreadFlipUp: NumericTextTransition =
+    new NumericTextTransition({ flipDirection: FlipDirection.UP, enableBlur: false });
+  private readonly dockUnreadFlipDown: NumericTextTransition =
+    new NumericTextTransition({ flipDirection: FlipDirection.DOWN, enableBlur: false });
   @State myId: number = 0;
   @State meAvatar: string = '';
   @State meInitials: string = '?';
@@ -438,6 +452,42 @@ export struct MainScreen {
     });
   }
 
+  private viewingChatListInDock(): boolean {
+    if (this.wallpaperSplit() && this.tab === 0) {
+      return this.leftPaneView === LEFT_PANE_CHATS;
+    }
+    return this.tab === 0;
+  }
+
+  private dockChatUnread(): number {
+    return resolveDockChatUnreadCount(
+      this.viewingChatListInDock(),
+      this.activeFolderKey,
+      this.unread,
+      this.activeFolderUnread
+    );
+  }
+
+  private syncDockUnreadMotion(): void {
+    const next: number = this.dockChatUnread();
+    if (next === this.dockUnreadPrev) {
+      return;
+    }
+    this.dockUnreadFlipUpActive = resolveUnreadFlipUp(
+      this.dockUnreadPrev,
+      next,
+      this.dockUnreadFlipUpActive
+    );
+    this.dockUnreadPrev = next;
+  }
+
+  private dockUnreadTransition(count: number): ContentTransition | undefined {
+    if (!canAnimateUnreadNumericFlip(count, BADGE_TEXT_CAP, powerFeatureEnabled(KEY_POWER_SMOOTH_TRANSITIONS))) {
+      return undefined;
+    }
+    return this.dockUnreadFlipUpActive ? this.dockUnreadFlipUp : this.dockUnreadFlipDown;
+  }
+
   // 胶囊某一格是否选中（图标主色 + 弹跳 + 无障碍里的「已选中」）。
   // 分栏下四个格都不是页签：tab 恒为 0（聊天页签不能卸载，否则聊天栈没了），
   // 直接比 tab 会让「聊天」永远亮着（用户 2026-11-24 报的第 4 个问题）。
@@ -553,6 +603,7 @@ export struct MainScreen {
     }
     // dockVisible() 也读 tab，所以切页签同样要重算一次。
     this.syncDock();
+    this.syncDockUnreadMotion();
   }
 
   private syncDock(): void {
@@ -628,9 +679,6 @@ export struct MainScreen {
   }
 
   private dockIconResource(index: number): Resource {
-    if (index === 0) {
-      return this.dockSelected(0) ? $r('sys.symbol.message_fill') : $r('sys.symbol.message');
-    }
     if (index === 1) {
       return this.dockSelected(1) ? $r('sys.symbol.person_2_fill') : $r('sys.symbol.person_2');
     }
@@ -646,26 +694,67 @@ export struct MainScreen {
     Column({ space: 2 }) {
       Stack({ alignContent: Alignment.TopEnd }) {
         Stack({ alignContent: Alignment.Center }) {
-          if (index === 0 && this.unread > 0) {
-            Row() {
-              Text(unreadBadgeText(this.unread))
-                .fontSize(10.5)
-                .fontWeight(FontWeight.Bold)
-                .fontColor(this.dockSelected(0) ? $r('app.color.surface') : $r('app.color.home_preview_text'))
-                .maxLines(1)
-                .textAlign(TextAlign.Center);
+          if (index === 0) {
+            Stack({ alignContent: Alignment.Center }) {
+              if (this.dockChatUnread() > 0) {
+                Text(unreadBadgeText(this.dockChatUnread()))
+                  .fontSize(10.5)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(this.dockSelected(0) ? $r('app.color.surface') : $r('app.color.home_preview_text'))
+                  .maxLines(1)
+                  .textAlign(TextAlign.Center)
+                  .contentTransition(this.dockUnreadTransition(this.dockChatUnread()))
+                  .transition(TransitionEffect.OPACITY
+                    .combine(TransitionEffect.scale({ x: 0.86, y: 0.86 }))
+                    .animation({
+                      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
+                      curve: Curve.EaseOut
+                    }));
+              } else {
+                Row({ space: 2.2 }) {
+                  Row()
+                    .width(2.6)
+                    .height(2.6)
+                    .borderRadius(1.3)
+                    .backgroundColor(this.dockSelected(0) ? $r('app.color.surface') : $r('app.color.home_preview_text'));
+                  Row()
+                    .width(2.6)
+                    .height(2.6)
+                    .borderRadius(1.3)
+                    .backgroundColor(this.dockSelected(0) ? $r('app.color.surface') : $r('app.color.home_preview_text'));
+                  Row()
+                    .width(2.6)
+                    .height(2.6)
+                    .borderRadius(1.3)
+                    .backgroundColor(this.dockSelected(0) ? $r('app.color.surface') : $r('app.color.home_preview_text'));
+                }
+                .alignItems(VerticalAlign.Center)
+                .justifyContent(FlexAlign.Center)
+                .transition(TransitionEffect.OPACITY
+                  .combine(TransitionEffect.scale({ x: 0.86, y: 0.86 }))
+                  .animation({
+                    duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
+                    curve: Curve.EaseOut
+                  }));
+              }
             }
             .constraintSize({ minWidth: 22 })
             .height(19)
-            .padding({ left: this.dockSelected(0) ? 5 : 4, right: this.dockSelected(0) ? 5 : 4 })
-            .justifyContent(FlexAlign.Center)
-            .alignItems(VerticalAlign.Center)
+            .padding({
+              left: this.dockChatUnread() > 0 ? (this.dockSelected(0) ? 5 : 4) : 0,
+              right: this.dockChatUnread() > 0 ? (this.dockSelected(0) ? 5 : 4) : 0
+            })
             .backgroundColor(this.dockSelected(0) ? COLOR_TEXT_PRIMARY : Color.Transparent)
             .border({
               width: this.dockSelected(0) ? 0 : 1.6,
               color: $r('app.color.home_preview_text')
             })
-            .borderRadius({ topLeft: 7, topRight: 7, bottomRight: 7, bottomLeft: 2 });
+            .borderRadius({ topLeft: 7, topRight: 7, bottomRight: 7, bottomLeft: 2 })
+            .clip(true)
+            .animation({
+              duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 160),
+              curve: Curve.EaseOut
+            });
           } else {
             // 系统符号动效：选中时整体向上弹一下，动画曲线由系统给。
             SymbolGlyph(this.dockIconResource(index)).fontSize(this.dockIconFontSize(index))
@@ -707,8 +796,8 @@ export struct MainScreen {
     })
     // 无障碍文本必须是普通字符串，所以这里另外收一个资源 key 现场取词；
     // 可见文案走上面的 $r()，两者语言一致。
-    .accessibilityText(index === 0 && this.unread > 0
-      ? str('a11y_tab_unread', this.dockLabel(labelKey), this.unread,
+    .accessibilityText(index === 0 && this.dockChatUnread() > 0
+      ? str('a11y_tab_unread', this.dockLabel(labelKey), this.dockChatUnread(),
         this.dockSelected(index) ? str('a11y_selected') : '')
       : str('a11y_option_state', this.dockLabel(labelKey),
         this.dockSelected(index) ? str('a11y_selected') : ''))

@@ -50,6 +50,7 @@ export struct BubbleInlineKeyboard {
         current.disabled === true || inlineButtonKey(row, column, current) !== key) { return; }
       if ((current.webAppUrl ?? '') !== '') { this.actions.onMiniApp(this.msg.id, current.webAppUrl!); }
       else if (current.url !== '') { this.actions.onLinkTap(current.url, true); }
+      else if ((current.copyText ?? '') !== '') { this.actions.onCopyCode(current.copyText!); }
       else if (current.callbackData !== '') { this.actions.onBotCallback(this.msg.id, current.callbackData); }
       else if (current.isGame) { this.actions.onGameOpen(this.msg.id); }
       else { showToast($r('app.string.miniapp_button_unsupported')); }

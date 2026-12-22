@@ -50,10 +50,13 @@ export class GroupCallParticipantsStore {
   private participants: Map<string, GroupCallParticipantInfo> = new Map();
   private pendingRemovals: Map<string, number> = new Map();
   private names: Map<string, string> = new Map();
+  private avatars: Map<string, string> = new Map();
+  private avatarFileToKey: Map<number, string> = new Map();
   private resolvingNames: Set<string> = new Set();
   private listeners: GroupCallParticipantsListener[] = [];
   private offParticipant: (() => void) | null = null;
   private offGroupCall: (() => void) | null = null;
+  private offFile: (() => void) | null = null;
   private revisionSequence: number = 0;
   private reportedParticipantCount: number = -1;
   private recoveryTimer: number = -1;
@@ -67,6 +70,9 @@ export class GroupCallParticipantsStore {
     );
     this.offGroupCall = client.onUpdate(
       'updateGroupCall', (update: TdObject): void => this.onGroupCall(update)
+    );
+    this.offFile = client.onUpdate(
+      'updateFile', (update: TdObject): void => this.onFile(update)
     );
   }
 
@@ -162,7 +168,13 @@ export class GroupCallParticipantsStore {
         isCurrentUser: participant.isCurrentUser,
         isSpeaking: speaking,
         isMuted: nextMuted,
-        videoSources: sources
+        videoSources: sources,
+        avatarPath: participant.avatarPath ?? (this.avatars.get(key) ?? ''),
+        canUnmuteSelf: participant.canUnmuteSelf ?? true,
+        isHandRaised: participant.isHandRaised ?? false,
+        volumeLevel: participant.volumeLevel ?? 10000,
+        canBeMutedForAllUsers: participant.canBeMutedForAllUsers ?? false,
+        canBeUnmutedForAllUsers: participant.canBeUnmutedForAllUsers ?? false
       };
       this.participants.set(key, participant);
     }
@@ -183,6 +195,10 @@ export class GroupCallParticipantsStore {
       this.offGroupCall();
       this.offGroupCall = null;
     }
+    if (this.offFile !== null) {
+      this.offFile();
+      this.offFile = null;
+    }
     if (this.recoveryTimer !== -1) { clearTimeout(this.recoveryTimer); this.recoveryTimer = -1; }
     for (const timerId of this.pendingRemovals.values()) {
       if (timerId >= 0) { clearTimeout(timerId); }
@@ -191,6 +207,8 @@ export class GroupCallParticipantsStore {
     this.listeners = [];
     this.participants.clear();
     this.names.clear();
+    this.avatars.clear();
+    this.avatarFileToKey.clear();
     this.resolvingNames.clear();
   }
 
@@ -247,7 +265,13 @@ export class GroupCallParticipantsStore {
       isCurrentUser: (raw['is_current_user'] as boolean | undefined) ?? false,
       isSpeaking,
       isMuted,
-      videoSources: sources
+      videoSources: sources,
+      avatarPath: this.avatars.get(key) ?? (previous?.avatarPath ?? ''),
+      canUnmuteSelf: (raw['can_unmute_self'] as boolean | undefined) ?? true,
+      isHandRaised: (raw['is_hand_raised'] as boolean | undefined) ?? false,
+      volumeLevel: (raw['volume_level'] as number | undefined) ?? 10000,
+      canBeMutedForAllUsers: (raw['can_be_muted_for_all_users'] as boolean | undefined) ?? false,
+      canBeUnmutedForAllUsers: (raw['can_be_unmuted_for_all_users'] as boolean | undefined) ?? false
     });
     this.emit();
     this.resolveName(key, type, id);
@@ -286,21 +310,46 @@ export class GroupCallParticipantsStore {
       this.resolvingNames.delete(key);
       if (this.disposed) { return; }
       let name = '';
+      let avatarFileId = 0;
+      let avatarLocalPath = '';
       if (type === 'messageSenderUser') {
         const first = (object['first_name'] as string | undefined) ?? '';
         const last = (object['last_name'] as string | undefined) ?? '';
         name = `${first} ${last}`.trim();
+        const pp = object['profile_photo'] as TdObject | undefined;
+        const small = pp?.['small'] as TdObject | undefined;
+        avatarFileId = (small?.['id'] as number | undefined) ?? 0;
+        const local = small?.['local'] as TdObject | undefined;
+        if (local?.['is_downloading_completed'] === true) {
+          avatarLocalPath = (local['path'] as string | undefined) ?? '';
+        }
       } else {
         name = (object['title'] as string | undefined) ?? '';
+        const photo = object['photo'] as TdObject | undefined;
+        const small = photo?.['small'] as TdObject | undefined;
+        avatarFileId = (small?.['id'] as number | undefined) ?? 0;
+        const local = small?.['local'] as TdObject | undefined;
+        if (local?.['is_downloading_completed'] === true) {
+          avatarLocalPath = (local['path'] as string | undefined) ?? '';
+        }
+      }
+      if (avatarLocalPath !== '') {
+        this.avatars.set(key, avatarLocalPath);
+      } else if (avatarFileId > 0) {
+        this.requestAvatar(avatarFileId, key);
       }
       const old = this.participants.get(key);
-      if (name === '') { return; }
-      this.names.set(key, name);
-      if (old === undefined || old.name === name) { return; }
+      if (name !== '') {
+        this.names.set(key, name);
+      }
+      if (old === undefined) { return; }
+      const nextName = name !== '' ? name : old.name;
+      const nextAvatar = avatarLocalPath !== '' ? avatarLocalPath : (this.avatars.get(key) ?? (old.avatarPath ?? ''));
+      if (nextName === old.name && nextAvatar === (old.avatarPath ?? '')) { return; }
       const sources = old.videoSources.map((source: GroupCallVideoSource): GroupCallVideoSource => ({
         endpointId: source.endpointId,
         participantKey: source.participantKey,
-        name: source.isScreenSharing ? str('gcp_screen_of', name) : name,
+        name: source.isScreenSharing ? str('gcp_screen_of', nextName) : nextName,
         audioSourceId: source.audioSourceId,
         sourceGroups: source.sourceGroups,
         isPaused: source.isPaused,
@@ -315,20 +364,86 @@ export class GroupCallParticipantsStore {
         screenSharingAudioSourceId: old.screenSharingAudioSourceId,
         senderId: old.senderId,
         senderType: old.senderType,
-        name,
-        initials: initialsOf(name),
+        name: nextName,
+        initials: initialsOf(nextName),
         colorSeed: old.colorSeed,
         order: old.order,
         isCurrentUser: old.isCurrentUser,
         isSpeaking: old.isSpeaking,
         isMuted: old.isMuted,
-        videoSources: sources
+        videoSources: sources,
+        avatarPath: nextAvatar,
+        canUnmuteSelf: old.canUnmuteSelf ?? true,
+        isHandRaised: old.isHandRaised ?? false,
+        volumeLevel: old.volumeLevel ?? 10000,
+        canBeMutedForAllUsers: old.canBeMutedForAllUsers ?? false,
+        canBeUnmutedForAllUsers: old.canBeUnmutedForAllUsers ?? false
       });
       this.emit();
     }).catch((error: Error): void => {
       this.resolvingNames.delete(key);
       logE(`GroupCallParticipantsStore.resolveName(${key}): ${error.message}`);
     });
+  }
+
+  private requestAvatar(fileId: number, key: string): void {
+    if (fileId <= 0 || this.avatarFileToKey.has(fileId)) { return; }
+    this.avatarFileToKey.set(fileId, key);
+    const req: TdRequest = { '@type': 'downloadFile' };
+    req['file_id'] = fileId;
+    req['priority'] = 1;
+    req['offset'] = 0;
+    req['limit'] = 0;
+    req['synchronous'] = false;
+    this.client.send(req).then((file: TdObject): void => {
+      this.applyAvatarFile(fileId, key, file);
+    }).catch((): void => {
+      this.avatarFileToKey.delete(fileId);
+    });
+  }
+
+  private onFile(update: TdObject): void {
+    const file = update['file'] as TdObject | undefined;
+    if (file === undefined) { return; }
+    const fileId = (file['id'] as number | undefined) ?? 0;
+    const key = this.avatarFileToKey.get(fileId);
+    if (key !== undefined) {
+      this.applyAvatarFile(fileId, key, file);
+    }
+  }
+
+  private applyAvatarFile(fileId: number, key: string, file: TdObject): void {
+    const local = file['local'] as TdObject | undefined;
+    if (local?.['is_downloading_completed'] !== true) { return; }
+    const path = (local['path'] as string | undefined) ?? '';
+    if (path === '') { return; }
+    this.avatarFileToKey.delete(fileId);
+    this.avatars.set(key, path);
+    const old = this.participants.get(key);
+    if (old === undefined || old.avatarPath === path) { return; }
+    this.participants.set(key, {
+      key: old.key,
+      revision: ++this.revisionSequence,
+      audioSourceId: old.audioSourceId,
+      screenSharingAudioSourceId: old.screenSharingAudioSourceId,
+      senderId: old.senderId,
+      senderType: old.senderType,
+      name: old.name,
+      initials: old.initials,
+      colorSeed: old.colorSeed,
+      order: old.order,
+      isCurrentUser: old.isCurrentUser,
+      isSpeaking: old.isSpeaking,
+      isMuted: old.isMuted,
+      videoSources: old.videoSources,
+      avatarPath: path,
+      canUnmuteSelf: old.canUnmuteSelf ?? true,
+      isHandRaised: old.isHandRaised ?? false,
+      volumeLevel: old.volumeLevel ?? 10000,
+      canBeMutedForAllUsers: old.canBeMutedForAllUsers ?? false,
+      canBeUnmutedForAllUsers: old.canBeUnmutedForAllUsers ?? false
+    });
+    this.emit();
   }
 
   private snapshot(): GroupCallParticipantInfo[] {
@@ -366,8 +481,10 @@ export class GroupCallParticipantsStore {
     this.cancelRemoval(key);
 
     // Telegram can briefly publish an empty order while a participant toggles
-    // audio and immediately rejoins. Keep the identity alive during that gap so
-    // ArkUI doesn't lose the row; the next non-empty update cancels this timer.
+    // audio and immediately rejoins. Drop stale videoSources immediately so
+    // dead video tiles do not linger, and remove the row once the grace timer
+    // expires even in >100-participant rooms where reportedParticipantCount
+    // exceeds the local cache size.
     const revision = ++this.revisionSequence;
     this.participants.set(key, {
       key: participant.key,
@@ -383,19 +500,13 @@ export class GroupCallParticipantsStore {
       isCurrentUser: participant.isCurrentUser,
       isSpeaking: false,
       isMuted: true,
-      videoSources: participant.videoSources.map(
-        (source: GroupCallVideoSource): GroupCallVideoSource => ({
-          endpointId: source.endpointId,
-          participantKey: source.participantKey,
-          name: source.name,
-          audioSourceId: source.audioSourceId,
-          sourceGroups: source.sourceGroups,
-          isPaused: source.isPaused,
-          isScreenSharing: source.isScreenSharing,
-          isSpeaking: false,
-          isMuted: true
-        })
-      )
+      videoSources: [],
+      avatarPath: participant.avatarPath ?? '',
+      canUnmuteSelf: participant.canUnmuteSelf ?? true,
+      isHandRaised: false,
+      volumeLevel: participant.volumeLevel ?? 10000,
+      canBeMutedForAllUsers: participant.canBeMutedForAllUsers ?? false,
+      canBeUnmutedForAllUsers: participant.canBeUnmutedForAllUsers ?? false
     });
     logI(
       `[GroupCallParticipants] removal pending key=${key} revision=${revision} ` +
@@ -404,24 +515,17 @@ export class GroupCallParticipantsStore {
     this.emit();
 
     const timerId = setTimeout((): void => {
-      if (this.pendingRemovals.get(key) !== timerId) { return; }
-      // Keep the participant cached if the authoritative group-call count says
-      // they are still in the room. A later active update restores their exact
-      // microphone state; a real leave decreases participant_count and is
-      // reconciled below.
-      this.pendingRemovals.set(key, -1);
-      this.reconcileRemovals();
-      if (this.pendingRemovals.has(key)) {
+      if (this.disposed || this.pendingRemovals.get(key) !== timerId) { return; }
+      this.pendingRemovals.delete(key);
+      if (this.participants.delete(key)) {
         logI(
-          `[GroupCallParticipants] retained muted key=${key} ` +
+          `[GroupCallParticipants] removed after grace key=${key} ` +
           `count=${this.reportedParticipantCount} cached=${this.participants.size}`
         );
+        this.emit();
       }
     }, GroupCallParticipantsStore.REMOVAL_GRACE_MS);
     this.pendingRemovals.set(key, timerId);
-    // Ask TDLib for a fresh page after the temporary removal. If the sender
-    // immediately re-enabled their microphone, their new audio source arrives
-    // either through this refresh or the PCM-to-sender mapping above.
     this.scheduleRecoveryLoad(true);
   }
 

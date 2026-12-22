@@ -14394,175 +14394,175 @@
     },
     {
       "name": "dm_back_edit",
-      "value": "Back to edit"
+      "value": "Kembali mengedit"
     },
     {
       "name": "dm_confirm_execute",
-      "value": "Confirm"
+      "value": "Konfirmasi"
     },
     {
       "name": "dm_irreversible_note",
-      "value": "These actions cannot be undone. Please confirm before proceeding."
+      "value": "Tindakan ini tidak dapat dibatalkan. Harap konfirmasi sebelum melanjutkan."
     },
     {
       "name": "dm_review_steps",
-      "value": "The following actions will apply to %s:"
+      "value": "Tindakan berikut akan diterapkan pada %s:"
     },
     {
       "name": "dm_review_title",
-      "value": "Confirm scope"
+      "value": "Konfirmasi cakupan"
     },
     {
       "name": "ft_hide_general",
-      "value": "Hide General topic"
+      "value": "Sembunyikan topik Umum"
     },
     {
       "name": "ft_show_general",
-      "value": "Show General topic"
+      "value": "Tampilkan topik Umum"
     },
     {
       "name": "ga_add_admin",
-      "value": "Add admin"
+      "value": "Tambah admin"
     },
     {
       "name": "ga_admin_editable_note",
-      "value": "You can only edit admins appointed by you or with fewer rights."
+      "value": "Anda hanya dapat mengedit admin yang Anda angkat atau yang memiliki hak lebih rendah."
     },
     {
       "name": "ga_admin_team_count",
-      "value": "Admin team (%s)"
+      "value": "Tim admin (%s)"
     },
     {
       "name": "ga_admins_title",
-      "value": "Administrators"
+      "value": "Administrator"
     },
     {
       "name": "ga_all_sources",
-      "value": "All sources"
+      "value": "Semua sumber"
     },
     {
       "name": "ga_allow_all",
-      "value": "Allow all"
+      "value": "Izinkan semua"
     },
     {
       "name": "ga_allowed_count",
-      "value": "%1$s / %2$s allowed"
+      "value": "%1$s / %2$s diizinkan"
     },
     {
       "name": "ga_approve_all",
-      "value": "Approve all"
+      "value": "Setujui semua"
     },
     {
       "name": "ga_approve_all_hint",
-      "value": "Approve all %s pending join requests in the current filter."
+      "value": "Setujui semua %s permintaan bergabung yang tertunda di filter saat ini."
     },
     {
       "name": "ga_approve_all_q",
-      "value": "Approve all requests?"
+      "value": "Setujui semua permintaan?"
     },
     {
       "name": "ga_auto_delete_note",
-      "value": "Auto-delete only applies to new messages sent after changing this setting."
+      "value": "Hapus otomatis hanya berlaku untuk pesan baru yang dikirim setelah pengaturan ini diubah."
     },
     {
       "name": "ga_auto_delete_summary",
-      "value": "Current: %s"
+      "value": "Saat ini: %s"
     },
     {
       "name": "ga_avatar_updated",
-      "value": "Photo updated"
+      "value": "Foto diperbarui"
     },
     {
       "name": "ga_back_to_admin",
-      "value": "Back to group admin"
+      "value": "Kembali ke admin grup"
     },
     {
       "name": "ga_ban_member_q",
-      "value": "Ban this member?"
+      "value": "Blokir anggota ini?"
     },
     {
       "name": "ga_basic_group_type_note",
-      "value": "Basic groups do not support public usernames or join requests."
+      "value": "Grup dasar tidak mendukung nama pengguna publik atau permintaan bergabung."
     },
     {
       "name": "ga_batch_approved_done",
-      "value": "All join requests approved"
+      "value": "Semua permintaan bergabung disetujui"
     },
     {
       "name": "ga_batch_declined_done",
-      "value": "All join requests declined"
+      "value": "Semua permintaan bergabung ditolak"
     },
     {
       "name": "ga_can_rejoin",
-      "value": "Can rejoin after removal"
+      "value": "Dapat bergabung lagi setelah dikeluarkan"
     },
     {
       "name": "ga_cannot_rejoin",
-      "value": "Cannot rejoin while banned"
+      "value": "Tidak dapat bergabung lagi selama diblokir"
     },
     {
       "name": "ga_change_avatar",
-      "value": "Change photo"
+      "value": "Ubah foto"
     },
     {
       "name": "ga_chat_history",
-      "value": "Chat history"
+      "value": "Riwayat obrolan"
     },
     {
       "name": "ga_clean_sender_messages",
-      "value": "Also delete their messages"
+      "value": "Hapus juga pesannya"
     },
     {
       "name": "ga_clear_bio",
-      "value": "Clear bio"
+      "value": "Hapus deskripsi"
     },
     {
       "name": "ga_clear_bio_hint",
-      "value": "Clearing the bio removes the description from the group profile."
+      "value": "Menghapus deskripsi akan menghilangkannya dari profil grup."
     },
     {
       "name": "ga_clear_bio_q",
-      "value": "Clear description?"
+      "value": "Hapus deskripsi?"
     },
     {
       "name": "ga_clear_revoked",
-      "value": "Delete revoked links"
+      "value": "Hapus tautan yang dicabut"
     },
     {
       "name": "ga_clear_revoked_hint",
-      "value": "Permanently delete all revoked invite links created by you."
+      "value": "Hapus permanen semua tautan undangan yang dicabut yang Anda buat."
     },
     {
       "name": "ga_clear_revoked_q",
-      "value": "Delete all revoked links?"
+      "value": "Hapus semua tautan yang dicabut?"
     },
     {
       "name": "ga_confirm_demote",
-      "value": "Revoke admin"
+      "value": "Cabut hak admin"
     },
     {
       "name": "ga_confirm_mute",
-      "value": "Mute for %s"
+      "value": "Bisukan selama %s"
     },
     {
       "name": "ga_confirm_private",
-      "value": "Make private"
+      "value": "Jadikan privat"
     },
     {
       "name": "ga_confirm_unban",
-      "value": "Unban"
+      "value": "Buka blokir"
     },
     {
       "name": "ga_copy_failed",
-      "value": "Copy failed"
+      "value": "Gagal menyalin"
     },
     {
       "name": "ga_copy_link",
-      "value": "Copy link"
+      "value": "Salin tautan"
     },
     {
       "name": "ga_count_items",
-      "value": "%s items"
+      "value": "%s item"
     },
     {
       "name": "ga_count_people",
@@ -14570,479 +14570,479 @@
     },
     {
       "name": "ga_create_link",
-      "value": "Create invite link"
+      "value": "Buat tautan undangan"
     },
     {
       "name": "ga_create_topics",
-      "value": "Create topics"
+      "value": "Buat topik"
     },
     {
       "name": "ga_created_by_me",
-      "value": "Created by me"
+      "value": "Dibuat oleh saya"
     },
     {
       "name": "ga_decline_all",
-      "value": "Decline all"
+      "value": "Tolak semua"
     },
     {
       "name": "ga_decline_all_hint",
-      "value": "Decline all %s pending join requests in the current filter."
+      "value": "Tolak semua %s permintaan bergabung yang tertunda di filter saat ini."
     },
     {
       "name": "ga_decline_all_q",
-      "value": "Decline all requests?"
+      "value": "Tolak semua permintaan?"
     },
     {
       "name": "ga_default_perms_note",
-      "value": "Applies to all non-admin members unless overridden individually."
+      "value": "Berlaku untuk semua anggota non-admin kecuali diubah secara individual."
     },
     {
       "name": "ga_delete_link_q",
-      "value": "Delete this link?"
+      "value": "Hapus tautan ini?"
     },
     {
       "name": "ga_delete_revoked_link",
-      "value": "Delete revoked link"
+      "value": "Hapus tautan yang dicabut"
     },
     {
       "name": "ga_deleted_account",
-      "value": "Deleted Account"
+      "value": "Akun Terhapus"
     },
     {
       "name": "ga_demote_hint",
-      "value": "This member will lose all administrator rights."
+      "value": "Anggota ini akan kehilangan semua hak administrator."
     },
     {
       "name": "ga_demote_q",
-      "value": "Remove admin rights?"
+      "value": "Hapus hak admin?"
     },
     {
       "name": "ga_deny_all",
-      "value": "Deny all"
+      "value": "Larang semua"
     },
     {
       "name": "ga_direct_join",
-      "value": "Direct join"
+      "value": "Gabung langsung"
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "Approve new members"
+      "value": "Setujui gabung langsung"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "New members joining via invite link require admin approval."
+      "value": "Hanya berlaku untuk gabung langsung. Tautan undangan yang ada tetap sesuai pengaturannya."
     },
     {
       "name": "ga_disabled",
-      "value": "Off"
+      "value": "Nonaktif"
     },
     {
       "name": "ga_edit_group_info",
-      "value": "Edit group info"
+      "value": "Edit info grup"
     },
     {
       "name": "ga_edit_link",
-      "value": "Edit invite link"
+      "value": "Edit tautan undangan"
     },
     {
       "name": "ga_edit_own_tag",
-      "value": "Edit own tag"
+      "value": "Edit label sendiri"
     },
     {
       "name": "ga_edit_restriction",
-      "value": "Edit restrictions"
+      "value": "Edit pembatasan"
     },
     {
       "name": "ga_enabled",
-      "value": "On"
+      "value": "Aktif"
     },
     {
       "name": "ga_expires_at",
-      "value": "Expires %s"
+      "value": "Berakhir %s"
     },
     {
       "name": "ga_expiry_duration",
-      "value": "Expiration"
+      "value": "Masa berlaku"
     },
     {
       "name": "ga_expiry_forever",
-      "value": "No expiration"
+      "value": "Tanpa batas waktu"
     },
     {
       "name": "ga_filter_by_source",
-      "value": "Filter by link"
+      "value": "Filter menurut tautan"
     },
     {
       "name": "ga_group_default_off",
-      "value": "Disabled in group defaults"
+      "value": "Nonaktif di default grup"
     },
     {
       "name": "ga_group_members",
-      "value": "Members"
+      "value": "Anggota"
     },
     {
       "name": "ga_group_type_and_join",
-      "value": "Group type & join"
+      "value": "Jenis grup & bergabung"
     },
     {
       "name": "ga_group_type_title",
-      "value": "Group type"
+      "value": "Jenis grup"
     },
     {
       "name": "ga_history_private_note",
-      "value": "When hidden, new members only see messages sent after they joined."
+      "value": "Saat disembunyikan, anggota baru hanya melihat pesan yang dikirim setelah mereka bergabung."
     },
     {
       "name": "ga_history_public_locked",
-      "value": "Chat history is always visible in public groups."
+      "value": "Riwayat obrolan selalu terlihat di grup publik."
     },
     {
       "name": "ga_history_visible_new",
-      "value": "Chat history for new members"
+      "value": "Riwayat obrolan untuk anggota baru"
     },
     {
       "name": "ga_in_group_manage",
-      "value": "Member management"
+      "value": "Pengelolaan anggota"
     },
     {
       "name": "ga_info_visible_note",
-      "value": "Group name, photo, and description are visible to all members."
+      "value": "Nama, foto, dan deskripsi grup terlihat oleh semua anggota."
     },
     {
       "name": "ga_invite_links_title",
-      "value": "Invite links"
+      "value": "Tautan undangan"
     },
     {
       "name": "ga_join_conditions",
-      "value": "Join settings"
+      "value": "Pengaturan bergabung"
     },
     {
       "name": "ga_join_requests_title",
-      "value": "Join requests"
+      "value": "Permintaan bergabung"
     },
     {
       "name": "ga_join_rules",
-      "value": "Join rules"
+      "value": "Aturan bergabung"
     },
     {
       "name": "ga_joined_count",
-      "value": "%s joined"
+      "value": "%s bergabung"
     },
     {
       "name": "ga_joining_group",
-      "value": "How to join"
+      "value": "Cara bergabung"
     },
     {
       "name": "ga_kind_basic",
-      "value": "Basic group"
+      "value": "Grup dasar"
     },
     {
       "name": "ga_kind_channel",
-      "value": "Channel"
+      "value": "Kanal"
     },
     {
       "name": "ga_kind_forum",
-      "value": "Forum group"
+      "value": "Grup topik"
     },
     {
       "name": "ga_kind_supergroup",
-      "value": "Supergroup"
+      "value": "Supergrup"
     },
     {
       "name": "ga_limit_none",
-      "value": "No limit"
+      "value": "Tanpa batas"
     },
     {
       "name": "ga_link_created_no_copy",
-      "value": "Link created (copy failed)"
+      "value": "Tautan dibuat (gagal menyalin)"
     },
     {
       "name": "ga_link_creator",
-      "value": "Creator"
+      "value": "Pembuat"
     },
     {
       "name": "ga_link_detail",
-      "value": "Link details"
+      "value": "Detail tautan"
     },
     {
       "name": "ga_link_joined_members",
-      "value": "Joined via this link"
+      "value": "Bergabung melalui tautan ini"
     },
     {
       "name": "ga_link_name",
-      "value": "Link name"
+      "value": "Nama tautan"
     },
     {
       "name": "ga_link_name_hint",
-      "value": "Only visible to admins"
+      "value": "Hanya terlihat oleh admin"
     },
     {
       "name": "ga_links_active",
-      "value": "Active"
+      "value": "Aktif"
     },
     {
       "name": "ga_links_revoked",
-      "value": "Revoked"
+      "value": "Dicabut"
     },
     {
       "name": "ga_load_failed_short",
-      "value": "Failed to load"
+      "value": "Gagal memuat"
     },
     {
       "name": "ga_make_private_hint",
-      "value": "Your public username will be released and may be taken by someone else."
+      "value": "Nama pengguna publik Anda akan dilepas dan mungkin diambil orang lain."
     },
     {
       "name": "ga_make_private_q",
-      "value": "Make group private?"
+      "value": "Jadikan grup privat?"
     },
     {
       "name": "ga_manage_member",
-      "value": "Manage member"
+      "value": "Kelola anggota"
     },
     {
       "name": "ga_manage_tags",
-      "value": "Manage tags"
+      "value": "Kelola label"
     },
     {
       "name": "ga_manage_topics",
-      "value": "Manage topics"
+      "value": "Kelola topik"
     },
     {
       "name": "ga_media_draft_note",
-      "value": "Changes take effect after you save permissions."
+      "value": "Perubahan berlaku setelah Anda menyimpan izin."
     },
     {
       "name": "ga_member_limit",
-      "value": "User limit"
+      "value": "Batas pengguna"
     },
     {
       "name": "ga_member_tag",
-      "value": "Member tag"
+      "value": "Label anggota"
     },
     {
       "name": "ga_member_tag_hint",
-      "value": "Up to 16 characters, no emoji"
+      "value": "Maksimal 16 karakter, tanpa emoji"
     },
     {
       "name": "ga_member_tag_note",
-      "value": "Visible to everyone in messages and the member list."
+      "value": "Terlihat oleh semua orang di pesan dan daftar anggota."
     },
     {
       "name": "ga_members_can",
-      "value": "What members can do"
+      "value": "Yang dapat dilakukan anggota"
     },
     {
       "name": "ga_membership_section",
-      "value": "Membership"
+      "value": "Keanggotaan"
     },
     {
       "name": "ga_message_preview",
-      "value": "Message preview"
+      "value": "Pratinjau pesan"
     },
     {
       "name": "ga_mute_duration",
-      "value": "Mute duration"
+      "value": "Durasi bisu"
     },
     {
       "name": "ga_no_banned_members",
-      "value": "No banned members"
+      "value": "Tidak ada anggota yang diblokir"
     },
     {
       "name": "ga_no_invite_links",
-      "value": "No invite links yet"
+      "value": "Belum ada tautan undangan"
     },
     {
       "name": "ga_no_link_members",
-      "value": "No members joined via this link yet"
+      "value": "Belum ada anggota yang bergabung melalui tautan ini"
     },
     {
       "name": "ga_no_members_found",
-      "value": "No matching members"
+      "value": "Tidak ada anggota yang cocok"
     },
     {
       "name": "ga_no_pending_requests",
-      "value": "No pending join requests"
+      "value": "Tidak ada permintaan bergabung yang tertunda"
     },
     {
       "name": "ga_no_pending_requests_sub",
-      "value": "New requests will appear here when users apply to join."
+      "value": "Permintaan baru akan muncul di sini saat pengguna mengajukan diri untuk bergabung."
     },
     {
       "name": "ga_no_pinned_messages",
-      "value": "No pinned messages"
+      "value": "Tidak ada pesan yang disematkan"
     },
     {
       "name": "ga_no_restricted_members",
-      "value": "No restricted members"
+      "value": "Tidak ada anggota yang dibatasi"
     },
     {
       "name": "ga_not_applicable",
-      "value": "Not applicable"
+      "value": "Tidak berlaku"
     },
     {
       "name": "ga_ordinary_member",
-      "value": "Member"
+      "value": "Anggota"
     },
     {
       "name": "ga_other_links",
-      "value": "Other links"
+      "value": "Tautan lain"
     },
     {
       "name": "ga_pending_count",
-      "value": "%s pending"
+      "value": "%s tertunda"
     },
     {
       "name": "ga_pending_requests_banner",
-      "value": "%s pending join requests"
+      "value": "%s permintaan bergabung tertunda"
     },
     {
       "name": "ga_pinned_count_title",
-      "value": "Pinned messages (%s)"
+      "value": "Pesan disematkan (%s)"
     },
     {
       "name": "ga_pinned_message",
-      "value": "Pinned message"
+      "value": "Pesan disematkan"
     },
     {
       "name": "ga_pinned_messages",
-      "value": "Pinned messages"
+      "value": "Pesan disematkan"
     },
     {
       "name": "ga_primary_link_note",
-      "value": "The primary link cannot be revoked, only reset to invalidate the old one."
+      "value": "Tautan utama tidak dapat dicabut, hanya dapat direset untuk menonaktifkan tautan lama."
     },
     {
       "name": "ga_private_group",
-      "value": "Private group"
+      "value": "Grup privat"
     },
     {
       "name": "ga_private_group_desc",
-      "value": "Joinable only via invite link"
+      "value": "Hanya dapat bergabung melalui tautan undangan"
     },
     {
       "name": "ga_public_address",
-      "value": "Public link"
+      "value": "Tautan publik"
     },
     {
       "name": "ga_public_group",
-      "value": "Public group"
+      "value": "Grup publik"
     },
     {
       "name": "ga_public_group_desc",
-      "value": "Anyone can find and join via public link"
+      "value": "Siapa saja dapat menemukan dan bergabung melalui tautan publik"
     },
     {
       "name": "ga_quick_mute",
-      "value": "Quick mute"
+      "value": "Bisukan cepat"
     },
     {
       "name": "ga_quick_mute_hint",
-      "value": "Temporarily restrict this member from sending messages in %s."
+      "value": "Batasi sementara anggota ini agar tidak dapat mengirim pesan di %s."
     },
     {
       "name": "ga_remove_member_hint",
-      "value": "The member will be removed and can rejoin later if invited."
+      "value": "Anggota akan dikeluarkan dan dapat bergabung kembali nanti jika diundang."
     },
     {
       "name": "ga_remove_member_q",
-      "value": "Remove this member?"
+      "value": "Keluarkan anggota ini?"
     },
     {
       "name": "ga_remove_tag",
-      "value": "Remove tag"
+      "value": "Hapus label"
     },
     {
       "name": "ga_requests_bio_note",
-      "value": "Approved users join the group immediately."
+      "value": "Pengguna yang disetujui langsung bergabung ke grup."
     },
     {
       "name": "ga_requests_load_failed",
-      "value": "Could not load join requests. Tap to retry."
+      "value": "Gagal memuat permintaan bergabung. Ketuk untuk mencoba lagi."
     },
     {
       "name": "ga_requires_approval",
-      "value": "Requires approval"
+      "value": "Perlu persetujuan"
     },
     {
       "name": "ga_requires_approval_hint",
-      "value": "User limit is unavailable when approval is enabled."
+      "value": "Batas pengguna tidak tersedia saat persetujuan diaktifkan."
     },
     {
       "name": "ga_reset_primary",
-      "value": "Reset primary link"
+      "value": "Reset tautan utama"
     },
     {
       "name": "ga_reset_primary_hint",
-      "value": "The previous primary link will stop working immediately."
+      "value": "Tautan utama sebelumnya akan langsung berhenti berfungsi."
     },
     {
       "name": "ga_reset_primary_q",
-      "value": "Reset primary link?"
+      "value": "Reset tautan utama?"
     },
     {
       "name": "ga_restore_group_default",
-      "value": "This member will regain default group permissions."
+      "value": "Anggota ini akan mendapatkan kembali izin default grup."
     },
     {
       "name": "ga_restricted_and_banned",
-      "value": "Restricted & banned"
+      "value": "Dibatasi & diblokir"
     },
     {
       "name": "ga_restricted_banned_summary",
-      "value": "%1$s restricted · %2$s banned"
+      "value": "%1$s dibatasi · %2$s diblokir"
     },
     {
       "name": "ga_restricted_forever",
-      "value": "Restricted forever"
+      "value": "Dibatasi selamanya"
     },
     {
       "name": "ga_retention_duration",
-      "value": "Retention time"
+      "value": "Waktu retensi"
     },
     {
       "name": "ga_review_now",
-      "value": "Review"
+      "value": "Tinjau"
     },
     {
       "name": "ga_revoke_link",
-      "value": "Revoke link"
+      "value": "Cabut tautan"
     },
     {
       "name": "ga_revoke_link_hint",
-      "value": "Once revoked, no one can join with this link."
+      "value": "Setelah dicabut, tidak ada yang bisa bergabung melalui tautan ini."
     },
     {
       "name": "ga_revoke_link_q",
-      "value": "Revoke this link?"
+      "value": "Cabut tautan ini?"
     },
     {
       "name": "ga_rights_changed_locked",
-      "value": "You do not have permission to edit group settings."
+      "value": "Anda tidak memiliki izin untuk mengedit pengaturan grup."
     },
     {
       "name": "ga_role_footer_note",
-      "value": "Your current role is %s. Available options match your rights."
+      "value": "Peran Anda saat ini adalah %s. Opsi yang tersedia sesuai dengan hak Anda."
     },
     {
       "name": "ga_saved",
-      "value": "Saved"
+      "value": "Tersimpan"
     },
     {
       "name": "ga_search_members_hint",
-      "value": "Search members"
+      "value": "Cari anggota"
     },
     {
       "name": "ga_section_members_rights",
-      "value": "Members & permissions"
+      "value": "Anggota & izin"
     },
     {
       "name": "ga_section_settings",
-      "value": "Settings"
+      "value": "Pengaturan"
     },
     {
       "name": "ga_send_content",
-      "value": "Send media & content"
+      "value": "Kirim media & konten"
     },
     {
       "name": "ga_send_content_count",
@@ -15050,247 +15050,247 @@
     },
     {
       "name": "ga_send_interval",
-      "value": "Message interval"
+      "value": "Interval pesan"
     },
     {
       "name": "ga_send_reactions",
-      "value": "Send reactions"
+      "value": "Kirim reaksi"
     },
     {
       "name": "ga_send_text_messages",
-      "value": "Send text messages"
+      "value": "Kirim pesan teks"
     },
     {
       "name": "ga_separate_settings",
-      "value": "Additional settings"
+      "value": "Pengaturan tambahan"
     },
     {
       "name": "ga_shown_in_group",
-      "value": "Shown in group"
+      "value": "Ditampilkan di grup"
     },
     {
       "name": "ga_slow_mode_headline",
-      "value": "Slow mode: %s"
+      "value": "Mode lambat: %s"
     },
     {
       "name": "ga_slow_mode_note",
-      "value": "Limits how often members can send messages. Admins are exempt."
+      "value": "Membatasi seberapa sering anggota dapat mengirim pesan. Admin dikecualikan."
     },
     {
       "name": "ga_status_banned",
-      "value": "Banned"
+      "value": "Diblokir"
     },
     {
       "name": "ga_status_restricted",
-      "value": "Restricted"
+      "value": "Dibatasi"
     },
     {
       "name": "ga_tab_all",
-      "value": "All"
+      "value": "Semua"
     },
     {
       "name": "ga_tab_banned",
-      "value": "Banned"
+      "value": "Diblokir"
     },
     {
       "name": "ga_tab_restricted",
-      "value": "Restricted"
+      "value": "Dibatasi"
     },
     {
       "name": "ga_tag_preview_sample",
-      "value": "Hello everyone, welcome!"
+      "value": "Halo semuanya, selamat datang!"
     },
     {
       "name": "ga_target_not_editable",
-      "value": "You cannot edit this administrator's rights."
+      "value": "Anda tidak dapat mengedit hak administrator ini."
     },
     {
       "name": "ga_time_hours_ago",
-      "value": "%sh ago"
+      "value": "%sj lalu"
     },
     {
       "name": "ga_time_just_now",
-      "value": "Just now"
+      "value": "Baru saja"
     },
     {
       "name": "ga_time_minutes_ago",
-      "value": "%sm ago"
+      "value": "%sm lalu"
     },
     {
       "name": "ga_unban",
-      "value": "Unban"
+      "value": "Buka blokir"
     },
     {
       "name": "ga_unban_hint",
-      "value": "%s will be able to rejoin via invite link."
+      "value": "%s akan dapat bergabung kembali melalui tautan undangan."
     },
     {
       "name": "ga_unban_q",
-      "value": "Unban this user?"
+      "value": "Buka blokir pengguna ini?"
     },
     {
       "name": "ga_unpin_all",
-      "value": "Unpin all"
+      "value": "Lepas semua sematan"
     },
     {
       "name": "ga_unpin_all_hint",
-      "value": "Unpin all messages in this group. Messages will not be deleted."
+      "value": "Lepas semua sematan pesan di grup ini. Pesan tidak akan dihapus."
     },
     {
       "name": "ga_unpin_all_q",
-      "value": "Unpin all messages?"
+      "value": "Lepas semua sematan pesan?"
     },
     {
       "name": "ga_unrestrict",
-      "value": "Lift restrictions"
+      "value": "Cabut pembatasan"
     },
     {
       "name": "ga_unrestrict_hint",
-      "value": "This member will regain default group permissions."
+      "value": "Anggota ini akan mendapatkan kembali izin default grup."
     },
     {
       "name": "ga_unrestrict_q",
-      "value": "Lift restrictions?"
+      "value": "Cabut pembatasan?"
     },
     {
       "name": "ga_until_time",
-      "value": "Until %s"
+      "value": "Hingga %s"
     },
     {
       "name": "ga_view_link_requests",
-      "value": "View join requests"
+      "value": "Lihat permintaan bergabung"
     },
     {
       "name": "ga_you_badge",
-      "value": "You"
+      "value": "Anda"
     },
     {
       "name": "mm_one_hour",
-      "value": "1 hour"
+      "value": "1 jam"
     },
     {
       "name": "ga_upgrade_supergroup_title",
-      "value": "Upgrade to Supergroup"
+      "value": "Tingkatkan ke Supergrup"
     },
     {
       "name": "ga_upgrade_supergroup_desc",
-      "value": "Unlock granular permissions, event log, topics, and anti-spam"
+      "value": "Buka izin terperinci, log peristiwa, topik, dan antispam"
     },
     {
       "name": "ga_upgrade_supergroup_q",
-      "value": "Upgrade to Supergroup?"
+      "value": "Tingkatkan ke Supergrup?"
     },
     {
       "name": "ga_upgrade_supergroup_hint",
-      "value": "This action cannot be undone. Chat history and members will be preserved, and you will gain public links, event logs, anti-spam, topics, and granular permissions."
+      "value": "Tindakan ini tidak dapat dibatalkan. Riwayat obrolan dan anggota akan tetap ada, dan Anda akan mendapatkan tautan publik, log peristiwa, antispam, topik, serta izin terperinci."
     },
     {
       "name": "ga_upgrade_confirm",
-      "value": "Upgrade Now"
+      "value": "Tingkatkan Sekarang"
     },
     {
       "name": "ga_upgrade_done",
-      "value": "Upgraded to supergroup"
+      "value": "Ditingkatkan ke supergrup"
     },
     {
       "name": "ga_upgrade_note",
-      "value": "Only the owner can upgrade a basic group to a supergroup. The admin page will reopen automatically once done."
+      "value": "Hanya pemilik yang dapat meningkatkan grup dasar menjadi supergrup. Halaman admin akan terbuka kembali secara otomatis setelah selesai."
     },
     {
       "name": "ga_send_welcome_messages",
-      "value": "Send Welcome Messages"
+      "value": "Kirim Pesan Sambutan"
     },
     {
       "name": "ga_event_log_title",
-      "value": "Recent Actions"
+      "value": "Tindakan Terbaru"
     },
     {
       "name": "ga_safety_title",
-      "value": "Safety & Privacy"
+      "value": "Keamanan & Privasi"
     },
     {
       "name": "ga_safety_on_count",
-      "value": "%s enabled"
+      "value": "%s aktif"
     },
     {
       "name": "ga_reactions_title",
-      "value": "Reactions"
+      "value": "Reaksi"
     },
     {
       "name": "ga_reactions_all",
-      "value": "All reactions"
+      "value": "Semua reaksi"
     },
     {
       "name": "ga_reactions_none",
-      "value": "Disabled"
+      "value": "Dinonaktifkan"
     },
     {
       "name": "ga_reactions_some_count",
-      "value": "%s selected"
+      "value": "%s dipilih"
     },
     {
       "name": "ga_topics_discussion_title",
-      "value": "Topics & Discussion"
+      "value": "Topik & Diskusi"
     },
     {
       "name": "ga_topics_on",
-      "value": "Topics enabled"
+      "value": "Topik aktif"
     },
     {
       "name": "ga_discussion_linked",
-      "value": "Linked"
+      "value": "Tertaut"
     },
     {
       "name": "ga_discussion_unlinked",
-      "value": "Not linked"
+      "value": "Belum tertaut"
     },
     {
       "name": "ga_ownership_section",
-      "value": "Ownership"
+      "value": "Kepemilikan"
     },
     {
       "name": "ga_ownership_title",
-      "value": "Ownership & Danger Zone"
+      "value": "Kepemilikan & Zona Bahaya"
     },
     {
       "name": "ga_event_recent",
-      "value": "Only actions from the past 48 hours are kept"
+      "value": "Hanya tindakan dalam 48 jam terakhir yang disimpan"
     },
     {
       "name": "ga_event_search_hint",
-      "value": "Search actor, content, or event..."
+      "value": "Cari pelaku, konten, atau peristiwa..."
     },
     {
       "name": "ga_event_all_admins",
-      "value": "All"
+      "value": "Semua"
     },
     {
       "name": "ga_event_filter_title",
-      "value": "Filter Events"
+      "value": "Filter Peristiwa"
     },
     {
       "name": "ga_event_filter_members",
-      "value": "Members"
+      "value": "Anggota"
     },
     {
       "name": "ga_event_filter_messages",
-      "value": "Messages"
+      "value": "Pesan"
     },
     {
       "name": "ga_event_filter_perms",
-      "value": "Permissions"
+      "value": "Izin"
     },
     {
       "name": "ga_event_filter_settings",
-      "value": "Settings"
+      "value": "Pengaturan"
     },
     {
       "name": "ga_event_filter_links",
-      "value": "Invite Links"
+      "value": "Tautan Undangan"
     },
     {
       "name": "ga_event_filter_topics",
-      "value": "Topics"
+      "value": "Topik"
     },
     {
       "name": "ga_event_reset_filter",
@@ -15298,339 +15298,339 @@
     },
     {
       "name": "ga_event_apply_filter",
-      "value": "Apply"
+      "value": "Terapkan"
     },
     {
       "name": "ga_event_empty",
-      "value": "No matching recent actions"
+      "value": "Tidak ada tindakan terbaru yang cocok"
     },
     {
       "name": "ga_event_system_actor",
-      "value": "System / Telegram"
+      "value": "Sistem / Telegram"
     },
     {
       "name": "ga_event_antispam_badge",
-      "value": "Anti-spam"
+      "value": "Antispam"
     },
     {
       "name": "ga_event_detail_title",
-      "value": "Event Details"
+      "value": "Detail Peristiwa"
     },
     {
       "name": "ga_event_type_label",
-      "value": "Action"
+      "value": "Tindakan"
     },
     {
       "name": "ga_event_before",
-      "value": "Before"
+      "value": "Sebelum"
     },
     {
       "name": "ga_event_after",
-      "value": "After"
+      "value": "Sesudah"
     },
     {
       "name": "ga_event_impact",
-      "value": "Details"
+      "value": "Detail"
     },
     {
       "name": "ga_event_appeal_antispam",
-      "value": "Report False Positive"
+      "value": "Laporkan Kesalahan Deteksi"
     },
     {
       "name": "ga_event_appeal_sent",
-      "value": "False positive reported to Telegram"
+      "value": "Kesalahan deteksi dilaporkan ke Telegram"
     },
     {
       "name": "ga_event_message_edited",
-      "value": "Edited a message"
+      "value": "Mengedit pesan"
     },
     {
       "name": "ga_event_message_deleted",
-      "value": "Deleted a message"
+      "value": "Menghapus pesan"
     },
     {
       "name": "ga_event_message_pinned",
-      "value": "Pinned a message"
+      "value": "Menyematkan pesan"
     },
     {
       "name": "ga_event_message_unpinned",
-      "value": "Unpinned a message"
+      "value": "Melepas sematan pesan"
     },
     {
       "name": "ga_event_member_joined",
-      "value": "Joined the group"
+      "value": "Bergabung ke grup"
     },
     {
       "name": "ga_event_member_joined_link",
-      "value": "Joined via invite link"
+      "value": "Bergabung melalui tautan undangan"
     },
     {
       "name": "ga_event_member_joined_request",
-      "value": "Joined by approval"
+      "value": "Bergabung setelah disetujui"
     },
     {
       "name": "ga_event_member_invited",
-      "value": "Invited a member"
+      "value": "Mengundang anggota"
     },
     {
       "name": "ga_event_member_left",
-      "value": "Left the group"
+      "value": "Keluar dari grup"
     },
     {
       "name": "ga_event_member_promoted",
-      "value": "Changed admin rights"
+      "value": "Mengubah hak admin"
     },
     {
       "name": "ga_event_member_restricted",
-      "value": "Changed member restrictions"
+      "value": "Mengubah pembatasan anggota"
     },
     {
       "name": "ga_event_member_tag_changed",
-      "value": "Changed member tag"
+      "value": "Mengubah label anggota"
     },
     {
       "name": "ga_event_title_changed",
-      "value": "Changed group title"
+      "value": "Mengubah nama grup"
     },
     {
       "name": "ga_event_desc_changed",
-      "value": "Changed group description"
+      "value": "Mengubah deskripsi grup"
     },
     {
       "name": "ga_event_photo_changed",
-      "value": "Changed group photo"
+      "value": "Mengubah foto grup"
     },
     {
       "name": "ga_event_username_changed",
-      "value": "Changed public username"
+      "value": "Mengubah nama pengguna publik"
     },
     {
       "name": "ga_event_permissions_changed",
-      "value": "Changed default permissions"
+      "value": "Mengubah izin default"
     },
     {
       "name": "ga_event_slow_mode_changed",
-      "value": "Changed slow mode delay"
+      "value": "Mengubah jeda mode lambat"
     },
     {
       "name": "ga_event_auto_delete_changed",
-      "value": "Changed auto-delete timer"
+      "value": "Mengubah timer hapus otomatis"
     },
     {
       "name": "ga_event_history_toggled",
-      "value": "Toggled chat history visibility"
+      "value": "Mengubah visibilitas riwayat obrolan"
     },
     {
       "name": "ga_event_protected_toggled",
-      "value": "Toggled content protection"
+      "value": "Mengubah perlindungan konten"
     },
     {
       "name": "ga_event_antispam_toggled",
-      "value": "Toggled aggressive anti-spam"
+      "value": "Mengubah antispam agresif"
     },
     {
       "name": "ga_event_forum_toggled",
-      "value": "Toggled topics mode"
+      "value": "Mengubah mode topik"
     },
     {
       "name": "ga_event_reactions_changed",
-      "value": "Changed available reactions"
+      "value": "Mengubah reaksi yang tersedia"
     },
     {
       "name": "ga_event_linked_chat_changed",
-      "value": "Changed linked discussion group"
+      "value": "Mengubah grup diskusi yang ditautkan"
     },
     {
       "name": "ga_event_link_edited",
-      "value": "Edited an invite link"
+      "value": "Mengedit tautan undangan"
     },
     {
       "name": "ga_event_link_revoked",
-      "value": "Revoked an invite link"
+      "value": "Mencabut tautan undangan"
     },
     {
       "name": "ga_event_link_deleted",
-      "value": "Deleted an invite link"
+      "value": "Menghapus tautan undangan"
     },
     {
       "name": "ga_event_topic_created",
-      "value": "Created a topic"
+      "value": "Membuat topik"
     },
     {
       "name": "ga_event_topic_edited",
-      "value": "Edited a topic"
+      "value": "Mengedit topik"
     },
     {
       "name": "ga_event_topic_closed_toggled",
-      "value": "Closed or reopened a topic"
+      "value": "Menutup atau membuka kembali topik"
     },
     {
       "name": "ga_event_topic_hidden_toggled",
-      "value": "Hid or unhid a topic"
+      "value": "Menyembunyikan atau menampilkan topik"
     },
     {
       "name": "ga_event_topic_deleted",
-      "value": "Deleted a topic"
+      "value": "Menghapus topik"
     },
     {
       "name": "ga_event_topic_pinned",
-      "value": "Pinned or unpinned a topic"
+      "value": "Menyematkan atau melepas sematan topik"
     },
     {
       "name": "ga_event_unknown",
-      "value": "Other admin action"
+      "value": "Tindakan admin lainnya"
     },
     {
       "name": "ga_safety_section_abuse",
-      "value": "Anti-Spam"
+      "value": "Antispam"
     },
     {
       "name": "ga_safety_antispam",
-      "value": "Aggressive Anti-Spam"
+      "value": "Antispam Agresif"
     },
     {
       "name": "ga_safety_antispam_sub",
-      "value": "Let Telegram automatically remove suspected spam. Appeals are available in Recent Actions."
+      "value": "Biarkan Telegram menghapus pesan yang diduga spam secara otomatis. Banding tersedia di Tindakan Terbaru."
     },
     {
       "name": "ga_safety_section_privacy",
-      "value": "Privacy & Visibility"
+      "value": "Privasi & Visibilitas"
     },
     {
       "name": "ga_safety_hide_members",
-      "value": "Hide Members"
+      "value": "Sembunyikan Anggota"
     },
     {
       "name": "ga_safety_hide_members_sub",
-      "value": "Only admins can view the full member list"
+      "value": "Hanya admin yang dapat melihat daftar anggota lengkap"
     },
     {
       "name": "ga_safety_section_messages",
-      "value": "Content Protection"
+      "value": "Perlindungan Konten"
     },
     {
       "name": "ga_safety_protected_content",
-      "value": "Restrict Saving Content"
+      "value": "Batasi Penyimpanan Konten"
     },
     {
       "name": "ga_safety_protected_content_sub",
-      "value": "Prevent members from forwarding, saving, or copying messages and media"
+      "value": "Mencegah anggota meneruskan, menyimpan, atau menyalin pesan dan media"
     },
     {
       "name": "ga_safety_view_events",
-      "value": "View Recent Actions & Appeals"
+      "value": "Lihat Tindakan Terbaru & Banding"
     },
     {
       "name": "ga_safety_footer_note",
-      "value": "Some options depend on group size and Telegram eligibility and will appear disabled when unavailable."
+      "value": "Beberapa opsi bergantung pada ukuran grup dan kelayakan Telegram serta akan dinonaktifkan bila tidak tersedia."
     },
     {
       "name": "ga_reactions_members_can",
-      "value": "Allowed Reactions"
+      "value": "Reaksi yang Diizinkan"
     },
     {
       "name": "ga_reactions_some",
-      "value": "Only selected reactions"
+      "value": "Hanya reaksi terpilih"
     },
     {
       "name": "ga_reactions_selected_count",
-      "value": "%s reactions selected"
+      "value": "%s reaksi dipilih"
     },
     {
       "name": "ga_reactions_footer_note",
-      "value": "When disabled, members cannot add reactions to messages in this chat."
+      "value": "Saat dinonaktifkan, anggota tidak dapat menambahkan reaksi pada pesan di obrolan ini."
     },
     {
       "name": "ga_topics_mode_section",
-      "value": "Topics Mode"
+      "value": "Mode Topik"
     },
     {
       "name": "ga_topics_mode_toggle",
-      "value": "Enable Topics"
+      "value": "Aktifkan Topik"
     },
     {
       "name": "ga_topics_mode_note",
-      "value": "Organize group messages into separate topic threads. Admins can pin or hide topics."
+      "value": "Atur pesan grup ke dalam utas topik terpisah. Admin dapat menyematkan atau menyembunyikan topik."
     },
     {
       "name": "ga_topics_disabled_linked",
-      "value": "Unlink this group from its channel before enabling Topics."
+      "value": "Putuskan tautan grup ini dari kanalnya sebelum mengaktifkan Topik."
     },
     {
       "name": "ga_join_to_send",
-      "value": "Join to Send Messages"
+      "value": "Gabung untuk Mengirim Pesan"
     },
     {
       "name": "ga_join_to_send_sub",
-      "value": "Require visitors in a linked discussion group to join before sending messages"
+      "value": "Wajibkan pengunjung di grup diskusi tertaut untuk bergabung sebelum mengirim pesan"
     },
     {
       "name": "ga_discussion_section",
-      "value": "Discussion Group"
+      "value": "Grup Diskusi"
     },
     {
       "name": "ga_discussion_group",
-      "value": "Discussion Group"
+      "value": "Grup Diskusi"
     },
     {
       "name": "ga_not_linked",
-      "value": "Not linked"
+      "value": "Belum tertaut"
     },
     {
       "name": "ga_linked_channel",
-      "value": "Linked Channel"
+      "value": "Kanal Tertaut"
     },
     {
       "name": "ga_discussion_link_from_channel",
-      "value": "To change or unlink the discussion group, manage it from the linked channel."
+      "value": "Untuk mengubah atau memutuskan tautan grup diskusi, kelola dari kanal yang ditautkan."
     },
     {
       "name": "ga_discussion_unavailable_forum",
-      "value": "Forum groups cannot be linked as a channel discussion group."
+      "value": "Grup topik tidak dapat ditautkan sebagai grup diskusi kanal."
     },
     {
       "name": "ga_pick_discussion_title",
-      "value": "Choose Discussion Group"
+      "value": "Pilih Grup Diskusi"
     },
     {
       "name": "ga_no_suitable_discussions",
-      "value": "No suitable supergroups found (must be owned by you and not a forum)"
+      "value": "Tidak ditemukan supergrup yang sesuai (harus Anda miliki dan bukan forum)"
     },
     {
       "name": "ga_unlink_discussion",
-      "value": "Unlink Discussion Group"
+      "value": "Putuskan Tautan Grup Diskusi"
     },
     {
       "name": "ga_unlink_discussion_q",
-      "value": "Unlink Discussion Group?"
+      "value": "Putuskan tautan grup diskusi?"
     },
     {
       "name": "ga_unlink_discussion_hint",
-      "value": "New channel posts will no longer appear in the group. Existing messages remain intact."
+      "value": "Postingan kanal baru tidak akan muncul lagi di grup. Pesan yang ada tetap utuh."
     },
     {
       "name": "ga_danger_section",
-      "value": "Danger Zone"
+      "value": "Zona Bahaya"
     },
     {
       "name": "ga_ownership_creator_only",
-      "value": "Only the owner can transfer ownership or delete this group."
+      "value": "Hanya pemilik yang dapat mentransfer kepemilikan atau menghapus grup ini."
     },
     {
       "name": "ga_transfer_title",
-      "value": "Transfer Ownership"
+      "value": "Transfer kepemilikan"
     },
     {
       "name": "ga_transfer_entry_sub",
-      "value": "Transfer creator rights to another member"
+      "value": "Transfer hak pembuat ke anggota lain"
     },
     {
       "name": "ga_transfer_desc",
-      "value": "The selected member will become the new owner and your role will change to administrator. Two-step verification password is required."
+      "value": "Anggota yang dipilih akan menjadi pemilik baru dan peran Anda akan berubah menjadi administrator. Kata sandi verifikasi dua langkah diperlukan."
     },
     {
       "name": "ga_transfer_pick_recipient",
-      "value": "Choose New Owner"
+      "value": "Pilih Pemilik Baru"
     },
     {
       "name": "ga_recipient_admin",
@@ -15638,107 +15638,831 @@
     },
     {
       "name": "ga_recipient_member",
-      "value": "Member"
+      "value": "Anggota"
     },
     {
       "name": "ga_transfer_elig_ok",
-      "value": "Your account is eligible to transfer ownership."
+      "value": "Akun Anda memenuhi syarat untuk mentransfer kepemilikan."
     },
     {
       "name": "ga_transfer_elig_2fa_needed",
-      "value": "Enable Two-Step Verification in Privacy & Security before transferring ownership."
+      "value": "Aktifkan Verifikasi Dua Langkah di Privasi & Keamanan sebelum mentransfer kepemilikan."
     },
     {
       "name": "ga_transfer_elig_pw_fresh",
-      "value": "Your 2FA password was changed too recently. Try again in %s."
+      "value": "Kata sandi 2FA Anda baru saja diubah. Coba lagi dalam %s."
     },
     {
       "name": "ga_transfer_elig_session_fresh",
-      "value": "This session is too new. Try again in %s."
+      "value": "Sesi ini terlalu baru. Coba lagi dalam %s."
     },
     {
       "name": "ga_transfer_elig_unknown",
-      "value": "Unable to verify transfer eligibility right now."
+      "value": "Tidak dapat memverifikasi kelayakan transfer saat ini."
     },
     {
       "name": "ga_transfer_headline",
-      "value": "Transfer ownership to %s"
+      "value": "Transfer kepemilikan ke %s"
     },
     {
       "name": "ga_transfer_ack",
-      "value": "I understand I cannot reclaim ownership myself"
+      "value": "Saya mengerti tidak dapat mengambil kembali kepemilikan sendiri"
     },
     {
       "name": "ga_transfer_next_verify",
-      "value": "Continue to Password Verification"
+      "value": "Lanjutkan ke Verifikasi Kata Sandi"
     },
     {
       "name": "ga_transfer_verify_2fa",
-      "value": "Verify 2FA Password"
+      "value": "Verifikasi Kata Sandi 2FA"
     },
     {
       "name": "ga_transfer_2fa_hint",
-      "value": "Enter your Telegram Two-Step Verification password to confirm."
+      "value": "Masukkan kata sandi Verifikasi Dua Langkah Telegram Anda untuk mengonfirmasi."
     },
     {
       "name": "ga_transfer_password_hint",
-      "value": "2FA Password"
+      "value": "Kata sandi 2FA"
     },
     {
       "name": "ga_transfer_confirm_btn",
-      "value": "Confirm Transfer"
+      "value": "Konfirmasi Transfer"
     },
     {
       "name": "ga_transfer_wrong_password",
-      "value": "Incorrect password. Please try again."
+      "value": "Kata sandi salah. Silakan coba lagi."
     },
     {
       "name": "ga_transfer_done",
-      "value": "Ownership transferred"
+      "value": "Kepemilikan ditransfer"
     },
     {
       "name": "ga_transfer_footer_note",
-      "value": "Ownership transfer requires 2FA and Telegram session security checks."
+      "value": "Transfer kepemilikan memerlukan 2FA dan pemeriksaan keamanan sesi Telegram."
     },
     {
       "name": "ga_please_verify",
-      "value": "Please enter your 2FA password"
+      "value": "Harap masukkan kata sandi 2FA Anda"
     },
     {
       "name": "ga_dissolve_title",
-      "value": "Delete Group"
+      "value": "Hapus Grup"
     },
     {
       "name": "ga_dissolve_entry_sub",
-      "value": "Permanently delete the group for everyone"
+      "value": "Hapus permanen grup untuk semua orang"
     },
     {
       "name": "ga_dissolve_headline",
-      "value": "Delete \"%s\" permanently?"
+      "value": "Hapus \"%s\" secara permanen?"
     },
     {
       "name": "ga_dissolve_impact",
-      "value": "This deletes the group and all messages for all %s members."
+      "value": "Ini akan menghapus grup dan semua pesan untuk semua %s anggota."
     },
     {
       "name": "ga_dissolve_input_label",
-      "value": "Type the exact group title to confirm"
+      "value": "Ketik nama grup persis seperti tertulis untuk mengonfirmasi"
     },
     {
       "name": "ga_dissolve_ack",
-      "value": "I understand this action cannot be undone"
+      "value": "Saya mengerti tindakan ini tidak dapat dibatalkan"
     },
     {
       "name": "ga_dissolve_confirm_btn",
-      "value": "Delete Group Permanently"
+      "value": "Hapus Grup Permanen"
     },
     {
       "name": "ga_dissolve_done",
-      "value": "Group deleted"
+      "value": "Grup dihapus"
     },
     {
       "name": "ga_dissolve_footer_note",
-      "value": "Once deleted, invite links and history cannot be recovered."
+      "value": "Setelah dihapus, tautan undangan dan riwayat tidak dapat dipulihkan."
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "Action failed: %s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "Allow live messages"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "Viewers can send comments and reactions during the live stream"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "Allowed %s to speak"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "Audio live"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "Voice stage"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "Cam off"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "Cam on"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "The host has not allowed you to unmute"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "Channel"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "Choose broadcast mode"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "Everyone will be disconnected immediately. This action cannot be undone."
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "End live"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "End live for everyone?"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "Keep live"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "Copy invite link"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "Live chat"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "Disconnect all viewers and end this live stream now"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "Confirm end for all"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "End for everyone"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "Close the stream and disconnect everyone"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "Enter live"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "Keep editing"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "Posted to channel"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "Live chat unavailable"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "This message cannot be posted to live chat right now. Sending it to the channel makes it visible to all subscribers. Continue?"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "Flip"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "Voice chat, camera, and screen sharing"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "Invite link copied"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "No invite link available"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "Join group live"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "You can rejoin anytime from the top bar."
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "Leave live stream?"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "The live stream continues for others"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "Others will remain in the live stream"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "Listening"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "Manage live"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "Manage or leave"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "Live messages turned off"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "Live messages turned on"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "Unmute"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "They will need host permission before unmuting again."
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "In voice live stream"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "Mute participant?"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "New participants can unmute"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "New participants start muted"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "Mute new participants"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "New joiners must be allowed to speak by hosts"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s online"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "Title, messages, mute new joiners, invite link"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "Room settings"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "Enter live title"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "Live title"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "Live title updated"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "RTMP URL & key"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "Hide key"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "Broadcast from OBS or external streaming tools"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "Could not load RTMP credentials"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "Loading RTMP credentials…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "Reset key"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "Stream key reset"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "Reset stream key"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "Keep your server URL and stream key private. Reset immediately if leaked."
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "Server URL"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "Show key"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "Stream key"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "Notifications, chats, and everything on your screen will be visible to everyone in the live stream."
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "Start sharing"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "Share your screen?"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s is speaking"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "Pick how to broadcast. You can manage settings anytime once live."
+    },
+    {
+      "name": "lv_start_now",
+      "value": "Start now"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "This stream is scheduled. Starting now notifies members and begins broadcasting immediately."
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "Start scheduled live now?"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "Stop share"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "View RTMP URL & key"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "Watch live stream"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "%s pesan dipilih"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5 dtk"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "Pelanggan"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "Pelanggan diblokir"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "Kelola Kanal"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "Permintaan bergabung"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "Jenis kanal & tautan"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "Tindakan pemilik"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "Pengaturan kanal"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "Pelanggan & izin"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "Blokir pelanggan"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "Kelola pesan langsung"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "Sebagian detail gagal dimuat. Data mungkin tidak lengkap."
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "Gagal memuat status anggota ini. Silakan coba lagi."
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "Hanya pemilik yang dapat mengubah tautan publik."
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "Obrolan ini memiliki beberapa nama pengguna; hanya nama utama yang ditampilkan."
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "Izin disimpan, tetapi gelar/tag gagal diperbarui."
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "%s reaksi kustom/berbayar akan tetap dipertahankan."
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "Pertahankan masa berlaku (s/d %s)"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "Pertahankan batas (%s orang)"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "Hapus batasan tautan?"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "Masa berlaku akan diubah menjadi selamanya."
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "Batas pengguna akan menjadi tanpa batas."
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "Hapus permanen semua tautan yang dicabut oleh %s. Tautan aktif tidak terpengaruh."
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "Catatan tautan yang dicabut ini akan dihapus permanen."
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "Tolak permintaan ini?"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "Menolak tidak akan memblokir pengguna ini."
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "Cakupan: semua permintaan dari \"%s\" (termasuk yang belum dimuat)."
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "Cakupan: semua permintaan di obrolan ini (termasuk yang belum dimuat)."
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "Lihat semua permintaan"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "Dimuat %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "Pembaruan grup diperlukan"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "Lanjutkan & Tautkan"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "\"%s\" adalah grup dasar. Menautkannya akan meningkatkannya ke supergrup dan menampilkan riwayat."
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "\"%s\" menyembunyikan riwayat. Menautkannya akan membuka riwayat untuk anggota baru."
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "Perlu upgrade & buka riwayat"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "Riwayat akan dibuka"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "Tidak dapat dibatalkan: Anda akan segera kehilangan kepemilikan."
+    },
+    {
+      "name": "mi_already_members",
+      "value": "Pengguna yang dipilih sudah menjadi anggota"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "Tidak dapat menambah anggota langsung ke kanal. Gunakan tautan undangan."
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "Gagal menambahkan anggota. Coba lagi."
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "Pesan Langsung Channel"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "Semua"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "Belum dibaca"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "Cari nama atau pesan terakhir"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "Hanya mencocokkan percakapan yang dimuat"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "Mencocokkan nama dan pesan terakhir"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "Hanya percakapan yang dimuat"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "Muat lagi"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "Memuat…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "Tidak ada percakapan lagi"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "Gagal memuat pesan lainnya"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "Belum ada pesan langsung"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "Pesan langsung ke channel ini akan muncul di sini."
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "Tidak dapat memuat pesan"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "Periksa koneksi jaringan lalu coba lagi."
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "Muat ulang"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "Belum ditemukan hasil"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "Muat pesan lebih lama atau coba kata kunci lain."
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "Tidak ada percakapan cocok"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "Coba nama atau kata kunci lain."
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "Hapus pencarian"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "Tidak ada yang belum dibaca"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "Tidak ada pesan belum dibaca di daftar yang dimuat."
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "Tidak ada pesan belum dibaca"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "Pesan belum dibaca baru akan muncul di sini."
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "Lihat semua percakapan"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "Cari pesan langsung channel"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "Keluar dari pencarian"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "Hapus kata kunci"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "Memuat pesan langsung channel"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "%s belum dibaca"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "Ditandai belum dibaca"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "Filter percakapan"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "Minimalkan"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "Pulihkan Mini App"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "Bagikan Nomor Telepon"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "Izinkan \"%1$s\" mengakses nomor telepon Anda?"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "Bagikan"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "Pengaturan"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "Tambahkan Bot ke Grup"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "Tambahkan Bot ke Channel"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "Pilih grup atau channel untuk \"%1$s\""
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "Jadikan Admin"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "Tambahkan \"%1$s\" sebagai admin \"%2$s\" dengan hak berikut:\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "Jadikan Admin"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "Bot ditambahkan ke \"%1$s\""
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "Gagal menambahkan bot"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "Tidak ada grup yang memenuhi syarat"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "Tidak ada channel yang dapat dikelola"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "Pilih Obrolan"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "Bagikan ke…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "Tidak dapat memperoleh nama pengguna bot"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "Keluar dari Mini App?"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "Anda dapat keluar dari Mini App atau meminimalkannya ke tombol mengambang agar tetap berjalan di latar belakang."
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "Minimalkan & jalankan"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "Keluar dari Mini App"
     }
   ]
 }

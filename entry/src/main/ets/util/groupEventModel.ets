@@ -15,36 +15,43 @@ export interface AvailableReactionsState {
   mode: AvailableReactionsMode;
   emojis: string[];
   maxReactionCount: number;
+  extraReactions?: TdObject[];
 }
 
 export function parseAvailableReactionsState(raw: TdObject | undefined): AvailableReactionsState {
   if (raw === undefined) {
-    return { mode: 'all', emojis: [], maxReactionCount: 0 };
+    return { mode: 'all', emojis: [], maxReactionCount: 0, extraReactions: [] };
   }
   const type: string = (raw['@type'] as string | undefined) ?? '';
   const maxReactionCount: number = (raw['max_reaction_count'] as number | undefined) ?? 0;
   if (type === 'chatAvailableReactionsSome') {
     const list: TdObject[] = (raw['reactions'] as TdObject[] | undefined) ?? [];
     const emojis: string[] = [];
+    const extraReactions: TdObject[] = [];
     for (const item of list) {
-      if (((item['@type'] as string | undefined) ?? '') === 'reactionTypeEmoji') {
+      const itemType: string = (item['@type'] as string | undefined) ?? '';
+      if (itemType === 'reactionTypeEmoji') {
         const emoji: string = ((item['emoji'] as string | undefined) ?? '').trim();
         if (emoji !== '' && emojis.indexOf(emoji) < 0) {
           emojis.push(emoji);
         }
+      } else if (itemType !== '') {
+        extraReactions.push(item);
       }
     }
     return {
-      mode: emojis.length > 0 ? 'some' : 'none',
+      mode: (emojis.length > 0 || extraReactions.length > 0) ? 'some' : 'none',
       emojis,
-      maxReactionCount
+      maxReactionCount,
+      extraReactions
     };
   }
-  return { mode: 'all', emojis: [], maxReactionCount };
+  return { mode: 'all', emojis: [], maxReactionCount, extraReactions: [] };
 }
 
 export function buildAvailableReactionsTd(
-  mode: AvailableReactionsMode, emojis: string[], maxReactionCount: number
+  mode: AvailableReactionsMode, emojis: string[], maxReactionCount: number,
+  extraReactions: TdObject[] = []
 ): TdObject {
   const safeMax: number = maxReactionCount > 0 ? maxReactionCount : 0;
   if (mode === 'all') {
@@ -53,14 +60,18 @@ export function buildAvailableReactionsTd(
     return out;
   }
   const out: TdObject = { '@type': 'chatAvailableReactionsSome' };
-  if (mode === 'none' || emojis.length === 0) {
+  if (mode === 'none' || (emojis.length === 0 && extraReactions.length === 0)) {
     out['reactions'] = [];
   } else {
-    out['reactions'] = emojis.map((emoji: string): TdObject => {
+    const merged: TdObject[] = emojis.map((emoji: string): TdObject => {
       const reaction: TdObject = { '@type': 'reactionTypeEmoji' };
       reaction['emoji'] = emoji;
       return reaction;
     });
+    for (const extra of extraReactions) {
+      merged.push(extra);
+    }
+    out['reactions'] = merged;
   }
   out['max_reaction_count'] = safeMax;
   return out;
@@ -118,6 +129,7 @@ export function buildChatEventLogFilters(preset: string): TdObject {
   out['member_invites'] = members;
   out['member_promotions'] = perms || members;
   out['member_restrictions'] = perms || members;
+  out['member_tag_changes'] = members || perms;
   out['info_changes'] = settings;
   out['setting_changes'] = settings || perms;
   out['invite_link_changes'] = links || settings;
@@ -171,7 +183,7 @@ function permDiffPair(oldObj: TdObject | undefined, newObj: TdObject | undefined
       }
     }
   }
-  const beforeStr: string = disabled.length > 0 ? `+${disabled.slice(0, 3).join(', ')}` : '';
+  const beforeStr: string = disabled.length > 0 ? `-${disabled.slice(0, 3).join(', ')}` : '';
   const afterStr: string = enabled.length > 0 ? `+${enabled.slice(0, 3).join(', ')}` : '';
   return [beforeStr, afterStr];
 }

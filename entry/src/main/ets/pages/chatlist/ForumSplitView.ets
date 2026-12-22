@@ -8,6 +8,7 @@ import { toggleGeneralForumTopicHidden } from '../../store/ChatAdminApi';
 import { ForumTopicsStore } from '../../store/ForumTopicsStore';
 import { scopeMutedForKind, SCOPE_MUTE_EPOCH } from '../../store/ScopeMuteStore';
 import { ForumTopicRow, startsWithEmojiSymbol } from '../../util/forumTopicModel';
+import { canCreateForumTopic, permissionsFromTd } from '../../util/chatPermissions';
 import { CHATLIST_PREVIEW_THUMB_ENABLED, stripPreviewIcon } from '../../util/formatPreview';
 import { formatTime } from '../../util/formatTime';
 import { unreadBadgeText } from '../../util/unreadBadge';
@@ -41,7 +42,7 @@ const TOP_BAR_HEIGHT: number = 56;
 export function forumTopicRowKey(row: ForumTopicRow): string {
   return `${row.threadId}_${row.name}_${row.iconColor}_${row.iconCustomEmojiId ?? ''}` +
     `_${row.iconCustomEmojiPath ?? ''}_${row.iconEmoji ?? ''}` +
-    `_${row.isGeneral}_${row.isClosed}_${row.isPinned}_${row.unreadCount}` +
+    `_${row.isGeneral}_${row.isClosed}_${row.isPinned}_${row.isHidden ?? false}_${row.unreadCount}` +
     `_${row.lastMessageDate ?? 0}_${row.lastMessageSendState ?? 'none'}_${row.lastSenderName ?? ''}` +
     `_${row.lastMessageThumb ?? ''}_${row.lastMessageText}_${row.isMuted ?? false}`;
 }
@@ -65,6 +66,7 @@ export struct ForumTopHeaderBar {
   @State private chatAutoDeleteTime: number = 0;
   @State private chatMuted: boolean = false;
   @State private memberCount: number = 0;
+  @State private canCreateTopic: boolean = false;
   @State private searching: boolean = false;
   @State private searchQuery: string = '';
 
@@ -82,6 +84,7 @@ export struct ForumTopHeaderBar {
     if (this.chatId !== 0) {
       this.refreshChatHeader();
       this.ensureMemberCount(this.chatId);
+      this.refreshCanCreateTopic(this.chatId);
     }
   }
 
@@ -99,14 +102,19 @@ export struct ForumTopHeaderBar {
     this.searching = false;
     this.searchQuery = '';
     this.memberCount = 0;
+    this.canCreateTopic = false;
     if (this.chatId === 0) {
       return;
     }
     this.refreshChatHeader();
     this.ensureMemberCount(this.chatId);
+    this.refreshCanCreateTopic(this.chatId);
   }
 
   private onOpenChanged(): void {
+    if (this.drawerOpen && this.chatId !== 0) {
+      this.refreshCanCreateTopic(this.chatId);
+    }
     if (!this.drawerOpen && this.searching) {
       this.searching = false;
       this.searchQuery = '';
@@ -140,6 +148,27 @@ export struct ForumTopHeaderBar {
     if (count > 0) {
       this.memberCount = count;
     }
+    this.refreshCanCreateTopic(this.chatId);
+  }
+
+  private refreshCanCreateTopic(targetChatId: number): void {
+    if (targetChatId === 0) {
+      this.canCreateTopic = false;
+      return;
+    }
+    if (getChatStore().canManageTopics(targetChatId)) {
+      this.canCreateTopic = true;
+      return;
+    }
+    const req: TdRequest = { '@type': 'getChat' };
+    req['chat_id'] = targetChatId;
+    getTdClient().send(req, 10000).then((chat: TdObject): void => {
+      if (!this.active || this.chatId !== targetChatId) { return; }
+      const perms = permissionsFromTd(chat['permissions'] as TdObject | undefined);
+      const status = getChatStore().viewerStatusOf(targetChatId);
+      this.canCreateTopic = getChatStore().canManageTopics(targetChatId) ||
+        canCreateForumTopic(status, perms);
+    }).catch((): void => {});
   }
 
   private ensureMemberCount(targetChatId: number): void {
@@ -176,7 +205,7 @@ export struct ForumTopHeaderBar {
   @Builder
   headerMoreMenu() {
     Menu() {
-      if (getChatStore().canManageTopics(this.chatId)) {
+      if (this.canCreateTopic || getChatStore().canManageTopics(this.chatId)) {
         MenuItem({
           symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.plus_circle')),
           content: $r('app.string.ft_new_topic')

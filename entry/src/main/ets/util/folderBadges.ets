@@ -5,11 +5,15 @@
 // @Observed 模型，chip 里的角标子组件用 @ObjectLink 各自订阅，refreshUnread
 // 只写有变化的 key——脏区从整页缩到单个角标。
 
+export const KEY_ACTIVE_CHAT_FOLDER: string = 'activeChatFolderKey';
+export const KEY_ACTIVE_FOLDER_UNMUTED: string = 'activeFolderUnmutedCount';
+
 @Observed
 export class FolderBadge {
   count: number = 0;
   // 有未静音的未读才蓝，全静音灰（issue #155）。
   hasUnmuted: boolean = true;
+  unmutedCount: number = 0;
 }
 
 const badges: Map<string, FolderBadge> = new Map<string, FolderBadge>();
@@ -26,13 +30,22 @@ export function folderBadge(key: string): FolderBadge {
 }
 
 // 值没变不写：对 @Observed 字段的每次赋值都是一次该角标的重渲染。
-export function setFolderBadge(key: string, count: number, hasUnmuted: boolean = true): void {
+export function setFolderBadge(
+  key: string,
+  count: number,
+  hasUnmuted: boolean = true,
+  unmutedCount?: number
+): void {
   const badge = folderBadge(key);
+  const nextUnmuted: number = unmutedCount !== undefined ? unmutedCount : (hasUnmuted ? count : 0);
   if (badge.count !== count) {
     badge.count = count;
   }
   if (badge.hasUnmuted !== hasUnmuted) {
     badge.hasUnmuted = hasUnmuted;
+  }
+  if (badge.unmutedCount !== nextUnmuted) {
+    badge.unmutedCount = nextUnmuted;
   }
 }
 

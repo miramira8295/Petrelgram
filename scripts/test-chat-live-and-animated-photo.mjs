@@ -30,6 +30,18 @@ function createHarness() {
           pendingCalls.set(req['group_call_id'], { resolve, reject });
         });
       }
+      if (req['@type'] === 'getContacts') {
+        return Promise.resolve({ '@type': 'users', user_ids: [301] });
+      }
+      if (req['@type'] === 'getUser') {
+        return Promise.resolve({
+          '@type': 'user',
+          id: req['user_id'],
+          first_name: `User ${req['user_id']}`,
+          last_name: '',
+          status: { '@type': 'userStatusOnline', expires: Math.floor(Date.now() / 1000) + 120 }
+        });
+      }
       return Promise.resolve({ '@type': 'ok' });
     }
   };
@@ -122,7 +134,8 @@ function createHarness() {
     'isMutedFrom', 'usesDefaultMuteFrom', 'chatKindOf', 'lastMessageSendStateFrom', 'refreshOutboxSendState'
   ]);
   loadEts('store/chatEntryFactory.ets', [
-    'buildChatEntry', 'effectiveUnread', 'messageIdOf', 'smallPhotoIdOf', 'videoChatIdOf', 'backgroundOf', 'compareChatEntries'
+    'buildChatEntry', 'effectiveUnread', 'messageIdOf', 'smallPhotoIdOf', 'videoChatIdOf',
+    'videoChatHasParticipantsOf', 'backgroundOf', 'compareChatEntries'
   ]);
   loadEts('store/chatMirror.ets', ['ChatMirror']);
   loadEts('store/ChatPreviewSenders.ets', ['ChatPreviewSenders']);
@@ -152,7 +165,7 @@ function createHarness() {
     });
   }
 
-  return { store, requests, pendingCalls, invalidated, recordedDcFiles, emit, makeEntry };
+  return { store, users, requests, pendingCalls, invalidated, recordedDcFiles, emit, makeEntry };
 }
 
 async function flushMicrotasks() {
@@ -242,6 +255,67 @@ async function flushMicrotasks() {
 
   h.store.close();
   assert.equal(h.store.hasAnimatedPhoto(-3003), false, 'close() clears animatedPhotoChats');
+}
+
+// 6. Same group_call_id flipping has_participants false -> true via updateChatVideoChat re-probes getGroupCall.
+{
+  const h = createHarness();
+  h.store.compareWorkerEntries([h.makeEntry(-4004, 99)]);
+  h.pendingCalls.get(99).resolve({ '@type': 'groupCall', id: 99, is_active: true, participant_count: 0 });
+  await flushMicrotasks();
+  assert.equal(h.store.entryOf(-4004).isLive, false);
+
+  h.emit('updateChatVideoChat', {
+    chat_id: -4004,
+    video_chat: { '@type': 'videoChat', group_call_id: 99, has_participants: true }
+  });
+  const callReqs = h.requests.filter((r) => r['@type'] === 'getGroupCall' && r.group_call_id === 99);
+  assert.equal(callReqs.length, 2, 'has_participants flip on same group_call_id must re-probe getGroupCall');
+  h.pendingCalls.get(99).resolve({ '@type': 'groupCall', id: 99, is_active: true, participant_count: 2 });
+  await flushMicrotasks();
+  assert.equal(h.store.entryOf(-4004).isLive, true);
+  h.store.close();
+}
+
+// 7. updateUserStatus before updateUser stays online across compareWorkerEntries, and private peer calls ensure().
+{
+  const h = createHarness();
+  h.emit('updateOption', { name: 'my_id', value: { '@type': 'optionValueInteger', value: 99 } });
+  h.emit('updateUserStatus', {
+    user_id: 301,
+    status: { '@type': 'userStatusOnline', expires: Math.floor(Date.now() / 1000) + 120 }
+  });
+  const priv = h.users && h.makeEntry(301, 0);
+  priv.kind = 'private';
+  priv.lastSenderId = 99;
+  priv.lastMessageOutgoing = true;
+  h.store.compareWorkerEntries([priv]);
+  assert.equal(h.store.entryOf(301).isOnline, true, 'online status must survive !users.knows() in normalizePeer');
+  const ensureReq = h.requests.find((r) => r['@type'] === 'getUser' && r.user_id === 301);
+  assert.ok(ensureReq, 'private peer must trigger users.ensure even when lastSenderId is self');
+  await flushMicrotasks();
+  assert.equal(h.users.knows(301), true, 'UserStore.ensure consumes getUser RPC reply');
+  assert.equal(h.store.entryOf(301).isOnline, true);
+
+  // 8. refreshActiveStates(true) fetches contacts, refreshes top private users, re-probes live calls, and probes supergroups.
+  h.requests.length = 0;
+  h.emit('updateNewChat', {
+    chat: { id: -5005, title: 'SG', type: { '@type': 'chatTypeSupergroup', supergroup_id: 5005, is_channel: true } }
+  });
+  const sg = h.makeEntry(-5005, 55);
+  h.store.compareWorkerEntries([sg]);
+  h.pendingCalls.get(55).resolve({ '@type': 'groupCall', id: 55, is_active: true, participant_count: 0 });
+  await flushMicrotasks();
+  h.store.applyWorkerOrder([{ key: 'main', ids: [301, -5005], pinned: [] }]);
+  h.requests.length = 0;
+  h.store.refreshActiveStates(true);
+  await flushMicrotasks();
+  assert.ok(h.requests.some((r) => r['@type'] === 'getContacts'), 'refreshActiveStates sends getContacts');
+  assert.ok(h.requests.some((r) => r['@type'] === 'getUser' && r.user_id === 301), 'refreshActiveStates refreshes top private user');
+  assert.ok(h.requests.some((r) => r['@type'] === 'getGroupCall' && r.group_call_id === 55), 'refreshActiveStates re-probes liveGroupCallId');
+  assert.ok(h.requests.some((r) => r['@type'] === 'getSupergroupFullInfo' && r.supergroup_id === 5005), 'refreshActiveStates probes top supergroup');
+  h.users.close();
+  h.store.close();
 }
 
 console.log('PASS: ChatStore live group calls (early/active/404/cleared) and channel animated photo updates.');

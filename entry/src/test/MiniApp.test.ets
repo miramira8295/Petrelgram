@@ -4,13 +4,24 @@ import { InlineBtn, parseInlineKeyboard } from '../main/ets/store/MessageEntry';
 import { KB_TEXT, KB_WEB_APP, parseReplyKeyboard } from '../main/ets/store/ReplyKeyboard';
 import { inlineButtonKey, inlineButtonRowKey } from '../main/ets/util/inlineButtonKey';
 import {
-  MiniAppLaunch, MiniAppSession, buildMessageMiniAppLaunch, miniAppOrigin, miniAppRequest,
-  miniAppResult, resolveMessageMiniAppBotId
+  MiniAppLaunch, MiniAppSession, buildMessageMiniAppLaunch, isSameMiniAppLaunch,
+  miniAppOrigin, miniAppRequest, miniAppResult, resolveMessageMiniAppBotId
 } from '../main/ets/util/miniAppModel';
 import {
-  MiniAppBridge, miniAppBootstrap, miniAppBridgePermission, miniAppButton,
-  miniAppCustomMethodResultScript, miniAppReceiveScript, parseMiniAppEvent
+  MiniAppBridge, classifyMiniAppNavigation, miniAppBootstrap, miniAppBridgePermission,
+  miniAppButton, miniAppCustomMethodResultScript, miniAppReceiveScript,
+  parseMiniAppChatTypes, parseMiniAppEvent, resolveMiniAppTelegramUrl
 } from '../main/ets/util/miniAppBridge';
+import {
+  MiniAppFloatBounds, clampMiniAppFloatPos, computeMiniAppSnap,
+  defaultMiniAppFloatPos, dockedMiniAppFloatPos, expandedMiniAppFloatPos,
+  snapMiniAppFloatPos
+} from '../main/ets/util/miniAppFloating';
+import {
+  closeMiniAppOverlay, handleMiniAppBackPress, hasActiveMiniAppOverlay,
+  isMiniAppOverlayMinimized, minimizeMiniAppOverlay, openMiniAppOverlay,
+  registerMiniAppHost, restoreMiniAppOverlay
+} from '../main/ets/util/miniAppRuntime';
 
 function launch(kind: string = 'web'): MiniAppLaunch {
   return { kind, chatId: 7, botUserId: 7, title: 'Test', url: 'https://app.example/open',
@@ -303,6 +314,132 @@ export default function miniAppTest() {
       const boot = miniAppBootstrap();
       expect(boot.includes('window.top!==window')).assertTrue();
       expect(boot.includes("window.location.protocol!=='https:'")).assertTrue();
+    });
+
+    it('单实例启动判据识别同一小程序并区分不同参数或机器人', 0, () => {
+      const a = launch('web');
+      expect(isSameMiniAppLaunch(null, a)).assertFalse();
+      expect(isSameMiniAppLaunch(a, launch('web'))).assertTrue();
+      expect(isSameMiniAppLaunch(a, launch('main'))).assertFalse();
+      const diffUrl: MiniAppLaunch = { kind: 'web', chatId: 7, botUserId: 7, title: 'T', url: 'https://app.example/other' };
+      expect(isSameMiniAppLaunch(a, diffUrl)).assertFalse();
+      const diffBot: MiniAppLaunch = { kind: 'web', chatId: 7, botUserId: 8, title: 'T', url: 'https://app.example/open' };
+      expect(isSameMiniAppLaunch(a, diffBot)).assertFalse();
+      const linkA: MiniAppLaunch = { kind: 'link', chatId: 1, botUserId: 9, title: 'T', shortName: 's', startParameter: 'p' };
+      const linkB: MiniAppLaunch = { kind: 'link', chatId: 2, botUserId: 9, title: 'T', shortName: 's', startParameter: 'p' };
+      expect(isSameMiniAppLaunch(linkA, linkB)).assertTrue();
+    });
+
+    it('小程序内链规范化与导航分类覆盖iframe和自定义scheme', 0, () => {
+      expect(resolveMiniAppTelegramUrl('/mybot?start=login_1')).assertEqual('https://t.me/mybot?start=login_1');
+      expect(resolveMiniAppTelegramUrl('mybot?start=login_1')).assertEqual('https://t.me/mybot?start=login_1');
+      expect(resolveMiniAppTelegramUrl('tg:resolve?domain=mybot&start=1')).assertEqual('tg://resolve?domain=mybot&start=1');
+      expect(resolveMiniAppTelegramUrl('https://t.me/+hash')).assertEqual('https://t.me/+hash');
+      expect(resolveMiniAppTelegramUrl('//evil.example/x')).assertEqual('');
+      expect(resolveMiniAppTelegramUrl('javascript:alert(1)')).assertEqual('');
+
+      expect(classifyMiniAppNavigation('tg://resolve?domain=bot', false)).assertEqual('telegram');
+      expect(classifyMiniAppNavigation('tg:resolve?domain=bot', false)).assertEqual('telegram');
+      expect(classifyMiniAppNavigation('https://t.me/bot?startgroup=1', true)).assertEqual('telegram');
+      expect(classifyMiniAppNavigation('https://cdn.example/frame', false)).assertEqual('allow');
+      expect(classifyMiniAppNavigation('https://app.example/next', true)).assertEqual('allow');
+      expect(classifyMiniAppNavigation('http://plain.example', true)).assertEqual('external_web');
+      expect(classifyMiniAppNavigation('ton://transfer/abc', true)).assertEqual('external_scheme');
+      expect(classifyMiniAppNavigation('javascript:alert(1)', true)).assertEqual('block');
+      expect(classifyMiniAppNavigation('file:///etc/passwd', true)).assertEqual('block');
+    });
+
+    it('inline chat_types 仅保留合法类型并去重', 0, () => {
+      const parsed = parseMiniAppChatTypes(['users', 'GROUPS', 'invalid', 'users', 'channels', 'bots', 42] as Object);
+      expect(parsed.join(',')).assertEqual('users,groups,channels,bots');
+      expect(parseMiniAppChatTypes(undefined).length).assertEqual(0);
+    });
+
+    it('悬浮胶囊默认位置、键盘避让与左右吸边数学正确', 0, () => {
+      const bounds: MiniAppFloatBounds = {
+        screenW: 360, screenH: 800, topSafe: 40, bottomSafe: 28, keyboardH: 0,
+        pillW: 148, pillH: 46, marginX: 12, topExtra: 10, bottomExtra: 84
+      };
+      const def = defaultMiniAppFloatPos(bounds);
+      expect(def.x).assertEqual(200);
+      expect(def.y).assertEqual(642);
+      const snappedLeft = snapMiniAppFloatPos(40, 300, bounds);
+      expect(snappedLeft.x).assertEqual(12);
+      expect(snappedLeft.y).assertEqual(300);
+      const snappedRight = snapMiniAppFloatPos(220, -20, bounds);
+      expect(snappedRight.x).assertEqual(200);
+      expect(snappedRight.y).assertEqual(50);
+      const kbBounds: MiniAppFloatBounds = {
+        screenW: 360, screenH: 800, topSafe: 40, bottomSafe: 28, keyboardH: 300,
+        pillW: 148, pillH: 46, marginX: 12, topExtra: 10, bottomExtra: 84
+      };
+      const clampedKb = clampMiniAppFloatPos(200, 642, kbBounds);
+      expect(clampedKb.y).assertEqual(442);
+
+      const leftExp = expandedMiniAppFloatPos('left', 320, bounds);
+      expect(leftExp.x).assertEqual(12);
+      expect(leftExp.y).assertEqual(320);
+      const rightExp = expandedMiniAppFloatPos('right', 900, bounds);
+      expect(rightExp.x).assertEqual(200);
+      expect(rightExp.y).assertEqual(642);
+
+      const leftDock = dockedMiniAppFloatPos('left', 320, bounds, 44);
+      expect(leftDock.x).assertEqual(0);
+      expect(leftDock.y).assertEqual(320);
+      const rightDock = dockedMiniAppFloatPos('right', 700, kbBounds, 44);
+      expect(rightDock.x).assertEqual(316);
+      expect(rightDock.y).assertEqual(442);
+
+      // Centerline snap without fling
+      const midRight = computeMiniAppSnap(150, 300, 0, bounds);
+      expect(midRight.side).assertEqual('right');
+      expect(midRight.x).assertEqual(200);
+      expect(midRight.dockImmediately).assertFalse();
+      // High-velocity fling crosses centerline
+      const flingLeft = computeMiniAppSnap(200, 300, -600, bounds);
+      expect(flingLeft.side).assertEqual('left');
+      expect(flingLeft.x).assertEqual(12);
+      expect(flingLeft.dockImmediately).assertFalse();
+      // Pushing onto edge docks immediately
+      const pushLeft = computeMiniAppSnap(1, 300, -20, bounds);
+      expect(pushLeft.side).assertEqual('left');
+      expect(pushLeft.dockImmediately).assertTrue();
+      const pushRight = computeMiniAppSnap(211, 300, 20, bounds);
+      expect(pushRight.side).assertEqual('right');
+      expect(pushRight.dockImmediately).assertTrue();
+    });
+
+    it('miniAppRuntime 注册、拦截、最小化与注销闭环正确', 0, () => {
+      let opened: boolean = false;
+      let minimized: boolean = false;
+      let backHits: number = 0;
+      const off = registerMiniAppHost({
+        open: (_l: MiniAppLaunch): boolean => { opened = true; minimized = false; return true; },
+        minimize: (): void => { minimized = true; },
+        restore: (): void => { minimized = false; },
+        close: (): void => { opened = false; minimized = false; },
+        handleBackPress: (): boolean => {
+          if (!opened || minimized) { return false; }
+          backHits++;
+          return true;
+        },
+        isOpen: (): boolean => opened,
+        isMinimized: (): boolean => minimized
+      });
+      expect(openMiniAppOverlay(launch('web'))).assertTrue();
+      expect(hasActiveMiniAppOverlay()).assertTrue();
+      expect(isMiniAppOverlayMinimized()).assertFalse();
+      expect(handleMiniAppBackPress()).assertTrue();
+      expect(backHits).assertEqual(1);
+      minimizeMiniAppOverlay();
+      expect(isMiniAppOverlayMinimized()).assertTrue();
+      expect(handleMiniAppBackPress()).assertFalse();
+      restoreMiniAppOverlay();
+      expect(isMiniAppOverlayMinimized()).assertFalse();
+      closeMiniAppOverlay();
+      expect(hasActiveMiniAppOverlay()).assertFalse();
+      off();
+      expect(openMiniAppOverlay(launch('web'))).assertFalse();
     });
   });
 }

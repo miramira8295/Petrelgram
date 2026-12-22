@@ -51,7 +51,8 @@ import {
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM,
   edgeBlurOtherBottomOn
 } from '../../util/edgeBlurSetting';
-import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
+import { logChatNavFailure } from '../../util/chatNav';
+import { openConversationTarget } from '../../util/chatEntryNav';
 import {
   SearchSession, forgetSearchSession, rememberSearchSession, takeSearchSession
 } from '../../util/searchSession';
@@ -1157,7 +1158,7 @@ export struct GlobalSearchPage {
   // 稍后再点搜索时把上次的关键词端回来（issue #129），和返回栈无关。
   private openChatAndClose(params: Record<string, Object>): void {
     this.pageTransitionExiting = true;
-    navigateToChat(params, 'search').then((): void => {
+    openConversationTarget(params, 'search').then((): void => {
       rememberSearchSession(this.query, this.tab, Date.now(), this.objectScope, this.messageScope, this.channelId, this.channelTitle);
     }).catch(logChatNavFailure);
   }

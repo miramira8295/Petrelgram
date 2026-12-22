@@ -104,11 +104,27 @@ const checkedKeys = baseStrings
     n === 'ft_hide_general' || n === 'ft_show_general' || n === 'mm_one_hour');
 assert.ok(checkedKeys.length >= 330, `expected >=330 checked keys, got ${checkedKeys.length}`);
 
+const enStrings = new Map(
+  JSON.parse(fs.readFileSync(path.join(resRoot, 'en_US/element/string.json'), 'utf8')).string.map((s) => [s.name, s.value])
+);
+const nonZhEnLocales = locales.filter((l) => l !== 'base' && l !== 'zh_Hant' && l !== 'en_US');
+const multiWordEnRe = /\b[A-Za-z]{2,}\b.*\b[A-Za-z]{2,}\b/;
 for (const loc of locales) {
   const parsed = JSON.parse(fs.readFileSync(path.join(resRoot, loc, 'element/string.json'), 'utf8'));
-  const names = new Set(parsed.string.map((s) => s.name));
+  const entries = new Map(parsed.string.map((s) => [s.name, s.value]));
   for (const key of checkedKeys) {
-    assert.ok(names.has(key), `locale ${loc} missing string key ${key}`);
+    assert.ok(entries.has(key), `locale ${loc} missing string key ${key}`);
+  }
+  if (nonZhEnLocales.includes(loc)) {
+    const untranslatedMulti = checkedKeys.filter((key) => {
+      const val = entries.get(key);
+      const enVal = enStrings.get(key);
+      if (val !== enVal || typeof val !== 'string') { return false; }
+      const stripped = val.replace(/%(?:\d+\$)?[sd]/g, '');
+      return multiWordEnRe.test(stripped);
+    });
+    assert.equal(untranslatedMulti.length, 0,
+      `locale ${loc} has untranslated multi-word ga/dm keys: ${untranslatedMulti.join(', ')}`);
   }
 }
 
@@ -116,5 +132,54 @@ for (const loc of locales) {
 const menuSrc = read('entry/src/main/ets/pages/chat/ChatHeaderMenu.ets');
 assert.match(menuSrc, /swappingPanel/, 'ChatHeaderMenu must preserve swappingPanel');
 assert.match(menuSrc, /onWillDisappear/, 'ChatHeaderMenu must preserve onWillDisappear');
+
+// 7. Admin Review 2026-12-21 regressions
+const mmsSrc = read('entry/src/main/ets/pages/groupadmin/MemberManageSheet.ets');
+assert.doesNotMatch(mmsSrc, /this\.target\.chatId\s*>\s*0/, 'MemberManageSheet must not reject negative chatId');
+assert.match(mmsSrc, /this\.target\.chatId\s*(?:===|!==)\s*0/, 'MemberManageSheet must check chatId against 0');
+const tagSrc = read('entry/src/main/ets/pages/groupadmin/MemberTagPage.ets');
+assert.doesNotMatch(tagSrc, /this\.chatId\s*>\s*0/, 'MemberTagPage must not reject negative chatId');
+assert.match(tagSrc, /this\.chatId\s*(?:===|!==)\s*0/, 'MemberTagPage must check chatId against 0');
+const membersSrc = read('entry/src/main/ets/pages/groupadmin/GroupMembersManagePage.ets');
+const bindSheetCount = (membersSrc.match(/\.bindSheet\(/g) || []).length;
+assert.equal(bindSheetCount, 1, `GroupMembersManagePage must have exactly 1 .bindSheet, found ${bindSheetCount}`);
+const eventModelSrc = read('entry/src/main/ets/util/groupEventModel.ets');
+assert.match(eventModelSrc, /member_tag_changes/, 'groupEventModel must include member_tag_changes');
+assert.match(eventModelSrc, /extraReactions/, 'groupEventModel must preserve extraReactions');
+const delDlgSrc = read('entry/src/main/ets/pages/chat/DeleteMessagesDialog.ets');
+assert.match(delDlgSrc, /messageDeleteRevoke\(this\.scope,\s*this\.revoke,\s*this\.deleteAll\)/, 'DeleteMessagesDialog must use messageDeleteRevoke');
+const ownerSrc = read('entry/src/main/ets/pages/groupadmin/GroupOwnershipPage.ets');
+assert.match(ownerSrc, /canBeDeletedForAllUsers/, 'GroupOwnershipPage must gate dissolve on canBeDeletedForAllUsers');
+assert.match(ownerSrc, /isBot\(/, 'GroupOwnershipPage must filter bots');
+const rightsSrc = read('entry/src/main/ets/util/adminRights.ets');
+assert.match(rightsSrc, /RIGHT_MANAGE_DIRECT_MESSAGES/, 'adminRights must define RIGHT_MANAGE_DIRECT_MESSAGES');
+
+// 8. System symbol validity check across group-admin pages
+const gaDir = path.join(root, 'entry/src/main/ets/pages/groupadmin');
+const gaSymbolFiles = fs.readdirSync(gaDir)
+  .filter((f) => f.endsWith('.ets'))
+  .map((f) => path.join('entry/src/main/ets/pages/groupadmin', f))
+  .concat([
+    'entry/src/main/ets/pages/main/GroupAdminPage.ets',
+    'entry/src/main/ets/pages/profile/MemberPromotePage.ets'
+  ]);
+const bannedSymbols = new Set(['tag', 'person_crop_circle_badge_minus', 'number']);
+const sysResPath = '/Applications/DevEco-Studio.app/Contents/sdk/default/openharmony/ets/build-tools/ets-loader/sysResource.js';
+let validOhSymbols = null;
+if (fs.existsSync(sysResPath)) {
+  const ohMod = await import(`file://${sysResPath}`);
+  const ohSymObj = (ohMod.default?.sys?.symbol) || (ohMod.sys?.symbol) || {};
+  validOhSymbols = new Set(Object.keys(ohSymObj));
+}
+for (const rel of gaSymbolFiles) {
+  const src = read(rel);
+  for (const m of src.matchAll(/sys\.symbol\.([A-Za-z0-9_]+)/g)) {
+    const sym = m[1];
+    assert.ok(!bannedSymbols.has(sym), `${rel} uses invalid sys.symbol.${sym}`);
+    if (validOhSymbols !== null && validOhSymbols.size > 0) {
+      assert.ok(validOhSymbols.has(sym), `${rel} uses sys.symbol.${sym} missing from OpenHarmony SDK sysResource.js`);
+    }
+  }
+}
 
 console.log(`GROUP ADMIN V8 CONTRACT: PASS (${expectedRoutes.length} routes, ${locales.length} locales, ${checkedKeys.length} keys)`);

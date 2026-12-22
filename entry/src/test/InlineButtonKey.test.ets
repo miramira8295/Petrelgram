@@ -1,5 +1,6 @@
 import { describe, expect, it } from '@ohos/hypium';
-import { InlineBtn } from '../main/ets/store/MessageEntry';
+import { InlineBtn, parseInlineKeyboard } from '../main/ets/store/MessageEntry';
+import { TdObject } from '../main/ets/tdkit/TdTypes';
 import { inlineButtonKey, inlineButtonRowKey } from '../main/ets/util/inlineButtonKey';
 
 function button(url: string, callbackData: string, isGame: boolean, style: string = ''): InlineBtn {
@@ -28,6 +29,19 @@ export default function inlineButtonKeyTest() {
     it('相同按钮保持稳定键', 0, (): void => {
       const row: InlineBtn[] = [button('https://a.example', '', false, 'primary')];
       expect(inlineButtonRowKey(2, row)).assertEqual(inlineButtonRowKey(2, row));
+    });
+
+    it('复制按钮载荷属于身份并正确解析', 0, (): void => {
+      const markup = JSON.parse('{"@type":"replyMarkupInlineKeyboard","rows":[[' +
+        '{"text":"一键复制口令","type":{"@type":"inlineKeyboardButtonTypeCopyText","text":"token-A"}},' +
+        '{"text":"一键复制口令","type":{"@type":"inlineKeyboardButtonTypeCopyText","copy_text":"token-B"}}]]}') as TdObject;
+      const rows = parseInlineKeyboard(markup);
+      expect(rows.length).assertEqual(1);
+      expect(rows[0].length).assertEqual(2);
+      expect(rows[0][0].copyText).assertEqual('token-A');
+      expect(rows[0][1].copyText).assertEqual('token-B');
+      expect(inlineButtonKey(0, 0, rows[0][0]) === inlineButtonKey(0, 0, rows[0][1])).assertFalse();
+      expect(inlineButtonRowKey(0, [rows[0][0]]) === inlineButtonRowKey(0, [rows[0][1]])).assertFalse();
     });
   });
 }

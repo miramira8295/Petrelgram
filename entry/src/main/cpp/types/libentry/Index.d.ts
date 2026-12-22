@@ -171,3 +171,14 @@ export const shatterStageAdd: (stageId: number, sceneHandle: number, stageX: num
 export const shatterStageBegin: (stageId: number, sceneHandle: number, durationMs: number) => void;
 export const shatterStageRemove: (stageId: number, sceneHandle: number) => void;
 export const shatterStageClose: (stageId: number) => void;
+
+// 视频帧缓冲（NV12/NV21/I420/YV12/RGBA/BGRA）快速转 PixelMap，供同发送者动态头像广播复用。
+export const videoFrameToPixelMap: (
+  buffer: ArrayBuffer,
+  width: number,
+  height: number,
+  rowStride: number,
+  pixelStride: number,
+  format: number,
+  maxSide: number
+) => image.PixelMap | null;

@@ -23,6 +23,15 @@ import { navigateToSearch } from './searchNav';
 import { postWebProxyDraft } from './webProxyImport';
 import { endLinkNav, endLinkNavIf, FinishLinkNav } from './linkTapGuard';
 import { parseWebProxyLink, WebProxyLinkInfo } from './webProxyConfig';
+import { adminRightsFromTd } from './adminRights';
+import { TelegramTargetPickerRequest } from './telegramTargetPicker';
+
+export type TelegramTargetPickerOpener = (request: TelegramTargetPickerRequest) => void;
+let targetPickerOpener: TelegramTargetPickerOpener | null = null;
+
+export function registerTelegramTargetPicker(opener: TelegramTargetPickerOpener): void {
+  targetPickerOpener = opener;
+}
 
 // **一律 'content'。** 这条路上的每一次跳转，用户都是"在内容里点了什么"——
 // 消息里的链接、资料页简介里的链接、内置浏览器里的链接。navigateToChat 的默认
@@ -404,6 +413,21 @@ function handleInternalLinkType(context: common.UIAbilityContext, type: TdObject
     openChatLinkAction(context, action, original, allowBrowser);
     return;
   }
+  if (typeName === 'internalLinkTypeBotStartInGroup' || typeName === 'internalLinkTypeBotAddToChannel') {
+    openBotToChatLink(context, type, typeName === 'internalLinkTypeBotAddToChannel', original, allowBrowser);
+    return;
+  }
+  if (typeName === 'internalLinkTypeMessageDraft') {
+    const textObj = type['text'] as TdObject | undefined;
+    const draftText = ((textObj?.['text'] as string | undefined) ?? '');
+    if (targetPickerOpener !== null) {
+      endLinkNavIf(original);
+      targetPickerOpener({ mode: 'share_draft', draftText });
+    } else {
+      showToast(str('tglink_unrecognized'), 1700);
+    }
+    return;
+  }
   if (typeName === 'internalLinkTypeChatInvite') {
     openInviteLink(context, (type['invite_link'] as string | undefined) ?? original,
       original, allowBrowser);
@@ -513,6 +537,45 @@ function handleInternalLinkType(context: common.UIAbilityContext, type: TdObject
     return;
   }
   showToast(str('tglink_kind_unsupported', unsupportedLinkLabel(typeName)), 2100);
+}
+
+function openBotToChatLink(context: common.UIAbilityContext, type: TdObject, isChannel: boolean,
+    original: string, allowBrowser: boolean): void {
+  const username = (type['bot_username'] as string | undefined) ?? '';
+  if (username === '') {
+    onLinkUnresolved(context, original, allowBrowser);
+    return;
+  }
+  const req: TdRequest = { '@type': 'searchPublicChat' };
+  req['username'] = username;
+  getTdClient().send(req).then((chat: TdObject): void => {
+    const chatType = chat['type'] as TdObject | undefined;
+    const botId = chatType !== undefined ? ((chatType['user_id'] as number | undefined) ?? 0) : 0;
+    if (botId <= 0) {
+      onLinkUnresolved(context, original, allowBrowser);
+      return;
+    }
+    const rawRights = type['administrator_rights'] as TdObject | undefined;
+    const hasRequestedRights = rawRights !== undefined && rawRights !== null;
+    endLinkNavIf(original);
+    if (targetPickerOpener === null) {
+      showToast(str('tglink_kind_unsupported', unsupportedLinkLabel(
+        isChannel ? 'internalLinkTypeBotAddToChannel' : 'internalLinkTypeBotStartInGroup')), 2100);
+      return;
+    }
+    targetPickerOpener({
+      mode: isChannel ? 'bot_to_channel' : 'bot_to_group',
+      botUserId: botId,
+      botUsername: username,
+      botTitle: (chat['title'] as string | undefined) ?? username,
+      startParameter: (type['start_parameter'] as string | undefined) ?? '',
+      requestedRights: hasRequestedRights ? adminRightsFromTd(rawRights) : null,
+      hasRequestedRights: isChannel || hasRequestedRights
+    });
+  }).catch((error: TdError): void => {
+    logE(`openTelegramLink.openBotToChatLink(${username}) failed: ${error.message}`);
+    onLinkUnresolved(context, original, allowBrowser);
+  });
 }
 
 // Mini App links (t.me/<bot>/<app>): resolve the bot, ask TDLib for the real

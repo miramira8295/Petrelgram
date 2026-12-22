@@ -105,5 +105,45 @@ export default function userStoreTest() {
       expect(users.botAllowsUserTopics(11)).assertFalse();
     });
     });
+
+    it('ensure_consumes_getUser_rpc_and_respects_online_expiry', 0, async () => {
+      const bridge = new FakeBridge();
+      const client = new TdClient(bridge);
+      const users = new UserStore(client);
+      const transitions: number[] = [];
+      users.subscribeOnline((uid: number): void => { transitions.push(uid); });
+      client.start();
+
+      users.ensure(501);
+      expect(bridge.sent.length).assertEqual(1);
+      const req = JSON.parse(bridge.sent[0]) as TdObject;
+      expect(req['@type']).assertEqual('getUser');
+      expect(req['user_id']).assertEqual(501);
+      const reply: TdObject = { '@type': 'user' };
+      reply['id'] = 501;
+      reply['first_name'] = 'Alice';
+      reply['last_name'] = '';
+      const onlineStatus: TdObject = { '@type': 'userStatusOnline' };
+      onlineStatus['expires'] = Math.floor(Date.now() / 1000) + 60;
+      reply['status'] = onlineStatus;
+      reply['@extra'] = req['@extra'];
+      bridge.onReceive(JSON.stringify(reply));
+      await Promise.resolve();
+      await Promise.resolve();
+      expect(users.knows(501)).assertTrue();
+      expect(users.isOnline(501)).assertTrue();
+      expect(transitions.length).assertEqual(1);
+      expect(transitions[0]).assertEqual(501);
+
+      const expired: TdObject = { '@type': 'updateUserStatus' };
+      expired['user_id'] = 501;
+      const expiredStatus: TdObject = { '@type': 'userStatusOnline' };
+      expiredStatus['expires'] = Math.floor(Date.now() / 1000) - 5;
+      expired['status'] = expiredStatus;
+      bridge.onReceive(JSON.stringify(expired));
+      expect(users.isOnline(501)).assertFalse();
+      expect(transitions.length).assertEqual(2);
+      users.close();
+    });
   });
 }

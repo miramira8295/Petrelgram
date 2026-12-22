@@ -31,8 +31,12 @@ export default function folderBadgesTest() {
       setFolderBadge('folder:muted-only', 4, false);
       expect(badge.count).assertEqual(4);
       expect(badge.hasUnmuted).assertFalse();
-      setFolderBadge('folder:muted-only', 4, true);
+      expect(badge.unmutedCount).assertEqual(0);
+      setFolderBadge('folder:muted-only', 4, true, 2);
       expect(badge.hasUnmuted).assertTrue();
+      expect(badge.unmutedCount).assertEqual(2);
+      setFolderBadge('folder:muted-only', 3, true);
+      expect(badge.unmutedCount).assertEqual(3);
     });
   });
 }

@@ -7,8 +7,9 @@ import { logE } from '../../util/log';
 import { str } from '../../util/strings';
 import { showToast } from '../../util/toast';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
+import { AUTO_DELETE_PRESETS } from '../../util/chatPermissions';
 import {
-  GA_HEADER_H, GaDivider, GaPageHeader, GaSectionHeader, gaAutoDeleteSummary,
+  GA_HEADER_H, GaDivider, GaPageHeader, GaSectionHeader, GaStatusNotice, gaAutoDeleteSummary,
   gaErrorText, gaHorizontalPad, gaIconFg, gaPageBg, gaSoftFill
 } from './GroupAdminShared';
 
@@ -16,10 +17,10 @@ interface AutoDeleteParam {
   chatId?: number;
 }
 
-const AUTO_DELETE_SECONDS: number[] = [0, 86400, 604800, 2678400];
+const AUTO_DELETE_SECONDS: number[] = AUTO_DELETE_PRESETS;
 
 function autoDeleteLabels(): string[] {
-  return [str('close'), str('ps_1_day'), str('ps_1_week'), str('ps_1_month')];
+  return AUTO_DELETE_PRESETS.map((s: number): string => gaAutoDeleteSummary(s));
 }
 
 @Builder
@@ -40,6 +41,7 @@ export struct GroupAutoDeletePage {
   @State private loadState: string = 'loading';
   @State private originalSeconds: number = 0;
   @State private selectedSeconds: number = 0;
+  @State private rightsLocked: boolean = false;
   @State private saving: boolean = false;
 
   private chatId: number = 0;
@@ -69,6 +71,7 @@ export struct GroupAutoDeletePage {
       if (!this.active) { return; }
       this.originalSeconds = snap.autoDeleteTime;
       this.selectedSeconds = snap.autoDeleteTime;
+      this.rightsLocked = !(snap.viewerIsCreator || snap.viewerRights.changeInfo);
       this.loadState = 'ready';
     }).catch((): void => {
       if (this.active) { this.loadState = 'error'; }
@@ -76,7 +79,7 @@ export struct GroupAutoDeletePage {
   }
 
   private save(): void {
-    if (this.saving || this.selectedSeconds === this.originalSeconds) { return; }
+    if (this.saving || this.rightsLocked || this.selectedSeconds === this.originalSeconds) { return; }
     this.saving = true;
     setChatAutoDeleteTime(this.chatId, this.selectedSeconds).then((): void => {
       if (!this.active) { return; }
@@ -92,6 +95,10 @@ export struct GroupAutoDeletePage {
       logE(`GroupAutoDeletePage.save failed: ${err.message}`);
       showToast(gaErrorText(err.message, str('cp_setting_failed_permission')), 1800);
     });
+  }
+
+  private isPreset(seconds: number): boolean {
+    return AUTO_DELETE_SECONDS.indexOf(seconds) >= 0;
   }
 
   build() {
@@ -125,7 +132,37 @@ export struct GroupAutoDeletePage {
               }
               .width('100%').padding({ top: 18, bottom: 16 }).alignItems(HorizontalAlign.Center);
 
+              if (this.rightsLocked) {
+                Row() {
+                  GaStatusNotice({
+                    icon: 'sys.symbol.lock_fill',
+                    tint: 'orange',
+                    message: str('ga_no_permission')
+                  });
+                }.width('100%').padding({ bottom: 8 });
+              }
+
               GaSectionHeader({ title: str('ga_retention_duration') });
+              if (this.originalSeconds > 0 && !this.isPreset(this.originalSeconds)) {
+                Column() {
+                  Row() {
+                    Text(gaAutoDeleteSummary(this.originalSeconds))
+                      .fontSize(15.5)
+                      .fontColor(COLOR_TEXT_PRIMARY)
+                      .layoutWeight(1);
+                    if (this.selectedSeconds === this.originalSeconds) {
+                      SymbolGlyph($r('sys.symbol.checkmark'))
+                        .fontSize(17).fontColor([gaIconFg('green', this.appDark)]);
+                    }
+                  }
+                  .width('100%').height(54)
+                  .opacity(this.rightsLocked ? 0.6 : 1)
+                  .onClick((): void => {
+                    if (!this.rightsLocked) { this.selectedSeconds = this.originalSeconds; }
+                  });
+                  GaDivider({ indent: 0 });
+                }
+              }
               ForEach(autoDeleteLabels(), (label: string, idx: number) => {
                 Column() {
                   Row() {
@@ -139,12 +176,15 @@ export struct GroupAutoDeletePage {
                     }
                   }
                   .width('100%').height(54)
-                  .onClick((): void => { this.selectedSeconds = AUTO_DELETE_SECONDS[idx]; });
+                  .opacity(this.rightsLocked ? 0.6 : 1)
+                  .onClick((): void => {
+                    if (!this.rightsLocked) { this.selectedSeconds = AUTO_DELETE_SECONDS[idx]; }
+                  });
                   if (idx < AUTO_DELETE_SECONDS.length - 1) {
                     GaDivider({ indent: 0 });
                   }
                 }
-              }, (label: string, idx: number): string => `ad_${idx}_${label}`);
+              }, (label: string, idx: number): string => `ad_${idx}_${label}_${this.selectedSeconds}_${this.rightsLocked}`);
             }
             .width('100%')
             .padding({
@@ -159,8 +199,8 @@ export struct GroupAutoDeletePage {
 
         GaPageHeader({
           title: str('cp_auto_delete_title'),
-          actionText: this.loadState === 'ready' ? str('save') : '',
-          actionEnabled: this.selectedSeconds !== this.originalSeconds && !this.saving,
+          actionText: this.loadState === 'ready' && !this.rightsLocked ? str('save') : '',
+          actionEnabled: !this.rightsLocked && this.selectedSeconds !== this.originalSeconds && !this.saving,
           busy: this.saving,
           onBack: (): void => { this.navStack?.pop(); },
           onAction: (): void => { this.save(); }

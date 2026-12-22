@@ -39,6 +39,7 @@ export const RIGHT_MANAGE_TOPICS: string = 'manageTopics';
 export const RIGHT_PROMOTE_MEMBERS: string = 'promoteMembers';
 export const RIGHT_MANAGE_VIDEO_CHATS: string = 'manageVideoChats';
 export const RIGHT_MANAGE_TAGS: string = 'manageTags';
+export const RIGHT_MANAGE_DIRECT_MESSAGES: string = 'manageDirectMessages';
 export const RIGHT_SEND_WELCOME_MESSAGES: string = 'sendWelcomeMessages';
 export const RIGHT_IS_ANONYMOUS: string = 'isAnonymous';
 export const RIGHT_POST_STORIES: string = 'postStories';
@@ -178,7 +179,8 @@ export function canManageGroupStatus(status: TdObject | undefined): boolean {
   }
   const r = adminRightsFromTd(status?.['rights'] as TdObject | undefined);
   return r.manageChat || r.changeInfo || r.restrictMembers || r.inviteUsers ||
-    r.promoteMembers || r.deleteMessages || r.pinMessages || r.manageTopics || r.manageTags;
+    r.promoteMembers || r.deleteMessages || r.pinMessages || r.manageTopics ||
+    r.manageTags || r.manageDirectMessages;
 }
 
 export function adminRightValue(r: AdminRights, key: string): boolean {
@@ -193,6 +195,7 @@ export function adminRightValue(r: AdminRights, key: string): boolean {
   if (key === RIGHT_PROMOTE_MEMBERS) { return r.promoteMembers; }
   if (key === RIGHT_MANAGE_VIDEO_CHATS) { return r.manageVideoChats; }
   if (key === RIGHT_MANAGE_TAGS) { return r.manageTags; }
+  if (key === RIGHT_MANAGE_DIRECT_MESSAGES) { return r.manageDirectMessages; }
   if (key === RIGHT_SEND_WELCOME_MESSAGES) { return r.sendWelcomeMessages; }
   if (key === RIGHT_IS_ANONYMOUS) { return r.isAnonymous; }
   if (key === RIGHT_POST_STORIES) { return r.postStories; }
@@ -217,7 +220,7 @@ export function withAdminRight(r: AdminRights, key: string, value: boolean): Adm
     postStories: key === RIGHT_POST_STORIES ? value : r.postStories,
     editStories: key === RIGHT_EDIT_STORIES ? value : r.editStories,
     deleteStories: key === RIGHT_DELETE_STORIES ? value : r.deleteStories,
-    manageDirectMessages: r.manageDirectMessages,
+    manageDirectMessages: key === RIGHT_MANAGE_DIRECT_MESSAGES ? value : r.manageDirectMessages,
     manageTags: key === RIGHT_MANAGE_TAGS ? value : r.manageTags,
     sendWelcomeMessages: key === RIGHT_SEND_WELCOME_MESSAGES ? value : r.sendWelcomeMessages,
     isAnonymous: key === RIGHT_IS_ANONYMOUS ? value : r.isAnonymous

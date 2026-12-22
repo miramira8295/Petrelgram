@@ -55,6 +55,7 @@ export struct GroupOwnershipPage {
   @State private viewMode: string = 'main'; // main | transfer | dissolve
   @State private snapshot: GroupAdminSnapshot | null = null;
   @State private eligibility: TransferEligibility = { status: 'unknown', retryAfter: 0 };
+  @State private eligibilityLoading: boolean = false;
   @State private candidates: TransferCandidate[] = [];
   @State private selectedRecipient: TransferCandidate | null = null;
   @State private transferAck: boolean = false;
@@ -75,8 +76,24 @@ export struct GroupOwnershipPage {
   aboutToAppear(): void {
     this.active = true;
     this.unsubUsers = getUserStore().subscribe((): void => {
-      if (this.active) { this.userEpoch++; }
+      if (!this.active) { return; }
+      this.userEpoch++;
+      this.pruneInvalidCandidates();
     });
+  }
+
+  private pruneInvalidCandidates(): void {
+    const store = getUserStore();
+    const filtered: TransferCandidate[] = this.candidates.filter((c: TransferCandidate): boolean =>
+      !store.isDeleted(c.userId) && !store.isBot(c.userId));
+    if (filtered.length !== this.candidates.length) {
+      this.candidates = filtered;
+    }
+    const sel = this.selectedRecipient;
+    if (sel !== null && (store.isDeleted(sel.userId) || store.isBot(sel.userId))) {
+      this.selectedRecipient = null;
+      this.transferAck = false;
+    }
   }
 
   aboutToDisappear(): void {
@@ -129,19 +146,26 @@ export struct GroupOwnershipPage {
 
   private openTransferView(): void {
     this.viewMode = 'transfer';
+    this.selectedRecipient = null;
     this.transferAck = false;
     this.passwordInput = '';
     this.passwordError = '';
+    this.eligibilityLoading = true;
     this.loadTransferData();
   }
 
   private loadTransferData(): void {
     const snap = this.snapshot;
     if (snap === null) { return; }
+    this.eligibilityLoading = true;
     checkCanTransferOwnership().then((elig: TransferEligibility): void => {
-      if (this.active) { this.eligibility = elig; }
+      if (!this.active) { return; }
+      this.eligibilityLoading = false;
+      this.eligibility = elig;
     }).catch((): void => {
-      if (this.active) { this.eligibility = { status: 'unknown', retryAfter: 0 }; }
+      if (!this.active) { return; }
+      this.eligibilityLoading = false;
+      this.eligibility = { status: 'unknown', retryAfter: 0 };
     });
     this.loadCandidates(snap);
   }
@@ -153,7 +177,8 @@ export struct GroupOwnershipPage {
     try {
       const admins: AdminRow[] = await getAdministrators(this.chatId);
       for (const a of admins) {
-        if (a.userId > 0 && a.userId !== snap.selfUserId && !a.isCreator && !store.isDeleted(a.userId)) {
+        if (a.userId > 0 && a.userId !== snap.selfUserId && !a.isCreator &&
+          !store.isDeleted(a.userId) && !store.isBot(a.userId)) {
           store.ensure(a.userId);
           if (!seen.has(a.userId)) {
             seen.add(a.userId);
@@ -164,7 +189,8 @@ export struct GroupOwnershipPage {
       if (snap.supergroupId > 0 && out.length < 10) {
         const page = await getSupergroupMembersPage(snap.supergroupId, 'all', '', 0, 50);
         for (const m of page.members) {
-          if (m.userId > 0 && m.userId !== snap.selfUserId && !m.isCreator && !store.isDeleted(m.userId) && !seen.has(m.userId)) {
+          if (m.userId > 0 && m.userId !== snap.selfUserId && !m.isCreator &&
+            !store.isDeleted(m.userId) && !store.isBot(m.userId) && !seen.has(m.userId)) {
             store.ensure(m.userId);
             seen.add(m.userId);
             out.push({ userId: m.userId, name: store.displayName(m.userId) || `${m.userId}`, isAdmin: m.isAdmin });
@@ -179,7 +205,8 @@ export struct GroupOwnershipPage {
           const sender = m['member_id'] as TdObject | undefined;
           const uid: number = (sender?.['user_id'] as number | undefined) ?? 0;
           const statusType: string = ((m['status'] as TdObject | undefined)?.['@type'] as string | undefined) ?? '';
-          if (uid > 0 && uid !== snap.selfUserId && statusType !== 'chatMemberStatusCreator' && !store.isDeleted(uid) && !seen.has(uid)) {
+          if (uid > 0 && uid !== snap.selfUserId && statusType !== 'chatMemberStatusCreator' &&
+            !store.isDeleted(uid) && !store.isBot(uid) && !seen.has(uid)) {
             store.ensure(uid);
             seen.add(uid);
             out.push({ userId: uid, name: store.displayName(uid) || `${uid}`, isAdmin: statusType === 'chatMemberStatusAdministrator' });
@@ -191,9 +218,7 @@ export struct GroupOwnershipPage {
     }
     if (!this.active) { return; }
     this.candidates = out;
-    if (this.selectedRecipient === null && out.length > 0) {
-      this.selectedRecipient = out[0];
-    }
+    this.pruneInvalidCandidates();
   }
 
   private displayCandidateName(c: TransferCandidate): string {
@@ -202,6 +227,7 @@ export struct GroupOwnershipPage {
   }
 
   private eligibilityMessage(): string {
+    if (this.eligibilityLoading) { return str('ga_loading'); }
     if (this.eligibility.status === 'ok') { return str('ga_transfer_elig_ok'); }
     if (this.eligibility.status === 'password_needed') { return str('ga_transfer_elig_2fa_needed'); }
     if (this.eligibility.status === 'password_too_fresh') {
@@ -243,7 +269,8 @@ export struct GroupOwnershipPage {
 
   private canDissolve(): boolean {
     const snap = this.snapshot;
-    return snap !== null && !this.busy && this.dissolveAck &&
+    return snap !== null && snap.canBeDeletedForAllUsers === true && snap.title.trim() !== '' &&
+      !this.busy && this.dissolveAck &&
       this.confirmTitleInput.trim() === snap.title.trim();
   }
 
@@ -406,6 +433,9 @@ export struct GroupOwnershipPage {
                 .borderRadius(14)
                 .backgroundColor(gaSurfaceBg(this.appDark))
                 .onClick((): void => {
+                  if (this.selectedRecipient?.userId !== item.userId) {
+                    this.transferAck = false;
+                  }
                   this.selectedRecipient = item;
                   this.sheetOpen = false;
                 });
@@ -432,10 +462,32 @@ export struct GroupOwnershipPage {
           }
           .width(30)
           .height(30)
+          .enabled(!this.busy)
+          .opacity(this.busy ? 0.4 : 1)
           .backgroundColor(gaSurfaceBg(this.appDark))
-          .onClick((): void => { this.sheetOpen = false; });
+          .onClick((): void => {
+            if (!this.busy) { this.sheetOpen = false; }
+          });
         }
         .width('100%');
+
+        if (this.snapshot !== null && this.selectedRecipient !== null) {
+          Column({ space: 4 }) {
+            Text(`${this.snapshot.title} → ${this.displayCandidateName(this.selectedRecipient)}`)
+              .fontSize(14.5)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(COLOR_TEXT_PRIMARY)
+              .width('100%');
+            Text(str('ga_transfer_final_warning'))
+              .fontSize(12.5)
+              .fontColor(gaDangerColor(this.appDark))
+              .width('100%');
+          }
+          .width('100%')
+          .padding(12)
+          .borderRadius(12)
+          .backgroundColor(gaSoftFill('red', this.appDark));
+        }
 
         Text(str('ga_transfer_2fa_hint'))
           .fontSize(13.5)
@@ -526,26 +578,28 @@ export struct GroupOwnershipPage {
                 .width('100%')
                 .padding({ top: 6, bottom: 4 });
 
-              GaSectionHeader({ title: str('ga_danger_section') });
-              GaNavRow({
-                icon: 'sys.symbol.trash',
-                tint: 'red',
-                danger: true,
-                title: str('ga_dissolve_title'),
-                subtitle: str('ga_dissolve_entry_sub'),
-                showDivider: false,
-                onTap: (): void => {
-                  this.confirmTitleInput = '';
-                  this.dissolveAck = false;
-                  this.viewMode = 'dissolve';
-                }
-              });
-              Text(str('ga_dissolve_footer_note'))
-                .fontSize(12)
-                .lineHeight(18)
-                .fontColor(COLOR_TEXT_SECONDARY)
-                .width('100%')
-                .padding({ top: 6, bottom: 8 });
+              if (this.snapshot.canBeDeletedForAllUsers && this.snapshot.title.trim() !== '') {
+                GaSectionHeader({ title: str('ga_danger_section') });
+                GaNavRow({
+                  icon: 'sys.symbol.trash',
+                  tint: 'red',
+                  danger: true,
+                  title: str('ga_dissolve_title'),
+                  subtitle: str('ga_dissolve_entry_sub'),
+                  showDivider: false,
+                  onTap: (): void => {
+                    this.confirmTitleInput = '';
+                    this.dissolveAck = false;
+                    this.viewMode = 'dissolve';
+                  }
+                });
+                Text(str('ga_dissolve_footer_note'))
+                  .fontSize(12)
+                  .lineHeight(18)
+                  .fontColor(COLOR_TEXT_SECONDARY)
+                  .width('100%')
+                  .padding({ top: 6, bottom: 8 });
+              }
             }
             .width('100%')
             .padding({
@@ -758,12 +812,28 @@ export struct GroupOwnershipPage {
         showClose: false,
         dragBar: true,
         backgroundColor: gaPageBg(this.appDark),
-        onDisappear: (): void => { this.sheetOpen = false; }
+        onWillDismiss: (action: DismissSheetAction): void => {
+          if (!this.busy) {
+            action.dismiss();
+          }
+        },
+        onDisappear: (): void => {
+          if (!this.busy) {
+            this.sheetOpen = false;
+          }
+        }
       });
     }
     .hideTitleBar(true)
     .onReady((ctx: NavDestinationContext): void => { this.handleReady(ctx); })
     .onShown((): void => { markChatDestShown(this.chatDestToken); })
-    .onHidden((): void => { markChatDestHidden(this.chatDestToken, false); });
+    .onHidden((): void => { markChatDestHidden(this.chatDestToken, false); })
+    .onBackPressed((): boolean => {
+      if (this.viewMode !== 'main') {
+        this.viewMode = 'main';
+        return true;
+      }
+      return false;
+    });
   }
 }

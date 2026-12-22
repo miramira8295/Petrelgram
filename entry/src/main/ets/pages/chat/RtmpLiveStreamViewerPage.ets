@@ -1,4 +1,4 @@
-import { PiPWindow, router } from '@kit.ArkUI';
+import { PiPWindow, router, window } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { systemPipManager } from '../../services/SystemPipManager';
 import { shouldBindLivePageSurface } from '../../util/systemPipPolicy';
@@ -9,22 +9,24 @@ import {
 import { MessageEntry } from '../../store/MessageEntry';
 import { MessageStore } from '../../store/MessageStore';
 import {
-  GroupCallStreamInfo, LiveStreamState, emptyLiveStreamState
+  GroupCallStreamInfo, LiveStreamState, VideoChatRtmpUrl, emptyLiveStreamState
 } from '../../tdkit/GroupCallTypes';
-import { getTdClient, getUserStore } from '../../tdkit/Globals';
+import { getChatStore, getTdClient, getUserStore } from '../../tdkit/Globals';
 import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
-import { endGroupCall, getGroupCall, leaveGroupCall } from '../../tdkit/GroupCallApi';
+import {
+  endGroupCall, getGroupCall, getVideoChatInviteLink, getVideoChatRtmpUrl,
+  leaveGroupCall, replaceVideoChatRtmpUrl, setVideoChatTitle,
+  toggleGroupCallAreMessagesAllowed
+} from '../../tdkit/GroupCallApi';
+import { groupCallGone } from '../../util/liveCallState';
 import { TgcallsGroupSession, TgcallsJoinResult } from '../../services/TgcallsGroupSession';
 import { liveStreamBackgroundTask } from '../../services/LiveStreamBackgroundTask';
-import {
-  confirmAdminLeaveLiveStream, confirmLeaveLiveStream, setLiveStreamFullscreen,
-  setLiveStreamKeepScreenOn
-} from './LiveViewerUi';
+import { setLiveStreamFullscreen, setLiveStreamKeepScreenOn } from './LiveViewerUi';
 import {
   FloatingLiveDescriptor, FloatingLiveSessionHandoff, floatingLiveWindow
 } from './LiveFloatingWindow';
 import {
-  KEY_POWER_CALL_ANIMATIONS, powerAnimationDuration, powerFeatureEnabled
+  KEY_POWER_CALL_ANIMATIONS, powerAnimationDuration
 } from '../../store/AppSettings';
 import {
   LIVE_PHASE_AUDIO, LIVE_PHASE_NONE, LIVE_PHASE_RECOVERING, LIVE_PHASE_WAITING,
@@ -39,21 +41,23 @@ import {
   sameLiveInteraction
 } from '../../util/liveInteractionPresentation';
 import { LiveInteractionBubble } from './LiveInteractionBubble';
+import {
+  LV_MEDIA_INSET, LV_MEDIA_RADIUS, LV_VIDEO_HUD_BG, LV_VIDEO_PILL_BG, LV_VIDEO_PILL_BORDER,
+  LiveAudioStage, LiveConfirmSheetBody, LivePulseDot, LiveRoomSettingsSheetBody,
+  LiveRtmpUrlSheetBody, LiveSheetHeader, LiveStateOverlay, LiveViewerHeader,
+  copyTextToClipboard, lvAccent, lvAccentWash, lvHairline, lvLiveDotRed, lvOrange,
+  lvPageBg, lvPeach, lvRed, lvRose, lvSheetBg, lvSurfaceBg, lvTextPrimary,
+  lvTextSecondary, syncLiveStatusBar
+} from './LiveV8Shared';
 import { openWebUrl } from '../../util/webBrowserNav';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
 import { guardKey } from '../../util/keyGuard';
 import { plural, str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
+import { KEY_APP_DARK } from '../../util/theme';
+import { showToast } from '../../util/toast';
 import { logE, logI } from '../../util/log';
 
-const LIVE_BACKGROUND: string = '#0A1117';
-const LIVE_PANEL: string = '#101A23';
-const LIVE_PANEL_ALT: string = '#16232D';
-const LIVE_TEXT: string = '#F3F7F9';
-const LIVE_SUBTEXT: string = '#8FA0AD';
-const LIVE_RED: string = '#FF405C';
-const LIVE_GREEN: string = '#39D98A';
-const LIVE_ACCENT: string = '#4C9AFF';
 const STREAM_RECONNECT_GRACE_MS: number = 8000;
 const STREAM_STALL_MS: number = 15000;
 const HEALTH_INTERVAL_MS: number = 4000;
@@ -144,17 +148,23 @@ function chatInteraction(
 
 @Component
 struct RtmpVideoStage {
+  @Prop dark: boolean = false;
   @Prop presentation: LiveViewerMediaPresentation;
   @Prop channelTitle: string;
+  @Prop channelAvatar: string = '';
+  @Prop channelSeed: number = 0;
   @Prop hasVideo: boolean;
   @Prop recovering: boolean;
   @Prop fullscreen: boolean = false;
   @Prop fullscreenAvailable: boolean = false;
-  @Prop pulseExpanded: boolean;
+  @Prop canManageLive: boolean = false;
+  @Prop stageHeight: number = 212;
+  @Prop compact: boolean = false;
   onSurfaceReady: (surfaceId: string, width: number, height: number) => void = (): void => {};
   onSurfaceGone: (surfaceId: string) => void = (): void => {};
   onFullscreenToggle: () => void = (): void => {};
   onRetry: () => void = (): void => {};
+  onOpenRtmpUrl: () => void = (): void => {};
   private controller: XComponentController = new XComponentController();
   private surfaceId: string = '0';
 
@@ -175,28 +185,13 @@ struct RtmpVideoStage {
     this.onSurfaceGone(surfaceId);
   }
 
-  private badgeColor(): string {
-    if (this.presentation.badgeTone === 'live') { return '#D9FF405C'; }
-    if (this.presentation.badgeTone === 'danger') { return '#C8D94B55'; }
-    if (this.presentation.badgeTone === 'waiting') { return '#C88D692D'; }
-    if (this.presentation.badgeTone === 'audio') { return '#C839D98A'; }
-    if (this.presentation.badgeTone === 'muted') { return '#B84A5964'; }
-    return '#C8336FA8';
-  }
-
   private badgeDotColor(): string {
     if (this.presentation.badgeTone === 'live' || this.presentation.badgeTone === 'danger') {
-      return LIVE_RED;
+      return lvLiveDotRed();
     }
-    if (this.presentation.badgeTone === 'audio') { return LIVE_GREEN; }
+    if (this.presentation.badgeTone === 'audio') { return lvAccent(this.dark); }
     if (this.presentation.badgeTone === 'waiting') { return '#E3A23A'; }
-    if (this.presentation.badgeTone === 'muted') { return LIVE_SUBTEXT; }
-    return LIVE_ACCENT;
-  }
-
-  private channelInitial(): string {
-    const value = this.channelTitle.trim();
-    return value !== '' ? value.substring(0, 1).toUpperCase() : 'L';
+    return lvTextSecondary(this.dark);
   }
 
   aboutToDisappear(): void {
@@ -222,106 +217,84 @@ struct RtmpVideoStage {
         .onDestroy((): void => this.releaseSurface())
         .width('100%').height('100%');
 
-      if (this.presentation.kind !== 'video') {
-        Column()
-          .width('100%').height('100%')
-          .backgroundColor(this.hasVideo ? '#66101920' : '#F00B1218');
-        Column({ space: 8 }) {
-          Stack({ alignContent: Alignment.Center }) {
-            Circle({ width: this.presentation.kind === 'audio' ? 68 : 52,
-              height: this.presentation.kind === 'audio' ? 68 : 52 })
-              .fill(this.presentation.kind === 'audio' ? LIVE_ACCENT : '#283B49')
-              .opacity(this.presentation.pulse && this.pulseExpanded ? 0.62 : 1)
-              .scale({
-                x: this.presentation.pulse && this.pulseExpanded ? 1.06 : 0.96,
-                y: this.presentation.pulse && this.pulseExpanded ? 1.06 : 0.96
-              });
-            if (this.presentation.kind === 'audio') {
-              Text(this.channelInitial())
-                .fontSize(23).fontWeight(FontWeight.Bold).fontColor(Color.White);
-            } else if (this.presentation.showProgress) {
-              LoadingProgress().width(27).height(27).color('#65A9FF');
-            } else if (this.presentation.kind === 'error' ||
-              this.presentation.kind === 'invalid') {
-              SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
-                .fontSize(25).fontColor([LIVE_RED]);
-            } else {
-              SymbolGlyph($r('sys.symbol.play_fill')).fontSize(20).fontColor([Color.White]);
-            }
-          }
-          .width(74).height(74);
-          Text(this.presentation.kind === 'audio' && this.channelTitle !== ''
-            ? this.channelTitle : this.presentation.title)
-            .fontSize(15).fontWeight(FontWeight.Bold).fontColor(LIVE_TEXT)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-          Text(this.presentation.detail)
-            .fontSize(12).fontColor(LIVE_SUBTEXT).textAlign(TextAlign.Center)
-            .maxLines(2);
-          if (this.presentation.retryable && this.presentation.actionText !== '') {
-            Row({ space: 6 }) {
-              SymbolGlyph($r('sys.symbol.arrow_clockwise')).fontSize(13).fontColor([Color.White]);
-              Text(this.presentation.actionText)
-                .fontSize(12).fontWeight(FontWeight.Medium).fontColor(Color.White);
-            }
-            .height(32).padding({ left: 11, right: 12 })
-            .backgroundColor('#C83390EC').borderRadius(16)
-            .accessibilityText(this.presentation.actionText)
-            .onClick((): void => this.onRetry());
-          }
-        }
-        .transition(TransitionEffect.OPACITY.animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
-        }));
+      if (this.presentation.kind === 'audio' && !this.hasVideo) {
+        LiveAudioStage({
+          dark: this.dark,
+          badgeText: this.presentation.badgeText || str('lv_audio_live_badge'),
+          name: this.channelTitle || this.presentation.title,
+          statusText: str('lv_listening_status'),
+          avatarPath: this.channelAvatar,
+          colorSeed: this.channelSeed,
+          speaking: this.presentation.pulse,
+          stageHeight: this.fullscreen ? 300 : this.stageHeight,
+          compact: this.compact
+        });
+      } else if (this.presentation.kind !== 'video') {
+        LiveStateOverlay({
+          dark: this.dark,
+          overVideo: this.hasVideo,
+          loading: this.presentation.showProgress,
+          icon: this.presentation.kind === 'error' || this.presentation.kind === 'invalid'
+            ? 'sys.symbol.exclamationmark_circle'
+            : (this.presentation.kind === 'waiting'
+              ? 'sys.symbol.dot_radiowaves_left_and_right'
+              : 'sys.symbol.play_circle'),
+          title: this.presentation.title,
+          detail: this.presentation.detail,
+          actionText: this.presentation.retryable ? this.presentation.actionText : '',
+          secondaryActionText: this.canManageLive && this.presentation.kind === 'waiting'
+            ? str('lv_view_rtmp_key') : '',
+          onAction: (): void => { this.onRetry(); },
+          onSecondaryAction: (): void => { this.onOpenRtmpUrl(); }
+        });
       }
 
-      Column() {
-        if (this.presentation.badgeText !== '') {
-          Row({ space: 6 }) {
-            Circle({ width: 7, height: 7 }).fill(this.badgeDotColor())
-              .opacity(this.presentation.pulse && this.pulseExpanded ? 1 : 0.62)
-              .scale({
-                x: this.presentation.pulse && this.pulseExpanded ? 1.14 : 0.9,
-                y: this.presentation.pulse && this.pulseExpanded ? 1.14 : 0.9
-              });
-            Text(this.presentation.badgeText)
-              .fontSize(10).fontWeight(FontWeight.Bold).fontColor(Color.White);
-          }
-          .padding({ left: 9, right: 10, top: 5, bottom: 5 })
-          .backgroundColor(this.badgeColor()).borderRadius(12)
-          .alignSelf(ItemAlign.Start).margin({ left: 12, top: 12 });
+      if (this.presentation.kind === 'video' && this.presentation.badgeText !== '') {
+        // HWC-safe translucent pill over XComponent (NO backdropBlur!)
+        Row({ space: 6 }) {
+          LivePulseDot({
+            dotSize: 7,
+            dotColor: this.badgeDotColor(),
+            pulsing: this.presentation.pulse
+          });
+          Text(this.presentation.badgeText)
+            .fontSize(11.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(Color.White);
         }
-        Blank();
-        if (this.presentation.kind === 'recovering') {
-          Text(this.presentation.detail)
-            .fontSize(12).fontColor(Color.White)
-            .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-            .backgroundColor('#A61C2730').borderRadius(12)
-            .alignSelf(ItemAlign.Center).margin({ bottom: 12 });
-        }
+        .padding({ left: 10, right: 10, top: 5, bottom: 5 })
+        .borderRadius(20)
+        .backgroundColor(LV_VIDEO_PILL_BG)
+        .border({ width: 1, color: LV_VIDEO_PILL_BORDER })
+        .position({ x: 12, y: 12 });
       }
-      .width('100%').height('100%');
 
-      if (!this.fullscreen && this.fullscreenAvailable) {
+      if (!this.fullscreen && this.fullscreenAvailable && this.hasVideo) {
         Column() {
           Blank();
           Row() {
             Blank();
             Button({ type: ButtonType.Circle }) {
               SymbolGlyph($r('sys.symbol.arrow_up_left_and_arrow_down_right'))
-                .fontSize(20).fontColor([Color.White]);
+                .fontSize(16)
+                .fontColor([Color.White]);
             }
-            .width(40).height(40).backgroundColor('#A617222B')
-            .border({ width: 1, color: '#42FFFFFF' })
-            .stateEffect(true).accessibilityText($r('app.string.lv_enter_fullscreen'))
+            .width(36).height(36)
+            .backgroundColor(LV_VIDEO_PILL_BG)
+            .border({ width: 1, color: LV_VIDEO_PILL_BORDER })
+            .stateEffect(true)
+            .accessibilityText($r('app.string.lv_enter_fullscreen'))
             .onClick((): void => this.onFullscreenToggle());
           }.width('100%');
         }
-        .width('100%').height('100%').padding({ right: 10, bottom: 10 });
+        .width('100%').height('100%').padding({ right: 10, bottom: 10 })
+        .hitTestBehavior(HitTestMode.Transparent);
       }
     }
-    .width('100%').height(this.fullscreen ? '100%' : '220vp')
-    .backgroundColor(Color.Black)
-    .borderRadius(this.fullscreen ? 0 : 14)
+    .width('100%')
+    .height(this.fullscreen ? '100%' : this.stageHeight)
+    .backgroundColor(this.hasVideo ? '#0E201D' : lvSurfaceBg(this.dark))
+    .borderRadius(this.fullscreen ? 0 : LV_MEDIA_RADIUS)
     .clip(true)
     .onAreaChange((_old: Area, _area: Area): void => {
       setTimeout((): void => this.refreshSurfaceSize(), 30);
@@ -333,6 +306,8 @@ struct RtmpVideoStage {
 @Component
 struct RtmpLiveStreamViewerPage {
   @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
+  @StorageProp(KEY_APP_DARK) @Watch('onThemeOrFullscreenChange') private appDark: boolean = false;
+  @StorageProp('screenHeightVp') private screenH: number = 800;
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
   @StorageProp('cutoutTopSafeHeight') cutoutTopSafe: number = 0;
@@ -347,7 +322,6 @@ struct RtmpLiveStreamViewerPage {
   @State @Watch('syncMessagesData') messages: LiveInteractionEntry[] = [];
   @State draft: string = '';
   @State sending: boolean = false;
-  @State pulseExpanded: boolean = false;
   @State isFullscreen: boolean = false;
   @State fullscreenTransitioning: boolean = false;
   @State fullscreenTransitionLabel: string = '';
@@ -355,6 +329,7 @@ struct RtmpLiveStreamViewerPage {
   @State fullscreenMessagePreview: string = '';
   @State minimizeInProgress: boolean = false;
   @State canManageLive: boolean = false;
+  @State isOwner: boolean = false;
   @State endingLive: boolean = false;
   @State visualMediaReady: boolean = false;
   @State headerStateResolved: boolean = false;
@@ -372,6 +347,15 @@ struct RtmpLiveStreamViewerPage {
   @State channelHistoryState: string = 'ready';
   @State channelHistoryError: string = '';
   @State videoAspectRatio: number = 0;
+  @State private keyboardHeightVp: number = 0;
+  @State private activeSheetOpen: boolean = false;
+  @State private activeSheetKind: string = ''; // fallback | leave | manage | confirmEnd | rtmpUrl | roomSettings
+  @State private pendingFallbackText: string = '';
+  @State private rtmpUrl: VideoChatRtmpUrl = { url: '', streamKey: '' };
+  @State private rtmpUrlLoading: boolean = false;
+  @State private roomSettingsBusy: boolean = false;
+  @State private channelAvatarPath: string = '';
+  @State private channelMemberCount: number = 0;
   private groupCallId: number = 0;
   private chatId: number = 0;
   private initialTitle: string = '';
@@ -388,8 +372,9 @@ struct RtmpLiveStreamViewerPage {
   private recoveryUiTimer: number = -1;
   private recoveryCountdownTimer: number = -1;
   private healthTimer: number = -1;
-  private pulseTimer: number = -1;
   private fullscreenPreviewTimer: number = -1;
+  private keyboardWin: window.Window | null = null;
+  private keyboardCb: ((h: number) => void) | null = null;
   private groupCallRefreshInFlight: boolean = false;
   private joinedAt: number = 0;
   private lastPartAt: number = 0;
@@ -429,9 +414,141 @@ struct RtmpLiveStreamViewerPage {
     .scale({ x: 0.92, y: 0.92 })
   }
 
+  private onThemeOrFullscreenChange(): void {
+    syncLiveStatusBar(
+      this.getUIContext().getHostContext() as common.UIAbilityContext,
+      this.appDark || this.isFullscreen
+    );
+  }
+
+  private bindKeyboardListener(): void {
+    try {
+      const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+      window.getLastWindow(ctx).then((win: window.Window): void => {
+        if (!this.pageActive) { return; }
+        this.keyboardWin = win;
+        this.keyboardCb = (heightPx: number): void => {
+          if (!this.pageActive) { return; }
+          const vp: number = Math.max(0, Math.round(this.getUIContext().px2vp(heightPx)));
+          this.getUIContext().animateTo({
+            duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 200),
+            curve: Curve.EaseOut
+          }, (): void => {
+            this.keyboardHeightVp = vp;
+          });
+        };
+        win.on('keyboardHeightChange', this.keyboardCb);
+      }).catch((): void => {});
+    } catch (_) {}
+  }
+
+  private unbindKeyboardListener(): void {
+    if (this.keyboardWin !== null && this.keyboardCb !== null) {
+      try { this.keyboardWin.off('keyboardHeightChange', this.keyboardCb); } catch (_) {}
+    }
+    this.keyboardWin = null;
+    this.keyboardCb = null;
+  }
+
+  private openSheet(kind: string): void {
+    this.activeSheetKind = kind;
+    this.leaveDialogOpen = kind === 'leave' || kind === 'manage' || kind === 'confirmEnd';
+    this.activeSheetOpen = true;
+    if (kind === 'rtmpUrl') {
+      this.loadRtmpUrl();
+    }
+  }
+
+  private closeSheet(): void {
+    this.activeSheetOpen = false;
+    this.leaveDialogOpen = false;
+    this.activeSheetKind = '';
+  }
+
+  private loadRtmpUrl(): void {
+    if (this.chatId === 0 || this.rtmpUrlLoading) { return; }
+    this.rtmpUrlLoading = true;
+    getVideoChatRtmpUrl(getTdClient(), this.chatId).then((res: VideoChatRtmpUrl): void => {
+      if (!this.pageActive) { return; }
+      this.rtmpUrl = res;
+      this.rtmpUrlLoading = false;
+    }).catch((err: TdError): void => {
+      if (!this.pageActive) { return; }
+      this.rtmpUrlLoading = false;
+      showToast(err.message || str('lv_rtmp_load_failed'), 1700);
+    });
+  }
+
+  private resetRtmpStreamKey(): void {
+    if (this.chatId === 0 || this.rtmpUrlLoading) { return; }
+    this.rtmpUrlLoading = true;
+    replaceVideoChatRtmpUrl(getTdClient(), this.chatId).then((res: VideoChatRtmpUrl): void => {
+      if (!this.pageActive) { return; }
+      this.rtmpUrl = res;
+      this.rtmpUrlLoading = false;
+      showToast(str('lv_rtmp_reset_done'), 1600);
+    }).catch((err: TdError): void => {
+      if (!this.pageActive) { return; }
+      this.rtmpUrlLoading = false;
+      showToast(err.message || str('ga_failed'), 1700);
+    });
+  }
+
+  private saveRoomTitle(nextTitle: string): void {
+    if (this.groupCallId <= 0 || this.roomSettingsBusy) { return; }
+    this.roomSettingsBusy = true;
+    setVideoChatTitle(getTdClient(), this.groupCallId, nextTitle).then((): void => {
+      if (!this.pageActive) { return; }
+      this.roomSettingsBusy = false;
+      this.initialTitle = nextTitle;
+      liveStreamBackgroundTask.setTitle(nextTitle);
+      showToast(str('ga_saved'), 1400);
+      this.refreshGroupCall('改标题'); // i18n-exempt: diagnostic trace tag, console only
+    }).catch((err: TdError): void => {
+      if (!this.pageActive) { return; }
+      this.roomSettingsBusy = false;
+      showToast(err.message || str('ga_failed'), 1700);
+    });
+  }
+
+  private toggleRoomMessagesAllowed(allowed: boolean): void {
+    if (this.groupCallId <= 0 || this.roomSettingsBusy) { return; }
+    this.roomSettingsBusy = true;
+    toggleGroupCallAreMessagesAllowed(getTdClient(), this.groupCallId, allowed).then((): void => {
+      if (!this.pageActive) { return; }
+      this.roomSettingsBusy = false;
+      this.refreshGroupCall('切换互动开关'); // i18n-exempt: diagnostic trace tag, console only
+    }).catch((err: TdError): void => {
+      if (!this.pageActive) { return; }
+      this.roomSettingsBusy = false;
+      showToast(err.message || str('ga_failed'), 1700);
+    });
+  }
+
+  private copyInviteLink(): void {
+    if (this.groupCallId <= 0 || this.roomSettingsBusy) { return; }
+    this.roomSettingsBusy = true;
+    getVideoChatInviteLink(getTdClient(), this.groupCallId, false).then((url: string): void => {
+      if (!this.pageActive) { return; }
+      this.roomSettingsBusy = false;
+      if (url !== '') {
+        copyTextToClipboard(url, str('lv_invite_link_copied'));
+      } else {
+        showToast(str('ga_failed'), 1500);
+      }
+    }).catch((err: TdError): void => {
+      if (!this.pageActive) { return; }
+      this.roomSettingsBusy = false;
+      showToast(err.message || str('ga_failed'), 1700);
+    });
+  }
+
   aboutToAppear(): void {
     this.pageActive = true;
-    setLiveStreamKeepScreenOn(this.getUIContext().getHostContext() as common.UIAbilityContext, true);
+    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    setLiveStreamKeepScreenOn(ctx, true);
+    syncLiveStatusBar(ctx, this.appDark || this.isFullscreen);
+    this.bindKeyboardListener();
     this.interactionUnreadCount = 0;
     this.interactionSnapshotReady = false;
     const params = this.getUIContext().getRouter().getParams() as Record<string, Object> | undefined;
@@ -442,6 +559,13 @@ struct RtmpLiveStreamViewerPage {
       ? ((params['initialTitle'] as string | undefined) ?? '') : '';
     this.initialParticipantCount = params !== undefined
       ? ((params['initialParticipantCount'] as number | undefined) ?? 0) : 0;
+    if (this.chatId !== 0) {
+      const entry = getChatStore().entryOf(this.chatId);
+      if (entry !== undefined) {
+        this.channelAvatarPath = entry.avatarPath;
+      }
+      this.channelMemberCount = getChatStore().supergroupMemberCount(this.chatId);
+    }
     if (this.groupCallId <= 0) {
       this.setMediaStatus(str('lv_invalid_room'));
       return;
@@ -470,11 +594,10 @@ struct RtmpLiveStreamViewerPage {
       this.channelMessageStore.open(undefined, true);
       this.resolveChannelSendPermission();
     }
-    this.startPulse();
     this.startHealthMonitor();
     const handoff = floatingLiveWindow.takeSeamlessSession(this.groupCallId, true);
     if (handoff !== null) { this.adoptSeamlessSession(handoff); }
-    liveStreamBackgroundTask.start(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
+    liveStreamBackgroundTask.start(ctx, false, false, this.displayTitle());
     if (handoff === null) { this.replaceSession('首次加入'); } // i18n-exempt: diagnostic trace tag, console only
     this.refreshGroupCall('首次查询'); // i18n-exempt: diagnostic trace tag, console only
   }
@@ -1124,8 +1247,11 @@ struct RtmpLiveStreamViewerPage {
       const canBeManaged = (groupCall['can_be_managed'] as boolean | undefined) ?? false;
       const isOwned = (groupCall['is_owned'] as boolean | undefined) ?? false;
       this.canManageLive = canBeManaged || isOwned;
+      this.isOwner = isOwned;
+      const nextTitle = (groupCall['title'] as string | undefined) ?? this.state.title;
+      if (nextTitle !== '') { liveStreamBackgroundTask.setTitle(nextTitle); }
       const next: LiveStreamState = {
-        title: (groupCall['title'] as string | undefined) ?? this.state.title,
+        title: nextTitle,
         isActive: (groupCall['is_active'] as boolean | undefined) ?? this.state.isActive,
         isRtmpStream: (groupCall['is_rtmp_stream'] as boolean | undefined) ?? true,
         isJoined: (groupCall['is_joined'] as boolean | undefined) ?? this.state.isJoined,
@@ -1135,7 +1261,17 @@ struct RtmpLiveStreamViewerPage {
         participantCount: (groupCall['participant_count'] as number | undefined) ??
           this.state.participantCount,
         streams: this.state.streams,
-        error: this.state.error
+        error: this.state.error,
+        canBeManaged,
+        isOwned,
+        canToggleAreMessagesAllowed: (groupCall['can_toggle_are_messages_allowed'] as boolean | undefined) ?? false,
+        muteNewParticipants: (groupCall['mute_new_participants'] as boolean | undefined) ?? false,
+        canToggleMuteNewParticipants: (groupCall['can_toggle_mute_new_participants'] as boolean | undefined) ?? false,
+        scheduledStartDate: (groupCall['scheduled_start_date'] as number | undefined) ?? 0,
+        enabledStartNotification: (groupCall['enabled_start_notification'] as boolean | undefined) ?? false,
+        recordDuration: (groupCall['record_duration'] as number | undefined) ?? 0,
+        isVideoRecorded: (groupCall['is_video_recorded'] as boolean | undefined) ?? false,
+        canDeleteMessages: (groupCall['can_delete_messages'] as boolean | undefined) ?? false
       };
       if (this.liveStore !== null) {
         this.liveStore.applyGroupCall(groupCall);
@@ -1149,7 +1285,27 @@ struct RtmpLiveStreamViewerPage {
         `lastPartAgo=${this.lastPartAt > 0 ? Date.now() - this.lastPartAt : -1}`
       );
     } catch (caught) {
-      const error = caught as Error;
+      const error = caught as TdError;
+      if (groupCallGone(error.code ?? 0)) {
+        this.headerStateResolved = true;
+        this.headerQueryFailed = false;
+        this.clearRecoveryTimer();
+        this.clearRecoveryUi();
+        const endedState: LiveStreamState = {
+          title: this.state.title,
+          isActive: false,
+          isRtmpStream: true,
+          isJoined: false,
+          needRejoin: false,
+          canSendMessages: false,
+          areMessagesAllowed: false,
+          participantCount: 0,
+          streams: this.state.streams,
+          error: ''
+        };
+        this.onLiveState(endedState);
+        return;
+      }
       if (!this.hasJoinedOnce) { this.headerQueryFailed = true; }
       logE(`[RtmpLiveStream] health check failed reason=${reason}: ${error.message}`);
     } finally {
@@ -1158,7 +1314,9 @@ struct RtmpLiveStreamViewerPage {
   }
 
   private resumeAfterForeground(): void {
-    liveStreamBackgroundTask.start(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
+    liveStreamBackgroundTask.start(
+      this.getUIContext().getHostContext() as common.UIAbilityContext, false, false, this.displayTitle()
+    );
     this.session?.resumeMedia();
     this.restoreSurface();
     this.applyCurrentVideoChannel(true);
@@ -1171,49 +1329,55 @@ struct RtmpLiveStreamViewerPage {
     }
   }
 
-  private startPulse(): void {
-    this.pulseTimer = setInterval((): void => {
-      if (!powerFeatureEnabled(KEY_POWER_CALL_ANIMATIONS)) {
-        this.pulseExpanded = false;
-        return;
-      }
-      this.pulseExpanded = !this.pulseExpanded;
-    }, 780);
-  }
-
   private sendMessage(text?: string): void {
     if (this.sending || !this.interactionPresentation().composerEnabled) { return; }
     const value = (text ?? this.draft).trim();
     if (value === '') { return; }
     this.lastFailedInteractionText = value;
     this.interactionSendError = '';
+    const callStore = this.messageStore;
+    const callCanSend = this.state.areMessagesAllowed && this.state.canSendMessages && callStore !== null;
+    if (!callCanSend) {
+      // Decision 1A: NEVER silently post live comments/emojis to channel history.
+      if (this.channelCanSendMessages && this.channelMessageStore !== null) {
+        this.pendingFallbackText = value;
+        this.openSheet('fallback');
+      } else {
+        this.interactionSendError = str('lv_no_message_channel');
+      }
+      return;
+    }
     this.sending = true;
-    this.sendInteractionMessage(value).then((): void => {
+    callStore.send(value).then((): void => {
       if (text === undefined) { this.draft = ''; }
+      this.pendingFallbackText = '';
     }).catch((caught: Error): void => {
+      // Preserve draft & surface explicit retry + optional confirmed fallback to channel.
+      this.pendingFallbackText = value;
       this.interactionSendError = str('lv_send_failed', caught.message);
     }).finally((): void => {
       this.sending = false;
     });
   }
 
-  private sendInteractionMessage(value: string): Promise<void> {
-    const callStore = this.messageStore;
+  private confirmSendFallbackToChannel(): void {
+    const value = this.pendingFallbackText.trim();
     const channelStore = this.channelMessageStore;
-    const callCanSend = this.state.areMessagesAllowed && this.state.canSendMessages &&
-      callStore !== null;
-    if (callCanSend && callStore !== null) {
-      return callStore.send(value).catch((error: Error): Promise<void> => {
-        if (this.channelCanSendMessages && channelStore !== null) {
-          return channelStore.sendAsync(value);
-        }
-        return Promise.reject(error);
-      });
+    this.closeSheet();
+    if (value === '' || !this.channelCanSendMessages || channelStore === null || this.sending) {
+      return;
     }
-    if (this.channelCanSendMessages && channelStore !== null) {
-      return channelStore.sendAsync(value);
-    }
-    return Promise.reject(new Error(str('lv_no_message_channel')));
+    this.sending = true;
+    channelStore.sendAsync(value).then((): void => {
+      if (this.draft.trim() === value) { this.draft = ''; }
+      this.interactionSendError = '';
+      this.pendingFallbackText = '';
+      showToast(str('lv_fallback_sent'), 1400);
+    }).catch((caught: Error): void => {
+      this.interactionSendError = str('lv_send_failed', caught.message);
+    }).finally((): void => {
+      this.sending = false;
+    });
   }
 
   private retryInteractionSend(): void {
@@ -1227,19 +1391,7 @@ struct RtmpLiveStreamViewerPage {
       return;
     }
     if (this.leaveDialogOpen || this.minimizeInProgress || this.endingLive) { return; }
-    this.leaveDialogOpen = true;
-    if (this.canManageLive) {
-      confirmAdminLeaveLiveStream(
-        (): void => this.leaveNow(),
-        (): void => this.endLiveForEveryone(),
-        (): void => { this.leaveDialogOpen = false; }
-      );
-      return;
-    }
-    confirmLeaveLiveStream(
-      (): void => this.leaveNow(),
-      (): void => { this.leaveDialogOpen = false; }
-    );
+    this.openSheet(this.canManageLive ? 'manage' : 'leave');
   }
 
   private endLiveForEveryone(): void {
@@ -1344,6 +1496,10 @@ struct RtmpLiveStreamViewerPage {
       this.getUIContext().getHostContext() as common.UIAbilityContext, next,
       next ? this.videoAspectRatio : 0
     );
+    syncLiveStatusBar(
+      this.getUIContext().getHostContext() as common.UIAbilityContext,
+      this.appDark || next
+    );
     if (this.fullscreenTransitionTimer !== -1) {
       clearTimeout(this.fullscreenTransitionTimer);
     }
@@ -1446,35 +1602,31 @@ struct RtmpLiveStreamViewerPage {
 
   private interactionStatusColor(): string {
     const tone = this.interactionPresentation().statusTone;
-    if (tone === 'live') { return LIVE_GREEN; }
-    if (tone === 'accent') { return LIVE_ACCENT; }
-    return LIVE_SUBTEXT;
+    if (tone === 'live') { return lvAccent(this.appDark); }
+    if (tone === 'accent') { return lvAccent(this.appDark); }
+    return lvTextSecondary(this.appDark);
   }
 
   private interactionStatusBackground(): string {
     const tone = this.interactionPresentation().statusTone;
-    if (tone === 'live') { return '#2539D98A'; }
-    if (tone === 'accent') { return '#263390EC'; }
-    return '#244A5964';
+    if (tone === 'live' || tone === 'accent') { return lvAccentWash(this.appDark); }
+    return lvSurfaceBg(this.appDark);
   }
 
   private headerDotColor(): string {
     const kind = this.headerPresentation().kind;
-    if (kind === 'error' || kind === 'ending') { return LIVE_RED; }
-    if (kind === 'ended' || kind === 'invalid') { return LIVE_SUBTEXT; }
-    if (kind === 'connecting' || kind === 'joining' || kind === 'recovering') { return LIVE_ACCENT; }
-    if (kind === 'waiting') { return '#E3A23A'; }
-    if (kind === 'audio') { return LIVE_GREEN; }
-    return LIVE_RED;
+    if (kind === 'error' || kind === 'ending') { return lvLiveDotRed(); }
+    if (kind === 'ended' || kind === 'invalid') { return lvTextSecondary(this.appDark); }
+    if (kind === 'waiting') { return '#DC9334'; }
+    if (kind === 'audio') { return lvAccent(this.appDark); }
+    return lvLiveDotRed();
   }
 
-  private fullscreenStatusBackground(): string {
-    const kind = this.headerPresentation().kind;
-    if (kind === 'live') { return '#C9FF405C'; }
-    if (kind === 'error' || kind === 'ending') { return '#B8D94B55'; }
-    if (kind === 'ended' || kind === 'invalid') { return '#B84A5964'; }
-    if (kind === 'waiting') { return '#B88D692D'; }
-    return '#B8336FA8';
+  private portraitMediaHeight(): number {
+    if (this.keyboardHeightVp > 0) {
+      return this.screenH < 790 ? 98 : 134;
+    }
+    return this.screenH < 790 ? 184 : 212;
   }
 
   private retryLiveConnection(): void {
@@ -1494,6 +1646,12 @@ struct RtmpLiveStreamViewerPage {
   @Builder
   headerMoreMenu() {
     Menu() {
+      if (this.canManageLive) {
+        MenuItem({ content: $r('app.string.lv_rtmp_credentials_title') })
+          .onClick((): void => { this.openSheet('rtmpUrl'); });
+        MenuItem({ content: $r('app.string.lv_room_settings_title') })
+          .onClick((): void => { this.openSheet('roomSettings'); });
+      }
       if (systemPipManager.isSupported()) {
         MenuItem({ content: $r('app.string.pip_system_window') })
           .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress && !this.leaveDialogOpen)
@@ -1518,7 +1676,8 @@ struct RtmpLiveStreamViewerPage {
       systemPipManager.unregister('rtmp_live_viewer');
       return;
     }
-    const hasVideo = this.hasVideo || this.state.streams.length > 0;
+    const hasVideo = this.hasVideo ||
+      this.state.streams.some((s: GroupCallStreamInfo): boolean => s.channelId !== 0);
     const ratio = this.videoAspectRatio > 0 ? this.videoAspectRatio : (16 / 9);
     systemPipManager.registerOrUpdate({
       ownerId: 'rtmp_live_viewer',
@@ -1532,7 +1691,7 @@ struct RtmpLiveStreamViewerPage {
         title: this.displayTitle(),
         subtitle: this.headerPresentation().statusText,
         badge: 'LIVE',
-        accentColor: '#FFFF405C'
+        accentColor: '#FF78DFBF'
       },
       onAttachPipSurface: (surfaceId: string, width: number, height: number): void => {
         this.pipSurfaceBinding = { surfaceId, width, height };
@@ -1551,7 +1710,9 @@ struct RtmpLiveStreamViewerPage {
       },
       onPipActiveChanged: (active: boolean): void => {
         this.pipActive = active;
-        if (!active) {
+        if (active) {
+          this.bindPipSurface();
+        } else {
           this.pipSurfaceBinding = null;
           this.restoreSurface();
         }
@@ -1564,6 +1725,10 @@ struct RtmpLiveStreamViewerPage {
 
   onBackPress(): boolean {
     if (this.minimizeInProgress) {
+      return true;
+    }
+    if (this.activeSheetOpen) {
+      this.closeSheet();
       return true;
     }
     if (this.fullscreenPanelOpen) {
@@ -1579,15 +1744,18 @@ struct RtmpLiveStreamViewerPage {
   }
 
   aboutToDisappear(): void {
+    this.unbindKeyboardListener();
     systemPipManager.unregister('rtmp_live_viewer');
     this.interactionSnapshotReady = false;
+    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
     if (!this.leavingForFloating) {
-      setLiveStreamKeepScreenOn(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
+      setLiveStreamKeepScreenOn(ctx, false);
+      syncLiveStatusBar(ctx, this.appDark);
     }
     if (this.isFullscreen) {
       this.isFullscreen = false;
       this.fullscreenPanelOpen = false;
-      setLiveStreamFullscreen(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
+      setLiveStreamFullscreen(ctx, false);
     }
     if (this.fullscreenTransitionTimer !== -1) {
       clearTimeout(this.fullscreenTransitionTimer);
@@ -1597,8 +1765,8 @@ struct RtmpLiveStreamViewerPage {
     this.pageActive = false;
     this.sessionSequence += 1;
     this.clearRecoveryTimer();
+    this.clearRecoveryUi();
     if (this.healthTimer !== -1) { clearInterval(this.healthTimer); this.healthTimer = -1; }
-    if (this.pulseTimer !== -1) { clearInterval(this.pulseTimer); this.pulseTimer = -1; }
     if (this.fullscreenPreviewTimer !== -1) {
       clearTimeout(this.fullscreenPreviewTimer);
       this.fullscreenPreviewTimer = -1;
@@ -1631,97 +1799,66 @@ struct RtmpLiveStreamViewerPage {
 
   @Builder
   header() {
-    Row({ space: 6 }) {
-      Row() {
-        SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(23).fontColor([LIVE_TEXT]);
-      }
-      .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
-      })
-      .accessibilityText($r('app.string.lv_leave'))
-      .onClick((): void => this.leave());
-      Column({ space: 2 }) {
-        Text(this.displayTitle())
-          .fontSize(17).fontWeight(FontWeight.Bold).fontColor(LIVE_TEXT)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        Row({ space: 6 }) {
-          Circle({ width: 7, height: 7 }).fill(this.headerDotColor())
-            .opacity(this.headerPresentation().pulse && this.pulseExpanded ? 1 : 0.62)
-            .scale({
-              x: this.headerPresentation().pulse && this.pulseExpanded ? 1.13 : 0.9,
-              y: this.headerPresentation().pulse && this.pulseExpanded ? 1.13 : 0.9
-            });
-          Text(this.headerPresentation().statusText)
-            .fontSize(12).fontColor(
-              this.headerPresentation().kind === 'error' ? LIVE_RED : LIVE_SUBTEXT
-            )
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-          if (this.canManageLive) {
-            Text($r('app.string.ga_admin'))
-              .fontSize(10).fontWeight(FontWeight.Medium).fontColor(LIVE_GREEN)
-              .padding({ left: 7, right: 7, top: 2, bottom: 2 })
-              .backgroundColor('#2639D98A').borderRadius(8);
-          }
-        }
-        .onClick((): void => this.retryLiveConnection());
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-      if (systemPipManager.isSupported()) {
-        Row() {
-          SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(18).fontColor([LIVE_TEXT]);
-        }
-        .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-        .backgroundColor(LIVE_PANEL_ALT)
-        .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-        .animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
-        })
-        .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
-          !this.leaveDialogOpen)
-        .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.pip_system_window'))
-        .onClick((): void => { this.minimizeToPip(); });
-      }
-      Row() {
-        SymbolGlyph($r('sys.symbol.more')).fontSize(22).fontColor([LIVE_TEXT]);
-      }
-      .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-      .backgroundColor(LIVE_PANEL_ALT)
-      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
-      })
-      .enabled(this.groupCallId > 0 && !this.minimizeInProgress)
-      .accessibilityText($r('app.string.lv_more_actions'))
-      .bindMenu(this.headerMoreMenu());
-    }
-    .width('100%').height(64).padding({ left: 8, right: 10 })
-    .alignItems(VerticalAlign.Center).backgroundColor(LIVE_BACKGROUND);
+    LiveViewerHeader({
+      dark: this.appDark,
+      title: this.displayTitle(),
+      statusText: this.headerPresentation().statusText,
+      dotColor: this.headerDotColor(),
+      dotPulsing: this.headerPresentation().pulse,
+      badgeText: this.canManageLive ? str('ga_admin') : '',
+      showPip: systemPipManager.isSupported(),
+      pipEnabled: this.headerPresentation().actionsEnabled && !this.minimizeInProgress && !this.leaveDialogOpen,
+      retryable: this.headerPresentation().retryable,
+      onBack: (): void => this.leave(),
+      onPip: (): void => { this.minimizeToPip(); },
+      onMore: (): void => {},
+      onRetryStatus: (): void => this.retryLiveConnection()
+    });
+  }
+
+  @Builder
+  headerBarWithMenu() {
+    Stack({ alignContent: Alignment.End }) {
+      this.header();
+      // Bind menu directly onto the right-most 42vp circular button hit zone
+      Row() {}
+        .width(42).height(42).margin({ right: 13, bottom: 4 })
+        .borderRadius(21)
+        .backgroundColor(Color.Transparent)
+        .enabled(this.groupCallId > 0 && !this.minimizeInProgress)
+        .accessibilityText($r('app.string.lv_more_actions'))
+        .bindMenu(this.headerMoreMenu());
+    }.width('100%').height(64);
   }
 
   @Builder
   interactionHeader() {
-    Row() {
-      Column({ space: 2 }) {
-        Text($r('app.string.lv_interactions')).fontSize(15).fontWeight(FontWeight.Bold).fontColor(LIVE_TEXT);
-        Text(this.interactionPresentation().subtitle)
-          .fontSize(11).fontColor(LIVE_SUBTEXT).maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis });
-      }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+    Row({ space: 10 }) {
+      Text($r('app.string.lv_interactions'))
+        .fontSize(17)
+        .fontWeight(FontWeight.Bold)
+        .fontColor(lvTextPrimary(this.appDark));
+      Column().layoutWeight(1).height(1).backgroundColor(lvHairline(this.appDark));
       Row({ space: 5 }) {
-        Circle({ width: 6, height: 6 }).fill(this.interactionStatusColor())
-          .opacity(this.interactionPresentation().statusTone === 'accent' && this.pulseExpanded ? 1 : 0.62);
+        LivePulseDot({
+          dotSize: 5,
+          dotColor: this.interactionStatusColor(),
+          pulsing: this.interactionPresentation().statusTone === 'live'
+        });
         Text(this.interactionPresentation().statusText)
-          .fontSize(11).fontColor(this.interactionStatusColor());
+          .fontSize(12)
+          .fontWeight(FontWeight.Medium)
+          .fontColor(this.interactionStatusColor());
       }
-      .padding({ left: 8, right: 9, top: 5, bottom: 5 })
-      .backgroundColor(this.interactionStatusBackground()).borderRadius(12)
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 160), curve: Curve.EaseOut
-      });
+      .padding({ left: 8, right: 9, top: 3, bottom: 3 })
+      .backgroundColor(this.interactionStatusBackground())
+      .borderRadius(12);
     }
-    .width('100%').height(50).padding({ left: 14, right: 14 })
-    .backgroundColor(LIVE_PANEL);
+    .width('100%')
+    .height(this.keyboardHeightVp > 0 ? 40 : 48)
+    .padding({ left: 18, right: 18 })
+    .alignItems(VerticalAlign.Center)
+    .backgroundColor(lvPageBg(this.appDark));
   }
 
   private openInteractionLink(url: string): void {
@@ -1734,53 +1871,53 @@ struct RtmpLiveStreamViewerPage {
       if (this.messages.length === 0) {
         Column({ space: 7 }) {
           if (this.interactionPresentation().showProgress) {
-            Progress({ value: 30, total: 100, type: ProgressType.Ring })
-              .width(28).height(28).color(LIVE_ACCENT).style({ strokeWidth: 3 });
+            LoadingProgress().width(28).height(28).color(lvAccent(this.appDark));
           } else {
-            SymbolGlyph($r('sys.symbol.message')).fontSize(30).fontColor([LIVE_SUBTEXT]);
+            SymbolGlyph($r('sys.symbol.message')).fontSize(30).fontColor([lvTextSecondary(this.appDark)]);
           }
           Text(this.interactionPresentation().emptyTitle)
-            .fontSize(14).fontWeight(FontWeight.Medium).fontColor(LIVE_TEXT);
+            .fontSize(14.5).fontWeight(FontWeight.Medium).fontColor(lvTextPrimary(this.appDark));
           Text(this.interactionPresentation().emptyDetail)
-            .fontSize(11).fontColor(LIVE_SUBTEXT);
+            .fontSize(12.5).fontColor(lvTextSecondary(this.appDark));
           if (this.interactionPresentation().showHistoryRetry) {
-            Row({ space: 5 }) {
-              SymbolGlyph($r('sys.symbol.arrow_clockwise')).fontSize(13).fontColor([LIVE_ACCENT]);
-              Text($r('app.string.lv_retry_history')).fontSize(11).fontColor(LIVE_ACCENT);
-            }
-            .height(32).padding({ left: 10, right: 10 }).borderRadius(16)
-            .backgroundColor('#1F3390EC')
-            .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-            .onClick((): void => this.retryChannelHistory());
+            Button($r('app.string.lv_retry_history'))
+              .height(34).fontSize(12.5)
+              .padding({ left: 14, right: 14 }).borderRadius(17)
+              .backgroundColor(lvAccentWash(this.appDark))
+              .fontColor(lvAccent(this.appDark))
+              .onClick((): void => this.retryChannelHistory());
           }
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center);
       }
-      List({ scroller: this.commentScroller, space: 8 }) {
+      List({ scroller: this.commentScroller, space: 2 }) {
         if (this.messages.length > 0 && this.interactionPresentation().showHistoryRetry) {
           ListItem() {
-            Row({ space: 6 }) {
-              SymbolGlyph($r('sys.symbol.exclamationmark_circle')).fontSize(13).fontColor(['#FFB56B']);
+            Row({ space: 8 }) {
+              SymbolGlyph($r('sys.symbol.arrow_clockwise')).fontSize(14).fontColor([lvOrange(this.appDark)]);
               Text($r('app.string.lv_history_failed'))
-                .fontSize(10).fontColor('#D7A56E').layoutWeight(1);
-              Text($r('app.string.settings_retry')).fontSize(10).fontWeight(FontWeight.Medium).fontColor(LIVE_ACCENT);
+                .fontSize(12.5).fontColor(lvOrange(this.appDark)).layoutWeight(1);
+              Text($r('app.string.settings_retry'))
+                .fontSize(12.5).fontWeight(FontWeight.Bold).fontColor(lvOrange(this.appDark));
             }
-            .width('100%').height(34).padding({ left: 10, right: 10 })
-            .backgroundColor('#1F8D692D').borderRadius(10)
-            .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+            .width('100%').height(38).padding({ left: 12, right: 12 }).margin({ bottom: 6 })
+            .backgroundColor(lvPeach(this.appDark)).borderRadius(12)
             .onClick((): void => this.retryChannelHistory());
           }
         }
-        // LazyForEach + 复用气泡：只有刚到的消息播入场动画（见 KeyedListDataSource.isFresh）。
         LazyForEach(this.messagesData, (message: LiveInteractionEntry) => {
           ListItem() {
-            LiveInteractionBubble({ message: message, animateIn: this.messagesData.isFresh(message.key), onLinkTap: (url: string): void => this.openInteractionLink(url) });
+            LiveInteractionBubble({
+              message: message,
+              animateIn: this.messagesData.isFresh(message.key),
+              onLinkTap: (url: string): void => this.openInteractionLink(url)
+            });
           }
         }, (message: LiveInteractionEntry, index: number): string =>
           guardKey(this.messagesData.keyTableId, index, interactionKey(message)))
       }
-      .width('100%').height('100%').cachedCount(4)
-      .padding({ left: 12, right: 14, top: 9, bottom: 10 })
+      .width('100%').height('100%').cachedCount(6)
+      .padding({ left: 18, right: 18, top: 4, bottom: 8 })
       .maintainVisibleContentPosition(true)
       .edgeEffect(EdgeEffect.Spring)
       .scrollBar(BarState.Off)
@@ -1794,16 +1931,17 @@ struct RtmpLiveStreamViewerPage {
       })
       .onScrollIndex((): void => this.refreshInteractionAtBottom())
       .onDidScroll((): void => this.refreshInteractionAtBottom());
+
       if (this.interactionUnreadCount > 0) {
         Row({ space: 6 }) {
-          SymbolGlyph($r('sys.symbol.arrow_down')).fontSize(13).fontColor([Color.White]);
+          SymbolGlyph($r('sys.symbol.arrow_down')).fontSize(13).fontColor([lvAccent(this.appDark)]);
           Text(plural('lv_new_interactions', this.interactionUnreadCount, this.interactionUnreadCount))
-            .fontSize(11).fontWeight(FontWeight.Medium).fontColor(Color.White);
+            .fontSize(12.5).fontWeight(FontWeight.Medium).fontColor(lvAccent(this.appDark));
         }
-        .height(32).padding({ left: 11, right: 12 }).margin({ bottom: 10 })
-        .backgroundColor('#E63390EC').borderRadius(16)
-        .shadow({ radius: 10, color: '#52000000', offsetX: 0, offsetY: 3 })
-        .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+        .height(34).padding({ left: 12, right: 13 }).margin({ bottom: 10 })
+        .backgroundColor(lvPageBg(this.appDark)).borderRadius(17)
+        .border({ width: 1, color: lvHairline(this.appDark) })
+        .shadow({ radius: 10, color: '#1A0B3022', offsetX: 0, offsetY: 3 })
         .onClick((): void => this.scrollToInteractionTail())
         .transition(
           TransitionEffect.translate({ y: 8 }).combine(TransitionEffect.OPACITY).animation({
@@ -1812,231 +1950,417 @@ struct RtmpLiveStreamViewerPage {
         );
       }
     }
-    .width('100%').layoutWeight(1).backgroundColor(LIVE_PANEL);
+    .width('100%').layoutWeight(1).backgroundColor(lvPageBg(this.appDark));
   }
 
   @Builder
   composer() {
     if (this.interactionPresentation().composerEnabled) {
-      Column({ space: 7 }) {
-        Row({ space: 10 }) {
-          ForEach(QUICK_REACTIONS, (emoji: string) => {
-            Text(emoji).fontSize(21).textAlign(TextAlign.Center)
-              .width(38).height(32).backgroundColor(LIVE_PANEL_ALT).borderRadius(16)
-              .enabled(!this.sending)
-              .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-              .animation({
-                duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 100), curve: Curve.EaseOut
-              })
-              .onClick((): void => this.sendMessage(emoji));
-          }, (emoji: string): string => emoji)
+      Column({ space: 8 }) {
+        if (this.interactionSendError !== '') {
+          Column({ space: 4 }) {
+            Row({ space: 7 }) {
+              SymbolGlyph($r('sys.symbol.exclamationmark_circle')).fontSize(14).fontColor([lvRed(this.appDark)]);
+              Text(this.interactionSendError)
+                .fontSize(12).fontColor(lvRed(this.appDark))
+                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
+              Text($r('app.string.settings_retry'))
+                .fontSize(12.5).fontWeight(FontWeight.Bold).fontColor(lvRed(this.appDark))
+                .padding({ left: 8, right: 4, top: 4, bottom: 4 })
+                .onClick((): void => this.retryInteractionSend());
+            }
+            .width('100%').padding({ left: 12, right: 10, top: 8, bottom: 8 })
+            .borderRadius(12).backgroundColor(lvRose(this.appDark));
+
+            if (this.channelCanSendMessages && this.pendingFallbackText !== '') {
+              Row() {
+                Blank();
+                Text(str('lv_send_to_channel_instead'))
+                  .fontSize(12.5).fontWeight(FontWeight.Medium).fontColor(lvAccent(this.appDark))
+                  .padding({ left: 8, right: 4, top: 2, bottom: 2 })
+                  .onClick((): void => { this.openSheet('fallback'); });
+              }.width('100%');
+            }
+          }.width('100%');
         }
-        .width('100%').padding({ left: 2 });
+
+        if (this.keyboardHeightVp === 0) {
+          Row({ space: 10 }) {
+            ForEach(QUICK_REACTIONS, (emoji: string) => {
+              Text(emoji).fontSize(20).textAlign(TextAlign.Center)
+                .width(44).height(34)
+                .backgroundColor(lvSurfaceBg(this.appDark))
+                .borderRadius(15)
+                .enabled(!this.sending)
+                .onClick((): void => this.sendMessage(emoji));
+            }, (emoji: string): string => emoji)
+            Blank();
+            Text($r('app.string.lv_dest_live_room'))
+              .fontSize(11.5)
+              .fontColor(lvTextSecondary(this.appDark));
+          }
+          .width('100%').alignItems(VerticalAlign.Center);
+        }
+
         Row({ space: 9 }) {
           TextInput({ text: this.draft, placeholder: $r('app.string.lv_say_something') })
-            .layoutWeight(1).height(42)
-            .fontSize(15).fontColor(LIVE_TEXT).placeholderColor(LIVE_SUBTEXT)
-            .backgroundColor(LIVE_PANEL_ALT).borderRadius(21)
-            .padding({ left: 15, right: 15 })
+            .layoutWeight(1).height(46)
+            .fontSize(15.5)
+            .fontColor(lvTextPrimary(this.appDark))
+            .placeholderColor(lvTextSecondary(this.appDark))
+            .backgroundColor(lvSurfaceBg(this.appDark))
+            .borderRadius(23)
+            .padding({ left: 16, right: 16 })
             .enterKeyType(EnterKeyType.Send)
             .onChange((value: string): void => { this.draft = value; })
             .onSubmit((): void => this.sendMessage());
-          Button() {
+
+          Button({ type: ButtonType.Circle }) {
             if (this.sending) {
-              Progress({ value: 30, total: 100, type: ProgressType.Ring })
-                .width(18).height(18).color(Color.White).style({ strokeWidth: 2 });
+              LoadingProgress().width(18).height(18).color(this.appDark ? '#151B19' : Color.White);
             } else {
-              SymbolGlyph($r('sys.symbol.paperplane')).fontSize(19).fontColor([Color.White]);
+              SymbolGlyph($r('sys.symbol.arrow_up'))
+                .fontSize(18)
+                .fontColor([this.draft.trim() === ''
+                  ? lvTextSecondary(this.appDark)
+                  : (this.appDark ? '#151B19' : Color.White)]);
             }
           }
-          .width(42).height(42).borderRadius(21)
-          .backgroundColor(this.draft.trim() === '' || this.sending ? '#40505C' : LIVE_RED)
+          .width(46).height(46)
+          .backgroundColor(this.draft.trim() === '' || this.sending
+            ? lvSurfaceBg(this.appDark) : lvAccent(this.appDark))
           .enabled(this.draft.trim() !== '' && !this.sending)
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
           .onClick((): void => this.sendMessage());
-        }.width('100%');
-        if (this.interactionSendError !== '') {
-          Row({ space: 7 }) {
-            SymbolGlyph($r('sys.symbol.exclamationmark_circle')).fontSize(13).fontColor(['#FF8190']);
-            Text(this.interactionSendError).fontSize(10).fontColor('#FF9AA6')
-              .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
-            Text($r('app.string.settings_retry')).fontSize(11).fontWeight(FontWeight.Medium).fontColor(LIVE_ACCENT)
-              .height(28).padding({ left: 7, right: 7 })
-              .onClick((): void => this.retryInteractionSend());
-          }.width('100%');
-        }
+        }.width('100%').alignItems(VerticalAlign.Center);
       }
       .width('100%')
-      .padding({ left: 12, right: 12, top: 8, bottom: Math.max(9, this.bottomSafe) })
-      .backgroundColor(LIVE_BACKGROUND);
+      .padding({
+        left: 15, right: 15, top: 8,
+        bottom: this.keyboardHeightVp > 0 ? 10 : Math.max(14, this.bottomSafe + 6)
+      })
+      .backgroundColor(lvPageBg(this.appDark))
+      .border({ width: { top: 0.5 }, color: lvHairline(this.appDark) });
     } else {
-      Row({ space: 8 }) {
+      Row({ space: 7 }) {
         if (this.interactionPresentation().showProgress) {
-          Progress({ value: 30, total: 100, type: ProgressType.Ring })
-            .width(16).height(16).color(LIVE_ACCENT).style({ strokeWidth: 2 });
+          LoadingProgress().width(16).height(16).color(lvAccent(this.appDark));
         } else {
-          SymbolGlyph($r('sys.symbol.lock_fill')).fontSize(15).fontColor([LIVE_SUBTEXT]);
+          SymbolGlyph($r('sys.symbol.lock_fill')).fontSize(15).fontColor([lvTextSecondary(this.appDark)]);
         }
         Text(this.interactionPresentation().composerHint)
-          .fontSize(12).fontColor(LIVE_SUBTEXT);
+          .fontSize(13.5).fontColor(lvTextSecondary(this.appDark));
       }
-      .width('100%').height(48 + Math.max(0, this.bottomSafe))
+      .width('100%').height(52 + Math.max(0, this.bottomSafe))
       .padding({ left: 16, right: 16, bottom: Math.max(0, this.bottomSafe) })
-      .justifyContent(FlexAlign.Center).backgroundColor(LIVE_BACKGROUND);
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(lvPageBg(this.appDark))
+      .border({ width: { top: 0.5 }, color: lvHairline(this.appDark) });
     }
   }
 
   @Builder
-  fullscreenInteractionDrawer() {
-    Row() {
-      Blank()
-        .layoutWeight(1)
-        .height('100%')
-        .backgroundColor('#66000000')
-        .onClick((): void => { this.fullscreenPanelOpen = false; });
-      Column() {
-        Row({ space: 10 }) {
+  activeSheetBuilder() {
+    if (this.activeSheetKind === 'fallback') {
+      LiveConfirmSheetBody({
+        dark: this.appDark,
+        title: str('lv_fallback_title'),
+        targetName: this.displayTitle(),
+        targetSubtitle: this.channelMemberCount > 0
+          ? str('ga_count_people', String(this.channelMemberCount)) : '',
+        targetAvatar: this.channelAvatarPath,
+        targetSeed: this.chatId,
+        previewText: this.pendingFallbackText,
+        noticeText: str('lv_fallback_warn'),
+        noticeTone: 'warn',
+        cancelText: str('lv_fallback_cancel'),
+        confirmText: str('lv_fallback_confirm'),
+        danger: false,
+        busy: this.sending,
+        onCancel: (): void => { this.closeSheet(); },
+        onConfirm: (): void => { this.confirmSendFallbackToChannel(); }
+      });
+    } else if (this.activeSheetKind === 'rtmpUrl') {
+      LiveRtmpUrlSheetBody({
+        dark: this.appDark,
+        rtmpUrl: this.rtmpUrl,
+        loading: this.rtmpUrlLoading,
+        isOwner: this.isOwner,
+        onClose: (): void => { this.closeSheet(); },
+        onReload: (): void => { this.loadRtmpUrl(); },
+        onResetKey: (): void => { this.resetRtmpStreamKey(); }
+      });
+    } else if (this.activeSheetKind === 'roomSettings') {
+      LiveRoomSettingsSheetBody({
+        dark: this.appDark,
+        isRtmp: true,
+        initialTitle: this.displayTitle(),
+        canToggleMessages: this.state.canToggleAreMessagesAllowed ?? this.canManageLive,
+        areMessagesAllowed: this.state.areMessagesAllowed,
+        canToggleMuteNew: false,
+        muteNewParticipants: false,
+        busy: this.roomSettingsBusy,
+        onClose: (): void => { this.closeSheet(); },
+        onSaveTitle: (t: string): void => { this.saveRoomTitle(t); },
+        onToggleMessages: (v: boolean): void => { this.toggleRoomMessagesAllowed(v); },
+        onCopyInviteLink: (): void => { this.copyInviteLink(); }
+      });
+    } else if (this.activeSheetKind === 'manage') {
+      Column({ space: 12 }) {
+        LiveSheetHeader({
+          dark: this.appDark,
+          title: str('lv_manage_live_title'),
+          onClose: (): void => { this.closeSheet(); }
+        });
+        Row({ space: 12 }) {
+          Stack({ alignContent: Alignment.Center }) {
+            SymbolGlyph($r('sys.symbol.arrow_right_circle')).fontSize(20).fontColor([lvAccent(this.appDark)]);
+          }.width(40).height(40).borderRadius(14).backgroundColor(lvAccentWash(this.appDark));
           Column({ space: 2 }) {
-            Text($r('app.string.lv_interactions')).fontSize(17).fontWeight(FontWeight.Bold).fontColor(LIVE_TEXT);
-            Text(str('lv_recent_and_status', this.messages.length, this.interactionPresentation().statusText))
-              .fontSize(11).fontColor(LIVE_SUBTEXT);
-          }.alignItems(HorizontalAlign.Start).layoutWeight(1);
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.xmark')).fontSize(18).fontColor([LIVE_TEXT]);
-          }
-          .width(36).height(36).backgroundColor(LIVE_PANEL_ALT)
-          .onClick((): void => { this.fullscreenPanelOpen = false; });
+            Text($r('app.string.lv_leave_only_me')).fontSize(16).fontWeight(FontWeight.Medium)
+              .fontColor(lvTextPrimary(this.appDark));
+            Text($r('app.string.lv_leave_only_me_sub')).fontSize(12.5)
+              .fontColor(lvTextSecondary(this.appDark));
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(15).fontColor([lvTextSecondary(this.appDark)]);
+        }.width('100%').padding({ top: 8, bottom: 8 })
+          .onClick((): void => {
+            this.closeSheet();
+            this.leaveNow();
+          });
+
+        Row({ space: 12 }) {
+          Stack({ alignContent: Alignment.Center }) {
+            SymbolGlyph($r('sys.symbol.stop_circle')).fontSize(20).fontColor([lvRed(this.appDark)]);
+          }.width(40).height(40).borderRadius(14).backgroundColor(lvRose(this.appDark));
+          Column({ space: 2 }) {
+            Text($r('app.string.cpp_end_live_all')).fontSize(16).fontWeight(FontWeight.Medium)
+              .fontColor(lvRed(this.appDark));
+            Text($r('app.string.lv_end_all_sub')).fontSize(12.5)
+              .fontColor(lvTextSecondary(this.appDark));
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(15).fontColor([lvTextSecondary(this.appDark)]);
+        }.width('100%').padding({ top: 8, bottom: 8 })
+          .onClick((): void => { this.activeSheetKind = 'confirmEnd'; });
+
+        Button(str('lv_continue_live'))
+          .width('100%').height(46).borderRadius(23)
+          .backgroundColor(lvSurfaceBg(this.appDark)).fontColor(lvTextPrimary(this.appDark))
+          .onClick((): void => { this.closeSheet(); });
+      }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 26 });
+    } else if (this.activeSheetKind === 'confirmEnd') {
+      LiveConfirmSheetBody({
+        dark: this.appDark,
+        title: str('lv_end'),
+        targetName: this.displayTitle(),
+        targetSubtitle: this.displayParticipantCount() > 0
+          ? str('lv_online_count_short', String(this.displayParticipantCount())) : '',
+        targetAvatar: this.channelAvatarPath,
+        targetSeed: this.chatId,
+        noticeText: str('cpp_end_live_body'),
+        noticeTone: 'danger',
+        cancelText: str('cancel'),
+        confirmText: str('lv_end_confirm_all'),
+        danger: true,
+        busy: this.endingLive,
+        onCancel: (): void => { this.closeSheet(); },
+        onConfirm: (): void => {
+          this.closeSheet();
+          this.endLiveForEveryone();
         }
-        .width('100%').height(58).padding({ left: 14, right: 12 })
-        .backgroundColor(LIVE_PANEL);
-        this.comments();
-        this.composer();
-      }
-      .width('84%').height('100%').constraintSize({ maxWidth: 460 })
-      .backgroundColor(LIVE_PANEL)
-      .shadow({ radius: 24, color: '#80000000', offsetX: -8, offsetY: 0 })
-      .transition(
-        TransitionEffect.translate({ x: 26 }).combine(TransitionEffect.OPACITY).animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 210), curve: Curve.EaseOut
-        })
-      );
+      });
+    } else {
+      LiveConfirmSheetBody({
+        dark: this.appDark,
+        title: str('lv_leave_live_q'),
+        targetName: this.displayTitle(),
+        targetSubtitle: this.displayParticipantCount() > 0
+          ? str('lv_online_count_short', String(this.displayParticipantCount())) : '',
+        targetAvatar: this.channelAvatarPath,
+        targetSeed: this.chatId,
+        noticeText: str('lv_leave_live_hint'),
+        noticeTone: 'info',
+        cancelText: str('lv_continue_live'),
+        confirmText: str('lv_leave'),
+        danger: false,
+        onCancel: (): void => { this.closeSheet(); },
+        onConfirm: (): void => {
+          this.closeSheet();
+          this.leaveNow();
+        }
+      });
     }
-    .width('100%').height('100%')
-    .transition(TransitionEffect.OPACITY.animation({
-      duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 150), curve: Curve.EaseOut
-    }));
+  }
+
+  @Builder
+  fullscreenSidePanel() {
+    Column() {
+      Row({ space: 8 }) {
+        Text($r('app.string.lv_interactions'))
+          .fontSize(17).fontWeight(FontWeight.Bold).fontColor(lvTextPrimary(this.appDark))
+          .layoutWeight(1);
+        Button({ type: ButtonType.Circle }) {
+          SymbolGlyph($r('sys.symbol.xmark')).fontSize(15).fontColor([lvTextSecondary(this.appDark)]);
+        }
+        .width(32).height(32).backgroundColor(lvSurfaceBg(this.appDark))
+        .onClick((): void => {
+          this.getUIContext().animateTo({
+            duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 220),
+            curve: Curve.EaseOut
+          }, (): void => {
+            this.fullscreenPanelOpen = false;
+          });
+        });
+      }
+      .width('100%').height(52).padding({ left: 16, right: 14 })
+      .backgroundColor(lvPageBg(this.appDark));
+      this.comments();
+      this.composer();
+    }
+    .width(this.videoAspectRatio > 0 && this.videoAspectRatio < 0.87 ? '85%' : '41%')
+    .constraintSize({ maxWidth: 360 })
+    .height('100%')
+    .backgroundColor(lvPageBg(this.appDark))
+    .border({ width: { left: 0.5 }, color: lvHairline(this.appDark) });
   }
 
   @Builder
   fullscreenVideo() {
-    Stack({ alignContent: Alignment.Center }) {
-      RtmpVideoStage({
-        presentation: this.mediaPresentation(),
-        channelTitle: this.displayTitle(),
-        hasVideo: this.displayHasVideo(),
-        recovering: this.recovering,
-        fullscreen: true,
-        fullscreenAvailable: true,
-        pulseExpanded: this.pulseExpanded,
-        onSurfaceReady: (surfaceId: string, width: number, height: number): void =>
-          this.setSurface(surfaceId, width, height),
-        onSurfaceGone: (surfaceId: string): void => this.clearSurface(surfaceId),
-        onFullscreenToggle: (): void => this.toggleFullscreen(),
-        onRetry: (): void => this.retryLiveConnection()
-      });
+    Row() {
+      // Split-shrink: video occupies remaining width cleanly so the interaction panel never covers it.
+      Stack({ alignContent: Alignment.Center }) {
+        RtmpVideoStage({
+          dark: true,
+          presentation: this.mediaPresentation(),
+          channelTitle: this.displayTitle(),
+          channelAvatar: this.channelAvatarPath,
+          channelSeed: this.chatId,
+          hasVideo: this.displayHasVideo(),
+          recovering: this.recovering,
+          fullscreen: true,
+          fullscreenAvailable: true,
+          canManageLive: this.canManageLive,
+          onSurfaceReady: (surfaceId: string, width: number, height: number): void =>
+            this.setSurface(surfaceId, width, height),
+          onSurfaceGone: (surfaceId: string): void => this.clearSurface(surfaceId),
+          onFullscreenToggle: (): void => this.toggleFullscreen(),
+          onRetry: (): void => this.retryLiveConnection(),
+          onOpenRtmpUrl: (): void => { this.openSheet('rtmpUrl'); }
+        });
 
-      Column() {
-        Row({ space: 8 }) {
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
-              .fontSize(20).fontColor([Color.White]);
-          }
-          .width(44).height(44).backgroundColor('#A617222B')
-          .stateEffect(true)
-          .enabled(!this.fullscreenTransitioning)
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText($r('app.string.lv_exit_fullscreen'))
-          .onClick((): void => this.toggleFullscreen());
-          if (systemPipManager.isSupported()) {
-            Button({ type: ButtonType.Circle }) {
-              SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(18).fontColor([Color.White]);
-            }
-            .width(44).height(44).backgroundColor('#B63390EC')
-            .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
-              !this.leaveDialogOpen && !this.fullscreenTransitioning)
-            .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-            .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.pip_system_window'))
-            .onClick((): void => { this.minimizeToPip(); });
-          }
-          Row({ space: 6 }) {
-            Circle({ width: 7, height: 7 }).fill(this.headerDotColor())
-              .opacity(this.headerPresentation().pulse && this.pulseExpanded ? 1 : 0.62);
-            Text(this.headerPresentation().fullscreenText)
-              .fontSize(11).fontWeight(FontWeight.Bold).fontColor(Color.White);
-          }
-          .height(34).padding({ left: 10, right: 11 })
-          .backgroundColor(this.fullscreenStatusBackground()).borderRadius(17);
-          Blank();
-          Button() {
-            Row({ space: 6 }) {
-              SymbolGlyph($r('sys.symbol.message')).fontSize(17).fontColor([Color.White]);
-              Text(str('lv_interactions_n', this.messages.length)).fontSize(13).fontColor(Color.White);
-            }
-          }
-          .height(40).padding({ left: 12, right: 12 })
-          .backgroundColor('#A617222B').borderRadius(20)
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText(str('lv_open_interactions', this.messages.length))
-          .onClick((): void => {
-            this.fullscreenMessagePreview = '';
-            this.fullscreenPanelOpen = true;
-            if (this.interactionAtBottom) {
-              setTimeout((): void => this.commentScroller.scrollEdge(Edge.Bottom), 80);
-            }
-          });
-        }.width('100%');
-        Blank();
-        if (this.fullscreenMessagePreview !== '') {
+        Column() {
           Row({ space: 8 }) {
-            SymbolGlyph($r('sys.symbol.message')).fontSize(16).fontColor([LIVE_ACCENT]);
-            Text(this.fullscreenMessagePreview)
-              .fontSize(13).fontColor(Color.White).maxLines(2)
-              .textOverflow({ overflow: TextOverflow.Ellipsis });
+            Button({ type: ButtonType.Circle }) {
+              SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(19).fontColor([Color.White]);
+            }
+            .width(41).height(41).backgroundColor(LV_VIDEO_HUD_BG)
+            .border({ width: 1, color: LV_VIDEO_PILL_BORDER })
+            .enabled(!this.fullscreenTransitioning)
+            .accessibilityText($r('app.string.lv_exit_fullscreen'))
+            .onClick((): void => this.toggleFullscreen());
+
+            Row({ space: 6 }) {
+              LivePulseDot({
+                dotSize: 6,
+                dotColor: this.headerDotColor(),
+                pulsing: this.headerPresentation().pulse
+              });
+              Text(this.headerPresentation().fullscreenText)
+                .fontSize(12.5).fontWeight(FontWeight.Medium).fontColor(Color.White);
+            }
+            .height(36).padding({ left: 11, right: 12 })
+            .backgroundColor(LV_VIDEO_HUD_BG)
+            .border({ width: 1, color: LV_VIDEO_PILL_BORDER })
+            .borderRadius(18);
+
+            Blank();
+
+            if (systemPipManager.isSupported() && !this.fullscreenPanelOpen) {
+              Button({ type: ButtonType.Circle }) {
+                SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(17).fontColor([Color.White]);
+              }
+              .width(41).height(41).backgroundColor(LV_VIDEO_HUD_BG)
+              .border({ width: 1, color: LV_VIDEO_PILL_BORDER })
+              .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
+                !this.leaveDialogOpen && !this.fullscreenTransitioning)
+              .accessibilityText($r('app.string.pip_system_window'))
+              .onClick((): void => { this.minimizeToPip(); });
+            }
+
+            if (!this.fullscreenPanelOpen) {
+              Button() {
+                Row({ space: 6 }) {
+                  SymbolGlyph($r('sys.symbol.message')).fontSize(16).fontColor([Color.White]);
+                  Text(str('lv_interactions_n', this.messages.length))
+                    .fontSize(13).fontWeight(FontWeight.Medium).fontColor(Color.White);
+                }
+              }
+              .height(41).padding({ left: 14, right: 14 })
+              .backgroundColor(LV_VIDEO_HUD_BG)
+              .border({ width: 1, color: LV_VIDEO_PILL_BORDER })
+              .borderRadius(21)
+              .onClick((): void => {
+                this.fullscreenMessagePreview = '';
+                this.getUIContext().animateTo({
+                  duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 220),
+                  curve: Curve.EaseOut
+                }, (): void => {
+                  this.fullscreenPanelOpen = true;
+                });
+                if (this.interactionAtBottom) {
+                  setTimeout((): void => this.commentScroller.scrollEdge(Edge.Bottom), 120);
+                }
+              });
+            }
+          }.width('100%');
+
+          Blank();
+
+          if (this.fullscreenMessagePreview !== '' && !this.fullscreenPanelOpen) {
+            Row({ space: 8 }) {
+              SymbolGlyph($r('sys.symbol.message')).fontSize(15).fontColor(['#B0F7DF']);
+              Text(this.fullscreenMessagePreview)
+                .fontSize(13.5).fontColor(Color.White).maxLines(2)
+                .textOverflow({ overflow: TextOverflow.Ellipsis });
+            }
+            .constraintSize({ maxWidth: 360 })
+            .padding({ left: 12, right: 14, top: 8, bottom: 8 })
+            .backgroundColor(LV_VIDEO_HUD_BG)
+            .border({ width: 1, color: LV_VIDEO_PILL_BORDER })
+            .borderRadius(20)
+            .alignSelf(ItemAlign.Start)
+            .transition(TransitionEffect.OPACITY.animation({
+              duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
+            }));
           }
-          .constraintSize({ maxWidth: 360 })
-          .padding({ left: 12, right: 13, top: 8, bottom: 8 })
-          .backgroundColor('#C914222B').borderRadius(18).alignSelf(ItemAlign.Start)
-          .transition(TransitionEffect.OPACITY.animation({
-            duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
-          }));
+        }
+        .width('100%').height('100%')
+        .padding({
+          left: Math.max(14, this.cutoutLeftSafe + 8),
+          right: this.fullscreenPanelOpen ? 12 : Math.max(14, this.cutoutRightSafe + 8),
+          top: Math.max(this.topSafe, this.cutoutTopSafe) + 12,
+          bottom: this.bottomSafe + 16
+        })
+        .hitTestBehavior(HitTestMode.Transparent);
+
+        if (this.fullscreenTransitioning) {
+          Column({ space: 10 }) {
+            LoadingProgress().width(30).height(30).color(Color.White);
+            Text(this.fullscreenTransitionLabel)
+              .fontSize(13).fontWeight(FontWeight.Medium).fontColor(Color.White);
+          }
+          .width('100%').height('100%').justifyContent(FlexAlign.Center)
+          .backgroundColor('#A6000000');
         }
       }
-      .width('100%').height('100%')
-      .padding({
-        left: Math.max(14, this.cutoutLeftSafe + 8),
-        right: Math.max(14, this.cutoutRightSafe + 8),
-        top: Math.max(this.topSafe, this.cutoutTopSafe) + 10,
-        bottom: this.bottomSafe + 14
-      });
+      .layoutWeight(1)
+      .height('100%')
+      .backgroundColor('#060A09');
 
       if (this.fullscreenPanelOpen) {
-        this.fullscreenInteractionDrawer();
-      }
-
-      if (this.fullscreenTransitioning) {
-        Column({ space: 10 }) {
-          LoadingProgress().width(30).height(30).color(Color.White);
-          Text(this.fullscreenTransitionLabel)
-            .fontSize(13).fontWeight(FontWeight.Medium).fontColor(Color.White);
-        }
-        .width('100%').height('100%').justifyContent(FlexAlign.Center)
-        .backgroundColor('#A6000000')
-        .transition(TransitionEffect.OPACITY.animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
-        }));
+        this.fullscreenSidePanel();
       }
     }
-    .width('100%').height('100%').backgroundColor(Color.Black);
+    .width('100%').height('100%').backgroundColor('#060A09');
   }
 
   build() {
@@ -2045,27 +2369,39 @@ struct RtmpLiveStreamViewerPage {
         this.fullscreenVideo();
       } else {
         Column() {
-          this.header();
-          RtmpVideoStage({
-            presentation: this.mediaPresentation(),
-            channelTitle: this.displayTitle(),
-            hasVideo: this.displayHasVideo(),
-            recovering: this.recovering,
-            fullscreen: false,
-            fullscreenAvailable: this.canEnterFullscreen(),
-            pulseExpanded: this.pulseExpanded,
-            onSurfaceReady: (surfaceId: string, width: number, height: number): void =>
-              this.setSurface(surfaceId, width, height),
-            onSurfaceGone: (surfaceId: string): void => this.clearSurface(surfaceId),
-            onFullscreenToggle: (): void => this.toggleFullscreen(),
-            onRetry: (): void => this.retryLiveConnection()
-          });
+          this.headerBarWithMenu();
+          Column() {
+            RtmpVideoStage({
+              dark: this.appDark,
+              presentation: this.mediaPresentation(),
+              channelTitle: this.displayTitle(),
+              channelAvatar: this.channelAvatarPath,
+              channelSeed: this.chatId,
+              hasVideo: this.displayHasVideo(),
+              recovering: this.recovering,
+              fullscreen: false,
+              fullscreenAvailable: this.canEnterFullscreen(),
+              canManageLive: this.canManageLive,
+              stageHeight: this.portraitMediaHeight(),
+              compact: this.keyboardHeightVp > 0 || this.screenH < 790,
+              onSurfaceReady: (surfaceId: string, width: number, height: number): void =>
+                this.setSurface(surfaceId, width, height),
+              onSurfaceGone: (surfaceId: string): void => this.clearSurface(surfaceId),
+              onFullscreenToggle: (): void => this.toggleFullscreen(),
+              onRetry: (): void => this.retryLiveConnection(),
+              onOpenRtmpUrl: (): void => { this.openSheet('rtmpUrl'); }
+            });
+          }
+          .width('100%')
+          .padding({ left: this.keyboardHeightVp > 0 ? 0 : LV_MEDIA_INSET, right: this.keyboardHeightVp > 0 ? 0 : LV_MEDIA_INSET });
+
           this.interactionHeader();
           this.comments();
           this.composer();
         }
         .width('100%').height('100%');
       }
+
       if (this.fullscreenTransitioning && !this.isFullscreen) {
         Column({ space: 10 }) {
           LoadingProgress().width(30).height(30).color(Color.White);
@@ -2073,14 +2409,19 @@ struct RtmpLiveStreamViewerPage {
             .fontSize(13).fontWeight(FontWeight.Medium).fontColor(Color.White);
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center)
-        .backgroundColor('#B8000000')
-        .transition(TransitionEffect.OPACITY.animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
-        }));
+        .backgroundColor('#B8000000');
       }
     }
-    .width('100%').height('100%').backgroundColor(LIVE_BACKGROUND)
+    .width('100%').height('100%')
+    .backgroundColor(this.isFullscreen ? '#060A09' : lvPageBg(this.appDark))
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
-    .padding({ top: this.isFullscreen ? 0 : this.topSafe });
+    .padding({ top: this.isFullscreen ? 0 : this.topSafe })
+    .bindSheet($$this.activeSheetOpen, this.activeSheetBuilder(), {
+      detents: [SheetSize.FIT_CONTENT],
+      showClose: false,
+      dragBar: true,
+      backgroundColor: lvSheetBg(this.appDark),
+      onDisappear: (): void => { this.closeSheet(); }
+    });
   }
 }

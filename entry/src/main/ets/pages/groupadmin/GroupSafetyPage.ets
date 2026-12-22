@@ -19,8 +19,8 @@ import {
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
   GA_HEADER_H, GaDivider, GaNavRow, GaPageHeader, GaSectionHeader, GaStatusNotice,
   GaToggleRow, gaAutoDeleteSummary, gaErrorText, gaHorizontalPad, gaPageBg
@@ -56,6 +56,8 @@ export struct GroupSafetyPage {
   @State private draftAntiSpam: boolean = false;
   @State private draftHiddenMembers: boolean = false;
   @State private draftProtected: boolean = false;
+  @State private scrollViewH: number = 0;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
 
   private chatId: number = 0;
   private initialized: boolean = false;
@@ -104,17 +106,29 @@ export struct GroupSafetyPage {
 
   private canEditProtected(): boolean {
     const snap = this.snapshot;
-    return snap !== null && (snap.viewerIsCreator || snap.viewerRights.changeInfo);
+    return snap !== null && snap.viewerIsCreator;
   }
 
   private canAutoDelete(): boolean {
     const snap = this.snapshot;
-    return snap !== null && (snap.viewerIsCreator || snap.viewerRights.changeInfo || snap.viewerRights.deleteMessages);
+    return snap !== null && (snap.viewerIsCreator || snap.viewerRights.changeInfo);
+  }
+
+  private canEditAnyToggle(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && (
+      snap.canToggleAggressiveAntiSpam || snap.canHideMembers || this.canEditProtected()
+    );
+  }
+
+  private showEventLog(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && snap.chatKind !== 'basic';
   }
 
   private canRestrict(): boolean {
     const snap = this.snapshot;
-    return snap !== null && snap.chatKind === 'supergroup' &&
+    return snap !== null && (snap.chatKind === 'supergroup' || snap.chatKind === 'channel') &&
       (snap.viewerIsCreator || snap.viewerRights.restrictMembers);
   }
 
@@ -194,29 +208,32 @@ export struct GroupSafetyPage {
           Scroll() {
             Column() {
               // 防止滥用
-              GaSectionHeader({ title: str('ga_safety_section_abuse') });
-              if (this.snapshot.canToggleAggressiveAntiSpam) {
-                GaToggleRow({
-                  icon: 'sys.symbol.checkmark_shield',
-                  tint: 'green',
-                  title: str('ga_safety_antispam'),
-                  subtitle: str('ga_safety_antispam_sub'),
-                  rowValue: this.draftAntiSpam,
-                  rowEnabled: !this.saving,
-                  onToggle: (next: boolean): void => { this.draftAntiSpam = next; }
-                });
-              }
-              GaNavRow({
-                icon: 'sys.symbol.clock',
-                tint: 'blue',
-                title: str('ga_safety_view_events'),
-                showDivider: false,
-                onTap: (): void => {
-                  navigateToGroupAdminSub(GROUP_EVENT_LOG_DEST, { 'chatId': this.chatId });
+              if (this.snapshot.canToggleAggressiveAntiSpam || this.showEventLog()) {
+                GaSectionHeader({ title: str('ga_safety_section_abuse') });
+                if (this.snapshot.canToggleAggressiveAntiSpam) {
+                  GaToggleRow({
+                    icon: 'sys.symbol.checkmark_shield',
+                    tint: 'green',
+                    title: str('ga_safety_antispam'),
+                    subtitle: str('ga_safety_antispam_sub'),
+                    rowValue: this.draftAntiSpam,
+                    rowEnabled: !this.saving,
+                    showDivider: this.showEventLog(),
+                    onToggle: (next: boolean): void => { this.draftAntiSpam = next; }
+                  });
                 }
-              });
-
-              GaDivider({ indent: 0 });
+                if (this.showEventLog()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.clock',
+                    tint: 'blue',
+                    title: str('ga_safety_view_events'),
+                    showDivider: false,
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_EVENT_LOG_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
+              }
 
               // 隐私
               if (this.snapshot.canHideMembers || this.canEditProtected()) {
@@ -245,7 +262,6 @@ export struct GroupSafetyPage {
                     onToggle: (next: boolean): void => { this.draftProtected = next; }
                   });
                 }
-                GaDivider({ indent: 0 });
               }
 
               // 消息管理
@@ -267,10 +283,13 @@ export struct GroupSafetyPage {
                   GaNavRow({
                     icon: 'sys.symbol.nosign',
                     tint: 'green',
-                    title: str('ga_restricted_and_banned'),
+                    title: this.snapshot.chatKind === 'channel' ? str('ga_tab_banned') : str('ga_restricted_and_banned'),
                     showDivider: false,
                     onTap: (): void => {
-                      navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, { 'chatId': this.chatId, 'initialTab': 'restricted' });
+                      navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, {
+                        'chatId': this.chatId,
+                        'initialTab': this.snapshot?.chatKind === 'channel' ? 'banned' : 'restricted'
+                      });
                     }
                   });
                 }
@@ -294,20 +313,19 @@ export struct GroupSafetyPage {
           .width('100%')
           .height('100%')
           .scrollBar(BarState.Off)
-          .align(Alignment.Top);
-
-          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-            ScrollEdgeBlurOverlay({
-              showTop: this.edgeBlurTopActive(),
-              showBottom: this.edgeBlurBottomActive(),
-              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
-            });
-          }
+          .align(Alignment.Top)
+          .onAreaChange((_old: Area, area: Area): void => {
+            const h: number = Number(area.height);
+            if (h > 0 && Math.abs(h - this.scrollViewH) > 0.5) { this.scrollViewH = h; }
+          })
+          .attributeModifier(this.edgeBlur.bind(
+            edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+            this.scrollViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()));
         }
 
         GaPageHeader({
           title: str('ga_safety_title'),
-          actionText: this.loadState === 'ready' ? str('save') : '',
+          actionText: this.loadState === 'ready' && this.canEditAnyToggle() ? str('save') : '',
           actionEnabled: this.isDirty() && !this.saving,
           busy: this.saving,
           onBack: (): void => { this.navStack?.pop(); },

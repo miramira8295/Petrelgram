@@ -11,6 +11,8 @@ class InviteFixture {
   failAdd: boolean = false;
   allowed: boolean = true;
   basic: boolean = false;
+  isChannel: boolean = false;
+  memberCount: number = 198;
   existing: number[] = [2];
   async send(req: TdRequest): Promise<TdObject> {
     this.requests.push(req);
@@ -23,8 +25,8 @@ class InviteFixture {
       return { 'title': 'Test', 'type': groupType, 'permissions': permissions };
     }
     if (type === 'getSupergroup' || type === 'getBasicGroup') {
-      const status: TdObject = { '@type': 'chatMemberStatusMember' };
-      return { 'status': status, 'is_channel': false, 'member_count': 198 };
+      const status: TdObject = { '@type': this.isChannel ? 'chatMemberStatusCreator' : 'chatMemberStatusMember', 'is_member': true };
+      return { 'status': status, 'is_channel': this.isChannel, 'member_count': this.memberCount };
     }
     if (type === 'getMe') { return { 'id': 1 }; }
     if (type === 'getOption') { return { 'value': '200' }; }
@@ -135,10 +137,54 @@ export default function chatMemberInviteTest(): void {
     it('basic_group_multi_invite_loops_addChatMember', 0, async (): Promise<void> => {
       const f = new InviteFixture();
       f.basic = true;
-      const msg = await submit(f, [3, 4]);
-      expect(msg).assertEqual('');
-      expect(f.requests.filter((r: TdRequest): boolean => r['@type'] === 'addChatMember').length).assertEqual(2);
+      const result = await submitMemberInvites(
+        (r: TdRequest, _ms: number): Promise<TdObject> => f.send(r),
+        -123, [3, 4], (): boolean => f.active
+      );
+      const singles = f.requests.filter((r: TdRequest): boolean => r['@type'] === 'addChatMember');
+      expect(singles.length).assertEqual(2);
+      expect(singles[0]['forward_limit']).assertEqual(0);
+      expect(singles[1]['forward_limit']).assertEqual(0);
       expect(f.requests.some((r: TdRequest): boolean => r['@type'] === 'addChatMembers')).assertFalse();
+      expect(result.addedUserIds.join(',')).assertEqual('3');
+      expect(result.failedUserIds.join(',')).assertEqual('4');
+    });
+    it('basic_group_single_user_uses_addChatMember_no_history', 0, async (): Promise<void> => {
+      const f = new InviteFixture();
+      f.basic = true;
+      const result = await submitMemberInvites(
+        (r: TdRequest, _ms: number): Promise<TdObject> => f.send(r),
+        -123, [3], (): boolean => f.active
+      );
+      const singles = f.requests.filter((r: TdRequest): boolean => r['@type'] === 'addChatMember');
+      expect(singles.length).assertEqual(1);
+      expect(singles[0]['forward_limit']).assertEqual(0);
+      expect(result.addedUserIds.join(',')).assertEqual('3');
+    });
+    it('supergroup_chunks_at_20_members', 0, async (): Promise<void> => {
+      const f = new InviteFixture();
+      const ids: number[] = [];
+      for (let i = 10; i < 31; i++) { ids.push(i); }
+      await submitMemberInvites(
+        (r: TdRequest, _ms: number): Promise<TdObject> => f.send(r),
+        -100123, ids, (): boolean => f.active
+      );
+      const adds = f.requests.filter((r: TdRequest): boolean => r['@type'] === 'addChatMembers');
+      expect(adds.length).assertEqual(2);
+      expect((adds[0]['user_ids'] as number[]).length).assertEqual(20);
+      expect((adds[1]['user_ids'] as number[]).length).assertEqual(1);
+    });
+    it('channel_over_200_blocks_direct_add', 0, async (): Promise<void> => {
+      const f = new InviteFixture();
+      f.isChannel = true;
+      f.memberCount = 250;
+      const ctx = await loadMemberInviteContext(
+        (r: TdRequest, _ms: number): Promise<TdObject> => f.send(r),
+        -100999, (): boolean => f.active
+      );
+      expect(ctx.channelDirectAddBlocked).assertTrue();
+      expect(ctx.maxSelectable).assertEqual(0);
+      expect(await submit(f, [3])).assertEqual('CHANNEL_DIRECT_ADD_LIMIT');
     });
   });
 }

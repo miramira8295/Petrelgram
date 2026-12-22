@@ -22,10 +22,11 @@ include_directories(${NATIVERENDER_ROOT_PATH}
                     ${NATIVERENDER_ROOT_PATH}/include)
 
 add_library(entry SHARED napi_init.cpp webm_alpha.cpp webm_alpha_napi.cpp sticker_frame_cache.cpp sticker_decode_queue.cpp
-    tgs_render.cpp tgs_napi.cpp tgs_frame_cache.cpp shatter_renderer.cpp)
+    tgs_render.cpp tgs_napi.cpp tgs_frame_cache.cpp shatter_renderer.cpp avatar_frame_convert.cpp)
 
 # 粒子准备也用于 debug 真机性能验证，不让 O0 放大首次切块/像素转换开销。
 set_source_files_properties(shatter_renderer.cpp PROPERTIES COMPILE_OPTIONS "-O2")
+set_source_files_properties(avatar_frame_convert.cpp PROPERTIES COMPILE_OPTIONS "-O2")
 
 set(TDJSON_LIBRARY "${CMAKE_CURRENT_SOURCE_DIR}/../../../libs/${OHOS_ARCH}/libtdjson.so")
 set(PETREL_SCRIPTS "${CMAKE_CURRENT_SOURCE_DIR}/../../../../scripts")

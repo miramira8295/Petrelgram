@@ -1,4 +1,4 @@
-import { display, PiPWindow, router } from '@kit.ArkUI';
+import { display, PiPWindow, router, window } from '@kit.ArkUI';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
 import { systemPipManager } from '../../services/SystemPipManager';
 import { shouldBindLivePageSurface } from '../../util/systemPipPolicy';
@@ -12,22 +12,21 @@ import {
 } from '../../tdkit/GroupCallTypes';
 import { getTdClient, getUserStore } from '../../tdkit/Globals';
 import {
-  endGroupCall, getGroupCall, leaveGroupCall, setGroupCallParticipantIsSpeaking,
-  toggleGroupCallParticipantIsMuted
+  endGroupCall, getGroupCall, getVideoChatInviteLink, leaveGroupCall,
+  setGroupCallParticipantIsSpeaking, setVideoChatTitle,
+  toggleGroupCallAreMessagesAllowed, toggleGroupCallParticipantIsMuted,
+  toggleVideoChatMuteNewParticipants
 } from '../../tdkit/GroupCallApi';
 import { TgcallsGroupSession, TgcallsJoinResult } from '../../services/TgcallsGroupSession';
 import { liveStreamBackgroundTask } from '../../services/LiveStreamBackgroundTask';
-import { TdObject } from '../../tdkit/TdTypes';
+import { TdError, TdObject } from '../../tdkit/TdTypes';
 import { TdClient } from '../../tdkit/TdClient';
-import {
-  confirmAdminLeaveLiveStream, confirmLeaveLiveStream, setLiveStreamFullscreen,
-  setLiveStreamKeepScreenOn
-} from './LiveViewerUi';
+import { setLiveStreamFullscreen, setLiveStreamKeepScreenOn } from './LiveViewerUi';
 import {
   FloatingLiveDescriptor, FloatingLiveSessionHandoff, floatingLiveWindow
 } from './LiveFloatingWindow';
 import {
-  KEY_POWER_CALL_ANIMATIONS, powerAnimationDuration, powerFeatureEnabled
+  KEY_POWER_CALL_ANIMATIONS, powerAnimationDuration
 } from '../../store/AppSettings';
 import {
   LIVE_PHASE_AUDIO, LIVE_PHASE_NONE, LIVE_PHASE_RECOVERING,
@@ -40,35 +39,38 @@ import {
   LiveInteractionEntry, LiveInteractionPresentation, liveInteractionLooksLikeEmojiOnly,
   liveInteractionPresentation, mergeLiveInteractions
 } from '../../util/liveInteractionPresentation';
+import { groupCallGone } from '../../util/liveCallState';
 import { LiveInteractionBubble } from './LiveInteractionBubble';
+import {
+  LV_CONTROL_MIC, LV_CONTROL_SIDE, LV_MEDIA_INSET, LV_MEDIA_RADIUS,
+  LV_VIDEO_HUD_BG, LV_VIDEO_PILL_BG, LV_VIDEO_PILL_BORDER,
+  LiveAudioStage, LiveConfirmSheetBody, LivePulseDot, LiveRoomSettingsSheetBody,
+  LiveSheetHeader, LiveSpeakingWave, LiveStateOverlay, LiveViewerHeader,
+  copyTextToClipboard, lvAccent, lvAccentWash, lvHairline, lvLiveDotRed,
+  lvOrange, lvPageBg, lvPeach, lvRed, lvRose, lvSheetBg, lvSurfaceBg,
+  lvTextPrimary, lvTextSecondary, syncLiveStatusBar
+} from './LiveV8Shared';
+import { AvatarView } from '../chatlist/AvatarView';
+import { avatarInitialOf } from '../../util/avatarInitial';
 import { openWebUrl } from '../../util/webBrowserNav';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
 import { guardKey } from '../../util/keyGuard';
 import { plural, str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
+import { KEY_APP_DARK } from '../../util/theme';
+import { showToast } from '../../util/toast';
 import { logE, logI } from '../../util/log';
 import { unreadBadgeText } from '../../util/unreadBadge';
 
-const CALL_BACKGROUND: string = '#0D141B';
-const CALL_PANEL: string = '#141E27';
-const CALL_PANEL_ALT: string = '#101820';
-const CALL_GREEN: string = '#39D98A';
-const CALL_RED: string = '#D94B55';
-const CALL_TEXT: string = '#F4F7F9';
-const CALL_SUBTEXT: string = '#8B9BA8';
-const AVATAR_COLORS: string[] = ['#4C9AFF', '#9C6ADE', '#E06C75', '#2CB67D', '#E39B3A', '#4CB8C4'];
 const MICROPHONE_PERMISSION: Permissions = 'ohos.permission.MICROPHONE';
 const CAMERA_PERMISSION: Permissions = 'ohos.permission.CAMERA';
 const MEDIA_RECONNECT_GRACE_MS: number = 8000;
 const MEDIA_HEALTH_INTERVAL_MS: number = 5000;
 const LOCAL_VIDEO_START_TIMEOUT_MS: number = 20000;
 const CALL_INTERACTION_LIMIT: number = 60;
-// 成员行固定高 62、行距 1（见 ParticipantRowView）；主页面成员列表的高度按它算。
-const PARTICIPANT_ROW_HEIGHT: number = 62;
-const PARTICIPANT_ROW_GAP: number = 1;
-// 主页面成员列表上下占掉的边距：列表上外边距 4 + 外层内容列下内边距 8。
+const PARTICIPANT_ROW_HEIGHT: number = 60;
+const PARTICIPANT_ROW_GAP: number = 0;
 const PARTICIPANT_LIST_CHROME: number = 12;
-// 外层 Scroll 首帧还没量到高度时，成员列表先用的高度。
 const PARTICIPANT_LIST_FALLBACK_HEIGHT: number = 480;
 
 function participantRowKey(participant: GroupCallParticipantInfo): string {
@@ -105,11 +107,12 @@ interface LiveVideoSurfaceBinding {
 @Component
 struct LiveVideoTile {
   @Prop source: GroupCallVideoSource;
-  @Prop tileHeight: number = 180;
+  @Prop tileHeight: number = 212;
+  @Prop tileRadius: number = LV_MEDIA_RADIUS;
   @Prop fillParent: boolean = false;
+  @Prop compact: boolean = false;
   @Prop showFullscreenButton: boolean = false;
   @Prop fullscreen: boolean = false;
-  @Prop pulseExpanded: boolean = false;
   onSurfaceReady: (
     endpointId: string, surfaceId: string, surfaceWidth: number, surfaceHeight: number
   ) => void = (): void => {};
@@ -145,9 +148,7 @@ struct LiveVideoTile {
       XComponent({
         id: `group_call_video_${this.source.endpointId}`,
         // TEXTURE participates in ArkUI composition, so speaking borders,
-        // labels and rounded clipping can safely sit above the video. A
-        // SURFACE XComponent owns a separate surface layer and can remain
-        // black when it is combined with these Stack overlays.
+        // labels and rounded clipping can safely sit above the video.
         type: XComponentType.TEXTURE,
         controller: this.controller
       })
@@ -174,48 +175,57 @@ struct LiveVideoTile {
       if (this.source.isSpeaking) {
         Row()
           .width('100%').height('100%')
-          .border({ width: this.pulseExpanded ? 3 : 2, color: CALL_GREEN })
-          .borderRadius(8)
-          .opacity(this.pulseExpanded ? 0.62 : 1);
+          .border({ width: 2.5, color: '#76D7B8' })
+          .borderRadius(this.tileRadius);
       }
 
       if (this.source.isPaused) {
         Column({ space: 7 }) {
-          SymbolGlyph($r('sys.symbol.camera')).fontSize(28).fontColor([Color.White]);
+          SymbolGlyph($r('sys.symbol.camera')).fontSize(26).fontColor([Color.White]);
           Text($r('app.string.lv_video_paused')).fontSize(12).fontColor(Color.White);
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center)
-        .backgroundColor('#8A0A1117')
+        .backgroundColor(LV_VIDEO_HUD_BG)
         .transition(TransitionEffect.OPACITY.animation({
           duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 160), curve: Curve.EaseOut
         }));
       }
 
+      // HWC-safe translucent dark pills (no backdropBlur over video texture)
       Column() {
         Blank();
         Row({ space: 5 }) {
-          Stack({ alignContent: Alignment.Center }) {
-            if (this.source.isSpeaking) {
-              Circle({ width: 20, height: 20 }).fill('#5539D98A')
-                .scale({ x: this.pulseExpanded ? 1.12 : 0.82, y: this.pulseExpanded ? 1.12 : 0.82 })
-                .opacity(this.pulseExpanded ? 0.32 : 0.75);
-            }
-            SymbolGlyph($r('sys.symbol.mic'))
-              .fontSize(this.source.isSpeaking && this.pulseExpanded ? 14 : 13)
-              .fontColor([this.source.isMuted ? '#A9B4BC' : Color.White]);
-            if (this.source.isMuted) {
-              Text('╱').fontSize(15).fontWeight(FontWeight.Bold).fontColor('#D6DEE3');
-            }
+          if (this.source.isSpeaking) {
+            LiveSpeakingWave({
+              barColor: '#76D7B8',
+              waveHeight: 12,
+              barWidth: 2,
+              barGap: 1.5,
+              speaking: true
+            });
+          } else if (this.source.isMuted) {
+            SymbolGlyph($r('sys.symbol.mic_slash_fill'))
+              .fontSize(12)
+              .fontColor(['#FFD7DC']);
+          } else {
+            SymbolGlyph($r('sys.symbol.mic_fill'))
+              .fontSize(12)
+              .fontColor(['#FFFFFF']);
           }
-          .width(20).height(20);
           Text(this.source.name !== '' ? this.source.name :
             (this.source.isScreenSharing ? $r('app.string.lv_screen_share') : $r('app.string.lv_stream_video')))
-            .fontSize(12).fontColor(Color.White).fontWeight(FontWeight.Medium)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+            .fontSize(this.compact ? 11 : 12)
+            .fontColor(Color.White)
+            .fontWeight(FontWeight.Medium)
+            .maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis });
         }
-        .padding({ left: 8, right: 9, top: 4, bottom: 5 })
-        .backgroundColor('#66000000').borderRadius(10)
-        .margin({ left: 7, bottom: 7 }).alignSelf(ItemAlign.Start);
+        .padding({ left: 8, right: 9, top: 4, bottom: 4 })
+        .backgroundColor(LV_VIDEO_PILL_BG)
+        .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+        .borderRadius(12)
+        .margin({ left: this.compact ? 6 : 10, bottom: this.compact ? 6 : 10 })
+        .alignSelf(ItemAlign.Start);
       }
       .width('100%').height('100%');
 
@@ -227,27 +237,26 @@ struct LiveVideoTile {
             Button({ type: ButtonType.Circle }) {
               if (this.fullscreen) {
                 SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
-                  .fontSize(20).fontColor([Color.White]);
+                  .fontSize(18).fontColor([Color.White]);
               } else {
                 SymbolGlyph($r('sys.symbol.arrow_up_left_and_arrow_down_right'))
-                  .fontSize(20).fontColor([Color.White]);
+                  .fontSize(18).fontColor([Color.White]);
               }
             }
-            .width(40).height(40).padding(0).backgroundColor('#A617222B')
-            .border({ width: 1, color: '#42FFFFFF' })
+            .width(36).height(36).padding(0)
+            .backgroundColor(LV_VIDEO_PILL_BG)
+            .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
             .accessibilityText(this.fullscreen ? $r('app.string.lv_exit_fullscreen') : $r('app.string.lv_enter_fullscreen'))
             .onClick((): void => this.onFullscreenToggle());
           }.width('100%');
         }
-        .width('100%').height('100%').padding({ right: 9, bottom: 9 });
+        .width('100%').height('100%').padding({ right: 10, bottom: 10 });
       }
     }
     .width('100%').height(this.fillParent ? '100%' : `${this.tileHeight}vp`)
     .backgroundColor(Color.Black)
-    .borderRadius(8).clip(true)
+    .borderRadius(this.tileRadius).clip(true)
     .onAreaChange((_old: Area, _area: Area): void => {
-      // Rotation resizes a TEXTURE XComponent after onLoad. Rebind the same
-      // Surface with its new dimensions so the old canvas is not stretched.
       setTimeout((): void => this.refreshSurfaceSize(), 30);
     })
     .transition(TransitionEffect.OPACITY.animation({
@@ -260,7 +269,8 @@ struct LiveVideoTile {
 struct LocalVideoPreviewTile {
   @Prop mode: number = 1;
   @Prop tileWidth: string = '100%';
-  @Prop tileHeight: string = '190vp';
+  @Prop tileHeight: string = '212vp';
+  @Prop tileRadius: number = LV_MEDIA_RADIUS;
   @Prop compact: boolean = false;
   @Prop showFullscreenButton: boolean = false;
   @Prop fullscreen: boolean = false;
@@ -325,17 +335,20 @@ struct LocalVideoPreviewTile {
       Column() {
         Blank();
         Row({ space: 5 }) {
-          Circle({ width: 7, height: 7 }).fill(CALL_GREEN);
+          Circle({ width: 6, height: 6 }).fill('#76D7B8');
           Text(this.mode === 1 ? $r('app.string.lv_you_front') : $r('app.string.lv_you_rear'))
-            .fontSize(this.compact ? 10 : 12)
+            .fontSize(this.compact ? 10.5 : 12)
             .fontColor(Color.White).fontWeight(FontWeight.Medium);
         }
         .padding({
           left: this.compact ? 7 : 9, right: this.compact ? 7 : 9,
           top: 4, bottom: 4
         })
-        .backgroundColor('#8A000000').borderRadius(10)
-        .margin({ left: 7, bottom: 7 }).alignSelf(ItemAlign.Start);
+        .backgroundColor(LV_VIDEO_PILL_BG)
+        .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+        .borderRadius(12)
+        .margin({ left: this.compact ? 6 : 10, bottom: this.compact ? 6 : 10 })
+        .alignSelf(ItemAlign.Start);
       }
       .width('100%').height('100%');
 
@@ -347,25 +360,25 @@ struct LocalVideoPreviewTile {
             Button({ type: ButtonType.Circle }) {
               if (this.fullscreen) {
                 SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
-                  .fontSize(20).fontColor([Color.White]);
+                  .fontSize(18).fontColor([Color.White]);
               } else {
                 SymbolGlyph($r('sys.symbol.arrow_up_left_and_arrow_down_right'))
-                  .fontSize(20).fontColor([Color.White]);
+                  .fontSize(18).fontColor([Color.White]);
               }
             }
-            .width(40).height(40).padding(0).backgroundColor('#A617222B')
-            .border({ width: 1, color: '#42FFFFFF' })
+            .width(36).height(36).padding(0)
+            .backgroundColor(LV_VIDEO_PILL_BG)
+            .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
             .accessibilityText(this.fullscreen ? $r('app.string.lv_exit_fullscreen') : $r('app.string.lv_enter_fullscreen'))
             .onClick((): void => this.onFullscreenToggle());
           }.width('100%');
         }
-        .width('100%').height('100%').padding({ right: 9, bottom: 9 });
+        .width('100%').height('100%').padding({ right: 10, bottom: 10 });
       }
     }
     .width(this.tileWidth).height(this.tileHeight)
     .backgroundColor(Color.Black)
-    .border({ width: this.compact ? 1.5 : 0, color: '#A6FFFFFF' })
-    .borderRadius(this.compact ? 12 : 8).clip(true)
+    .borderRadius(this.tileRadius).clip(true)
     .onAreaChange((_old: Area, _area: Area): void => {
       setTimeout((): void => this.refreshSurfaceSize(), 30);
     })
@@ -379,6 +392,7 @@ struct LocalVideoPreviewTile {
 @Component
 struct LiveStreamViewerPage {
   @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
+  @StorageProp(KEY_APP_DARK) @Watch('onDarkChanged') isDark: boolean = false;
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
   @StorageProp('cutoutTopSafeHeight') cutoutTopSafe: number = 0;
@@ -389,11 +403,10 @@ struct LiveStreamViewerPage {
   @State mediaStatus: string = str('lv_joining');
   @State mediaPhase: string = LIVE_PHASE_NONE;
   @State @Watch('syncParticipantsData') participants: GroupCallParticipantInfo[] = [];
-  // 外层 Scroll 的视口高度，主页面成员列表的高度靠它算（见 participantListHeight）。
   @State participantViewportHeight: number = 0;
   @State videoSources: GroupCallVideoSource[] = [];
   @State isMuted: boolean = true;
-  @State pulseExpanded: boolean = false;
+  @State selfCanUnmute: boolean = true;
   @State microphoneScale: number = 1;
   @State videoAreaOpacity: number = 1;
   @State preferredPrimaryEndpointId: string = '';
@@ -417,7 +430,11 @@ struct LiveStreamViewerPage {
   @State recoveryUiVisible: boolean = false;
   @State retrySeconds: number = 0;
   @State connectionError: string = '';
-  @State leaveDialogOpen: boolean = false;
+  @State activeSheetOpen: boolean = false;
+  @State activeSheetKind: string = '';
+  @State muteTarget: GroupCallParticipantInfo | null = null;
+  @State settingsBusy: boolean = false;
+  @State keyboardHeight: number = 0;
   @State @Watch('syncInteractionData') interactionMessages: LiveInteractionEntry[] = [];
   @State interactionDrawerOpen: boolean = false;
   @State interactionUnreadCount: number = 0;
@@ -443,7 +460,6 @@ struct LiveStreamViewerPage {
   private requestedEndpoints: Set<string> = new Set();
   private unifiedSource: GroupCallVideoSource | null = null;
   private selfParticipantId: TdObject | null = null;
-  private pulseTimer: number = -1;
   private videoSwitchSequence: number = 0;
   private pageActive: boolean = false;
   private mediaConnected: boolean = false;
@@ -469,7 +485,6 @@ struct LiveStreamViewerPage {
   private interactionSnapshotReady: boolean = false;
   private interactionScroller: Scroller = new Scroller();
   private interactionTouchActive: boolean = false;
-  // 成员列表（主页面 / 全屏侧栏各一个）与互动消息的 LazyForEach 数据源。
   private participantsData: KeyedListDataSource<GroupCallParticipantInfo> =
     new KeyedListDataSource<GroupCallParticipantInfo>('live-participants');
   private fullscreenParticipantsData: KeyedListDataSource<GroupCallParticipantInfo> =
@@ -478,6 +493,8 @@ struct LiveStreamViewerPage {
     new KeyedListDataSource<LiveInteractionEntry>('live-interactions');
   private lastFailedInteractionText: string = '';
   private fullscreenTransitionTimer: number = -1;
+  private kbWindow: window.Window | null = null;
+  private kbListener: ((height: number) => void) | null = null;
 
   @Styles
   topActionNormalStyle() {
@@ -493,7 +510,10 @@ struct LiveStreamViewerPage {
 
   aboutToAppear(): void {
     this.pageActive = true;
-    setLiveStreamKeepScreenOn(this.getUIContext().getHostContext() as common.UIAbilityContext, true);
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    setLiveStreamKeepScreenOn(context, true);
+    this.syncStatusBar();
+    this.attachKeyboardListener(context);
     this.interactionDrawerOpen = false;
     this.interactionUnreadCount = 0;
     this.interactionAtBottom = true;
@@ -510,7 +530,6 @@ struct LiveStreamViewerPage {
       this.setMediaStatus(str('lv_invalid_room'));
       return;
     }
-    this.startPulseAnimation();
     const client = getTdClient();
     this.store = new LiveStreamStore(client, this.groupCallId);
     this.off = this.store.subscribe((value: LiveStreamState): void => this.onLiveState(value));
@@ -528,15 +547,48 @@ struct LiveStreamViewerPage {
     });
     this.interactionStore.open();
 
-    const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     const handoff = floatingLiveWindow.takeSeamlessSession(this.groupCallId, false);
     if (handoff !== null) {
       this.adoptSeamlessSession(handoff, client);
     }
-    liveStreamBackgroundTask.start(context, !this.isMuted);
+    liveStreamBackgroundTask.start(context, !this.isMuted, false, this.displayTitle());
     this.startHealthMonitor();
     if (handoff === null) { this.replaceSession('首次加入'); } // i18n-exempt: diagnostic trace tag, console only
     this.refreshGroupCall('首次查询'); // i18n-exempt: diagnostic trace tag, console only
+  }
+
+  private onDarkChanged(): void {
+    this.syncStatusBar();
+  }
+
+  private syncStatusBar(): void {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext | null;
+    syncLiveStatusBar(context, this.isDark || this.isFullscreen);
+  }
+
+  private attachKeyboardListener(context: common.UIAbilityContext): void {
+    try {
+      window.getLastWindow(context).then((win: window.Window): void => {
+        if (!this.pageActive) { return; }
+        this.kbWindow = win;
+        const listener = (height: number): void => {
+          if (!this.pageActive) { return; }
+          const vpHeight: number = height > 0 ? this.getUIContext().px2vp(height) : 0;
+          this.keyboardHeight = vpHeight;
+        };
+        this.kbListener = listener;
+        win.on('keyboardHeightChange', listener);
+      }).catch((): void => {});
+    } catch (_) {}
+  }
+
+  private detachKeyboardListener(): void {
+    if (this.kbWindow !== null && this.kbListener !== null) {
+      try { this.kbWindow.off('keyboardHeightChange', this.kbListener); } catch (_) {}
+    }
+    this.kbWindow = null;
+    this.kbListener = null;
+    this.keyboardHeight = 0;
   }
 
   private adoptSeamlessSession(
@@ -609,6 +661,7 @@ struct LiveStreamViewerPage {
 
   onPageShow(): void {
     if (this.pageActive && this.groupCallId > 0) {
+      this.syncStatusBar();
       if (this.isFullscreen) {
         setLiveStreamFullscreen(
           this.getUIContext().getHostContext() as common.UIAbilityContext, true, this.primaryVideoAspectRatio
@@ -624,6 +677,7 @@ struct LiveStreamViewerPage {
 
   private onLiveState(value: LiveStreamState): void {
     this.state = value;
+    liveStreamBackgroundTask.setTitle(this.displayTitle());
     if (value.title !== '' || value.isActive || value.error !== '') {
       this.headerStateResolved = true;
       this.headerQueryFailed = false;
@@ -731,16 +785,14 @@ struct LiveStreamViewerPage {
 
   private callInteractionStatusColor(): string {
     const tone = this.callInteractionPresentation().statusTone;
-    if (tone === 'live') { return CALL_GREEN; }
-    if (tone === 'accent') { return '#64A8FF'; }
-    return CALL_SUBTEXT;
+    if (tone === 'live' || tone === 'accent') { return lvAccent(this.isDark); }
+    return lvTextSecondary(this.isDark);
   }
 
   private callInteractionStatusBackground(): string {
     const tone = this.callInteractionPresentation().statusTone;
-    if (tone === 'live') { return '#2539D98A'; }
-    if (tone === 'accent') { return '#263390EC'; }
-    return '#244A5964';
+    if (tone === 'live' || tone === 'accent') { return lvAccentWash(this.isDark); }
+    return lvSurfaceBg(this.isDark);
   }
 
   private sendInteraction(text?: string): void {
@@ -831,7 +883,17 @@ struct LiveStreamViewerPage {
         areMessagesAllowed: this.state.areMessagesAllowed,
         participantCount: this.state.participantCount,
         streams: result.streams,
-        error: ''
+        error: '',
+        canBeManaged: this.state.canBeManaged,
+        isOwned: this.state.isOwned,
+        canToggleAreMessagesAllowed: this.state.canToggleAreMessagesAllowed,
+        muteNewParticipants: this.state.muteNewParticipants,
+        canToggleMuteNewParticipants: this.state.canToggleMuteNewParticipants,
+        scheduledStartDate: this.state.scheduledStartDate,
+        enabledStartNotification: this.state.enabledStartNotification,
+        recordDuration: this.state.recordDuration,
+        isVideoRecorded: this.state.isVideoRecorded,
+        canDeleteMessages: this.state.canDeleteMessages
       };
       this.setMediaStatus(result.isBroadcast
         ? (result.isUnifiedBroadcast ? str('lv_rtmp_connected') : str('lv_av_connected'))
@@ -888,7 +950,17 @@ struct LiveStreamViewerPage {
         areMessagesAllowed: this.state.areMessagesAllowed,
         participantCount: this.state.participantCount,
         streams: [],
-        error: error.message
+        error: error.message,
+        canBeManaged: this.state.canBeManaged,
+        isOwned: this.state.isOwned,
+        canToggleAreMessagesAllowed: this.state.canToggleAreMessagesAllowed,
+        muteNewParticipants: this.state.muteNewParticipants,
+        canToggleMuteNewParticipants: this.state.canToggleMuteNewParticipants,
+        scheduledStartDate: this.state.scheduledStartDate,
+        enabledStartNotification: this.state.enabledStartNotification,
+        recordDuration: this.state.recordDuration,
+        isVideoRecorded: this.state.isVideoRecorded,
+        canDeleteMessages: this.state.canDeleteMessages
       };
       this.reconnectAttempt += 1;
       const delay = Math.min(30000, 1000 * Math.pow(2, Math.min(this.reconnectAttempt - 1, 5)));
@@ -1001,6 +1073,7 @@ struct LiveStreamViewerPage {
         ? str('lv_camera_off_screen_on')
         : str('lv_camera_off'));
     }
+    this.exitFullscreenIfEmpty();
   }
 
   private onVideoGeometry(
@@ -1177,7 +1250,25 @@ struct LiveStreamViewerPage {
         participantCount: (groupCall['participant_count'] as number | undefined) ??
           this.state.participantCount,
         streams: this.state.streams,
-        error: this.state.error
+        error: this.state.error,
+        canBeManaged,
+        isOwned,
+        canToggleAreMessagesAllowed: (groupCall['can_toggle_are_messages_allowed'] as boolean | undefined) ??
+          this.state.canToggleAreMessagesAllowed,
+        muteNewParticipants: (groupCall['mute_new_participants'] as boolean | undefined) ??
+          this.state.muteNewParticipants,
+        canToggleMuteNewParticipants: (groupCall['can_toggle_mute_new_participants'] as boolean | undefined) ??
+          this.state.canToggleMuteNewParticipants,
+        scheduledStartDate: (groupCall['scheduled_start_date'] as number | undefined) ??
+          this.state.scheduledStartDate,
+        enabledStartNotification: (groupCall['enabled_start_notification'] as boolean | undefined) ??
+          this.state.enabledStartNotification,
+        recordDuration: (groupCall['record_duration'] as number | undefined) ??
+          this.state.recordDuration,
+        isVideoRecorded: (groupCall['is_video_recorded'] as boolean | undefined) ??
+          this.state.isVideoRecorded,
+        canDeleteMessages: (groupCall['can_delete_messages'] as boolean | undefined) ??
+          this.state.canDeleteMessages
       };
       if (this.store !== null) {
         this.store.applyGroupCall(groupCall);
@@ -1191,7 +1282,37 @@ struct LiveStreamViewerPage {
         `admin=${this.canManageLive} canBeManaged=${canBeManaged} isOwned=${isOwned}`
       );
     } catch (caught) {
-      const error = caught as Error;
+      const error = caught as TdError;
+      if (groupCallGone(error.code ?? 0)) {
+        this.clearRecoveryTimer();
+        this.clearRecoveryUi();
+        this.headerStateResolved = true;
+        this.state = {
+          title: this.state.title,
+          isActive: false,
+          isRtmpStream: this.state.isRtmpStream,
+          isJoined: false,
+          needRejoin: false,
+          canSendMessages: false,
+          areMessagesAllowed: false,
+          participantCount: 0,
+          streams: [],
+          error: '',
+          canBeManaged: false,
+          isOwned: false,
+          canToggleAreMessagesAllowed: false,
+          muteNewParticipants: this.state.muteNewParticipants,
+          canToggleMuteNewParticipants: false,
+          scheduledStartDate: 0,
+          enabledStartNotification: false,
+          recordDuration: 0,
+          isVideoRecorded: false,
+          canDeleteMessages: false
+        };
+        this.setMediaStatus(str('lfw_ended'));
+        this.syncSystemPip();
+        return;
+      }
       if (!this.hasJoinedOnce) { this.headerQueryFailed = true; }
       logE(`[LiveStreamViewer] health check failed reason=${reason}: ${error.message}`);
     } finally {
@@ -1201,7 +1322,8 @@ struct LiveStreamViewerPage {
 
   private resumeAfterForeground(): void {
     liveStreamBackgroundTask.start(
-      this.getUIContext().getHostContext() as common.UIAbilityContext, !this.isMuted
+      this.getUIContext().getHostContext() as common.UIAbilityContext,
+      !this.isMuted, false, this.displayTitle()
     );
     const session = this.tgcallsSession;
     if (session !== null) {
@@ -1222,6 +1344,7 @@ struct LiveStreamViewerPage {
     );
     if (current !== undefined) {
       this.selfParticipantId = this.participantSender(current);
+      this.selfCanUnmute = current.canUnmuteSelf ?? true;
     }
     if (current !== undefined && this.hasJoinedOnce && current.isMuted !== this.isMuted) {
       this.isMuted = current.isMuted;
@@ -1274,9 +1397,21 @@ struct LiveStreamViewerPage {
     this.videoSources = ordered;
     this.refreshPrimaryVideoAspect();
     this.applyVideoSources(ordered);
+    this.exitFullscreenIfEmpty();
     this.syncSystemPip();
     if (this.pipActive) {
       this.bindPipSurface();
+    }
+  }
+
+  private exitFullscreenIfEmpty(): void {
+    if (this.isFullscreen && this.videoSources.length === 0 && !this.isLocalCameraActive()) {
+      this.isFullscreen = false;
+      this.fullscreenPanelOpen = false;
+      setLiveStreamFullscreen(
+        this.getUIContext().getHostContext() as common.UIAbilityContext, false
+      );
+      this.syncStatusBar();
     }
   }
 
@@ -1379,6 +1514,10 @@ struct LiveStreamViewerPage {
       this.syncSystemPip();
       return;
     }
+    if (!this.selfCanUnmute && !this.canManageLive) {
+      showToast(str('lv_cannot_unmute_self'), 1800);
+      return;
+    }
     try {
       const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
       const manager = abilityAccessCtrl.createAtManager();
@@ -1440,6 +1579,7 @@ struct LiveStreamViewerPage {
       this.setMediaStatus(str('lv_camera_stop_failed_msg', caught));
     } finally {
       this.localVideoBusy = false;
+      this.exitFullscreenIfEmpty();
     }
   }
 
@@ -1501,7 +1641,7 @@ struct LiveStreamViewerPage {
       await this.stopScreenShareVideo();
       return;
     }
-    await this.startScreenShareVideo();
+    this.openSheet('screenShareWarn');
   }
 
   private async startCameraVideo(mode: number): Promise<void> {
@@ -1637,20 +1777,115 @@ struct LiveStreamViewerPage {
     }
   }
 
+  private openSheet(kind: string): void {
+    this.activeSheetKind = kind;
+    this.activeSheetOpen = true;
+  }
+
+  private closeSheet(): void {
+    this.activeSheetOpen = false;
+    this.activeSheetKind = '';
+    this.muteTarget = null;
+  }
+
   private toggleParticipantMuted(participant: GroupCallParticipantInfo): void {
     if (!this.canManageLive || participant.isCurrentUser) { return; }
     const sender = this.participantSender(participant);
     if (sender === null) { return; }
-    const nextMuted = !participant.isMuted;
+    if (!participant.isMuted) {
+      // Decision 1A: confirm before muting an active speaker.
+      this.muteTarget = participant;
+      this.openSheet('muteMember');
+      return;
+    }
+    // Never force-unmute someone else's mic; TDLib toggles permission to unmute self.
+    this.executeToggleParticipantMuted(participant, false);
+  }
+
+  private executeToggleParticipantMuted(
+    participant: GroupCallParticipantInfo, nextMuted: boolean
+  ): void {
+    const sender = this.participantSender(participant);
+    if (sender === null) { return; }
     toggleGroupCallParticipantIsMuted(
       getTdClient(), this.groupCallId, sender, nextMuted
     ).then((): void => {
       this.setMediaStatus(nextMuted
         ? str('lv_muted_participant', participant.name)
-        : str('lv_unmuted_participant', participant.name));
+        : str('lv_allowed_participant_speak', participant.name));
+      showToast(nextMuted
+        ? str('lv_muted_participant', participant.name)
+        : str('lv_allowed_participant_speak', participant.name), 1500);
     }).catch((error: Error): void => {
       this.setMediaStatus(str('lv_participant_mic_failed', error.message));
     });
+  }
+
+  private async saveRoomTitle(title: string): Promise<void> {
+    if (this.settingsBusy || this.groupCallId <= 0) { return; }
+    this.settingsBusy = true;
+    try {
+      await setVideoChatTitle(getTdClient(), this.groupCallId, title);
+      this.state.title = title;
+      liveStreamBackgroundTask.setTitle(title);
+      showToast(str('lv_room_title_updated'), 1400);
+      this.refreshGroupCall('更新房间标题'); // i18n-exempt: diagnostic trace tag, console only
+    } catch (caught) {
+      const error = caught as Error;
+      showToast(str('lv_action_failed', error.message), 1800);
+    } finally {
+      this.settingsBusy = false;
+    }
+  }
+
+  private async handleToggleMessagesAllowed(allowed: boolean): Promise<void> {
+    if (this.settingsBusy || this.groupCallId <= 0) { return; }
+    this.settingsBusy = true;
+    try {
+      await toggleGroupCallAreMessagesAllowed(getTdClient(), this.groupCallId, allowed);
+      this.state.areMessagesAllowed = allowed;
+      showToast(allowed ? str('lv_messages_enabled') : str('lv_messages_disabled'), 1400);
+      this.refreshGroupCall('切换直播消息开关'); // i18n-exempt: diagnostic trace tag, console only
+    } catch (caught) {
+      const error = caught as Error;
+      showToast(str('lv_action_failed', error.message), 1800);
+    } finally {
+      this.settingsBusy = false;
+    }
+  }
+
+  private async handleToggleMuteNewParticipants(muteNew: boolean): Promise<void> {
+    if (this.settingsBusy || this.groupCallId <= 0) { return; }
+    this.settingsBusy = true;
+    try {
+      await toggleVideoChatMuteNewParticipants(getTdClient(), this.groupCallId, muteNew);
+      this.state.muteNewParticipants = muteNew;
+      showToast(muteNew ? str('lv_mute_new_enabled') : str('lv_mute_new_disabled'), 1400);
+      this.refreshGroupCall('切换新成员静音'); // i18n-exempt: diagnostic trace tag, console only
+    } catch (caught) {
+      const error = caught as Error;
+      showToast(str('lv_action_failed', error.message), 1800);
+    } finally {
+      this.settingsBusy = false;
+    }
+  }
+
+  private async copyLiveInviteLink(): Promise<void> {
+    if (this.groupCallId <= 0) { return; }
+    this.settingsBusy = true;
+    try {
+      const link = await getVideoChatInviteLink(getTdClient(), this.groupCallId, false);
+      if (link !== '') {
+        copyTextToClipboard(link, str('lv_invite_link_copied'));
+      } else {
+        showToast(str('lv_invite_link_empty'), 1600);
+      }
+    } catch (caught) {
+      const error = caught as Error;
+      showToast(str('lv_action_failed', error.message), 1800);
+    } finally {
+      this.settingsBusy = false;
+    }
   }
 
   private leave(): void {
@@ -1658,20 +1893,12 @@ struct LiveStreamViewerPage {
       this.getUIContext().getRouter().back();
       return;
     }
-    if (this.leaveDialogOpen || this.minimizeInProgress || this.endingLive) { return; }
-    this.leaveDialogOpen = true;
+    if (this.activeSheetOpen || this.minimizeInProgress || this.endingLive) { return; }
     if (this.canManageLive) {
-      confirmAdminLeaveLiveStream(
-        (): void => this.leaveNow(),
-        (): void => this.endLiveForEveryone(),
-        (): void => { this.leaveDialogOpen = false; }
-      );
+      this.openSheet('manage');
       return;
     }
-    confirmLeaveLiveStream(
-      (): void => this.leaveNow(),
-      (): void => { this.leaveDialogOpen = false; }
-    );
+    this.openSheet('leave');
   }
 
   private endLiveForEveryone(): void {
@@ -1703,7 +1930,7 @@ struct LiveStreamViewerPage {
       this.setMediaStatus(str('lv_not_ready'));
       return;
     }
-    if (this.minimizeInProgress || this.leaveDialogOpen || this.endingLive ||
+    if (this.minimizeInProgress || this.activeSheetOpen || this.endingLive ||
       this.groupCallId <= 0 || !this.headerPresentation().actionsEnabled) { return; }
     this.minimizeInProgress = true;
     const descriptor: FloatingLiveDescriptor = {
@@ -1750,7 +1977,9 @@ struct LiveStreamViewerPage {
     this.tgcallsSession = null;
     this.pageActive = false;
     this.sessionSequence += 1;
+    this.videoSwitchSequence += 1;
     this.clearRecoveryTimer();
+    this.clearRecoveryUi();
     if (this.isFullscreen) {
       this.isFullscreen = false;
       this.fullscreenPanelOpen = false;
@@ -1778,6 +2007,7 @@ struct LiveStreamViewerPage {
       this.getUIContext().getHostContext() as common.UIAbilityContext, next,
       next ? this.primaryVideoAspectRatio : 0
     );
+    this.syncStatusBar();
     if (this.fullscreenTransitionTimer !== -1) {
       clearTimeout(this.fullscreenTransitionTimer);
     }
@@ -1863,17 +2093,14 @@ struct LiveStreamViewerPage {
     return speaker !== null && speaker.name !== '' ? speaker.name : this.displayTitle();
   }
 
-  private audioStageInitials(): string {
+  private audioStageAvatarPath(): string {
     const speaker = this.activeAudioSpeaker();
-    if (speaker !== null && speaker.initials !== '') { return speaker.initials; }
-    const title = this.displayTitle().trim();
-    return title !== '' ? title.substring(0, 1).toUpperCase() : 'L';
+    return speaker?.avatarPath ?? '';
   }
 
-  private audioStageColor(): string {
+  private audioStageColorSeed(): number {
     const speaker = this.activeAudioSpeaker();
-    const seed = speaker !== null ? speaker.colorSeed : this.groupCallId;
-    return AVATAR_COLORS[Math.abs(seed) % AVATAR_COLORS.length];
+    return speaker !== null ? speaker.colorSeed : this.groupCallId;
   }
 
   private hiddenVideoSourceCount(): number {
@@ -1883,11 +2110,11 @@ struct LiveStreamViewerPage {
 
   private headerDotColor(): string {
     const kind = this.headerPresentation().kind;
-    if (kind === 'error' || kind === 'ending') { return CALL_RED; }
-    if (kind === 'ended' || kind === 'invalid') { return CALL_SUBTEXT; }
-    if (kind === 'connecting' || kind === 'joining' || kind === 'recovering') { return '#4C9AFF'; }
-    if (kind === 'waiting') { return '#E3A23A'; }
-    return CALL_GREEN;
+    if (kind === 'error' || kind === 'ending') { return lvRed(this.isDark); }
+    if (kind === 'ended' || kind === 'invalid') { return lvTextSecondary(this.isDark); }
+    if (kind === 'connecting' || kind === 'joining' || kind === 'recovering') { return lvOrange(this.isDark); }
+    if (kind === 'waiting') { return lvOrange(this.isDark); }
+    return lvLiveDotRed();
   }
 
   private retryLiveConnection(): void {
@@ -1901,20 +2128,6 @@ struct LiveStreamViewerPage {
     this.clearRecoveryTimer();
     this.showRecoveryUi(this.hasJoinedOnce ? 0 : 700);
     this.replaceSession('用户手动重试'); // i18n-exempt: diagnostic trace tag, console only
-  }
-
-  @Builder
-  headerMoreMenu() {
-    Menu() {
-      if (systemPipManager.isSupported()) {
-        MenuItem({ content: $r('app.string.pip_system_window') })
-          .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress && !this.leaveDialogOpen)
-          .onClick((): void => { this.minimizeToPip(); });
-      }
-      MenuItem({ content: this.canManageLive ? $r('app.string.lv_manage_or_leave') : $r('app.string.lv_leave') })
-        .enabled(!this.leaveDialogOpen && !this.endingLive)
-        .onClick((): void => this.leave());
-    }
   }
 
   private syncSystemPip(): void {
@@ -1947,7 +2160,7 @@ struct LiveStreamViewerPage {
         title: this.displayTitle(),
         subtitle: this.headerPresentation().statusText,
         badge: 'AUDIO',
-        accentColor: '#FF39D98A'
+        accentColor: '#FF78DFBF'
       },
       initialControlStatuses: [
         {
@@ -1973,7 +2186,9 @@ struct LiveStreamViewerPage {
       },
       onPipActiveChanged: (active: boolean): void => {
         this.pipActive = active;
-        if (!active) {
+        if (active) {
+          this.bindPipSurface();
+        } else {
           this.pipSurfaceBinding = null;
           this.pipPrimaryEndpoint = '';
           this.restoreSurfaceBindings();
@@ -1994,6 +2209,10 @@ struct LiveStreamViewerPage {
 
   onBackPress(): boolean {
     if (this.minimizeInProgress) {
+      return true;
+    }
+    if (this.activeSheetOpen) {
+      this.closeSheet();
       return true;
     }
     if (this.interactionDrawerOpen) {
@@ -2024,7 +2243,7 @@ struct LiveStreamViewerPage {
       this.videoAreaOpacity = 0.64;
     });
     setTimeout((): void => {
-      if (sequence !== this.videoSwitchSequence) { return; }
+      if (!this.pageActive || sequence !== this.videoSwitchSequence) { return; }
       this.primaryVideoPinned = true;
       this.preferredPrimaryEndpointId = endpointId;
       this.videoSources = [selected, ...this.videoSources.filter(
@@ -2043,35 +2262,6 @@ struct LiveStreamViewerPage {
     }, 115);
   }
 
-  private startPulseAnimation(): void {
-    if (this.pulseTimer !== -1) { return; }
-    this.pulseTimer = setInterval((): void => {
-      if (!powerFeatureEnabled(KEY_POWER_CALL_ANIMATIONS)) {
-        this.pulseExpanded = false;
-        this.microphoneScale = 1;
-        return;
-      }
-      const hasSpeaker = this.participants.some(
-        (participant: GroupCallParticipantInfo): boolean => participant.isSpeaking
-      );
-      if (this.isMuted && !hasSpeaker) {
-        if (this.pulseExpanded) {
-          this.getUIContext().animateTo({
-            duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 260), curve: Curve.EaseOut
-          }, (): void => {
-            this.pulseExpanded = false;
-          });
-        }
-        return;
-      }
-      this.getUIContext().animateTo({
-        duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 680), curve: Curve.EaseInOut
-      }, (): void => {
-        this.pulseExpanded = !this.pulseExpanded;
-      });
-    }, 720);
-  }
-
   private animateMicrophoneTap(): void {
     this.getUIContext().animateTo({
       duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 85), curve: Curve.EaseOut
@@ -2079,6 +2269,7 @@ struct LiveStreamViewerPage {
       this.microphoneScale = 0.91;
     });
     setTimeout((): void => {
+      if (!this.pageActive) { return; }
       this.getUIContext().animateTo({
         duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 240), curve: Curve.Friction
       }, (): void => {
@@ -2088,6 +2279,8 @@ struct LiveStreamViewerPage {
   }
 
   aboutToDisappear(): void {
+    this.detachKeyboardListener();
+    syncLiveStatusBar(this.getUIContext().getHostContext() as common.UIAbilityContext | null, this.isDark);
     systemPipManager.unregister('live_viewer');
     this.interactionDrawerOpen = false;
     this.interactionSnapshotReady = false;
@@ -2108,9 +2301,9 @@ struct LiveStreamViewerPage {
     this.sessionSequence += 1;
     this.recoveryInFlight = false;
     this.clearRecoveryTimer();
+    this.clearRecoveryUi();
     if (this.healthTimer !== -1) { clearInterval(this.healthTimer); this.healthTimer = -1; }
     if (!this.leavingForFloating) { liveStreamBackgroundTask.stop(); }
-    if (this.pulseTimer !== -1) { clearInterval(this.pulseTimer); this.pulseTimer = -1; }
     this.videoSwitchSequence += 1;
     if (this.offInteractionMessages !== null) {
       this.offInteractionMessages();
@@ -2146,160 +2339,59 @@ struct LiveStreamViewerPage {
 
   @Builder
   header() {
-    Row({ space: 6 }) {
-      Row() {
-        SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(23).fontColor([CALL_TEXT]);
-      }
-      .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
-      })
-      .accessibilityText($r('app.string.lv_leave'))
-      .onClick((): void => this.leave());
-      Column({ space: 2 }) {
-        Text(this.displayTitle())
-          .fontSize(17).fontWeight(FontWeight.Bold).fontColor(CALL_TEXT)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-        Row({ space: 6 }) {
-          Circle({ width: 7, height: 7 }).fill(this.headerDotColor())
-            .opacity(this.headerPresentation().pulse && this.pulseExpanded ? 1 : 0.62)
-            .scale({
-              x: this.headerPresentation().pulse && this.pulseExpanded ? 1.13 : 0.9,
-              y: this.headerPresentation().pulse && this.pulseExpanded ? 1.13 : 0.9
-            });
-          Text(this.headerPresentation().statusText)
-            .fontSize(12).fontColor(
-              this.headerPresentation().kind === 'error' ? CALL_RED : CALL_SUBTEXT
-            )
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-          if (this.canManageLive) {
-            Text($r('app.string.ga_admin'))
-              .fontSize(10).fontWeight(FontWeight.Medium).fontColor(CALL_GREEN)
-              .padding({ left: 7, right: 7, top: 2, bottom: 2 })
-              .backgroundColor('#2639D98A').borderRadius(8);
-          }
+    LiveViewerHeader({
+      dark: this.isDark,
+      title: this.displayTitle(),
+      statusText: this.headerPresentation().statusText,
+      dotColor: this.headerDotColor(),
+      dotPulsing: this.headerPresentation().pulse,
+      badgeText: this.canManageLive ? str('ga_admin') : '',
+      showPip: systemPipManager.isSupported(),
+      pipEnabled: this.headerPresentation().actionsEnabled && !this.minimizeInProgress && !this.activeSheetOpen,
+      retryable: this.headerPresentation().retryable,
+      onBack: (): void => { this.leave(); },
+      onPip: (): void => { this.minimizeToPip(); },
+      onMore: (): void => {
+        if (this.groupCallId > 0 && !this.minimizeInProgress) {
+          this.openSheet('more');
         }
-        .onClick((): void => this.retryLiveConnection());
-      }
-      .layoutWeight(1).alignItems(HorizontalAlign.Start);
-      if (systemPipManager.isSupported()) {
-        Row() {
-          SymbolGlyph($r('sys.symbol.plus_square_on_square')).fontSize(19).fontColor([CALL_TEXT]);
-        }
-        .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-        .backgroundColor('#26323C')
-        .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-        .animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
-        })
-        .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress &&
-          !this.leaveDialogOpen)
-        .accessibilityText(this.minimizeInProgress ? $r('app.string.lv_minimising') : $r('app.string.pip_system_window'))
-        .onClick((): void => { this.minimizeToPip(); });
-      }
-      Row() {
-        SymbolGlyph($r('sys.symbol.more')).fontSize(22).fontColor([CALL_TEXT]);
-      }
-      .width(44).height(44).borderRadius(22).justifyContent(FlexAlign.Center)
-      .backgroundColor('#26323C')
-      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-      .animation({
-        duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 110), curve: Curve.EaseOut
-      })
-      .enabled(this.groupCallId > 0 && !this.minimizeInProgress)
-      .accessibilityText($r('app.string.lv_more_actions'))
-      .bindMenu(this.headerMoreMenu());
-    }
-    .width('100%').height(64).padding({ left: 8, right: 10 })
-    .alignItems(VerticalAlign.Center).backgroundColor(CALL_BACKGROUND);
+      },
+      onRetryStatus: (): void => { this.retryLiveConnection(); }
+    });
   }
 
   @Builder
   emptyMediaStage() {
-    Stack({ alignContent: Alignment.Center }) {
-      Column()
-        .width('100%').height('100%')
-        .linearGradient({
-          angle: 145,
-          colors: [['#172832', 0], ['#0B1218', 1]]
-        });
+    Column() {
       if (this.mediaPresentation().kind === 'audio') {
-        Column({ space: 7 }) {
-          Stack({ alignContent: Alignment.Center }) {
-            if (this.mediaPresentation().pulse) {
-              Circle({ width: 82, height: 82 }).fill('#3339D98A')
-                .opacity(this.pulseExpanded ? 0.22 : 0.5)
-                .scale({
-                  x: this.pulseExpanded ? 1.1 : 0.92,
-                  y: this.pulseExpanded ? 1.1 : 0.92
-                });
-            }
-            Circle({ width: 64, height: 64 }).fill(this.audioStageColor());
-            Text(this.audioStageInitials())
-              .fontSize(23).fontWeight(FontWeight.Bold).fontColor(Color.White);
-          }
-          .width(86).height(86);
-          Text(this.audioStageName())
-            .fontSize(16).fontWeight(FontWeight.Bold).fontColor(CALL_TEXT)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-          Text(this.activeAudioSpeaker() !== null ? $r('app.string.lv_speaking') : this.mediaPresentation().detail)
-            .fontSize(12).fontColor(CALL_SUBTEXT);
-        }
+        LiveAudioStage({
+          dark: this.isDark,
+          badgeText: str('lv_audio_stage_badge'),
+          name: this.audioStageName(),
+          statusText: this.activeAudioSpeaker() !== null
+            ? str('lv_speaking') : this.mediaPresentation().detail,
+          avatarPath: this.audioStageAvatarPath(),
+          colorSeed: this.audioStageColorSeed(),
+          speaking: this.activeAudioSpeaker() !== null || this.mediaPresentation().pulse,
+          stageHeight: 208,
+          compact: false
+        });
       } else {
-        Column({ space: 9 }) {
-          Stack({ alignContent: Alignment.Center }) {
-            Circle({ width: 52, height: 52 }).fill('#263641');
-            if (this.mediaPresentation().showProgress) {
-              LoadingProgress().width(26).height(26).color('#65A9FF');
-            } else if (this.mediaPresentation().kind === 'error' ||
-              this.mediaPresentation().kind === 'invalid') {
-              SymbolGlyph($r('sys.symbol.exclamationmark_circle'))
-                .fontSize(25).fontColor([CALL_RED]);
-            } else {
-              SymbolGlyph($r('sys.symbol.play_fill')).fontSize(20).fontColor([Color.White]);
-            }
-          }
-          .width(56).height(56);
-          Text(this.mediaPresentation().title)
-            .fontSize(16).fontWeight(FontWeight.Bold).fontColor(CALL_TEXT);
-          Text(this.mediaPresentation().detail)
-            .fontSize(12).fontColor(CALL_SUBTEXT).textAlign(TextAlign.Center)
-            .maxLines(2);
-          if (this.mediaPresentation().retryable && this.mediaPresentation().actionText !== '') {
-            Row({ space: 6 }) {
-              SymbolGlyph($r('sys.symbol.arrow_clockwise')).fontSize(13).fontColor([Color.White]);
-              Text(this.mediaPresentation().actionText)
-                .fontSize(12).fontWeight(FontWeight.Medium).fontColor(Color.White);
-            }
-            .height(32).padding({ left: 11, right: 12 })
-            .backgroundColor('#C83390EC').borderRadius(16)
-            .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-            .accessibilityText(this.mediaPresentation().actionText)
-            .onClick((): void => this.retryLiveConnection());
-          }
-        }
-      }
-      if (this.mediaPresentation().badgeText !== '') {
-        Column() {
-          Row({ space: 6 }) {
-            Circle({ width: 7, height: 7 }).fill(
-              this.mediaPresentation().badgeTone === 'danger' ? CALL_RED :
-                (this.mediaPresentation().badgeTone === 'muted' ? CALL_SUBTEXT : CALL_GREEN)
-            ).opacity(this.mediaPresentation().pulse && this.pulseExpanded ? 1 : 0.65);
-            Text(this.mediaPresentation().badgeText)
-              .fontSize(10).fontWeight(FontWeight.Bold).fontColor(Color.White);
-          }
-          .padding({ left: 9, right: 10, top: 5, bottom: 5 })
-          .backgroundColor('#A617222B').borderRadius(12)
-          .alignSelf(ItemAlign.Start).margin({ left: 12, top: 12 });
-          Blank();
-        }
-        .width('100%').height('100%');
+        LiveStateOverlay({
+          dark: this.isDark,
+          overVideo: false,
+          loading: this.mediaPresentation().showProgress,
+          icon: (this.mediaPresentation().kind === 'error' || this.mediaPresentation().kind === 'invalid')
+            ? 'sys.symbol.exclamationmark_circle' : 'sys.symbol.play_fill',
+          title: this.mediaPresentation().title,
+          detail: this.mediaPresentation().detail,
+          actionText: this.mediaPresentation().retryable ? this.mediaPresentation().actionText : '',
+          onAction: (): void => { this.retryLiveConnection(); }
+        });
       }
     }
-    .width('100%').height(210)
-    .borderRadius(14).clip(true)
+    .width('100%').height(208)
+    .borderRadius(LV_MEDIA_RADIUS).clip(true)
     .transition(TransitionEffect.OPACITY.animation({
       duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 190), curve: Curve.EaseOut
     }));
@@ -2307,58 +2399,59 @@ struct LiveStreamViewerPage {
 
   @Builder
   mediaStage() {
-    if (this.videoSources.length === 0 && !this.isLocalCameraActive()) {
-      this.emptyMediaStage();
-    } else {
-      Stack({ alignContent: Alignment.Top }) {
-        this.videoArea();
-        if (this.mediaPresentation().kind === 'recovering' ||
-          this.mediaPresentation().kind === 'ended') {
-          Column({ space: 8 }) {
-            if (this.mediaPresentation().showProgress) {
-              LoadingProgress().width(25).height(25).color(Color.White);
+    Column() {
+      if (this.videoSources.length === 0 && !this.isLocalCameraActive()) {
+        this.emptyMediaStage();
+      } else {
+        Stack({ alignContent: Alignment.Top }) {
+          this.videoArea();
+          if (this.mediaPresentation().kind === 'recovering' ||
+            this.mediaPresentation().kind === 'ended') {
+            Column() {
+              LiveStateOverlay({
+                dark: this.isDark,
+                overVideo: true,
+                loading: this.mediaPresentation().showProgress,
+                icon: this.mediaPresentation().kind === 'ended' ? 'sys.symbol.stop_circle' : '',
+                title: this.mediaPresentation().title,
+                detail: this.mediaPresentation().detail,
+                actionText: this.mediaPresentation().retryable ? this.mediaPresentation().actionText : '',
+                onAction: (): void => { this.retryLiveConnection(); }
+              });
             }
-            Text(this.mediaPresentation().title)
-              .fontSize(14).fontWeight(FontWeight.Bold).fontColor(Color.White);
-            Text(this.mediaPresentation().detail)
-              .fontSize(11).fontColor('#D7E0E6').textAlign(TextAlign.Center);
-            if (this.mediaPresentation().retryable && this.mediaPresentation().actionText !== '') {
-              Row({ space: 6 }) {
-                SymbolGlyph($r('sys.symbol.arrow_clockwise')).fontSize(13).fontColor([Color.White]);
-                Text(this.mediaPresentation().actionText)
-                  .fontSize(12).fontWeight(FontWeight.Medium).fontColor(Color.White);
-              }
-              .height(32).padding({ left: 11, right: 12 })
-              .backgroundColor('#D93390EC').borderRadius(16)
-              .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-              .onClick((): void => this.retryLiveConnection());
-            }
+            .width('100%').height(212)
+            .borderRadius(LV_MEDIA_RADIUS).clip(true)
+            .transition(TransitionEffect.OPACITY.animation({
+              duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 170), curve: Curve.EaseOut
+            }));
           }
-          .width('100%').height(210).justifyContent(FlexAlign.Center)
-          .backgroundColor(this.mediaPresentation().keepVisual ? '#66101920' : '#B0101920')
-          .transition(TransitionEffect.OPACITY.animation({
-            duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 170), curve: Curve.EaseOut
-          }));
         }
+        .width('100%');
       }
-      .width('100%');
     }
+    .width('100%')
+    .padding({ left: LV_MEDIA_INSET, right: LV_MEDIA_INSET });
   }
 
   @Builder
   videoArea() {
     if (this.videoSources.length === 0 && !this.isLocalCameraActive()) {
       Column() {
-        SymbolGlyph($r('sys.symbol.camera')).fontSize(38).fontColor([CALL_SUBTEXT]);
-        Text(this.mediaStatus).fontSize(13).fontColor(CALL_SUBTEXT).margin({ top: 10 });
+        LiveStateOverlay({
+          dark: this.isDark,
+          overVideo: false,
+          icon: 'sys.symbol.camera',
+          title: this.mediaStatus
+        });
       }
-      .width('100%').height(210).justifyContent(FlexAlign.Center)
-      .backgroundColor(Color.Black).borderRadius(8);
+      .width('100%').height(208)
+      .borderRadius(LV_MEDIA_RADIUS).clip(true);
     } else if (this.videoSources.length === 0) {
       LocalVideoPreviewTile({
         mode: this.localVideoMode,
         tileWidth: '100%',
-        tileHeight: '210vp',
+        tileHeight: '212vp',
+        tileRadius: LV_MEDIA_RADIUS,
         showFullscreenButton: true,
         fullscreen: false,
         onSurfaceReady: (
@@ -2369,16 +2462,14 @@ struct LiveStreamViewerPage {
         onFullscreenToggle: (): void => this.toggleFullscreen()
       });
     } else if (this.videoSources.length === 1 && this.isLocalCameraActive()) {
-      // Camera + screen share are two independent Telegram video endpoints.
-      // Present them like two speakers instead of hiding the camera in PiP.
-      Row({ space: 3 }) {
+      Row({ space: 6 }) {
         Column() {
           LiveVideoTile({
             source: this.videoSources[0],
-            tileHeight: 210,
+            tileHeight: 212,
+            tileRadius: 20,
             showFullscreenButton: true,
             fullscreen: false,
-            pulseExpanded: this.pulseExpanded,
             onSurfaceReady: (
               endpointId: string, surfaceId: string, surfaceWidth: number, surfaceHeight: number
             ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
@@ -2387,12 +2478,13 @@ struct LiveStreamViewerPage {
             onFullscreenToggle: (): void => this.toggleFullscreen()
           });
         }
-        .layoutWeight(1).height(210);
+        .layoutWeight(1).height(212);
         Column() {
           LocalVideoPreviewTile({
             mode: this.localVideoMode,
             tileWidth: '100%',
-            tileHeight: '210vp',
+            tileHeight: '212vp',
+            tileRadius: 20,
             onSurfaceReady: (
               surfaceId: string, surfaceWidth: number, surfaceHeight: number
             ): void => this.setLocalPreviewSurface(surfaceId, surfaceWidth, surfaceHeight),
@@ -2400,93 +2492,99 @@ struct LiveStreamViewerPage {
               this.clearLocalPreviewSurface(surfaceId)
           });
         }
-        .layoutWeight(1).height(210);
+        .layoutWeight(1).height(212);
       }
-      .width('100%').height(210);
+      .width('100%').height(212);
     } else {
-      LiveVideoTile({
-        source: this.videoSources[0],
-        tileHeight: 210,
-        showFullscreenButton: true,
-        fullscreen: false,
-        pulseExpanded: this.pulseExpanded,
-        onSurfaceReady: (
-          endpointId: string, surfaceId: string, surfaceWidth: number, surfaceHeight: number
-        ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
-        onSurfaceGone: (endpointId: string, surfaceId: string): void =>
-          this.clearSurface(endpointId, surfaceId),
-        onFullscreenToggle: (): void => this.toggleFullscreen()
-      });
-      if (this.videoSources.length > 1 || this.isLocalCameraActive()) {
-        Grid() {
-          ForEach(
-            this.videoSources.slice(1, this.isLocalCameraActive() ? 6 : 7),
-            (source: GroupCallVideoSource) => {
-              GridItem() {
-                Stack() {
-                  LiveVideoTile({
-                    source,
-                    tileHeight: 132,
-                    pulseExpanded: this.pulseExpanded,
-                    onSurfaceReady: (
-                      endpointId: string, surfaceId: string,
-                      surfaceWidth: number, surfaceHeight: number
-                    ): void => this.setSurface(
-                      endpointId, surfaceId, surfaceWidth, surfaceHeight
-                    ),
-                    onSurfaceGone: (endpointId: string, surfaceId: string): void =>
-                      this.clearSurface(endpointId, surfaceId)
-                  });
+      Column({ space: 8 }) {
+        LiveVideoTile({
+          source: this.videoSources[0],
+          tileHeight: 212,
+          tileRadius: LV_MEDIA_RADIUS,
+          showFullscreenButton: true,
+          fullscreen: false,
+          onSurfaceReady: (
+            endpointId: string, surfaceId: string, surfaceWidth: number, surfaceHeight: number
+          ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
+          onSurfaceGone: (endpointId: string, surfaceId: string): void =>
+            this.clearSurface(endpointId, surfaceId),
+          onFullscreenToggle: (): void => this.toggleFullscreen()
+        });
+        if (this.videoSources.length > 1 || this.isLocalCameraActive()) {
+          List({ space: 8 }) {
+            ForEach(
+              this.videoSources.slice(1, this.isLocalCameraActive() ? 6 : 7),
+              (source: GroupCallVideoSource) => {
+                ListItem() {
+                  Stack() {
+                    LiveVideoTile({
+                      source,
+                      tileHeight: 96,
+                      tileRadius: 15,
+                      compact: true,
+                      onSurfaceReady: (
+                        endpointId: string, surfaceId: string,
+                        surfaceWidth: number, surfaceHeight: number
+                      ): void => this.setSurface(
+                        endpointId, surfaceId, surfaceWidth, surfaceHeight
+                      ),
+                      onSurfaceGone: (endpointId: string, surfaceId: string): void =>
+                        this.clearSurface(endpointId, surfaceId)
+                    });
+                  }
+                  .width(124).height(96)
+                  .accessibilityText(str('lv_switch_to', source.name !== '' ? source.name : str('lv_this_video')))
+                  .onClick((): void => this.selectPrimaryVideo(source.endpointId));
                 }
-                .width('100%').height(132)
-                .accessibilityText(str('lv_switch_to', source.name !== '' ? source.name : str('lv_this_video')))
-                .onClick((): void => this.selectPrimaryVideo(source.endpointId));
+              },
+              (source: GroupCallVideoSource): string => source.endpointId
+            )
+            if (this.isLocalCameraActive()) {
+              ListItem() {
+                LocalVideoPreviewTile({
+                  mode: this.localVideoMode,
+                  tileWidth: '124vp',
+                  tileHeight: '96vp',
+                  tileRadius: 15,
+                  compact: true,
+                  onSurfaceReady: (
+                    surfaceId: string, surfaceWidth: number, surfaceHeight: number
+                  ): void => this.setLocalPreviewSurface(
+                    surfaceId, surfaceWidth, surfaceHeight
+                  ),
+                  onSurfaceGone: (surfaceId: string): void =>
+                    this.clearLocalPreviewSurface(surfaceId)
+                });
               }
-            },
-            (source: GroupCallVideoSource): string => source.endpointId
-          )
-          if (this.isLocalCameraActive()) {
-            GridItem() {
-              LocalVideoPreviewTile({
-                mode: this.localVideoMode,
-                tileWidth: '100%',
-                tileHeight: '132vp',
-                onSurfaceReady: (
-                  surfaceId: string, surfaceWidth: number, surfaceHeight: number
-                ): void => this.setLocalPreviewSurface(
-                  surfaceId, surfaceWidth, surfaceHeight
-                ),
-                onSurfaceGone: (surfaceId: string): void =>
-                  this.clearLocalPreviewSurface(surfaceId)
-              });
+            }
+            if (this.hiddenVideoSourceCount() > 0) {
+              ListItem() {
+                Column({ space: 4 }) {
+                  Text(`+${this.hiddenVideoSourceCount()}`)
+                    .fontSize(20).fontWeight(FontWeight.Bold).fontColor(lvTextPrimary(this.isDark));
+                  Text($r('app.string.lv_more_feeds'))
+                    .fontSize(11).fontColor(lvTextSecondary(this.isDark));
+                }
+                .width(104).height(96).justifyContent(FlexAlign.Center)
+                .backgroundColor(lvSurfaceBg(this.isDark)).borderRadius(15)
+                .accessibilityText(plural('lv_more_sources', this.hiddenVideoSourceCount(), this.hiddenVideoSourceCount()));
+              }
             }
           }
-          if (this.hiddenVideoSourceCount() > 0) {
-            GridItem() {
-              Column({ space: 5 }) {
-                Text(`+${this.hiddenVideoSourceCount()}`)
-                  .fontSize(24).fontWeight(FontWeight.Bold).fontColor(Color.White);
-                Text($r('app.string.lv_more_feeds')).fontSize(11).fontColor(CALL_SUBTEXT);
-              }
-              .width('100%').height(132).justifyContent(FlexAlign.Center)
-              .backgroundColor('#16232D').borderRadius(8);
-            }
-            .accessibilityText(plural('lv_more_sources', this.hiddenVideoSourceCount(), this.hiddenVideoSourceCount()));
-          }
+          .listDirection(Axis.Horizontal)
+          .scrollBar(BarState.Off)
+          .edgeEffect(EdgeEffect.Spring)
+          .width('100%').height(102);
         }
-        .columnsTemplate('1fr 1fr').columnsGap(3).rowsGap(3)
-        .height(Math.ceil((
-          Math.min(this.videoSources.length, this.isLocalCameraActive() ? 6 : 7) - 1 +
-          (this.isLocalCameraActive() ? 1 : 0) +
-          (this.hiddenVideoSourceCount() > 0 ? 1 : 0)
-        ) / 2) * 135)
-        .width('100%').margin({ top: 3 });
       }
+      .width('100%');
     }
   }
 
   private interactionPreviewText(): string {
-    if (this.interactionUnreadCount > 0) { return plural('lv_new_interactions', this.interactionUnreadCount, this.interactionUnreadCount); }
+    if (this.interactionUnreadCount > 0) {
+      return plural('lv_new_interactions', this.interactionUnreadCount, this.interactionUnreadCount);
+    }
     if (this.interactionMessages.length === 0) { return this.callInteractionPresentation().subtitle; }
     const latest = this.interactionMessages[this.interactionMessages.length - 1];
     return str('lv_latest_message', latest.senderName, latest.text !== '' ? latest.text : str('lv_shared_media'));
@@ -2496,37 +2594,42 @@ struct LiveStreamViewerPage {
   interactionDock() {
     Row({ space: 10 }) {
       Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 36, height: 36 }).fill('#263390EC');
-        SymbolGlyph($r('sys.symbol.message')).fontSize(18).fontColor(['#8FC2FF']);
+        Circle({ width: 34, height: 34 }).fill(lvAccentWash(this.isDark));
+        SymbolGlyph($r('sys.symbol.message')).fontSize(17).fontColor([lvAccent(this.isDark)]);
         if (this.interactionUnreadCount > 0) {
           Text(unreadBadgeText(this.interactionUnreadCount))
-            .fontSize(8).fontWeight(FontWeight.Bold).fontColor(Color.White)
+            .fontSize(9).fontWeight(FontWeight.Bold).fontColor(Color.White)
             .height(16).constraintSize({ minWidth: 16 }).padding({ left: 4, right: 4 })
-            .backgroundColor('#FF405C').borderRadius(8)
-            .position({ x: 25, y: -3 });
+            .backgroundColor(lvLiveDotRed()).borderRadius(8)
+            .position({ x: 22, y: -3 });
         }
-      }.width(38).height(38);
-      Column({ space: 3 }) {
-        Text($r('app.string.lv_interactions')).fontSize(14).fontWeight(FontWeight.Bold).fontColor(CALL_TEXT);
+      }.width(36).height(36);
+      Column({ space: 2 }) {
+        Row({ space: 6 }) {
+          Text($r('app.string.lv_interactions'))
+            .fontSize(14).fontWeight(FontWeight.Bold).fontColor(lvTextPrimary(this.isDark));
+          Row({ space: 4 }) {
+            Circle({ width: 5, height: 5 }).fill(this.callInteractionStatusColor());
+            Text(this.callInteractionPresentation().statusText)
+              .fontSize(10.5).fontColor(this.callInteractionStatusColor());
+          }
+          .height(20).padding({ left: 6, right: 7 })
+          .backgroundColor(this.callInteractionStatusBackground()).borderRadius(10);
+        }
         Text(this.interactionPreviewText())
-          .fontSize(10).fontColor(this.interactionUnreadCount > 0 ? '#8FC2FF' : CALL_SUBTEXT)
+          .fontSize(12)
+          .fontColor(this.interactionUnreadCount > 0 ? lvAccent(this.isDark) : lvTextSecondary(this.isDark))
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
       }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-      Row({ space: 5 }) {
-        Circle({ width: 6, height: 6 }).fill(this.callInteractionStatusColor());
-        Text(this.callInteractionPresentation().statusText)
-          .fontSize(10).fontColor(this.callInteractionStatusColor());
-      }
-      .height(26).padding({ left: 8, right: 9 })
-      .backgroundColor(this.callInteractionStatusBackground()).borderRadius(13);
-      SymbolGlyph($r('sys.symbol.chevron_up')).fontSize(13).fontColor([CALL_SUBTEXT]);
+      SymbolGlyph($r('sys.symbol.chevron_up')).fontSize(14).fontColor([lvTextSecondary(this.isDark)]);
     }
-    // width('100%') 不能和横向 margin 同时用：百分比宽先按父宽定值，margin 再叠在
-    // 外部，总宽 = 父宽 + left + right，右端会被裁掉。宽度改用 calc 扣掉左右 margin。
-    .width('calc(100% - 16vp)').height(58).padding({ left: 12, right: 12 })
-    .margin({ left: 8, right: 8, top: 6, bottom: 5 })
-    .backgroundColor(CALL_PANEL).borderRadius(16)
-    .border({ width: 1, color: '#182F4350' })
+    .width(`calc(100% - ${LV_MEDIA_INSET * 2}vp)`)
+    .height(56)
+    .padding({ left: 12, right: 12 })
+    .margin({ left: LV_MEDIA_INSET, right: LV_MEDIA_INSET, top: 6, bottom: 6 })
+    .backgroundColor(lvSurfaceBg(this.isDark))
+    .borderRadius(18)
+    .border({ width: 0.5, color: lvHairline(this.isDark) })
     .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
     .animation({
       duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 140), curve: Curve.EaseOut
@@ -2546,20 +2649,18 @@ struct LiveStreamViewerPage {
       if (this.interactionMessages.length === 0) {
         Column({ space: 7 }) {
           if (this.callInteractionPresentation().showProgress) {
-            Progress({ value: 30, total: 100, type: ProgressType.Ring })
-              .width(28).height(28).color('#64A8FF').style({ strokeWidth: 3 });
+            LoadingProgress().width(28).height(28).color(lvAccent(this.isDark));
           } else {
-            SymbolGlyph($r('sys.symbol.message')).fontSize(30).fontColor([CALL_SUBTEXT]);
+            SymbolGlyph($r('sys.symbol.message')).fontSize(30).fontColor([lvTextSecondary(this.isDark)]);
           }
           Text(this.callInteractionPresentation().emptyTitle)
-            .fontSize(14).fontWeight(FontWeight.Medium).fontColor(CALL_TEXT);
+            .fontSize(14).fontWeight(FontWeight.Medium).fontColor(lvTextPrimary(this.isDark));
           Text(this.callInteractionPresentation().emptyDetail)
-            .fontSize(11).fontColor(CALL_SUBTEXT);
+            .fontSize(12).fontColor(lvTextSecondary(this.isDark));
         }
         .width('100%').height('100%').justifyContent(FlexAlign.Center);
       } else {
-        List({ scroller: this.interactionScroller, space: 8 }) {
-          // LazyForEach + 复用气泡：只有刚到的消息播入场动画（见 KeyedListDataSource.isFresh）。
+        List({ scroller: this.interactionScroller, space: 10 }) {
           LazyForEach(this.interactionData, (message: LiveInteractionEntry) => {
             ListItem() {
               LiveInteractionBubble({
@@ -2588,77 +2689,85 @@ struct LiveStreamViewerPage {
       }
       if (this.interactionUnreadCount > 0) {
         Row({ space: 6 }) {
-          SymbolGlyph($r('sys.symbol.arrow_down')).fontSize(13).fontColor([Color.White]);
+          SymbolGlyph($r('sys.symbol.arrow_down')).fontSize(13)
+            .fontColor([this.isDark ? '#151B19' : '#FFFFFF']);
           Text(plural('lv_new_interactions', this.interactionUnreadCount, this.interactionUnreadCount))
-            .fontSize(11).fontWeight(FontWeight.Medium).fontColor(Color.White);
+            .fontSize(12).fontWeight(FontWeight.Medium)
+            .fontColor(this.isDark ? '#151B19' : '#FFFFFF');
         }
-        .height(32).padding({ left: 11, right: 12 }).margin({ bottom: 10 })
-        .backgroundColor('#E63390EC').borderRadius(16)
-        .shadow({ radius: 10, color: '#52000000', offsetX: 0, offsetY: 3 })
+        .height(32).padding({ left: 12, right: 12 }).margin({ bottom: 10 })
+        .backgroundColor(lvAccent(this.isDark)).borderRadius(16)
         .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
         .onClick((): void => this.scrollToInteractionTail());
       }
     }
-    .width('100%').layoutWeight(1).backgroundColor(CALL_PANEL);
+    .width('100%').layoutWeight(1).backgroundColor(lvPageBg(this.isDark));
   }
 
   @Builder
   interactionComposer() {
     if (this.callInteractionPresentation().composerEnabled) {
-      Column({ space: 7 }) {
-        Row({ space: 8 }) {
-          ForEach(CALL_QUICK_REACTIONS, (emoji: string) => {
-            Text(emoji).fontSize(20).textAlign(TextAlign.Center)
-              .width(36).height(32).borderRadius(16).backgroundColor('#1B2A35')
-              .enabled(!this.interactionSending)
-              .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-              .onClick((): void => this.sendInteraction(emoji));
-          }, (emoji: string): string => emoji)
-        }.width('100%');
+      Column({ space: 8 }) {
+        if (this.keyboardHeight <= 0) {
+          Row({ space: 8 }) {
+            ForEach(['❤️', '🔥', '👏', '👍'], (emoji: string) => {
+              Text(emoji).fontSize(19).textAlign(TextAlign.Center)
+                .width(38).height(34).borderRadius(17)
+                .backgroundColor(lvSurfaceBg(this.isDark))
+                .enabled(!this.interactionSending)
+                .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+                .onClick((): void => this.sendInteraction(emoji));
+            }, (emoji: string): string => emoji)
+          }.width('100%');
+        }
         Row({ space: 9 }) {
           TextInput({ text: this.interactionDraft, placeholder: $r('app.string.lv_say_something') })
-            .layoutWeight(1).height(42).fontSize(14).fontColor(CALL_TEXT)
-            .placeholderColor(CALL_SUBTEXT).backgroundColor('#1B2A35').borderRadius(21)
+            .layoutWeight(1).height(42).fontSize(15).fontColor(lvTextPrimary(this.isDark))
+            .placeholderColor(lvTextSecondary(this.isDark))
+            .backgroundColor(lvSurfaceBg(this.isDark)).borderRadius(21)
             .padding({ left: 15, right: 15 }).enterKeyType(EnterKeyType.Send)
             .onChange((value: string): void => { this.interactionDraft = value; })
             .onSubmit((): void => this.sendInteraction());
           Button({ type: ButtonType.Circle }) {
             if (this.interactionSending) {
-              Progress({ value: 30, total: 100, type: ProgressType.Ring })
-                .width(17).height(17).color(Color.White).style({ strokeWidth: 2 });
+              LoadingProgress().width(18).height(18)
+                .color(this.isDark ? '#151B19' : '#FFFFFF');
             } else {
-              SymbolGlyph($r('sys.symbol.paperplane')).fontSize(18).fontColor([Color.White]);
+              SymbolGlyph($r('sys.symbol.paperplane')).fontSize(18)
+                .fontColor([this.isDark ? '#151B19' : '#FFFFFF']);
             }
           }
           .width(42).height(42).padding(0)
           .backgroundColor(this.interactionDraft.trim() === '' || this.interactionSending
-            ? '#40505C' : '#3390EC')
+            ? lvSurfaceBg(this.isDark) : lvAccent(this.isDark))
           .enabled(this.interactionDraft.trim() !== '' && !this.interactionSending)
           .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
           .onClick((): void => this.sendInteraction());
         }.width('100%');
         if (this.interactionSendError !== '') {
           Row({ space: 6 }) {
-            Text(this.interactionSendError).fontSize(10).fontColor('#FF9AA6')
+            Text(this.interactionSendError).fontSize(12).fontColor(lvRed(this.isDark))
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
-            Text($r('app.string.settings_retry')).fontSize(10).fontColor('#64A8FF')
+            Text($r('app.string.settings_retry')).fontSize(12).fontColor(lvAccent(this.isDark))
               .height(26).padding({ left: 6, right: 6 })
               .onClick((): void => this.retryInteractionSend());
           }.width('100%');
         }
       }
       .width('100%')
-      .padding({ left: 14, right: 14, top: 9, bottom: Math.max(12, this.bottomSafe + 6) })
-      .backgroundColor(CALL_BACKGROUND);
+      // Root Stack already applies bottomSafe; never double-pad here.
+      .padding({ left: 14, right: 14, top: 9, bottom: this.keyboardHeight > 0 ? 8 : 12 })
+      .border({ width: { top: 0.5 }, color: lvHairline(this.isDark) })
+      .backgroundColor(lvPageBg(this.isDark));
     } else {
       Row({ space: 7 }) {
-        SymbolGlyph($r('sys.symbol.lock_fill')).fontSize(14).fontColor([CALL_SUBTEXT]);
+        SymbolGlyph($r('sys.symbol.lock_fill')).fontSize(14).fontColor([lvTextSecondary(this.isDark)]);
         Text(this.callInteractionPresentation().composerHint)
-          .fontSize(11).fontColor(CALL_SUBTEXT);
+          .fontSize(12.5).fontColor(lvTextSecondary(this.isDark));
       }
-      .width('100%').height(48 + Math.max(0, this.bottomSafe))
-      .padding({ bottom: Math.max(0, this.bottomSafe) })
-      .justifyContent(FlexAlign.Center).backgroundColor(CALL_BACKGROUND);
+      .width('100%').height(48)
+      .border({ width: { top: 0.5 }, color: lvHairline(this.isDark) })
+      .justifyContent(FlexAlign.Center).backgroundColor(lvPageBg(this.isDark));
     }
   }
 
@@ -2670,23 +2779,25 @@ struct LiveStreamViewerPage {
         .onClick((): void => this.closeInteractionDrawer());
       Column() {
         Column({ space: 7 }) {
-          Rect({ width: 38, height: 4, radius: 2 }).fill('#53616C');
+          Rect({ width: 38, height: 4, radius: 2 }).fill(lvHairline(this.isDark));
           Row({ space: 10 }) {
             Column({ space: 2 }) {
-              Text($r('app.string.lv_interactions')).fontSize(17).fontWeight(FontWeight.Bold).fontColor(CALL_TEXT);
+              Text($r('app.string.lv_interactions'))
+                .fontSize(18).fontWeight(FontWeight.Bold).fontColor(lvTextPrimary(this.isDark));
               Text(str('lv_count_and_status', this.interactionMessages.length, this.callInteractionPresentation().statusText))
-                .fontSize(11).fontColor(CALL_SUBTEXT);
+                .fontSize(12).fontColor(lvTextSecondary(this.isDark));
             }.layoutWeight(1).alignItems(HorizontalAlign.Start);
             Button({ type: ButtonType.Circle }) {
-              SymbolGlyph($r('sys.symbol.xmark')).fontSize(17).fontColor([CALL_TEXT]);
+              SymbolGlyph($r('sys.symbol.xmark')).fontSize(16).fontColor([lvTextSecondary(this.isDark)]);
             }
-            .width(36).height(36).padding(0).backgroundColor('#263641')
+            .width(34).height(34).padding(0).backgroundColor(lvSurfaceBg(this.isDark))
             .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
             .onClick((): void => this.closeInteractionDrawer());
           }.width('100%');
         }
-        .width('100%').height(68).padding({ left: 14, right: 12, top: 8 })
+        .width('100%').height(66).padding({ left: 16, right: 14, top: 8 })
         .justifyContent(FlexAlign.Center)
+        .border({ width: { bottom: 0.5 }, color: lvHairline(this.isDark) })
         .priorityGesture(
           PanGesture({ fingers: 1, direction: PanDirection.Vertical, distance: 8 })
             .onActionEnd((event: GestureEvent): void =>
@@ -2695,10 +2806,13 @@ struct LiveStreamViewerPage {
         this.interactionMessageList();
         this.interactionComposer();
       }
-      .width('100%').height('68%').constraintSize({ minHeight: 390, maxHeight: 640 })
-      .backgroundColor(CALL_PANEL)
-      .borderRadius({ topLeft: 24, topRight: 24 })
-      .border({ width: { top: 0.8 }, color: '#26FFFFFF' })
+      .width('100%')
+      .height(this.keyboardHeight > 0 ? '82%' : '68%')
+      .constraintSize({ minHeight: 340, maxHeight: 680 })
+      .backgroundColor(lvPageBg(this.isDark))
+      .borderRadius({ topLeft: 26, topRight: 26 })
+      .border({ width: { top: 0.5 }, color: lvHairline(this.isDark) })
+      .margin({ bottom: this.keyboardHeight > 0 ? Math.max(0, this.keyboardHeight - this.bottomSafe) : 0 })
       .transition(
         TransitionEffect.translate({ y: 80 }).combine(TransitionEffect.OPACITY).animation({
           duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 220), curve: Curve.EaseOut
@@ -2712,158 +2826,129 @@ struct LiveStreamViewerPage {
   }
 
   @Builder
-  roundButton(symbol: Resource, color: string, onTap: () => void) {
-    Button({ type: ButtonType.Circle }) {
-      SymbolGlyph(symbol).fontSize(24).fontColor([Color.White]);
-    }
-    .width(52).height(52).backgroundColor(color).onClick(onTap);
-  }
-
-  @Builder
-  localMediaButton(
-    symbol: Resource, label: string, active: boolean,
-    inactiveColor: string, onTap: () => void
-  ) {
-    Column({ space: 4 }) {
-      Button({ type: ButtonType.Circle }) {
-        SymbolGlyph(symbol).fontSize(21)
-          .fontColor([active ? CALL_BACKGROUND : Color.White]);
-      }
-      .width(46).height(46)
-      .backgroundColor(active ? CALL_GREEN : inactiveColor)
-      .border({ width: active ? 2 : 0, color: '#BFFFFFFF' })
-      .shadow({
-        radius: active ? 12 : 0,
-        color: active ? '#8039D98A' : Color.Transparent,
-        offsetX: 0,
-        offsetY: 0
-      })
-      .onClick(onTap);
-      Text(label).fontSize(10).fontColor(active ? CALL_GREEN : CALL_SUBTEXT);
-    }
-    .width(52).alignItems(HorizontalAlign.Center);
-  }
-
-  @Builder
   cameraMediaButton() {
-    Column({ space: 4 }) {
+    Column({ space: 5 }) {
       Button({ type: ButtonType.Circle }) {
         SymbolGlyph($r('sys.symbol.camera')).fontSize(21)
-          .fontColor([this.localVideoActive ? CALL_BACKGROUND : Color.White]);
+          .fontColor([this.localVideoActive
+            ? (this.isDark ? '#151B19' : '#FFFFFF') : lvTextPrimary(this.isDark)]);
       }
-      .width(46).height(46)
-      .backgroundColor(
-        this.localVideoActive ? CALL_GREEN :
-          (this.localVideoBusy ? '#3D6256' : '#34424D')
-      )
-      .border({ width: this.localVideoActive ? 2 : 0, color: '#BFFFFFFF' })
-      .shadow({
-        radius: this.localVideoActive ? 12 : 0,
-        color: this.localVideoActive ? '#8039D98A' : Color.Transparent,
-        offsetX: 0,
-        offsetY: 0
-      })
+      .width(LV_CONTROL_SIDE).height(LV_CONTROL_SIDE)
+      .backgroundColor(this.localVideoActive ? lvAccent(this.isDark) : lvSurfaceBg(this.isDark))
+      .opacity(this.localVideoBusy ? 0.55 : 1)
       .enabled(!this.localVideoBusy)
+      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
       .onClick((): void => { this.toggleCamera(); });
-      Text(this.localVideoBusy ? $r('app.string.processing_short') : $r('app.string.lv_camera'))
-        .fontSize(10)
-        .fontColor(this.localVideoActive ? CALL_GREEN :
-          (this.localVideoBusy ? '#91B7AA' : CALL_SUBTEXT));
+      Text(this.localVideoBusy
+        ? $r('app.string.processing_short')
+        : (this.localVideoActive ? $r('app.string.lv_camera_off_short') : $r('app.string.lv_camera_on_short')))
+        .fontSize(11)
+        .fontColor(this.localVideoActive ? lvAccent(this.isDark) : lvTextSecondary(this.isDark))
+        .maxLines(1);
     }
-    .width(52).alignItems(HorizontalAlign.Center)
-    .animation({
-      duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
-    });
+    .width(56).alignItems(HorizontalAlign.Center);
   }
 
   @Builder
   screenShareMediaButton() {
-    Column({ space: 4 }) {
+    Column({ space: 5 }) {
       Button({ type: ButtonType.Circle }) {
         SymbolGlyph($r('sys.symbol.computer')).fontSize(21)
-          .fontColor([this.screenShareActive ? CALL_BACKGROUND : Color.White]);
+          .fontColor([this.screenShareActive
+            ? (this.isDark ? '#151B19' : '#FFFFFF') : lvTextPrimary(this.isDark)]);
       }
-      .width(46).height(46)
-      .backgroundColor(
-        this.screenShareActive ? CALL_GREEN :
-          (this.screenShareBusy ? '#3D6256' : '#34424D')
-      )
-      .border({ width: this.screenShareActive ? 2 : 0, color: '#BFFFFFFF' })
-      .shadow({
-        radius: this.screenShareActive ? 12 : 0,
-        color: this.screenShareActive ? '#8039D98A' : Color.Transparent,
-        offsetX: 0,
-        offsetY: 0
-      })
+      .width(LV_CONTROL_SIDE).height(LV_CONTROL_SIDE)
+      .backgroundColor(this.screenShareActive ? lvAccent(this.isDark) : lvSurfaceBg(this.isDark))
+      .opacity(this.screenShareBusy ? 0.55 : 1)
       .enabled(!this.screenShareBusy)
+      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
       .onClick((): void => { this.toggleScreenShare(); });
-      Text(this.screenShareBusy ? $r('app.string.processing_short') : $r('app.string.lv_share_screen'))
-        .fontSize(10)
-        .fontColor(this.screenShareActive ? CALL_GREEN :
-          (this.screenShareBusy ? '#91B7AA' : CALL_SUBTEXT));
+      Text(this.screenShareBusy
+        ? $r('app.string.processing_short')
+        : (this.screenShareActive ? $r('app.string.lv_stop_share_short') : $r('app.string.lv_share_screen')))
+        .fontSize(11)
+        .fontColor(this.screenShareActive ? lvAccent(this.isDark) : lvTextSecondary(this.isDark))
+        .maxLines(1);
     }
-    .width(52).alignItems(HorizontalAlign.Center)
-    .animation({
-      duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
-    });
+    .width(56).alignItems(HorizontalAlign.Center);
+  }
+
+  private isSwitchCameraEnabled(): boolean {
+    return !this.localVideoBusy &&
+      (this.desiredLocalVideoMode === 1 || this.desiredLocalVideoMode === 2);
   }
 
   @Builder
   switchCameraButton() {
-    Column({ space: 4 }) {
+    Column({ space: 5 }) {
       Button({ type: ButtonType.Circle }) {
-        Text('↻').fontSize(24).fontWeight(FontWeight.Bold).fontColor(Color.White);
+        SymbolGlyph($r('sys.symbol.arrow_triangle_2_circlepath_camera')).fontSize(21)
+          .fontColor([this.isSwitchCameraEnabled() ? lvTextPrimary(this.isDark) : lvTextSecondary(this.isDark)]);
       }
-      .width(46).height(46)
-      .backgroundColor(
-        this.desiredLocalVideoMode === 1 || this.desiredLocalVideoMode === 2
-          ? '#465661' : '#26323C'
-      )
-      .enabled(
-        !this.localVideoBusy &&
-        (this.desiredLocalVideoMode === 1 || this.desiredLocalVideoMode === 2)
-      )
+      .width(LV_CONTROL_SIDE).height(LV_CONTROL_SIDE)
+      .backgroundColor(lvSurfaceBg(this.isDark))
+      .opacity(this.isSwitchCameraEnabled() ? 1 : 0.48)
+      .enabled(this.isSwitchCameraEnabled())
+      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
       .onClick((): void => { this.switchCamera(); });
-      Text(this.desiredLocalVideoMode === 2 ? $r('app.string.lv_to_front') : $r('app.string.lv_to_rear'))
-        .fontSize(10).fontColor(CALL_SUBTEXT);
+      Text(this.desiredLocalVideoMode === 2 ? $r('app.string.lv_to_front') : $r('app.string.lv_flip_short'))
+        .fontSize(11).fontColor(lvTextSecondary(this.isDark)).maxLines(1);
     }
-    .width(52).alignItems(HorizontalAlign.Center);
+    .width(56).alignItems(HorizontalAlign.Center);
+  }
+
+  @Builder
+  leaveOrManageButton() {
+    Column({ space: 5 }) {
+      Button({ type: ButtonType.Circle }) {
+        SymbolGlyph($r('sys.symbol.phone_fill')).fontSize(21)
+          .fontColor([this.canManageLive ? lvRed(this.isDark) : '#FFFFFF']);
+      }
+      .width(LV_CONTROL_SIDE).height(LV_CONTROL_SIDE)
+      .backgroundColor(this.canManageLive ? lvRose(this.isDark) : lvRed(this.isDark))
+      .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+      .onClick((): void => { this.leave(); });
+      Text(this.canManageLive ? $r('app.string.lv_manage_short') : $r('app.string.lv_leave_short'))
+        .fontSize(11).fontColor(lvRed(this.isDark)).maxLines(1);
+    }
+    .width(56).alignItems(HorizontalAlign.Center);
   }
 
   @Builder
   controls() {
-    Column() {
+    Column({ space: 4 }) {
       Row() {
         this.cameraMediaButton();
         this.screenShareMediaButton();
-        Stack({ alignContent: Alignment.Center }) {
-          if (!this.isMuted) {
-            Circle({ width: 96, height: 96 }).fill('#2639D98A')
-              .scale({ x: this.pulseExpanded ? 1.08 : 0.86, y: this.pulseExpanded ? 1.08 : 0.86 })
-              .opacity(this.pulseExpanded ? 0.12 : 0.42);
-            Circle({ width: 84, height: 84 }).fill('#3439D98A')
-              .scale({ x: this.pulseExpanded ? 1.03 : 0.91, y: this.pulseExpanded ? 1.03 : 0.91 })
-              .opacity(this.pulseExpanded ? 0.22 : 0.52);
-          } else {
-            Circle({ width: 82, height: 82 }).fill('#263E38');
+        Column({ space: 4 }) {
+          Stack({ alignContent: Alignment.Center }) {
+            if (!this.isMuted) {
+              Circle({ width: 76, height: 76 }).fill(lvAccentWash(this.isDark));
+            }
+            Circle({ width: LV_CONTROL_MIC, height: LV_CONTROL_MIC })
+              .fill(this.isMuted ? lvSurfaceBg(this.isDark) : lvAccent(this.isDark));
+            SymbolGlyph($r(this.isMuted ? 'sys.symbol.mic_slash_fill' : 'sys.symbol.mic_fill'))
+              .fontSize(27)
+              .fontColor([this.isMuted
+                ? lvTextPrimary(this.isDark)
+                : (this.isDark ? '#151B19' : '#FFFFFF')]);
           }
-          Circle({ width: 68, height: 68 }).fill(this.isMuted ? '#2C6652' : CALL_GREEN);
-          SymbolGlyph($r('sys.symbol.mic')).fontSize(this.pulseExpanded && !this.isMuted ? 34 : 31)
-            .fontColor([Color.White]);
-          if (this.isMuted) {
-            Text('╱').fontSize(35).fontWeight(FontWeight.Bold).fontColor(Color.White);
-          }
+          .width(78).height(76)
+          .scale({ x: this.microphoneScale, y: this.microphoneScale })
+          .accessibilityText(this.isMuted ? $r('app.string.lv_mic_on_action') : $r('app.string.lv_mic_off_action'))
+          .onClick((): void => { this.toggleMuted(); });
+          Text(this.isMuted ? $r('app.string.lv_mic_unmute_short') : $r('app.string.lv_mic_mute_short'))
+            .fontSize(11.5)
+            .fontWeight(FontWeight.Medium)
+            .fontColor(this.isMuted ? lvTextSecondary(this.isDark) : lvAccent(this.isDark))
+            .maxLines(1);
         }
-        .width(98).height(104)
-        .scale({ x: this.microphoneScale, y: this.microphoneScale })
-        .onClick((): void => { this.toggleMuted(); });
+        .alignItems(HorizontalAlign.Center);
         this.switchCameraButton();
-        this.localMediaButton(
-          $r('sys.symbol.phone_fill'), this.canManageLive ? str('lv_manage_short') : str('lv_leave_short'), false, CALL_RED,
-          (): void => this.leave()
-        );
+        this.leaveOrManageButton();
       }
       .width('100%').justifyContent(FlexAlign.SpaceAround).alignItems(VerticalAlign.Center);
+
       Text(this.localVideoBusy && this.screenShareBusy ? $r('app.string.lv_starting_both') :
         (this.localVideoBusy ? $r('app.string.lv_starting_camera') :
           (this.screenShareBusy ? $r('app.string.lv_starting_screen') :
@@ -2872,290 +2957,506 @@ struct LiveStreamViewerPage {
               : (this.screenShareActive ? $r('app.string.lv_sharing_screen') :
                 (this.localVideoActive ? $r('app.string.lv_camera_live_switchable') :
                   (this.isMuted ? $r('app.string.lv_tap_mic_to_speak') : $r('app.string.lv_mic_on_speaking'))))))))
-        .fontSize(13).fontWeight(FontWeight.Medium)
+        .fontSize(12)
+        .fontWeight(FontWeight.Medium)
         .fontColor((!this.isMuted || this.localVideoActive || this.screenShareActive)
-          ? CALL_GREEN : CALL_TEXT)
-        .margin({ top: 1 }).maxLines(1)
+          ? lvAccent(this.isDark) : lvTextSecondary(this.isDark))
+        .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis });
     }
-    .width('100%').height(138).padding({ left: 6, right: 6, top: 1, bottom: 5 })
-    .backgroundColor(CALL_BACKGROUND);
+    .width('100%')
+    .padding({ left: 8, right: 8, top: 8, bottom: 10 })
+    .border({ width: { top: 0.5 }, color: lvHairline(this.isDark) })
+    .backgroundColor(lvPageBg(this.isDark));
   }
 
   @Builder
-  fullscreenParticipantDrawer() {
-    Row() {
-      Blank()
-        .layoutWeight(1)
-        .height('100%')
-        .backgroundColor('#66000000')
+  fullscreenSideMembers() {
+    Column() {
+      Row({ space: 10 }) {
+        Column({ space: 2 }) {
+          Text($r('app.string.lv_voice_members'))
+            .fontSize(17).fontWeight(FontWeight.Bold).fontColor(lvTextPrimary(this.isDark));
+          Text(str('lv_participants_live', this.participants.length))
+            .fontSize(12).fontColor(lvTextSecondary(this.isDark));
+        }.alignItems(HorizontalAlign.Start).layoutWeight(1);
+        Button({ type: ButtonType.Circle }) {
+          SymbolGlyph($r('sys.symbol.xmark')).fontSize(16).fontColor([lvTextSecondary(this.isDark)]);
+        }
+        .width(34).height(34).backgroundColor(lvSurfaceBg(this.isDark))
         .onClick((): void => { this.fullscreenPanelOpen = false; });
-      Column() {
-        Row({ space: 10 }) {
-          Column({ space: 2 }) {
-            Text($r('app.string.lv_voice_members')).fontSize(17).fontWeight(FontWeight.Bold).fontColor(CALL_TEXT);
-            Text(str('lv_participants_live', this.participants.length))
-              .fontSize(11).fontColor(CALL_SUBTEXT);
-          }.alignItems(HorizontalAlign.Start).layoutWeight(1);
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.xmark')).fontSize(18).fontColor([CALL_TEXT]);
-          }
-          .width(36).height(36).backgroundColor('#263641')
-          .onClick((): void => { this.fullscreenPanelOpen = false; });
-        }
-        .width('100%').height(58).padding({ left: 14, right: 12 });
-        if (this.participants.length === 0) {
-          Column({ space: 8 }) {
-            SymbolGlyph($r('sys.symbol.person_2')).fontSize(32).fontColor([CALL_SUBTEXT]);
-            Text($r('app.string.lv_no_members')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(CALL_TEXT);
-            Text(this.headerPresentation().statusText)
-              .fontSize(11).fontColor(CALL_SUBTEXT).textAlign(TextAlign.Center);
-          }
-          .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
-        } else {
-          // LazyForEach + 复用行（ParticipantRowView）：大直播间成员可以上千，原来 ForEach 一次全建。
-          List({ space: PARTICIPANT_ROW_GAP }) {
-            LazyForEach(this.fullscreenParticipantsData, (participant: GroupCallParticipantInfo) => {
-              ListItem() {
-                ParticipantRowView({
-                  participantKey: participant.key,
-                  displayName: participant.isCurrentUser ? str('lv_participant_you', participant.name) : participant.name,
-                  initials: participant.initials, colorSeed: participant.colorSeed,
-                  isSpeaking: participant.isSpeaking, isMuted: participant.isMuted,
-                  isCurrentUser: participant.isCurrentUser, canManage: this.canManageLive,
-                  pulseExpanded: this.pulseExpanded,
-                  onToggleMuted: (key: string): void => { this.toggleParticipantMutedByKey(key); }
-                });
-              }
-            }, (participant: GroupCallParticipantInfo, index: number): string =>
-              guardKey(this.fullscreenParticipantsData.keyTableId, index, participantRowKey(participant)))
-          }
-          .width('100%').layoutWeight(1).scrollBar(BarState.Off).cachedCount(4);
-        }
       }
-      .width('82%').height('100%').constraintSize({ maxWidth: 430 })
-      .backgroundColor('#F2131D25')
-      .border({ width: { left: 0.8 }, color: '#26FFFFFF' })
-      .transition(
-        TransitionEffect.translate({ x: 26 }).combine(TransitionEffect.OPACITY).animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 210), curve: Curve.EaseOut
-        })
-      );
+      .width('100%').height(60).padding({ left: 16, right: Math.max(14, this.cutoutRightSafe + 6) })
+      .border({ width: { bottom: 0.5 }, color: lvHairline(this.isDark) });
+      if (this.participants.length === 0) {
+        Column({ space: 8 }) {
+          SymbolGlyph($r('sys.symbol.person_2')).fontSize(30).fontColor([lvTextSecondary(this.isDark)]);
+          Text($r('app.string.lv_no_members'))
+            .fontSize(14).fontWeight(FontWeight.Medium).fontColor(lvTextPrimary(this.isDark));
+          Text(this.headerPresentation().statusText)
+            .fontSize(12).fontColor(lvTextSecondary(this.isDark)).textAlign(TextAlign.Center);
+        }
+        .width('100%').layoutWeight(1).justifyContent(FlexAlign.Center);
+      } else {
+        List({ space: PARTICIPANT_ROW_GAP }) {
+          LazyForEach(this.fullscreenParticipantsData, (participant: GroupCallParticipantInfo) => {
+            ListItem() {
+              ParticipantRowView({
+                dark: this.isDark,
+                participantKey: participant.key,
+                displayName: participant.isCurrentUser ? str('lv_participant_you', participant.name) : participant.name,
+                initials: participant.initials,
+                avatarPath: participant.avatarPath ?? '',
+                colorSeed: participant.colorSeed,
+                isSpeaking: participant.isSpeaking,
+                isMuted: participant.isMuted,
+                isCurrentUser: participant.isCurrentUser,
+                canManage: this.canManageLive,
+                onToggleMuted: (key: string): void => { this.toggleParticipantMutedByKey(key); }
+              });
+            }
+          }, (participant: GroupCallParticipantInfo, index: number): string =>
+            guardKey(this.fullscreenParticipantsData.keyTableId, index, participantRowKey(participant)))
+        }
+        .width('100%').layoutWeight(1).scrollBar(BarState.Off).cachedCount(4);
+      }
     }
-    .width('100%').height('100%')
-    .transition(TransitionEffect.OPACITY.animation({
-      duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 150), curve: Curve.EaseOut
+    .width('41%')
+    .constraintSize({ minWidth: 280, maxWidth: 360 })
+    .height('100%')
+    .backgroundColor(lvPageBg(this.isDark))
+    .border({ width: { left: 0.5 }, color: lvHairline(this.isDark) })
+    .padding({ top: Math.max(0, this.cutoutTopSafe), bottom: Math.max(0, this.bottomSafe) })
+    .transition(TransitionEffect.move(TransitionEdge.END).animation({
+      duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 220), curve: Curve.EaseOut
     }));
+  }
+
+  private speakingBannerText(): string {
+    const speaker = this.activeAudioSpeaker();
+    if (speaker === null) { return ''; }
+    const name: string = speaker.name !== '' ? speaker.name : str('ng_members');
+    return str('lv_speaking_banner', name);
   }
 
   @Builder
   fullscreenVideo() {
-    Stack({ alignContent: Alignment.Center }) {
-      if (this.videoSources.length > 0 && this.isLocalCameraActive()) {
-        Flex({
-          direction: this.primaryVideoAspectRatio > 1.08
-            ? FlexDirection.Row : FlexDirection.Column
-        }) {
-          Column() {
-            LiveVideoTile({
-              source: this.videoSources[0],
-              fillParent: true,
-              pulseExpanded: this.pulseExpanded,
-              onSurfaceReady: (
-                endpointId: string, surfaceId: string,
-                surfaceWidth: number, surfaceHeight: number
-              ): void => this.setSurface(
-                endpointId, surfaceId, surfaceWidth, surfaceHeight
-              ),
-              onSurfaceGone: (endpointId: string, surfaceId: string): void =>
-                this.clearSurface(endpointId, surfaceId)
+    // Split-shrink fullscreen: video shrinks smoothly alongside side member panel.
+    Row() {
+      Stack({ alignContent: Alignment.Center }) {
+        if (this.videoSources.length > 0 && this.isLocalCameraActive()) {
+          Flex({
+            direction: this.primaryVideoAspectRatio > 1.08
+              ? FlexDirection.Row : FlexDirection.Column
+          }) {
+            Column() {
+              LiveVideoTile({
+                source: this.videoSources[0],
+                tileRadius: 0,
+                fillParent: true,
+                onSurfaceReady: (
+                  endpointId: string, surfaceId: string,
+                  surfaceWidth: number, surfaceHeight: number
+                ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
+                onSurfaceGone: (endpointId: string, surfaceId: string): void =>
+                  this.clearSurface(endpointId, surfaceId)
+              });
+            }
+            .layoutWeight(1)
+            .margin({
+              right: this.primaryVideoAspectRatio > 1.08 ? 1.5 : 0,
+              bottom: this.primaryVideoAspectRatio > 1.08 ? 0 : 1.5
+            });
+            Column() {
+              LocalVideoPreviewTile({
+                mode: this.localVideoMode,
+                tileWidth: '100%',
+                tileHeight: '100%',
+                tileRadius: 0,
+                onSurfaceReady: (
+                  surfaceId: string, surfaceWidth: number, surfaceHeight: number
+                ): void => this.setLocalPreviewSurface(surfaceId, surfaceWidth, surfaceHeight),
+                onSurfaceGone: (surfaceId: string): void =>
+                  this.clearLocalPreviewSurface(surfaceId)
+              });
+            }
+            .layoutWeight(1)
+            .margin({
+              left: this.primaryVideoAspectRatio > 1.08 ? 1.5 : 0,
+              top: this.primaryVideoAspectRatio > 1.08 ? 0 : 1.5
             });
           }
-          .layoutWeight(1)
-          .margin({
-            right: this.primaryVideoAspectRatio > 1.08 ? 1.5 : 0,
-            bottom: this.primaryVideoAspectRatio > 1.08 ? 0 : 1.5
+          .width('100%').height('100%');
+        } else if (this.videoSources.length > 0) {
+          LiveVideoTile({
+            source: this.videoSources[0],
+            tileRadius: 0,
+            fillParent: true,
+            onSurfaceReady: (
+              endpointId: string, surfaceId: string, surfaceWidth: number, surfaceHeight: number
+            ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
+            onSurfaceGone: (endpointId: string, surfaceId: string): void =>
+              this.clearSurface(endpointId, surfaceId)
           });
-          Column() {
-            LocalVideoPreviewTile({
-              mode: this.localVideoMode,
-              tileWidth: '100%',
-              tileHeight: '100%',
-              onSurfaceReady: (
-                surfaceId: string, surfaceWidth: number, surfaceHeight: number
-              ): void => this.setLocalPreviewSurface(
-                surfaceId, surfaceWidth, surfaceHeight
-              ),
-              onSurfaceGone: (surfaceId: string): void =>
-                this.clearLocalPreviewSurface(surfaceId)
-            });
+        } else if (this.isLocalCameraActive()) {
+          LocalVideoPreviewTile({
+            mode: this.localVideoMode,
+            tileWidth: '100%',
+            tileHeight: '100%',
+            tileRadius: 0,
+            onSurfaceReady: (
+              surfaceId: string, surfaceWidth: number, surfaceHeight: number
+            ): void => this.setLocalPreviewSurface(surfaceId, surfaceWidth, surfaceHeight),
+            onSurfaceGone: (surfaceId: string): void =>
+              this.clearLocalPreviewSurface(surfaceId)
+          });
+        } else {
+          Column({ space: 10 }) {
+            SymbolGlyph($r('sys.symbol.camera')).fontSize(38).fontColor(['#B0BDB8']);
+            Text(this.mediaStatus).fontSize(13).fontColor('#B0BDB8');
           }
-          .layoutWeight(1)
-          .margin({
-            left: this.primaryVideoAspectRatio > 1.08 ? 1.5 : 0,
-            top: this.primaryVideoAspectRatio > 1.08 ? 0 : 1.5
-          });
         }
-        .width('100%').height('100%');
-      } else if (this.videoSources.length > 0) {
-        LiveVideoTile({
-          source: this.videoSources[0],
-          fillParent: true,
-          pulseExpanded: this.pulseExpanded,
-          onSurfaceReady: (
-            endpointId: string, surfaceId: string, surfaceWidth: number, surfaceHeight: number
-          ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
-          onSurfaceGone: (endpointId: string, surfaceId: string): void =>
-            this.clearSurface(endpointId, surfaceId)
-        });
-      } else if (this.isLocalCameraActive()) {
-        LocalVideoPreviewTile({
-          mode: this.localVideoMode,
-          tileWidth: '100%',
-          tileHeight: '100%',
-          onSurfaceReady: (
-            surfaceId: string, surfaceWidth: number, surfaceHeight: number
-          ): void => this.setLocalPreviewSurface(surfaceId, surfaceWidth, surfaceHeight),
-          onSurfaceGone: (surfaceId: string): void =>
-            this.clearLocalPreviewSurface(surfaceId)
-        });
-      } else {
-        Column({ space: 10 }) {
-          SymbolGlyph($r('sys.symbol.camera')).fontSize(38).fontColor([CALL_SUBTEXT]);
-          Text(this.mediaStatus).fontSize(13).fontColor(CALL_SUBTEXT);
-        }
-      }
 
-      Column() {
-        Row({ space: 6 }) {
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
-              .fontSize(20).fontColor([Color.White]);
-          }
-          .width(42).height(42).padding(0)
-          .backgroundColor('#A617222B')
-          .border({ width: 1, color: '#42FFFFFF' })
-          .enabled(!this.fullscreenTransitioning)
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText($r('app.string.lv_exit_fullscreen'))
-          .onClick((): void => this.toggleFullscreen());
-          Button({ type: ButtonType.Circle }) {
-            Stack({ alignContent: Alignment.Center }) {
-              SymbolGlyph($r('sys.symbol.mic')).fontSize(21).fontColor([Color.White]);
-              if (this.isMuted) {
-                Text('╱').fontSize(24).fontWeight(FontWeight.Bold).fontColor(Color.White);
+        Column() {
+          // Top HWC-safe bar
+          Row({ space: 8 }) {
+            Button({ type: ButtonType.Circle }) {
+              SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
+                .fontSize(19).fontColor([Color.White]);
+            }
+            .width(40).height(40).padding(0)
+            .backgroundColor(LV_VIDEO_PILL_BG)
+            .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+            .enabled(!this.fullscreenTransitioning)
+            .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+            .accessibilityText($r('app.string.lv_exit_fullscreen'))
+            .onClick((): void => this.toggleFullscreen());
+
+            Row({ space: 6 }) {
+              LivePulseDot({
+                dotSize: 6,
+                dotColor: this.headerDotColor(),
+                pulsing: this.headerPresentation().pulse
+              });
+              Text(this.headerPresentation().fullscreenText)
+                .fontSize(11.5).fontWeight(FontWeight.Bold).fontColor(Color.White);
+            }
+            .height(34).padding({ left: 10, right: 12 })
+            .backgroundColor(LV_VIDEO_PILL_BG)
+            .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+            .borderRadius(17);
+
+            Blank();
+
+            if (systemPipManager.isSupported()) {
+              Button({ type: ButtonType.Circle }) {
+                SymbolGlyph($r('sys.symbol.plus_square_on_square'))
+                  .fontSize(18).fontColor([Color.White]);
+              }
+              .width(40).height(40).padding(0)
+              .backgroundColor(LV_VIDEO_PILL_BG)
+              .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+              .enabled(this.headerPresentation().actionsEnabled && !this.minimizeInProgress && !this.activeSheetOpen)
+              .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+              .accessibilityText($r('app.string.pip_system_window'))
+              .onClick((): void => { this.minimizeToPip(); });
+            }
+
+            Button() {
+              Row({ space: 6 }) {
+                SymbolGlyph($r('sys.symbol.person_2')).fontSize(16).fontColor([Color.White]);
+                Text(str('lv_members_n', this.participants.length)).fontSize(12.5).fontColor(Color.White);
               }
             }
+            .height(40).padding({ left: 12, right: 12 })
+            .backgroundColor(this.fullscreenPanelOpen ? '#CC0C705E' : LV_VIDEO_PILL_BG)
+            .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+            .borderRadius(20)
+            .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+            .accessibilityText(plural('lv_view_members', this.participants.length, this.participants.length))
+            .onClick((): void => { this.fullscreenPanelOpen = !this.fullscreenPanelOpen; });
           }
-          .width(42).height(42).backgroundColor(this.isMuted ? '#8A40505A' : '#C539D98A')
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText(this.isMuted ? $r('app.string.lv_mic_on_action') : $r('app.string.lv_mic_off_action'))
-          .onClick((): void => { this.toggleMuted(); });
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.camera')).fontSize(20).fontColor([
-              this.localVideoActive ? CALL_BACKGROUND : Color.White
-            ]);
-          }
-          .width(42).height(42)
-          .backgroundColor(
-            this.localVideoActive ? CALL_GREEN :
-              (this.localVideoBusy ? '#A63D6256' : '#A640505A')
-          )
-          .enabled(!this.localVideoBusy)
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText(this.localVideoActive ? $r('app.string.lv_camera_off_action') : $r('app.string.lv_camera_on_action'))
-          .onClick((): void => { this.toggleCamera(); });
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.computer')).fontSize(20).fontColor([
-              this.screenShareActive ? CALL_BACKGROUND : Color.White
-            ]);
-          }
-          .width(42).height(42)
-          .backgroundColor(
-            this.screenShareActive ? CALL_GREEN :
-              (this.screenShareBusy ? '#A63D6256' : '#A640505A')
-          )
-          .enabled(!this.screenShareBusy)
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText(this.screenShareActive ? $r('app.string.lv_stop_screen') : $r('app.string.lv_start_screen'))
-          .onClick((): void => { this.toggleScreenShare(); });
-          Button({ type: ButtonType.Circle }) {
-            SymbolGlyph($r('sys.symbol.phone_fill')).fontSize(21).fontColor([Color.White]);
-          }
-          .width(42).height(42).backgroundColor('#D9D94B55')
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText(this.canManageLive ? $r('app.string.lv_manage_or_leave') : $r('app.string.lv_leave'))
-          .onClick((): void => this.leave());
+          .width('100%');
+
           Blank();
-          Button() {
-            Row({ space: 6 }) {
-              SymbolGlyph($r('sys.symbol.person_2')).fontSize(17).fontColor([Color.White]);
-              Text(str('lv_members_n', this.participants.length)).fontSize(13).fontColor(Color.White);
+
+          // Bottom HWC-safe speaking banner + control capsule
+          Row({ space: 10 }) {
+            if (this.activeAudioSpeaker() !== null) {
+              Row({ space: 7 }) {
+                LiveSpeakingWave({
+                  barColor: '#76D7B8',
+                  waveHeight: 13,
+                  barWidth: 2,
+                  barGap: 1.5,
+                  speaking: true
+                });
+                Text(this.speakingBannerText())
+                  .fontSize(12).fontColor(Color.White).maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis });
+              }
+              .padding({ left: 11, right: 12, top: 7, bottom: 7 })
+              .backgroundColor(LV_VIDEO_HUD_BG)
+              .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+              .borderRadius(16);
+            }
+            Blank();
+            Row({ space: 8 }) {
+              Button({ type: ButtonType.Circle }) {
+                SymbolGlyph($r(this.isMuted ? 'sys.symbol.mic_slash_fill' : 'sys.symbol.mic_fill'))
+                  .fontSize(19).fontColor([this.isMuted ? Color.White : '#0D1C18']);
+              }
+              .width(42).height(42)
+              .backgroundColor(this.isMuted ? LV_VIDEO_PILL_BG : '#76D7B8')
+              .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+              .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+              .accessibilityText(this.isMuted ? $r('app.string.lv_mic_on_action') : $r('app.string.lv_mic_off_action'))
+              .onClick((): void => { this.toggleMuted(); });
+
+              Button({ type: ButtonType.Circle }) {
+                SymbolGlyph($r('sys.symbol.camera'))
+                  .fontSize(19).fontColor([this.localVideoActive ? '#0D1C18' : Color.White]);
+              }
+              .width(42).height(42)
+              .backgroundColor(this.localVideoActive ? '#76D7B8' : LV_VIDEO_PILL_BG)
+              .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+              .enabled(!this.localVideoBusy)
+              .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+              .accessibilityText(this.localVideoActive ? $r('app.string.lv_camera_off_action') : $r('app.string.lv_camera_on_action'))
+              .onClick((): void => { this.toggleCamera(); });
+
+              Button({ type: ButtonType.Circle }) {
+                SymbolGlyph($r('sys.symbol.computer'))
+                  .fontSize(19).fontColor([this.screenShareActive ? '#0D1C18' : Color.White]);
+              }
+              .width(42).height(42)
+              .backgroundColor(this.screenShareActive ? '#76D7B8' : LV_VIDEO_PILL_BG)
+              .border({ width: 0.5, color: LV_VIDEO_PILL_BORDER })
+              .enabled(!this.screenShareBusy)
+              .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+              .accessibilityText(this.screenShareActive ? $r('app.string.lv_stop_screen') : $r('app.string.lv_start_screen'))
+              .onClick((): void => { this.toggleScreenShare(); });
+
+              Button({ type: ButtonType.Circle }) {
+                SymbolGlyph($r('sys.symbol.phone_fill')).fontSize(19).fontColor([Color.White]);
+              }
+              .width(42).height(42).backgroundColor('#E04A51')
+              .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+              .accessibilityText(this.canManageLive ? $r('app.string.lv_manage_or_leave') : $r('app.string.lv_leave'))
+              .onClick((): void => { this.leave(); });
             }
           }
-          .height(40).padding({ left: 12, right: 12 })
-          .backgroundColor('#A617222B').borderRadius(20)
-          .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
-          .accessibilityText(plural('lv_view_members', this.participants.length, this.participants.length))
-          .onClick((): void => { this.fullscreenPanelOpen = true; });
+          .width('100%').alignItems(VerticalAlign.Bottom);
         }
-        .width('100%');
-        Row({ space: 6 }) {
-          Circle({ width: 7, height: 7 }).fill(this.headerDotColor())
-            .opacity(this.headerPresentation().pulse && this.pulseExpanded ? 1 : 0.62);
-          Text(this.headerPresentation().fullscreenText)
-            .fontSize(11).fontWeight(FontWeight.Bold).fontColor(Color.White);
-        }
-        .height(32).padding({ left: 10, right: 11 })
-        .margin({ top: 8 })
-        .backgroundColor('#A617222B').borderRadius(16)
-        .alignSelf(ItemAlign.Start)
-        .transition(TransitionEffect.OPACITY.animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
-        }));
-        Blank();
-        if (this.participants.some(
-          (participant: GroupCallParticipantInfo): boolean => participant.isSpeaking
-        )) {
-          Row({ space: 7 }) {
-            Circle({ width: 7, height: 7 }).fill(CALL_GREEN)
-              .opacity(this.pulseExpanded ? 1 : 0.52);
-            Text(`${this.participants.find(
-              (participant: GroupCallParticipantInfo): boolean => participant.isSpeaking
-            )?.name ?? $r('app.string.ng_members')} 正在发言`)
-              .fontSize(12).fontColor(Color.White).maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis });
+        .width('100%').height('100%')
+        .padding({
+          left: Math.max(14, this.cutoutLeftSafe + 8),
+          right: this.fullscreenPanelOpen ? 12 : Math.max(14, this.cutoutRightSafe + 8),
+          top: Math.max(this.topSafe, this.cutoutTopSafe) + 10,
+          bottom: this.bottomSafe + 12
+        });
+
+        if (this.fullscreenTransitioning) {
+          Column({ space: 10 }) {
+            LoadingProgress().width(30).height(30).color(Color.White);
+            Text(this.fullscreenTransitionLabel)
+              .fontSize(13).fontWeight(FontWeight.Medium).fontColor(Color.White);
           }
-          .padding({ left: 11, right: 12, top: 7, bottom: 7 })
-          .backgroundColor('#B314222B').borderRadius(16).alignSelf(ItemAlign.Start);
+          .width('100%').height('100%').justifyContent(FlexAlign.Center)
+          .backgroundColor('#A6000000')
+          .transition(TransitionEffect.OPACITY.animation({
+            duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
+          }));
         }
       }
-      .width('100%').height('100%')
-      .padding({
-        left: Math.max(14, this.cutoutLeftSafe + 8),
-        right: Math.max(14, this.cutoutRightSafe + 8),
-        top: Math.max(this.topSafe, this.cutoutTopSafe) + 10,
-        bottom: this.bottomSafe + 12
-      });
+      .layoutWeight(1).height('100%').backgroundColor(Color.Black);
 
       if (this.fullscreenPanelOpen) {
-        this.fullscreenParticipantDrawer();
-      }
-
-      if (this.fullscreenTransitioning) {
-        Column({ space: 10 }) {
-          LoadingProgress().width(30).height(30).color(Color.White);
-          Text(this.fullscreenTransitionLabel)
-            .fontSize(13).fontWeight(FontWeight.Medium).fontColor(Color.White);
-        }
-        .width('100%').height('100%').justifyContent(FlexAlign.Center)
-        .backgroundColor('#A6000000')
-        .transition(TransitionEffect.OPACITY.animation({
-          duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
-        }));
+        this.fullscreenSideMembers();
       }
     }
     .width('100%').height('100%').backgroundColor(Color.Black);
+  }
+
+  @Builder
+  sheetActionRow(icon: string, label: string, subtitle: string, danger: boolean, onTap: () => void) {
+    Row({ space: 12 }) {
+      Stack({ alignContent: Alignment.Center }) {
+        SymbolGlyph($r(icon))
+          .fontSize(19)
+          .fontColor([danger ? lvRed(this.isDark) : lvAccent(this.isDark)]);
+      }
+      .width(38).height(38).borderRadius(12)
+      .backgroundColor(danger ? lvRose(this.isDark) : lvAccentWash(this.isDark));
+      Column({ space: 2 }) {
+        Text(label)
+          .fontSize(15.5).fontWeight(FontWeight.Medium)
+          .fontColor(danger ? lvRed(this.isDark) : lvTextPrimary(this.isDark));
+        if (subtitle !== '') {
+          Text(subtitle)
+            .fontSize(12.5).fontColor(lvTextSecondary(this.isDark));
+        }
+      }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+    }
+    .width('100%').padding({ left: 12, right: 12, top: 10, bottom: 10 })
+    .borderRadius(14)
+    .backgroundColor(lvSurfaceBg(this.isDark))
+    .stateStyles({ normal: this.topActionNormalStyle, pressed: this.topActionPressedStyle })
+    .onClick((): void => { onTap(); });
+  }
+
+  @Builder
+  activeSheetBuilder() {
+    Column() {
+      if (this.activeSheetKind === 'screenShareWarn') {
+        LiveConfirmSheetBody({
+          dark: this.isDark,
+          title: str('lv_screen_share_warn_title'),
+          noticeText: str('lv_screen_share_warn_body'),
+          noticeTone: 'warn',
+          cancelText: str('cancel'),
+          confirmText: str('lv_screen_share_warn_confirm'),
+          onCancel: (): void => { this.closeSheet(); },
+          onConfirm: (): void => {
+            this.closeSheet();
+            this.startScreenShareVideo();
+          }
+        });
+      } else if (this.activeSheetKind === 'muteMember' && this.muteTarget !== null) {
+        LiveConfirmSheetBody({
+          dark: this.isDark,
+          title: str('lv_mute_member_title'),
+          targetName: this.muteTarget.name,
+          targetSubtitle: str('lv_mute_member_sub'),
+          targetAvatar: this.muteTarget.avatarPath ?? '',
+          targetSeed: this.muteTarget.colorSeed,
+          noticeText: str('lv_mute_member_note'),
+          noticeTone: 'info',
+          cancelText: str('cancel'),
+          confirmText: str('lv_mute_member_confirm'),
+          danger: true,
+          onCancel: (): void => { this.closeSheet(); },
+          onConfirm: (): void => {
+            const target = this.muteTarget;
+            this.closeSheet();
+            if (target !== null) {
+              this.executeToggleParticipantMuted(target, true);
+            }
+          }
+        });
+      } else if (this.activeSheetKind === 'roomSettings') {
+        LiveRoomSettingsSheetBody({
+          dark: this.isDark,
+          isRtmp: false,
+          initialTitle: this.state.title,
+          canToggleMessages: this.state.canToggleAreMessagesAllowed ?? false,
+          areMessagesAllowed: this.state.areMessagesAllowed,
+          canToggleMuteNew: this.state.canToggleMuteNewParticipants ?? false,
+          muteNewParticipants: this.state.muteNewParticipants ?? false,
+          busy: this.settingsBusy,
+          onClose: (): void => { this.closeSheet(); },
+          onSaveTitle: (title: string): void => { this.saveRoomTitle(title); },
+          onToggleMessages: (allowed: boolean): void => { this.handleToggleMessagesAllowed(allowed); },
+          onToggleMuteNew: (muteNew: boolean): void => { this.handleToggleMuteNewParticipants(muteNew); },
+          onCopyInviteLink: (): void => { this.copyLiveInviteLink(); }
+        });
+      } else if (this.activeSheetKind === 'confirmEnd') {
+        LiveConfirmSheetBody({
+          dark: this.isDark,
+          title: str('lv_confirm_end_title'),
+          noticeText: str('lv_confirm_end_body'),
+          noticeTone: 'danger',
+          cancelText: str('cancel'),
+          confirmText: str('lv_confirm_end_button'),
+          danger: true,
+          busy: this.endingLive,
+          onCancel: (): void => { this.closeSheet(); },
+          onConfirm: (): void => {
+            this.closeSheet();
+            this.endLiveForEveryone();
+          }
+        });
+      } else if (this.activeSheetKind === 'leave') {
+        LiveConfirmSheetBody({
+          dark: this.isDark,
+          title: str('lv_leave_title'),
+          noticeText: str('lv_leave_body'),
+          noticeTone: 'info',
+          cancelText: str('cancel'),
+          confirmText: str('lv_leave_short'),
+          danger: true,
+          onCancel: (): void => { this.closeSheet(); },
+          onConfirm: (): void => {
+            this.closeSheet();
+            this.leaveNow();
+          }
+        });
+      } else {
+        // 'more' | 'manage'
+        Column({ space: 10 }) {
+          LiveSheetHeader({
+            dark: this.isDark,
+            title: this.activeSheetKind === 'manage'
+              ? str('lv_manage_sheet_title') : str('lv_more_actions'),
+            onClose: (): void => { this.closeSheet(); }
+          });
+          if (this.canManageLive) {
+            this.sheetActionRow(
+              'sys.symbol.slider_horizontal_2',
+              str('lv_room_settings_title'),
+              str('lv_room_settings_sub'),
+              false,
+              (): void => { this.activeSheetKind = 'roomSettings'; }
+            );
+          }
+          this.sheetActionRow(
+            'sys.symbol.link',
+            str('lv_copy_invite_link'),
+            '',
+            false,
+            (): void => {
+              this.closeSheet();
+              this.copyLiveInviteLink();
+            }
+          );
+          if (systemPipManager.isSupported() && this.activeSheetKind === 'more') {
+            this.sheetActionRow(
+              'sys.symbol.plus_square_on_square',
+              str('pip_system_window'),
+              '',
+              false,
+              (): void => {
+                this.closeSheet();
+                this.minimizeToPip();
+              }
+            );
+          }
+          this.sheetActionRow(
+            'sys.symbol.arrow_right',
+            str('lv_leave_only'),
+            str('lv_leave_only_sub'),
+            false,
+            (): void => {
+              this.closeSheet();
+              this.leaveNow();
+            }
+          );
+          if (this.canManageLive) {
+            this.sheetActionRow(
+              'sys.symbol.stop_circle',
+              str('lv_end_for_everyone'),
+              str('lv_end_for_everyone_sub'),
+              true,
+              (): void => { this.activeSheetKind = 'confirmEnd'; }
+            );
+          }
+        }
+        .width('100%')
+        .padding({ left: 20, right: 20, top: 8, bottom: 26 });
+      }
+    }
+    .width('100%')
+    .backgroundColor(lvSheetBg(this.isDark));
   }
 
   build() {
@@ -3166,31 +3467,42 @@ struct LiveStreamViewerPage {
         Column() {
           this.header();
           Scroll() {
-            Column() {
+            Column({ space: 8 }) {
               Column() {
                 this.mediaStage();
               }
               .width('100%')
               .opacity(this.videoAreaOpacity);
               if (this.participants.length > 0) {
-                // LazyForEach + 复用行，嵌在外层 Scroll 里（高度与嵌套滚动见 participantListHeight）。
+                Row() {
+                  Text(str('lv_participants_live', this.participants.length))
+                    .fontSize(12.5).fontWeight(FontWeight.Medium)
+                    .fontColor(lvTextSecondary(this.isDark));
+                }
+                .width('100%')
+                .padding({ left: 18, right: 18, top: 6, bottom: 2 });
+
                 List({ space: PARTICIPANT_ROW_GAP }) {
                   LazyForEach(this.participantsData, (participant: GroupCallParticipantInfo) => {
                     ListItem() {
                       ParticipantRowView({
+                        dark: this.isDark,
                         participantKey: participant.key,
                         displayName: participant.isCurrentUser ? str('lv_participant_you', participant.name) : participant.name,
-                        initials: participant.initials, colorSeed: participant.colorSeed,
-                        isSpeaking: participant.isSpeaking, isMuted: participant.isMuted,
-                        isCurrentUser: participant.isCurrentUser, canManage: this.canManageLive,
-                        pulseExpanded: this.pulseExpanded,
+                        initials: participant.initials,
+                        avatarPath: participant.avatarPath ?? '',
+                        colorSeed: participant.colorSeed,
+                        isSpeaking: participant.isSpeaking,
+                        isMuted: participant.isMuted,
+                        isCurrentUser: participant.isCurrentUser,
+                        canManage: this.canManageLive,
                         onToggleMuted: (key: string): void => { this.toggleParticipantMutedByKey(key); }
                       });
                     }
                   }, (participant: GroupCallParticipantInfo, index: number): string =>
                     guardKey(this.participantsData.keyTableId, index, participantRowKey(participant)))
                 }
-                .width('100%').height(this.participantListHeight()).margin({ top: 4 })
+                .width('100%').height(this.participantListHeight())
                 .cachedCount(4).scrollBar(BarState.Off).edgeEffect(EdgeEffect.None)
                 .nestedScroll({
                   scrollForward: NestedScrollMode.PARENT_FIRST,
@@ -3198,7 +3510,7 @@ struct LiveStreamViewerPage {
                 });
               }
             }
-            .width('100%').padding({ left: 8, right: 8, bottom: 8 });
+            .width('100%').padding({ top: 4, bottom: 8 });
           }
           .align(Alignment.Top)
           .width('100%').layoutWeight(1).scrollBar(BarState.Off)
@@ -3231,48 +3543,63 @@ struct LiveStreamViewerPage {
         }));
       }
     }
-    .width('100%').height('100%').backgroundColor(CALL_PANEL_ALT)
+    .width('100%').height('100%')
+    .backgroundColor(this.isFullscreen ? Color.Black : lvPageBg(this.isDark))
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .padding({
       top: this.isFullscreen ? 0 : this.topSafe,
       bottom: this.isFullscreen ? 0 : this.bottomSafe
+    })
+    .bindSheet($$this.activeSheetOpen, this.activeSheetBuilder(), {
+      detents: [SheetSize.FIT_CONTENT, SheetSize.MEDIUM],
+      backgroundColor: lvSheetBg(this.isDark),
+      dragBar: true,
+      showClose: false,
+      onDisappear: (): void => {
+        this.activeSheetKind = '';
+        this.muteTarget = null;
+      }
     });
   }
 }
 
-// 直播成员的一行（原 participantRow）。复用组件；麦克风键只报成员 key。原来行上挂的常驻
-// .animation() 去掉了：行 key 带 revision，状态一变就换新行，那层动画本来就播不出来；复用时
-// 反而会从上一位成员的底色渐变过来。说话时的脉动仍由页面 animateTo 翻 pulseExpanded 驱动。
 @Reusable
 @Component
 struct ParticipantRowView {
+  @Prop dark: boolean = false;
   @Prop participantKey: string = '';
   @Prop displayName: string = '';
   @Prop initials: string = '';
+  @Prop avatarPath: string = '';
   @Prop colorSeed: number = 0;
   @Prop isSpeaking: boolean = false;
   @Prop isMuted: boolean = false;
   @Prop isCurrentUser: boolean = false;
   @Prop canManage: boolean = false;
-  @Prop pulseExpanded: boolean = false;
   onToggleMuted: (key: string) => void = (_key: string): void => {};
 
   build() {
     Row({ space: 12 }) {
-      Stack() {
-        if (this.isSpeaking) {
-          Circle({ width: 50, height: 50 }).fill('#4439D98A')
-            .opacity(this.pulseExpanded ? 0.28 : 0.72)
-            .scale({ x: this.pulseExpanded ? 1.08 : 0.92, y: this.pulseExpanded ? 1.08 : 0.92 });
-        }
-        Circle({ width: 42, height: 42 })
-          .fill(AVATAR_COLORS[Math.abs(this.colorSeed) % AVATAR_COLORS.length]);
-        Text(this.initials).fontSize(16).fontWeight(FontWeight.Medium).fontColor(Color.White);
+      Stack({ alignContent: Alignment.Center }) {
+        AvatarView({
+          avatarPath: this.avatarPath,
+          animPath: '',
+          animationPaused: true,
+          initials: this.initials !== '' ? this.initials : avatarInitialOf(this.displayName || '?'),
+          colorSeed: this.colorSeed,
+          avatarSize: 38
+        });
       }
-      .width(42).height(42);
-      Column() {
+      .padding(2)
+      .borderRadius(14)
+      .border({
+        width: this.isSpeaking ? 2 : 0,
+        color: this.isSpeaking ? lvAccent(this.dark) : Color.Transparent
+      });
+
+      Column({ space: 2 }) {
         Text(this.displayName)
-          .fontSize(15).fontWeight(FontWeight.Medium).fontColor(CALL_TEXT)
+          .fontSize(15).fontWeight(FontWeight.Medium).fontColor(lvTextPrimary(this.dark))
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         Text(this.isSpeaking ? $r('app.string.lv_speaking') :
           (this.isMuted
@@ -3280,29 +3607,43 @@ struct ParticipantRowView {
               ? $r('app.string.lv_mic_off_tap_allow') : $r('app.string.lfw_mic_off'))
             : (this.canManage && !this.isCurrentUser
               ? $r('app.string.lv_can_speak_tap_mute') : $r('app.string.lv_listening'))))
-          .fontSize(12).fontColor(this.isSpeaking ? CALL_GREEN : CALL_SUBTEXT).margin({ top: 3 });
+          .fontSize(12)
+          .fontColor(this.isSpeaking ? lvAccent(this.dark) : lvTextSecondary(this.dark))
+          .maxLines(1);
       }
       .layoutWeight(1).alignItems(HorizontalAlign.Start);
+
       Stack({ alignContent: Alignment.Center }) {
         if (this.isSpeaking) {
-          Circle({ width: 34, height: 34 }).fill('#4939D98A')
-            .opacity(this.pulseExpanded ? 0.35 : 0.78)
-            .scale({ x: this.pulseExpanded ? 1.08 : 0.9, y: this.pulseExpanded ? 1.08 : 0.9 });
-        }
-        SymbolGlyph($r('sys.symbol.mic'))
-          .fontSize(this.isSpeaking && this.pulseExpanded ? 22 : 20)
-          .fontColor([this.isSpeaking ? CALL_GREEN :
-            (this.isMuted ? '#53616C' : CALL_SUBTEXT)]);
-        if (this.isMuted && !this.isSpeaking) {
-          Text('╱').fontSize(24).fontColor('#697782').fontWeight(FontWeight.Bold);
+          LiveSpeakingWave({
+            barColor: lvAccent(this.isDarkSafe()),
+            waveHeight: 16,
+            barWidth: 2.5,
+            barGap: 2,
+            speaking: true
+          });
+        } else if (this.isMuted) {
+          SymbolGlyph($r('sys.symbol.mic_slash_fill'))
+            .fontSize(18)
+            .fontColor([lvTextSecondary(this.dark)]);
+        } else {
+          SymbolGlyph($r('sys.symbol.mic_fill'))
+            .fontSize(18)
+            .fontColor([lvAccent(this.dark)]);
         }
       }
       .width(36).height(36)
-      .backgroundColor(this.canManage && !this.isCurrentUser ? '#26323C' : Color.Transparent)
+      .backgroundColor(this.canManage && !this.isCurrentUser ? lvSurfaceBg(this.dark) : Color.Transparent)
       .borderRadius(18)
       .onClick((): void => { this.onToggleMuted(this.participantKey); });
     }
-    .width('100%').height(PARTICIPANT_ROW_HEIGHT).padding({ left: 12, right: 12 })
-    .backgroundColor(this.isSpeaking ? '#192A2B' : CALL_PANEL);
+    .width('100%').height(PARTICIPANT_ROW_HEIGHT)
+    .padding({ left: 16, right: 16 })
+    .border({ width: { bottom: 0.5 }, color: lvHairline(this.dark) })
+    .backgroundColor(this.isSpeaking ? lvAccentWash(this.dark) : lvPageBg(this.dark));
+  }
+
+  private isDarkSafe(): boolean {
+    return this.dark;
   }
 }

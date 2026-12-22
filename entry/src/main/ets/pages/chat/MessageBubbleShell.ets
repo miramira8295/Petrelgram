@@ -845,12 +845,14 @@ export struct MessageBubbleShell {
                 .stateStyles({ normal: msgBotButtonNormalStyle, pressed: msgBotButtonPressedStyle })
                 .animation({ duration: this.effectDuration(100), curve: Curve.EaseOut })
                 .onClick(() => {
-                  if (this.context.gestureClaimed) { return; }
+                  if (this.context.gestureClaimed || btn.disabled === true) { return; }
                   if ((btn.webAppUrl ?? '') !== '') {
                     this.actions.onMiniApp(this.msg.id, btn.webAppUrl!);
                   } else if (btn.url !== '') {
                     // 按钮上的字不是网址，先让用户看清要去哪（同官方）。
                     this.actions.onLinkTap(btn.url, true);
+                  } else if ((btn.copyText ?? '') !== '') {
+                    this.actions.onCopyCode(btn.copyText!);
                   } else if (btn.callbackData !== '') {
                     this.actions.onBotCallback(this.msg.id, btn.callbackData);
                   } else if (btn.isGame) {

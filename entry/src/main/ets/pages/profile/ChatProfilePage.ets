@@ -37,6 +37,11 @@ import {
   navigateToGroupAdmin, navigateToGroupJoinRequests, navigateToMemberPromote,
   navigateToMemberRestrict, navigateToMemberTag
 } from '../../util/groupAdminNav';
+import { floatingLiveWindow } from '../chat/LiveFloatingWindow';
+import {
+  LiveConfirmSheetBody, LiveSheetHeader, lvAccent, lvAccentWash, lvBlue, lvRed, lvRose,
+  lvSheetBg, lvSky, lvSurfaceBg, lvTextPrimary, lvTextSecondary
+} from '../chat/LiveV8Shared';
 import { MemberManageSheet, MemberManageTarget } from '../groupadmin/MemberManageSheet';
 import { gaIconFg, gaPageBg, gaSoftFill } from '../groupadmin/GroupAdminShared';
 import { MemberRow } from './MemberRow';
@@ -223,11 +228,15 @@ export struct ChatProfilePage {
   @State @Watch('syncMembersData') viewerIsCreator: boolean = false;
   @State @Watch('syncMembersData') canPromoteMembers: boolean = false;
   @State @Watch('syncMembersData') canManageTags: boolean = false;
+  @State private viewerAdminCanInviteUsers: boolean = false;
   @State @Watch('syncMembersData') canRestrictMembers: boolean = false;
   @State @Watch('syncMembersData') canDeleteMessages: boolean = false;
   @State @Watch('syncMembersData') selfUserId: number = 0;
   @State liveGroupCallId: number = 0;
   @State creatingLive: boolean = false;
+  @State private liveSheetOpen: boolean = false;
+  @State private liveSheetMode: string = ''; // start | existing | confirmEnd | confirmStartScheduled
+  @State private pendingScheduledGroupCallId: number = 0;
   @State @Watch('syncMembersData') members: MemberItem[] = [];
   @State membersState: string = 'loading';
   @State selectedTab: number = 0;
@@ -497,7 +506,7 @@ export struct ChatProfilePage {
 
   private openQr(): void {
     if (this.qrOpen || this.chatId === 0 ||
-      (this.chatUsername === '' && !this.canInviteMembers && !this.canManageChat)) {
+      (this.chatUsername === '' && !this.viewerIsCreator && !this.viewerAdminCanInviteUsers)) {
       return;
     }
     this.qrOpen = true;
@@ -614,6 +623,8 @@ export struct ChatProfilePage {
     if (this.canDeleteMessages !== s.canDeleteMessages) { this.canDeleteMessages = s.canDeleteMessages; }
     const nextManageTags = this.store?.canManageTags ?? false;
     if (this.canManageTags !== nextManageTags) { this.canManageTags = nextManageTags; }
+    const nextAdminInvite = this.store?.viewerAdminCanInviteUsers ?? false;
+    if (this.viewerAdminCanInviteUsers !== nextAdminInvite) { this.viewerAdminCanInviteUsers = nextAdminInvite; }
     if (this.selfUserId !== s.selfUserId) { this.selfUserId = s.selfUserId; }
     if (this.liveGroupCallId !== s.liveGroupCallId) { this.liveGroupCallId = s.liveGroupCallId; }
     if (this.members !== s.members) { this.members = s.members; }
@@ -1219,16 +1230,28 @@ export struct ChatProfilePage {
       ? tabs[this.selectedTab].key : '';
   }
 
-  private openLiveViewer(groupCallId: number, isRtmpStream: boolean): void {
+  private openLiveViewer(groupCallId: number, isRtmpStream: boolean, participantCount: number = 0): void {
+    if (floatingLiveWindow.isShowing(groupCallId, isRtmpStream)) {
+      floatingLiveWindow.restoreFullPage().catch((err: Error): void => {
+        logE(`ChatProfilePage.restoreLive failed: ${err.message}`);
+      });
+      return;
+    }
     const params: Record<string, Object> = {
       'groupCallId': groupCallId,
-      'chatId': this.chatId
+      'chatId': this.chatId,
+      'initialTitle': this.title,
+      'initialParticipantCount': participantCount
     };
-    this.getUIContext().getRouter().pushUrl({
-      url: isRtmpStream
-        ? 'pages/chat/RtmpLiveStreamViewerPage'
-        : 'pages/chat/LiveStreamViewerPage',
-      params: params
+    floatingLiveWindow.prepareForOpeningFullPage().finally((): void => {
+      this.getUIContext().getRouter().pushUrl({
+        url: isRtmpStream
+          ? 'pages/chat/RtmpLiveStreamViewerPage'
+          : 'pages/chat/LiveStreamViewerPage',
+        params: params
+      }).catch((err: Error): void => {
+        logE(`ChatProfilePage.openLiveViewer failed: ${err.message}`);
+      });
     });
   }
 
@@ -1237,21 +1260,25 @@ export struct ChatProfilePage {
     this.creatingLive = true;
     const groupCallId = this.liveGroupCallId;
     try {
-      let groupCall = await getGroupCall(getTdClient(), groupCallId);
-      let active = (groupCall['is_active'] as boolean | undefined) ?? false;
+      const groupCall = await getGroupCall(getTdClient(), groupCallId);
+      const active = (groupCall['is_active'] as boolean | undefined) ?? false;
       const scheduledStartDate =
         (groupCall['scheduled_start_date'] as number | undefined) ?? 0;
+      const participantCount = (groupCall['participant_count'] as number | undefined) ?? 0;
       if (!active && scheduledStartDate > 0 && this.canManageVideoChats) {
-        await startScheduledVideoChat(getTdClient(), groupCallId);
-        groupCall = await getGroupCall(getTdClient(), groupCallId);
-        active = (groupCall['is_active'] as boolean | undefined) ?? false;
+        // Decision 1A: require explicit confirmation before starting a scheduled live chat.
+        this.pendingScheduledGroupCallId = groupCallId;
+        this.liveSheetMode = 'confirmStartScheduled';
+        this.liveSheetOpen = true;
+        return;
       }
       if (!active) {
         showToast($r('app.string.cpp_live_not_active'), 1600);
         return;
       }
       const isRtmp = (groupCall['is_rtmp_stream'] as boolean | undefined) ?? false;
-      this.openLiveViewer(groupCallId, isRtmp);
+      this.liveSheetOpen = false;
+      this.openLiveViewer(groupCallId, isRtmp, participantCount);
     } catch (caught) {
       const error = caught as TdError;
       showToast(str('cpp_join_live_failed', error.message), 1800);
@@ -1260,65 +1287,59 @@ export struct ChatProfilePage {
     }
   }
 
+  private async confirmStartScheduledLive(): Promise<void> {
+    const groupCallId = this.pendingScheduledGroupCallId;
+    if (groupCallId <= 0 || this.creatingLive) { return; }
+    this.creatingLive = true;
+    this.liveSheetOpen = false;
+    try {
+      await startScheduledVideoChat(getTdClient(), groupCallId);
+      const groupCall = await getGroupCall(getTdClient(), groupCallId);
+      const active = (groupCall['is_active'] as boolean | undefined) ?? false;
+      if (!active) {
+        showToast($r('app.string.cpp_live_not_active'), 1600);
+        return;
+      }
+      const isRtmp = (groupCall['is_rtmp_stream'] as boolean | undefined) ?? false;
+      const participantCount = (groupCall['participant_count'] as number | undefined) ?? 0;
+      this.openLiveViewer(groupCallId, isRtmp, participantCount);
+    } catch (caught) {
+      const error = caught as TdError;
+      showToast(str('cpp_join_live_failed', error.message), 1800);
+    } finally {
+      this.creatingLive = false;
+      this.pendingScheduledGroupCallId = 0;
+    }
+  }
+
   private createLiveMenu(): void {
     if (!this.canManageVideoChats || this.creatingLive) { return; }
-    // A live call already exists: admins can either join it or end it for
-    // everyone (endGroupCall), which plain "leave" never does.
-    if (this.liveGroupCallId > 0) {
-      this.getUIContext().getPromptAction().showActionMenu({
-        title: $r('app.string.cp_live_in_progress'),
-        buttons: [
-          { text: $r('app.string.cp_live_join'), color: '#3390EC' },
-          { text: $r('app.string.cpp_end_live_all'), color: '#E5484D' }
-        ]
-      }).then((result): void => {
-        if (result.index === 0) {
-          this.openExistingLive();
-        } else if (result.index === 1) {
-          this.confirmEndLive();
-        }
-      }).catch((): void => {});
-      return;
-    }
-    this.getUIContext().getPromptAction().showActionMenu({
-      title: $r('app.string.cpp_start_live'),
-      buttons: [
-        { text: $r('app.string.cpp_group_live'), color: '#3390EC' },
-        { text: $r('app.string.cpp_rtmp_live'), color: '#3390EC' }
-      ]
-    }).then((result): void => {
-      if (result.index === 0) {
-        this.createAndOpenLive(false);
-      } else if (result.index === 1) {
-        this.createAndOpenLive(true);
-      }
-    }).catch((): void => {});
+    this.liveSheetMode = this.liveGroupCallId > 0 ? 'existing' : 'start';
+    this.liveSheetOpen = true;
   }
 
   private confirmEndLive(): void {
+    if (this.liveGroupCallId <= 0) { return; }
+    this.liveSheetMode = 'confirmEnd';
+    this.liveSheetOpen = true;
+  }
+
+  private executeEndLiveForAll(): void {
     const groupCallId = this.liveGroupCallId;
     if (groupCallId <= 0) { return; }
-    this.getUIContext().getPromptAction().showDialog({
-      title: $r('app.string.lv_end'),
-      message: $r('app.string.cpp_end_live_body'),
-      buttons: [
-        { text: $r('app.string.cancel'), color: '#8E8E93' },
-        { text: $r('app.string.cp_stop'), color: '#E5484D' }
-      ]
-    }).then((result): void => {
-      if (result.index !== 1) { return; }
-      endGroupCall(getTdClient(), groupCallId).then((): void => {
-        this.liveGroupCallId = 0;
-        showToast($r('app.string.lfw_ended'), 1500);
-      }).catch((error: TdError): void => {
-        logE(`ChatProfilePage.endLive failed: ${error.message}`);
-        showToast($r('app.string.cpp_end_live_failed'), 1700);
-      });
-    }).catch((): void => {});
+    this.liveSheetOpen = false;
+    endGroupCall(getTdClient(), groupCallId).then((): void => {
+      this.liveGroupCallId = 0;
+      showToast($r('app.string.lfw_ended'), 1500);
+    }).catch((error: TdError): void => {
+      logE(`ChatProfilePage.endLive failed: ${error.message}`);
+      showToast($r('app.string.cpp_end_live_failed'), 1700);
+    });
   }
 
   private async createAndOpenLive(isRtmpStream: boolean): Promise<void> {
     if (this.creatingLive || !this.canManageVideoChats) { return; }
+    this.liveSheetOpen = false;
     this.creatingLive = true;
     try {
       const groupCallId = await createVideoChat(getTdClient(), this.chatId, isRtmpStream);
@@ -1326,12 +1347,149 @@ export struct ChatProfilePage {
         throw new Error(str('cpp_no_group_call_id'));
       }
       this.liveGroupCallId = groupCallId;
-      this.openLiveViewer(groupCallId, isRtmpStream);
+      this.openLiveViewer(groupCallId, isRtmpStream, 0);
     } catch (caught) {
       const error = caught as Error;
       showToast(str('cpp_start_live_failed', error.message), 2000);
     } finally {
       this.creatingLive = false;
+    }
+  }
+
+  @Builder
+  private liveSheetBuilder() {
+    if (this.liveSheetMode === 'start') {
+      Column({ space: 12 }) {
+        LiveSheetHeader({
+          dark: this.appDark,
+          title: str('cpp_start_live'),
+          onClose: (): void => { this.liveSheetOpen = false; }
+        });
+        Row({ space: 12 }) {
+          AvatarView({
+            avatarPath: this.avatarPath,
+            animPath: '',
+            animationPaused: true,
+            initials: avatarInitialOf(this.title || '?'),
+            colorSeed: this.chatId,
+            avatarSize: 44
+          });
+          Column({ space: 2 }) {
+            Text(this.title).fontSize(16.5).fontWeight(FontWeight.Medium)
+              .fontColor(lvTextPrimary(this.appDark)).maxLines(1);
+            Text(this.subtitle).fontSize(12.5).fontColor(lvTextSecondary(this.appDark)).maxLines(1);
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+        }.width('100%');
+
+        Text($r('app.string.lv_choose_mode_label'))
+          .fontSize(12.5).fontColor(lvTextSecondary(this.appDark)).width('100%');
+
+        Row({ space: 12 }) {
+          Stack({ alignContent: Alignment.Center }) {
+            SymbolGlyph($r('sys.symbol.person_2')).fontSize(20).fontColor([lvAccent(this.appDark)]);
+          }.width(44).height(44).borderRadius(15).backgroundColor(lvAccentWash(this.appDark));
+          Column({ space: 2 }) {
+            Text($r('app.string.cpp_group_live')).fontSize(16).fontWeight(FontWeight.Medium)
+              .fontColor(lvTextPrimary(this.appDark));
+            Text($r('app.string.lv_group_live_mode_desc')).fontSize(12.5)
+              .fontColor(lvTextSecondary(this.appDark));
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(15).fontColor([lvTextSecondary(this.appDark)]);
+        }
+        .width('100%').padding({ top: 10, bottom: 10 })
+        .onClick((): void => { this.createAndOpenLive(false); });
+
+        Row({ space: 12 }) {
+          Stack({ alignContent: Alignment.Center }) {
+            SymbolGlyph($r('sys.symbol.dot_radiowaves_left_and_right')).fontSize(20).fontColor([lvBlue(this.appDark)]);
+          }.width(44).height(44).borderRadius(15).backgroundColor(lvSky(this.appDark));
+          Column({ space: 2 }) {
+            Text($r('app.string.cpp_rtmp_live')).fontSize(16).fontWeight(FontWeight.Medium)
+              .fontColor(lvTextPrimary(this.appDark));
+            Text($r('app.string.lv_rtmp_live_mode_desc')).fontSize(12.5)
+              .fontColor(lvTextSecondary(this.appDark));
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(15).fontColor([lvTextSecondary(this.appDark)]);
+        }
+        .width('100%').padding({ top: 10, bottom: 10 })
+        .onClick((): void => { this.createAndOpenLive(true); });
+
+        Text($r('app.string.lv_start_mode_note'))
+          .fontSize(12.5).lineHeight(18).fontColor(lvTextSecondary(this.appDark)).width('100%');
+
+        Button(str('cancel'))
+          .width('100%').height(46).borderRadius(23)
+          .backgroundColor(lvSurfaceBg(this.appDark)).fontColor(lvTextPrimary(this.appDark))
+          .onClick((): void => { this.liveSheetOpen = false; });
+      }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 26 });
+    } else if (this.liveSheetMode === 'existing') {
+      Column({ space: 12 }) {
+        LiveSheetHeader({
+          dark: this.appDark,
+          title: str('cp_live_in_progress'),
+          onClose: (): void => { this.liveSheetOpen = false; }
+        });
+        Row({ space: 12 }) {
+          Stack({ alignContent: Alignment.Center }) {
+            SymbolGlyph($r('sys.symbol.play_circle')).fontSize(20).fontColor([lvAccent(this.appDark)]);
+          }.width(40).height(40).borderRadius(14).backgroundColor(lvAccentWash(this.appDark));
+          Text($r('app.string.cp_live_join')).fontSize(16).fontWeight(FontWeight.Medium)
+            .fontColor(lvTextPrimary(this.appDark)).layoutWeight(1);
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(15).fontColor([lvTextSecondary(this.appDark)]);
+        }.width('100%').padding({ top: 10, bottom: 10 })
+          .onClick((): void => { this.openExistingLive(); });
+
+        Row({ space: 12 }) {
+          Stack({ alignContent: Alignment.Center }) {
+            SymbolGlyph($r('sys.symbol.stop_circle')).fontSize(20).fontColor([lvRed(this.appDark)]);
+          }.width(40).height(40).borderRadius(14).backgroundColor(lvRose(this.appDark));
+          Text($r('app.string.cpp_end_live_all')).fontSize(16).fontWeight(FontWeight.Medium)
+            .fontColor(lvRed(this.appDark)).layoutWeight(1);
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(15).fontColor([lvTextSecondary(this.appDark)]);
+        }.width('100%').padding({ top: 10, bottom: 10 })
+          .onClick((): void => { this.confirmEndLive(); });
+
+        Button(str('cancel'))
+          .width('100%').height(46).borderRadius(23)
+          .backgroundColor(lvSurfaceBg(this.appDark)).fontColor(lvTextPrimary(this.appDark))
+          .onClick((): void => { this.liveSheetOpen = false; });
+      }.width('100%').padding({ left: 20, right: 20, top: 8, bottom: 26 });
+    } else if (this.liveSheetMode === 'confirmStartScheduled') {
+      LiveConfirmSheetBody({
+        dark: this.appDark,
+        title: str('lv_start_scheduled_title'),
+        targetName: this.title,
+        targetSubtitle: this.subtitle,
+        targetAvatar: this.avatarPath,
+        targetSeed: this.chatId,
+        noticeText: str('lv_start_scheduled_body'),
+        noticeTone: 'warn',
+        cancelText: str('cancel'),
+        confirmText: str('lv_start_now'),
+        danger: false,
+        busy: this.creatingLive,
+        onCancel: (): void => {
+          this.liveSheetOpen = false;
+          this.pendingScheduledGroupCallId = 0;
+        },
+        onConfirm: (): void => { this.confirmStartScheduledLive(); }
+      });
+    } else {
+      LiveConfirmSheetBody({
+        dark: this.appDark,
+        title: str('lv_end'),
+        targetName: this.title,
+        targetSubtitle: this.subtitle,
+        targetAvatar: this.avatarPath,
+        targetSeed: this.chatId,
+        noticeText: str('cpp_end_live_body'),
+        noticeTone: 'danger',
+        cancelText: str('cancel'),
+        confirmText: str('lv_end_confirm_all'),
+        danger: true,
+        onCancel: (): void => { this.liveSheetOpen = false; },
+        onConfirm: (): void => { this.executeEndLiveForAll(); }
+      });
     }
   }
 
@@ -1844,12 +2002,12 @@ export struct ChatProfilePage {
           .alignItems(VerticalAlign.Center);
         }
         if (this.description === '' && this.chatUsername === '' &&
-          !this.canInviteMembers && !this.canManageChat) {
+          !this.viewerIsCreator && !this.viewerAdminCanInviteUsers) {
           Text($r('app.string.cpp_no_profile')).fontSize(14).fontColor($r('app.color.home_preview_text'))
             .padding({ top: 12, bottom: 12 });
         }
         if (this.chatId !== 0 && this.chatUsername === '' &&
-          (this.canInviteMembers || this.canManageChat)) {
+          (this.viewerIsCreator || this.viewerAdminCanInviteUsers)) {
           if (this.description !== '') {
             this.sectionDivider();
           }
@@ -2145,6 +2303,7 @@ export struct ChatProfilePage {
       'memberAvatar': m.avatarPath,
       'memberStatus': m.status,
       'isChannel': this.isChannel,
+      'isBasicGroup': this.isBasicGroup,
       'isForum': this.isForum
     };
     this.pendingMemberReload = true;
@@ -2994,6 +3153,20 @@ export struct ChatProfilePage {
         onDisappear: (): void => {
           this.memberSheetOpen = false;
           this.memberSheetTarget = null;
+        }
+      });
+    Column() {}
+      .width(0)
+      .height(0)
+      .hitTestBehavior(HitTestMode.None)
+      .bindSheet($$this.liveSheetOpen, this.liveSheetBuilder(), {
+        detents: [SheetSize.FIT_CONTENT],
+        showClose: false,
+        dragBar: true,
+        backgroundColor: lvSheetBg(this.appDark),
+        onDisappear: (): void => {
+          this.liveSheetOpen = false;
+          this.pendingScheduledGroupCallId = 0;
         }
       });
     }

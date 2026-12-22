@@ -1,7 +1,8 @@
 import { HdsNavDestination } from '@kit.UIDesignKit';
 import {
   DiscussionChatOption, GroupAdminSnapshot, getSuitableDiscussionChats,
-  loadGroupAdminSnapshot, setChatDiscussionGroup, setSupergroupIsForum, setSupergroupJoinToSend
+  loadGroupAdminSnapshot, setAllHistoryAvailable, setChatDiscussionGroup,
+  setSupergroupIsForum, setSupergroupJoinToSend, upgradeBasicGroupToSupergroup
 } from '../../store/ChatAdminApi';
 import { getTdClient } from '../../tdkit/Globals';
 import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
@@ -22,8 +23,8 @@ import {
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
   GA_HEADER_H, GaConfirmSheetBody, GaDivider, GaNavRow, GaPageHeader, GaSectionHeader,
   GaStatusNotice, GaToggleRow, gaErrorText, gaHorizontalPad, gaPageBg, gaSurfaceBg
@@ -62,16 +63,21 @@ export struct GroupTopicsDiscussionPage {
   @State private candidates: DiscussionChatOption[] = [];
   @State private loadingCandidates: boolean = false;
   @State private sheetOpen: boolean = false;
-  @State private sheetKind: string = 'unlink'; // unlink | pickDiscussion
+  @State private sheetKind: string = 'unlink'; // unlink | pickDiscussion | confirmLinkPrecond
+  @State private pendingLinkOption: DiscussionChatOption | null = null;
+  @State private scrollViewH: number = 0;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
 
   private chatId: number = 0;
   private initialized: boolean = false;
   private active: boolean = false;
+  private loadSeq: number = 0;
 
   aboutToAppear(): void { this.active = true; }
 
   aboutToDisappear(): void {
     this.active = false;
+    this.loadSeq++;
     markChatDestHidden(this.chatDestToken, true);
   }
 
@@ -94,9 +100,10 @@ export struct GroupTopicsDiscussionPage {
 
   private load(): void {
     if (this.chatId === 0) { this.loadState = 'error'; return; }
+    const seq: number = ++this.loadSeq;
     this.loadState = 'loading';
     loadGroupAdminSnapshot(this.chatId).then((snap: GroupAdminSnapshot): void => {
-      if (!this.active) { return; }
+      if (!this.active || seq !== this.loadSeq) { return; }
       this.snapshot = snap;
       this.draftIsForum = snap.isForum;
       this.draftJoinToSend = snap.joinToSendMessages;
@@ -105,17 +112,36 @@ export struct GroupTopicsDiscussionPage {
         const req: TdRequest = { '@type': 'getChat' };
         req['chat_id'] = snap.linkedChatId;
         getTdClient().send(req, 10000).then((chat: TdObject): void => {
-          if (this.active) {
+          if (this.active && seq === this.loadSeq) {
             this.linkedTitle = (chat['title'] as string | undefined) ?? `${snap.linkedChatId}`;
           }
         }).catch((): void => {});
       }
       this.loadState = 'ready';
     }).catch((err: TdError): void => {
-      if (!this.active) { return; }
+      if (!this.active || seq !== this.loadSeq) { return; }
       logE(`GroupTopicsDiscussionPage.load failed: ${err.message}`);
       this.loadState = 'error';
     });
+  }
+
+  private canEditJoinToSend(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && snap.chatKind === 'supergroup' &&
+      (snap.viewerIsCreator || snap.viewerRights.restrictMembers) &&
+      (snap.linkedChatId !== 0 || snap.username !== '');
+  }
+
+  private canLinkOrUnlinkChannel(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && snap.chatKind === 'channel' &&
+      (snap.viewerIsCreator || snap.viewerRights.changeInfo);
+  }
+
+  private canUnlinkFromGroup(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && snap.chatKind === 'supergroup' && snap.linkedChatId !== 0 &&
+      (snap.viewerIsCreator || snap.viewerRights.pinMessages);
   }
 
   private isDirty(): boolean {
@@ -124,7 +150,7 @@ export struct GroupTopicsDiscussionPage {
     if (snap.viewerIsCreator && snap.linkedChatId === 0 && this.draftIsForum !== snap.isForum) {
       return true;
     }
-    if (!this.draftIsForum && this.draftJoinToSend !== snap.joinToSendMessages) {
+    if (!this.draftIsForum && this.canEditJoinToSend() && this.draftJoinToSend !== snap.joinToSendMessages) {
       return true;
     }
     return false;
@@ -135,14 +161,18 @@ export struct GroupTopicsDiscussionPage {
     if (this.saving || snap === null || snap.supergroupId <= 0 || !this.isDirty()) { return; }
     this.saving = true;
     const errors: string[] = [];
+    let forumFailed: boolean = false;
     if (snap.viewerIsCreator && snap.linkedChatId === 0 && this.draftIsForum !== snap.isForum) {
       try {
         await setSupergroupIsForum(snap.supergroupId, this.draftIsForum, snap.hasForumTabs);
       } catch (e) {
+        forumFailed = true;
         errors.push((e as TdError).message);
       }
     }
-    if (!this.draftIsForum && this.draftJoinToSend !== snap.joinToSendMessages) {
+    const skipJoinToSend: boolean = snap.isForum && forumFailed;
+    if (!skipJoinToSend && !this.draftIsForum && this.canEditJoinToSend() &&
+      this.draftJoinToSend !== snap.joinToSendMessages) {
       try {
         await setSupergroupJoinToSend(snap.supergroupId, this.draftJoinToSend);
       } catch (e) {
@@ -160,6 +190,8 @@ export struct GroupTopicsDiscussionPage {
   }
 
   private openPickDiscussion(): void {
+    if (!this.canLinkOrUnlinkChannel()) { return; }
+    this.pendingLinkOption = null;
     this.sheetKind = 'pickDiscussion';
     this.loadingCandidates = true;
     this.candidates = [];
@@ -174,6 +206,62 @@ export struct GroupTopicsDiscussionPage {
       logE(`GroupTopicsDiscussionPage.getSuitableDiscussionChats failed: ${err.message}`);
       showToast(gaErrorText(err.message, str('ga_failed')), 1800);
     });
+  }
+
+  private onSelectDiscussion(opt: DiscussionChatOption): void {
+    if (this.saving) { return; }
+    if (opt.isBasicGroup || !opt.isAllHistoryAvailable) {
+      this.pendingLinkOption = opt;
+      this.sheetKind = 'confirmLinkPrecond';
+      return;
+    }
+    this.linkDiscussion(opt.chatId);
+  }
+
+  private async confirmLinkWithPrecond(): Promise<void> {
+    const opt = this.pendingLinkOption;
+    if (this.saving || opt === null) { return; }
+    this.saving = true;
+    try {
+      let targetChatId: number = opt.chatId;
+      if (opt.isBasicGroup) {
+        const upgradedId: number = await upgradeBasicGroupToSupergroup(opt.chatId);
+        if (upgradedId === 0) {
+          throw new TdError(400, str('ga_failed'));
+        }
+        targetChatId = upgradedId;
+      }
+      if (opt.isBasicGroup || !opt.isAllHistoryAvailable) {
+        const req: TdRequest = { '@type': 'getChat' };
+        req['chat_id'] = targetChatId;
+        const chatObj: TdObject = await getTdClient().send(req, 10000);
+        const typeObj = chatObj['type'] as TdObject | undefined;
+        const sgId: number = (typeObj?.['supergroup_id'] as number | undefined) ?? 0;
+        if (sgId > 0) {
+          await setAllHistoryAvailable(sgId, true);
+        }
+      }
+      await setChatDiscussionGroup(this.chatId, targetChatId);
+      if (!this.active) { return; }
+      this.saving = false;
+      this.pendingLinkOption = null;
+      this.sheetOpen = false;
+      showToast(str('ga_saved'), 1400);
+      this.load();
+    } catch (err) {
+      if (!this.active) { return; }
+      this.saving = false;
+      showToast(gaErrorText((err as TdError).message, str('ga_failed')), 1800);
+    }
+  }
+
+  private linkPrecondMessage(): string {
+    const opt = this.pendingLinkOption;
+    if (opt === null) { return ''; }
+    if (opt.isBasicGroup) {
+      return str('ga_link_precond_upgrade_history', opt.title);
+    }
+    return str('ga_link_precond_history', opt.title);
   }
 
   private linkDiscussion(discussionChatId: number): void {
@@ -196,8 +284,11 @@ export struct GroupTopicsDiscussionPage {
     const snap = this.snapshot;
     if (this.saving || snap === null || snap.linkedChatId === 0) { return; }
     this.saving = true;
-    const channelChatId: number = snap.chatKind === 'channel' ? this.chatId : snap.linkedChatId;
-    setChatDiscussionGroup(channelChatId, 0).then((): void => {
+    // TDLib 双向解绑：频道侧传 (channelId, 0)，群侧传 (0, groupId)
+    const call: Promise<void> = snap.chatKind === 'channel'
+      ? setChatDiscussionGroup(this.chatId, 0)
+      : setChatDiscussionGroup(0, this.chatId);
+    call.then((): void => {
       if (!this.active) { return; }
       this.saving = false;
       this.sheetOpen = false;
@@ -223,6 +314,20 @@ export struct GroupTopicsDiscussionPage {
         busy: this.saving,
         onConfirm: (): void => { this.confirmUnlink(); },
         onCancel: (): void => { this.sheetOpen = false; }
+      });
+    } else if (this.sheetKind === 'confirmLinkPrecond') {
+      GaConfirmSheetBody({
+        title: str('ga_link_precond_title'),
+        targetName: this.pendingLinkOption?.title ?? '',
+        message: this.linkPrecondMessage(),
+        confirmText: str('ga_link_precond_confirm'),
+        danger: false,
+        busy: this.saving,
+        onConfirm: (): void => { this.confirmLinkWithPrecond(); },
+        onCancel: (): void => {
+          this.pendingLinkOption = null;
+          this.sheetOpen = false;
+        }
       });
     } else {
       Column({ space: 12 }) {
@@ -273,6 +378,11 @@ export struct GroupTopicsDiscussionPage {
                     Text(opt.username !== '' ? `@${opt.username}` : str('ga_count_people', String(opt.memberCount)))
                       .fontSize(12.5)
                       .fontColor(COLOR_TEXT_SECONDARY);
+                    if (opt.isBasicGroup || !opt.isAllHistoryAvailable) {
+                      Text(opt.isBasicGroup ? str('ga_link_tag_basic') : str('ga_link_tag_history'))
+                        .fontSize(11.5)
+                        .fontColor(COLOR_PRIMARY);
+                    }
                   }
                   .alignItems(HorizontalAlign.Start)
                   .layoutWeight(1);
@@ -281,7 +391,7 @@ export struct GroupTopicsDiscussionPage {
                 .padding({ left: 12, right: 12, top: 10, bottom: 10 })
                 .borderRadius(14)
                 .backgroundColor(gaSurfaceBg(this.appDark))
-                .onClick((): void => { this.linkDiscussion(opt.chatId); });
+                .onClick((): void => { this.onSelectDiscussion(opt); });
               }, (opt: DiscussionChatOption): string => `disc_${opt.chatId}`);
             }
             .width('100%');
@@ -319,7 +429,7 @@ export struct GroupTopicsDiscussionPage {
               if (this.snapshot.chatKind === 'supergroup') {
                 GaSectionHeader({ title: str('ga_topics_mode_section') });
                 GaToggleRow({
-                  icon: 'sys.symbol.number',
+                  icon: 'sys.symbol.hash',
                   tint: 'green',
                   title: str('ga_topics_mode_toggle'),
                   subtitle: this.snapshot.linkedChatId !== 0
@@ -330,9 +440,9 @@ export struct GroupTopicsDiscussionPage {
                   showDivider: this.draftIsForum,
                   onToggle: (next: boolean): void => { this.draftIsForum = next; }
                 });
-                if (this.draftIsForum) {
+                if (this.snapshot.isForum && this.draftIsForum) {
                   GaNavRow({
-                    icon: 'sys.symbol.number',
+                    icon: 'sys.symbol.hash',
                     tint: 'blue',
                     title: str('ga_manage_topics'),
                     onTap: (): void => {
@@ -376,7 +486,7 @@ export struct GroupTopicsDiscussionPage {
                       showChevron: false,
                       onTap: (): void => {}
                     });
-                    if (this.snapshot.viewerIsCreator) {
+                    if (this.canUnlinkFromGroup()) {
                       GaNavRow({
                         icon: 'sys.symbol.xmark_circle',
                         tint: 'red',
@@ -397,7 +507,7 @@ export struct GroupTopicsDiscussionPage {
                       title: str('ga_join_to_send'),
                       subtitle: str('ga_join_to_send_sub'),
                       rowValue: this.draftJoinToSend,
-                      rowEnabled: (this.snapshot.viewerIsCreator || this.snapshot.viewerRights.changeInfo) && !this.saving,
+                      rowEnabled: this.canEditJoinToSend() && !this.saving,
                       showDivider: false,
                       onToggle: (next: boolean): void => { this.draftJoinToSend = next; }
                     });
@@ -417,14 +527,15 @@ export struct GroupTopicsDiscussionPage {
                   valueText: this.snapshot.linkedChatId !== 0
                     ? (this.linkedTitle !== '' ? this.linkedTitle : `${this.snapshot.linkedChatId}`)
                     : str('ga_not_linked'),
-                  showDivider: this.snapshot.linkedChatId !== 0,
+                  showChevron: this.canLinkOrUnlinkChannel(),
+                  showDivider: this.snapshot.linkedChatId !== 0 && this.canLinkOrUnlinkChannel(),
                   onTap: (): void => {
-                    if (this.snapshot?.viewerIsCreator) {
+                    if (this.canLinkOrUnlinkChannel()) {
                       this.openPickDiscussion();
                     }
                   }
                 });
-                if (this.snapshot.linkedChatId !== 0 && this.snapshot.viewerIsCreator) {
+                if (this.snapshot.linkedChatId !== 0 && this.canLinkOrUnlinkChannel()) {
                   GaNavRow({
                     icon: 'sys.symbol.xmark_circle',
                     tint: 'red',
@@ -450,15 +561,14 @@ export struct GroupTopicsDiscussionPage {
           .width('100%')
           .height('100%')
           .scrollBar(BarState.Off)
-          .align(Alignment.Top);
-
-          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-            ScrollEdgeBlurOverlay({
-              showTop: this.edgeBlurTopActive(),
-              showBottom: this.edgeBlurBottomActive(),
-              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
-            });
-          }
+          .align(Alignment.Top)
+          .onAreaChange((_old: Area, area: Area): void => {
+            const h: number = Number(area.height);
+            if (h > 0 && Math.abs(h - this.scrollViewH) > 0.5) { this.scrollViewH = h; }
+          })
+          .attributeModifier(this.edgeBlur.bind(
+            edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+            this.scrollViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()));
         }
 
         GaPageHeader({

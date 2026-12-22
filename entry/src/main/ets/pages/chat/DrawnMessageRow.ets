@@ -236,7 +236,9 @@ export struct DrawnMessageRow {
   @Builder private documentNote() {
     DrawnDocumentNote({ source: this.noteSource, msg: this.rowGroup.head, maxWidthVp: Math.max(120, this.env.screenWidthVp - 32),
       onLinkTap: (link: DrawnRichLink): void => {
-        if (this.documentOwner === this.documentNodeId() && this.documentBlocks === this.rowGroup.head.richBlocks && !this.openDocumentLink(link.url)) { this.actions.onLinkTap(link.url, link.hidesUrl); }
+        if (this.documentOwner !== this.documentNodeId() || this.documentBlocks !== this.rowGroup.head.richBlocks) { return; }
+        if (link.action === 'copy') { this.actions.onCopyCode(link.label); return; }
+        if (!this.openDocumentLink(link.url)) { this.actions.onLinkTap(link.url, link.hidesUrl); }
       } });
   }
   private emptyTables: DrawnTablePlacement[] = [];
@@ -1519,6 +1521,7 @@ export struct DrawnMessageRow {
             onLinkTap: (link: DrawnRichLink): void => {
               if (!this.presentationReady() || !this.plan?.caption?.tables.includes(table)) { return; }
               if (this.rowData.selectionActive) { this.claimed = true; this.actions.onToggleSelectedMessage(this.rowGroup.head.id); }
+              else if (link.action === 'copy') { this.claimed = true; this.actions.onCopyCode(link.label); }
               else { this.claimed = true; if (!this.openDocumentLink(link.url)) { this.actions.onLinkTap(link.url, link.hidesUrl); } }
             } })
             .position({ x: (this.plan?.captionX ?? 0) + table.x, y: (this.plan?.captionY ?? 0) + table.y });

@@ -57,7 +57,8 @@ export function noMemberMenu(): MemberMenuOptions {
 export function memberMenuOptions(
   viewer: ViewerAdminRights, targetRole: string, isSelf: boolean, isChannel: boolean,
   isBasicGroup: boolean = false, targetCanBeEdited: boolean = true,
-  targetIsRestricted: boolean = false, targetIsBanned: boolean = false
+  targetIsRestricted: boolean = false, targetIsBanned: boolean = false,
+  targetIsMember: boolean = true
 ): MemberMenuOptions {
   // 对自己动手没有意义（退群走别的入口），对群主动手谁也没这个权限。
   if (isSelf || targetRole === MEMBER_ROLE_CREATOR) {
@@ -74,8 +75,8 @@ export function memberMenuOptions(
   const showUnrestrict = showRestrict && targetIsRestricted;
   const showBan = canRestrict && !isBasicGroup && !targetIsBanned;
   const showUnban = canRestrict && !isBasicGroup && targetIsBanned;
-  const showRemove = canRestrict && !targetIsBanned;
-  const showEditTitle = (viewer.isCreator || viewer.canManageTags) && !isChannel && !targetIsBanned;
+  const showRemove = canRestrict && !targetIsBanned && targetIsMember;
+  const showEditTitle = (viewer.isCreator || viewer.canManageTags) && adminEditable && !isChannel && !targetIsBanned;
   return {
     showPromote: canPromote,
     promoteIsEdit: isAdmin,

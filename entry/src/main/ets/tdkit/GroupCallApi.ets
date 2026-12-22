@@ -1,7 +1,7 @@
 import util from '@ohos.util';
 import { TdClient } from './TdClient';
 import { TdObject, TdRequest } from './TdTypes';
-import { GroupCallStreamInfo } from './GroupCallTypes';
+import { GroupCallStreamInfo, VideoChatRtmpUrl } from './GroupCallTypes';
 
 // SSRCs are unsigned in WebRTC, while TDLib exposes them as int32. Keep the
 // exact lower 32 bits when crossing the JSON API boundary; otherwise sources
@@ -17,12 +17,12 @@ export async function getGroupCall(client: TdClient, groupCallId: number): Promi
 }
 
 export async function createVideoChat(
-  client: TdClient, chatId: number, isRtmpStream: boolean
+  client: TdClient, chatId: number, isRtmpStream: boolean, title: string = '', startDate: number = 0
 ): Promise<number> {
   const req: TdRequest = { '@type': 'createVideoChat' };
   req['chat_id'] = chatId;
-  req['title'] = '';
-  req['start_date'] = 0;
+  req['title'] = title;
+  req['start_date'] = startDate;
   req['is_rtmp_stream'] = isRtmpStream;
   const response = await client.send(req);
   return (response['id'] as number | undefined) ??
@@ -146,4 +146,67 @@ export async function setGroupCallParticipantIsSpeaking(
   req['audio_source'] = tdAudioSourceId(audioSourceId);
   req['is_speaking'] = isSpeaking;
   return client.send(req);
+}
+
+// ─── Batch 1 TDLib 1.8.72 Live Room Controls ───
+
+export async function getVideoChatRtmpUrl(
+  client: TdClient, chatId: number
+): Promise<VideoChatRtmpUrl> {
+  const req: TdRequest = { '@type': 'getVideoChatRtmpUrl' };
+  req['chat_id'] = chatId;
+  const resp = await client.send(req);
+  return {
+    url: (resp['url'] as string | undefined) ?? '',
+    streamKey: (resp['stream_key'] as string | undefined) ?? ''
+  };
+}
+
+export async function replaceVideoChatRtmpUrl(
+  client: TdClient, chatId: number
+): Promise<VideoChatRtmpUrl> {
+  const req: TdRequest = { '@type': 'replaceVideoChatRtmpUrl' };
+  req['chat_id'] = chatId;
+  const resp = await client.send(req);
+  return {
+    url: (resp['url'] as string | undefined) ?? '',
+    streamKey: (resp['stream_key'] as string | undefined) ?? ''
+  };
+}
+
+export async function setVideoChatTitle(
+  client: TdClient, groupCallId: number, title: string
+): Promise<void> {
+  const req: TdRequest = { '@type': 'setVideoChatTitle' };
+  req['group_call_id'] = groupCallId;
+  req['title'] = title;
+  await client.send(req);
+}
+
+export async function toggleGroupCallAreMessagesAllowed(
+  client: TdClient, groupCallId: number, areMessagesAllowed: boolean
+): Promise<void> {
+  const req: TdRequest = { '@type': 'toggleGroupCallAreMessagesAllowed' };
+  req['group_call_id'] = groupCallId;
+  req['are_messages_allowed'] = areMessagesAllowed;
+  await client.send(req);
+}
+
+export async function toggleVideoChatMuteNewParticipants(
+  client: TdClient, groupCallId: number, muteNewParticipants: boolean
+): Promise<void> {
+  const req: TdRequest = { '@type': 'toggleVideoChatMuteNewParticipants' };
+  req['group_call_id'] = groupCallId;
+  req['mute_new_participants'] = muteNewParticipants;
+  await client.send(req);
+}
+
+export async function getVideoChatInviteLink(
+  client: TdClient, groupCallId: number, canSelfUnmute: boolean
+): Promise<string> {
+  const req: TdRequest = { '@type': 'getVideoChatInviteLink' };
+  req['group_call_id'] = groupCallId;
+  req['can_self_unmute'] = canSelfUnmute;
+  const resp = await client.send(req);
+  return (resp['url'] as string | undefined) ?? '';
 }

@@ -742,7 +742,8 @@ test('SenderAnimatedLayer visibleCallback rejects stale false while accepting vi
     stickerFrameClock: { subscribe: () => noop },
     alphaClipFps: () => 24,
     alphaPlayableIndex: () => 0,
-    acquireAvatarFrames: async () => ({ ready: Promise.resolve(null), release: noop })
+    acquireAvatarFrames: async () => ({ ready: Promise.resolve(null), release: noop }),
+    subscribeSharedAvatarVideo: () => null
   });
   const layerSrc = source('util/animationSlotPool') + '\n' +
     source('pages/chat/SenderAnimatedLayer')
@@ -792,4 +793,136 @@ test('SenderAnimatedLayer visibleCallback rejects stale false while accepting vi
   fv.onFallbackPolicyChanged();
   assert.equal(fv.fallback, true, 'promoted primary frame view immediately enables video fallback');
   fv.aboutToDisappear();
+});
+
+test('two AvatarFrameView instances for the same videoPath both animate via shared stream without AvLoopVideo fallback', async () => {
+  const subs = [];
+  const sentFrames = [];
+  let driverStarts = 0;
+  let unsubCount = 0;
+  const ctx = vm.createContext({
+    ImageFit: { Cover: 2 },
+    chatEnv: { animatedAvatar: true, powerSaving: false, screenHeightVp: 1000, keyboardHeightVp: 0, appIsForeground: true },
+    DrawnImageReceiver: class {
+      bind() {}
+      setPixels(pm, w, h) { this.last = { pm, w, h }; sentFrames.push({ pm, w, h }); }
+    },
+    trimAvatarFrames: noop,
+    stickerFrameClock: { subscribe: () => noop },
+    alphaClipFps: () => 24,
+    alphaPlayableIndex: () => 0,
+    acquireAvatarFrames: async () => ({ ready: Promise.resolve(null), release: noop }),
+    subscribeSharedAvatarVideo: (path, _maxSide, subscriber) => {
+      if (subs.length === 0) { driverStarts++; }
+      const rec = { path, subscriber, paused: subscriber.paused, unsubbed: false };
+      subs.push(rec);
+      return {
+        setPaused: p => { rec.paused = p; },
+        unsubscribe: () => { rec.unsubbed = true; unsubCount++; }
+      };
+    }
+  });
+  const frameSrc = source('pages/common/AvatarFrameView')
+    .replace(/\bexport struct AvatarFrameView\b/, 'class AvatarFrameView')
+    .replace(/@(?:ComponentV2|Param|Local|Computed|Monitor\([^)]*\))\s*/g, '')
+    .replace(/\bbuild\s*\(\)\s*\{[\s\S]*\}\s*\}\s*$/, '}');
+  const FrameView = vm.runInContext(transpile(frameSrc + '\n;AvatarFrameView'), ctx);
+  let w1 = 0, w2 = 0;
+  const makeView = (allowVideoFallback, onWorking) => {
+    const v = new FrameView();
+    v.videoPath = '/shared.mp4';
+    v.avatarSize = 38;
+    v.allowVideoFallback = allowVideoFallback;
+    v.onWorking = onWorking;
+    v.getUIContext = () => ({ vp2px: n => n * 3 });
+    return v;
+  };
+  const v1 = makeView(true, () => { w1++; });
+  const v2 = makeView(false, () => { w2++; });
+  v1.aboutToAppear();
+  v2.aboutToAppear();
+  for (let i = 0; i < 6; i++) { await Promise.resolve(); }
+  assert.equal(driverStarts, 1);
+  assert.equal(subs.length, 2);
+  const frameObj = { tag: 'pm1' };
+  for (const s of subs) {
+    s.subscriber.onFrame(frameObj, 114, 114);
+    s.subscriber.onWorking();
+  }
+  assert.equal(w1, 1, 'primary view reports working via shared stream');
+  assert.equal(w2, 1, 'secondary view also reports working via shared stream');
+  assert.equal(v1.fallback, false, 'primary stays on shared stream, no AvLoopVideo');
+  assert.equal(v2.fallback, false, 'secondary stays on shared stream, no AvLoopVideo');
+  const delivered = sentFrames.filter(x => x.pm !== undefined);
+  assert.equal(delivered.length, 2);
+  assert.equal(delivered[0].pm, frameObj);
+  assert.equal(delivered[1].pm, frameObj);
+  v1.paused = true;
+  v1.onPlaybackChanged();
+  assert.equal(subs[0].paused, true);
+  assert.equal(subs[1].paused, false);
+  v1.paused = false;
+  v1.onPlaybackChanged();
+  assert.equal(subs[0].paused, false);
+  v1.aboutToDisappear();
+  v2.aboutToDisappear();
+  assert.equal(unsubCount, 2);
+});
+
+test('SenderAnimatedLayer animates top-most and bottom-most visible avatars while releasing occluded ones behind bars', () => {
+  const ctx = vm.createContext({
+    senderChannelKey: (id, user) => `${id}:${user}`,
+    senderAnimationFor: () => '/avatar.mp4',
+    subscribeSenderAnimation: () => noop,
+    requestSenderAnimation: noop,
+    subscribeChatAnimationGate: cb => { cb(false); return noop; },
+    subscribeSenderAnimationPark: cb => { cb(false); return noop; },
+    markSenderAnimationBroken: noop,
+    AppStorage: {
+      get: k => (k === 'topSafeHeight' ? 39 : (k === 'bottomSafeHeight' ? 28 : undefined))
+    },
+    chatEnv: { animatedAvatar: true, powerSaving: false, screenHeightVp: 809, keyboardHeightVp: 0 },
+    logW: noop,
+    setTimeout,
+    clearTimeout
+  });
+  const src = source('util/animationSlotPool') + '\n' +
+    source('pages/chat/SenderAnimatedLayer')
+      .replace(/\bexport struct SenderAnimatedLayer\b/, 'class SenderAnimatedLayer')
+      .replace(/@(?:ComponentV2|Param|Local|Computed|Monitor\([^)]*\))\s*/g, '')
+      .replace(/\bbuild\s*\(\)\s*\{[\s\S]*\}\s*\}\s*$/, '}');
+  const Layer = vm.runInContext(transpile(src + '\n;SenderAnimatedLayer'), ctx);
+  const make = (senderId, y) => {
+    const inst = new Layer();
+    inst.senderId = senderId;
+    inst.senderIsUser = true;
+    inst.visible = true;
+    inst.getUIContext = () => ({
+      px2vp: n => n,
+      getComponentUtils: () => ({
+        getRectangleById: () => ({ size: { height: 38 }, windowOffset: { y } })
+      })
+    });
+    return inst;
+  };
+  const topVisible = make(1, 97);       // center = 116 >= 39 + 50 (89)
+  const midSame = make(2, 260);         // center = 279 in safe range
+  const bottomVisible = make(2, 706);   // center = 725 <= 809 - (round(28 * 0.95) + 46) (736)
+  const topOccluded = make(3, 47);      // center = 66 < 89
+  const bottomOccluded = make(4, 740);  // center = 759 > 736
+  topVisible.aboutToAppear();
+  midSame.aboutToAppear();
+  bottomVisible.aboutToAppear();
+  topOccluded.aboutToAppear();
+  bottomOccluded.aboutToAppear();
+  assert.equal(topVisible.holding, true, 'top-most visible avatar right below ChatHeader animates');
+  assert.equal(midSame.holding, true, 'middle avatar holds second distinct slot');
+  assert.equal(bottomVisible.holding, true, 'bottom-most visible avatar shares slot with middle same-sender avatar');
+  assert.equal(topOccluded.holding, false, 'avatar occluded behind ChatHeader releases slot');
+  assert.equal(bottomOccluded.holding, false, 'avatar occluded behind ChatComposerInput releases slot');
+  topVisible.aboutToDisappear();
+  midSame.aboutToDisappear();
+  bottomVisible.aboutToDisappear();
+  topOccluded.aboutToDisappear();
+  bottomOccluded.aboutToDisappear();
 });

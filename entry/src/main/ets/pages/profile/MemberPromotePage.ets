@@ -2,15 +2,16 @@ import { HdsNavDestination } from '@kit.UIDesignKit';
 import { getTdClient } from '../../tdkit/Globals';
 import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
 import {
-  MemberStatusInfo, demoteMember, getMemberStatus, promoteMember
+  MemberStatusInfo, demoteMember, getMemberStatus, promoteMemberStatusOnly, setMemberTag
 } from '../../store/ChatAdminApi';
 import {
   AdminRights, RIGHT_CHANGE_INFO, RIGHT_DELETE_MESSAGES, RIGHT_DELETE_STORIES,
   RIGHT_EDIT_MESSAGES, RIGHT_EDIT_STORIES, RIGHT_INVITE_USERS, RIGHT_IS_ANONYMOUS,
-  RIGHT_MANAGE_TAGS, RIGHT_MANAGE_TOPICS, RIGHT_MANAGE_VIDEO_CHATS, RIGHT_PIN_MESSAGES,
-  RIGHT_POST_MESSAGES, RIGHT_POST_STORIES, RIGHT_PROMOTE_MEMBERS, RIGHT_RESTRICT_MEMBERS,
-  RIGHT_SEND_WELCOME_MESSAGES, STORY_RIGHT_KEYS, adminRightValue, allAdminRights,
-  defaultAdminRightsFor, limitAdminRights, storyRightsOnCount, withAdminRight
+  RIGHT_MANAGE_DIRECT_MESSAGES, RIGHT_MANAGE_TAGS, RIGHT_MANAGE_TOPICS,
+  RIGHT_MANAGE_VIDEO_CHATS, RIGHT_PIN_MESSAGES, RIGHT_POST_MESSAGES, RIGHT_POST_STORIES,
+  RIGHT_PROMOTE_MEMBERS, RIGHT_RESTRICT_MEMBERS, RIGHT_SEND_WELCOME_MESSAGES,
+  STORY_RIGHT_KEYS, adminRightValue, allAdminRights, defaultAdminRightsFor,
+  limitAdminRights, storyRightsOnCount, withAdminRight
 } from '../../util/adminRights';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
@@ -29,8 +30,8 @@ import {
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 
 // 单个成员的「提权 / 编辑管理员权限」页面（HdsNavDestination，Decision 2A）。
 // TDLib 1.8.72 已移除 chatMemberStatusAdministrator.custom_title，改用外层
@@ -44,6 +45,7 @@ interface PromoteParams {
   memberAvatar?: string;
   memberStatus?: string;
   isChannel?: boolean;
+  isBasicGroup?: boolean;
   isForum?: boolean;
 }
 
@@ -86,8 +88,10 @@ export struct MemberPromotePage {
   @State private ownRights: AdminRights = allAdminRights(false);
   @State private customTitle: string = '';
   @State private isAdmin: boolean = false;
+  @State private viewerIsCreator: boolean = false;
   @State private targetCanBeEdited: boolean = true;
   @State private isChannel: boolean = false;
+  @State private isBasicGroup: boolean = false;
   @State private isForum: boolean = false;
   @State private storiesExpanded: boolean = false;
   @State private showDemoteSheet: boolean = false;
@@ -95,8 +99,11 @@ export struct MemberPromotePage {
   @State private memberInitials: string = '?';
   @State private memberAvatar: string = '';
   @State private memberStatus: string = '';
+  @State private scrollViewH: number = 0;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
 
   private origTitle: string = '';
+  private initialRights: AdminRights = allAdminRights(false);
   private chatId: number = 0;
   private userId: number = 0;
   private initialized: boolean = false;
@@ -124,6 +131,7 @@ export struct MemberPromotePage {
     this.memberAvatar = params?.memberAvatar ?? '';
     this.memberStatus = params?.memberStatus ?? '';
     this.isChannel = params?.isChannel ?? false;
+    this.isBasicGroup = params?.isBasicGroup ?? false;
     this.isForum = params?.isForum ?? false;
     this.initialized = true;
     this.load();
@@ -137,61 +145,91 @@ export struct MemberPromotePage {
     return edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom);
   }
 
-  private load(): void {
+  private async load(): Promise<void> {
     if (this.chatId === 0 || this.userId === 0) {
       this.loadState = 'error';
       return;
     }
     this.loadState = 'loading';
-    const chatReq: TdRequest = { '@type': 'getChat' };
-    chatReq['chat_id'] = this.chatId;
-    Promise.all([
-      getTdClient().send({ '@type': 'getMe' } as TdRequest, 15000),
-      getTdClient().send(chatReq, 15000).catch((): TdObject => ({}))
-    ]).then((pair: TdObject[]): Promise<MemberStatusInfo> => {
+    try {
+      const chatReq: TdRequest = { '@type': 'getChat' };
+      chatReq['chat_id'] = this.chatId;
+      const pair: TdObject[] = await Promise.all([
+        getTdClient().send({ '@type': 'getMe' } as TdRequest, 15000),
+        getTdClient().send(chatReq, 15000).catch((): TdObject => ({}))
+      ]);
       const selfId: number = (pair[0]['id'] as number | undefined) ?? 0;
       const typeObj = pair[1]['type'] as TdObject | undefined;
-      if (this.active && typeObj !== undefined) {
-        if (typeObj['@type'] === 'chatTypeSupergroup') {
+      if (typeObj !== undefined) {
+        if (typeObj['@type'] === 'chatTypeBasicGroup') {
+          this.isBasicGroup = true;
+          this.isChannel = false;
+          this.isForum = false;
+        } else if (typeObj['@type'] === 'chatTypeSupergroup') {
+          this.isBasicGroup = false;
           this.isChannel = typeObj['is_channel'] === true;
           const sgId = (typeObj['supergroup_id'] as number | undefined) ?? 0;
           if (sgId > 0) {
             const sgReq: TdRequest = { '@type': 'getSupergroup' };
             sgReq['supergroup_id'] = sgId;
-            getTdClient().send(sgReq, 10000).then((sg: TdObject): void => {
-              if (this.active) {
-                this.isForum = sg['is_forum'] === true;
-              }
-            }).catch((): void => {});
+            try {
+              const sg: TdObject = await getTdClient().send(sgReq, 10000);
+              this.isForum = sg['is_forum'] === true;
+            } catch (_e) {
+              // keep param fallback
+            }
           }
         }
       }
-      return getMemberStatus(this.chatId, selfId);
-    }).then((mine: MemberStatusInfo): Promise<MemberStatusInfo> => {
-      if (this.active) {
-        this.ownRights = mine.rights;
-      }
-      return getMemberStatus(this.chatId, this.userId);
-    }).then((target: MemberStatusInfo): void => {
-      if (!this.active) {
-        return;
-      }
+      const mine: MemberStatusInfo = await getMemberStatus(this.chatId, selfId);
+      const target: MemberStatusInfo = await getMemberStatus(this.chatId, this.userId);
+      if (!this.active) { return; }
+      this.ownRights = mine.rights;
+      this.viewerIsCreator = mine.type === 'chatMemberStatusCreator' && mine.isMember;
+      const targetIsCreator: boolean = target.type === 'chatMemberStatusCreator';
       this.isAdmin = target.type === 'chatMemberStatusAdministrator';
-      this.targetCanBeEdited = !this.isAdmin || target.canBeEdited;
+      this.targetCanBeEdited = !targetIsCreator &&
+        (this.viewerIsCreator || this.ownRights.promoteMembers) &&
+        (!this.isAdmin || this.viewerIsCreator || target.canBeEdited);
       this.origTitle = target.tag !== '' ? target.tag : target.customTitle;
       this.customTitle = this.origTitle;
       const proposed: AdminRights = this.isAdmin
         ? target.rights
         : defaultAdminRightsFor(this.isChannel, this.isForum);
       this.rights = limitAdminRights(proposed, this.ownRights, true);
+      this.initialRights = this.rights;
       this.loadState = 'ready';
-    }).catch((error: TdError): void => {
-      if (!this.active) {
-        return;
-      }
-      logE(`MemberPromotePage.load failed: ${error.message}`);
+    } catch (error) {
+      if (!this.active) { return; }
+      logE(`MemberPromotePage.load failed: ${(error as TdError).message}`);
       this.loadState = 'error';
-    });
+    }
+  }
+
+  private rightsEqual(a: AdminRights, b: AdminRights): boolean {
+    return a.manageChat === b.manageChat &&
+      a.changeInfo === b.changeInfo &&
+      a.postMessages === b.postMessages &&
+      a.editMessages === b.editMessages &&
+      a.deleteMessages === b.deleteMessages &&
+      a.inviteUsers === b.inviteUsers &&
+      a.restrictMembers === b.restrictMembers &&
+      a.pinMessages === b.pinMessages &&
+      a.manageTopics === b.manageTopics &&
+      a.promoteMembers === b.promoteMembers &&
+      a.manageVideoChats === b.manageVideoChats &&
+      a.postStories === b.postStories &&
+      a.editStories === b.editStories &&
+      a.deleteStories === b.deleteStories &&
+      a.manageDirectMessages === b.manageDirectMessages &&
+      a.manageTags === b.manageTags &&
+      a.sendWelcomeMessages === b.sendWelcomeMessages &&
+      a.isAnonymous === b.isAnonymous;
+  }
+
+  private canEditTag(): boolean {
+    return !this.isChannel && this.targetCanBeEdited &&
+      (this.viewerIsCreator || adminRightValue(this.ownRights, RIGHT_MANAGE_TAGS));
   }
 
   private toggleRight(key: string, value: boolean): void {
@@ -204,23 +242,41 @@ export struct MemberPromotePage {
     showToast(gaErrorText(error.message, str('ga_failed')), 1800);
   }
 
-  private save(): void {
+  private async save(): Promise<void> {
     if (this.busy || !this.targetCanBeEdited || this.chatId === 0 || this.userId === 0) {
       return;
     }
     this.busy = true;
     const granted: AdminRights = limitAdminRights(this.rights, this.ownRights, true);
-    promoteMember(this.chatId, this.userId, this.customTitle.trim(), granted, this.origTitle)
-      .then((): void => {
+    if (!(this.isAdmin && this.rightsEqual(granted, this.initialRights))) {
+      try {
+        await promoteMemberStatusOnly(this.chatId, this.userId, granted);
+        if (!this.active) { return; }
+        this.isAdmin = true;
+        this.initialRights = granted;
+      } catch (error) {
+        if (!this.active) { return; }
+        this.fail(error as TdError);
+        return;
+      }
+    }
+    const nextTitle = this.customTitle.trim();
+    if (this.canEditTag() && nextTitle !== this.origTitle.trim()) {
+      try {
+        await setMemberTag(this.chatId, this.userId, nextTitle);
+        if (!this.active) { return; }
+        this.origTitle = nextTitle;
+      } catch (error) {
         if (!this.active) { return; }
         this.busy = false;
-        this.origTitle = this.customTitle.trim();
-        showToast(str('ga_saved'), 1400);
-        this.navStack?.pop();
-      }).catch((error: TdError): void => {
-        if (!this.active) { return; }
-        this.fail(error);
-      });
+        logE(`MemberPromotePage.setMemberTag failed: ${(error as TdError).message}`);
+        showToast(gaErrorText((error as TdError).message, str('ga_rights_saved_tag_failed')), 2200);
+        return;
+      }
+    }
+    this.busy = false;
+    showToast(str('ga_saved'), 1400);
+    this.navStack?.pop();
   }
 
   private confirmDemote(): void {
@@ -298,12 +354,18 @@ export struct MemberPromotePage {
         rowEnabled: this.canEditRight(RIGHT_DELETE_MESSAGES),
         onToggle: (v: boolean): void => { this.toggleRight(RIGHT_DELETE_MESSAGES, v); }
       });
-      if (!this.isChannel) {
+      GaToggleRow({
+        title: this.isChannel ? str('ga_channel_ban_subscribers') : str('mm_right_restrict'),
+        rowValue: adminRightValue(this.rights, RIGHT_RESTRICT_MEMBERS),
+        rowEnabled: this.canEditRight(RIGHT_RESTRICT_MEMBERS),
+        onToggle: (v: boolean): void => { this.toggleRight(RIGHT_RESTRICT_MEMBERS, v); }
+      });
+      if (this.isChannel) {
         GaToggleRow({
-          title: str('mm_right_restrict'),
-          rowValue: adminRightValue(this.rights, RIGHT_RESTRICT_MEMBERS),
-          rowEnabled: this.canEditRight(RIGHT_RESTRICT_MEMBERS),
-          onToggle: (v: boolean): void => { this.toggleRight(RIGHT_RESTRICT_MEMBERS, v); }
+          title: str('ga_channel_manage_dm'),
+          rowValue: adminRightValue(this.rights, RIGHT_MANAGE_DIRECT_MESSAGES),
+          rowEnabled: this.canEditRight(RIGHT_MANAGE_DIRECT_MESSAGES),
+          onToggle: (v: boolean): void => { this.toggleRight(RIGHT_MANAGE_DIRECT_MESSAGES, v); }
         });
       }
       GaToggleRow({
@@ -320,7 +382,7 @@ export struct MemberPromotePage {
           onToggle: (v: boolean): void => { this.toggleRight(RIGHT_PIN_MESSAGES, v); }
         });
       }
-      if (this.isForum && !this.isChannel) {
+      if (this.isForum && !this.isChannel && !this.isBasicGroup) {
         GaToggleRow({
           title: str('ga_manage_topics'),
           rowValue: adminRightValue(this.rights, RIGHT_MANAGE_TOPICS),
@@ -328,7 +390,7 @@ export struct MemberPromotePage {
           onToggle: (v: boolean): void => { this.toggleRight(RIGHT_MANAGE_TOPICS, v); }
         });
       }
-      if (!this.isChannel) {
+      if (!this.isChannel && !this.isBasicGroup) {
         GaToggleRow({
           title: str('ga_manage_tags'),
           rowValue: adminRightValue(this.rights, RIGHT_MANAGE_TAGS),
@@ -342,24 +404,26 @@ export struct MemberPromotePage {
           onToggle: (v: boolean): void => { this.toggleRight(RIGHT_SEND_WELCOME_MESSAGES, v); }
         });
       }
-      GaNavRow({
-        title: str('mm_manage_stories'),
-        valueText: `${storyRightsOnCount(this.rights)}/${STORY_RIGHT_KEYS.length}`,
-        showChevron: true,
-        onTap: (): void => { this.storiesExpanded = !this.storiesExpanded; }
-      });
-      if (this.storiesExpanded) {
-        ForEach(storyRows(), (row: RightRow) => {
-          Row() {
-            GaToggleRow({
-              title: row.label,
-              rowValue: adminRightValue(this.rights, row.key),
-              rowEnabled: this.canEditRight(row.key),
-              onToggle: (v: boolean): void => { this.toggleRight(row.key, v); }
-            });
-          }.padding({ left: 16 }).width('100%');
-        }, (row: RightRow): string =>
-          `${row.key}_${adminRightValue(this.rights, row.key)}_${this.canEditRight(row.key)}`);
+      if (!this.isBasicGroup) {
+        GaNavRow({
+          title: str('mm_manage_stories'),
+          valueText: `${storyRightsOnCount(this.rights)}/${STORY_RIGHT_KEYS.length}`,
+          showChevron: true,
+          onTap: (): void => { this.storiesExpanded = !this.storiesExpanded; }
+        });
+        if (this.storiesExpanded) {
+          ForEach(storyRows(), (row: RightRow) => {
+            Row() {
+              GaToggleRow({
+                title: row.label,
+                rowValue: adminRightValue(this.rights, row.key),
+                rowEnabled: this.canEditRight(row.key),
+                onToggle: (v: boolean): void => { this.toggleRight(row.key, v); }
+              });
+            }.padding({ left: 16 }).width('100%');
+          }, (row: RightRow): string =>
+            `${row.key}_${adminRightValue(this.rights, row.key)}_${this.canEditRight(row.key)}`);
+        }
       }
       GaToggleRow({
         title: str('mm_manage_calls'),
@@ -367,7 +431,7 @@ export struct MemberPromotePage {
         rowEnabled: this.canEditRight(RIGHT_MANAGE_VIDEO_CHATS),
         onToggle: (v: boolean): void => { this.toggleRight(RIGHT_MANAGE_VIDEO_CHATS, v); }
       });
-      if (!this.isChannel) {
+      if (!this.isChannel && !this.isBasicGroup) {
         GaToggleRow({
           title: str('mm_anonymous'),
           rowValue: adminRightValue(this.rights, RIGHT_IS_ANONYMOUS),
@@ -454,26 +518,27 @@ export struct MemberPromotePage {
                 }.width('100%').padding({ top: 12 });
               }
 
-              // 自定义头衔（外层 chatMember.tag）
-              GaSectionHeader({ title: str('mm_custom_title') });
-              TextInput({ placeholder: $r('app.string.ga_admin'), text: this.customTitle })
-                .fontSize(15)
-                .fontColor(COLOR_TEXT_PRIMARY)
-                .backgroundColor(gaSurfaceBg(this.appDark))
-                .borderRadius(14)
-                .height(46)
-                .padding({ left: 14, right: 14 })
-                .maxLength(16)
-                .enabled(this.targetCanBeEdited)
-                .onChange((value: string): void => { this.customTitle = value; });
-              Text($r('app.string.mm_custom_title_hint'))
-                .fontSize(12)
-                .fontColor(COLOR_TEXT_SECONDARY)
-                .lineHeight(17)
-                .width('100%')
-                .padding({ top: 6, bottom: 4 });
-
-              GaDivider({ indent: 0 });
+              // 自定义头衔（外层 chatMember.tag）— 基础群与超级群在有标签权限时可编辑，频道不支持
+              if (!this.isChannel) {
+                GaSectionHeader({ title: str('mm_custom_title') });
+                TextInput({ placeholder: $r('app.string.ga_admin'), text: this.customTitle })
+                  .fontSize(15)
+                  .fontColor(COLOR_TEXT_PRIMARY)
+                  .backgroundColor(gaSurfaceBg(this.appDark))
+                  .borderRadius(14)
+                  .height(46)
+                  .padding({ left: 14, right: 14 })
+                  .maxLength(16)
+                  .enabled(this.canEditTag())
+                  .onChange((value: string): void => { this.customTitle = value; });
+                Text($r('app.string.mm_custom_title_hint'))
+                  .fontSize(12)
+                  .fontColor(COLOR_TEXT_SECONDARY)
+                  .lineHeight(17)
+                  .width('100%')
+                  .padding({ top: 6, bottom: 4 });
+                GaDivider({ indent: 0 });
+              }
               this.rightsSection();
 
               if (this.isAdmin && this.targetCanBeEdited) {
@@ -501,15 +566,14 @@ export struct MemberPromotePage {
           .align(Alignment.Top)
           .width('100%')
           .height('100%')
-          .scrollBar(BarState.Off);
-
-          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-            ScrollEdgeBlurOverlay({
-              showTop: this.edgeBlurTopActive(),
-              showBottom: this.edgeBlurBottomActive(),
-              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
-            });
-          }
+          .scrollBar(BarState.Off)
+          .onAreaChange((_old: Area, area: Area): void => {
+            const h: number = Number(area.height);
+            if (h > 0 && Math.abs(h - this.scrollViewH) > 0.5) { this.scrollViewH = h; }
+          })
+          .attributeModifier(this.edgeBlur.bind(
+            edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+            this.scrollViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()));
         }
 
         GaPageHeader({

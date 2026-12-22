@@ -14394,175 +14394,175 @@
     },
     {
       "name": "dm_back_edit",
-      "value": "Back to edit"
+      "value": "Volver a editar"
     },
     {
       "name": "dm_confirm_execute",
-      "value": "Confirm"
+      "value": "Confirmar"
     },
     {
       "name": "dm_irreversible_note",
-      "value": "These actions cannot be undone. Please confirm before proceeding."
+      "value": "Estas acciones no se pueden deshacer. Confirma antes de continuar."
     },
     {
       "name": "dm_review_steps",
-      "value": "The following actions will apply to %s:"
+      "value": "Se aplicarán las siguientes acciones a %s:"
     },
     {
       "name": "dm_review_title",
-      "value": "Confirm scope"
+      "value": "Confirmar alcance"
     },
     {
       "name": "ft_hide_general",
-      "value": "Hide General topic"
+      "value": "Ocultar tema General"
     },
     {
       "name": "ft_show_general",
-      "value": "Show General topic"
+      "value": "Mostrar tema General"
     },
     {
       "name": "ga_add_admin",
-      "value": "Add admin"
+      "value": "Añadir administrador"
     },
     {
       "name": "ga_admin_editable_note",
-      "value": "You can only edit admins appointed by you or with fewer rights."
+      "value": "Solo puedes editar administradores designados por ti o con menos permisos."
     },
     {
       "name": "ga_admin_team_count",
-      "value": "Admin team (%s)"
+      "value": "Equipo de administración (%s)"
     },
     {
       "name": "ga_admins_title",
-      "value": "Administrators"
+      "value": "Administradores"
     },
     {
       "name": "ga_all_sources",
-      "value": "All sources"
+      "value": "Todos los orígenes"
     },
     {
       "name": "ga_allow_all",
-      "value": "Allow all"
+      "value": "Permitir todo"
     },
     {
       "name": "ga_allowed_count",
-      "value": "%1$s / %2$s allowed"
+      "value": "%1$s / %2$s permitidos"
     },
     {
       "name": "ga_approve_all",
-      "value": "Approve all"
+      "value": "Aprobar todo"
     },
     {
       "name": "ga_approve_all_hint",
-      "value": "Approve all %s pending join requests in the current filter."
+      "value": "Aprobar las %s solicitudes de unión pendientes en el filtro actual."
     },
     {
       "name": "ga_approve_all_q",
-      "value": "Approve all requests?"
+      "value": "¿Aprobar todas las solicitudes?"
     },
     {
       "name": "ga_auto_delete_note",
-      "value": "Auto-delete only applies to new messages sent after changing this setting."
+      "value": "La autoeliminación solo se aplica a los mensajes nuevos enviados después de cambiar este ajuste."
     },
     {
       "name": "ga_auto_delete_summary",
-      "value": "Current: %s"
+      "value": "Actual: %s"
     },
     {
       "name": "ga_avatar_updated",
-      "value": "Photo updated"
+      "value": "Foto actualizada"
     },
     {
       "name": "ga_back_to_admin",
-      "value": "Back to group admin"
+      "value": "Volver a administración del grupo"
     },
     {
       "name": "ga_ban_member_q",
-      "value": "Ban this member?"
+      "value": "¿Bloquear a este miembro?"
     },
     {
       "name": "ga_basic_group_type_note",
-      "value": "Basic groups do not support public usernames or join requests."
+      "value": "Los grupos básicos no admiten nombres de usuario públicos ni solicitudes de unión."
     },
     {
       "name": "ga_batch_approved_done",
-      "value": "All join requests approved"
+      "value": "Todas las solicitudes de unión aprobadas"
     },
     {
       "name": "ga_batch_declined_done",
-      "value": "All join requests declined"
+      "value": "Todas las solicitudes de unión rechazadas"
     },
     {
       "name": "ga_can_rejoin",
-      "value": "Can rejoin after removal"
+      "value": "Puede volver a unirse tras ser expulsado"
     },
     {
       "name": "ga_cannot_rejoin",
-      "value": "Cannot rejoin while banned"
+      "value": "No puede volver a unirse mientras esté bloqueado"
     },
     {
       "name": "ga_change_avatar",
-      "value": "Change photo"
+      "value": "Cambiar foto"
     },
     {
       "name": "ga_chat_history",
-      "value": "Chat history"
+      "value": "Historial del chat"
     },
     {
       "name": "ga_clean_sender_messages",
-      "value": "Also delete their messages"
+      "value": "Eliminar también sus mensajes"
     },
     {
       "name": "ga_clear_bio",
-      "value": "Clear bio"
+      "value": "Borrar descripción"
     },
     {
       "name": "ga_clear_bio_hint",
-      "value": "Clearing the bio removes the description from the group profile."
+      "value": "Al borrar la descripción, dejará de mostrarse en el perfil del grupo."
     },
     {
       "name": "ga_clear_bio_q",
-      "value": "Clear description?"
+      "value": "¿Borrar descripción?"
     },
     {
       "name": "ga_clear_revoked",
-      "value": "Delete revoked links"
+      "value": "Eliminar enlaces revocados"
     },
     {
       "name": "ga_clear_revoked_hint",
-      "value": "Permanently delete all revoked invite links created by you."
+      "value": "Eliminar permanentemente todos los enlaces de invitación revocados creados por ti."
     },
     {
       "name": "ga_clear_revoked_q",
-      "value": "Delete all revoked links?"
+      "value": "¿Eliminar todos los enlaces revocados?"
     },
     {
       "name": "ga_confirm_demote",
-      "value": "Revoke admin"
+      "value": "Quitar administrador"
     },
     {
       "name": "ga_confirm_mute",
-      "value": "Mute for %s"
+      "value": "Silenciar por %s"
     },
     {
       "name": "ga_confirm_private",
-      "value": "Make private"
+      "value": "Hacer privado"
     },
     {
       "name": "ga_confirm_unban",
-      "value": "Unban"
+      "value": "Desbloquear"
     },
     {
       "name": "ga_copy_failed",
-      "value": "Copy failed"
+      "value": "Error al copiar"
     },
     {
       "name": "ga_copy_link",
-      "value": "Copy link"
+      "value": "Copiar enlace"
     },
     {
       "name": "ga_count_items",
-      "value": "%s items"
+      "value": "%s elementos"
     },
     {
       "name": "ga_count_people",
@@ -14570,479 +14570,479 @@
     },
     {
       "name": "ga_create_link",
-      "value": "Create invite link"
+      "value": "Crear enlace de invitación"
     },
     {
       "name": "ga_create_topics",
-      "value": "Create topics"
+      "value": "Crear temas"
     },
     {
       "name": "ga_created_by_me",
-      "value": "Created by me"
+      "value": "Creado por mí"
     },
     {
       "name": "ga_decline_all",
-      "value": "Decline all"
+      "value": "Rechazar todo"
     },
     {
       "name": "ga_decline_all_hint",
-      "value": "Decline all %s pending join requests in the current filter."
+      "value": "Rechazar las %s solicitudes de unión pendientes en el filtro actual."
     },
     {
       "name": "ga_decline_all_q",
-      "value": "Decline all requests?"
+      "value": "¿Rechazar todas las solicitudes?"
     },
     {
       "name": "ga_default_perms_note",
-      "value": "Applies to all non-admin members unless overridden individually."
+      "value": "Se aplica a todos los miembros no administradores, salvo excepciones individuales."
     },
     {
       "name": "ga_delete_link_q",
-      "value": "Delete this link?"
+      "value": "¿Eliminar este enlace?"
     },
     {
       "name": "ga_delete_revoked_link",
-      "value": "Delete revoked link"
+      "value": "Eliminar enlace revocado"
     },
     {
       "name": "ga_deleted_account",
-      "value": "Deleted Account"
+      "value": "Cuenta eliminada"
     },
     {
       "name": "ga_demote_hint",
-      "value": "This member will lose all administrator rights."
+      "value": "Este miembro perderá todos sus permisos de administrador."
     },
     {
       "name": "ga_demote_q",
-      "value": "Remove admin rights?"
+      "value": "¿Quitar derechos de admin?"
     },
     {
       "name": "ga_deny_all",
-      "value": "Deny all"
+      "value": "Denegar todo"
     },
     {
       "name": "ga_direct_join",
-      "value": "Direct join"
+      "value": "Unión directa"
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "Approve new members"
+      "value": "Aprobar uniones directas"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "New members joining via invite link require admin approval."
+      "value": "Solo aplica a uniones directas. Los enlaces existentes conservan su configuración."
     },
     {
       "name": "ga_disabled",
-      "value": "Off"
+      "value": "Desactivado"
     },
     {
       "name": "ga_edit_group_info",
-      "value": "Edit group info"
+      "value": "Editar info. del grupo"
     },
     {
       "name": "ga_edit_link",
-      "value": "Edit invite link"
+      "value": "Editar enlace de invitación"
     },
     {
       "name": "ga_edit_own_tag",
-      "value": "Edit own tag"
+      "value": "Editar mi etiqueta"
     },
     {
       "name": "ga_edit_restriction",
-      "value": "Edit restrictions"
+      "value": "Editar restricciones"
     },
     {
       "name": "ga_enabled",
-      "value": "On"
+      "value": "Activado"
     },
     {
       "name": "ga_expires_at",
-      "value": "Expires %s"
+      "value": "Caduca el %s"
     },
     {
       "name": "ga_expiry_duration",
-      "value": "Expiration"
+      "value": "Caducidad"
     },
     {
       "name": "ga_expiry_forever",
-      "value": "No expiration"
+      "value": "Sin caducidad"
     },
     {
       "name": "ga_filter_by_source",
-      "value": "Filter by link"
+      "value": "Filtrar por enlace"
     },
     {
       "name": "ga_group_default_off",
-      "value": "Disabled in group defaults"
+      "value": "Desactivado por defecto en el grupo"
     },
     {
       "name": "ga_group_members",
-      "value": "Members"
+      "value": "Miembros"
     },
     {
       "name": "ga_group_type_and_join",
-      "value": "Group type & join"
+      "value": "Tipo de grupo y unión"
     },
     {
       "name": "ga_group_type_title",
-      "value": "Group type"
+      "value": "Tipo de grupo"
     },
     {
       "name": "ga_history_private_note",
-      "value": "When hidden, new members only see messages sent after they joined."
+      "value": "Al ocultarlo, los nuevos miembros solo verán los mensajes enviados después de unirse."
     },
     {
       "name": "ga_history_public_locked",
-      "value": "Chat history is always visible in public groups."
+      "value": "El historial del chat siempre es visible en los grupos públicos."
     },
     {
       "name": "ga_history_visible_new",
-      "value": "Chat history for new members"
+      "value": "Historial del chat para nuevos miembros"
     },
     {
       "name": "ga_in_group_manage",
-      "value": "Member management"
+      "value": "Gestión de miembros"
     },
     {
       "name": "ga_info_visible_note",
-      "value": "Group name, photo, and description are visible to all members."
+      "value": "El nombre, la foto y la descripción del grupo son visibles para todos los miembros."
     },
     {
       "name": "ga_invite_links_title",
-      "value": "Invite links"
+      "value": "Enlaces de invitación"
     },
     {
       "name": "ga_join_conditions",
-      "value": "Join settings"
+      "value": "Ajustes de unión"
     },
     {
       "name": "ga_join_requests_title",
-      "value": "Join requests"
+      "value": "Solicitudes de unión"
     },
     {
       "name": "ga_join_rules",
-      "value": "Join rules"
+      "value": "Reglas de unión"
     },
     {
       "name": "ga_joined_count",
-      "value": "%s joined"
+      "value": "%s se unieron"
     },
     {
       "name": "ga_joining_group",
-      "value": "How to join"
+      "value": "Cómo unirse"
     },
     {
       "name": "ga_kind_basic",
-      "value": "Basic group"
+      "value": "Grupo básico"
     },
     {
       "name": "ga_kind_channel",
-      "value": "Channel"
+      "value": "Canal"
     },
     {
       "name": "ga_kind_forum",
-      "value": "Forum group"
+      "value": "Grupo con temas"
     },
     {
       "name": "ga_kind_supergroup",
-      "value": "Supergroup"
+      "value": "Supergrupo"
     },
     {
       "name": "ga_limit_none",
-      "value": "No limit"
+      "value": "Sin límite"
     },
     {
       "name": "ga_link_created_no_copy",
-      "value": "Link created (copy failed)"
+      "value": "Enlace creado (no se pudo copiar)"
     },
     {
       "name": "ga_link_creator",
-      "value": "Creator"
+      "value": "Creador"
     },
     {
       "name": "ga_link_detail",
-      "value": "Link details"
+      "value": "Detalles del enlace"
     },
     {
       "name": "ga_link_joined_members",
-      "value": "Joined via this link"
+      "value": "Se unieron con este enlace"
     },
     {
       "name": "ga_link_name",
-      "value": "Link name"
+      "value": "Nombre del enlace"
     },
     {
       "name": "ga_link_name_hint",
-      "value": "Only visible to admins"
+      "value": "Solo visible para administradores"
     },
     {
       "name": "ga_links_active",
-      "value": "Active"
+      "value": "Activos"
     },
     {
       "name": "ga_links_revoked",
-      "value": "Revoked"
+      "value": "Revocados"
     },
     {
       "name": "ga_load_failed_short",
-      "value": "Failed to load"
+      "value": "Error al cargar"
     },
     {
       "name": "ga_make_private_hint",
-      "value": "Your public username will be released and may be taken by someone else."
+      "value": "Tu nombre de usuario público se liberará y otra persona podría ocuparlo."
     },
     {
       "name": "ga_make_private_q",
-      "value": "Make group private?"
+      "value": "¿Hacer privado el grupo?"
     },
     {
       "name": "ga_manage_member",
-      "value": "Manage member"
+      "value": "Gestionar miembro"
     },
     {
       "name": "ga_manage_tags",
-      "value": "Manage tags"
+      "value": "Gestionar etiquetas"
     },
     {
       "name": "ga_manage_topics",
-      "value": "Manage topics"
+      "value": "Gestionar temas"
     },
     {
       "name": "ga_media_draft_note",
-      "value": "Changes take effect after you save permissions."
+      "value": "Los cambios surtirán efecto cuando guardes los permisos."
     },
     {
       "name": "ga_member_limit",
-      "value": "User limit"
+      "value": "Límite de usuarios"
     },
     {
       "name": "ga_member_tag",
-      "value": "Member tag"
+      "value": "Etiqueta de miembro"
     },
     {
       "name": "ga_member_tag_hint",
-      "value": "Up to 16 characters, no emoji"
+      "value": "Hasta 16 caracteres, sin emojis"
     },
     {
       "name": "ga_member_tag_note",
-      "value": "Visible to everyone in messages and the member list."
+      "value": "Visible para todos en los mensajes y en la lista de miembros."
     },
     {
       "name": "ga_members_can",
-      "value": "What members can do"
+      "value": "Qué pueden hacer los miembros"
     },
     {
       "name": "ga_membership_section",
-      "value": "Membership"
+      "value": "Membresía"
     },
     {
       "name": "ga_message_preview",
-      "value": "Message preview"
+      "value": "Vista previa del mensaje"
     },
     {
       "name": "ga_mute_duration",
-      "value": "Mute duration"
+      "value": "Duración del silencio"
     },
     {
       "name": "ga_no_banned_members",
-      "value": "No banned members"
+      "value": "No hay miembros bloqueados"
     },
     {
       "name": "ga_no_invite_links",
-      "value": "No invite links yet"
+      "value": "Aún no hay enlaces de invitación"
     },
     {
       "name": "ga_no_link_members",
-      "value": "No members joined via this link yet"
+      "value": "Aún no se unió ningún miembro con este enlace"
     },
     {
       "name": "ga_no_members_found",
-      "value": "No matching members"
+      "value": "No hay miembros que coincidan"
     },
     {
       "name": "ga_no_pending_requests",
-      "value": "No pending join requests"
+      "value": "No hay solicitudes de unión pendientes"
     },
     {
       "name": "ga_no_pending_requests_sub",
-      "value": "New requests will appear here when users apply to join."
+      "value": "Las nuevas solicitudes aparecerán aquí cuando los usuarios pidan unirse."
     },
     {
       "name": "ga_no_pinned_messages",
-      "value": "No pinned messages"
+      "value": "No hay mensajes fijados"
     },
     {
       "name": "ga_no_restricted_members",
-      "value": "No restricted members"
+      "value": "No hay miembros restringidos"
     },
     {
       "name": "ga_not_applicable",
-      "value": "Not applicable"
+      "value": "No aplicable"
     },
     {
       "name": "ga_ordinary_member",
-      "value": "Member"
+      "value": "Miembro"
     },
     {
       "name": "ga_other_links",
-      "value": "Other links"
+      "value": "Otros enlaces"
     },
     {
       "name": "ga_pending_count",
-      "value": "%s pending"
+      "value": "%s pendientes"
     },
     {
       "name": "ga_pending_requests_banner",
-      "value": "%s pending join requests"
+      "value": "%s solicitudes de unión pendientes"
     },
     {
       "name": "ga_pinned_count_title",
-      "value": "Pinned messages (%s)"
+      "value": "Mensajes fijados (%s)"
     },
     {
       "name": "ga_pinned_message",
-      "value": "Pinned message"
+      "value": "Mensaje fijado"
     },
     {
       "name": "ga_pinned_messages",
-      "value": "Pinned messages"
+      "value": "Mensajes fijados"
     },
     {
       "name": "ga_primary_link_note",
-      "value": "The primary link cannot be revoked, only reset to invalidate the old one."
+      "value": "El enlace principal no se puede revocar, solo restablecer para invalidar el anterior."
     },
     {
       "name": "ga_private_group",
-      "value": "Private group"
+      "value": "Grupo privado"
     },
     {
       "name": "ga_private_group_desc",
-      "value": "Joinable only via invite link"
+      "value": "Solo se puede unir mediante enlace de invitación"
     },
     {
       "name": "ga_public_address",
-      "value": "Public link"
+      "value": "Enlace público"
     },
     {
       "name": "ga_public_group",
-      "value": "Public group"
+      "value": "Grupo público"
     },
     {
       "name": "ga_public_group_desc",
-      "value": "Anyone can find and join via public link"
+      "value": "Cualquiera puede encontrarlo y unirse mediante el enlace público"
     },
     {
       "name": "ga_quick_mute",
-      "value": "Quick mute"
+      "value": "Silenciar rápido"
     },
     {
       "name": "ga_quick_mute_hint",
-      "value": "Temporarily restrict this member from sending messages in %s."
+      "value": "Restringe temporalmente que este miembro envíe mensajes en %s."
     },
     {
       "name": "ga_remove_member_hint",
-      "value": "The member will be removed and can rejoin later if invited."
+      "value": "El miembro será expulsado y podrá volver a unirse más tarde si es invitado."
     },
     {
       "name": "ga_remove_member_q",
-      "value": "Remove this member?"
+      "value": "¿Expulsar a este miembro?"
     },
     {
       "name": "ga_remove_tag",
-      "value": "Remove tag"
+      "value": "Quitar etiqueta"
     },
     {
       "name": "ga_requests_bio_note",
-      "value": "Approved users join the group immediately."
+      "value": "Los usuarios aprobados se unen al grupo inmediatamente."
     },
     {
       "name": "ga_requests_load_failed",
-      "value": "Could not load join requests. Tap to retry."
+      "value": "No se pudieron cargar las solicitudes de unión. Toca para reintentar."
     },
     {
       "name": "ga_requires_approval",
-      "value": "Requires approval"
+      "value": "Requiere aprobación"
     },
     {
       "name": "ga_requires_approval_hint",
-      "value": "User limit is unavailable when approval is enabled."
+      "value": "El límite de usuarios no está disponible cuando la aprobación está activada."
     },
     {
       "name": "ga_reset_primary",
-      "value": "Reset primary link"
+      "value": "Restablecer enlace principal"
     },
     {
       "name": "ga_reset_primary_hint",
-      "value": "The previous primary link will stop working immediately."
+      "value": "El enlace principal anterior dejará de funcionar inmediatamente."
     },
     {
       "name": "ga_reset_primary_q",
-      "value": "Reset primary link?"
+      "value": "¿Restablecer el enlace principal?"
     },
     {
       "name": "ga_restore_group_default",
-      "value": "This member will regain default group permissions."
+      "value": "Este miembro recuperará los permisos predeterminados del grupo."
     },
     {
       "name": "ga_restricted_and_banned",
-      "value": "Restricted & banned"
+      "value": "Restringidos y bloqueados"
     },
     {
       "name": "ga_restricted_banned_summary",
-      "value": "%1$s restricted · %2$s banned"
+      "value": "%1$s restringidos · %2$s bloqueados"
     },
     {
       "name": "ga_restricted_forever",
-      "value": "Restricted forever"
+      "value": "Restringido permanentemente"
     },
     {
       "name": "ga_retention_duration",
-      "value": "Retention time"
+      "value": "Tiempo de conservación"
     },
     {
       "name": "ga_review_now",
-      "value": "Review"
+      "value": "Revisar"
     },
     {
       "name": "ga_revoke_link",
-      "value": "Revoke link"
+      "value": "Revocar enlace"
     },
     {
       "name": "ga_revoke_link_hint",
-      "value": "Once revoked, no one can join with this link."
+      "value": "Una vez revocado, nadie podrá unirse con este enlace."
     },
     {
       "name": "ga_revoke_link_q",
-      "value": "Revoke this link?"
+      "value": "¿Revocar este enlace?"
     },
     {
       "name": "ga_rights_changed_locked",
-      "value": "You do not have permission to edit group settings."
+      "value": "No tienes permiso para editar los ajustes del grupo."
     },
     {
       "name": "ga_role_footer_note",
-      "value": "Your current role is %s. Available options match your rights."
+      "value": "Tu rol actual es %s. Las opciones disponibles coinciden con tus permisos."
     },
     {
       "name": "ga_saved",
-      "value": "Saved"
+      "value": "Guardado"
     },
     {
       "name": "ga_search_members_hint",
-      "value": "Search members"
+      "value": "Buscar miembros"
     },
     {
       "name": "ga_section_members_rights",
-      "value": "Members & permissions"
+      "value": "Miembros y permisos"
     },
     {
       "name": "ga_section_settings",
-      "value": "Settings"
+      "value": "Ajustes"
     },
     {
       "name": "ga_send_content",
-      "value": "Send media & content"
+      "value": "Enviar multimedia y contenido"
     },
     {
       "name": "ga_send_content_count",
@@ -15050,695 +15050,1419 @@
     },
     {
       "name": "ga_send_interval",
-      "value": "Message interval"
+      "value": "Intervalo entre mensajes"
     },
     {
       "name": "ga_send_reactions",
-      "value": "Send reactions"
+      "value": "Enviar reacciones"
     },
     {
       "name": "ga_send_text_messages",
-      "value": "Send text messages"
+      "value": "Enviar mensajes de texto"
     },
     {
       "name": "ga_separate_settings",
-      "value": "Additional settings"
+      "value": "Ajustes adicionales"
     },
     {
       "name": "ga_shown_in_group",
-      "value": "Shown in group"
+      "value": "Visible en el grupo"
     },
     {
       "name": "ga_slow_mode_headline",
-      "value": "Slow mode: %s"
+      "value": "Modo lento: %s"
     },
     {
       "name": "ga_slow_mode_note",
-      "value": "Limits how often members can send messages. Admins are exempt."
+      "value": "Limita la frecuencia con la que los miembros pueden enviar mensajes. Los administradores están exentos."
     },
     {
       "name": "ga_status_banned",
-      "value": "Banned"
+      "value": "Bloqueado"
     },
     {
       "name": "ga_status_restricted",
-      "value": "Restricted"
+      "value": "Restringido"
     },
     {
       "name": "ga_tab_all",
-      "value": "All"
+      "value": "Todos"
     },
     {
       "name": "ga_tab_banned",
-      "value": "Banned"
+      "value": "Bloqueados"
     },
     {
       "name": "ga_tab_restricted",
-      "value": "Restricted"
+      "value": "Restringidos"
     },
     {
       "name": "ga_tag_preview_sample",
-      "value": "Hello everyone, welcome!"
+      "value": "¡Hola a todos, bienvenidos!"
     },
     {
       "name": "ga_target_not_editable",
-      "value": "You cannot edit this administrator's rights."
+      "value": "No puedes editar los permisos de este administrador."
     },
     {
       "name": "ga_time_hours_ago",
-      "value": "%sh ago"
+      "value": "Hace %sh"
     },
     {
       "name": "ga_time_just_now",
-      "value": "Just now"
+      "value": "Ahora mismo"
     },
     {
       "name": "ga_time_minutes_ago",
-      "value": "%sm ago"
+      "value": "Hace %sm"
     },
     {
       "name": "ga_unban",
-      "value": "Unban"
+      "value": "Desbloquear"
     },
     {
       "name": "ga_unban_hint",
-      "value": "%s will be able to rejoin via invite link."
+      "value": "%s podrá volver a unirse mediante un enlace de invitación."
     },
     {
       "name": "ga_unban_q",
-      "value": "Unban this user?"
+      "value": "¿Desbloquear a este usuario?"
     },
     {
       "name": "ga_unpin_all",
-      "value": "Unpin all"
+      "value": "Desfijar todo"
     },
     {
       "name": "ga_unpin_all_hint",
-      "value": "Unpin all messages in this group. Messages will not be deleted."
+      "value": "Desfija todos los mensajes de este grupo. Los mensajes no se eliminarán."
     },
     {
       "name": "ga_unpin_all_q",
-      "value": "Unpin all messages?"
+      "value": "¿Desfijar todos los mensajes?"
     },
     {
       "name": "ga_unrestrict",
-      "value": "Lift restrictions"
+      "value": "Quitar restricciones"
     },
     {
       "name": "ga_unrestrict_hint",
-      "value": "This member will regain default group permissions."
+      "value": "Este miembro recuperará los permisos predeterminados del grupo."
     },
     {
       "name": "ga_unrestrict_q",
-      "value": "Lift restrictions?"
+      "value": "¿Quitar restricciones?"
     },
     {
       "name": "ga_until_time",
-      "value": "Until %s"
+      "value": "Hasta %s"
     },
     {
       "name": "ga_view_link_requests",
-      "value": "View join requests"
+      "value": "Ver solicitudes de unión"
     },
     {
       "name": "ga_you_badge",
-      "value": "You"
+      "value": "Tú"
     },
     {
       "name": "mm_one_hour",
-      "value": "1 hour"
+      "value": "1 hora"
     },
     {
       "name": "ga_upgrade_supergroup_title",
-      "value": "Upgrade to Supergroup"
+      "value": "Actualizar a supergrupo"
     },
     {
       "name": "ga_upgrade_supergroup_desc",
-      "value": "Unlock granular permissions, event log, topics, and anti-spam"
+      "value": "Desbloquea permisos detallados, registro de eventos, temas y antispam"
     },
     {
       "name": "ga_upgrade_supergroup_q",
-      "value": "Upgrade to Supergroup?"
+      "value": "¿Actualizar a supergrupo?"
     },
     {
       "name": "ga_upgrade_supergroup_hint",
-      "value": "This action cannot be undone. Chat history and members will be preserved, and you will gain public links, event logs, anti-spam, topics, and granular permissions."
+      "value": "Esta acción no se puede deshacer. Se conservarán el historial del chat y los miembros, y obtendrás enlaces públicos, registro de eventos, antispam, temas y permisos detallados."
     },
     {
       "name": "ga_upgrade_confirm",
-      "value": "Upgrade Now"
+      "value": "Actualizar ahora"
     },
     {
       "name": "ga_upgrade_done",
-      "value": "Upgraded to supergroup"
+      "value": "Actualizado a supergrupo"
     },
     {
       "name": "ga_upgrade_note",
-      "value": "Only the owner can upgrade a basic group to a supergroup. The admin page will reopen automatically once done."
+      "value": "Solo el propietario puede actualizar un grupo básico a supergrupo. La página de administración se volverá a abrir automáticamente al finalizar."
     },
     {
       "name": "ga_send_welcome_messages",
-      "value": "Send Welcome Messages"
+      "value": "Enviar mensajes de bienvenida"
     },
     {
       "name": "ga_event_log_title",
-      "value": "Recent Actions"
+      "value": "Acciones recientes"
     },
     {
       "name": "ga_safety_title",
-      "value": "Safety & Privacy"
+      "value": "Seguridad y privacidad"
     },
     {
       "name": "ga_safety_on_count",
-      "value": "%s enabled"
+      "value": "%s activadas"
     },
     {
       "name": "ga_reactions_title",
-      "value": "Reactions"
+      "value": "Reacciones"
     },
     {
       "name": "ga_reactions_all",
-      "value": "All reactions"
+      "value": "Todas las reacciones"
     },
     {
       "name": "ga_reactions_none",
-      "value": "Disabled"
+      "value": "Desactivadas"
     },
     {
       "name": "ga_reactions_some_count",
-      "value": "%s selected"
+      "value": "%s seleccionadas"
     },
     {
       "name": "ga_topics_discussion_title",
-      "value": "Topics & Discussion"
+      "value": "Temas y discusión"
     },
     {
       "name": "ga_topics_on",
-      "value": "Topics enabled"
+      "value": "Temas activados"
     },
     {
       "name": "ga_discussion_linked",
-      "value": "Linked"
+      "value": "Vinculado"
     },
     {
       "name": "ga_discussion_unlinked",
-      "value": "Not linked"
+      "value": "Sin vincular"
     },
     {
       "name": "ga_ownership_section",
-      "value": "Ownership"
+      "value": "Propiedad"
     },
     {
       "name": "ga_ownership_title",
-      "value": "Ownership & Danger Zone"
+      "value": "Propiedad y zona de peligro"
     },
     {
       "name": "ga_event_recent",
-      "value": "Only actions from the past 48 hours are kept"
+      "value": "Solo se conservan las acciones de las últimas 48 horas"
     },
     {
       "name": "ga_event_search_hint",
-      "value": "Search actor, content, or event..."
+      "value": "Buscar usuario, contenido o evento..."
     },
     {
       "name": "ga_event_all_admins",
-      "value": "All"
+      "value": "Todos"
     },
     {
       "name": "ga_event_filter_title",
-      "value": "Filter Events"
+      "value": "Filtrar eventos"
     },
     {
       "name": "ga_event_filter_members",
-      "value": "Members"
+      "value": "Miembros"
     },
     {
       "name": "ga_event_filter_messages",
-      "value": "Messages"
+      "value": "Mensajes"
     },
     {
       "name": "ga_event_filter_perms",
-      "value": "Permissions"
+      "value": "Permisos"
     },
     {
       "name": "ga_event_filter_settings",
-      "value": "Settings"
+      "value": "Ajustes"
     },
     {
       "name": "ga_event_filter_links",
-      "value": "Invite Links"
+      "value": "Enlaces de invitación"
     },
     {
       "name": "ga_event_filter_topics",
-      "value": "Topics"
+      "value": "Temas"
     },
     {
       "name": "ga_event_reset_filter",
-      "value": "Reset"
+      "value": "Restablecer"
     },
     {
       "name": "ga_event_apply_filter",
-      "value": "Apply"
+      "value": "Aplicar"
     },
     {
       "name": "ga_event_empty",
-      "value": "No matching recent actions"
+      "value": "No hay acciones recientes que coincidan"
     },
     {
       "name": "ga_event_system_actor",
-      "value": "System / Telegram"
+      "value": "Sistema / Telegram"
     },
     {
       "name": "ga_event_antispam_badge",
-      "value": "Anti-spam"
+      "value": "Antispam"
     },
     {
       "name": "ga_event_detail_title",
-      "value": "Event Details"
+      "value": "Detalles del evento"
     },
     {
       "name": "ga_event_type_label",
-      "value": "Action"
+      "value": "Acción"
     },
     {
       "name": "ga_event_before",
-      "value": "Before"
+      "value": "Antes"
     },
     {
       "name": "ga_event_after",
-      "value": "After"
+      "value": "Después"
     },
     {
       "name": "ga_event_impact",
-      "value": "Details"
+      "value": "Detalles"
     },
     {
       "name": "ga_event_appeal_antispam",
-      "value": "Report False Positive"
+      "value": "Informar falso positivo"
     },
     {
       "name": "ga_event_appeal_sent",
-      "value": "False positive reported to Telegram"
+      "value": "Falso positivo informado a Telegram"
     },
     {
       "name": "ga_event_message_edited",
-      "value": "Edited a message"
+      "value": "Editó un mensaje"
     },
     {
       "name": "ga_event_message_deleted",
-      "value": "Deleted a message"
+      "value": "Eliminó un mensaje"
     },
     {
       "name": "ga_event_message_pinned",
-      "value": "Pinned a message"
+      "value": "Fijó un mensaje"
     },
     {
       "name": "ga_event_message_unpinned",
-      "value": "Unpinned a message"
+      "value": "Desfijó un mensaje"
     },
     {
       "name": "ga_event_member_joined",
-      "value": "Joined the group"
+      "value": "Se unió al grupo"
     },
     {
       "name": "ga_event_member_joined_link",
-      "value": "Joined via invite link"
+      "value": "Se unió mediante enlace de invitación"
     },
     {
       "name": "ga_event_member_joined_request",
-      "value": "Joined by approval"
+      "value": "Se unió tras ser aprobado"
     },
     {
       "name": "ga_event_member_invited",
-      "value": "Invited a member"
+      "value": "Invitó a un miembro"
     },
     {
       "name": "ga_event_member_left",
-      "value": "Left the group"
+      "value": "Salió del grupo"
     },
     {
       "name": "ga_event_member_promoted",
-      "value": "Changed admin rights"
+      "value": "Cambió los permisos de administrador"
     },
     {
       "name": "ga_event_member_restricted",
-      "value": "Changed member restrictions"
+      "value": "Cambió las restricciones de un miembro"
     },
     {
       "name": "ga_event_member_tag_changed",
-      "value": "Changed member tag"
+      "value": "Cambió la etiqueta de un miembro"
     },
     {
       "name": "ga_event_title_changed",
-      "value": "Changed group title"
+      "value": "Cambió el nombre del grupo"
     },
     {
       "name": "ga_event_desc_changed",
-      "value": "Changed group description"
+      "value": "Cambió la descripción del grupo"
     },
     {
       "name": "ga_event_photo_changed",
-      "value": "Changed group photo"
+      "value": "Cambió la foto del grupo"
     },
     {
       "name": "ga_event_username_changed",
-      "value": "Changed public username"
+      "value": "Cambió el nombre de usuario público"
     },
     {
       "name": "ga_event_permissions_changed",
-      "value": "Changed default permissions"
+      "value": "Cambió los permisos predeterminados"
     },
     {
       "name": "ga_event_slow_mode_changed",
-      "value": "Changed slow mode delay"
+      "value": "Cambió el modo lento"
     },
     {
       "name": "ga_event_auto_delete_changed",
-      "value": "Changed auto-delete timer"
+      "value": "Cambió el temporizador de autoeliminación"
     },
     {
       "name": "ga_event_history_toggled",
-      "value": "Toggled chat history visibility"
+      "value": "Cambió la visibilidad del historial del chat"
     },
     {
       "name": "ga_event_protected_toggled",
-      "value": "Toggled content protection"
+      "value": "Cambió la protección de contenido"
     },
     {
       "name": "ga_event_antispam_toggled",
-      "value": "Toggled aggressive anti-spam"
+      "value": "Cambió el antispam agresivo"
     },
     {
       "name": "ga_event_forum_toggled",
-      "value": "Toggled topics mode"
+      "value": "Cambió el modo de temas"
     },
     {
       "name": "ga_event_reactions_changed",
-      "value": "Changed available reactions"
+      "value": "Cambió las reacciones disponibles"
     },
     {
       "name": "ga_event_linked_chat_changed",
-      "value": "Changed linked discussion group"
+      "value": "Cambió el grupo de discusión vinculado"
     },
     {
       "name": "ga_event_link_edited",
-      "value": "Edited an invite link"
+      "value": "Editó un enlace de invitación"
     },
     {
       "name": "ga_event_link_revoked",
-      "value": "Revoked an invite link"
+      "value": "Revocó un enlace de invitación"
     },
     {
       "name": "ga_event_link_deleted",
-      "value": "Deleted an invite link"
+      "value": "Eliminó un enlace de invitación"
     },
     {
       "name": "ga_event_topic_created",
-      "value": "Created a topic"
+      "value": "Creó un tema"
     },
     {
       "name": "ga_event_topic_edited",
-      "value": "Edited a topic"
+      "value": "Editó un tema"
     },
     {
       "name": "ga_event_topic_closed_toggled",
-      "value": "Closed or reopened a topic"
+      "value": "Cerró o reabrió un tema"
     },
     {
       "name": "ga_event_topic_hidden_toggled",
-      "value": "Hid or unhid a topic"
+      "value": "Ocultó o mostró un tema"
     },
     {
       "name": "ga_event_topic_deleted",
-      "value": "Deleted a topic"
+      "value": "Eliminó un tema"
     },
     {
       "name": "ga_event_topic_pinned",
-      "value": "Pinned or unpinned a topic"
+      "value": "Fijó o desfijó un tema"
     },
     {
       "name": "ga_event_unknown",
-      "value": "Other admin action"
+      "value": "Otra acción de administración"
     },
     {
       "name": "ga_safety_section_abuse",
-      "value": "Anti-Spam"
+      "value": "Antispam"
     },
     {
       "name": "ga_safety_antispam",
-      "value": "Aggressive Anti-Spam"
+      "value": "Antispam agresivo"
     },
     {
       "name": "ga_safety_antispam_sub",
-      "value": "Let Telegram automatically remove suspected spam. Appeals are available in Recent Actions."
+      "value": "Deja que Telegram elimine automáticamente el posible spam. Puedes apelar en Acciones recientes."
     },
     {
       "name": "ga_safety_section_privacy",
-      "value": "Privacy & Visibility"
+      "value": "Privacidad y visibilidad"
     },
     {
       "name": "ga_safety_hide_members",
-      "value": "Hide Members"
+      "value": "Ocultar miembros"
     },
     {
       "name": "ga_safety_hide_members_sub",
-      "value": "Only admins can view the full member list"
+      "value": "Solo los administradores pueden ver la lista completa de miembros"
     },
     {
       "name": "ga_safety_section_messages",
-      "value": "Content Protection"
+      "value": "Protección de contenido"
     },
     {
       "name": "ga_safety_protected_content",
-      "value": "Restrict Saving Content"
+      "value": "Restringir guardar contenido"
     },
     {
       "name": "ga_safety_protected_content_sub",
-      "value": "Prevent members from forwarding, saving, or copying messages and media"
+      "value": "Impide que los miembros reenvíen, guarden o copien mensajes y contenido multimedia"
     },
     {
       "name": "ga_safety_view_events",
-      "value": "View Recent Actions & Appeals"
+      "value": "Ver acciones recientes y apelaciones"
     },
     {
       "name": "ga_safety_footer_note",
-      "value": "Some options depend on group size and Telegram eligibility and will appear disabled when unavailable."
+      "value": "Algunas opciones dependen del tamaño del grupo y de la elegibilidad de Telegram; aparecerán desactivadas si no están disponibles."
     },
     {
       "name": "ga_reactions_members_can",
-      "value": "Allowed Reactions"
+      "value": "Reacciones permitidas"
     },
     {
       "name": "ga_reactions_some",
-      "value": "Only selected reactions"
+      "value": "Solo reacciones seleccionadas"
     },
     {
       "name": "ga_reactions_selected_count",
-      "value": "%s reactions selected"
+      "value": "%s reacciones seleccionadas"
     },
     {
       "name": "ga_reactions_footer_note",
-      "value": "When disabled, members cannot add reactions to messages in this chat."
+      "value": "Al desactivarlo, los miembros no podrán añadir reacciones a los mensajes de este chat."
     },
     {
       "name": "ga_topics_mode_section",
-      "value": "Topics Mode"
+      "value": "Modo de temas"
     },
     {
       "name": "ga_topics_mode_toggle",
-      "value": "Enable Topics"
+      "value": "Activar temas"
     },
     {
       "name": "ga_topics_mode_note",
-      "value": "Organize group messages into separate topic threads. Admins can pin or hide topics."
+      "value": "Organiza los mensajes del grupo en hilos de temas separados. Los administradores pueden fijar u ocultar temas."
     },
     {
       "name": "ga_topics_disabled_linked",
-      "value": "Unlink this group from its channel before enabling Topics."
+      "value": "Desvincula este grupo de su canal antes de activar los temas."
     },
     {
       "name": "ga_join_to_send",
-      "value": "Join to Send Messages"
+      "value": "Unirse para enviar mensajes"
     },
     {
       "name": "ga_join_to_send_sub",
-      "value": "Require visitors in a linked discussion group to join before sending messages"
+      "value": "Exigir que los visitantes de un grupo de discusión vinculado se unan antes de enviar mensajes"
     },
     {
       "name": "ga_discussion_section",
-      "value": "Discussion Group"
+      "value": "Grupo de discusión"
     },
     {
       "name": "ga_discussion_group",
-      "value": "Discussion Group"
+      "value": "Grupo de discusión"
     },
     {
       "name": "ga_not_linked",
-      "value": "Not linked"
+      "value": "Sin vincular"
     },
     {
       "name": "ga_linked_channel",
-      "value": "Linked Channel"
+      "value": "Canal vinculado"
     },
     {
       "name": "ga_discussion_link_from_channel",
-      "value": "To change or unlink the discussion group, manage it from the linked channel."
+      "value": "Para cambiar o desvincular el grupo de discusión, gestiónalo desde el canal vinculado."
     },
     {
       "name": "ga_discussion_unavailable_forum",
-      "value": "Forum groups cannot be linked as a channel discussion group."
+      "value": "Los grupos con temas no pueden vincularse como grupo de discusión de un canal."
     },
     {
       "name": "ga_pick_discussion_title",
-      "value": "Choose Discussion Group"
+      "value": "Elegir grupo de discusión"
     },
     {
       "name": "ga_no_suitable_discussions",
-      "value": "No suitable supergroups found (must be owned by you and not a forum)"
+      "value": "No se encontraron supergrupos adecuados (debes ser el propietario y no debe ser un foro)"
     },
     {
       "name": "ga_unlink_discussion",
-      "value": "Unlink Discussion Group"
+      "value": "Desvincular grupo de discusión"
     },
     {
       "name": "ga_unlink_discussion_q",
-      "value": "Unlink Discussion Group?"
+      "value": "¿Desvincular grupo de discusión?"
     },
     {
       "name": "ga_unlink_discussion_hint",
-      "value": "New channel posts will no longer appear in the group. Existing messages remain intact."
+      "value": "Las nuevas publicaciones del canal dejarán de aparecer en el grupo. Los mensajes existentes permanecerán intactos."
     },
     {
       "name": "ga_danger_section",
-      "value": "Danger Zone"
+      "value": "Zona de peligro"
     },
     {
       "name": "ga_ownership_creator_only",
-      "value": "Only the owner can transfer ownership or delete this group."
+      "value": "Solo el propietario puede transferir la propiedad o eliminar este grupo."
     },
     {
       "name": "ga_transfer_title",
-      "value": "Transfer Ownership"
+      "value": "Transferir propiedad"
     },
     {
       "name": "ga_transfer_entry_sub",
-      "value": "Transfer creator rights to another member"
+      "value": "Transferir los derechos de propietario a otro miembro"
     },
     {
       "name": "ga_transfer_desc",
-      "value": "The selected member will become the new owner and your role will change to administrator. Two-step verification password is required."
+      "value": "El miembro seleccionado se convertirá en el nuevo propietario y tu rol cambiará a administrador. Se requiere la contraseña de verificación en dos pasos."
     },
     {
       "name": "ga_transfer_pick_recipient",
-      "value": "Choose New Owner"
+      "value": "Elegir nuevo propietario"
     },
     {
       "name": "ga_recipient_admin",
-      "value": "Admin"
+      "value": "Administrador"
     },
     {
       "name": "ga_recipient_member",
-      "value": "Member"
+      "value": "Miembro"
     },
     {
       "name": "ga_transfer_elig_ok",
-      "value": "Your account is eligible to transfer ownership."
+      "value": "Tu cuenta cumple los requisitos para transferir la propiedad."
     },
     {
       "name": "ga_transfer_elig_2fa_needed",
-      "value": "Enable Two-Step Verification in Privacy & Security before transferring ownership."
+      "value": "Activa la verificación en dos pasos en Privacidad y seguridad antes de transferir la propiedad."
     },
     {
       "name": "ga_transfer_elig_pw_fresh",
-      "value": "Your 2FA password was changed too recently. Try again in %s."
+      "value": "Tu contraseña 2FA se cambió demasiado recientemente. Inténtalo de nuevo en %s."
     },
     {
       "name": "ga_transfer_elig_session_fresh",
-      "value": "This session is too new. Try again in %s."
+      "value": "Esta sesión es demasiado reciente. Inténtalo de nuevo en %s."
     },
     {
       "name": "ga_transfer_elig_unknown",
-      "value": "Unable to verify transfer eligibility right now."
+      "value": "No se puede verificar la elegibilidad para la transferencia en este momento."
     },
     {
       "name": "ga_transfer_headline",
-      "value": "Transfer ownership to %s"
+      "value": "Transferir propiedad a %s"
     },
     {
       "name": "ga_transfer_ack",
-      "value": "I understand I cannot reclaim ownership myself"
+      "value": "Entiendo que no podré recuperar la propiedad por mí mismo"
     },
     {
       "name": "ga_transfer_next_verify",
-      "value": "Continue to Password Verification"
+      "value": "Continuar a la verificación de contraseña"
     },
     {
       "name": "ga_transfer_verify_2fa",
-      "value": "Verify 2FA Password"
+      "value": "Verificar contraseña 2FA"
     },
     {
       "name": "ga_transfer_2fa_hint",
-      "value": "Enter your Telegram Two-Step Verification password to confirm."
+      "value": "Introduce tu contraseña de verificación en dos pasos de Telegram para confirmar."
     },
     {
       "name": "ga_transfer_password_hint",
-      "value": "2FA Password"
+      "value": "Contraseña 2FA"
     },
     {
       "name": "ga_transfer_confirm_btn",
-      "value": "Confirm Transfer"
+      "value": "Confirmar transferencia"
     },
     {
       "name": "ga_transfer_wrong_password",
-      "value": "Incorrect password. Please try again."
+      "value": "Contraseña incorrecta. Inténtalo de nuevo."
     },
     {
       "name": "ga_transfer_done",
-      "value": "Ownership transferred"
+      "value": "Propiedad transferida"
     },
     {
       "name": "ga_transfer_footer_note",
-      "value": "Ownership transfer requires 2FA and Telegram session security checks."
+      "value": "La transferencia de propiedad requiere 2FA y controles de seguridad de sesión de Telegram."
     },
     {
       "name": "ga_please_verify",
-      "value": "Please enter your 2FA password"
+      "value": "Introduce tu contraseña 2FA"
     },
     {
       "name": "ga_dissolve_title",
-      "value": "Delete Group"
+      "value": "Eliminar grupo"
     },
     {
       "name": "ga_dissolve_entry_sub",
-      "value": "Permanently delete the group for everyone"
+      "value": "Eliminar permanentemente el grupo para todos"
     },
     {
       "name": "ga_dissolve_headline",
-      "value": "Delete \"%s\" permanently?"
+      "value": "¿Eliminar \"%s\" permanentemente?"
     },
     {
       "name": "ga_dissolve_impact",
-      "value": "This deletes the group and all messages for all %s members."
+      "value": "Esto eliminará el grupo y todos los mensajes para los %s miembros."
     },
     {
       "name": "ga_dissolve_input_label",
-      "value": "Type the exact group title to confirm"
+      "value": "Escribe el nombre exacto del grupo para confirmar"
     },
     {
       "name": "ga_dissolve_ack",
-      "value": "I understand this action cannot be undone"
+      "value": "Entiendo que esta acción no se puede deshacer"
     },
     {
       "name": "ga_dissolve_confirm_btn",
-      "value": "Delete Group Permanently"
+      "value": "Eliminar grupo permanentemente"
     },
     {
       "name": "ga_dissolve_done",
-      "value": "Group deleted"
+      "value": "Grupo eliminado"
     },
     {
       "name": "ga_dissolve_footer_note",
-      "value": "Once deleted, invite links and history cannot be recovered."
+      "value": "Una vez eliminado, los enlaces de invitación y el historial no se podrán recuperar."
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "Action failed: %s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "Allow live messages"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "Viewers can send comments and reactions during the live stream"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "Allowed %s to speak"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "Audio live"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "Voice stage"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "Cam off"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "Cam on"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "The host has not allowed you to unmute"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "Channel"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "Choose broadcast mode"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "Everyone will be disconnected immediately. This action cannot be undone."
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "End live"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "End live for everyone?"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "Keep live"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "Copy invite link"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "Live chat"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "Disconnect all viewers and end this live stream now"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "Confirm end for all"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "End for everyone"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "Close the stream and disconnect everyone"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "Enter live"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "Keep editing"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "Posted to channel"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "Live chat unavailable"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "This message cannot be posted to live chat right now. Sending it to the channel makes it visible to all subscribers. Continue?"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "Flip"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "Voice chat, camera, and screen sharing"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "Invite link copied"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "No invite link available"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "Join group live"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "You can rejoin anytime from the top bar."
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "Leave live stream?"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "The live stream continues for others"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "Others will remain in the live stream"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "Listening"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "Manage live"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "Manage or leave"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "Live messages turned off"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "Live messages turned on"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "Unmute"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "They will need host permission before unmuting again."
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "In voice live stream"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "Mute participant?"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "New participants can unmute"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "New participants start muted"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "Mute new participants"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "New joiners must be allowed to speak by hosts"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s online"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "Title, messages, mute new joiners, invite link"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "Room settings"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "Enter live title"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "Live title"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "Live title updated"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "RTMP URL & key"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "Hide key"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "Broadcast from OBS or external streaming tools"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "Could not load RTMP credentials"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "Loading RTMP credentials…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "Reset key"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "Stream key reset"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "Reset stream key"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "Keep your server URL and stream key private. Reset immediately if leaked."
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "Server URL"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "Show key"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "Stream key"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "Notifications, chats, and everything on your screen will be visible to everyone in the live stream."
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "Start sharing"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "Share your screen?"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s is speaking"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "Pick how to broadcast. You can manage settings anytime once live."
+    },
+    {
+      "name": "lv_start_now",
+      "value": "Start now"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "This stream is scheduled. Starting now notifies members and begins broadcasting immediately."
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "Start scheduled live now?"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "Stop share"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "View RTMP URL & key"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "Watch live stream"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "%s mensaje(s) seleccionado(s)"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5 s"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "Suscriptores"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "Suscriptores bloqueados"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "Gestionar canal"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "Solicitudes para unirse"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "Tipo de canal y enlace"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "Acciones del propietario"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "Ajustes del canal"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "Suscriptores y permisos"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "Bloquear suscriptores"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "Gestionar mensajes directos"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "No se pudieron cargar algunos detalles. Los datos pueden estar incompletos."
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "No se pudo cargar el estado de este miembro. Reinténtalo."
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "Solo el propietario puede cambiar el enlace público."
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "Este chat tiene varios nombres de usuario; aquí solo se muestra el principal."
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "Permisos guardados, pero no se pudo actualizar el título/etiqueta."
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "Se conservarán %s reacción(es) personalizada(s)/de pago."
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "Mantener vencimiento (hasta %s)"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "Mantener límite (%s usuarios)"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "¿Quitar restricciones del enlace?"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "El enlace dejará de caducar."
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "El límite de usuarios pasará a ser ilimitado."
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "Eliminar permanentemente todos los enlaces revocados creados por %s."
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "Este enlace revocado se eliminará permanentemente."
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "¿Rechazar esta solicitud?"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "Rechazar no bloquea a este usuario."
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "Alcance: todas las solicitudes de \"%s\" (incluidas las no cargadas)."
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "Alcance: todas las solicitudes del chat (incluidas las no cargadas)."
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "Ver todas las solicitudes"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "Cargados: %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "Se requiere actualizar el grupo"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "Continuar y vincular"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "\"%s\" es un grupo básico. Al vincularlo se actualizará a supergrupo y se hará visible el historial."
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "\"%s\" oculta el historial. Al vincularlo será visible para los nuevos miembros."
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "Requiere actualizar y mostrar historial"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "Se mostrará el historial"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "Irreversible: perderás la propiedad inmediatamente."
+    },
+    {
+      "name": "mi_already_members",
+      "value": "Los usuarios seleccionados ya son miembros"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "No se pueden añadir miembros directamente. Usa un enlace de invitación."
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "No se pudo añadir miembros. Reinténtalo."
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "Mensajes directos del canal"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "Todos"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "No leídos"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "Buscar nombre o último mensaje"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "Solo coincide con conversaciones cargadas"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "Coincide con nombres y últimos mensajes"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "Solo conversaciones cargadas"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "Cargar más"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "Cargando…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "No hay más conversaciones"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "Error al cargar más mensajes"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "Aún no hay mensajes directos"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "Los mensajes enviados a este canal aparecerán aquí."
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "No se pudieron cargar los mensajes"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "Comprueba tu conexión e inténtalo de nuevo."
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "Recargar"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "Aún no hay coincidencias"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "Carga mensajes anteriores o prueba otra palabra."
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "No hay conversaciones coincidentes"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "Prueba otro nombre o palabra clave."
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "Limpiar búsqueda"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "No hay no leídos cargados"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "Todas las conversaciones cargadas están leídas."
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "No hay mensajes no leídos"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "Los nuevos mensajes no leídos aparecerán aquí."
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "Ver todas las conversaciones"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "Buscar mensajes directos del canal"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "Salir de la búsqueda"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "Borrar palabra clave"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "Cargando mensajes directos del canal"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "%s sin leer"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "Marcado como no leído"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "Filtrar conversaciones"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "Minimizar"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "Restaurar miniapp"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "Compartir teléfono"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "¿Permitir que «%1$s» acceda a tu número de teléfono?"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "Compartir"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "Ajustes"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "Añadir bot al grupo"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "Añadir bot al canal"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "Elige un grupo o canal para «%1$s»"
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "Añadir como admin"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "Añadir a «%1$s» como admin de «%2$s» con los siguientes permisos:\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "Añadir como admin"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "Bot añadido a «%1$s»"
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "No se pudo añadir el bot"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "No hay grupos disponibles"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "No hay canales que puedas administrar"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "Elegir chat"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "Compartir en…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "No se pudo obtener el usuario del bot"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "¿Salir de la miniapp?"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "Puedes cerrar la miniapp o minimizarla en un botón flotante para que siga ejecutándose en segundo plano."
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "Minimizar y seguir"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "Salir de la miniapp"
     }
   ]
 }

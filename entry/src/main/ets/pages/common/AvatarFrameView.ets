@@ -2,7 +2,9 @@ import { image } from '@kit.ImageKit';
 import { AvLoopVideo } from './AvLoopVideo';
 import { DrawnImageReceiver } from './DrawnImageReceiver';
 import { acquireAvatarFrames, trimAvatarFrames } from '../../services/AvatarFrameStore';
+import { subscribeSharedAvatarVideo } from '../../services/SharedAvatarVideoHub';
 import { AvatarFrameAsset, AvatarFrameLease } from '../../util/avatarFramePool';
+import { SharedAvatarSubscription } from '../../util/sharedAvatarVideo';
 import { chatEnv, ChatEnvMirror } from '../../util/chatEnvMirror';
 import { stickerFrameClock } from '../../util/stickerFrameClock';
 import { alphaClipFps, alphaPlayableIndex } from '../../util/webm/alphaPlayback';
@@ -25,6 +27,8 @@ export struct AvatarFrameView {
   private active: boolean = false;
   private loading: boolean = false;
   private framesUnavailable: boolean = false;
+  private sharedFailed: boolean = false;
+  private sharedSub: SharedAvatarSubscription | null = null;
   private lease: AvatarFrameLease<image.PixelMap> | null = null;
   private asset: AvatarFrameAsset<image.PixelMap> | null = null;
   private timesMs: number[] = [];
@@ -52,7 +56,11 @@ export struct AvatarFrameView {
   @Monitor('paused', 'playbackEnvironmentKey')
   onPlaybackChanged(): void {
     if (!this.env.appIsForeground) { trimAvatarFrames(); }
-    if (this.paused || !this.env.appIsForeground) {
+    const wantPaused: boolean = this.paused || !this.env.appIsForeground;
+    if (this.sharedSub !== null) {
+      this.sharedSub.setPaused(wantPaused);
+    }
+    if (wantPaused) {
       this.stopClock();
       return;
     }
@@ -60,7 +68,9 @@ export struct AvatarFrameView {
       if (this.asset !== null) {
         this.startClock();
       } else if (this.framesUnavailable) {
-        if (this.allowVideoFallback && !this.fallback) {
+        if (this.sharedSub === null && !this.sharedFailed) {
+          this.startSharedVideo();
+        } else if (this.sharedFailed && this.allowVideoFallback && !this.fallback) {
           this.fallback = true;
         }
       } else {
@@ -73,7 +83,7 @@ export struct AvatarFrameView {
   onFallbackPolicyChanged(): void {
     if (!this.active) { return; }
     if (this.allowVideoFallback) {
-      if (this.framesUnavailable && !this.fallback) {
+      if (this.framesUnavailable && this.sharedFailed && !this.fallback) {
         this.fallback = true;
       }
     } else if (this.fallback) {
@@ -93,6 +103,11 @@ export struct AvatarFrameView {
   private clear(): void {
     this.generation++;
     this.stopClock();
+    const sub: SharedAvatarSubscription | null = this.sharedSub;
+    this.sharedSub = null;
+    if (sub !== null) {
+      sub.unsubscribe();
+    }
     this.receiver.setPixels(undefined);
     const held = this.lease;
     this.lease = null;
@@ -105,6 +120,7 @@ export struct AvatarFrameView {
     this.fallback = false;
     this.loading = false;
     this.framesUnavailable = false;
+    this.sharedFailed = false;
     if (held !== null) {
       held.release();
       if (!chatEnv.appIsForeground) { trimAvatarFrames(); }
@@ -156,6 +172,53 @@ export struct AvatarFrameView {
       });
   }
 
+  private startSharedVideo(): void {
+    if (!this.active || this.fallback || this.sharedFailed || this.sharedSub !== null || this.videoPath === '') {
+      return;
+    }
+    const token = this.generation;
+    const maxSide: number = Math.max(96, Math.min(160, Math.round(this.getUIContext().vp2px(this.avatarSize))));
+    const sub: SharedAvatarSubscription | null = subscribeSharedAvatarVideo(this.videoPath, maxSide, {
+      paused: this.paused || !this.env.appIsForeground,
+      onFrame: (pm: image.PixelMap | undefined, width: number, height: number): void => {
+        if (!this.active || token !== this.generation) { return; }
+        try {
+          this.receiver.bind(this.getUIContext(), this.avatarSize, this.avatarSize, ImageFit.Cover, true);
+          this.receiver.setPixels(pm, width, height);
+        } catch (_e) {}
+      },
+      onWorking: (): void => {
+        if (!this.active || token !== this.generation) { return; }
+        if (!this.reportedWorking) {
+          this.reportedWorking = true;
+          this.onWorking();
+        }
+      },
+      onFailed: (): void => {
+        if (!this.active || token !== this.generation) { return; }
+        this.sharedSub = null;
+        this.sharedFailed = true;
+        this.receiver.setPixels(undefined);
+        if (this.allowVideoFallback && !this.fallback) {
+          this.fallback = true;
+        }
+      }
+    });
+    if (sub === null) {
+      if (!this.active || token !== this.generation) { return; }
+      this.sharedFailed = true;
+      if (this.allowVideoFallback && !this.fallback) {
+        this.fallback = true;
+      }
+      return;
+    }
+    if (!this.active || token !== this.generation) {
+      sub.unsubscribe();
+      return;
+    }
+    this.sharedSub = sub;
+  }
+
   private load(): void {
     if (!this.active || this.loading || this.fallback || this.asset !== null ||
       this.paused || !this.env.appIsForeground || this.videoPath === '') { return; }
@@ -172,9 +235,7 @@ export struct AvatarFrameView {
             held.release();
             this.lease = null;
             this.framesUnavailable = true;
-            if (this.allowVideoFallback) {
-              this.fallback = true;
-            }
+            this.startSharedVideo();
             return;
           }
           const times: number[] = [];

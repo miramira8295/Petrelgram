@@ -67,6 +67,7 @@ export struct GroupInfoEditPage {
   private chatId: number = 0;
   private initialized: boolean = false;
   private active: boolean = false;
+  private openedDirectlyInType: boolean = false;
   private usernameTimer: number = -1;
 
   aboutToAppear(): void { this.active = true; }
@@ -82,7 +83,8 @@ export struct GroupInfoEditPage {
     const param = ctx.pathInfo.param as InfoEditParam | undefined;
     if (this.initialized && (param?.chatId ?? 0) === this.chatId) { return; }
     this.chatId = param?.chatId ?? 0;
-    this.mode = param?.initialTab === 'type' ? 'type' : 'info';
+    this.openedDirectlyInType = param?.initialTab === 'type';
+    this.mode = this.openedDirectlyInType ? 'type' : 'info';
     this.initialized = true;
     this.load();
   }
@@ -128,8 +130,30 @@ export struct GroupInfoEditPage {
     }).catch((): void => {});
   }
 
+  private canEditInfo(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && (snap.viewerIsCreator || snap.viewerRights.changeInfo);
+  }
+
+  private canEditJoinByRequest(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && snap.chatKind === 'supergroup' &&
+      (snap.viewerIsCreator || snap.viewerRights.restrictMembers);
+  }
+
+  private canEditAllHistory(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && snap.chatKind === 'supergroup' && this.origUsername === '' &&
+      (snap.viewerIsCreator || snap.viewerRights.changeInfo);
+  }
+
+  private canManageInvites(): boolean {
+    const snap = this.snapshot;
+    return snap !== null && (snap.viewerIsCreator || snap.viewerRights.inviteUsers);
+  }
+
   private pickAvatar(): void {
-    if (this.saving || this.chatId === 0) { return; }
+    if (this.saving || this.chatId === 0 || !this.canEditInfo()) { return; }
     const picker = new photoAccessHelper.PhotoViewPicker();
     const opts = new photoAccessHelper.PhotoSelectOptions();
     opts.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE;
@@ -165,18 +189,24 @@ export struct GroupInfoEditPage {
   }
 
   private hasInfoChanges(): boolean {
-    return this.draftTitle.trim() !== this.origTitle.trim() ||
-      this.draftBio.trim() !== this.origBio.trim();
+    return this.canEditInfo() && (
+      this.draftTitle.trim() !== this.origTitle.trim() ||
+      this.draftBio.trim() !== this.origBio.trim()
+    );
   }
 
   private hasTypeChanges(): boolean {
-    if (this.snapshot === null || this.snapshot.chatKind !== 'supergroup') { return false; }
+    const snap = this.snapshot;
+    if (snap === null || !snap.viewerIsCreator ||
+      (snap.chatKind !== 'supergroup' && snap.chatKind !== 'channel')) {
+      return false;
+    }
     const targetUsername = this.isPublicDraft ? this.draftUsername.trim() : '';
     return targetUsername !== this.origUsername;
   }
 
-  private saveInfo(confirmedClearBio: boolean = false): void {
-    if (this.saving || !this.hasInfoChanges()) { return; }
+  private async saveInfo(confirmedClearBio: boolean = false): Promise<void> {
+    if (this.saving || !this.canEditInfo() || !this.hasInfoChanges()) { return; }
     const nextTitle = this.draftTitle.trim();
     const nextBio = this.draftBio.trim();
     if (nextTitle === '') {
@@ -189,24 +219,30 @@ export struct GroupInfoEditPage {
       return;
     }
     this.saving = true;
-    const tasks: Promise<void>[] = [];
+    const errors: string[] = [];
     if (nextTitle !== this.origTitle.trim()) {
-      tasks.push(setChatTitle(this.chatId, nextTitle));
+      try {
+        await setChatTitle(this.chatId, nextTitle);
+        this.origTitle = nextTitle;
+      } catch (e) {
+        errors.push((e as TdError).message);
+      }
     }
     if (nextBio !== this.origBio.trim()) {
-      tasks.push(setChatDescription(this.chatId, nextBio));
+      try {
+        await setChatDescription(this.chatId, nextBio);
+        this.origBio = nextBio;
+      } catch (e) {
+        errors.push((e as TdError).message);
+      }
     }
-    Promise.all(tasks).then((): void => {
-      if (!this.active) { return; }
-      this.saving = false;
-      this.origTitle = nextTitle;
-      this.origBio = nextBio;
+    if (!this.active) { return; }
+    this.saving = false;
+    if (errors.length > 0) {
+      showToast(gaErrorText(errors[0], str('ga_failed')), 1800);
+    } else {
       showToast(str('ga_saved'), 1400);
-    }).catch((err: TdError): void => {
-      if (!this.active) { return; }
-      this.saving = false;
-      showToast(gaErrorText(err.message, str('ga_failed')), 1800);
-    });
+    }
   }
 
   private onUsernameInput(value: string): void {
@@ -226,7 +262,7 @@ export struct GroupInfoEditPage {
 
   private saveType(confirmedPrivate: boolean = false): void {
     const snap = this.snapshot;
-    if (this.saving || snap === null || snap.supergroupId === 0) { return; }
+    if (this.saving || snap === null || snap.supergroupId === 0 || !snap.viewerIsCreator) { return; }
     const nextUsername = this.isPublicDraft ? this.draftUsername.trim() : '';
     if (this.origUsername !== '' && nextUsername === '' && !confirmedPrivate) {
       this.confirmKind = 'makePrivate';
@@ -253,13 +289,13 @@ export struct GroupInfoEditPage {
     }).catch((err: TdError): void => {
       if (!this.active) { return; }
       this.saving = false;
-      showToast(err.message || str('ga_failed'), 1800);
+      showToast(gaErrorText(err.message, str('ga_failed')), 1800);
     });
   }
 
   private toggleJoinApproval(next: boolean): void {
     const snap = this.snapshot;
-    if (snap === null || snap.supergroupId === 0) { return; }
+    if (snap === null || snap.supergroupId === 0 || !this.canEditJoinByRequest()) { return; }
     const prev = this.joinByRequest;
     this.joinByRequest = next;
     setJoinByRequest(snap.supergroupId, next).catch((err: TdError): void => {
@@ -271,7 +307,7 @@ export struct GroupInfoEditPage {
 
   private toggleAllHistory(next: boolean): void {
     const snap = this.snapshot;
-    if (snap === null || snap.supergroupId === 0 || this.origUsername !== '') { return; }
+    if (snap === null || snap.supergroupId === 0 || !this.canEditAllHistory()) { return; }
     const prev = this.allHistory;
     this.allHistory = next;
     setAllHistoryAvailable(snap.supergroupId, next).catch((err: TdError): void => {
@@ -353,15 +389,17 @@ export struct GroupInfoEditPage {
                     .textAlign(TextAlign.Center).padding({ left: 10, right: 10 });
                 }.width('100%').padding({ top: 18, bottom: 10 }).alignItems(HorizontalAlign.Center);
 
-                GaNavRow({
-                  icon: 'sys.symbol.link',
-                  tint: 'green',
-                  title: str('ga_invite_links_title'),
-                  showDivider: this.snapshot.viewerIsCreator,
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_INVITE_LINKS_DEST, { 'chatId': this.chatId });
-                  }
-                });
+                if (this.canManageInvites()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.link',
+                    tint: 'green',
+                    title: str('ga_invite_links_title'),
+                    showDivider: this.snapshot.viewerIsCreator,
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_INVITE_LINKS_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
                 if (this.snapshot.viewerIsCreator) {
                   GaNavRow({
                     icon: 'sys.symbol.arrow_up_circle',
@@ -379,16 +417,40 @@ export struct GroupInfoEditPage {
                     .width('100%').padding({ top: 4, left: 4, right: 4 });
                 }
               } else {
-                GaSectionHeader({ title: str('ga_group_type_title') });
+                if (!this.snapshot.fullInfoLoaded) {
+                  GaStatusNotice({
+                    icon: 'sys.symbol.exclamationmark_triangle',
+                    tint: 'orange',
+                    message: str('ga_full_info_stale'),
+                    actionText: str('settings_retry'),
+                    onAction: (): void => { this.load(); }
+                  });
+                }
+                GaSectionHeader({ title: this.snapshot.chatKind === 'channel' ? str('ga_channel_type_and_link') : str('ga_group_type_title') });
                 GaToggleRow({
-                  icon: 'sys.symbol.globe_badge_heart',
+                  icon: 'sys.symbol.globe_badge_message',
                   tint: 'blue',
                   title: str('ga_public_group'),
                   subtitle: this.isPublicDraft ? str('ga_public_group_desc') : str('ga_private_group_desc'),
                   rowValue: this.isPublicDraft,
+                  rowEnabled: this.snapshot.viewerIsCreator && !this.saving,
                   showDivider: false,
                   onToggle: (v: boolean): void => { this.isPublicDraft = v; }
                 });
+                if (!this.snapshot.viewerIsCreator) {
+                  GaStatusNotice({
+                    icon: 'sys.symbol.info_circle',
+                    tint: 'neutral',
+                    message: str('ga_owner_only_username_hint')
+                  });
+                }
+                if (this.snapshot.hasMultipleUsernames) {
+                  GaStatusNotice({
+                    icon: 'sys.symbol.info_circle',
+                    tint: 'neutral',
+                    message: str('ga_multi_usernames_note')
+                  });
+                }
 
                 if (this.isPublicDraft) {
                   GaSectionHeader({ title: str('ga_public_address') });
@@ -396,6 +458,7 @@ export struct GroupInfoEditPage {
                     Text('t.me/').fontSize(15).fontColor(COLOR_TEXT_SECONDARY);
                     TextInput({ placeholder: str('ga_public_username'), text: this.draftUsername })
                       .fontSize(15).backgroundColor(Color.Transparent).layoutWeight(1)
+                      .enabled(this.snapshot.viewerIsCreator && !this.saving)
                       .onChange((v: string): void => { this.onUsernameInput(v); });
                   }
                   .width('100%').height(46).padding({ left: 14, right: 14 })
@@ -410,44 +473,54 @@ export struct GroupInfoEditPage {
                   }
                 }
 
-                GaSectionHeader({ title: str('ga_join_conditions') });
-                GaToggleRow({
-                  icon: 'sys.symbol.person_badge_plus',
-                  tint: 'green',
-                  title: str('ga_direct_join_approval'),
-                  subtitle: str('ga_direct_join_approval_note'),
-                  rowValue: this.joinByRequest,
-                  onToggle: (v: boolean): void => { this.toggleJoinApproval(v); }
-                });
-                GaNavRow({
-                  icon: 'sys.symbol.link',
-                  tint: 'purple',
-                  title: str('ga_invite_links_title'),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_INVITE_LINKS_DEST, { 'chatId': this.chatId });
+                if (this.snapshot.chatKind === 'supergroup' || this.canManageInvites()) {
+                  GaSectionHeader({ title: str('ga_join_conditions') });
+                  if (this.snapshot.chatKind === 'supergroup') {
+                    GaToggleRow({
+                      icon: 'sys.symbol.person_badge_plus',
+                      tint: 'green',
+                      title: str('ga_direct_join_approval'),
+                      subtitle: str('ga_direct_join_approval_note'),
+                      rowValue: this.joinByRequest,
+                      rowEnabled: this.canEditJoinByRequest(),
+                      showDivider: this.canManageInvites(),
+                      onToggle: (v: boolean): void => { this.toggleJoinApproval(v); }
+                    });
                   }
-                });
-                GaNavRow({
-                  icon: 'sys.symbol.person_badge_plus',
-                  tint: 'orange',
-                  title: str('ga_join_requests_title'),
-                  valueText: this.snapshot.pendingJoinRequestsCount > 0
-                    ? String(this.snapshot.pendingJoinRequestsCount) : '',
-                  showDivider: false,
-                  onTap: (): void => { navigateToGroupJoinRequests(this.chatId); }
-                });
+                  if (this.canManageInvites()) {
+                    GaNavRow({
+                      icon: 'sys.symbol.link',
+                      tint: 'purple',
+                      title: str('ga_invite_links_title'),
+                      onTap: (): void => {
+                        navigateToGroupAdminSub(GROUP_INVITE_LINKS_DEST, { 'chatId': this.chatId });
+                      }
+                    });
+                    GaNavRow({
+                      icon: 'sys.symbol.person_badge_plus',
+                      tint: 'orange',
+                      title: this.snapshot.chatKind === 'channel' ? str('ga_channel_join_requests') : str('ga_join_requests_title'),
+                      valueText: this.snapshot.pendingJoinRequestsCount > 0
+                        ? String(this.snapshot.pendingJoinRequestsCount) : '',
+                      showDivider: false,
+                      onTap: (): void => { navigateToGroupJoinRequests(this.chatId); }
+                    });
+                  }
+                }
 
-                GaSectionHeader({ title: str('ga_chat_history') });
-                GaToggleRow({
-                  icon: 'sys.symbol.clock',
-                  tint: 'neutral',
-                  title: str('ga_history_visible_new'),
-                  subtitle: this.origUsername !== '' ? str('ga_history_public_locked') : str('ga_history_private_note'),
-                  rowValue: this.origUsername !== '' ? true : this.allHistory,
-                  rowEnabled: this.origUsername === '',
-                  showDivider: false,
-                  onToggle: (v: boolean): void => { this.toggleAllHistory(v); }
-                });
+                if (this.snapshot.chatKind === 'supergroup') {
+                  GaSectionHeader({ title: str('ga_chat_history') });
+                  GaToggleRow({
+                    icon: 'sys.symbol.clock',
+                    tint: 'neutral',
+                    title: str('ga_history_visible_new'),
+                    subtitle: this.origUsername !== '' ? str('ga_history_public_locked') : str('ga_history_private_note'),
+                    rowValue: this.origUsername !== '' ? true : this.allHistory,
+                    rowEnabled: this.canEditAllHistory(),
+                    showDivider: false,
+                    onToggle: (v: boolean): void => { this.toggleAllHistory(v); }
+                  });
+                }
               }
             }
             .width('100%')
@@ -462,6 +535,15 @@ export struct GroupInfoEditPage {
         } else {
           Scroll() {
             Column({ space: 10 }) {
+              if (!this.snapshot.fullInfoLoaded) {
+                GaStatusNotice({
+                  icon: 'sys.symbol.exclamationmark_triangle',
+                  tint: 'orange',
+                  message: str('ga_full_info_stale'),
+                  actionText: str('settings_retry'),
+                  onAction: (): void => { this.load(); }
+                });
+              }
               Column({ space: 8 }) {
                 AvatarView({
                   avatarPath: this.avatarPath,
@@ -471,13 +553,15 @@ export struct GroupInfoEditPage {
                   colorSeed: this.chatId,
                   avatarSize: 78
                 });
-                Row({ space: 5 }) {
-                  SymbolGlyph($r('sys.symbol.camera')).fontSize(15).fontColor([gaIconFg('green', this.appDark)]);
-                  Text($r('app.string.ga_change_avatar'))
-                    .fontSize(14).fontWeight(FontWeight.Medium).fontColor(gaIconFg('green', this.appDark));
+                if (this.canEditInfo()) {
+                  Row({ space: 5 }) {
+                    SymbolGlyph($r('sys.symbol.camera')).fontSize(15).fontColor([gaIconFg('green', this.appDark)]);
+                    Text($r('app.string.ga_change_avatar'))
+                      .fontSize(14).fontWeight(FontWeight.Medium).fontColor(gaIconFg('green', this.appDark));
+                  }
+                  .padding({ left: 10, right: 10, top: 6, bottom: 6 })
+                  .onClick((): void => { this.pickAvatar(); });
                 }
-                .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-                .onClick((): void => { this.pickAvatar(); });
               }
               .width('100%').padding({ top: 12, bottom: 8 }).alignItems(HorizontalAlign.Center);
 
@@ -485,12 +569,14 @@ export struct GroupInfoEditPage {
               TextInput({ placeholder: str('ng_group_name'), text: this.draftTitle })
                 .fontSize(15.5).height(46).padding({ left: 14, right: 14 })
                 .borderRadius(14).backgroundColor(gaSurfaceBg(this.appDark))
+                .enabled(this.canEditInfo() && !this.saving)
                 .onChange((v: string): void => { this.draftTitle = v; });
 
               GaSectionHeader({ title: str('ga_group_bio') });
               TextArea({ placeholder: str('ga_group_bio'), text: this.draftBio })
                 .fontSize(15).height(96).padding(12)
                 .borderRadius(14).backgroundColor(gaSurfaceBg(this.appDark))
+                .enabled(this.canEditInfo() && !this.saving)
                 .onChange((v: string): void => { this.draftBio = v; });
 
               Text($r('app.string.ga_info_visible_note'))
@@ -499,23 +585,26 @@ export struct GroupInfoEditPage {
 
               GaSectionHeader({ title: str('ga_joining_group') });
               GaNavRow({
-                icon: 'sys.symbol.globe_badge_heart',
+                icon: 'sys.symbol.globe_badge_message',
                 tint: 'blue',
-                title: str('ga_group_type_and_join'),
+                title: this.snapshot.chatKind === 'channel' ? str('ga_channel_type_and_link') : str('ga_group_type_and_join'),
                 valueText: this.snapshot.chatKind === 'basic'
                   ? str('ga_kind_basic')
                   : (this.origUsername !== '' ? str('ga_public_group') : str('ga_private_group')),
+                showDivider: this.canManageInvites(),
                 onTap: (): void => { this.mode = 'type'; }
               });
-              GaNavRow({
-                icon: 'sys.symbol.link',
-                tint: 'purple',
-                title: str('ga_invite_links_title'),
-                showDivider: false,
-                onTap: (): void => {
-                  navigateToGroupAdminSub(GROUP_INVITE_LINKS_DEST, { 'chatId': this.chatId });
-                }
-              });
+              if (this.canManageInvites()) {
+                GaNavRow({
+                  icon: 'sys.symbol.link',
+                  tint: 'purple',
+                  title: str('ga_invite_links_title'),
+                  showDivider: false,
+                  onTap: (): void => {
+                    navigateToGroupAdminSub(GROUP_INVITE_LINKS_DEST, { 'chatId': this.chatId });
+                  }
+                });
+              }
             }
             .width('100%')
             .padding({
@@ -529,15 +618,20 @@ export struct GroupInfoEditPage {
         }
 
         GaPageHeader({
-          title: this.mode === 'type' ? str('ga_group_type_and_join') : str('ga_edit_group_info'),
-          actionText: this.loadState === 'ready' && !(this.mode === 'type' && this.snapshot?.chatKind === 'basic')
-            ? str('save') : '',
+          title: this.mode === 'type'
+            ? (this.snapshot?.chatKind === 'channel' ? str('ga_channel_type_and_link') : str('ga_group_type_and_join'))
+            : str('ga_edit_group_info'),
+          actionText: this.loadState === 'ready' && (
+            this.mode === 'type'
+              ? (this.snapshot !== null && this.snapshot.chatKind !== 'basic' && this.snapshot.viewerIsCreator)
+              : this.canEditInfo()
+          ) ? str('save') : '',
           actionEnabled: this.mode === 'type'
             ? (this.hasTypeChanges() && !this.saving)
             : (this.hasInfoChanges() && !this.saving),
           busy: this.saving,
           onBack: (): void => {
-            if (this.mode === 'type') { this.mode = 'info'; }
+            if (this.mode === 'type' && !this.openedDirectlyInType) { this.mode = 'info'; }
             else { this.navStack?.pop(); }
           },
           onAction: (): void => {
@@ -559,7 +653,20 @@ export struct GroupInfoEditPage {
     }
     .hideTitleBar(true)
     .onReady((ctx: NavDestinationContext): void => { this.handleReady(ctx); })
-    .onShown((): void => { markChatDestShown(this.chatDestToken); })
-    .onHidden((): void => { markChatDestHidden(this.chatDestToken, false); });
+    .onShown((): void => {
+      markChatDestShown(this.chatDestToken);
+      if (this.initialized && this.loadState === 'ready' &&
+        !this.hasInfoChanges() && !this.hasTypeChanges() && !this.saving) {
+        this.load();
+      }
+    })
+    .onHidden((): void => { markChatDestHidden(this.chatDestToken, false); })
+    .onBackPressed((): boolean => {
+      if (this.mode === 'type' && !this.openedDirectlyInType) {
+        this.mode = 'info';
+        return true;
+      }
+      return false;
+    });
   }
 }

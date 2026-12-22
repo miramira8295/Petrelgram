@@ -110,8 +110,16 @@ export default function searchPresentationTest() {
       expect(searchExcerpt(undefined, '电影')).assertEqual('');
       expect(searchExcerpt(null, null)).assertEqual('');
     });
-    it('Unicode case expansion never highlights the wrong positions', 0, () => {
-      expect(searchSegments('İmovie', 'movie').some(p => p.hit)).assertFalse();
+    it('Unicode case expansion maps offsets accurately without shifting highlights', 0, () => {
+      const parts = searchSegments('İmovie', 'movie');
+      const hit = parts.find(p => p.hit);
+      expect(hit !== undefined && hit.text === 'movie').assertTrue();
+      expect(parts.map(p => p.text).join('')).assertEqual('İmovie');
+
+      const istanbul = searchSegments('İstanbul', 'stan');
+      const stanHit = istanbul.find(p => p.hit);
+      expect(stanHit !== undefined && stanHit.text === 'stan').assertTrue();
+      expect(istanbul.map(p => p.text).join('')).assertEqual('İstanbul');
     });
     it('emoji and repeated matches preserve all text', 0, () => {
       const parts = searchSegments('🎬电影🎬电影', '电影');

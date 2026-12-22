@@ -198,8 +198,14 @@ struct ChatHeaderMenu {
     return menuWidthFor([
       str('cp_search'), str('cp_hide_pinned'), str('cp_show_pinned'),
       str('cp_updating_notifications'), str('cp_unmute'), str('cp_mute'),
-      str('cl_add_to_folder'), str('cp_auto_delete'), str('cp_jump_to_date'),
-      str('ga_title'), str('ga_join_requests_title'),
+      str('cl_add_to_folder'),
+      this.autoDeleteLabel !== '' ? `${str('cp_auto_delete')} · ${this.autoDeleteLabel}` : str('cp_auto_delete'),
+      str('cp_jump_to_date'),
+      str('ga_title'), str('ga_channel_title'),
+      this.pendingRequestsCount > 0
+        ? `${this.isChannel ? str('ga_channel_join_requests') : str('ga_join_requests_title')} (${this.pendingRequestsCount})`
+        : (this.isChannel ? str('ga_channel_join_requests') : str('ga_join_requests_title')),
+      str('ga_channel_join_requests'),
       str('cp_stop_location'),
       str('cp_translate_chat_off'), str('cp_translate_chat_on'),
       str('cp_clear_history'), str('cp_leave_channel'), str('cp_leave_group')
@@ -237,12 +243,14 @@ struct ChatHeaderMenu {
           this.pinnedHidden ? str('cp_show_pinned') : str('cp_hide_pinned'), false, this.onTogglePinned);
         Divider().color($r('app.color.divider')).strokeWidth(0.7);
         if (this.canManageGroup) {
-          actionMenuRow('sys.symbol.shield_checkered', str('ga_title'), false, this.onGroupAdmin);
+          actionMenuRow('sys.symbol.shield_checkered',
+            this.isChannel ? str('ga_channel_title') : str('ga_title'), false, this.onGroupAdmin);
           Divider().color($r('app.color.divider')).strokeWidth(0.7);
         }
         if (this.pendingRequestsCount > 0) {
           actionMenuRow('sys.symbol.person_badge_plus',
-            `${str('ga_join_requests_title')} (${this.pendingRequestsCount})`, false, this.onJoinRequests);
+            `${this.isChannel ? str('ga_channel_join_requests') : str('ga_join_requests_title')} (${this.pendingRequestsCount})`,
+            false, this.onJoinRequests);
           Divider().color($r('app.color.divider')).strokeWidth(0.7);
         }
         this.folderParentRow();

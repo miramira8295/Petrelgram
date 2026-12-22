@@ -24,8 +24,8 @@ import {
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
   GA_HEADER_H, GaDivider, GaPageHeader, GaSegmentedControl, GaStatusNotice,
   gaDangerColor, gaErrorText, gaFormatDateTime, gaHorizontalPad, gaIconFg, gaPageBg,
@@ -204,6 +204,8 @@ export struct GroupEventLogPage {
   @State private selectedEvent: ChatEventItem | null = null;
   @State private appealing: boolean = false;
   @State private userEpoch: number = 0;
+  @State private scrollViewH: number = 0;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
 
   private eventsData: KeyedListDataSource<ChatEventItem> = new KeyedListDataSource<ChatEventItem>('ga-events');
   private chatId: number = 0;
@@ -610,10 +612,10 @@ export struct GroupEventLogPage {
                 .layoutWeight(1);
               Text(this.selectedEvent.beforeText !== '' ? this.selectedEvent.beforeText : '—')
                 .fontSize(13)
-                .fontColor(gaIconFg('green', this.appDark))
+                .fontColor(COLOR_TEXT_SECONDARY)
                 .padding({ left: 8, right: 8, top: 3, bottom: 3 })
                 .borderRadius(8)
-                .backgroundColor(gaSoftFill('green', this.appDark))
+                .backgroundColor(gaSurfaceBg(this.appDark))
                 .constraintSize({ maxWidth: 220 })
                 .maxLines(2)
                 .textOverflow({ overflow: TextOverflow.Ellipsis });
@@ -627,10 +629,11 @@ export struct GroupEventLogPage {
                 .layoutWeight(1);
               Text(this.selectedEvent.afterText !== '' ? this.selectedEvent.afterText : '—')
                 .fontSize(13)
-                .fontColor(COLOR_TEXT_PRIMARY)
+                .fontWeight(FontWeight.Medium)
+                .fontColor(gaIconFg('green', this.appDark))
                 .padding({ left: 8, right: 8, top: 3, bottom: 3 })
                 .borderRadius(8)
-                .backgroundColor(gaSurfaceBg(this.appDark))
+                .backgroundColor(gaSoftFill('green', this.appDark))
                 .constraintSize({ maxWidth: 220 })
                 .maxLines(2)
                 .textOverflow({ overflow: TextOverflow.Ellipsis });
@@ -836,15 +839,14 @@ export struct GroupEventLogPage {
           }
         }
         .width('100%')
-        .height('100%');
-
-        if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-          ScrollEdgeBlurOverlay({
-            showTop: this.edgeBlurTopActive(),
-            showBottom: this.edgeBlurBottomActive(),
-            maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
-          });
-        }
+        .height('100%')
+        .onAreaChange((_old: Area, area: Area): void => {
+          const h: number = Number(area.height);
+          if (h > 0 && Math.abs(h - this.scrollViewH) > 0.5) { this.scrollViewH = h; }
+        })
+        .attributeModifier(this.edgeBlur.bind(
+          edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+          this.scrollViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()));
 
         GaPageHeader({
           title: str('ga_event_log_title'),

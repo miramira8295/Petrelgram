@@ -15,8 +15,8 @@ import { guardKey } from '../../util/keyGuard';
 import { CHAT_LIST_TOUCH_HOLD, CHAT_MENU_OPEN, chatListInForeground, chatListPublicationMode, ChatListFreeze, chatOrderUnchanged, chatRevisionsUnchanged, contentOnlyUpdate, updateTouchHold } from './ChatListFreeze';
 import { CHAT_LIST_FLUSH_EPOCH, CHAT_LIST_RENDER_ACTIVE_KEY } from '../../util/chatListRenderGate';
 import { rememberListPosition, recallListPosition } from '../../util/chatListPosition';
-import { EDGE_OVERLAY_VP } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_FORCE_OFF, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_LIST_BOTTOM, KEY_EDGE_BLUR_LIST_TOP, KEY_EDGE_BLUR_ON,
@@ -80,6 +80,7 @@ export struct ChatListView {
   // 列表首行是否可见：没有未静音未读时，决定是否需要回顶。
   private topVisible: boolean = true;
   private firstVisibleIndex: number = 0;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
   // 强调色是 theme 里的活绑定，读一次 epoch 让 ArkUI 记下依赖，用户改色后即时重绘。
   // 底栏点了已选中的「聊天」页签（issue #35）：优先跳到下一个未静音未读；
   // 没有这种会话才回顶。归档页等复用本组件的地方也生效。
@@ -274,6 +275,7 @@ export struct ChatListView {
   // observed state; LazyForEach receives changes through chatsData.
   private chats: ChatEntry[] = [];
   // 列表实测高度（vp）：linearGradientBlur 的 fractionStops 按实际高度归一化。
+  @State private listViewH: number = 0;
   // 屏幕顶/底边缘虚化的统一开关（设置页），以及「聊天列表」页的三态覆盖。
   @StorageProp(KEY_EDGE_BLUR_ON) private edgeBlurOn: boolean = EDGE_BLUR_ON_DEFAULT;
   @StorageProp(KEY_EDGE_BLUR_TOP_ON) private edgeBlurTopOn: boolean = EDGE_BLUR_TOP_ON_DEFAULT;
@@ -906,14 +908,18 @@ export struct ChatListView {
           rememberListPosition(this.listKey, start);
         }
       })
-      if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-        ScrollEdgeBlurOverlay({
-          showTop: this.edgeBlurTopActive(),
-          showBottom: this.edgeBlurBottomActive()
-        });
-      }
       }
       .layoutWeight(1).width('100%')
+      // 边缘虚化遵循用户设置与转场渲染门控；关闭或转场期间通过 ScrollEdgeBlurBinder 彻底摘除 linearGradientBlur。
+      .attributeModifier(this.edgeBlur.bind(
+        edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+        this.listViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()))
+      .onAreaChange((_old: Area, area: Area): void => {
+        const h: number = Number(area.height);
+        if (h > 0 && Math.abs(h - this.listViewH) > 0.5) {
+          this.listViewH = h;
+        }
+      })
       // 上顶 EDGE_OVERLAY_VP（标题栏 56 + 状态栏 39），让渐变原点回到屏幕最上沿。
       .margin({ top: this.continuousPanel ? 0 : -EDGE_OVERLAY_VP })
       .clip(this.continuousPanel);

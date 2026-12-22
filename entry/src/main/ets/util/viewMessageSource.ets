@@ -29,7 +29,7 @@ export const SOURCE_DM_TOPIC: string = 'messageSourceDirectMessagesChatTopicHist
 export function viewMessageSourceType(
   threadRootId: number, forumTopicId: number, directMessagesTopicId: number
 ): string {
-  if (directMessagesTopicId > 0) {
+  if (directMessagesTopicId !== 0) {
     return SOURCE_DM_TOPIC;
   }
   if (forumTopicId > 0) {

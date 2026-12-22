@@ -30,8 +30,8 @@ import {
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 
 interface GroupAdminParam {
   chatId?: number;
@@ -67,6 +67,8 @@ export struct GroupAdminPage {
   @State private requestError: boolean = false;
   @State private pinnedCount: number = 0;
   @State private userEpoch: number = 0;
+  @State private scrollViewH: number = 0;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
 
   private chatId: number = 0;
   private active: boolean = false;
@@ -228,8 +230,11 @@ export struct GroupAdminPage {
   }
 
   private canApproveRequests(snap: GroupAdminSnapshot): boolean {
-    if (snap.chatKind === 'channel') { return false; }
     return snap.viewerIsCreator || snap.viewerRights.inviteUsers;
+  }
+
+  private isChannel(): boolean {
+    return this.snapshot?.chatKind === 'channel';
   }
 
   private canChangeInfo(): boolean {
@@ -242,19 +247,30 @@ export struct GroupAdminPage {
     return s !== null && (s.viewerIsCreator || s.viewerRights.inviteUsers);
   }
 
+  private canEditPermissionsAndSlow(): boolean {
+    const s = this.snapshot;
+    return s !== null && s.chatKind !== 'channel' &&
+      (s.viewerIsCreator || s.viewerRights.restrictMembers);
+  }
+
   private canRestrict(): boolean {
     const s = this.snapshot;
-    return s !== null && s.chatKind === 'supergroup' && (s.viewerIsCreator || s.viewerRights.restrictMembers);
+    return s !== null && (s.chatKind === 'supergroup' || s.chatKind === 'channel') &&
+      (s.viewerIsCreator || s.viewerRights.restrictMembers);
   }
 
   private canPin(): boolean {
     const s = this.snapshot;
-    return s !== null && (s.viewerIsCreator || s.viewerRights.pinMessages);
+    if (s === null) { return false; }
+    if (s.chatKind === 'channel') {
+      return s.viewerIsCreator || s.viewerRights.editMessages;
+    }
+    return s.viewerIsCreator || s.viewerRights.pinMessages;
   }
 
   private canAutoDelete(): boolean {
     const s = this.snapshot;
-    return s !== null && (s.viewerIsCreator || s.viewerRights.changeInfo || s.viewerRights.deleteMessages);
+    return s !== null && (s.viewerIsCreator || s.viewerRights.changeInfo);
   }
 
   private canViewMembers(): boolean {
@@ -275,8 +291,31 @@ export struct GroupAdminPage {
 
   private canOpenSafety(): boolean {
     const s = this.snapshot;
-    return s !== null && s.chatKind !== 'basic' &&
-      (s.viewerIsCreator || s.viewerRights.changeInfo || s.canToggleAggressiveAntiSpam || s.canHideMembers);
+    if (s === null) { return false; }
+    if (s.viewerIsCreator) { return true; }
+    return s.chatKind !== 'basic' &&
+      (s.viewerRights.changeInfo || s.canToggleAggressiveAntiSpam || s.canHideMembers);
+  }
+
+  private hasMembersSection(): boolean {
+    const s = this.snapshot;
+    if (s === null) { return false; }
+    return this.canViewMembers() || this.canViewAdmins() ||
+      this.canEditPermissionsAndSlow() || this.canRestrict() ||
+      (this.canApproveRequests(s) && !this.requestError && this.requestCount === 0);
+  }
+
+  private hasSettingsSection(): boolean {
+    const s = this.snapshot;
+    if (s === null) { return false; }
+    return this.canChangeInfo() ||
+      (s.chatKind === 'supergroup' && this.canEditPermissionsAndSlow()) ||
+      this.canAutoDelete() || this.canPin() || this.canOpenSafety() ||
+      this.canManageReactions() || this.canManageTopicsOrDiscussion();
+  }
+
+  private quickActionCount(): number {
+    return (this.canInvite() ? 2 : 0) + (this.canViewEventLog() ? 1 : 0);
   }
 
   private canManageReactions(): boolean {
@@ -481,7 +520,20 @@ export struct GroupAdminPage {
               .padding({ top: 10, bottom: 14 })
               .alignItems(VerticalAlign.Center);
 
-              // ── 待审入群申请横幅 / 分区错误重试条 ──
+              if (this.snapshot.fullInfoLoaded === false) {
+                Column() {
+                  GaStatusNotice({
+                    icon: 'sys.symbol.exclamationmark_circle',
+                    tint: 'orange',
+                    message: str('ga_full_info_stale'),
+                    actionText: str('settings_retry'),
+                    onAction: (): void => { this.refresh(true); }
+                  });
+                }
+                .margin({ bottom: 12 });
+              }
+
+              // ── 待审申请横幅 / 分区错误重试条 ──
               if (this.canApproveRequests(this.snapshot)) {
                 if (this.requestError) {
                   Column() {
@@ -525,8 +577,8 @@ export struct GroupAdminPage {
                 }
               }
 
-              // ── 快捷操作卡 ──
-              if (this.canInvite() || this.canViewEventLog()) {
+              // ── 快捷操作（多项用卡片，单项回归列表行）──
+              if (this.quickActionCount() > 1) {
                 Row({ space: 10 }) {
                   if (this.canInvite()) {
                     this.quickActionTile('sys.symbol.person_badge_plus', str('ng_add_members'), (): void => {
@@ -544,158 +596,188 @@ export struct GroupAdminPage {
                 }
                 .width('100%')
                 .margin({ bottom: 6 });
-              }
-
-              // ── 成员与权限 ──
-              GaSectionHeader({ title: str('ga_section_members_rights') });
-              if (this.canViewMembers()) {
-                GaNavRow({
-                  icon: 'sys.symbol.person_2',
-                  tint: 'green',
-                  title: str('ga_group_members'),
-                  valueText: this.snapshot.memberCount > 0 ? str('ga_count_people', String(this.snapshot.memberCount)) : '',
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, { 'chatId': this.chatId, 'initialTab': 'all' });
-                  }
-                });
-              }
-              if (this.canViewAdmins()) {
-                GaNavRow({
-                  icon: 'sys.symbol.checkmark_shield',
-                  tint: 'blue',
-                  title: str('ga_admins_title'),
-                  valueText: this.snapshot.adminCount > 0 ? str('ga_count_people', String(this.snapshot.adminCount)) : '',
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_ADMINS_LIST_DEST, { 'chatId': this.chatId });
-                  }
-                });
-              }
-              if (this.snapshot.chatKind !== 'channel' && this.canChangeInfo()) {
-                GaNavRow({
-                  icon: 'sys.symbol.slider_horizontal_2',
-                  tint: 'purple',
-                  title: str('ga_member_rights'),
-                  valueText: str('ga_send_content_count',
-                    String(mediaOnCount(this.snapshot.permissions)),
-                    String(MEDIA_PERMISSION_KEYS.length)),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_PERMISSIONS_DEST, { 'chatId': this.chatId });
-                  }
-                });
-              }
-              if (this.canRestrict()) {
-                GaNavRow({
-                  icon: 'sys.symbol.nosign',
-                  tint: 'orange',
-                  title: str('ga_restricted_and_banned'),
-                  valueText: this.restrictedSummary(),
-                  showDivider: false,
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, { 'chatId': this.chatId, 'initialTab': 'restricted' });
-                  }
-                });
-              } else {
-                GaDivider({ indent: 46 });
-              }
-
-              // ── 群设置 ──
-              GaSectionHeader({ title: str('ga_section_settings') });
-              if (this.canChangeInfo()) {
-                GaNavRow({
-                  icon: 'sys.symbol.globe_badge_heart',
-                  tint: 'blue',
-                  title: str('ga_group_type_and_join'),
-                  valueText: this.groupTypeValue(),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_INFO_EDIT_DEST, { 'chatId': this.chatId, 'initialTab': 'type' });
-                  }
-                });
-              }
-              if (this.snapshot.chatKind === 'supergroup' && this.canChangeInfo()) {
-                GaNavRow({
-                  icon: 'sys.symbol.timer',
-                  tint: 'orange',
-                  title: str('ga_slow_mode'),
-                  valueText: gaSlowModeLabel(this.snapshot.slowModeDelay),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_PERMISSIONS_DEST, { 'chatId': this.chatId, 'initialTab': 'slow' });
-                  }
-                });
-              }
-              if (this.canAutoDelete()) {
+              } else if (this.quickActionCount() === 1 && this.canViewEventLog()) {
                 GaNavRow({
                   icon: 'sys.symbol.clock',
                   tint: 'blue',
-                  title: str('cp_auto_delete_title'),
-                  valueText: gaAutoDeleteSummary(this.snapshot.autoDeleteTime),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_AUTO_DELETE_DEST, { 'chatId': this.chatId });
-                  }
-                });
-              }
-              if (this.canPin()) {
-                GaNavRow({
-                  icon: 'sys.symbol.pin',
-                  tint: 'purple',
-                  title: str('ga_pinned_messages'),
-                  valueText: this.pinnedCount > 0 ? str('ga_count_items', String(this.pinnedCount)) : '',
-                  showDivider: this.canOpenSafety() || this.canManageReactions() || this.canManageTopicsOrDiscussion() || this.canApproveRequests(this.snapshot),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_PINNED_MANAGE_DEST, { 'chatId': this.chatId });
-                  }
-                });
-              }
-              if (this.canOpenSafety()) {
-                GaNavRow({
-                  icon: 'sys.symbol.checkmark_shield',
-                  tint: 'green',
-                  title: str('ga_safety_title'),
-                  valueText: this.safetySummary(),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_SAFETY_DEST, { 'chatId': this.chatId });
-                  }
-                });
-              }
-              if (this.canManageReactions()) {
-                GaNavRow({
-                  icon: 'sys.symbol.face_smiling',
-                  tint: 'purple',
-                  title: str('ga_reactions_title'),
-                  valueText: this.reactionsSummary(),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_REACTIONS_DEST, { 'chatId': this.chatId });
-                  }
-                });
-              }
-              if (this.canManageTopicsOrDiscussion()) {
-                GaNavRow({
-                  icon: 'sys.symbol.number',
-                  tint: 'blue',
-                  title: str('ga_topics_discussion_title'),
-                  valueText: this.topicsDiscussionSummary(),
-                  onTap: (): void => {
-                    navigateToGroupAdminSub(GROUP_TOPICS_DISCUSSION_DEST, { 'chatId': this.chatId });
-                  }
-                });
-              }
-              if (this.canApproveRequests(this.snapshot)) {
-                GaNavRow({
-                  icon: 'sys.symbol.person_badge_plus',
-                  tint: 'green',
-                  title: str('ga_join_requests_title'),
-                  valueText: this.requestError
-                    ? str('ga_load_failed_short')
-                    : (this.requestCount > 0 ? String(this.requestCount) : ''),
+                  title: str('ga_event_log_title'),
                   showDivider: false,
                   onTap: (): void => {
-                    navigateToGroupJoinRequests(this.chatId);
+                    navigateToGroupAdminSub(GROUP_EVENT_LOG_DEST, { 'chatId': this.chatId });
                   }
                 });
               }
 
-              // ── 所有权（仅群主可见，覆盖基础群/超级群/频道）──
+              // ── 成员与权限 ──
+              if (this.hasMembersSection()) {
+                GaSectionHeader({ title: this.isChannel() ? str('ga_section_subscribers_rights') : str('ga_section_members_rights') });
+                if (this.canViewMembers()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.person_2',
+                    tint: 'green',
+                    title: this.isChannel() ? str('ga_subscribers') : str('ga_group_members'),
+                    valueText: this.snapshot.memberCount > 0 ? str('ga_count_people', String(this.snapshot.memberCount)) : '',
+                    showDivider: this.canViewAdmins() || this.canEditPermissionsAndSlow() || this.canRestrict() ||
+                      (this.canApproveRequests(this.snapshot) && !this.requestError && this.requestCount === 0),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, { 'chatId': this.chatId, 'initialTab': 'all' });
+                    }
+                  });
+                }
+                if (this.canViewAdmins()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.checkmark_shield',
+                    tint: 'blue',
+                    title: str('ga_admins_title'),
+                    valueText: this.snapshot.adminCount > 0 ? str('ga_count_people', String(this.snapshot.adminCount)) : '',
+                    showDivider: this.canEditPermissionsAndSlow() || this.canRestrict() ||
+                      (this.canApproveRequests(this.snapshot) && !this.requestError && this.requestCount === 0),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_ADMINS_LIST_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
+                if (this.canEditPermissionsAndSlow()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.slider_horizontal_2',
+                    tint: 'purple',
+                    title: str('ga_member_rights'),
+                    valueText: str('ga_send_content_count',
+                      String(mediaOnCount(this.snapshot.permissions)),
+                      String(MEDIA_PERMISSION_KEYS.length)),
+                    showDivider: this.canRestrict() ||
+                      (this.canApproveRequests(this.snapshot) && !this.requestError && this.requestCount === 0),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_PERMISSIONS_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
+                if (this.canRestrict()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.nosign',
+                    tint: 'orange',
+                    title: this.isChannel() ? str('ga_banned_subscribers') : str('ga_restricted_and_banned'),
+                    valueText: this.isChannel()
+                      ? (this.snapshot.bannedCount > 0 ? String(this.snapshot.bannedCount) : '')
+                      : this.restrictedSummary(),
+                    showDivider: this.canApproveRequests(this.snapshot) && !this.requestError && this.requestCount === 0,
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_MEMBERS_MANAGE_DEST, {
+                        'chatId': this.chatId,
+                        'initialTab': this.isChannel() ? 'banned' : 'restricted'
+                      });
+                    }
+                  });
+                }
+                if (this.canApproveRequests(this.snapshot) && !this.requestError && this.requestCount === 0) {
+                  GaNavRow({
+                    icon: 'sys.symbol.person_badge_plus',
+                    tint: 'green',
+                    title: this.isChannel() ? str('ga_channel_join_requests') : str('ga_join_requests_title'),
+                    showDivider: false,
+                    onTap: (): void => {
+                      navigateToGroupJoinRequests(this.chatId);
+                    }
+                  });
+                }
+              }
+
+              // ── 群/频道设置 ──
+              if (this.hasSettingsSection()) {
+                GaSectionHeader({ title: this.isChannel() ? str('ga_section_channel_settings') : str('ga_section_settings') });
+                if (this.canChangeInfo()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.globe_badge_message',
+                    tint: 'blue',
+                    title: this.isChannel() ? str('ga_channel_type_and_link') : str('ga_group_type_and_join'),
+                    valueText: this.groupTypeValue(),
+                    showDivider: (this.snapshot.chatKind === 'supergroup' && this.canEditPermissionsAndSlow()) ||
+                      this.canAutoDelete() || this.canPin() || this.canOpenSafety() ||
+                      this.canManageReactions() || this.canManageTopicsOrDiscussion(),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_INFO_EDIT_DEST, { 'chatId': this.chatId, 'initialTab': 'type' });
+                    }
+                  });
+                }
+                if (this.snapshot.chatKind === 'supergroup' && this.canEditPermissionsAndSlow()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.timer',
+                    tint: 'orange',
+                    title: str('ga_slow_mode'),
+                    valueText: gaSlowModeLabel(this.snapshot.slowModeDelay),
+                    showDivider: this.canAutoDelete() || this.canPin() || this.canOpenSafety() ||
+                      this.canManageReactions() || this.canManageTopicsOrDiscussion(),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_PERMISSIONS_DEST, { 'chatId': this.chatId, 'initialTab': 'slow' });
+                    }
+                  });
+                }
+                if (this.canAutoDelete()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.clock',
+                    tint: 'blue',
+                    title: str('cp_auto_delete_title'),
+                    valueText: gaAutoDeleteSummary(this.snapshot.autoDeleteTime),
+                    showDivider: this.canPin() || this.canOpenSafety() ||
+                      this.canManageReactions() || this.canManageTopicsOrDiscussion(),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_AUTO_DELETE_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
+                if (this.canPin()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.pin',
+                    tint: 'purple',
+                    title: str('ga_pinned_messages'),
+                    valueText: this.pinnedCount > 0 ? str('ga_count_items', String(this.pinnedCount)) : '',
+                    showDivider: this.canOpenSafety() || this.canManageReactions() || this.canManageTopicsOrDiscussion(),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_PINNED_MANAGE_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
+                if (this.canOpenSafety()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.checkmark_shield',
+                    tint: 'green',
+                    title: str('ga_safety_title'),
+                    valueText: this.safetySummary(),
+                    showDivider: this.canManageReactions() || this.canManageTopicsOrDiscussion(),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_SAFETY_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
+                if (this.canManageReactions()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.face_smiling',
+                    tint: 'purple',
+                    title: str('ga_reactions_title'),
+                    valueText: this.reactionsSummary(),
+                    showDivider: this.canManageTopicsOrDiscussion(),
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_REACTIONS_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
+                if (this.canManageTopicsOrDiscussion()) {
+                  GaNavRow({
+                    icon: 'sys.symbol.hash',
+                    tint: 'blue',
+                    title: str('ga_topics_discussion_title'),
+                    valueText: this.topicsDiscussionSummary(),
+                    showDivider: false,
+                    onTap: (): void => {
+                      navigateToGroupAdminSub(GROUP_TOPICS_DISCUSSION_DEST, { 'chatId': this.chatId });
+                    }
+                  });
+                }
+              }
+
+              // ── 所有权（仅群主/频道所有者可见）──
               if (this.snapshot.viewerIsCreator) {
-                GaSectionHeader({ title: str('ga_ownership_section') });
+                GaSectionHeader({ title: this.isChannel() ? str('ga_channel_owner_actions') : str('ga_ownership_section') });
                 GaNavRow({
                   icon: 'sys.symbol.arrow_left_arrow_right',
                   tint: 'red',
@@ -728,19 +810,18 @@ export struct GroupAdminPage {
           .width('100%')
           .height('100%')
           .scrollBar(BarState.Off)
-          .align(Alignment.Top);
-
-          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-            ScrollEdgeBlurOverlay({
-              showTop: this.edgeBlurTopActive(),
-              showBottom: this.edgeBlurBottomActive(),
-              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
-            });
-          }
+          .align(Alignment.Top)
+          .onAreaChange((_old: Area, area: Area): void => {
+            const h: number = Number(area.height);
+            if (h > 0 && Math.abs(h - this.scrollViewH) > 0.5) { this.scrollViewH = h; }
+          })
+          .attributeModifier(this.edgeBlur.bind(
+            edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+            this.scrollViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()));
         }
 
         GaPageHeader({
-          title: str('ga_title'),
+          title: this.isChannel() ? str('ga_channel_title') : str('ga_title'),
           badgeText: this.roleBadge(),
           busy: this.refreshing,
           onBack: (): void => { this.goBack(); }

@@ -170,5 +170,20 @@ export default function chatEntryFactoryTest() {
       copy.pendingJoinRequestsCount = 1;
       expect(compareChatEntries(entry, copy).indexOf('pendingJoinRequests') >= 0).assertTrue();
     });
+
+    it('video_chat.has_participants 解析与对账', 0, (): void => {
+      const chat = chatOf(-10, (c: TdObject): void => {
+        const vc: TdObject = { '@type': 'videoChat' };
+        vc['group_call_id'] = 77;
+        vc['has_participants'] = true;
+        c['video_chat'] = vc;
+      });
+      const entry = build(chat, undefined, 0);
+      expect(entry.liveGroupCallId).assertEqual(77);
+      expect(entry.liveHasParticipants).assertTrue();
+      const copy = build(chat, entry, 0);
+      copy.liveHasParticipants = false;
+      expect(compareChatEntries(entry, copy).indexOf('liveHasParticipants') >= 0).assertTrue();
+    });
   });
 }

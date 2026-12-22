@@ -12,6 +12,8 @@ import { logE, logI } from '../util/log';
 // background mode behind.
 class LiveStreamBackgroundTask {
   private context: common.UIAbilityContext | null = null;
+  private savedContext: common.UIAbilityContext | null = null;
+  private streamTitle: string = '';
   private wantsRunning: boolean = false;
   private recording: boolean = false;
   private operation: Promise<void> = Promise.resolve();
@@ -23,15 +25,57 @@ class LiveStreamBackgroundTask {
   // must live exactly as long as the task.
   private session: avSession.AVSession | null = null;
 
-  start(context: common.UIAbilityContext, recording: boolean): void {
+  start(
+    context: common.UIAbilityContext,
+    recording: boolean,
+    forceKeepAlive: boolean = false,
+    title: string = ''
+  ): void {
+    this.savedContext = context;
+    if (title !== '') {
+      this.streamTitle = title;
+    }
     // 设置里关闭"直播后台播放"时不申请后台任务（切后台由系统正常挂起；
-    // 推流/录音场景 recording=true 不受该开关限制）。
-    if (!recording && !(AppStorage.get<boolean>(KEY_BG_PLAY_LIVE) ?? true)) {
+    // 推流/录音场景 recording=true 或系统画中画 forceKeepAlive=true 不受该开关限制）。
+    if (!recording && !forceKeepAlive && !(AppStorage.get<boolean>(KEY_BG_PLAY_LIVE) ?? true)) {
       logI('[LiveStreamBackgroundTask] bg play disabled by setting, skip');
       return;
     }
     this.wantsRunning = true;
     this.recording = recording;
+    this.enqueueStartOrUpdate(context);
+  }
+
+  setTitle(title: string): void {
+    if (title === '' || this.streamTitle === title) { return; }
+    this.streamTitle = title;
+    const session = this.session;
+    if (session !== null) {
+      session.setAVMetadata({ assetId: 'telegram_live', title }).catch((): void => {});
+    }
+  }
+
+  setRecording(recording: boolean): void {
+    if (this.recording === recording) { return; }
+    this.recording = recording;
+    if (recording && this.task === null && this.savedContext !== null) {
+      this.wantsRunning = true;
+      this.enqueueStartOrUpdate(this.savedContext);
+      return;
+    }
+    this.enqueue(async (): Promise<void> => {
+      if (this.task !== null && this.wantsRunning) { await this.updateModes(); }
+    });
+  }
+
+  stop(): void {
+    this.wantsRunning = false;
+    this.savedContext = null;
+    this.streamTitle = '';
+    this.enqueue(async (): Promise<void> => this.stopCurrent());
+  }
+
+  private enqueueStartOrUpdate(context: common.UIAbilityContext): void {
     this.enqueue(async (): Promise<void> => {
       if (!this.wantsRunning) { return; }
       if (this.task !== null) {
@@ -55,19 +99,6 @@ class LiveStreamBackgroundTask {
       logI(`[LiveStreamBackgroundTask] started modes=${this.modes().join(',')}`);
       if (!this.wantsRunning) { await this.stopCurrent(); }
     });
-  }
-
-  setRecording(recording: boolean): void {
-    if (this.recording === recording) { return; }
-    this.recording = recording;
-    this.enqueue(async (): Promise<void> => {
-      if (this.task !== null && this.wantsRunning) { await this.updateModes(); }
-    });
-  }
-
-  stop(): void {
-    this.wantsRunning = false;
-    this.enqueue(async (): Promise<void> => this.stopCurrent());
   }
 
   private modes(): string[] {
@@ -105,7 +136,10 @@ class LiveStreamBackgroundTask {
       session.on('play', (): void => {});
       session.on('pause', (): void => {});
       session.on('stop', (): void => {});
-      await session.setAVMetadata({ assetId: 'telegram_live', title: str('cp_live_now') });
+      await session.setAVMetadata({
+        assetId: 'telegram_live',
+        title: this.streamTitle !== '' ? this.streamTitle : str('cp_live_now')
+      });
       await session.setAVPlaybackState({
         state: avSession.PlaybackState.PLAYBACK_STATE_PLAY
       });

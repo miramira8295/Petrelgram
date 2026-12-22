@@ -14,6 +14,7 @@ interface DrawnStructuredInline {
   node: TdObject | undefined;
   bold: boolean;
   prefix: string;
+  codeBlock?: boolean;
   signature: string;
   source: DrawnRichSource;
   degradedReason?: string;
@@ -452,9 +453,10 @@ export class DrawnStructuredSource {
       }
       return this.caption(node, blocks);
     }
-    const source = this.inline((node['text'] ?? node['heading'] ?? node[type.substring(9).toLowerCase()]) as TdObject | undefined, heading > 0);
+    const codeBlock: boolean = type === 'pageBlockPreformatted';
+    const source = this.inline((node['text'] ?? node['heading'] ?? node[type.substring(9).toLowerCase()]) as TdObject | undefined, heading > 0, '', codeBlock);
     if (source === null) { return false; }
-    blocks.push({ source, kind: type === 'pageBlockPreformatted' ? 'pre' : type === 'pageBlockDivider' ? 'divider' : 'text',
+    blocks.push({ source, kind: codeBlock ? 'pre' : type === 'pageBlockDivider' ? 'divider' : 'text',
       fontSize: heading || undefined, offset, expandable: false, language: (node['language'] as string | undefined) ?? '' });
     return true;
   }
@@ -466,9 +468,10 @@ export class DrawnStructuredSource {
     return source;
   }
 
-  private inline(node: TdObject | undefined, bold: boolean = false, prefix: string = ''): DrawnRichSource | null {
+  private inline(node: TdObject | undefined, bold: boolean = false, prefix: string = '', codeBlock: boolean = false): DrawnRichSource | null {
     const index = this.inlineIndex++, previous = this.inlineCache[index];
-    if (previous !== undefined && previous.node === node && previous.bold === bold && previous.prefix === prefix) {
+    if (previous !== undefined && previous.node === node && previous.bold === bold && previous.prefix === prefix &&
+      (previous.codeBlock === true) === codeBlock) {
       if (previous.degradedReason !== undefined && previous.degradedReason !== '') {
         this.noteDegraded(previous.degradedReason);
       }
@@ -509,19 +512,20 @@ export class DrawnStructuredSource {
     // The signature contains flattened leaf runs, never the nested block tree.
     // Server checkbox edits can replace equivalent richText objects; unchanged
     // paragraphs keep their source and native layouts even across those copies.
-    const signature = JSON.stringify([content, runs, anchors, inlineDegraded]);
+    const signature = JSON.stringify([content, runs, anchors, inlineDegraded, codeBlock]);
     if (previous !== undefined && previous.signature === signature) {
-      previous.node = node; previous.bold = bold; previous.prefix = prefix;
+      previous.node = node; previous.bold = bold; previous.prefix = prefix; previous.codeBlock = codeBlock;
       if (previous.degradedReason !== undefined && previous.degradedReason !== '') {
         this.noteDegraded(previous.degradedReason);
       }
       return this.registerInline(previous.source);
     }
-    const source = buildDrawnRichSource(content, runs);
+    const source = buildDrawnRichSource(content, runs, undefined, !codeBlock);
     if (source !== null) {
       source.anchorNames = anchors;
       source.hasMath = runs.some((run: RichRun): boolean => run.math !== undefined);
-      this.inlineCache[index] = { node, bold, prefix, signature, source, degradedReason: inlineDegraded };
+      if (codeBlock) { source.codeBlock = true; }
+      this.inlineCache[index] = { node, bold, prefix, codeBlock, signature, source, degradedReason: inlineDegraded };
       return this.registerInline(source);
     }
     return source;

@@ -58,7 +58,7 @@ export class ScopedUnreadState {
     }
     if (type === 'updateDirectMessagesChatTopic') {
       const t = update['topic'] as TdObject | undefined;
-      return this.directId > 0 && t !== undefined && t['chat_id'] === this.chatId && t['id'] === this.directId;
+      return this.directId !== 0 && t !== undefined && t['chat_id'] === this.chatId && t['id'] === this.directId;
     }
     if (update['chat_id'] !== this.chatId) { return false; }
     if (type === 'updateForumTopic') {
@@ -117,7 +117,7 @@ export class ScopedUnreadState {
     if (this.closed || this.running || this.host === null) { return; }
     const request: TdRequest = { '@type': 'getMessageThread' };
     request['chat_id'] = this.chatId;
-    if (this.directId > 0) {
+    if (this.directId !== 0) {
       request['@type'] = 'getDirectMessagesChatTopic'; request['topic_id'] = this.directId;
     } else if (this.forumId > 0) {
       request['@type'] = 'getForumTopic'; request['forum_topic_id'] = this.forumId;
@@ -138,7 +138,7 @@ export class ScopedUnreadState {
   private apply(result: TdObject): void {
     let count: number;
     let last: number;
-    if (this.directId > 0) {
+    if (this.directId !== 0) {
       if (result['chat_id'] !== this.chatId || result['id'] !== this.directId) { return; }
       const message = result['last_message'] as TdObject | undefined;
       last = (message?.['id'] as number | undefined) ?? 0;

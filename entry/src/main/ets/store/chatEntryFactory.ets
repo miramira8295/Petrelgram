@@ -51,6 +51,11 @@ export function videoChatIdOf(videoChat: TdObject | undefined): number {
     ? ((videoChat['group_call_id'] as number | undefined) ?? 0) : 0;
 }
 
+export function videoChatHasParticipantsOf(videoChat: TdObject | undefined): boolean {
+  return videoChat !== undefined
+    ? ((videoChat['has_participants'] as boolean | undefined) ?? false) : false;
+}
+
 export function backgroundOf(value: Object | null | undefined): TdObject | null {
   return value !== undefined && value !== null ? value as TdObject : null;
 }
@@ -83,6 +88,7 @@ export function buildChatEntry(input: ChatEntryBuildInput): ChatEntry {
   // 才把它推过来，照片没变就不该把路径清空。
   const samePhoto: boolean = previous !== undefined && previous.photoFileId === photoFileId;
   const groupCallId: number = videoChatIdOf(chat['video_chat'] as TdObject | undefined);
+  const hasParticipants: boolean = videoChatHasParticipantsOf(chat['video_chat'] as TdObject | undefined);
   const sameGroupCall: boolean = previous !== undefined && previous.liveGroupCallId === groupCallId;
   const lastReadOutboxId: number = (chat['last_read_outbox_message_id'] as number | undefined) ?? 0;
   const isSavedMessages: boolean = input.selfId !== 0 && id === input.selfId;
@@ -134,6 +140,7 @@ export function buildChatEntry(input: ChatEntryBuildInput): ChatEntry {
     background: backgroundOf(chat['background']),
     themeName: (chat['theme_name'] as string | undefined) ?? '',
     liveGroupCallId: groupCallId,
+    liveHasParticipants: hasParticipants,
     isLive: sameGroupCall ? previous!.isLive : false,
     isRtmpLive: sameGroupCall ? previous!.isRtmpLive : false,
     pendingJoinRequestsCount,
@@ -185,6 +192,9 @@ export function compareChatEntries(local: ChatEntry, remote: ChatEntry): string 
   if (local.isSavedMessages !== remote.isSavedMessages) { return 'isSavedMessages'; }
   if (local.themeName !== remote.themeName) { return 'themeName'; }
   if (local.liveGroupCallId !== remote.liveGroupCallId) { return 'liveGroupCallId'; }
+  if ((local.liveHasParticipants ?? false) !== (remote.liveHasParticipants ?? false)) {
+    return 'liveHasParticipants';
+  }
   if ((local.pendingJoinRequestsCount ?? 0) !== (remote.pendingJoinRequestsCount ?? 0)) {
     return 'pendingJoinRequestsCount';
   }

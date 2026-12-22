@@ -23,7 +23,9 @@ import { showToast } from '../util/toast';
 import { applyDefaultOrientation } from '../util/appOrientation';
 import { KEY_APP_DARK, darkResourceMode } from '../util/theme';
 import { recomputeAppearance } from '../util/appearance';
-import { getTdClient, initTdKit, resetDownloadSession, setTdOnlineState, setUiAbilityContext } from '../tdkit/Globals';
+import {
+  getTdClient, initTdKit, refreshHomeActiveStates, resetDownloadSession, setTdOnlineState, setUiAbilityContext
+} from '../tdkit/Globals';
 import { installStringsFromContext, invalidateStringCache } from '../util/strings';
 import { clearLinkPreviewPresentationCache } from '../util/linkPreview';
 import { refreshLocale } from '../util/intlFormat';
@@ -906,6 +908,7 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('appForegroundEpoch', Date.now());
     floatingLiveWindow.resumeMedia();
     setTdOnlineState(true);
+    refreshHomeActiveStates(false);
     // 1.5.5 在这里挂过一个看门狗：卡在连接中就把回前台之前建的中继隧道掐掉，
     // 逼 TDLib 立刻重拨。中继层删掉之后没有隧道可掐了，看门狗随之删除——重拨
     // 节奏交回 TDLib 自己的心跳与重连逻辑。

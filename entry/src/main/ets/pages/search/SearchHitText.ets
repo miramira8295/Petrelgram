@@ -11,10 +11,12 @@ export struct SearchHitText {
   @Prop highlightBg: boolean = false;
   @Prop baseWeight: FontWeight = FontWeight.Normal;
   @Prop lineHeightVp: number = 0;
+  @Prop maxLeadChars: number = 0;
 
   private displayText(): string {
     if (this.highlightBg && (this.query ?? '').trim() !== '') {
-      return searchExcerpt(this.text, this.query, this.lines <= 1 ? 12 : 22);
+      const lead = this.maxLeadChars > 0 ? this.maxLeadChars : (this.lines <= 1 ? 12 : 22);
+      return searchExcerpt(this.text, this.query, lead);
     }
     return this.text;
   }

@@ -45,7 +45,7 @@ import { getVoicePlayback, VoiceState } from '../../services/VoicePlayback';
 // 显式方法调用表达。
 
 import { router, promptAction } from '@kit.ArkUI';
-import { getTdClient } from '../../tdkit/Globals';
+import { getChatStore, getTdClient } from '../../tdkit/Globals';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import { MessageStore } from '../../store/MessageStore';
 import { ChatEntry } from '../../store/ChatEntry';
@@ -99,6 +99,8 @@ export interface LiveTopCardHost {
   // pendingJumpId = messageId + store.loadAround(...)，取不到时复位
   // pendingJumpId、调本控制器的 finishPinnedJump()、refreshPinned() 并弹提示。
   jumpToPinned: (messageId: number) => void;
+  // 可选：V8 入场确认半模态（未提供时退回 showDialog，保持既有单测兼容）。
+  onRequestJoinConfirm?: (isRtmp: boolean, title: string, participantCount: number, onConfirm: () => void) => void;
 }
 
 @ObservedV2
@@ -188,6 +190,8 @@ export class LiveTopCardController {
   private liveChatResolveSeq: number = 0;
   private liveGroupResolveSeq: number = 0;
   private liveGroupRequestId: number = 0;
+  private idleLiveProbeTicks: number = 0;
+  private serverProbeInFlight: boolean = false;
   private topCardActionTimer: number = -1;
   private pinnedEntries: PinnedEntry[] = [];
   // null 随手动阅读位置选择；0 表示刚回到最新；正数是上次成功定位的置顶。
@@ -252,8 +256,20 @@ export class LiveTopCardController {
     // that resume this cached page after an update was delivered while its
     // subscriptions were inactive.
     this.liveStateRefreshTimer = setInterval((): void => {
+      if (AppStorage.get<boolean>('appIsForeground') === false) {
+        return;
+      }
       if (this.liveGroupCallId > 0 || this.liveLoadState !== 'ready') {
+        this.idleLiveProbeTicks = 0;
         this.refreshVideoChat();
+        return;
+      }
+      // Even when a group/channel was not live on entry, gently probe server full info
+      // every ~14s so a newly started live stream surfaces without leaving the chat.
+      this.idleLiveProbeTicks++;
+      if (this.idleLiveProbeTicks >= 7) {
+        this.idleLiveProbeTicks = 0;
+        this.probeServerVideoChat();
       }
     }, 2000);
   }
@@ -294,6 +310,8 @@ export class LiveTopCardController {
   onPageShown(): void {
     this.liveDialogOpening = false;
     this.liveNavigationBusy = false;
+    this.idleLiveProbeTicks = 0;
+    this.probeServerVideoChat();
   }
 
   // ChatPage.aboutToDisappear 调用，放在原来清 live*/topCard* 字段的位置
@@ -310,6 +328,8 @@ export class LiveTopCardController {
     this.liveChatRefreshInFlight = false;
     this.liveGroupRefreshInFlight = false;
     this.liveGroupRequestId = 0;
+    this.idleLiveProbeTicks = 0;
+    this.serverProbeInFlight = false;
     this.liveDialogOpening = false;
     this.liveNavigationBusy = false;
     this.pinnedSessionOverride = null;
@@ -345,6 +365,8 @@ export class LiveTopCardController {
     this.liveChatRefreshInFlight = false;
     this.liveGroupRefreshInFlight = false;
     this.liveGroupRequestId = 0;
+    this.idleLiveProbeTicks = 0;
+    this.serverProbeInFlight = false;
     // 不再挂「正在同步会话动态」占位卡（2026-09-17，issue #173）：原来 180ms 内置顶/直播
     // 没查回来就先挂一张，请求走默认 15 秒超时、直播还是 getChat→getGroupCall 串着发，
     // 网络慢时能挂十几秒到半分钟，不能点不能关、文案用户看不懂；没有置顶的群（大多数）
@@ -474,10 +496,53 @@ export class LiveTopCardController {
   // Resolve chat.video_chat first, then the referenced group call. Sequence
   // guards make a late response from a previous call/chat unable to restore a
   // banner that has already ended or changed identity.
+  private probeServerVideoChat(): void {
+    const chatId: number = this.host.chatId();
+    if (chatId >= 0 || this.host.threadRootId() > 0 || this.serverProbeInFlight) {
+      return;
+    }
+    let sgId: number = 0;
+    let bgId: number = 0;
+    try {
+      const store = getChatStore();
+      sgId = store.supergroupIdOf(chatId);
+      bgId = sgId > 0 ? 0 : store.basicGroupIdOf(chatId);
+    } catch (_) {
+      return;
+    }
+    if (sgId <= 0 && bgId <= 0) {
+      return;
+    }
+    this.serverProbeInFlight = true;
+    const req: TdRequest = sgId > 0
+      ? { '@type': 'getSupergroupFullInfo' }
+      : { '@type': 'getBasicGroupFullInfo' };
+    if (sgId > 0) {
+      req['supergroup_id'] = sgId;
+    } else {
+      req['basic_group_id'] = bgId;
+    }
+    try {
+      getTdClient().send(req).then((): void => {
+        this.serverProbeInFlight = false;
+        if (this.host.chatId() === chatId) {
+          this.refreshVideoChat();
+        }
+      }).catch((): void => {
+        this.serverProbeInFlight = false;
+      });
+    } catch (_) {
+      this.serverProbeInFlight = false;
+    }
+  }
+
   refreshVideoChat(showLoading: boolean = false): void {
     if (this.host.chatId() === 0) {
       this.liveLoadState = 'error';
       return;
+    }
+    if (showLoading) {
+      this.probeServerVideoChat();
     }
     if (this.liveChatRefreshInFlight) {
       return;
@@ -606,6 +671,11 @@ export class LiveTopCardController {
       this.livePulseExpanded = false;
       this.liveDialogOpening = false;
     }
+    try {
+      getChatStore().noteLiveGroupCall(this.host.chatId(), groupCall);
+    } catch (_) {
+      // Ignore in unit tests or while Globals runtime is inactive.
+    }
   }
 
   // ChatStore already resolves updateChatVideoChat + updateGroupCall for the
@@ -620,6 +690,8 @@ export class LiveTopCardController {
       return;
     }
     if (entry.liveGroupCallId !== this.liveGroupCallId) {
+      this.setLiveGroupCallId(entry.liveGroupCallId);
+    } else if (entry.liveHasParticipants === true && !this.liveCallIsActive) {
       this.setLiveGroupCallId(entry.liveGroupCallId);
     }
     if (!entry.isLive || entry.liveGroupCallId !== this.liveGroupCallId) {
@@ -700,6 +772,15 @@ export class LiveTopCardController {
       return;
     }
     const groupCallId = this.liveGroupCallId;
+    if (this.host.onRequestJoinConfirm !== undefined) {
+      const isRtmp = this.liveCallIsRtmp;
+      const title = this.host.title();
+      const count = this.liveParticipantCount;
+      this.host.onRequestJoinConfirm(isRtmp, title, count, (): void => {
+        this.enterLiveStream(groupCallId);
+      });
+      return;
+    }
     const onlineText = this.liveParticipantCount > 0 ? plural('cp_live_online_now', this.liveParticipantCount, this.liveParticipantCount) : '';
     // str(), not $r(): this is concatenated into the dialog's message below, and
     // a Resource in a template literal stringifies to "[object Object]".
@@ -712,7 +793,7 @@ export class LiveTopCardController {
       message: `${onlineText}${privacyText}`,
       buttons: [
         { text: $r('app.string.cancel'), color: '#8E8E93' },
-        { text: $r('app.string.cp_live_join'), color: '#FF405C' }
+        { text: $r('app.string.cp_live_join'), color: '#0C705E' }
       ]
     }).then((result): void => {
       this.liveDialogOpening = false;

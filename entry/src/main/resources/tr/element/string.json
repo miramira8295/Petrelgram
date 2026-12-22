@@ -14394,175 +14394,175 @@
     },
     {
       "name": "dm_back_edit",
-      "value": "Back to edit"
+      "value": "Düzenlemeye dön"
     },
     {
       "name": "dm_confirm_execute",
-      "value": "Confirm"
+      "value": "Onayla"
     },
     {
       "name": "dm_irreversible_note",
-      "value": "These actions cannot be undone. Please confirm before proceeding."
+      "value": "Bu işlemler geri alınamaz. Devam etmeden önce lütfen onaylayın."
     },
     {
       "name": "dm_review_steps",
-      "value": "The following actions will apply to %s:"
+      "value": "%s için aşağıdaki işlemler uygulanacak:"
     },
     {
       "name": "dm_review_title",
-      "value": "Confirm scope"
+      "value": "Kapsamı onayla"
     },
     {
       "name": "ft_hide_general",
-      "value": "Hide General topic"
+      "value": "Genel konusunu gizle"
     },
     {
       "name": "ft_show_general",
-      "value": "Show General topic"
+      "value": "Genel konusunu göster"
     },
     {
       "name": "ga_add_admin",
-      "value": "Add admin"
+      "value": "Yönetici ekle"
     },
     {
       "name": "ga_admin_editable_note",
-      "value": "You can only edit admins appointed by you or with fewer rights."
+      "value": "Yalnızca sizin atadığınız veya daha az yetkiye sahip yöneticileri düzenleyebilirsiniz."
     },
     {
       "name": "ga_admin_team_count",
-      "value": "Admin team (%s)"
+      "value": "Yönetim ekibi (%s)"
     },
     {
       "name": "ga_admins_title",
-      "value": "Administrators"
+      "value": "Yöneticiler"
     },
     {
       "name": "ga_all_sources",
-      "value": "All sources"
+      "value": "Tüm kaynaklar"
     },
     {
       "name": "ga_allow_all",
-      "value": "Allow all"
+      "value": "Tümüne izin ver"
     },
     {
       "name": "ga_allowed_count",
-      "value": "%1$s / %2$s allowed"
+      "value": "%1$s / %2$s izin verildi"
     },
     {
       "name": "ga_approve_all",
-      "value": "Approve all"
+      "value": "Tümünü onayla"
     },
     {
       "name": "ga_approve_all_hint",
-      "value": "Approve all %s pending join requests in the current filter."
+      "value": "Mevcut filtredeki bekleyen tüm (%s) katılım isteğini onayla."
     },
     {
       "name": "ga_approve_all_q",
-      "value": "Approve all requests?"
+      "value": "Tüm istekler onaylansın mı?"
     },
     {
       "name": "ga_auto_delete_note",
-      "value": "Auto-delete only applies to new messages sent after changing this setting."
+      "value": "Otomatik silme yalnızca bu ayar değiştirildikten sonra gönderilen yeni mesajlara uygulanır."
     },
     {
       "name": "ga_auto_delete_summary",
-      "value": "Current: %s"
+      "value": "Mevcut: %s"
     },
     {
       "name": "ga_avatar_updated",
-      "value": "Photo updated"
+      "value": "Fotoğraf güncellendi"
     },
     {
       "name": "ga_back_to_admin",
-      "value": "Back to group admin"
+      "value": "Grup yönetimine dön"
     },
     {
       "name": "ga_ban_member_q",
-      "value": "Ban this member?"
+      "value": "Bu üye yasaklansın mı?"
     },
     {
       "name": "ga_basic_group_type_note",
-      "value": "Basic groups do not support public usernames or join requests."
+      "value": "Temel gruplar herkese açık kullanıcı adlarını veya katılım isteklerini desteklemez."
     },
     {
       "name": "ga_batch_approved_done",
-      "value": "All join requests approved"
+      "value": "Tüm katılım istekleri onaylandı"
     },
     {
       "name": "ga_batch_declined_done",
-      "value": "All join requests declined"
+      "value": "Tüm katılım istekleri reddedildi"
     },
     {
       "name": "ga_can_rejoin",
-      "value": "Can rejoin after removal"
+      "value": "Çıkarıldıktan sonra tekrar katılabilir"
     },
     {
       "name": "ga_cannot_rejoin",
-      "value": "Cannot rejoin while banned"
+      "value": "Yasaklıyken tekrar katılamaz"
     },
     {
       "name": "ga_change_avatar",
-      "value": "Change photo"
+      "value": "Fotoğrafı değiştir"
     },
     {
       "name": "ga_chat_history",
-      "value": "Chat history"
+      "value": "Sohbet geçmişi"
     },
     {
       "name": "ga_clean_sender_messages",
-      "value": "Also delete their messages"
+      "value": "Mesajlarını da sil"
     },
     {
       "name": "ga_clear_bio",
-      "value": "Clear bio"
+      "value": "Açıklamayı temizle"
     },
     {
       "name": "ga_clear_bio_hint",
-      "value": "Clearing the bio removes the description from the group profile."
+      "value": "Açıklama temizlendiğinde grup profilinden kaldırılır."
     },
     {
       "name": "ga_clear_bio_q",
-      "value": "Clear description?"
+      "value": "Açıklama temizlensin mi?"
     },
     {
       "name": "ga_clear_revoked",
-      "value": "Delete revoked links"
+      "value": "İptal edilen bağlantıları sil"
     },
     {
       "name": "ga_clear_revoked_hint",
-      "value": "Permanently delete all revoked invite links created by you."
+      "value": "Oluşturduğunuz tüm iptal edilmiş davet bağlantılarını kalıcı olarak silin."
     },
     {
       "name": "ga_clear_revoked_q",
-      "value": "Delete all revoked links?"
+      "value": "İptal edilen tüm bağlantılar silinsin mi?"
     },
     {
       "name": "ga_confirm_demote",
-      "value": "Revoke admin"
+      "value": "Yöneticiliği al"
     },
     {
       "name": "ga_confirm_mute",
-      "value": "Mute for %s"
+      "value": "%s süreliğine sustur"
     },
     {
       "name": "ga_confirm_private",
-      "value": "Make private"
+      "value": "Gizli yap"
     },
     {
       "name": "ga_confirm_unban",
-      "value": "Unban"
+      "value": "Yasağı kaldır"
     },
     {
       "name": "ga_copy_failed",
-      "value": "Copy failed"
+      "value": "Kopyalama başarısız"
     },
     {
       "name": "ga_copy_link",
-      "value": "Copy link"
+      "value": "Bağlantıyı kopyala"
     },
     {
       "name": "ga_count_items",
-      "value": "%s items"
+      "value": "%s öğe"
     },
     {
       "name": "ga_count_people",
@@ -14570,479 +14570,479 @@
     },
     {
       "name": "ga_create_link",
-      "value": "Create invite link"
+      "value": "Davet bağlantısı oluştur"
     },
     {
       "name": "ga_create_topics",
-      "value": "Create topics"
+      "value": "Konu oluştur"
     },
     {
       "name": "ga_created_by_me",
-      "value": "Created by me"
+      "value": "Benim oluşturduklarım"
     },
     {
       "name": "ga_decline_all",
-      "value": "Decline all"
+      "value": "Tümünü reddet"
     },
     {
       "name": "ga_decline_all_hint",
-      "value": "Decline all %s pending join requests in the current filter."
+      "value": "Mevcut filtredeki bekleyen tüm (%s) katılım isteğini reddet."
     },
     {
       "name": "ga_decline_all_q",
-      "value": "Decline all requests?"
+      "value": "Tüm istekler reddedilsin mi?"
     },
     {
       "name": "ga_default_perms_note",
-      "value": "Applies to all non-admin members unless overridden individually."
+      "value": "Bireysel olarak değiştirilmediği sürece yönetici olmayan tüm üyeler için geçerlidir."
     },
     {
       "name": "ga_delete_link_q",
-      "value": "Delete this link?"
+      "value": "Bu bağlantı silinsin mi?"
     },
     {
       "name": "ga_delete_revoked_link",
-      "value": "Delete revoked link"
+      "value": "İptal edilen bağlantıyı sil"
     },
     {
       "name": "ga_deleted_account",
-      "value": "Deleted Account"
+      "value": "Silinen Hesap"
     },
     {
       "name": "ga_demote_hint",
-      "value": "This member will lose all administrator rights."
+      "value": "Bu üye tüm yönetici yetkilerini kaybedecektir."
     },
     {
       "name": "ga_demote_q",
-      "value": "Remove admin rights?"
+      "value": "Yönetici hakları kaldırılsın mı?"
     },
     {
       "name": "ga_deny_all",
-      "value": "Deny all"
+      "value": "Tümünü engelle"
     },
     {
       "name": "ga_direct_join",
-      "value": "Direct join"
+      "value": "Doğrudan katılım"
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "Approve new members"
+      "value": "Doğrudan katılımları onayla"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "New members joining via invite link require admin approval."
+      "value": "Yalnızca doğrudan katılımlar için geçerlidir. Mevcut bağlantılar kendi ayarlarını korur."
     },
     {
       "name": "ga_disabled",
-      "value": "Off"
+      "value": "Kapalı"
     },
     {
       "name": "ga_edit_group_info",
-      "value": "Edit group info"
+      "value": "Grup bilgilerini düzenle"
     },
     {
       "name": "ga_edit_link",
-      "value": "Edit invite link"
+      "value": "Davet bağlantısını düzenle"
     },
     {
       "name": "ga_edit_own_tag",
-      "value": "Edit own tag"
+      "value": "Kendi etiketini düzenle"
     },
     {
       "name": "ga_edit_restriction",
-      "value": "Edit restrictions"
+      "value": "Kısıtlamaları düzenle"
     },
     {
       "name": "ga_enabled",
-      "value": "On"
+      "value": "Açık"
     },
     {
       "name": "ga_expires_at",
-      "value": "Expires %s"
+      "value": "Bitiş: %s"
     },
     {
       "name": "ga_expiry_duration",
-      "value": "Expiration"
+      "value": "Süre"
     },
     {
       "name": "ga_expiry_forever",
-      "value": "No expiration"
+      "value": "Süre sınırı yok"
     },
     {
       "name": "ga_filter_by_source",
-      "value": "Filter by link"
+      "value": "Bağlantıya göre filtrele"
     },
     {
       "name": "ga_group_default_off",
-      "value": "Disabled in group defaults"
+      "value": "Grup varsayılanlarında kapalı"
     },
     {
       "name": "ga_group_members",
-      "value": "Members"
+      "value": "Üyeler"
     },
     {
       "name": "ga_group_type_and_join",
-      "value": "Group type & join"
+      "value": "Grup türü ve katılım"
     },
     {
       "name": "ga_group_type_title",
-      "value": "Group type"
+      "value": "Grup türü"
     },
     {
       "name": "ga_history_private_note",
-      "value": "When hidden, new members only see messages sent after they joined."
+      "value": "Gizlendiğinde yeni üyeler yalnızca katıldıktan sonra gönderilen mesajları görür."
     },
     {
       "name": "ga_history_public_locked",
-      "value": "Chat history is always visible in public groups."
+      "value": "Herkese açık gruplarda sohbet geçmişi her zaman görünür."
     },
     {
       "name": "ga_history_visible_new",
-      "value": "Chat history for new members"
+      "value": "Yeni üyeler için sohbet geçmişi"
     },
     {
       "name": "ga_in_group_manage",
-      "value": "Member management"
+      "value": "Üye yönetimi"
     },
     {
       "name": "ga_info_visible_note",
-      "value": "Group name, photo, and description are visible to all members."
+      "value": "Grup adı, fotoğrafı ve açıklaması tüm üyeler tarafından görülebilir."
     },
     {
       "name": "ga_invite_links_title",
-      "value": "Invite links"
+      "value": "Davet bağlantıları"
     },
     {
       "name": "ga_join_conditions",
-      "value": "Join settings"
+      "value": "Katılım ayarları"
     },
     {
       "name": "ga_join_requests_title",
-      "value": "Join requests"
+      "value": "Katılım istekleri"
     },
     {
       "name": "ga_join_rules",
-      "value": "Join rules"
+      "value": "Katılım kuralları"
     },
     {
       "name": "ga_joined_count",
-      "value": "%s joined"
+      "value": "%s katıldı"
     },
     {
       "name": "ga_joining_group",
-      "value": "How to join"
+      "value": "Katılım yöntemi"
     },
     {
       "name": "ga_kind_basic",
-      "value": "Basic group"
+      "value": "Temel grup"
     },
     {
       "name": "ga_kind_channel",
-      "value": "Channel"
+      "value": "Kanal"
     },
     {
       "name": "ga_kind_forum",
-      "value": "Forum group"
+      "value": "Forum grubu"
     },
     {
       "name": "ga_kind_supergroup",
-      "value": "Supergroup"
+      "value": "Süper grup"
     },
     {
       "name": "ga_limit_none",
-      "value": "No limit"
+      "value": "Sınır yok"
     },
     {
       "name": "ga_link_created_no_copy",
-      "value": "Link created (copy failed)"
+      "value": "Bağlantı oluşturuldu (kopyalanamadı)"
     },
     {
       "name": "ga_link_creator",
-      "value": "Creator"
+      "value": "Oluşturan"
     },
     {
       "name": "ga_link_detail",
-      "value": "Link details"
+      "value": "Bağlantı ayrıntıları"
     },
     {
       "name": "ga_link_joined_members",
-      "value": "Joined via this link"
+      "value": "Bu bağlantıyla katılanlar"
     },
     {
       "name": "ga_link_name",
-      "value": "Link name"
+      "value": "Bağlantı adı"
     },
     {
       "name": "ga_link_name_hint",
-      "value": "Only visible to admins"
+      "value": "Yalnızca yöneticiler görebilir"
     },
     {
       "name": "ga_links_active",
-      "value": "Active"
+      "value": "Etkin"
     },
     {
       "name": "ga_links_revoked",
-      "value": "Revoked"
+      "value": "İptal edilenler"
     },
     {
       "name": "ga_load_failed_short",
-      "value": "Failed to load"
+      "value": "Yüklenemedi"
     },
     {
       "name": "ga_make_private_hint",
-      "value": "Your public username will be released and may be taken by someone else."
+      "value": "Herkese açık kullanıcı adınız serbest bırakılır ve başkası tarafından alınabilir."
     },
     {
       "name": "ga_make_private_q",
-      "value": "Make group private?"
+      "value": "Grup gizli yapılsın mı?"
     },
     {
       "name": "ga_manage_member",
-      "value": "Manage member"
+      "value": "Üyeyi yönet"
     },
     {
       "name": "ga_manage_tags",
-      "value": "Manage tags"
+      "value": "Etiketleri yönet"
     },
     {
       "name": "ga_manage_topics",
-      "value": "Manage topics"
+      "value": "Konuları yönet"
     },
     {
       "name": "ga_media_draft_note",
-      "value": "Changes take effect after you save permissions."
+      "value": "Değişiklikler izinleri kaydettiğinizde geçerli olur."
     },
     {
       "name": "ga_member_limit",
-      "value": "User limit"
+      "value": "Üye sınırı"
     },
     {
       "name": "ga_member_tag",
-      "value": "Member tag"
+      "value": "Üye etiketi"
     },
     {
       "name": "ga_member_tag_hint",
-      "value": "Up to 16 characters, no emoji"
+      "value": "En fazla 16 karakter, emoji yok"
     },
     {
       "name": "ga_member_tag_note",
-      "value": "Visible to everyone in messages and the member list."
+      "value": "Mesajlarda ve üye listesinde herkes tarafından görülür."
     },
     {
       "name": "ga_members_can",
-      "value": "What members can do"
+      "value": "Üyeler neler yapabilir"
     },
     {
       "name": "ga_membership_section",
-      "value": "Membership"
+      "value": "Üyelik"
     },
     {
       "name": "ga_message_preview",
-      "value": "Message preview"
+      "value": "Mesaj önizlemesi"
     },
     {
       "name": "ga_mute_duration",
-      "value": "Mute duration"
+      "value": "Susturma süresi"
     },
     {
       "name": "ga_no_banned_members",
-      "value": "No banned members"
+      "value": "Yasaklı üye yok"
     },
     {
       "name": "ga_no_invite_links",
-      "value": "No invite links yet"
+      "value": "Henüz davet bağlantısı yok"
     },
     {
       "name": "ga_no_link_members",
-      "value": "No members joined via this link yet"
+      "value": "Bu bağlantıyla henüz kimse katılmadı"
     },
     {
       "name": "ga_no_members_found",
-      "value": "No matching members"
+      "value": "Eşleşen üye bulunamadı"
     },
     {
       "name": "ga_no_pending_requests",
-      "value": "No pending join requests"
+      "value": "Bekleyen katılım isteği yok"
     },
     {
       "name": "ga_no_pending_requests_sub",
-      "value": "New requests will appear here when users apply to join."
+      "value": "Kullanıcılar katılmak için başvurduğunda yeni istekler burada görünür."
     },
     {
       "name": "ga_no_pinned_messages",
-      "value": "No pinned messages"
+      "value": "Sabitlenmiş mesaj yok"
     },
     {
       "name": "ga_no_restricted_members",
-      "value": "No restricted members"
+      "value": "Kısıtlı üye yok"
     },
     {
       "name": "ga_not_applicable",
-      "value": "Not applicable"
+      "value": "Geçerli değil"
     },
     {
       "name": "ga_ordinary_member",
-      "value": "Member"
+      "value": "Üye"
     },
     {
       "name": "ga_other_links",
-      "value": "Other links"
+      "value": "Diğer bağlantılar"
     },
     {
       "name": "ga_pending_count",
-      "value": "%s pending"
+      "value": "%s bekliyor"
     },
     {
       "name": "ga_pending_requests_banner",
-      "value": "%s pending join requests"
+      "value": "%s bekleyen katılım isteği"
     },
     {
       "name": "ga_pinned_count_title",
-      "value": "Pinned messages (%s)"
+      "value": "Sabitlenen mesajlar (%s)"
     },
     {
       "name": "ga_pinned_message",
-      "value": "Pinned message"
+      "value": "Sabitlenmiş mesaj"
     },
     {
       "name": "ga_pinned_messages",
-      "value": "Pinned messages"
+      "value": "Sabitlenmiş mesajlar"
     },
     {
       "name": "ga_primary_link_note",
-      "value": "The primary link cannot be revoked, only reset to invalidate the old one."
+      "value": "Ana bağlantı iptal edilemez, ancak eskisini geçersiz kılmak için sıfırlanabilir."
     },
     {
       "name": "ga_private_group",
-      "value": "Private group"
+      "value": "Gizli grup"
     },
     {
       "name": "ga_private_group_desc",
-      "value": "Joinable only via invite link"
+      "value": "Yalnızca davet bağlantısıyla katılınabilir"
     },
     {
       "name": "ga_public_address",
-      "value": "Public link"
+      "value": "Herkese açık bağlantı"
     },
     {
       "name": "ga_public_group",
-      "value": "Public group"
+      "value": "Herkese açık grup"
     },
     {
       "name": "ga_public_group_desc",
-      "value": "Anyone can find and join via public link"
+      "value": "Herkes grubu bulabilir ve bağlantı üzerinden katılabilir"
     },
     {
       "name": "ga_quick_mute",
-      "value": "Quick mute"
+      "value": "Hızlı susturma"
     },
     {
       "name": "ga_quick_mute_hint",
-      "value": "Temporarily restrict this member from sending messages in %s."
+      "value": "Bu üyenin %s içinde mesaj göndermesini geçici olarak kısıtla."
     },
     {
       "name": "ga_remove_member_hint",
-      "value": "The member will be removed and can rejoin later if invited."
+      "value": "Üye çıkarılır ve daha sonra davet edilirse tekrar katılabilir."
     },
     {
       "name": "ga_remove_member_q",
-      "value": "Remove this member?"
+      "value": "Bu üye çıkarılsın mı?"
     },
     {
       "name": "ga_remove_tag",
-      "value": "Remove tag"
+      "value": "Etiketi kaldır"
     },
     {
       "name": "ga_requests_bio_note",
-      "value": "Approved users join the group immediately."
+      "value": "Onaylanan kullanıcılar gruba hemen katılır."
     },
     {
       "name": "ga_requests_load_failed",
-      "value": "Could not load join requests. Tap to retry."
+      "value": "Katılım istekleri yüklenemedi. Tekrar denemek için dokunun."
     },
     {
       "name": "ga_requires_approval",
-      "value": "Requires approval"
+      "value": "Onay gerektir"
     },
     {
       "name": "ga_requires_approval_hint",
-      "value": "User limit is unavailable when approval is enabled."
+      "value": "Onay etkinleştirildiğinde üye sınırı kullanılamaz."
     },
     {
       "name": "ga_reset_primary",
-      "value": "Reset primary link"
+      "value": "Ana bağlantıyı sıfırla"
     },
     {
       "name": "ga_reset_primary_hint",
-      "value": "The previous primary link will stop working immediately."
+      "value": "Önceki ana bağlantı hemen çalışmayı durdurur."
     },
     {
       "name": "ga_reset_primary_q",
-      "value": "Reset primary link?"
+      "value": "Ana bağlantı sıfırlansın mı?"
     },
     {
       "name": "ga_restore_group_default",
-      "value": "This member will regain default group permissions."
+      "value": "Bu üye varsayılan grup izinlerini yeniden kazanacaktır."
     },
     {
       "name": "ga_restricted_and_banned",
-      "value": "Restricted & banned"
+      "value": "Kısıtlılar ve yasaklılar"
     },
     {
       "name": "ga_restricted_banned_summary",
-      "value": "%1$s restricted · %2$s banned"
+      "value": "%1$s kısıtlı · %2$s yasaklı"
     },
     {
       "name": "ga_restricted_forever",
-      "value": "Restricted forever"
+      "value": "Süresiz kısıtlı"
     },
     {
       "name": "ga_retention_duration",
-      "value": "Retention time"
+      "value": "Saklama süresi"
     },
     {
       "name": "ga_review_now",
-      "value": "Review"
+      "value": "İncele"
     },
     {
       "name": "ga_revoke_link",
-      "value": "Revoke link"
+      "value": "Bağlantıyı iptal et"
     },
     {
       "name": "ga_revoke_link_hint",
-      "value": "Once revoked, no one can join with this link."
+      "value": "İptal edildikten sonra kimse bu bağlantıyla katılamaz."
     },
     {
       "name": "ga_revoke_link_q",
-      "value": "Revoke this link?"
+      "value": "Bu bağlantı iptal edilsin mi?"
     },
     {
       "name": "ga_rights_changed_locked",
-      "value": "You do not have permission to edit group settings."
+      "value": "Grup ayarlarını düzenleme izniniz yok."
     },
     {
       "name": "ga_role_footer_note",
-      "value": "Your current role is %s. Available options match your rights."
+      "value": "Mevcut rolünüz: %s. Kullanılabilir seçenekler yetkilerinize göre gösterilir."
     },
     {
       "name": "ga_saved",
-      "value": "Saved"
+      "value": "Kaydedildi"
     },
     {
       "name": "ga_search_members_hint",
-      "value": "Search members"
+      "value": "Üye ara"
     },
     {
       "name": "ga_section_members_rights",
-      "value": "Members & permissions"
+      "value": "Üyeler ve izinler"
     },
     {
       "name": "ga_section_settings",
-      "value": "Settings"
+      "value": "Ayarlar"
     },
     {
       "name": "ga_send_content",
-      "value": "Send media & content"
+      "value": "Medya ve içerik gönder"
     },
     {
       "name": "ga_send_content_count",
@@ -15050,695 +15050,1419 @@
     },
     {
       "name": "ga_send_interval",
-      "value": "Message interval"
+      "value": "Mesaj aralığı"
     },
     {
       "name": "ga_send_reactions",
-      "value": "Send reactions"
+      "value": "Tepki gönder"
     },
     {
       "name": "ga_send_text_messages",
-      "value": "Send text messages"
+      "value": "Metin mesajı gönder"
     },
     {
       "name": "ga_separate_settings",
-      "value": "Additional settings"
+      "value": "Ek ayarlar"
     },
     {
       "name": "ga_shown_in_group",
-      "value": "Shown in group"
+      "value": "Grupta gösterilir"
     },
     {
       "name": "ga_slow_mode_headline",
-      "value": "Slow mode: %s"
+      "value": "Yavaş mod: %s"
     },
     {
       "name": "ga_slow_mode_note",
-      "value": "Limits how often members can send messages. Admins are exempt."
+      "value": "Üyelerin ne sıklıkla mesaj gönderebileceğini sınırlar. Yöneticiler muaftır."
     },
     {
       "name": "ga_status_banned",
-      "value": "Banned"
+      "value": "Yasaklı"
     },
     {
       "name": "ga_status_restricted",
-      "value": "Restricted"
+      "value": "Kısıtlı"
     },
     {
       "name": "ga_tab_all",
-      "value": "All"
+      "value": "Tümü"
     },
     {
       "name": "ga_tab_banned",
-      "value": "Banned"
+      "value": "Yasaklı"
     },
     {
       "name": "ga_tab_restricted",
-      "value": "Restricted"
+      "value": "Kısıtlı"
     },
     {
       "name": "ga_tag_preview_sample",
-      "value": "Hello everyone, welcome!"
+      "value": "Herkese merhaba, hoş geldiniz!"
     },
     {
       "name": "ga_target_not_editable",
-      "value": "You cannot edit this administrator's rights."
+      "value": "Bu yöneticinin yetkilerini düzenleyemezsiniz."
     },
     {
       "name": "ga_time_hours_ago",
-      "value": "%sh ago"
+      "value": "%s sa önce"
     },
     {
       "name": "ga_time_just_now",
-      "value": "Just now"
+      "value": "Az önce"
     },
     {
       "name": "ga_time_minutes_ago",
-      "value": "%sm ago"
+      "value": "%s dk önce"
     },
     {
       "name": "ga_unban",
-      "value": "Unban"
+      "value": "Yasağı kaldır"
     },
     {
       "name": "ga_unban_hint",
-      "value": "%s will be able to rejoin via invite link."
+      "value": "%s davet bağlantısıyla tekrar katılabilecek."
     },
     {
       "name": "ga_unban_q",
-      "value": "Unban this user?"
+      "value": "Bu kullanıcının yasağı kaldırılsın mı?"
     },
     {
       "name": "ga_unpin_all",
-      "value": "Unpin all"
+      "value": "Tüm sabitlemeleri kaldır"
     },
     {
       "name": "ga_unpin_all_hint",
-      "value": "Unpin all messages in this group. Messages will not be deleted."
+      "value": "Bu gruptaki tüm sabitlenmiş mesajları kaldır. Mesajlar silinmez."
     },
     {
       "name": "ga_unpin_all_q",
-      "value": "Unpin all messages?"
+      "value": "Tüm mesajların sabitlemesi kaldırılsın mı?"
     },
     {
       "name": "ga_unrestrict",
-      "value": "Lift restrictions"
+      "value": "Kısıtlamaları kaldır"
     },
     {
       "name": "ga_unrestrict_hint",
-      "value": "This member will regain default group permissions."
+      "value": "Bu üye varsayılan grup izinlerini yeniden kazanacaktır."
     },
     {
       "name": "ga_unrestrict_q",
-      "value": "Lift restrictions?"
+      "value": "Kısıtlamalar kaldırılsın mı?"
     },
     {
       "name": "ga_until_time",
-      "value": "Until %s"
+      "value": "%s tarihine kadar"
     },
     {
       "name": "ga_view_link_requests",
-      "value": "View join requests"
+      "value": "Katılım isteklerini gör"
     },
     {
       "name": "ga_you_badge",
-      "value": "You"
+      "value": "Siz"
     },
     {
       "name": "mm_one_hour",
-      "value": "1 hour"
+      "value": "1 saat"
     },
     {
       "name": "ga_upgrade_supergroup_title",
-      "value": "Upgrade to Supergroup"
+      "value": "Süper Gruba Yükselt"
     },
     {
       "name": "ga_upgrade_supergroup_desc",
-      "value": "Unlock granular permissions, event log, topics, and anti-spam"
+      "value": "Ayrıntılı izinler, olay günlüğü, konular ve spam önleme özelliklerini açın"
     },
     {
       "name": "ga_upgrade_supergroup_q",
-      "value": "Upgrade to Supergroup?"
+      "value": "Süper gruba yükseltilsin mi?"
     },
     {
       "name": "ga_upgrade_supergroup_hint",
-      "value": "This action cannot be undone. Chat history and members will be preserved, and you will gain public links, event logs, anti-spam, topics, and granular permissions."
+      "value": "Bu işlem geri alınamaz. Sohbet geçmişi ve üyeler korunur; ayrıca herkese açık bağlantılar, son eylemler, spam önleme, konular ve ayrıntılı izinlere kavuşursunuz."
     },
     {
       "name": "ga_upgrade_confirm",
-      "value": "Upgrade Now"
+      "value": "Şimdi Yükselt"
     },
     {
       "name": "ga_upgrade_done",
-      "value": "Upgraded to supergroup"
+      "value": "Süper gruba yükseltildi"
     },
     {
       "name": "ga_upgrade_note",
-      "value": "Only the owner can upgrade a basic group to a supergroup. The admin page will reopen automatically once done."
+      "value": "Temel bir grubu yalnızca sahibi süper gruba yükseltebilir. İşlem tamamlandığında yönetim sayfası otomatik olarak yeniden açılır."
     },
     {
       "name": "ga_send_welcome_messages",
-      "value": "Send Welcome Messages"
+      "value": "Hoş Geldin Mesajı Gönder"
     },
     {
       "name": "ga_event_log_title",
-      "value": "Recent Actions"
+      "value": "Son Eylemler"
     },
     {
       "name": "ga_safety_title",
-      "value": "Safety & Privacy"
+      "value": "Güvenlik ve Gizlilik"
     },
     {
       "name": "ga_safety_on_count",
-      "value": "%s enabled"
+      "value": "%s etkin"
     },
     {
       "name": "ga_reactions_title",
-      "value": "Reactions"
+      "value": "Tepkiler"
     },
     {
       "name": "ga_reactions_all",
-      "value": "All reactions"
+      "value": "Tüm tepkiler"
     },
     {
       "name": "ga_reactions_none",
-      "value": "Disabled"
+      "value": "Kapalı"
     },
     {
       "name": "ga_reactions_some_count",
-      "value": "%s selected"
+      "value": "%s seçildi"
     },
     {
       "name": "ga_topics_discussion_title",
-      "value": "Topics & Discussion"
+      "value": "Konular ve Tartışma"
     },
     {
       "name": "ga_topics_on",
-      "value": "Topics enabled"
+      "value": "Konular etkin"
     },
     {
       "name": "ga_discussion_linked",
-      "value": "Linked"
+      "value": "Bağlı"
     },
     {
       "name": "ga_discussion_unlinked",
-      "value": "Not linked"
+      "value": "Bağlı değil"
     },
     {
       "name": "ga_ownership_section",
-      "value": "Ownership"
+      "value": "Sahiplik"
     },
     {
       "name": "ga_ownership_title",
-      "value": "Ownership & Danger Zone"
+      "value": "Sahiplik ve Tehlikeli Bölge"
     },
     {
       "name": "ga_event_recent",
-      "value": "Only actions from the past 48 hours are kept"
+      "value": "Yalnızca son 48 saatteki eylemler saklanır"
     },
     {
       "name": "ga_event_search_hint",
-      "value": "Search actor, content, or event..."
+      "value": "Kişi, içerik veya olay ara..."
     },
     {
       "name": "ga_event_all_admins",
-      "value": "All"
+      "value": "Tümü"
     },
     {
       "name": "ga_event_filter_title",
-      "value": "Filter Events"
+      "value": "Olayları Filtrele"
     },
     {
       "name": "ga_event_filter_members",
-      "value": "Members"
+      "value": "Üyeler"
     },
     {
       "name": "ga_event_filter_messages",
-      "value": "Messages"
+      "value": "Mesajlar"
     },
     {
       "name": "ga_event_filter_perms",
-      "value": "Permissions"
+      "value": "İzinler"
     },
     {
       "name": "ga_event_filter_settings",
-      "value": "Settings"
+      "value": "Ayarlar"
     },
     {
       "name": "ga_event_filter_links",
-      "value": "Invite Links"
+      "value": "Davet Bağlantıları"
     },
     {
       "name": "ga_event_filter_topics",
-      "value": "Topics"
+      "value": "Konular"
     },
     {
       "name": "ga_event_reset_filter",
-      "value": "Reset"
+      "value": "Sıfırla"
     },
     {
       "name": "ga_event_apply_filter",
-      "value": "Apply"
+      "value": "Uygula"
     },
     {
       "name": "ga_event_empty",
-      "value": "No matching recent actions"
+      "value": "Eşleşen son eylem yok"
     },
     {
       "name": "ga_event_system_actor",
-      "value": "System / Telegram"
+      "value": "Sistem / Telegram"
     },
     {
       "name": "ga_event_antispam_badge",
-      "value": "Anti-spam"
+      "value": "Spam önleme"
     },
     {
       "name": "ga_event_detail_title",
-      "value": "Event Details"
+      "value": "Olay Ayrıntıları"
     },
     {
       "name": "ga_event_type_label",
-      "value": "Action"
+      "value": "Eylem"
     },
     {
       "name": "ga_event_before",
-      "value": "Before"
+      "value": "Önce"
     },
     {
       "name": "ga_event_after",
-      "value": "After"
+      "value": "Sonra"
     },
     {
       "name": "ga_event_impact",
-      "value": "Details"
+      "value": "Ayrıntılar"
     },
     {
       "name": "ga_event_appeal_antispam",
-      "value": "Report False Positive"
+      "value": "Hatalı İşlem Bildir"
     },
     {
       "name": "ga_event_appeal_sent",
-      "value": "False positive reported to Telegram"
+      "value": "Hatalı işlem Telegram'a bildirildi"
     },
     {
       "name": "ga_event_message_edited",
-      "value": "Edited a message"
+      "value": "Bir mesajı düzenledi"
     },
     {
       "name": "ga_event_message_deleted",
-      "value": "Deleted a message"
+      "value": "Bir mesajı sildi"
     },
     {
       "name": "ga_event_message_pinned",
-      "value": "Pinned a message"
+      "value": "Bir mesajı sabitledi"
     },
     {
       "name": "ga_event_message_unpinned",
-      "value": "Unpinned a message"
+      "value": "Bir mesajın sabitlemesini kaldırdı"
     },
     {
       "name": "ga_event_member_joined",
-      "value": "Joined the group"
+      "value": "Gruba katıldı"
     },
     {
       "name": "ga_event_member_joined_link",
-      "value": "Joined via invite link"
+      "value": "Davet bağlantısıyla katıldı"
     },
     {
       "name": "ga_event_member_joined_request",
-      "value": "Joined by approval"
+      "value": "Onayla katıldı"
     },
     {
       "name": "ga_event_member_invited",
-      "value": "Invited a member"
+      "value": "Bir üyeyi davet etti"
     },
     {
       "name": "ga_event_member_left",
-      "value": "Left the group"
+      "value": "Gruptan ayrıldı"
     },
     {
       "name": "ga_event_member_promoted",
-      "value": "Changed admin rights"
+      "value": "Yönetici yetkilerini değiştirdi"
     },
     {
       "name": "ga_event_member_restricted",
-      "value": "Changed member restrictions"
+      "value": "Üye kısıtlamalarını değiştirdi"
     },
     {
       "name": "ga_event_member_tag_changed",
-      "value": "Changed member tag"
+      "value": "Üye etiketini değiştirdi"
     },
     {
       "name": "ga_event_title_changed",
-      "value": "Changed group title"
+      "value": "Grup adını değiştirdi"
     },
     {
       "name": "ga_event_desc_changed",
-      "value": "Changed group description"
+      "value": "Grup açıklamasını değiştirdi"
     },
     {
       "name": "ga_event_photo_changed",
-      "value": "Changed group photo"
+      "value": "Grup fotoğrafını değiştirdi"
     },
     {
       "name": "ga_event_username_changed",
-      "value": "Changed public username"
+      "value": "Herkese açık kullanıcı adını değiştirdi"
     },
     {
       "name": "ga_event_permissions_changed",
-      "value": "Changed default permissions"
+      "value": "Varsayılan izinleri değiştirdi"
     },
     {
       "name": "ga_event_slow_mode_changed",
-      "value": "Changed slow mode delay"
+      "value": "Yavaş mod süresini değiştirdi"
     },
     {
       "name": "ga_event_auto_delete_changed",
-      "value": "Changed auto-delete timer"
+      "value": "Otomatik silme süresini değiştirdi"
     },
     {
       "name": "ga_event_history_toggled",
-      "value": "Toggled chat history visibility"
+      "value": "Sohbet geçmişi görünürlüğünü değiştirdi"
     },
     {
       "name": "ga_event_protected_toggled",
-      "value": "Toggled content protection"
+      "value": "İçerik korumasını değiştirdi"
     },
     {
       "name": "ga_event_antispam_toggled",
-      "value": "Toggled aggressive anti-spam"
+      "value": "Agresif spam önlemeyi değiştirdi"
     },
     {
       "name": "ga_event_forum_toggled",
-      "value": "Toggled topics mode"
+      "value": "Konular modunu değiştirdi"
     },
     {
       "name": "ga_event_reactions_changed",
-      "value": "Changed available reactions"
+      "value": "Kullanılabilir tepkileri değiştirdi"
     },
     {
       "name": "ga_event_linked_chat_changed",
-      "value": "Changed linked discussion group"
+      "value": "Bağlı tartışma grubunu değiştirdi"
     },
     {
       "name": "ga_event_link_edited",
-      "value": "Edited an invite link"
+      "value": "Bir davet bağlantısını düzenledi"
     },
     {
       "name": "ga_event_link_revoked",
-      "value": "Revoked an invite link"
+      "value": "Bir davet bağlantısını iptal etti"
     },
     {
       "name": "ga_event_link_deleted",
-      "value": "Deleted an invite link"
+      "value": "Bir davet bağlantısını sildi"
     },
     {
       "name": "ga_event_topic_created",
-      "value": "Created a topic"
+      "value": "Bir konu oluşturdu"
     },
     {
       "name": "ga_event_topic_edited",
-      "value": "Edited a topic"
+      "value": "Bir konuyu düzenledi"
     },
     {
       "name": "ga_event_topic_closed_toggled",
-      "value": "Closed or reopened a topic"
+      "value": "Bir konuyu kapattı veya yeniden açtı"
     },
     {
       "name": "ga_event_topic_hidden_toggled",
-      "value": "Hid or unhid a topic"
+      "value": "Bir konuyu gizledi veya gösterdi"
     },
     {
       "name": "ga_event_topic_deleted",
-      "value": "Deleted a topic"
+      "value": "Bir konuyu sildi"
     },
     {
       "name": "ga_event_topic_pinned",
-      "value": "Pinned or unpinned a topic"
+      "value": "Bir konuyu sabitledi veya kaldırdı"
     },
     {
       "name": "ga_event_unknown",
-      "value": "Other admin action"
+      "value": "Diğer yönetici eylemi"
     },
     {
       "name": "ga_safety_section_abuse",
-      "value": "Anti-Spam"
+      "value": "Spam Önleme"
     },
     {
       "name": "ga_safety_antispam",
-      "value": "Aggressive Anti-Spam"
+      "value": "Agresif Spam Önleme"
     },
     {
       "name": "ga_safety_antispam_sub",
-      "value": "Let Telegram automatically remove suspected spam. Appeals are available in Recent Actions."
+      "value": "Telegram'ın şüpheli spam mesajları otomatik kaldırmasına izin ver. İtirazlar Son Eylemler'de yapılabilir."
     },
     {
       "name": "ga_safety_section_privacy",
-      "value": "Privacy & Visibility"
+      "value": "Gizlilik ve Görünürlük"
     },
     {
       "name": "ga_safety_hide_members",
-      "value": "Hide Members"
+      "value": "Üyeleri Gizle"
     },
     {
       "name": "ga_safety_hide_members_sub",
-      "value": "Only admins can view the full member list"
+      "value": "Tam üye listesini yalnızca yöneticiler görebilir"
     },
     {
       "name": "ga_safety_section_messages",
-      "value": "Content Protection"
+      "value": "İçerik Koruması"
     },
     {
       "name": "ga_safety_protected_content",
-      "value": "Restrict Saving Content"
+      "value": "İçerik Kaydetmeyi Kısıtla"
     },
     {
       "name": "ga_safety_protected_content_sub",
-      "value": "Prevent members from forwarding, saving, or copying messages and media"
+      "value": "Üyelerin mesajları ve medyayı iletmesini, kaydetmesini veya kopyalamasını engelle"
     },
     {
       "name": "ga_safety_view_events",
-      "value": "View Recent Actions & Appeals"
+      "value": "Son Eylemler ve İtirazlar"
     },
     {
       "name": "ga_safety_footer_note",
-      "value": "Some options depend on group size and Telegram eligibility and will appear disabled when unavailable."
+      "value": "Bazı seçenekler grup boyutuna ve Telegram uygunluğuna bağlıdır; kullanılamıyorsa devre dışı görünür."
     },
     {
       "name": "ga_reactions_members_can",
-      "value": "Allowed Reactions"
+      "value": "İzin Verilen Tepkiler"
     },
     {
       "name": "ga_reactions_some",
-      "value": "Only selected reactions"
+      "value": "Yalnızca seçili tepkiler"
     },
     {
       "name": "ga_reactions_selected_count",
-      "value": "%s reactions selected"
+      "value": "%s tepki seçildi"
     },
     {
       "name": "ga_reactions_footer_note",
-      "value": "When disabled, members cannot add reactions to messages in this chat."
+      "value": "Kapalı olduğunda üyeler bu sohbetteki mesajlara tepki ekleyemez."
     },
     {
       "name": "ga_topics_mode_section",
-      "value": "Topics Mode"
+      "value": "Konular Modu"
     },
     {
       "name": "ga_topics_mode_toggle",
-      "value": "Enable Topics"
+      "value": "Konuları Etkinleştir"
     },
     {
       "name": "ga_topics_mode_note",
-      "value": "Organize group messages into separate topic threads. Admins can pin or hide topics."
+      "value": "Grup mesajlarını ayrı konu başlıkları altında düzenleyin. Yöneticiler konuları sabitleyebilir veya gizleyebilir."
     },
     {
       "name": "ga_topics_disabled_linked",
-      "value": "Unlink this group from its channel before enabling Topics."
+      "value": "Konuları etkinleştirmeden önce bu grubun kanalla bağlantısını kaldırın."
     },
     {
       "name": "ga_join_to_send",
-      "value": "Join to Send Messages"
+      "value": "Mesaj Göndermek için Katıl"
     },
     {
       "name": "ga_join_to_send_sub",
-      "value": "Require visitors in a linked discussion group to join before sending messages"
+      "value": "Bağlı tartışma grubundaki ziyaretçilerin mesaj göndermeden önce katılmasını zorunlu kıl"
     },
     {
       "name": "ga_discussion_section",
-      "value": "Discussion Group"
+      "value": "Tartışma Grubu"
     },
     {
       "name": "ga_discussion_group",
-      "value": "Discussion Group"
+      "value": "Tartışma Grubu"
     },
     {
       "name": "ga_not_linked",
-      "value": "Not linked"
+      "value": "Bağlı değil"
     },
     {
       "name": "ga_linked_channel",
-      "value": "Linked Channel"
+      "value": "Bağlı Kanal"
     },
     {
       "name": "ga_discussion_link_from_channel",
-      "value": "To change or unlink the discussion group, manage it from the linked channel."
+      "value": "Tartışma grubunu değiştirmek veya bağlantısını kaldırmak için bağlı kanaldan yönetin."
     },
     {
       "name": "ga_discussion_unavailable_forum",
-      "value": "Forum groups cannot be linked as a channel discussion group."
+      "value": "Forum grupları kanal tartışma grubu olarak bağlanamaz."
     },
     {
       "name": "ga_pick_discussion_title",
-      "value": "Choose Discussion Group"
+      "value": "Tartışma Grubu Seç"
     },
     {
       "name": "ga_no_suitable_discussions",
-      "value": "No suitable supergroups found (must be owned by you and not a forum)"
+      "value": "Uygun süper grup bulunamadı (size ait olmalı ve forum olmamalı)"
     },
     {
       "name": "ga_unlink_discussion",
-      "value": "Unlink Discussion Group"
+      "value": "Tartışma Grubu Bağlantısını Kaldır"
     },
     {
       "name": "ga_unlink_discussion_q",
-      "value": "Unlink Discussion Group?"
+      "value": "Tartışma grubu bağlantısı kesilsin mi?"
     },
     {
       "name": "ga_unlink_discussion_hint",
-      "value": "New channel posts will no longer appear in the group. Existing messages remain intact."
+      "value": "Yeni kanal gönderileri artık grupta görünmeyecek. Mevcut mesajlar korunur."
     },
     {
       "name": "ga_danger_section",
-      "value": "Danger Zone"
+      "value": "Tehlikeli Bölge"
     },
     {
       "name": "ga_ownership_creator_only",
-      "value": "Only the owner can transfer ownership or delete this group."
+      "value": "Yalnızca sahip bu grubun sahipliğini devredebilir veya grubu silebilir."
     },
     {
       "name": "ga_transfer_title",
-      "value": "Transfer Ownership"
+      "value": "Sahipliği devret"
     },
     {
       "name": "ga_transfer_entry_sub",
-      "value": "Transfer creator rights to another member"
+      "value": "Kurucu yetkilerini başka bir üyeye devret"
     },
     {
       "name": "ga_transfer_desc",
-      "value": "The selected member will become the new owner and your role will change to administrator. Two-step verification password is required."
+      "value": "Seçilen üye yeni sahip olur ve sizin rolünüz yönetici olarak değişir. İki adımlı doğrulama şifresi gereklidir."
     },
     {
       "name": "ga_transfer_pick_recipient",
-      "value": "Choose New Owner"
+      "value": "Yeni Sahibi Seç"
     },
     {
       "name": "ga_recipient_admin",
-      "value": "Admin"
+      "value": "Yönetici"
     },
     {
       "name": "ga_recipient_member",
-      "value": "Member"
+      "value": "Üye"
     },
     {
       "name": "ga_transfer_elig_ok",
-      "value": "Your account is eligible to transfer ownership."
+      "value": "Hesabınız sahipliği devretmek için uygun."
     },
     {
       "name": "ga_transfer_elig_2fa_needed",
-      "value": "Enable Two-Step Verification in Privacy & Security before transferring ownership."
+      "value": "Sahipliği devretmeden önce Gizlilik ve Güvenlik bölümünden İki Adımlı Doğrulama'yı etkinleştirin."
     },
     {
       "name": "ga_transfer_elig_pw_fresh",
-      "value": "Your 2FA password was changed too recently. Try again in %s."
+      "value": "2FA şifreniz çok yakın zamanda değiştirildi. %s sonra tekrar deneyin."
     },
     {
       "name": "ga_transfer_elig_session_fresh",
-      "value": "This session is too new. Try again in %s."
+      "value": "Bu oturum çok yeni. %s sonra tekrar deneyin."
     },
     {
       "name": "ga_transfer_elig_unknown",
-      "value": "Unable to verify transfer eligibility right now."
+      "value": "Sahiplik devri uygunluğu şu anda doğrulanamıyor."
     },
     {
       "name": "ga_transfer_headline",
-      "value": "Transfer ownership to %s"
+      "value": "Sahipliği %s adlı üyeye devret"
     },
     {
       "name": "ga_transfer_ack",
-      "value": "I understand I cannot reclaim ownership myself"
+      "value": "Sahipliği kendi başıma geri alamayacağımı anlıyorum"
     },
     {
       "name": "ga_transfer_next_verify",
-      "value": "Continue to Password Verification"
+      "value": "Şifre Doğrulamaya Devam Et"
     },
     {
       "name": "ga_transfer_verify_2fa",
-      "value": "Verify 2FA Password"
+      "value": "2FA Şifresini Doğrula"
     },
     {
       "name": "ga_transfer_2fa_hint",
-      "value": "Enter your Telegram Two-Step Verification password to confirm."
+      "value": "Onaylamak için Telegram İki Adımlı Doğrulama şifrenizi girin."
     },
     {
       "name": "ga_transfer_password_hint",
-      "value": "2FA Password"
+      "value": "2FA Şifresi"
     },
     {
       "name": "ga_transfer_confirm_btn",
-      "value": "Confirm Transfer"
+      "value": "Devri Onayla"
     },
     {
       "name": "ga_transfer_wrong_password",
-      "value": "Incorrect password. Please try again."
+      "value": "Hatalı şifre. Lütfen tekrar deneyin."
     },
     {
       "name": "ga_transfer_done",
-      "value": "Ownership transferred"
+      "value": "Sahiplik devredildi"
     },
     {
       "name": "ga_transfer_footer_note",
-      "value": "Ownership transfer requires 2FA and Telegram session security checks."
+      "value": "Sahiplik devri için 2FA ve Telegram oturum güvenliği kontrolleri gerekir."
     },
     {
       "name": "ga_please_verify",
-      "value": "Please enter your 2FA password"
+      "value": "Lütfen 2FA şifrenizi girin"
     },
     {
       "name": "ga_dissolve_title",
-      "value": "Delete Group"
+      "value": "Grubu Sil"
     },
     {
       "name": "ga_dissolve_entry_sub",
-      "value": "Permanently delete the group for everyone"
+      "value": "Grubu herkes için kalıcı olarak sil"
     },
     {
       "name": "ga_dissolve_headline",
-      "value": "Delete \"%s\" permanently?"
+      "value": "\"%s\" kalıcı olarak silinsin mi?"
     },
     {
       "name": "ga_dissolve_impact",
-      "value": "This deletes the group and all messages for all %s members."
+      "value": "Bu işlem grubu ve tüm mesajları %s üyenin tamamı için siler."
     },
     {
       "name": "ga_dissolve_input_label",
-      "value": "Type the exact group title to confirm"
+      "value": "Onaylamak için grubun tam adını yazın"
     },
     {
       "name": "ga_dissolve_ack",
-      "value": "I understand this action cannot be undone"
+      "value": "Bu işlemin geri alınamayacağını anlıyorum"
     },
     {
       "name": "ga_dissolve_confirm_btn",
-      "value": "Delete Group Permanently"
+      "value": "Grubu Kalıcı Olarak Sil"
     },
     {
       "name": "ga_dissolve_done",
-      "value": "Group deleted"
+      "value": "Grup silindi"
     },
     {
       "name": "ga_dissolve_footer_note",
-      "value": "Once deleted, invite links and history cannot be recovered."
+      "value": "Silindikten sonra davet bağlantıları ve geçmiş geri getirilemez."
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "Action failed: %s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "Allow live messages"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "Viewers can send comments and reactions during the live stream"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "Allowed %s to speak"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "Audio live"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "Voice stage"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "Cam off"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "Cam on"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "The host has not allowed you to unmute"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "Channel"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "Choose broadcast mode"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "Everyone will be disconnected immediately. This action cannot be undone."
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "End live"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "End live for everyone?"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "Keep live"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "Copy invite link"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "Live chat"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "Disconnect all viewers and end this live stream now"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "Confirm end for all"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "End for everyone"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "Close the stream and disconnect everyone"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "Enter live"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "Keep editing"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "Posted to channel"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "Live chat unavailable"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "This message cannot be posted to live chat right now. Sending it to the channel makes it visible to all subscribers. Continue?"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "Flip"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "Voice chat, camera, and screen sharing"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "Invite link copied"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "No invite link available"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "Join group live"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "You can rejoin anytime from the top bar."
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "Leave live stream?"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "The live stream continues for others"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "Others will remain in the live stream"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "Listening"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "Manage live"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "Manage or leave"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "Live messages turned off"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "Live messages turned on"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "Unmute"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "They will need host permission before unmuting again."
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "In voice live stream"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "Mute participant?"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "New participants can unmute"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "New participants start muted"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "Mute new participants"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "New joiners must be allowed to speak by hosts"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s online"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "Title, messages, mute new joiners, invite link"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "Room settings"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "Enter live title"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "Live title"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "Live title updated"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "RTMP URL & key"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "Hide key"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "Broadcast from OBS or external streaming tools"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "Could not load RTMP credentials"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "Loading RTMP credentials…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "Reset key"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "Stream key reset"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "Reset stream key"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "Keep your server URL and stream key private. Reset immediately if leaked."
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "Server URL"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "Show key"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "Stream key"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "Notifications, chats, and everything on your screen will be visible to everyone in the live stream."
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "Start sharing"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "Share your screen?"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s is speaking"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "Pick how to broadcast. You can manage settings anytime once live."
+    },
+    {
+      "name": "lv_start_now",
+      "value": "Start now"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "This stream is scheduled. Starting now notifies members and begins broadcasting immediately."
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "Start scheduled live now?"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "Stop share"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "View RTMP URL & key"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "Watch live stream"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "%s mesaj seçildi"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5 sn"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "Aboneler"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "Yasaklı aboneler"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "Kanalı Yönet"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "Katılma istekleri"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "Kanal türü ve bağlantı"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "Sahip işlemleri"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "Kanal ayarları"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "Aboneler ve izinler"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "Aboneleri yasakla"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "Doğrudan mesajları yönet"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "Bazı ayrıntılar yüklenemedi. Gösterilen veriler eksik olabilir."
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "Üyenin durumu yüklenemedi. Lütfen tekrar deneyin."
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "Herkese açık bağlantıyı yalnızca sahip değiştirebilir."
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "Bu sohbette birden fazla kullanıcı adı var; yalnızca birincil olan gösteriliyor."
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "Yetkiler kaydedildi ancak unvan/etiket güncellenemedi."
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "%s özel/ücretli tepki olduğu gibi korunacak."
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "Süreyi koru (%s tarihine kadar)"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "Limiti koru (%s kişi)"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "Bağlantı kısıtlamaları kaldırılsın mı?"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "Süre sınırı süresiz olarak değiştirilecek."
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "Kullanıcı sınırı sınırsız olarak değiştirilecek."
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "%s tarafından oluşturulan iptal edilmiş tüm bağlantılar kalıcı olarak silinecek."
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "Bu iptal edilmiş bağlantı kaydı kalıcı olarak silinecek."
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "Bu istek reddedilsin mi?"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "Reddetmek kullanıcıyı yasaklamaz."
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "Kapsam: \"%s\" kaynağından tüm bekleyen istekler."
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "Kapsam: bu sohbetteki tüm bekleyen istekler."
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "Tüm istekleri gör"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "Yüklendi: %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "Grup güncellemesi gerekli"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "Devam et ve Bağla"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "\"%s\" temel bir gruptur. Bağlamak onu kalıcı olarak süper gruba yükseltir ve geçmişi görünür yapar."
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "\"%s\" geçmişi gizliyor. Bağlamak geçmişi yeni üyelere görünür yapacak."
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "Yükseltme ve geçmiş gerekli"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "Geçmiş görünür olacak"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "Geri alınamaz: onayladığınızda sahipliği hemen kaybedersiniz."
+    },
+    {
+      "name": "mi_already_members",
+      "value": "Seçilen kullanıcılar zaten üye"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "Bu kanala doğrudan üye eklenemez. Davet bağlantısı kullanın."
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "Üye eklenemedi. Tekrar deneyin."
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "Kanal Direkt Mesajları"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "Tümü"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "Okunmamış"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "Ad veya son mesaj ara"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "Yalnızca yüklenen sohbetler eşleştirilir"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "Sohbet adları ve son mesajlar eşleştirilir"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "Yalnızca yüklenen sohbetler"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "Daha fazla yükle"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "Yükleniyor…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "Başka sohbet yok"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "Daha fazla mesaj yüklenemedi"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "Henüz direkt mesaj yok"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "Bu kanala gönderilen direkt mesajlar burada görünür."
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "Mesajlar yüklenemedi"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "Ağ bağlantınızı kontrol edip tekrar deneyin."
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "Yeniden yükle"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "Henüz eşleşme bulunamadı"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "Daha eski mesajları yükleyin veya farklı bir sözcük deneyin."
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "Eşleşen sohbet yok"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "Farklı bir ad veya anahtar sözcük deneyin."
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "Aramayı temizle"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "Yüklenenlerde okunmamış yok"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "Yüklenen sohbetlerin tamamı okunmuş."
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "Okunmamış mesaj yok"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "Yeni okunmamış mesajlar burada görünecek."
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "Tüm sohbetleri göster"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "Kanal direkt mesajlarında ara"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "Aramadan çık"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "Anahtar sözcüğü temizle"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "Kanal direkt mesajları yükleniyor"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "%s okunmamış"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "Okunmamış olarak işaretlendi"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "Sohbetleri filtrele"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "Küçült"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "Mini Uygulamayı Aç"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "Telefon Numarasını Paylaş"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "\"%1$s\" telefon numaranıza erişebilsin mi?"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "Paylaş"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "Ayarlar"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "Botu Gruba Ekle"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "Botu Kanala Ekle"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "\"%1$s\" için bir grup veya kanal seçin"
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "Yönetici Olarak Ekle"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "\"%1$s\" botu \"%2$s\" için şu yetkilerle yönetici olarak eklensin mi:\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "Yönetici Olarak Ekle"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "Bot \"%1$s\" sohbetine eklendi"
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "Bot eklenemedi"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "Uygun grup yok"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "Yönetebileceğiniz kanal yok"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "Sohbet Seç"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "Paylaş…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "Bot kullanıcı adı alınamadı"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "Mini Uygulamadan çıkılsın mı?"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "Mini Uygulamadan çıkabilir veya arka planda çalışmaya devam etmesi için yüzen düğmeye küçültebilirsiniz."
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "Küçült ve çalıştır"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "Mini Uygulamadan çık"
     }
   ]
 }

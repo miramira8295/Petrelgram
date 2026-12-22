@@ -14,7 +14,9 @@ import {
   BreakpointType, HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM,
   isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
-import { UnreadBadgeCounts } from '../../util/unreadBadgeRule';
+import {
+  hasOtherUnmutedUnread, shouldShowFolderReminderDot, UnreadBadgeCounts
+} from '../../util/unreadBadgeRule';
 import { chatListSyncState } from '../../util/syncState';
 import { flushPendingNavs } from '../../util/pendingNavFlush';
 import { getActiveTdAccountSlot, getActiveTdUserId, getSessionSecurityStore, getFolderStore, getUnreadCountStore, getChatStore, getConnectionState, getTdClient } from '../../tdkit/Globals';
@@ -64,6 +66,7 @@ import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { overlayMaterial } from '../../util/overlayMaterial';
 import { TopGlassAction } from './TopGlassAction';
 import { CHAT_DEST_NAME, logChatNavFailure, navigateToChat } from '../../util/chatNav';
+import { openConversationTarget } from '../../util/chatEntryNav';
 import { DIRECT_MESSAGES_TOPICS_DEST_NAME, FORUM_TOPICS_DEST_NAME, KEY_ARCHIVE_PANE_OPEN, navigateToArchive } from '../../util/profileNav';
 import { KEY_LEFT_PANE_VIEW, LEFT_PANE_CHATS, LEFT_PANE_CONTACTS, LEFT_PANE_PROFILE, LEFT_PANE_SETTINGS, closeLeftPane, showLeftPane } from '../../util/leftPaneState';
 import { MyProfilePage } from '../main/MyProfilePage';
@@ -74,7 +77,10 @@ import { ChatEntry } from '../../store/ChatEntry';
 import { chatListRowOrigin } from '../../util/splitRouting';
 import { registerChatListShortcutHandlers } from '../../util/desktopShortcutBus';
 import { nextTabPreloadIndex, pruneBuiltKeys } from '../../util/tabPreload';
-import { FolderBadge, badgeLabel, folderBadge, setFolderBadge } from '../../util/folderBadges';
+import {
+  FolderBadge, badgeLabel, folderBadge, setFolderBadge,
+  KEY_ACTIVE_CHAT_FOLDER, KEY_ACTIVE_FOLDER_UNMUTED
+} from '../../util/folderBadges';
 import { registerStack, unregisterStack, NavStackLike } from '../../util/navStacks';
 import { splitNavMinWidth, splitNavMaxWidth, splitContentMinWidth, showSplitFolderRail,
   FOLDER_RAIL_WIDTH, FOLDER_RAIL_GAP, FOLDER_RAIL_NAV_MIN, FOLDER_RAIL_INSET_KEY } from '../../util/splitMetrics';
@@ -206,9 +212,11 @@ export struct ChatListPage {
   @StorageProp(SCOPE_MUTE_EPOCH) @Watch('onBadgeScopeMuteChanged')
   private badgeScopeMuteEpoch: number = 0;
   private pendingUnreadBadgeKeys: Set<string> = new Set();
+  private lastPublishedActiveFolderKey: string = '';
 
   private onBadgeScopeMuteChanged(): void {
     this.refreshUnread();
+    this.publishActiveFolderUnread();
   }
 
   private onForegroundChanged(): void {
@@ -611,6 +619,7 @@ export struct ChatListPage {
     this.mainListPosition = getFolderStore().getMainChatListPosition();
     this.ensureFolderLoads(this.folders);
     this.refreshUnread();
+    this.publishActiveFolderUnread();
     this.unsubFolders = getFolderStore().subscribe((f: FolderInfo[]) => {
       if (!chatListInForeground()) {
         this.foldersRefreshPending = true;
@@ -665,7 +674,9 @@ export struct ChatListPage {
     if (target === undefined || target.id === this.openChatId) {
       return;
     }
-    navigateToChat({ 'chatId': target.id }, chatListRowOrigin(key, true)).catch(logChatNavFailure);
+    openConversationTarget(
+      { 'chatId': target.id, 'title': target.title }, chatListRowOrigin(key, true)
+    ).catch(logChatNavFailure);
   }
 
   private applyFolders(f: FolderInfo[]): void {
@@ -696,6 +707,7 @@ export struct ChatListPage {
       this.ensureFolderLoads(f);
     }
     this.refreshUnread();
+    this.publishActiveFolderUnread();
     this.checkNewChatsForTab(this.selectedIndex);
   }
 
@@ -737,6 +749,7 @@ export struct ChatListPage {
       this.setFolderTabPos(nextIndex, false);
       this.controller.changeIndex(nextIndex);
     }
+    this.publishActiveFolderUnread();
   }
 
   private folderSignature(fs: FolderInfo[]): string {
@@ -887,6 +900,7 @@ export struct ChatListPage {
       if (this.unreadRefreshPending) {
         this.refreshUnread([]);
       }
+      getChatStore().refreshActiveStates(false);
       // 盖住期间被跳过的邻居预载（preloadNeighborTab 的 listRenderActive 闸）
       // 在这里补排。走快档不走空闲档：本定时器已经等完了 ~590ms 转场，再叠
       // 800ms 就是 1.4s 无保护窗——Frame 录制 20260902T161959 里 206ms 的
@@ -1036,17 +1050,43 @@ export struct ChatListPage {
     return getChatStore().unreadChatBadge(key);
   }
 
+  private activeFolderKey(): string {
+    return this.tabs()[this.selectedIndex]?.key ?? 'main';
+  }
+
+  private publishActiveFolderUnread(): void {
+    const key: string = this.activeFolderKey();
+    const unmuted: number = this.computeBadge(key).unmuted;
+    if (AppStorage.get<number>(KEY_ACTIVE_FOLDER_UNMUTED) !== unmuted) {
+      AppStorage.setOrCreate<number>(KEY_ACTIVE_FOLDER_UNMUTED, unmuted);
+    }
+    if (AppStorage.get<string>(KEY_ACTIVE_CHAT_FOLDER) !== key) {
+      AppStorage.setOrCreate<string>(KEY_ACTIVE_CHAT_FOLDER, key);
+    }
+    if (key !== this.lastPublishedActiveFolderKey) {
+      this.lastPublishedActiveFolderKey = key;
+      this.refreshUnread(['main']);
+    }
+  }
+
   // 逐 chip 写入旁路模型（util/folderBadges），只有值变了的角标各自重渲染，
   // 整页和标题栏不再牵动。While a destination covers the nav bar, collapse any
   // number of notifications into one pending refresh（延后语义保持原样）。
   private refreshUnread(keys?: string[]): void {
+    const activeKey: string = this.activeFolderKey();
     if (keys === undefined) {
       for (const spec of this.tabs()) { this.pendingUnreadBadgeKeys.add(spec.key); }
     } else {
       for (const key of keys) {
-        if (key === 'main' || key.startsWith('folder:')) { this.pendingUnreadBadgeKeys.add(key); }
+        if (key === 'main' || key.startsWith('folder:')) {
+          this.pendingUnreadBadgeKeys.add(key);
+          if (activeKey !== 'main' && key !== 'main') {
+            this.pendingUnreadBadgeKeys.add('main');
+          }
+        }
       }
     }
+    this.publishActiveFolderUnread();
     if (this.pendingUnreadBadgeKeys.size === 0) { return; }
     if (!chatListPageCanRun(this.pageActive, this.navBarVisible) || !this.listRenderActive || this.tabAnimationActive) {
       this.unreadRefreshPending = true;
@@ -1060,6 +1100,7 @@ export struct ChatListPage {
   // （见 onNavBarStateChange 里的说明）：闸关着的其余场景（被别的页面盖住）
   // 仍然走 refreshUnread 的延后语义，不在这里放行。
   private flushFolderBadges(): void {
+    this.publishActiveFolderUnread();
     if (!chatListPageCanRun(this.pageActive, this.navBarVisible)) {
       this.unreadRefreshPending = true;
       return;
@@ -1071,10 +1112,22 @@ export struct ChatListPage {
   private writeFolderBadges(): void {
     const pending = this.pendingUnreadBadgeKeys;
     this.pendingUnreadBadgeKeys = new Set();
+    const activeKey: string = this.activeFolderKey();
+    const chatStore = getChatStore();
     for (const spec of this.tabs()) {
       if (!pending.has(spec.key)) { continue; }
       const counts: UnreadBadgeCounts = this.computeBadge(spec.key);
-      setFolderBadge(spec.key, counts.total, counts.unmuted > 0);
+      if (spec.key === 'main') {
+        const hasOther: boolean = activeKey !== 'main' &&
+          hasOtherUnmutedUnread(
+            counts.unmuted,
+            chatStore.unmutedUnreadChatIds('main'),
+            chatStore.unmutedUnreadChatIds(activeKey)
+          );
+        setFolderBadge('main', counts.total, hasOther, counts.unmuted);
+      } else {
+        setFolderBadge(spec.key, counts.total, counts.unmuted > 0, counts.unmuted);
+      }
     }
   }
 
@@ -1543,10 +1596,9 @@ export struct ChatListPage {
                     SymbolGlyph(folderSymbol(spec.iconName)).fontSize(22)
                       .fontColor([this.selectedIndex === index ? COLOR_TEXT_PRIMARY : $r('app.color.home_preview_text')]);
                   }.width('100%').height(30).justifyContent(FlexAlign.Center);
-                  if (spec.key !== 'main') {
-                    FolderChipBadge({ badge: folderBadge(spec.key), selected: this.selectedIndex === index,
-                      plainTitle: spec.plainTitle, accent: this.tabSelectedColor(), superscript: false });
-                  }
+                  FolderChipBadge({ badge: folderBadge(spec.key), badgeKey: spec.key,
+                    selected: this.selectedIndex === index,
+                    plainTitle: spec.plainTitle, accent: this.tabSelectedColor(), superscript: false });
                 }.width('100%').height(30);
                 Text(spec.title).fontSize(12)
                   .fontWeight(this.selectedIndex === index ? FontWeight.Bold : FontWeight.Medium)
@@ -1985,6 +2037,7 @@ export struct ChatListPage {
         this.revealTab(targetIndex);
         this.checkNewChatsForTab(targetIndex);
         this.prioritizeFolderTab(targetIndex);
+        this.publishActiveFolderUnread();
       })
       .onAnimationEnd((_index: number) => {
         this.finishFolderHaptic(_index);
@@ -1997,6 +2050,7 @@ export struct ChatListPage {
         if (this.unreadRefreshPending) {
           this.refreshUnread([]);
         }
+        this.publishActiveFolderUnread();
         this.scheduleTabPreload(TAB_PRELOAD_AFTER_SETTLE_MS);
       })
       .onChange((index: number) => {
@@ -2022,6 +2076,7 @@ export struct ChatListPage {
         if (switched) {
           this.prioritizeFolderTab(index);
         }
+        this.publishActiveFolderUnread();
         // 无动画 changeIndex / 省电关闭动画时没有 onAnimationEnd，在这里兜底。
         // 正常动画仍由 onAnimationEnd 排，避免重复改写计时器。
         if (!this.tabAnimationActive) {
@@ -2211,15 +2266,14 @@ struct FolderTabLabel {
         .maxLines(1)
         .textOverflow({ overflow: TextOverflow.Ellipsis })
         .constraintSize({ maxWidth: this.maxTitleWidth });
-      if (this.badgeKey !== 'main') {
-        FolderChipBadge({
-          badge: folderBadge(this.badgeKey),
-          selected: this.activeWeight() >= 0.5,
-          plainTitle: this.plainTitle,
-          accent: this.accent,
-          superscript: true
-        });
-      }
+      FolderChipBadge({
+        badge: folderBadge(this.badgeKey),
+        badgeKey: this.badgeKey,
+        selected: this.activeWeight() >= 0.5,
+        plainTitle: this.plainTitle,
+        accent: this.accent,
+        superscript: true
+      });
     }
     .alignItems(VerticalAlign.Top)
     .opacity(this.tabOpacity())
@@ -2239,38 +2293,85 @@ struct FolderTabLabel {
 @Component
 struct FolderChipBadge {
   @ObjectLink badge: FolderBadge;
+  @Prop badgeKey: string = 'main';
   @Prop selected: boolean = false;
   @Prop plainTitle: string = '';
   @Prop accent: ResourceColor = COLOR_TAB_SELECTED;
   @Prop superscript: boolean = false;
 
+  private showNumber(): boolean {
+    return this.badgeKey !== 'main' && this.badge.count > 0;
+  }
+
+  private showDot(): boolean {
+    return shouldShowFolderReminderDot(this.badgeKey, this.selected, this.badge.count, this.badge.hasUnmuted);
+  }
+
+  private dotA11yCount(): string {
+    return badgeLabel(Math.max(1, this.badge.unmutedCount), TAB_BADGE_MAX);
+  }
+
   build() {
-    if (this.badge.count > 0) {
+    if (this.showNumber() || this.showDot()) {
       if (this.superscript) {
-        Text(badgeLabel(this.badge.count, TAB_BADGE_MAX))
-          .fontSize(9.5)
-          .lineHeight(11)
-          .fontWeight(this.selected ? FontWeight.Bold : FontWeight.Medium)
-          .fontColor(COLOR_TEXT_PRIMARY)
-          .opacity(this.badge.hasUnmuted ? 1 : 0.55)
-          .alignSelf(ItemAlign.Start)
-          .margin({ top: -1 })
-          .accessibilityText(str('cl_tab_unread_a11y', this.plainTitle,
-            badgeLabel(this.badge.count, TAB_BADGE_MAX)));
+        Row({ space: 2 }) {
+          if (this.showNumber()) {
+            Text(badgeLabel(this.badge.count, TAB_BADGE_MAX))
+              .fontSize(9.5)
+              .lineHeight(11)
+              .fontWeight(this.selected ? FontWeight.Bold : FontWeight.Medium)
+              .fontColor(COLOR_TEXT_PRIMARY)
+              .opacity(this.badge.hasUnmuted ? 1 : 0.55)
+              .margin({ top: -1 })
+              .accessibilityText(str('cl_tab_unread_a11y', this.plainTitle,
+                badgeLabel(this.badge.count, TAB_BADGE_MAX)));
+          }
+          if (this.showDot()) {
+            Row()
+              .width(5)
+              .height(5)
+              .borderRadius(2.5)
+              .backgroundColor($r('app.color.home_unread_dot'))
+              .margin({ top: 1 })
+              .accessibilityText(this.showNumber() ? '' :
+                str('cl_tab_unread_a11y', this.plainTitle, this.dotA11yCount()));
+          }
+        }
+        .alignItems(VerticalAlign.Top)
+        .alignSelf(ItemAlign.Start);
+      } else if (this.showNumber()) {
+        // 竖轨保留紧凑圆形徽标；未选中且有未静音未读时在右上角叠同色提醒点。
+        Stack({ alignContent: Alignment.TopEnd }) {
+          Text(badgeLabel(this.badge.count, TAB_BADGE_MAX))
+            .fontSize(10).fontColor(this.selected ? Color.White : $r('app.color.home_meta_text'))
+            .fontWeight(FontWeight.Bold)
+            .constraintSize({ minWidth: 17 })
+            .height(17).padding({ left: 4, right: 4 })
+            .align(Alignment.Center).textAlign(TextAlign.Center)
+            // 全静音的角标压暗一档。
+            .backgroundColor(this.selected ? this.accent : $r('app.color.surface_alt'))
+            .opacity(this.badge.hasUnmuted ? 1 : 0.55)
+            .borderRadius(8.5)
+            .accessibilityText(str('cl_tab_unread_a11y', this.plainTitle,
+              badgeLabel(this.badge.count, TAB_BADGE_MAX)));
+          if (this.showDot()) {
+            Row()
+              .width(6)
+              .height(6)
+              .borderRadius(3)
+              .backgroundColor($r('app.color.home_unread_dot'))
+              .border({ width: 1, color: $r('app.color.surface') })
+              .offset({ x: 2, y: -2 });
+          }
+        }
       } else {
-        // 竖轨保留紧凑圆形徽标，不套无属性 Row。
-        Text(badgeLabel(this.badge.count, TAB_BADGE_MAX))
-          .fontSize(10).fontColor(this.selected ? Color.White : $r('app.color.home_meta_text'))
-          .fontWeight(FontWeight.Bold)
-          .constraintSize({ minWidth: 17 })
-          .height(17).padding({ left: 4, right: 4 })
-          .align(Alignment.Center).textAlign(TextAlign.Center)
-          // 全静音的角标压暗一档。
-          .backgroundColor(this.selected ? this.accent : $r('app.color.surface_alt'))
-          .opacity(this.badge.hasUnmuted ? 1 : 0.55)
-          .borderRadius(8.5)
-          .accessibilityText(str('cl_tab_unread_a11y', this.plainTitle,
-            badgeLabel(this.badge.count, TAB_BADGE_MAX)));
+        Row()
+          .width(6)
+          .height(6)
+          .borderRadius(3)
+          .backgroundColor($r('app.color.home_unread_dot'))
+          .margin({ top: 2, right: 6 })
+          .accessibilityText(str('cl_tab_unread_a11y', this.plainTitle, this.dotA11yCount()));
       }
     }
   }

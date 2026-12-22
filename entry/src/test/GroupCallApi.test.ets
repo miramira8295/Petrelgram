@@ -1,7 +1,11 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge } from '../main/ets/tdkit/TdTypes';
-import { getGroupCallStreams, joinVideoChat } from '../main/ets/tdkit/GroupCallApi';
+import {
+  getGroupCallStreams, getVideoChatInviteLink, getVideoChatRtmpUrl, joinVideoChat,
+  replaceVideoChatRtmpUrl, setVideoChatTitle, toggleGroupCallAreMessagesAllowed,
+  toggleVideoChatMuteNewParticipants
+} from '../main/ets/tdkit/GroupCallApi';
 
 class FakeBridge implements TdBridge {
   onReceive: (json: string) => void = (): void => {};
@@ -50,6 +54,83 @@ export default function groupCallApiTest() {
       b.onReceive(JSON.stringify({ '@type': 'text', 'text': 'JOINRESP', '@extra': extra } as TdObject));
       const text = await p;
       expect(text).assertEqual('JOINRESP');
+    });
+
+    it('getVideoChatRtmpUrl_parses_url_and_key', 0, async () => {
+      const b = new FakeBridge(); const c = new TdClient(b); c.start();
+      const p = getVideoChatRtmpUrl(c, -100123);
+      const req = JSON.parse(b.sent[0]) as TdObject;
+      expect(req['@type']).assertEqual('getVideoChatRtmpUrl');
+      expect(req['chat_id']).assertEqual(-100123);
+      const extra = req['@extra'] as string;
+      b.onReceive(JSON.stringify({
+        '@type': 'rtmpUrl', 'url': 'rtmps://live.example/app', 'stream_key': 'sec_key', '@extra': extra
+      } as TdObject));
+      const res = await p;
+      expect(res.url).assertEqual('rtmps://live.example/app');
+      expect(res.streamKey).assertEqual('sec_key');
+    });
+
+    it('replaceVideoChatRtmpUrl_parses_new_key', 0, async () => {
+      const b = new FakeBridge(); const c = new TdClient(b); c.start();
+      const p = replaceVideoChatRtmpUrl(c, -100456);
+      const req = JSON.parse(b.sent[0]) as TdObject;
+      expect(req['@type']).assertEqual('replaceVideoChatRtmpUrl');
+      expect(req['chat_id']).assertEqual(-100456);
+      const extra = req['@extra'] as string;
+      b.onReceive(JSON.stringify({
+        '@type': 'rtmpUrl', 'url': 'rtmps://live.example/app2', 'stream_key': 'new_key', '@extra': extra
+      } as TdObject));
+      const res = await p;
+      expect(res.url).assertEqual('rtmps://live.example/app2');
+      expect(res.streamKey).assertEqual('new_key');
+    });
+
+    it('setVideoChatTitle_sends_payload', 0, async () => {
+      const b = new FakeBridge(); const c = new TdClient(b); c.start();
+      const p = setVideoChatTitle(c, 77, 'Evening Stream');
+      const req = JSON.parse(b.sent[0]) as TdObject;
+      expect(req['@type']).assertEqual('setVideoChatTitle');
+      expect(req['group_call_id']).assertEqual(77);
+      expect(req['title']).assertEqual('Evening Stream');
+      b.onReceive(JSON.stringify({ '@type': 'ok', '@extra': req['@extra'] as string } as TdObject));
+      await p;
+    });
+
+    it('toggleGroupCallAreMessagesAllowed_sends_payload', 0, async () => {
+      const b = new FakeBridge(); const c = new TdClient(b); c.start();
+      const p = toggleGroupCallAreMessagesAllowed(c, 88, false);
+      const req = JSON.parse(b.sent[0]) as TdObject;
+      expect(req['@type']).assertEqual('toggleGroupCallAreMessagesAllowed');
+      expect(req['group_call_id']).assertEqual(88);
+      expect(req['are_messages_allowed']).assertEqual(false);
+      b.onReceive(JSON.stringify({ '@type': 'ok', '@extra': req['@extra'] as string } as TdObject));
+      await p;
+    });
+
+    it('toggleVideoChatMuteNewParticipants_sends_payload', 0, async () => {
+      const b = new FakeBridge(); const c = new TdClient(b); c.start();
+      const p = toggleVideoChatMuteNewParticipants(c, 99, true);
+      const req = JSON.parse(b.sent[0]) as TdObject;
+      expect(req['@type']).assertEqual('toggleVideoChatMuteNewParticipants');
+      expect(req['group_call_id']).assertEqual(99);
+      expect(req['mute_new_participants']).assertEqual(true);
+      b.onReceive(JSON.stringify({ '@type': 'ok', '@extra': req['@extra'] as string } as TdObject));
+      await p;
+    });
+
+    it('getVideoChatInviteLink_parses_url', 0, async () => {
+      const b = new FakeBridge(); const c = new TdClient(b); c.start();
+      const p = getVideoChatInviteLink(c, 101, true);
+      const req = JSON.parse(b.sent[0]) as TdObject;
+      expect(req['@type']).assertEqual('getVideoChatInviteLink');
+      expect(req['group_call_id']).assertEqual(101);
+      expect(req['can_self_unmute']).assertEqual(true);
+      b.onReceive(JSON.stringify({
+        '@type': 'httpUrl', 'url': 'https://t.me/+liveinvite', '@extra': req['@extra'] as string
+      } as TdObject));
+      const url = await p;
+      expect(url).assertEqual('https://t.me/+liveinvite');
     });
   });
 }

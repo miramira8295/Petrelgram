@@ -37,7 +37,17 @@ export class LiveStreamStore {
       areMessagesAllowed: this.state.areMessagesAllowed,
       participantCount: this.state.participantCount,
       streams,
-      error: ''
+      error: '',
+      canBeManaged: this.state.canBeManaged ?? false,
+      isOwned: this.state.isOwned ?? false,
+      canToggleAreMessagesAllowed: this.state.canToggleAreMessagesAllowed ?? false,
+      muteNewParticipants: this.state.muteNewParticipants ?? false,
+      canToggleMuteNewParticipants: this.state.canToggleMuteNewParticipants ?? false,
+      scheduledStartDate: this.state.scheduledStartDate ?? 0,
+      enabledStartNotification: this.state.enabledStartNotification ?? false,
+      recordDuration: this.state.recordDuration ?? 0,
+      isVideoRecorded: this.state.isVideoRecorded ?? false,
+      canDeleteMessages: this.state.canDeleteMessages ?? false
     };
     this.emit();
   }
@@ -54,7 +64,25 @@ export class LiveStreamStore {
       areMessagesAllowed: (groupCall['are_messages_allowed'] as boolean | undefined) ?? false,
       participantCount: (groupCall['participant_count'] as number | undefined) ?? 0,
       streams: this.state.streams,
-      error: ''
+      error: '',
+      canBeManaged: (groupCall['can_be_managed'] as boolean | undefined) ?? (this.state.canBeManaged ?? false),
+      isOwned: (groupCall['is_owned'] as boolean | undefined) ?? (this.state.isOwned ?? false),
+      canToggleAreMessagesAllowed: (groupCall['can_toggle_are_messages_allowed'] as boolean | undefined) ??
+        (this.state.canToggleAreMessagesAllowed ?? false),
+      muteNewParticipants: (groupCall['mute_new_participants'] as boolean | undefined) ??
+        (this.state.muteNewParticipants ?? false),
+      canToggleMuteNewParticipants: (groupCall['can_toggle_mute_new_participants'] as boolean | undefined) ??
+        (this.state.canToggleMuteNewParticipants ?? false),
+      scheduledStartDate: (groupCall['scheduled_start_date'] as number | undefined) ??
+        (this.state.scheduledStartDate ?? 0),
+      enabledStartNotification: (groupCall['enabled_start_notification'] as boolean | undefined) ??
+        (this.state.enabledStartNotification ?? false),
+      recordDuration: (groupCall['record_duration'] as number | undefined) ??
+        (this.state.recordDuration ?? 0),
+      isVideoRecorded: (groupCall['is_video_recorded'] as boolean | undefined) ??
+        (this.state.isVideoRecorded ?? false),
+      canDeleteMessages: (groupCall['can_delete_messages'] as boolean | undefined) ??
+        (this.state.canDeleteMessages ?? false)
     };
     this.emit();
   }

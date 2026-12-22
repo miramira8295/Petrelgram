@@ -1,5 +1,7 @@
 import drawnRichTextTest from './DrawnRichText.test';
+import directMessagesInboxTest from './DirectMessagesInbox.test';
 import groupEventModelTest from './GroupEventModel.test';
+import adminReviewFixesTest from './AdminReviewFixes.test';
 import windowDecorPolicyTest from './WindowDecorPolicy.test';
 import mouseInteractionTest from './MouseInteraction.test';
 import desktopShortcutsTest from './DesktopShortcuts.test';
@@ -42,6 +44,7 @@ import searchSenderTest from './SearchSender.test';
 import pollOptionStateTest from './PollOptionState.test';
 import shareWorkflowTest from './ShareWorkflow.test';
 import avatarFramesTest from './AvatarFrames.test';
+import sharedAvatarVideoTest from './SharedAvatarVideo.test';
 import tdLogPolicyTest from './TdLogPolicy.test';
 import tdLanguageTest from './TdLanguage.test';
 import qrSessionTest from './QrSession.test';
@@ -125,6 +128,7 @@ import webPushRegistrationTest from './WebPushRegistration.test';
 import meowPushRegistrationTest from './MeowPushRegistration.test';
 import streamSegmentMathTest from './StreamSegmentMath.test';
 import groupCallApiTest from './GroupCallApi.test';
+import groupCallParticipantsStoreTest from './GroupCallParticipantsStore.test';
 import liveStreamStoreTest from './LiveStreamStore.test';
 import groupCallStreamSessionTest from './GroupCallStreamSession.test';
 import albumLayoutTest from './AlbumLayout.test';
@@ -219,6 +223,7 @@ import pageMarginTest from './PageMargin.test';
 import botMainAppTest from './BotMainApp.test';
 import webAppUrlTest from './WebAppUrl.test';
 import miniAppTest from './MiniApp.test';
+import telegramTargetPickerTest from './TelegramTargetPicker.test';
 import playSlotTest from './PlaySlot.test';
 import playSlotRegistryTest from './PlaySlotRegistry.test';
 import backgroundRasterTest from './BackgroundRaster.test';
@@ -532,6 +537,7 @@ export default function testsuite() {
   groupCallStreamSessionTest();
   albumLayoutTest();
   drawnRichTextTest();
+  directMessagesInboxTest();
   drawnRichHitIndexTest();
   inlineCaptionDataTest();
   messageTextInputTest();
@@ -628,6 +634,7 @@ export default function testsuite() {
   botMainAppTest();
   webAppUrlTest();
   miniAppTest();
+  telegramTargetPickerTest();
   unreadMentionSessionTest();
   videoProgressClockTest();
   chatJoinTest();
@@ -790,6 +797,7 @@ export default function testsuite() {
   selectionSessionTest();
   headerIdentitySessionTest();
   avatarFramesTest();
+  sharedAvatarVideoTest();
   composerSessionTest();
   translationDriverTest();
   typingIndicatorStateTest();
@@ -863,5 +871,7 @@ export default function testsuite() {
   keyboardAvoidPolicyTest();
   systemPipPolicyTest();
   chatBottomDismissTest();
+  groupCallParticipantsStoreTest();
   groupEventModelTest();
+  adminReviewFixesTest();
 }

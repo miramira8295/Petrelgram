@@ -34,41 +34,6 @@ export const EDGE_BLUR_TOP_BAND_VP: number = 118;
 /** 底部模糊带高度（vp）——与顶部同高（用户 2026-11-01 要求两端参数一致）。 */
 export const EDGE_BLUR_BOTTOM_BAND_VP: number = 118;
 
-/** 局部边缘虚化单条非重叠切片。 */
-export interface EdgeBlurSlice {
-  readonly heightVp: number;
-  readonly radiusPx: number;
-}
-
-/**
- * 把边缘渐隐带拆成 4 条互不重叠的水平切片（总高 118vp）。
- * 相比挂在整屏列表 Stack 上的 linearGradientBlur，只对边缘局部区域采样，
- * 避免 Rosen 在视差转场期间逐帧重分配整屏 `W×2374` 离屏纹理。
- */
-export function edgeBlurSlices(edge: 'top' | 'bottom', maxRadiusPx: number = BLUR_MAX_VP): EdgeBlurSlice[] {
-  if (!(maxRadiusPx > 0)) {
-    return [];
-  }
-  const bottomHeights: number[] = [28, 30, 30, 30];
-  const bottomRadii: number[] = [
-    Math.max(1, Math.round(maxRadiusPx * 0.12)),
-    Math.max(1, Math.round(maxRadiusPx * 0.34)),
-    Math.max(1, Math.round(maxRadiusPx * 0.66)),
-    Math.round(maxRadiusPx)
-  ];
-  const out: EdgeBlurSlice[] = [];
-  if (edge === 'bottom') {
-    for (let i: number = 0; i < bottomHeights.length; i++) {
-      out.push({ heightVp: bottomHeights[i], radiusPx: bottomRadii[i] });
-    }
-  } else {
-    for (let i: number = bottomHeights.length - 1; i >= 0; i--) {
-      out.push({ heightVp: bottomHeights[i], radiusPx: bottomRadii[i] });
-    }
-  }
-  return out;
-}
-
 /** 最大模糊半径（vp / 即 linearGradientBlur 的 px 值）。 */
 export const BLUR_MAX_VP: number = 22;
 

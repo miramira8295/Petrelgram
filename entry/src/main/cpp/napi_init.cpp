@@ -1,6 +1,7 @@
 #include "napi/native_api.h"
 #include "tgs_napi.h"
 #include "shatter_renderer.h"
+#include "avatar_frame_convert.h"
 #include "webm_alpha_napi.h"
 #include <hilog/log.h>
 #include <atomic>
@@ -1330,6 +1331,7 @@ static napi_value Init(napi_env env, napi_value exports) {
     WebmAlphaRegister(env, exports);
     TgsRegister(env, exports);
     ShatterRegister(env, exports);
+    AvatarFrameConvertRegister(env, exports);
     return exports;
 }
 EXTERN_C_END

@@ -31,8 +31,8 @@ import { LiveTopCardController } from './LiveTopCardController';
 //
 // 进度格的滑动窗口算术搬去了 util/pinnedSegments，单测钉住了那几个边界。
 
-const LIVE_ACCENT: string = '#FF405C';
-const LIVE_ACCENT_PRESSED: string = '#E93652';
+const LIVE_ACCENT: string = '#0C705E';
+const LIVE_ACCENT_PRESSED: string = '#095A4B';
 
 // 状态管理 V2（B2 批）。这一步本身不求性能收益，它是后续批次的前置：V1 的
 // @Component 既不能声明 @Param、也订阅不了 @ObservedV2 类上的 @Trace，而

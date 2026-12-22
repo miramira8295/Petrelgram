@@ -30,6 +30,7 @@ export function drawnRichFlowSource(source: DrawnRichSource): DrawnRichSource {
     while (runIndex < runs.length && runs[runIndex].offset + runs[runIndex].text.length <= at) { runIndex++; }
     const run = runs[runIndex];
     if (at - start >= 8192 && at + delimiter < content.length && run !== undefined && run.url === '' &&
+      !(run.code && run.math === undefined && source.codeBlock !== true) &&
       run.offset + run.text.length >= at + delimiter && run.customEmojiId === '' && run.icon === undefined && run.math === undefined) {
       ranges.push({ start, end: at }); start = at + delimiter;
     }
@@ -49,11 +50,11 @@ export function drawnRichFlowSource(source: DrawnRichSource): DrawnRichSource {
       if (end > range.end) { break; }
       runIndex++;
     }
-    const leaf = buildDrawnRichSource(content.substring(range.start, range.end), parts);
+    const leaf = buildDrawnRichSource(content.substring(range.start, range.end), parts, undefined, source.codeBlock !== true);
     // Invalid/custom parser data keeps its established validation path; never
     // publish a partially segmented document.
     if (leaf === null) { flowSources.set(source, source); return source; }
-    leaf.rtl = source.rtl; leaf.hasMath = source.hasMath;
+    leaf.rtl = source.rtl; leaf.hasMath = source.hasMath; leaf.codeBlock = source.codeBlock;
     blocks.push({ source: leaf, kind: 'flow', offset: range.start, expandable: false, language: '' });
   }
   const result: DrawnRichSource = { content, runs: [], links: source.links, targets: source.targets,

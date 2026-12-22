@@ -14394,175 +14394,175 @@
     },
     {
       "name": "dm_back_edit",
-      "value": "Back to edit"
+      "value": "Вернуться к редактированию"
     },
     {
       "name": "dm_confirm_execute",
-      "value": "Confirm"
+      "value": "Подтвердить"
     },
     {
       "name": "dm_irreversible_note",
-      "value": "These actions cannot be undone. Please confirm before proceeding."
+      "value": "Эти действия нельзя отменить. Пожалуйста, подтвердите перед продолжением."
     },
     {
       "name": "dm_review_steps",
-      "value": "The following actions will apply to %s:"
+      "value": "К %s будут применены следующие действия:"
     },
     {
       "name": "dm_review_title",
-      "value": "Confirm scope"
+      "value": "Подтвердите действие"
     },
     {
       "name": "ft_hide_general",
-      "value": "Hide General topic"
+      "value": "Скрыть общую тему"
     },
     {
       "name": "ft_show_general",
-      "value": "Show General topic"
+      "value": "Показать общую тему"
     },
     {
       "name": "ga_add_admin",
-      "value": "Add admin"
+      "value": "Добавить администратора"
     },
     {
       "name": "ga_admin_editable_note",
-      "value": "You can only edit admins appointed by you or with fewer rights."
+      "value": "Вы можете редактировать только администраторов, назначенных вами или с меньшими правами."
     },
     {
       "name": "ga_admin_team_count",
-      "value": "Admin team (%s)"
+      "value": "Администраторы (%s)"
     },
     {
       "name": "ga_admins_title",
-      "value": "Administrators"
+      "value": "Администраторы"
     },
     {
       "name": "ga_all_sources",
-      "value": "All sources"
+      "value": "Все источники"
     },
     {
       "name": "ga_allow_all",
-      "value": "Allow all"
+      "value": "Разрешить всё"
     },
     {
       "name": "ga_allowed_count",
-      "value": "%1$s / %2$s allowed"
+      "value": "Разрешено: %1$s из %2$s"
     },
     {
       "name": "ga_approve_all",
-      "value": "Approve all"
+      "value": "Одобрить все"
     },
     {
       "name": "ga_approve_all_hint",
-      "value": "Approve all %s pending join requests in the current filter."
+      "value": "Одобрить все ожидающие заявки на вступление (%s) по текущему фильтру."
     },
     {
       "name": "ga_approve_all_q",
-      "value": "Approve all requests?"
+      "value": "Одобрить все заявки?"
     },
     {
       "name": "ga_auto_delete_note",
-      "value": "Auto-delete only applies to new messages sent after changing this setting."
+      "value": "Автоудаление применяется только к новым сообщениям, отправленным после изменения этой настройки."
     },
     {
       "name": "ga_auto_delete_summary",
-      "value": "Current: %s"
+      "value": "Сейчас: %s"
     },
     {
       "name": "ga_avatar_updated",
-      "value": "Photo updated"
+      "value": "Фото обновлено"
     },
     {
       "name": "ga_back_to_admin",
-      "value": "Back to group admin"
+      "value": "К управлению группой"
     },
     {
       "name": "ga_ban_member_q",
-      "value": "Ban this member?"
+      "value": "Заблокировать участника?"
     },
     {
       "name": "ga_basic_group_type_note",
-      "value": "Basic groups do not support public usernames or join requests."
+      "value": "Обычные группы не поддерживают публичные имена и заявки на вступление. Обновите до супергруппы."
     },
     {
       "name": "ga_batch_approved_done",
-      "value": "All join requests approved"
+      "value": "Все заявки на вступление одобрены"
     },
     {
       "name": "ga_batch_declined_done",
-      "value": "All join requests declined"
+      "value": "Все заявки на вступление отклонены"
     },
     {
       "name": "ga_can_rejoin",
-      "value": "Can rejoin after removal"
+      "value": "Может вернуться после удаления"
     },
     {
       "name": "ga_cannot_rejoin",
-      "value": "Cannot rejoin while banned"
+      "value": "Не может вернуться во время блокировки"
     },
     {
       "name": "ga_change_avatar",
-      "value": "Change photo"
+      "value": "Изменить фото"
     },
     {
       "name": "ga_chat_history",
-      "value": "Chat history"
+      "value": "История чата"
     },
     {
       "name": "ga_clean_sender_messages",
-      "value": "Also delete their messages"
+      "value": "Также удалить его сообщения"
     },
     {
       "name": "ga_clear_bio",
-      "value": "Clear bio"
+      "value": "Очистить описание"
     },
     {
       "name": "ga_clear_bio_hint",
-      "value": "Clearing the bio removes the description from the group profile."
+      "value": "После очистки описание больше не будет отображаться в профиле группы."
     },
     {
       "name": "ga_clear_bio_q",
-      "value": "Clear description?"
+      "value": "Очистить описание?"
     },
     {
       "name": "ga_clear_revoked",
-      "value": "Delete revoked links"
+      "value": "Удалить отозванные ссылки"
     },
     {
       "name": "ga_clear_revoked_hint",
-      "value": "Permanently delete all revoked invite links created by you."
+      "value": "Навсегда удалить все отозванные пригласительные ссылки, созданные вами."
     },
     {
       "name": "ga_clear_revoked_q",
-      "value": "Delete all revoked links?"
+      "value": "Удалить все отозванные ссылки?"
     },
     {
       "name": "ga_confirm_demote",
-      "value": "Revoke admin"
+      "value": "Снять права"
     },
     {
       "name": "ga_confirm_mute",
-      "value": "Mute for %s"
+      "value": "Заглушить на %s"
     },
     {
       "name": "ga_confirm_private",
-      "value": "Make private"
+      "value": "Сделать частной"
     },
     {
       "name": "ga_confirm_unban",
-      "value": "Unban"
+      "value": "Разблокировать"
     },
     {
       "name": "ga_copy_failed",
-      "value": "Copy failed"
+      "value": "Не удалось скопировать"
     },
     {
       "name": "ga_copy_link",
-      "value": "Copy link"
+      "value": "Копировать ссылку"
     },
     {
       "name": "ga_count_items",
-      "value": "%s items"
+      "value": "%s шт."
     },
     {
       "name": "ga_count_people",
@@ -14570,479 +14570,479 @@
     },
     {
       "name": "ga_create_link",
-      "value": "Create invite link"
+      "value": "Создать пригласительную ссылку"
     },
     {
       "name": "ga_create_topics",
-      "value": "Create topics"
+      "value": "Создание тем"
     },
     {
       "name": "ga_created_by_me",
-      "value": "Created by me"
+      "value": "Созданные мной"
     },
     {
       "name": "ga_decline_all",
-      "value": "Decline all"
+      "value": "Отклонить все"
     },
     {
       "name": "ga_decline_all_hint",
-      "value": "Decline all %s pending join requests in the current filter."
+      "value": "Отклонить все ожидающие заявки на вступление (%s) по текущему фильтру."
     },
     {
       "name": "ga_decline_all_q",
-      "value": "Decline all requests?"
+      "value": "Отклонить все заявки?"
     },
     {
       "name": "ga_default_perms_note",
-      "value": "Applies to all non-admin members unless overridden individually."
+      "value": "Действует для всех участников без прав администратора, если не заданы личные ограничения."
     },
     {
       "name": "ga_delete_link_q",
-      "value": "Delete this link?"
+      "value": "Удалить эту ссылку?"
     },
     {
       "name": "ga_delete_revoked_link",
-      "value": "Delete revoked link"
+      "value": "Удалить отозванную ссылку"
     },
     {
       "name": "ga_deleted_account",
-      "value": "Deleted Account"
+      "value": "Удалённый аккаунт"
     },
     {
       "name": "ga_demote_hint",
-      "value": "This member will lose all administrator rights."
+      "value": "Этот участник лишится всех прав администратора."
     },
     {
       "name": "ga_demote_q",
-      "value": "Remove admin rights?"
+      "value": "Снять права администратора?"
     },
     {
       "name": "ga_deny_all",
-      "value": "Deny all"
+      "value": "Запретить всё"
     },
     {
       "name": "ga_direct_join",
-      "value": "Direct join"
+      "value": "Прямое вступление"
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "Approve new members"
+      "value": "Одобрение прямого входа"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "New members joining via invite link require admin approval."
+      "value": "Действует только на прямой вход; существующие ссылки сохраняют свои настройки."
     },
     {
       "name": "ga_disabled",
-      "value": "Off"
+      "value": "Выкл."
     },
     {
       "name": "ga_edit_group_info",
-      "value": "Edit group info"
+      "value": "Изменение профиля группы"
     },
     {
       "name": "ga_edit_link",
-      "value": "Edit invite link"
+      "value": "Изменить пригласительную ссылку"
     },
     {
       "name": "ga_edit_own_tag",
-      "value": "Edit own tag"
+      "value": "Изменить свой тег"
     },
     {
       "name": "ga_edit_restriction",
-      "value": "Edit restrictions"
+      "value": "Изменить ограничения"
     },
     {
       "name": "ga_enabled",
-      "value": "On"
+      "value": "Вкл."
     },
     {
       "name": "ga_expires_at",
-      "value": "Expires %s"
+      "value": "Истекает %s"
     },
     {
       "name": "ga_expiry_duration",
-      "value": "Expiration"
+      "value": "Срок действия"
     },
     {
       "name": "ga_expiry_forever",
-      "value": "No expiration"
+      "value": "Без ограничения срока"
     },
     {
       "name": "ga_filter_by_source",
-      "value": "Filter by link"
+      "value": "Фильтр по ссылке"
     },
     {
       "name": "ga_group_default_off",
-      "value": "Disabled in group defaults"
+      "value": "Отключено в настройках группы"
     },
     {
       "name": "ga_group_members",
-      "value": "Members"
+      "value": "Участники"
     },
     {
       "name": "ga_group_type_and_join",
-      "value": "Group type & join"
+      "value": "Тип группы и вход"
     },
     {
       "name": "ga_group_type_title",
-      "value": "Group type"
+      "value": "Тип группы"
     },
     {
       "name": "ga_history_private_note",
-      "value": "When hidden, new members only see messages sent after they joined."
+      "value": "Если скрыто, новые участники увидят только сообщения, отправленные после их вступления."
     },
     {
       "name": "ga_history_public_locked",
-      "value": "Chat history is always visible in public groups."
+      "value": "В публичных группах история чата всегда видна новым участникам."
     },
     {
       "name": "ga_history_visible_new",
-      "value": "Chat history for new members"
+      "value": "История чата для новых участников"
     },
     {
       "name": "ga_in_group_manage",
-      "value": "Member management"
+      "value": "Управление участниками"
     },
     {
       "name": "ga_info_visible_note",
-      "value": "Group name, photo, and description are visible to all members."
+      "value": "Название, фото и описание группы видны всем участникам."
     },
     {
       "name": "ga_invite_links_title",
-      "value": "Invite links"
+      "value": "Пригласительные ссылки"
     },
     {
       "name": "ga_join_conditions",
-      "value": "Join settings"
+      "value": "Параметры вступления"
     },
     {
       "name": "ga_join_requests_title",
-      "value": "Join requests"
+      "value": "Заявки на вступление"
     },
     {
       "name": "ga_join_rules",
-      "value": "Join rules"
+      "value": "Правила вступления"
     },
     {
       "name": "ga_joined_count",
-      "value": "%s joined"
+      "value": "Вступили: %s"
     },
     {
       "name": "ga_joining_group",
-      "value": "How to join"
+      "value": "Как вступить"
     },
     {
       "name": "ga_kind_basic",
-      "value": "Basic group"
+      "value": "Обычная группа"
     },
     {
       "name": "ga_kind_channel",
-      "value": "Channel"
+      "value": "Канал"
     },
     {
       "name": "ga_kind_forum",
-      "value": "Forum group"
+      "value": "Группа с темами"
     },
     {
       "name": "ga_kind_supergroup",
-      "value": "Supergroup"
+      "value": "Супергруппа"
     },
     {
       "name": "ga_limit_none",
-      "value": "No limit"
+      "value": "Без лимита"
     },
     {
       "name": "ga_link_created_no_copy",
-      "value": "Link created (copy failed)"
+      "value": "Ссылка создана (не удалось скопировать)"
     },
     {
       "name": "ga_link_creator",
-      "value": "Creator"
+      "value": "Создатель"
     },
     {
       "name": "ga_link_detail",
-      "value": "Link details"
+      "value": "Детали ссылки"
     },
     {
       "name": "ga_link_joined_members",
-      "value": "Joined via this link"
+      "value": "Вступили по этой ссылке"
     },
     {
       "name": "ga_link_name",
-      "value": "Link name"
+      "value": "Название ссылки"
     },
     {
       "name": "ga_link_name_hint",
-      "value": "Only visible to admins"
+      "value": "Видно только администраторам"
     },
     {
       "name": "ga_links_active",
-      "value": "Active"
+      "value": "Активные"
     },
     {
       "name": "ga_links_revoked",
-      "value": "Revoked"
+      "value": "Отозванные"
     },
     {
       "name": "ga_load_failed_short",
-      "value": "Failed to load"
+      "value": "Ошибка загрузки"
     },
     {
       "name": "ga_make_private_hint",
-      "value": "Your public username will be released and may be taken by someone else."
+      "value": "Публичное имя пользователя освободится и может быть занято кем-то другим."
     },
     {
       "name": "ga_make_private_q",
-      "value": "Make group private?"
+      "value": "Сделать группу частной?"
     },
     {
       "name": "ga_manage_member",
-      "value": "Manage member"
+      "value": "Управление участником"
     },
     {
       "name": "ga_manage_tags",
-      "value": "Manage tags"
+      "value": "Управление тегами"
     },
     {
       "name": "ga_manage_topics",
-      "value": "Manage topics"
+      "value": "Управление темами"
     },
     {
       "name": "ga_media_draft_note",
-      "value": "Changes take effect after you save permissions."
+      "value": "Изменения вступят в силу после сохранения разрешений."
     },
     {
       "name": "ga_member_limit",
-      "value": "User limit"
+      "value": "Лимит участников"
     },
     {
       "name": "ga_member_tag",
-      "value": "Member tag"
+      "value": "Тег участника"
     },
     {
       "name": "ga_member_tag_hint",
-      "value": "Up to 16 characters, no emoji"
+      "value": "До 16 символов, без эмодзи"
     },
     {
       "name": "ga_member_tag_note",
-      "value": "Visible to everyone in messages and the member list."
+      "value": "Виден всем в сообщениях и списке участников."
     },
     {
       "name": "ga_members_can",
-      "value": "What members can do"
+      "value": "Что могут делать участники"
     },
     {
       "name": "ga_membership_section",
-      "value": "Membership"
+      "value": "Членство"
     },
     {
       "name": "ga_message_preview",
-      "value": "Message preview"
+      "value": "Предпросмотр сообщения"
     },
     {
       "name": "ga_mute_duration",
-      "value": "Mute duration"
+      "value": "Длительность заглушения"
     },
     {
       "name": "ga_no_banned_members",
-      "value": "No banned members"
+      "value": "Нет заблокированных участников"
     },
     {
       "name": "ga_no_invite_links",
-      "value": "No invite links yet"
+      "value": "Пригласительных ссылок пока нет"
     },
     {
       "name": "ga_no_link_members",
-      "value": "No members joined via this link yet"
+      "value": "По этой ссылке ещё никто не вступил"
     },
     {
       "name": "ga_no_members_found",
-      "value": "No matching members"
+      "value": "Подходящие участники не найдены"
     },
     {
       "name": "ga_no_pending_requests",
-      "value": "No pending join requests"
+      "value": "Нет ожидающих заявок"
     },
     {
       "name": "ga_no_pending_requests_sub",
-      "value": "New requests will appear here when users apply to join."
+      "value": "Новые заявки появятся здесь, когда пользователи попросят о вступлении."
     },
     {
       "name": "ga_no_pinned_messages",
-      "value": "No pinned messages"
+      "value": "Нет закреплённых сообщений"
     },
     {
       "name": "ga_no_restricted_members",
-      "value": "No restricted members"
+      "value": "Нет ограниченных участников"
     },
     {
       "name": "ga_not_applicable",
-      "value": "Not applicable"
+      "value": "Неприменимо"
     },
     {
       "name": "ga_ordinary_member",
-      "value": "Member"
+      "value": "Участник"
     },
     {
       "name": "ga_other_links",
-      "value": "Other links"
+      "value": "Другие ссылки"
     },
     {
       "name": "ga_pending_count",
-      "value": "%s pending"
+      "value": "Ожидают: %s"
     },
     {
       "name": "ga_pending_requests_banner",
-      "value": "%s pending join requests"
+      "value": "Ожидающих заявок на вступление: %s"
     },
     {
       "name": "ga_pinned_count_title",
-      "value": "Pinned messages (%s)"
+      "value": "Закреплённые сообщения (%s)"
     },
     {
       "name": "ga_pinned_message",
-      "value": "Pinned message"
+      "value": "Закреплённое сообщение"
     },
     {
       "name": "ga_pinned_messages",
-      "value": "Pinned messages"
+      "value": "Закреплённые сообщения"
     },
     {
       "name": "ga_primary_link_note",
-      "value": "The primary link cannot be revoked, only reset to invalidate the old one."
+      "value": "Основную ссылку нельзя отозвать, но можно сбросить, чтобы старая перестала работать."
     },
     {
       "name": "ga_private_group",
-      "value": "Private group"
+      "value": "Частная группа"
     },
     {
       "name": "ga_private_group_desc",
-      "value": "Joinable only via invite link"
+      "value": "Вступление только по пригласительной ссылке"
     },
     {
       "name": "ga_public_address",
-      "value": "Public link"
+      "value": "Публичная ссылка"
     },
     {
       "name": "ga_public_group",
-      "value": "Public group"
+      "value": "Публичная группа"
     },
     {
       "name": "ga_public_group_desc",
-      "value": "Anyone can find and join via public link"
+      "value": "Любой может найти группу и вступить по публичной ссылке"
     },
     {
       "name": "ga_quick_mute",
-      "value": "Quick mute"
+      "value": "Быстрое заглушение"
     },
     {
       "name": "ga_quick_mute_hint",
-      "value": "Temporarily restrict this member from sending messages in %s."
+      "value": "Временно запретить этому участнику отправлять сообщения в %s."
     },
     {
       "name": "ga_remove_member_hint",
-      "value": "The member will be removed and can rejoin later if invited."
+      "value": "Участник будет удалён и сможет вернуться позже по приглашению."
     },
     {
       "name": "ga_remove_member_q",
-      "value": "Remove this member?"
+      "value": "Удалить этого участника?"
     },
     {
       "name": "ga_remove_tag",
-      "value": "Remove tag"
+      "value": "Удалить тег"
     },
     {
       "name": "ga_requests_bio_note",
-      "value": "Approved users join the group immediately."
+      "value": "Одобренные пользователи сразу вступят в группу."
     },
     {
       "name": "ga_requests_load_failed",
-      "value": "Could not load join requests. Tap to retry."
+      "value": "Не удалось загрузить заявки. Нажмите, чтобы повторить."
     },
     {
       "name": "ga_requires_approval",
-      "value": "Requires approval"
+      "value": "Требуется одобрение"
     },
     {
       "name": "ga_requires_approval_hint",
-      "value": "User limit is unavailable when approval is enabled."
+      "value": "Лимит участников недоступен при включённом одобрении заявок."
     },
     {
       "name": "ga_reset_primary",
-      "value": "Reset primary link"
+      "value": "Сбросить основную ссылку"
     },
     {
       "name": "ga_reset_primary_hint",
-      "value": "The previous primary link will stop working immediately."
+      "value": "Предыдущая основная ссылка сразу перестанет работать."
     },
     {
       "name": "ga_reset_primary_q",
-      "value": "Reset primary link?"
+      "value": "Сбросить основную ссылку?"
     },
     {
       "name": "ga_restore_group_default",
-      "value": "This member will regain default group permissions."
+      "value": "Этот участник вернёт стандартные разрешения группы."
     },
     {
       "name": "ga_restricted_and_banned",
-      "value": "Restricted & banned"
+      "value": "Ограниченные и заблокированные"
     },
     {
       "name": "ga_restricted_banned_summary",
-      "value": "%1$s restricted · %2$s banned"
+      "value": "Ограничено: %1$s · Заблокировано: %2$s"
     },
     {
       "name": "ga_restricted_forever",
-      "value": "Restricted forever"
+      "value": "Ограничен навсегда"
     },
     {
       "name": "ga_retention_duration",
-      "value": "Retention time"
+      "value": "Срок хранения"
     },
     {
       "name": "ga_review_now",
-      "value": "Review"
+      "value": "Проверить"
     },
     {
       "name": "ga_revoke_link",
-      "value": "Revoke link"
+      "value": "Отозвать ссылку"
     },
     {
       "name": "ga_revoke_link_hint",
-      "value": "Once revoked, no one can join with this link."
+      "value": "После отзыва никто не сможет войти по этой ссылке."
     },
     {
       "name": "ga_revoke_link_q",
-      "value": "Revoke this link?"
+      "value": "Отозвать эту ссылку?"
     },
     {
       "name": "ga_rights_changed_locked",
-      "value": "You do not have permission to edit group settings."
+      "value": "У вас нет прав на изменение настроек группы."
     },
     {
       "name": "ga_role_footer_note",
-      "value": "Your current role is %s. Available options match your rights."
+      "value": "Ваша текущая роль: %s. Доступные параметры соответствуют вашим правам."
     },
     {
       "name": "ga_saved",
-      "value": "Saved"
+      "value": "Сохранено"
     },
     {
       "name": "ga_search_members_hint",
-      "value": "Search members"
+      "value": "Поиск участников"
     },
     {
       "name": "ga_section_members_rights",
-      "value": "Members & permissions"
+      "value": "Участники и разрешения"
     },
     {
       "name": "ga_section_settings",
-      "value": "Settings"
+      "value": "Настройки"
     },
     {
       "name": "ga_send_content",
-      "value": "Send media & content"
+      "value": "Отправка медиа и контента"
     },
     {
       "name": "ga_send_content_count",
@@ -15050,695 +15050,1419 @@
     },
     {
       "name": "ga_send_interval",
-      "value": "Message interval"
+      "value": "Интервал сообщений"
     },
     {
       "name": "ga_send_reactions",
-      "value": "Send reactions"
+      "value": "Отправка реакций"
     },
     {
       "name": "ga_send_text_messages",
-      "value": "Send text messages"
+      "value": "Отправка текстовых сообщений"
     },
     {
       "name": "ga_separate_settings",
-      "value": "Additional settings"
+      "value": "Дополнительные настройки"
     },
     {
       "name": "ga_shown_in_group",
-      "value": "Shown in group"
+      "value": "Отображается в группе"
     },
     {
       "name": "ga_slow_mode_headline",
-      "value": "Slow mode: %s"
+      "value": "Медленный режим: %s"
     },
     {
       "name": "ga_slow_mode_note",
-      "value": "Limits how often members can send messages. Admins are exempt."
+      "value": "Ограничивает частоту отправки сообщений участниками. Не действует на администраторов."
     },
     {
       "name": "ga_status_banned",
-      "value": "Banned"
+      "value": "Заблокирован"
     },
     {
       "name": "ga_status_restricted",
-      "value": "Restricted"
+      "value": "Ограничен"
     },
     {
       "name": "ga_tab_all",
-      "value": "All"
+      "value": "Все"
     },
     {
       "name": "ga_tab_banned",
-      "value": "Banned"
+      "value": "Заблокированные"
     },
     {
       "name": "ga_tab_restricted",
-      "value": "Restricted"
+      "value": "Ограниченные"
     },
     {
       "name": "ga_tag_preview_sample",
-      "value": "Hello everyone, welcome!"
+      "value": "Всем привет, добро пожаловать!"
     },
     {
       "name": "ga_target_not_editable",
-      "value": "You cannot edit this administrator's rights."
+      "value": "Вы не можете менять права этого администратора."
     },
     {
       "name": "ga_time_hours_ago",
-      "value": "%sh ago"
+      "value": "%s ч назад"
     },
     {
       "name": "ga_time_just_now",
-      "value": "Just now"
+      "value": "Только что"
     },
     {
       "name": "ga_time_minutes_ago",
-      "value": "%sm ago"
+      "value": "%s мин назад"
     },
     {
       "name": "ga_unban",
-      "value": "Unban"
+      "value": "Разблокировать"
     },
     {
       "name": "ga_unban_hint",
-      "value": "%s will be able to rejoin via invite link."
+      "value": "%s сможет снова вступить по пригласительной ссылке."
     },
     {
       "name": "ga_unban_q",
-      "value": "Unban this user?"
+      "value": "Разблокировать этого пользователя?"
     },
     {
       "name": "ga_unpin_all",
-      "value": "Unpin all"
+      "value": "Открепить все"
     },
     {
       "name": "ga_unpin_all_hint",
-      "value": "Unpin all messages in this group. Messages will not be deleted."
+      "value": "Открепить все сообщения в группе. Сами сообщения не будут удалены."
     },
     {
       "name": "ga_unpin_all_q",
-      "value": "Unpin all messages?"
+      "value": "Открепить все сообщения?"
     },
     {
       "name": "ga_unrestrict",
-      "value": "Lift restrictions"
+      "value": "Снять ограничения"
     },
     {
       "name": "ga_unrestrict_hint",
-      "value": "This member will regain default group permissions."
+      "value": "Этот участник вернёт стандартные разрешения группы."
     },
     {
       "name": "ga_unrestrict_q",
-      "value": "Lift restrictions?"
+      "value": "Снять ограничения?"
     },
     {
       "name": "ga_until_time",
-      "value": "Until %s"
+      "value": "До %s"
     },
     {
       "name": "ga_view_link_requests",
-      "value": "View join requests"
+      "value": "Просмотреть заявки"
     },
     {
       "name": "ga_you_badge",
-      "value": "You"
+      "value": "Вы"
     },
     {
       "name": "mm_one_hour",
-      "value": "1 hour"
+      "value": "1 час"
     },
     {
       "name": "ga_upgrade_supergroup_title",
-      "value": "Upgrade to Supergroup"
+      "value": "Обновить до супергруппы"
     },
     {
       "name": "ga_upgrade_supergroup_desc",
-      "value": "Unlock granular permissions, event log, topics, and anti-spam"
+      "value": "Гибкие права, журнал событий, темы и антиспам"
     },
     {
       "name": "ga_upgrade_supergroup_q",
-      "value": "Upgrade to Supergroup?"
+      "value": "Обновить до супергруппы?"
     },
     {
       "name": "ga_upgrade_supergroup_hint",
-      "value": "This action cannot be undone. Chat history and members will be preserved, and you will gain public links, event logs, anti-spam, topics, and granular permissions."
+      "value": "Это действие нельзя отменить. История и участники сохранятся, а вы получите публичные ссылки, недавние действия, антиспам, темы и гибкие разрешения."
     },
     {
       "name": "ga_upgrade_confirm",
-      "value": "Upgrade Now"
+      "value": "Обновить сейчас"
     },
     {
       "name": "ga_upgrade_done",
-      "value": "Upgraded to supergroup"
+      "value": "Группа обновлена до супергруппы"
     },
     {
       "name": "ga_upgrade_note",
-      "value": "Only the owner can upgrade a basic group to a supergroup. The admin page will reopen automatically once done."
+      "value": "Только владелец может обновить обычную группу до супергруппы. Страница управления откроется автоматически."
     },
     {
       "name": "ga_send_welcome_messages",
-      "value": "Send Welcome Messages"
+      "value": "Отправлять приветствия"
     },
     {
       "name": "ga_event_log_title",
-      "value": "Recent Actions"
+      "value": "Недавние действия"
     },
     {
       "name": "ga_safety_title",
-      "value": "Safety & Privacy"
+      "value": "Безопасность и конфиденциальность"
     },
     {
       "name": "ga_safety_on_count",
-      "value": "%s enabled"
+      "value": "Включено: %s"
     },
     {
       "name": "ga_reactions_title",
-      "value": "Reactions"
+      "value": "Реакции"
     },
     {
       "name": "ga_reactions_all",
-      "value": "All reactions"
+      "value": "Все реакции"
     },
     {
       "name": "ga_reactions_none",
-      "value": "Disabled"
+      "value": "Отключены"
     },
     {
       "name": "ga_reactions_some_count",
-      "value": "%s selected"
+      "value": "Выбрано: %s"
     },
     {
       "name": "ga_topics_discussion_title",
-      "value": "Topics & Discussion"
+      "value": "Темы и обсуждение"
     },
     {
       "name": "ga_topics_on",
-      "value": "Topics enabled"
+      "value": "Темы включены"
     },
     {
       "name": "ga_discussion_linked",
-      "value": "Linked"
+      "value": "Связана"
     },
     {
       "name": "ga_discussion_unlinked",
-      "value": "Not linked"
+      "value": "Не связана"
     },
     {
       "name": "ga_ownership_section",
-      "value": "Ownership"
+      "value": "Владение"
     },
     {
       "name": "ga_ownership_title",
-      "value": "Ownership & Danger Zone"
+      "value": "Владение и опасная зона"
     },
     {
       "name": "ga_event_recent",
-      "value": "Only actions from the past 48 hours are kept"
+      "value": "Сохраняются только действия за последние 48 часов"
     },
     {
       "name": "ga_event_search_hint",
-      "value": "Search actor, content, or event..."
+      "value": "Поиск по автору, тексту или событию..."
     },
     {
       "name": "ga_event_all_admins",
-      "value": "All"
+      "value": "Все"
     },
     {
       "name": "ga_event_filter_title",
-      "value": "Filter Events"
+      "value": "Фильтр событий"
     },
     {
       "name": "ga_event_filter_members",
-      "value": "Members"
+      "value": "Участники"
     },
     {
       "name": "ga_event_filter_messages",
-      "value": "Messages"
+      "value": "Сообщения"
     },
     {
       "name": "ga_event_filter_perms",
-      "value": "Permissions"
+      "value": "Разрешения"
     },
     {
       "name": "ga_event_filter_settings",
-      "value": "Settings"
+      "value": "Настройки"
     },
     {
       "name": "ga_event_filter_links",
-      "value": "Invite Links"
+      "value": "Приглашения"
     },
     {
       "name": "ga_event_filter_topics",
-      "value": "Topics"
+      "value": "Темы"
     },
     {
       "name": "ga_event_reset_filter",
-      "value": "Reset"
+      "value": "Сбросить"
     },
     {
       "name": "ga_event_apply_filter",
-      "value": "Apply"
+      "value": "Применить"
     },
     {
       "name": "ga_event_empty",
-      "value": "No matching recent actions"
+      "value": "Нет подходящих недавних действий"
     },
     {
       "name": "ga_event_system_actor",
-      "value": "System / Telegram"
+      "value": "Система / Telegram"
     },
     {
       "name": "ga_event_antispam_badge",
-      "value": "Anti-spam"
+      "value": "Антиспам"
     },
     {
       "name": "ga_event_detail_title",
-      "value": "Event Details"
+      "value": "Подробности события"
     },
     {
       "name": "ga_event_type_label",
-      "value": "Action"
+      "value": "Действие"
     },
     {
       "name": "ga_event_before",
-      "value": "Before"
+      "value": "До"
     },
     {
       "name": "ga_event_after",
-      "value": "After"
+      "value": "После"
     },
     {
       "name": "ga_event_impact",
-      "value": "Details"
+      "value": "Подробности"
     },
     {
       "name": "ga_event_appeal_antispam",
-      "value": "Report False Positive"
+      "value": "Сообщить об ошибке"
     },
     {
       "name": "ga_event_appeal_sent",
-      "value": "False positive reported to Telegram"
+      "value": "Отчёт об ошибочном удалении отправлен в Telegram"
     },
     {
       "name": "ga_event_message_edited",
-      "value": "Edited a message"
+      "value": "Отредактировал(а) сообщение"
     },
     {
       "name": "ga_event_message_deleted",
-      "value": "Deleted a message"
+      "value": "Удалил(а) сообщение"
     },
     {
       "name": "ga_event_message_pinned",
-      "value": "Pinned a message"
+      "value": "Закрепил(а) сообщение"
     },
     {
       "name": "ga_event_message_unpinned",
-      "value": "Unpinned a message"
+      "value": "Открепил(а) сообщение"
     },
     {
       "name": "ga_event_member_joined",
-      "value": "Joined the group"
+      "value": "Вступил(а) в группу"
     },
     {
       "name": "ga_event_member_joined_link",
-      "value": "Joined via invite link"
+      "value": "Вступил(а) по пригласительной ссылке"
     },
     {
       "name": "ga_event_member_joined_request",
-      "value": "Joined by approval"
+      "value": "Вступил(а) по заявке"
     },
     {
       "name": "ga_event_member_invited",
-      "value": "Invited a member"
+      "value": "Пригласил(а) участника"
     },
     {
       "name": "ga_event_member_left",
-      "value": "Left the group"
+      "value": "Покинул(а) группу"
     },
     {
       "name": "ga_event_member_promoted",
-      "value": "Changed admin rights"
+      "value": "Изменил(а) права администратора"
     },
     {
       "name": "ga_event_member_restricted",
-      "value": "Changed member restrictions"
+      "value": "Изменил(а) ограничения участника"
     },
     {
       "name": "ga_event_member_tag_changed",
-      "value": "Changed member tag"
+      "value": "Изменил(а) тег участника"
     },
     {
       "name": "ga_event_title_changed",
-      "value": "Changed group title"
+      "value": "Изменил(а) название группы"
     },
     {
       "name": "ga_event_desc_changed",
-      "value": "Changed group description"
+      "value": "Изменил(а) описание группы"
     },
     {
       "name": "ga_event_photo_changed",
-      "value": "Changed group photo"
+      "value": "Изменил(а) фото группы"
     },
     {
       "name": "ga_event_username_changed",
-      "value": "Changed public username"
+      "value": "Изменил(а) публичную ссылку"
     },
     {
       "name": "ga_event_permissions_changed",
-      "value": "Changed default permissions"
+      "value": "Изменил(а) разрешения по умолчанию"
     },
     {
       "name": "ga_event_slow_mode_changed",
-      "value": "Changed slow mode delay"
+      "value": "Изменил(а) медленный режим"
     },
     {
       "name": "ga_event_auto_delete_changed",
-      "value": "Changed auto-delete timer"
+      "value": "Изменил(а) таймер автоудаления"
     },
     {
       "name": "ga_event_history_toggled",
-      "value": "Toggled chat history visibility"
+      "value": "Изменил(а) видимость истории чата"
     },
     {
       "name": "ga_event_protected_toggled",
-      "value": "Toggled content protection"
+      "value": "Изменил(а) защиту контента"
     },
     {
       "name": "ga_event_antispam_toggled",
-      "value": "Toggled aggressive anti-spam"
+      "value": "Изменил(а) агрессивный антиспам"
     },
     {
       "name": "ga_event_forum_toggled",
-      "value": "Toggled topics mode"
+      "value": "Изменил(а) режим тем"
     },
     {
       "name": "ga_event_reactions_changed",
-      "value": "Changed available reactions"
+      "value": "Изменил(а) доступные реакции"
     },
     {
       "name": "ga_event_linked_chat_changed",
-      "value": "Changed linked discussion group"
+      "value": "Изменил(а) группу для обсуждений"
     },
     {
       "name": "ga_event_link_edited",
-      "value": "Edited an invite link"
+      "value": "Изменил(а) пригласительную ссылку"
     },
     {
       "name": "ga_event_link_revoked",
-      "value": "Revoked an invite link"
+      "value": "Отозвал(а) пригласительную ссылку"
     },
     {
       "name": "ga_event_link_deleted",
-      "value": "Deleted an invite link"
+      "value": "Удалил(а) пригласительную ссылку"
     },
     {
       "name": "ga_event_topic_created",
-      "value": "Created a topic"
+      "value": "Создал(а) тему"
     },
     {
       "name": "ga_event_topic_edited",
-      "value": "Edited a topic"
+      "value": "Изменил(а) тему"
     },
     {
       "name": "ga_event_topic_closed_toggled",
-      "value": "Closed or reopened a topic"
+      "value": "Закрыл(а) или открыл(а) тему"
     },
     {
       "name": "ga_event_topic_hidden_toggled",
-      "value": "Hid or unhid a topic"
+      "value": "Скрыл(а) или показал(а) тему"
     },
     {
       "name": "ga_event_topic_deleted",
-      "value": "Deleted a topic"
+      "value": "Удалил(а) тему"
     },
     {
       "name": "ga_event_topic_pinned",
-      "value": "Pinned or unpinned a topic"
+      "value": "Закрепил(а) или открепил(а) тему"
     },
     {
       "name": "ga_event_unknown",
-      "value": "Other admin action"
+      "value": "Другое действие администратора"
     },
     {
       "name": "ga_safety_section_abuse",
-      "value": "Anti-Spam"
+      "value": "Антиспам"
     },
     {
       "name": "ga_safety_antispam",
-      "value": "Aggressive Anti-Spam"
+      "value": "Агрессивный антиспам"
     },
     {
       "name": "ga_safety_antispam_sub",
-      "value": "Let Telegram automatically remove suspected spam. Appeals are available in Recent Actions."
+      "value": "Разрешить Telegram автоматически удалять подозрительный спам. Оспорить можно в «Недавних действиях»."
     },
     {
       "name": "ga_safety_section_privacy",
-      "value": "Privacy & Visibility"
+      "value": "Конфиденциальность и видимость"
     },
     {
       "name": "ga_safety_hide_members",
-      "value": "Hide Members"
+      "value": "Скрыть участников"
     },
     {
       "name": "ga_safety_hide_members_sub",
-      "value": "Only admins can view the full member list"
+      "value": "Только администраторы могут видеть полный список участников"
     },
     {
       "name": "ga_safety_section_messages",
-      "value": "Content Protection"
+      "value": "Защита контента"
     },
     {
       "name": "ga_safety_protected_content",
-      "value": "Restrict Saving Content"
+      "value": "Запретить копирование"
     },
     {
       "name": "ga_safety_protected_content_sub",
-      "value": "Prevent members from forwarding, saving, or copying messages and media"
+      "value": "Запретить участникам пересылать, сохранять и копировать сообщения и медиа"
     },
     {
       "name": "ga_safety_view_events",
-      "value": "View Recent Actions & Appeals"
+      "value": "Недавние действия и апелляции"
     },
     {
       "name": "ga_safety_footer_note",
-      "value": "Some options depend on group size and Telegram eligibility and will appear disabled when unavailable."
+      "value": "Некоторые параметры зависят от размера группы и требований Telegram и будут недоступны при ограничениях."
     },
     {
       "name": "ga_reactions_members_can",
-      "value": "Allowed Reactions"
+      "value": "Разрешённые реакции"
     },
     {
       "name": "ga_reactions_some",
-      "value": "Only selected reactions"
+      "value": "Только выбранные реакции"
     },
     {
       "name": "ga_reactions_selected_count",
-      "value": "%s reactions selected"
+      "value": "Выбрано реакций: %s"
     },
     {
       "name": "ga_reactions_footer_note",
-      "value": "When disabled, members cannot add reactions to messages in this chat."
+      "value": "Если отключено, участники не смогут ставить реакции к сообщениям в этом чате."
     },
     {
       "name": "ga_topics_mode_section",
-      "value": "Topics Mode"
+      "value": "Режим тем"
     },
     {
       "name": "ga_topics_mode_toggle",
-      "value": "Enable Topics"
+      "value": "Включить темы"
     },
     {
       "name": "ga_topics_mode_note",
-      "value": "Organize group messages into separate topic threads. Admins can pin or hide topics."
+      "value": "Разделите сообщения группы на отдельные темы. Администраторы могут закреплять и скрывать темы."
     },
     {
       "name": "ga_topics_disabled_linked",
-      "value": "Unlink this group from its channel before enabling Topics."
+      "value": "Отвяжите группу от канала перед включением тем."
     },
     {
       "name": "ga_join_to_send",
-      "value": "Join to Send Messages"
+      "value": "Вступить для отправки сообщений"
     },
     {
       "name": "ga_join_to_send_sub",
-      "value": "Require visitors in a linked discussion group to join before sending messages"
+      "value": "Посетители связанной группы обсуждений должны сначала вступить, чтобы писать сообщения"
     },
     {
       "name": "ga_discussion_section",
-      "value": "Discussion Group"
+      "value": "Группа для обсуждений"
     },
     {
       "name": "ga_discussion_group",
-      "value": "Discussion Group"
+      "value": "Группа для обсуждений"
     },
     {
       "name": "ga_not_linked",
-      "value": "Not linked"
+      "value": "Не связана"
     },
     {
       "name": "ga_linked_channel",
-      "value": "Linked Channel"
+      "value": "Связанный канал"
     },
     {
       "name": "ga_discussion_link_from_channel",
-      "value": "To change or unlink the discussion group, manage it from the linked channel."
+      "value": "Чтобы изменить или отвязать группу для обсуждений, перейдите в настройки связанного канала."
     },
     {
       "name": "ga_discussion_unavailable_forum",
-      "value": "Forum groups cannot be linked as a channel discussion group."
+      "value": "Группы с темами нельзя связать с каналом для обсуждений."
     },
     {
       "name": "ga_pick_discussion_title",
-      "value": "Choose Discussion Group"
+      "value": "Выберите группу для обсуждений"
     },
     {
       "name": "ga_no_suitable_discussions",
-      "value": "No suitable supergroups found (must be owned by you and not a forum)"
+      "value": "Подходящие супергруппы не найдены (нужно быть владельцем, без тем)"
     },
     {
       "name": "ga_unlink_discussion",
-      "value": "Unlink Discussion Group"
+      "value": "Отвязать группу обсуждений"
     },
     {
       "name": "ga_unlink_discussion_q",
-      "value": "Unlink Discussion Group?"
+      "value": "Отвязать группу обсуждений?"
     },
     {
       "name": "ga_unlink_discussion_hint",
-      "value": "New channel posts will no longer appear in the group. Existing messages remain intact."
+      "value": "Новые публикации канала больше не будут появляться в группе. Существующие сообщения сохранятся."
     },
     {
       "name": "ga_danger_section",
-      "value": "Danger Zone"
+      "value": "Опасная зона"
     },
     {
       "name": "ga_ownership_creator_only",
-      "value": "Only the owner can transfer ownership or delete this group."
+      "value": "Только владелец может передать права или удалить эту группу."
     },
     {
       "name": "ga_transfer_title",
-      "value": "Transfer Ownership"
+      "value": "Передать владение"
     },
     {
       "name": "ga_transfer_entry_sub",
-      "value": "Transfer creator rights to another member"
+      "value": "Передать права владельца другому участнику"
     },
     {
       "name": "ga_transfer_desc",
-      "value": "The selected member will become the new owner and your role will change to administrator. Two-step verification password is required."
+      "value": "Выбранный участник станет новым владельцем, а ваша роль изменится на администратора. Требуется пароль 2FA."
     },
     {
       "name": "ga_transfer_pick_recipient",
-      "value": "Choose New Owner"
+      "value": "Выберите нового владельца"
     },
     {
       "name": "ga_recipient_admin",
-      "value": "Admin"
+      "value": "Администратор"
     },
     {
       "name": "ga_recipient_member",
-      "value": "Member"
+      "value": "Участник"
     },
     {
       "name": "ga_transfer_elig_ok",
-      "value": "Your account is eligible to transfer ownership."
+      "value": "Ваш аккаунт соответствует требованиям для передачи прав владельца."
     },
     {
       "name": "ga_transfer_elig_2fa_needed",
-      "value": "Enable Two-Step Verification in Privacy & Security before transferring ownership."
+      "value": "Включите двухэтапную аутентификацию (2FA) в разделе «Конфиденциальность» перед передачей прав."
     },
     {
       "name": "ga_transfer_elig_pw_fresh",
-      "value": "Your 2FA password was changed too recently. Try again in %s."
+      "value": "Пароль 2FA был изменён слишком недавно. Повторите попытку через %s."
     },
     {
       "name": "ga_transfer_elig_session_fresh",
-      "value": "This session is too new. Try again in %s."
+      "value": "Эта сессия слишком новая. Повторите попытку через %s."
     },
     {
       "name": "ga_transfer_elig_unknown",
-      "value": "Unable to verify transfer eligibility right now."
+      "value": "Сейчас не удалось проверить возможность передачи прав."
     },
     {
       "name": "ga_transfer_headline",
-      "value": "Transfer ownership to %s"
+      "value": "Передать права владельца %s"
     },
     {
       "name": "ga_transfer_ack",
-      "value": "I understand I cannot reclaim ownership myself"
+      "value": "Я понимаю, что не смогу вернуть владение самостоятельно"
     },
     {
       "name": "ga_transfer_next_verify",
-      "value": "Continue to Password Verification"
+      "value": "Перейти к проверке пароля"
     },
     {
       "name": "ga_transfer_verify_2fa",
-      "value": "Verify 2FA Password"
+      "value": "Подтвердить пароль 2FA"
     },
     {
       "name": "ga_transfer_2fa_hint",
-      "value": "Enter your Telegram Two-Step Verification password to confirm."
+      "value": "Введите пароль двухэтапной аутентификации Telegram для подтверждения."
     },
     {
       "name": "ga_transfer_password_hint",
-      "value": "2FA Password"
+      "value": "Пароль 2FA"
     },
     {
       "name": "ga_transfer_confirm_btn",
-      "value": "Confirm Transfer"
+      "value": "Подтвердить передачу"
     },
     {
       "name": "ga_transfer_wrong_password",
-      "value": "Incorrect password. Please try again."
+      "value": "Неверный пароль. Попробуйте ещё раз."
     },
     {
       "name": "ga_transfer_done",
-      "value": "Ownership transferred"
+      "value": "Права владельца переданы"
     },
     {
       "name": "ga_transfer_footer_note",
-      "value": "Ownership transfer requires 2FA and Telegram session security checks."
+      "value": "Передача прав владельца требует 2FA и проверки безопасности сессии Telegram."
     },
     {
       "name": "ga_please_verify",
-      "value": "Please enter your 2FA password"
+      "value": "Введите пароль 2FA"
     },
     {
       "name": "ga_dissolve_title",
-      "value": "Delete Group"
+      "value": "Удалить группу"
     },
     {
       "name": "ga_dissolve_entry_sub",
-      "value": "Permanently delete the group for everyone"
+      "value": "Навсегда удалить группу для всех"
     },
     {
       "name": "ga_dissolve_headline",
-      "value": "Delete \"%s\" permanently?"
+      "value": "Удалить «%s» навсегда?"
     },
     {
       "name": "ga_dissolve_impact",
-      "value": "This deletes the group and all messages for all %s members."
+      "value": "Группа и все сообщения будут удалены для всех участников (%s)."
     },
     {
       "name": "ga_dissolve_input_label",
-      "value": "Type the exact group title to confirm"
+      "value": "Введите точное название группы для подтверждения"
     },
     {
       "name": "ga_dissolve_ack",
-      "value": "I understand this action cannot be undone"
+      "value": "Я понимаю, что это действие необратимо"
     },
     {
       "name": "ga_dissolve_confirm_btn",
-      "value": "Delete Group Permanently"
+      "value": "Удалить группу навсегда"
     },
     {
       "name": "ga_dissolve_done",
-      "value": "Group deleted"
+      "value": "Группа удалена"
     },
     {
       "name": "ga_dissolve_footer_note",
-      "value": "Once deleted, invite links and history cannot be recovered."
+      "value": "После удаления пригласительные ссылки и история станут недоступны без возможности восстановления."
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "Action failed: %s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "Allow live messages"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "Viewers can send comments and reactions during the live stream"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "Allowed %s to speak"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "Audio live"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "Voice stage"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "Cam off"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "Cam on"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "The host has not allowed you to unmute"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "Channel"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "Choose broadcast mode"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "Everyone will be disconnected immediately. This action cannot be undone."
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "End live"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "End live for everyone?"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "Keep live"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "Copy invite link"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "Live chat"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "Disconnect all viewers and end this live stream now"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "Confirm end for all"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "End for everyone"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "Close the stream and disconnect everyone"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "Enter live"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "Keep editing"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "Posted to channel"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "Live chat unavailable"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "This message cannot be posted to live chat right now. Sending it to the channel makes it visible to all subscribers. Continue?"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "Flip"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "Voice chat, camera, and screen sharing"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "Invite link copied"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "No invite link available"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "Join group live"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "You can rejoin anytime from the top bar."
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "Leave live stream?"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "The live stream continues for others"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "Others will remain in the live stream"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "Listening"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "Manage live"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "Manage or leave"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "Live messages turned off"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "Live messages turned on"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "Unmute"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "They will need host permission before unmuting again."
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "In voice live stream"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "Mute participant?"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "New participants can unmute"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "New participants start muted"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "Mute new participants"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "New joiners must be allowed to speak by hosts"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s online"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "Title, messages, mute new joiners, invite link"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "Room settings"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "Enter live title"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "Live title"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "Live title updated"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "RTMP URL & key"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "Hide key"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "Broadcast from OBS or external streaming tools"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "Could not load RTMP credentials"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "Loading RTMP credentials…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "Reset key"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "Stream key reset"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "Reset stream key"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "Keep your server URL and stream key private. Reset immediately if leaked."
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "Server URL"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "Show key"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "Stream key"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "Notifications, chats, and everything on your screen will be visible to everyone in the live stream."
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "Start sharing"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "Share your screen?"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s is speaking"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "Pick how to broadcast. You can manage settings anytime once live."
+    },
+    {
+      "name": "lv_start_now",
+      "value": "Start now"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "This stream is scheduled. Starting now notifies members and begins broadcasting immediately."
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "Start scheduled live now?"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "Stop share"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "View RTMP URL & key"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "Watch live stream"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "Выбрано сообщений: %s"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5 с"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "Подписчики"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "Заблокированные подписчики"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "Управление каналом"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "Заявки на вступление"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "Тип канала и ссылка"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "Действия владельца"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "Настройки канала"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "Подписчики и права"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "Блокировка подписчиков"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "Управление личными сообщениями"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "Не удалось загрузить часть сведений. Данные могут быть неполными."
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "Не удалось загрузить статус участника. Повторите попытку."
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "Изменять публичную ссылку может только владелец."
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "У этого чата несколько имен пользователей; здесь показано основное."
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "Права сохранены, но не удалось обновить метку/титул. Повторите попытку."
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "Будет сохранено особых/платных реакций: %s."
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "Сохранить срок (до %s)"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "Сохранить лимит (%s)"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "Снять ограничения ссылки?"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "Срок действия изменится на бессрочный."
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "Лимит пользователей станет неограниченным."
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "Навсегда удалить все отозванные ссылки, созданные %s. Активные ссылки не затронуты."
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "Запись об отозванной ссылке будет удалена навсегда."
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "Отклонить эту заявку?"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "Отклонение не блокирует пользователя."
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "Область: все заявки из «%s» (включая незагруженные)."
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "Область: все заявки в этом чате (включая незагруженные)."
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "Показать все заявки"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "Загружено: %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "Требуется изменение группы"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "Продолжить и привязать"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "«%s» — обычная группа. Привязка навсегда преобразует её в супергруппу и откроет историю новым участникам."
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "В «%s» история скрыта. Привязка откроет всю историю новым участникам. Продолжить?"
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "Потребуется обновление и открытие истории"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "Потребуется открыть историю"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "Необратимо: после подтверждения вы сразу утратите права владельца."
+    },
+    {
+      "name": "mi_already_members",
+      "value": "Выбранные пользователи уже в чате"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "Нельзя напрямую добавлять участников в этот канал. Используйте ссылку-приглашение."
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "Не удалось добавить участников. Повторите попытку."
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "Личные сообщения канала"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "Все"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "Непрочитанные"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "Поиск по имени или сообщению"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "Поиск только по загруженным диалогам"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "Поиск по именам и последним сообщениям"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "Только загруженные диалоги"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "Загрузить ещё"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "Загрузка…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "Больше диалогов нет"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "Не удалось загрузить ещё"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "Личных сообщений пока нет"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "Сообщения этому каналу появятся здесь."
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "Не удалось загрузить сообщения"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "Проверьте подключение к сети и повторите."
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "Обновить"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "Совпадения пока не найдены"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "Загрузите более ранние диалоги или измените запрос."
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "Нет подходящих диалогов"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "Попробуйте другое имя или ключевое слово."
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "Очистить поиск"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "Среди загруженных нет непрочитанных"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "Все загруженные диалоги уже прочитаны."
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "Нет непрочитанных сообщений"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "Новые непрочитанные сообщения появятся здесь."
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "Показать все диалоги"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "Поиск личных сообщений канала"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "Выйти из поиска"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "Очистить запрос"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "Загрузка личных сообщений канала"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "Непрочитанных: %s"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "Отмечено как непрочитанное"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "Фильтр диалогов"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "Свернуть"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "Открыть мини-приложение"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "Поделиться номером"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "Разрешить «%1$s» получить ваш номер телефона?"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "Поделиться"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "Настройки"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "Добавить бота в группу"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "Добавить бота в канал"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "Выберите группу или канал для «%1$s»"
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "Назначить администратором"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "Добавить «%1$s» администратором в «%2$s» со следующими правами:\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "Добавить"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "Бот добавлен в «%1$s»"
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "Не удалось добавить бота"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "Нет подходящих групп"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "Нет каналов с правами управления"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "Выберите чат"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "Поделиться в…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "Не удалось получить имя бота"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "Выйти из мини-приложения?"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "Вы можете закрыть мини-приложение или свернуть его в плавающую кнопку для работы в фоне."
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "Свернуть в фон"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "Выйти из мини-приложения"
     }
   ]
 }

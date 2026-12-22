@@ -29,8 +29,8 @@ import {
 // 【不闪】播放器真正开始出帧（onWorking）之前透明，底下的静态头像照常显示。
 
 // 同时播放名额：同屏最多 2 个不同发送者的动态头像同时播放。
-// 同一发送者的多条气泡共享同 1 个名额与 AvatarFrameStore 帧池（零重复解码、零额外 AVPlayer），
-// 仅在帧解码失败需要回退到 AvLoopVideo 时限制单实例播放。
+// 同一发送者的多条气泡共享同 1 个名额与帧池（预解码帧序列或单路 AVPlayer → ImageReceiver 共享流），
+// 零重复解码、零额外 AVPlayer；仅在共享流也失败需要回退到 AvLoopVideo 时限制主实例播放。
 export const SENDER_AVATAR_ANIMATION_SLOTS: number = 2;
 const senderAvatarSlots: AnimationSlotPool = new AnimationSlotPool(SENDER_AVATAR_ANIMATION_SLOTS);
 const activeSenderNodes: Map<string, Map<string, () => void>> = new Map<string, Map<string, () => void>>();
@@ -47,10 +47,14 @@ function notifySameSenderWaiter(key: string): void {
     callbacks[i]();
   }
 }
-// 顶栏（ChatHeader + TopBanners + 68px 模糊采样核）与底栏（ChatComposerInput + 68px 模糊采样核）
-// 避让区：落入毛玻璃采样核内的边缘头像保持静态底图，杜绝 30fps 视频纹理每帧炸穿 6 个毛玻璃胶囊的 FilterCache。
-const TOP_BLUR_GUARD_VP: number = 148;
-const BOTTOM_BLUR_GUARD_VP: number = 96;
+// 顶栏（ChatHeader 胶囊底沿 = topSafe + 8 + 42）与底栏（ChatComposerInput 胶囊高 46vp）
+// 实际遮挡区：仅释放真正滚入顶栏/底栏背后的头像槽位，避免在栏下/栏上留出 60vp 死区
+// 导致当前屏幕顶上那一条和最底下那一条动态头像静止不动。
+const TOP_BAR_OCCLUSION_VP: number = 50;
+const BOTTOM_BAR_OCCLUSION_VP: number = 46;
+const BOTTOM_BAR_IME_VP: number = 52;
+const BOTTOM_BAR_GAP_MIN_VP: number = 8;
+const BOTTOM_BAR_GAP_RATIO: number = 0.95;
 let nextSenderAnimNodeSeq: number = 0;
 
 @ComponentV2
@@ -211,10 +215,21 @@ export struct SenderAnimatedLayer {
         return true;
       }
       const topVp: number = this.getUIContext().px2vp(rect.windowOffset.y);
-      const bottomVp: number = topVp + h;
+      const centerVp: number = topVp + h * 0.5;
+      let topSafe: number = 0;
+      let bottomSafe: number = 0;
+      try {
+        topSafe = AppStorage.get<number>('topSafeHeight') ?? 0;
+        bottomSafe = AppStorage.get<number>('bottomSafeHeight') ?? 0;
+      } catch (_) {}
+      const topLimit: number = topSafe + TOP_BAR_OCCLUSION_VP;
+      const bottomBarH: number = this.env.keyboardHeightVp > 0
+        ? BOTTOM_BAR_IME_VP
+        : (Math.max(BOTTOM_BAR_GAP_MIN_VP, Math.round(bottomSafe * BOTTOM_BAR_GAP_RATIO)) +
+          BOTTOM_BAR_OCCLUSION_VP);
       const bottomLimit: number =
-        this.env.screenHeightVp - this.env.keyboardHeightVp - BOTTOM_BLUR_GUARD_VP;
-      return topVp >= TOP_BLUR_GUARD_VP && bottomVp <= bottomLimit;
+        this.env.screenHeightVp - this.env.keyboardHeightVp - bottomBarH;
+      return centerVp >= topLimit && centerVp <= bottomLimit;
     } catch (_) {
       return true;
     }
@@ -248,8 +263,8 @@ export struct SenderAnimatedLayer {
     if (this.holding || this.cancelWait !== null) {
       return;
     }
-    // 同屏同一发送者的多条气泡共享同 1 个动画名额与 AvatarFrameStore 共享帧池，
-    // 让同一人的多个头像同步播放而不额外占名额；仅主持有者允许回退到 AvLoopVideo。
+    // 同屏同一发送者的多条气泡共享同 1 个动画名额与共享帧源（AvatarFrameStore 或单路 AVPlayer 共享流），
+    // 让同一人的多个头像同步播放而不额外占名额；仅在共享流失败时由主持有者回退到 AvLoopVideo。
     const existingNodes: Map<string, () => void> | undefined = activeSenderNodes.get(this.attachedKey);
     if (existingNodes !== undefined && existingNodes.size > 0) {
       this.unregisterSameSenderWaiter();

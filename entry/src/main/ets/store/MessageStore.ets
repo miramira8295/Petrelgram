@@ -612,7 +612,7 @@ export class MessageStore {
   // (same paging contract: from_message_id + offset + limit).
   private historyRequest(fromId: number, offset: number,
     limit: number = this.historyPageSize): TdRequest {
-    if (this.directMessagesTopicId > 0) {
+    if (this.directMessagesTopicId !== 0) {
       const topicReq: TdRequest = { '@type': 'getDirectMessagesChatTopicHistory' };
       topicReq['chat_id'] = this.chatId;
       topicReq['topic_id'] = this.directMessagesTopicId;
@@ -2610,7 +2610,7 @@ export class MessageStore {
 
   // Keep unread mentions until their messages are actually visible.
   private readAllReactions(): void {
-    if (this.directMessagesTopicId > 0) {
+    if (this.directMessagesTopicId !== 0) {
       const request: TdRequest = { '@type': 'readAllDirectMessagesChatTopicReactions' };
       request['chat_id'] = this.chatId;
       request['topic_id'] = this.directMessagesTopicId;
@@ -4012,7 +4012,7 @@ export class MessageStore {
   // live tail, insert it immediately instead of waiting for newer pagination
   // to prove a tail that history can never contain.
   private injectSoleUnreadJoinService(lastMessage: TdObject | undefined): void {
-    if (this.threadRootId > 0 || this.directMessagesTopicId > 0 ||
+    if (this.threadRootId > 0 || this.directMessagesTopicId !== 0 ||
       this.requestedAroundMessageId > 0 ||
       this.unreadCount !== 1 || lastMessage === undefined) {
       return;
@@ -4062,10 +4062,10 @@ export class MessageStore {
       return;
     }
     this.manualUnreadClearSent = true;
-    const req: TdRequest = { '@type': this.directMessagesTopicId > 0
+    const req: TdRequest = { '@type': this.directMessagesTopicId !== 0
       ? 'setDirectMessagesChatTopicIsMarkedAsUnread' : 'toggleChatIsMarkedAsUnread' };
     req['chat_id'] = this.chatId;
-    if (this.directMessagesTopicId > 0) {
+    if (this.directMessagesTopicId !== 0) {
       req['topic_id'] = this.directMessagesTopicId;
     }
     req['is_marked_as_unread'] = false;
@@ -4804,7 +4804,7 @@ export class MessageStore {
   }
 
   private onReadOutbox(u: TdObject): void {
-    if (this.directMessagesTopicId > 0 ||
+    if (this.directMessagesTopicId !== 0 ||
       (u['chat_id'] as number | undefined) !== this.chatId) {
       return;
     }
@@ -7288,7 +7288,7 @@ export class MessageStore {
     const req: TdRequest = { '@type': 'searchChatMessages' };
     // 话题模式：只取本话题内的置顶（全群作用域会把其它话题的置顶带进来，
     // 点击后在本话题历史中找不到目标）。
-    if (this.forumTopicId > 0 || this.directMessagesTopicId > 0) {
+    if (this.forumTopicId > 0 || this.directMessagesTopicId !== 0) {
       req['topic_id'] = this.topicIdObject();
     }
     req['chat_id'] = this.chatId;
@@ -7626,7 +7626,7 @@ export class MessageStore {
       }
     }
     this.resolveSenderAvatars();
-    if (this.directMessagesTopicId > 0) {
+    if (this.directMessagesTopicId !== 0) {
       this.resolveDirectMessagesTopic();
     } else if (this.forumTopicId > 0) {
       // 与私信话题对称：先拿到**本话题**的 last_message / 已读位置 / 未读数，
@@ -7641,7 +7641,7 @@ export class MessageStore {
   // 论坛话题 / 评论线程 / 私信话题。这三种作用域下，会话级的 chat.last_message
   // 都**不是**本窗口的尾巴（见 updateChatLastMessage 订阅处的说明）。
   private inTopicScope(): boolean {
-    return this.forumTopicId > 0 || this.threadRootId > 0 || this.directMessagesTopicId > 0;
+    return this.forumTopicId > 0 || this.threadRootId > 0 || this.directMessagesTopicId !== 0;
   }
 
   // 取本话题自己的尾巴与未读。startAfter=true 时兼做首屏加载的前置。
@@ -7769,7 +7769,7 @@ export class MessageStore {
   }
 
   private onDirectMessagesTopic(update: TdObject): void {
-    if (this.directMessagesTopicId <= 0) {
+    if (this.directMessagesTopicId === 0) {
       return;
     }
     const topic = update['topic'] as TdObject | undefined;

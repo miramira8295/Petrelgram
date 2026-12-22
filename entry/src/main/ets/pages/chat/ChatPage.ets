@@ -7,6 +7,7 @@ import { requestOutcomeUncertain } from '../../util/tdRequestTimeout';
 import { sameComposeEntities, hasComposeMarkdown, markdownForEditing, parseComposeMarkdown } from '../../util/composeMarkdown';
 import { loadMarkdownPostDraft, saveMarkdownPostDraft } from '../../services/MarkdownPostDraft';
 import { accountRegistry } from '../../tdkit/AccountRegistry';
+import { LiveConfirmSheetBody, lvSheetBg } from './LiveV8Shared';
 import { ComposerRichEditorSheet } from './ComposerRichEditorSheet';
 import { MarkdownRichDraft, resolveMarkdownRichMedia } from '../../util/markdownRichInput';
 import { parseMarkdownRichWorker } from '../../util/markdownRichWorker';
@@ -261,11 +262,12 @@ import { gaAutoDeleteSummary, gaPageBg } from '../groupadmin/GroupAdminShared';
 import { MemberManageSheet, MemberManageTarget } from '../groupadmin/MemberManageSheet';
 import { ViewerAdminRights } from '../../util/memberMenu';
 import { MEMBER_ROLE_ADMIN, MEMBER_ROLE_CREATOR, MEMBER_ROLE_NONE } from '../../util/memberRole';
+import { adminRightsOfStatus, isActiveCreatorStatus } from '../../util/adminRights';
 import { adminLabelOf } from '../../util/adminLabel';
 import { clearSenderRoles, publishSenderRole, senderRoleKey } from '../../util/senderRoleChannel';
 import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
 import { hasPrefetchedPage } from '../../util/chatPrefetch';
-import { subscribeChatJump } from '../../util/chatJumpChannel';
+import { subscribeChatDraft, subscribeChatJump } from '../../util/chatJumpChannel';
 import { clearNowPlaying, NowPlaying, publishNowPlaying } from '../../util/nowPlayingChannel';
 import { viewerHidesTitleBar } from '../../util/navFullScreen';
 import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
@@ -534,6 +536,11 @@ export struct ChatPage {
   @Local private avatarMenuPlaceAbove: boolean = false;
   @Local private memberManageSheetOpen: boolean = false;
   @Local private memberManageTarget: MemberManageTarget | null = null;
+  @Local private liveJoinSheetOpen: boolean = false;
+  @Local private liveJoinIsRtmp: boolean = false;
+  @Local private liveJoinTitle: string = '';
+  @Local private liveJoinCount: number = 0;
+  private liveJoinConfirmCb: (() => void) | null = null;
   @Local private memberManageViewer: ViewerAdminRights = {
     isCreator: false,
     canPromoteMembers: false,
@@ -818,7 +825,7 @@ export struct ChatPage {
           this.store?.retryLinkPreviewPhoto(messageId);
         },
         onCopyCode: (value: string): void => {
-          copyPlainText(value, str('cp_code_copied'));
+          copyPlainText(value, str('copied'));
         },
         onRecognizeSpeech: (messageId: number): void => { this.recognizeSpeech(messageId); },
         onVideoNoteDownload: (messageId: number): void => {
@@ -2023,7 +2030,16 @@ export struct ChatPage {
         this.scrollAndSettleJumpTarget(index, targetId, false, 0, false, false);
       },
       flashAtIndex: (index: number, targetId: number): void => { this.flash.flashAtIndex(index, targetId); },
-      jumpToPinned: (messageId: number): void => { this.jumpToPinned(messageId); }
+      jumpToPinned: (messageId: number): void => { this.jumpToPinned(messageId); },
+      onRequestJoinConfirm: (
+        isRtmp: boolean, title: string, participantCount: number, onConfirm: () => void
+      ): void => {
+        this.liveJoinIsRtmp = isRtmp;
+        this.liveJoinTitle = title;
+        this.liveJoinCount = participantCount;
+        this.liveJoinConfirmCb = onConfirm;
+        this.liveJoinSheetOpen = true;
+      }
     });
     // 顶栏身份解析控制器接上宿主（B8）。前九个是取值器——控制器不缓存页面的
     // 值，每次要用就现取；isGroup/isChannel/isBotChat/isTranslatable/
@@ -2941,6 +2957,9 @@ export struct ChatPage {
     this.subscriptions.set('jump', subscribeChatJump(this.chatId,
       (messageId: number): void => { this.jumpToMessageId(messageId); },
       conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId)));
+    this.subscriptions.set('draftHandoff', subscribeChatDraft(this.chatId,
+      (text: string): void => { this.replaceComposePayload(text, [], true); },
+      conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId)));
     // ForwardSheet subscribes to the chat list itself while it is open, so this
     // no longer has to push updates into it.
     // 主列表订阅**不能删**：返回键上的未读徽标是「其他会话的未读总数」，要靠主列表
@@ -3033,8 +3052,15 @@ export struct ChatPage {
     }));
     this.subscriptions.set('groupCall', getTdClient().onUpdate('updateGroupCall', (u: TdObject) => {
       const groupCall = u['group_call'] as TdObject | undefined;
-      if (groupCall !== undefined &&
-        ((groupCall['id'] as number | undefined) ?? 0) === this.topCard.liveGroupCallId) {
+      if (groupCall === undefined) {
+        return;
+      }
+      const callId = (groupCall['id'] as number | undefined) ?? 0;
+      if (callId > 0 && callId === this.topCard.liveGroupCallId) {
+        this.topCard.applyGroupCallUpdate(groupCall);
+      } else if (callId > 0 && this.topCard.liveGroupCallId === 0 &&
+        getChatStore().entryOf(this.chatId)?.liveGroupCallId === callId) {
+        this.topCard.applyVideoChatUpdate(callId);
         this.topCard.applyGroupCallUpdate(groupCall);
       }
     }));
@@ -4331,6 +4357,7 @@ export struct ChatPage {
     this.clearNowSecTimer();
     this.subscriptions.clear('chatAction');
     this.subscriptions.clear('jump');
+    this.subscriptions.clear('draftHandoff');
     // "正在输入…" 控制器的退场（B10）。本簇没有序号守卫，dispose() 只清
     // 1500ms 轮询定时器句柄——原来这三行 clearInterval 就放在这个位置。
     this.typing.dispose();
@@ -4509,7 +4536,7 @@ export struct ChatPage {
     this.subscriptions.clearInOrder([
       'pinned', 'headerAvatar', 'headerTitle', 'replyKeyboard',
       'selectionDeleted', 'chatAction', 'chatActionUser', 'chatActionNewMsg',
-      'chatAutoDelete', 'chatDraft', 'jump', 'secretChat'
+      'chatAutoDelete', 'chatDraft', 'jump', 'draftHandoff', 'secretChat'
     ]);
     // 先作废成员资格请求和权限缓存，再统一退订身份、默认权限推送。
     this.channelDirect.dispose();
@@ -5880,6 +5907,19 @@ export struct ChatPage {
     this.avatarMenuOpen = true;
   }
 
+  private canManageMemberFromAvatar(): boolean {
+    const status = getChatStore().viewerStatusOf(this.chatId);
+    if (status === undefined) {
+      return getChatStore().canManageGroup(this.chatId);
+    }
+    if (isActiveCreatorStatus(status)) { return true; }
+    if (((status['@type'] as string | undefined) ?? '') !== 'chatMemberStatusAdministrator') {
+      return false;
+    }
+    const r = adminRightsOfStatus(status);
+    return r.restrictMembers || r.promoteMembers || r.deleteMessages || r.manageTags;
+  }
+
   private openMemberManageFromChat(
     chatId: number, userId: number, name: string, initials: string, avatarPath: string
   ): void {
@@ -5900,10 +5940,21 @@ export struct ChatPage {
       isBanned: false,
       canBeEdited: true
     };
+    const cachedStatus = getChatStore().viewerStatusOf(chatId);
+    const cachedCreator: boolean = isActiveCreatorStatus(cachedStatus);
+    const cachedRights = adminRightsOfStatus(cachedStatus);
+    this.memberManageViewer = {
+      isCreator: cachedCreator,
+      canPromoteMembers: cachedCreator || cachedRights.promoteMembers,
+      canRestrictMembers: cachedCreator || cachedRights.restrictMembers,
+      canDeleteMessages: cachedCreator || cachedRights.deleteMessages,
+      canManageTags: cachedCreator || cachedRights.manageTags
+    };
     const selfId: number = getActiveTdUserId();
     if (selfId > 0) {
       getMemberStatus(chatId, selfId).then((mine: MemberStatusInfo): void => {
-        if (this.chatId !== chatId) { return; }
+        if (this.chatId !== chatId || !this.memberManageSheetOpen ||
+          this.memberManageTarget?.userId !== userId) { return; }
         const isCreator: boolean = mine.type === 'chatMemberStatusCreator' && mine.isMember;
         this.memberManageViewer = {
           isCreator,
@@ -5915,6 +5966,34 @@ export struct ChatPage {
       }).catch((): void => {});
     }
     this.memberManageSheetOpen = true;
+  }
+
+  @Builder
+  private liveJoinSheetBuilder() {
+    LiveConfirmSheetBody({
+      dark: this.appDark,
+      title: this.liveJoinIsRtmp ? str('lv_watch_live_title') : str('lv_join_group_live_title'),
+      targetName: this.liveJoinTitle || this.header.titleTextOf(),
+      targetSubtitle: this.liveJoinCount > 0
+        ? str('lv_online_count_short', String(this.liveJoinCount)) : str('cp_live_in_progress'),
+      targetAvatar: this.header.avatarPath,
+      targetSeed: this.chatId,
+      noticeText: this.liveJoinIsRtmp ? str('cp_live_one_way_body') : str('cp_live_two_way_body'),
+      noticeTone: 'info',
+      cancelText: str('cancel'),
+      confirmText: this.liveJoinIsRtmp ? str('lv_enter_live') : str('cp_live_join'),
+      danger: false,
+      onCancel: (): void => {
+        this.liveJoinSheetOpen = false;
+        this.liveJoinConfirmCb = null;
+      },
+      onConfirm: (): void => {
+        const cb = this.liveJoinConfirmCb;
+        this.liveJoinSheetOpen = false;
+        this.liveJoinConfirmCb = null;
+        if (cb !== null) { cb(); }
+      }
+    });
   }
 
   @Builder
@@ -6050,7 +6129,7 @@ export struct ChatPage {
             this.dismissAvatarMenu();
             openMessageSender(uid, true, this.chatId);
           });
-        if (this.isGroup && !this.isChannel && getChatStore().canManageGroup(this.chatId) &&
+        if (this.isGroup && !this.isChannel && this.canManageMemberFromAvatar() &&
           this.avatarMenuUserId > 0 && this.avatarMenuUserId !== getActiveTdUserId()) {
           Divider().color($r('app.color.divider')).strokeWidth(0.6).margin({ left: 14, right: 14 });
           this.avatarMenuRow($r('sys.symbol.shield_checkered'), str('ga_manage_member'),
@@ -8867,6 +8946,21 @@ export struct ChatPage {
           onDisappear: (): void => {
             this.memberManageSheetOpen = false;
             this.memberManageTarget = null;
+          }
+        });
+      // 独立的零尺寸挂载点：V8 直播入场确认半模态。
+      Column() {}
+        .width(0)
+        .height(0)
+        .hitTestBehavior(HitTestMode.None)
+        .bindSheet($$this.liveJoinSheetOpen, this.liveJoinSheetBuilder(), {
+          detents: [SheetSize.FIT_CONTENT],
+          showClose: false,
+          dragBar: true,
+          backgroundColor: lvSheetBg(this.appDark),
+          onDisappear: (): void => {
+            this.liveJoinSheetOpen = false;
+            this.liveJoinConfirmCb = null;
           }
         });
     }

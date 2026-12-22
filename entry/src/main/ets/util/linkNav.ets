@@ -30,7 +30,7 @@ export function normalizeTelegramLink(url: string): string {
 // 内链判据挡在浏览器门外。外部 http 链接保持确认。
 export function isTelegramInternalUrl(url: string): boolean {
   const raw = url.trim();
-  return raw.startsWith('tg://') || raw.startsWith('tg:resolve') ||
+  return raw.startsWith('tg://') || /^tg:[a-z_]+(\?|\/|$)/i.test(raw) ||
     raw.startsWith('@') || normalizeTelegramLink(raw) !== '';
 }
 
@@ -73,6 +73,11 @@ export function bareUsernameOf(url: string): string {
 // (real invite hashes always contain letters), so it's excluded.
 export function inviteLinkOf(url: string): string {
   const raw = url.trim();
+  if (/^tg:\/\/join\?/i.test(raw) || /^tg:join\?/i.test(raw)) {
+    const q = raw.indexOf('?');
+    const invite = q >= 0 ? safeDecode(queryParamOf(raw.substring(q + 1).split('#')[0], 'invite')).trim() : '';
+    return invite !== '' && !isAllDigits(invite) ? `https://t.me/+${invite}` : '';
+  }
   let rest = raw;
   const scheme = rest.indexOf('://');
   if (scheme >= 0) {

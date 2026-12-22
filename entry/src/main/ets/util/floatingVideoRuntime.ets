@@ -1,4 +1,6 @@
 // UI-free ownership hooks for navigation/account teardown.
+import { handleMiniAppBackPress } from './miniAppRuntime';
+
 export interface VideoPlaybackSnapshot {
   positionMs: number;
   speedIndex: number;
@@ -26,7 +28,10 @@ export function registerFloatingVideo(close: () => void, collapse: () => boolean
 }
 
 export function closeFloatingVideo(): void { activeHooks?.close(); }
-export function collapseFloatingVideo(): boolean { return activeHooks?.collapse() ?? false; }
+export function collapseFloatingVideo(): boolean {
+  if (handleMiniAppBackPress()) { return true; }
+  return activeHooks?.collapse() ?? false;
+}
 
 export function validVideoSnapshot(snapshot: VideoPlaybackSnapshot | null): boolean {
   return snapshot !== null && Number.isFinite(snapshot.positionMs) && snapshot.positionMs >= 0 &&

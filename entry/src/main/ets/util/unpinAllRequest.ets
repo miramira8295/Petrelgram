@@ -25,7 +25,7 @@ export function unpinAllRequest(
   if (chatId === 0) {
     return null;
   }
-  if (directMessagesTopicId > 0) {
+  if (directMessagesTopicId !== 0) {
     const req: TdRequest = { '@type': 'unpinAllDirectMessagesChatTopicMessages' };
     req['chat_id'] = chatId;
     req['topic_id'] = directMessagesTopicId;

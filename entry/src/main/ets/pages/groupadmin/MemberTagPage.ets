@@ -71,14 +71,18 @@ export struct MemberTagPage {
     this.memberInitials = param?.memberInitials ?? avatarInitialOf(this.memberName || '?');
     this.memberAvatar = param?.memberAvatar ?? '';
     this.memberStatus = param?.memberStatus ?? '';
-    this.originalTag = param?.memberTag ?? '';
+    this.originalTag = (param?.memberTag ?? '').trim();
     this.draftTag = this.originalTag;
     this.initialized = true;
-    if (this.chatId > 0 && this.userId > 0) {
+    if (this.chatId !== 0 && this.userId > 0) {
       getMemberStatus(this.chatId, this.userId).then((info): void => {
         if (!this.active) { return; }
-        this.originalTag = info.tag;
-        this.draftTag = info.tag;
+        const freshTag: string = info.tag.trim();
+        const untouched: boolean = this.draftTag.trim() === this.originalTag;
+        this.originalTag = freshTag;
+        if (untouched) {
+          this.draftTag = freshTag;
+        }
       }).catch((): void => {});
     }
   }

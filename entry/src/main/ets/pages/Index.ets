@@ -1,6 +1,8 @@
 import { showToast } from '../util/toast';
 import { collapseFloatingVideo } from '../util/floatingVideoRuntime';
 import { installPipFallbackViewer } from './chat/VideoPipRestoreOverlay';
+import { installMiniAppOverlayHost } from './web/MiniAppOverlayHost';
+import { installTelegramTargetPicker } from './common/TelegramTargetPickerSheet';
 import { accountRegistry, TdAccountSummary } from '../tdkit/AccountRegistry';
 import { notifySlotAction, NOTIFY_DROP, NOTIFY_SWITCH } from '../util/notifySlot';
 import { switchAccountWithLiveWindow } from '../util/accountSwitch';
@@ -92,6 +94,8 @@ struct Index {
 
   aboutToAppear(): void {
     installPipFallbackViewer();
+    installMiniAppOverlayHost();
+    installTelegramTargetPicker();
     this.bindAuthService();
     this.offConn = getTdClient().onUpdate('updateConnectionState', (u: TdObject): void => {
       const st: TdObject | undefined = u['state'] as TdObject | undefined;

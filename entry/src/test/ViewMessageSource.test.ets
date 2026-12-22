@@ -29,8 +29,9 @@ export default function viewMessageSourceTest() {
       expect(viewMessageSourceType(1, 2, 0)).assertEqual(SOURCE_FORUM_TOPIC);
     });
 
-    it('负数/0 一律当没有作用域', 0, () => {
-      expect(viewMessageSourceType(-1, -1, -1)).assertEqual(SOURCE_CHAT_HISTORY);
+    it('论坛/线程负数或 0 当没有作用域，私信话题非零即生效', 0, () => {
+      expect(viewMessageSourceType(-1, -1, 0)).assertEqual(SOURCE_CHAT_HISTORY);
+      expect(viewMessageSourceType(0, 0, -200)).assertEqual(SOURCE_DM_TOPIC);
     });
   });
 }

@@ -716,6 +716,7 @@ export class DrawnRichTextLayouts {
     const placeholderMath: number[] = [];
     const placeholderEmoji: number[] = [];
     let paragraphWidth = maxPx;
+    let nextLinkIndex: number = 0;
     const emojiPx: number = (spec.fontSize + 3) * density;
     for (const run of spec.source.runs) {
       if (run.code && run.math === undefined && codeBackground === undefined) {
@@ -745,10 +746,13 @@ export class DrawnRichTextLayouts {
       paragraphBuilder.pushStyle(runStyle);
       const isPlaceholder: boolean = run.customEmojiId !== '' || run.math !== undefined || run.icon !== undefined;
       const length: number = isPlaceholder ? 1 : run.text.length;
-      if (run.url !== '') {
+      const nextLink: DrawnRichLink | undefined = nextLinkIndex < spec.source.links.length
+        ? spec.source.links[nextLinkIndex] : undefined;
+      if (nextLink !== undefined && nextLink.start === run.offset && nextLink.end === run.offset + run.text.length) {
         linkRanges.push({ start: paragraphOffset, end: paragraphOffset + length });
         linkPlaceholderIndex.push(isPlaceholder ? placeholderEmoji.length : -1);
         hiddenLinks.push(hidden);
+        nextLinkIndex++;
       }
       if (hidden) { spoilerRanges.push({ start: paragraphOffset, end: paragraphOffset + length }); }
       paragraphOffset += length;
@@ -856,8 +860,9 @@ export class DrawnRichTextLayouts {
         // Clipped links under maxLines (collapsed expandable quote) or invisible/whitespace-only
         // link runs (e.g. Telegram U+2060 hidden preview links or newline runs) have no visible
         // glyph bounds and should not force the whole row back to the legacy renderer.
+        const sliceText: string = spec.source.content.substring(link.start, link.end);
         if (spec.maxLines !== undefined ||
-          (phIndex < 0 && !/[^\s\u034F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE0E\uFE0F\uFEFF]/.test(link.label))) {
+          (phIndex < 0 && !/[^\s\u034F\u061C\u200B-\u200F\u202A-\u202E\u2060-\u206F\uFE0E\uFE0F\uFEFF]/.test(sliceText))) {
           continue;
         }
         throw new Error('rich link has no valid hit rectangles');

@@ -2,7 +2,7 @@ import { HdsNavDestination } from '@kit.UIDesignKit';
 import {
   GroupAdminSnapshot, loadGroupAdminSnapshot, setChatAvailableReactions
 } from '../../store/ChatAdminApi';
-import { TdError } from '../../tdkit/TdTypes';
+import { TdError, TdObject } from '../../tdkit/TdTypes';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
 import {
@@ -17,8 +17,8 @@ import {
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
-import { ScrollEdgeBlurOverlay } from '../common/ScrollEdgeBlurOverlay';
+import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
   GA_HEADER_H, GA_ROW_H, GaDivider, GaPageHeader, GaSectionHeader, GaStatusNotice,
   gaErrorText, gaHorizontalPad, gaIconFg, gaPageBg, gaSoftFill, gaSurfaceBg
@@ -53,7 +53,11 @@ export struct GroupReactionsPage {
   @State private snapshot: GroupAdminSnapshot | null = null;
   @State private draftMode: AvailableReactionsMode = 'all';
   @State private draftEmojis: string[] = [];
+  @State private extraReactions: TdObject[] = [];
+  @State private rightsLocked: boolean = false;
   @State private allChoices: string[] = STANDARD_REACTION_EMOJIS.slice();
+  @State private scrollViewH: number = 0;
+  private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
 
   private origMode: AvailableReactionsMode = 'all';
   private origEmojis: string[] = [];
@@ -95,6 +99,8 @@ export struct GroupReactionsPage {
       this.origMode = snap.availableReactions.mode;
       this.origEmojis = snap.availableReactions.emojis.slice();
       this.origMaxCount = snap.availableReactions.maxReactionCount;
+      this.extraReactions = (snap.availableReactions.extraReactions ?? []).slice();
+      this.rightsLocked = !(snap.viewerIsCreator || snap.viewerRights.changeInfo);
       this.draftMode = this.origMode;
       this.draftEmojis = this.origEmojis.slice();
       const merged: string[] = STANDARD_REACTION_EMOJIS.slice();
@@ -132,11 +138,12 @@ export struct GroupReactionsPage {
   }
 
   private save(): void {
-    if (this.saving || !this.isDirty()) { return; }
+    if (this.saving || this.rightsLocked || !this.isDirty()) { return; }
     const effectiveMode: AvailableReactionsMode =
-      this.draftMode === 'some' && this.draftEmojis.length === 0 ? 'none' : this.draftMode;
+      this.draftMode === 'some' && this.draftEmojis.length === 0 && this.extraReactions.length === 0
+        ? 'none' : this.draftMode;
     this.saving = true;
-    setChatAvailableReactions(this.chatId, effectiveMode, this.draftEmojis, this.origMaxCount)
+    setChatAvailableReactions(this.chatId, effectiveMode, this.draftEmojis, this.origMaxCount, this.extraReactions)
       .then((): void => {
         if (!this.active) { return; }
         this.saving = false;
@@ -145,6 +152,7 @@ export struct GroupReactionsPage {
         this.origEmojis = effectiveMode === 'some' ? this.draftEmojis.slice() : [];
         if (effectiveMode !== 'some') {
           this.draftEmojis = [];
+          this.extraReactions = [];
         }
         showToast(str('ga_saved'), 1400);
         this.navStack?.pop();
@@ -175,9 +183,11 @@ export struct GroupReactionsPage {
       .width('100%')
       .height(GA_ROW_H)
       .alignItems(VerticalAlign.Center)
+      .opacity(this.rightsLocked ? 0.6 : 1)
       .onClick((): void => {
+        if (this.rightsLocked) { return; }
         this.draftMode = mode;
-        if (mode === 'some' && this.draftEmojis.length === 0) {
+        if (mode === 'some' && this.draftEmojis.length === 0 && this.extraReactions.length === 0) {
           this.draftEmojis = STANDARD_REACTION_EMOJIS.slice(0, 7);
         }
       });
@@ -210,12 +220,30 @@ export struct GroupReactionsPage {
         } else {
           Scroll() {
             Column() {
+              if (this.rightsLocked) {
+                Row() {
+                  GaStatusNotice({
+                    icon: 'sys.symbol.lock_fill',
+                    tint: 'orange',
+                    message: str('ga_no_permission')
+                  });
+                }.width('100%').padding({ bottom: 8 });
+              }
               GaSectionHeader({ title: str('ga_reactions_members_can') });
               this.modeRow('all', str('ga_reactions_all'), true);
               this.modeRow('some', str('ga_reactions_some'), true);
               this.modeRow('none', str('ga_reactions_none'), false);
 
               if (this.draftMode === 'some') {
+                if (this.extraReactions.length > 0) {
+                  Row() {
+                    GaStatusNotice({
+                      icon: 'sys.symbol.info_circle',
+                      tint: 'neutral',
+                      message: str('ga_custom_reactions_preserved', String(this.extraReactions.length))
+                    });
+                  }.width('100%').padding({ top: 10 });
+                }
                 GaSectionHeader({
                   title: str('ga_reactions_selected_count', String(this.draftEmojis.length))
                 });
@@ -235,9 +263,12 @@ export struct GroupReactionsPage {
                       width: this.draftEmojis.indexOf(emoji) >= 0 ? 1.5 : 0,
                       color: this.draftEmojis.indexOf(emoji) >= 0 ? COLOR_PRIMARY : Color.Transparent
                     })
-                    .onClick((): void => { this.toggleEmoji(emoji); });
+                    .opacity(this.rightsLocked ? 0.6 : 1)
+                    .onClick((): void => {
+                      if (!this.rightsLocked) { this.toggleEmoji(emoji); }
+                    });
                   }, (emoji: string): string =>
-                    `rx_${emoji}_${this.draftEmojis.indexOf(emoji) >= 0 ? 1 : 0}`);
+                    `rx_${emoji}_${this.draftEmojis.indexOf(emoji) >= 0 ? 1 : 0}_${this.rightsLocked ? 1 : 0}`);
                 }
                 .width('100%')
                 .padding({ top: 4 });
@@ -261,21 +292,20 @@ export struct GroupReactionsPage {
           .width('100%')
           .height('100%')
           .scrollBar(BarState.Off)
-          .align(Alignment.Top);
-
-          if (this.edgeBlurTopActive() || this.edgeBlurBottomActive()) {
-            ScrollEdgeBlurOverlay({
-              showTop: this.edgeBlurTopActive(),
-              showBottom: this.edgeBlurBottomActive(),
-              maxRadiusPx: edgeBlurRadiusOf(true) > 0 ? edgeBlurRadiusOf(true) : BLUR_MAX_VP
-            });
-          }
+          .align(Alignment.Top)
+          .onAreaChange((_old: Area, area: Area): void => {
+            const h: number = Number(area.height);
+            if (h > 0 && Math.abs(h - this.scrollViewH) > 0.5) { this.scrollViewH = h; }
+          })
+          .attributeModifier(this.edgeBlur.bind(
+            edgeBlurRadiusOf(this.edgeBlurTopActive() || this.edgeBlurBottomActive()),
+            this.scrollViewH, this.edgeBlurTopActive(), this.edgeBlurBottomActive()));
         }
 
         GaPageHeader({
           title: str('ga_reactions_title'),
-          actionText: this.loadState === 'ready' ? str('save') : '',
-          actionEnabled: this.isDirty() && !this.saving,
+          actionText: this.loadState === 'ready' && !this.rightsLocked ? str('save') : '',
+          actionEnabled: !this.rightsLocked && this.isDirty() && !this.saving,
           busy: this.saving,
           onBack: (): void => { this.navStack?.pop(); },
           onAction: (): void => { this.save(); }

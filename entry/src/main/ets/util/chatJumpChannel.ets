@@ -63,3 +63,43 @@ export function requestChatJump(chatId: number, messageId: number, scope: string
 export function resetChatJumpChannel(): void {
   subs.clear();
 }
+
+type DraftListener = (text: string) => void;
+
+const draftSubs: Map<string, Set<DraftListener>> = new Map();
+
+export function subscribeChatDraft(chatId: number, listener: DraftListener, scope: string = 'chat'): () => void {
+  const key = `${chatId}:${scope}`;
+  let listeners: Set<DraftListener> | undefined = draftSubs.get(key);
+  if (listeners === undefined) {
+    listeners = new Set<DraftListener>();
+    draftSubs.set(key, listeners);
+  }
+  listeners.add(listener);
+  return (): void => {
+    const current: Set<DraftListener> | undefined = draftSubs.get(key);
+    if (current === undefined) {
+      return;
+    }
+    current.delete(listener);
+    if (current.size === 0) {
+      draftSubs.delete(key);
+    }
+  };
+}
+
+export function requestChatDraft(chatId: number, text: string, scope: string = 'chat'): void {
+  const key = `${chatId}:${scope}`;
+  if (chatId === 0 || text === '') {
+    return;
+  }
+  const listeners: Set<DraftListener> | undefined = draftSubs.get(key);
+  if (listeners === undefined) {
+    return;
+  }
+  listeners.forEach((cb: DraftListener): void => cb(text));
+}
+
+export function resetChatDraftChannel(): void {
+  draftSubs.clear();
+}

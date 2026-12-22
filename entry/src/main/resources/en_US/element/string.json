@@ -15378,11 +15378,11 @@
     },
     {
       "name": "ga_direct_join_approval",
-      "value": "Approve new members"
+      "value": "Approve direct joins"
     },
     {
       "name": "ga_direct_join_approval_note",
-      "value": "New members joining via invite link require admin approval."
+      "value": "Applies only to direct joins. Existing invite links keep their own settings."
     },
     {
       "name": "ga_disabled",
@@ -16491,6 +16491,730 @@
     {
       "name": "ga_dissolve_footer_note",
       "value": "Once deleted, invite links and history cannot be recovered."
+    },
+    {
+      "name": "lv_action_failed",
+      "value": "Action failed: %s"
+    },
+    {
+      "name": "lv_allow_messages",
+      "value": "Allow live messages"
+    },
+    {
+      "name": "lv_allow_messages_sub",
+      "value": "Viewers can send comments and reactions during the live stream"
+    },
+    {
+      "name": "lv_allowed_participant_speak",
+      "value": "Allowed %s to speak"
+    },
+    {
+      "name": "lv_audio_live_badge",
+      "value": "Audio live"
+    },
+    {
+      "name": "lv_audio_stage_badge",
+      "value": "Voice stage"
+    },
+    {
+      "name": "lv_camera_off_short",
+      "value": "Cam off"
+    },
+    {
+      "name": "lv_camera_on_short",
+      "value": "Cam on"
+    },
+    {
+      "name": "lv_cannot_unmute_self",
+      "value": "The host has not allowed you to unmute"
+    },
+    {
+      "name": "lv_channel_post_tag",
+      "value": "Channel"
+    },
+    {
+      "name": "lv_choose_mode_label",
+      "value": "Choose broadcast mode"
+    },
+    {
+      "name": "lv_confirm_end_body",
+      "value": "Everyone will be disconnected immediately. This action cannot be undone."
+    },
+    {
+      "name": "lv_confirm_end_button",
+      "value": "End live"
+    },
+    {
+      "name": "lv_confirm_end_title",
+      "value": "End live for everyone?"
+    },
+    {
+      "name": "lv_continue_live",
+      "value": "Keep live"
+    },
+    {
+      "name": "lv_copy_invite_link",
+      "value": "Copy invite link"
+    },
+    {
+      "name": "lv_dest_live_room",
+      "value": "Live chat"
+    },
+    {
+      "name": "lv_end_all_sub",
+      "value": "Disconnect all viewers and end this live stream now"
+    },
+    {
+      "name": "lv_end_confirm_all",
+      "value": "Confirm end for all"
+    },
+    {
+      "name": "lv_end_for_everyone",
+      "value": "End for everyone"
+    },
+    {
+      "name": "lv_end_for_everyone_sub",
+      "value": "Close the stream and disconnect everyone"
+    },
+    {
+      "name": "lv_enter_live",
+      "value": "Enter live"
+    },
+    {
+      "name": "lv_fallback_cancel",
+      "value": "Keep editing"
+    },
+    {
+      "name": "lv_fallback_confirm",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_fallback_sent",
+      "value": "Posted to channel"
+    },
+    {
+      "name": "lv_fallback_title",
+      "value": "Live chat unavailable"
+    },
+    {
+      "name": "lv_fallback_warn",
+      "value": "This message cannot be posted to live chat right now. Sending it to the channel makes it visible to all subscribers. Continue?"
+    },
+    {
+      "name": "lv_flip_short",
+      "value": "Flip"
+    },
+    {
+      "name": "lv_group_live_mode_desc",
+      "value": "Voice chat, camera, and screen sharing"
+    },
+    {
+      "name": "lv_invite_link_copied",
+      "value": "Invite link copied"
+    },
+    {
+      "name": "lv_invite_link_empty",
+      "value": "No invite link available"
+    },
+    {
+      "name": "lv_join_group_live_title",
+      "value": "Join group live"
+    },
+    {
+      "name": "lv_leave_live_hint",
+      "value": "You can rejoin anytime from the top bar."
+    },
+    {
+      "name": "lv_leave_live_q",
+      "value": "Leave live stream?"
+    },
+    {
+      "name": "lv_leave_only",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me",
+      "value": "Leave only"
+    },
+    {
+      "name": "lv_leave_only_me_sub",
+      "value": "The live stream continues for others"
+    },
+    {
+      "name": "lv_leave_only_sub",
+      "value": "Others will remain in the live stream"
+    },
+    {
+      "name": "lv_listening_status",
+      "value": "Listening"
+    },
+    {
+      "name": "lv_manage_live_title",
+      "value": "Manage live"
+    },
+    {
+      "name": "lv_manage_sheet_title",
+      "value": "Manage or leave"
+    },
+    {
+      "name": "lv_messages_disabled",
+      "value": "Live messages turned off"
+    },
+    {
+      "name": "lv_messages_enabled",
+      "value": "Live messages turned on"
+    },
+    {
+      "name": "lv_mic_mute_short",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mic_unmute_short",
+      "value": "Unmute"
+    },
+    {
+      "name": "lv_mute_member_confirm",
+      "value": "Mute"
+    },
+    {
+      "name": "lv_mute_member_note",
+      "value": "They will need host permission before unmuting again."
+    },
+    {
+      "name": "lv_mute_member_sub",
+      "value": "In voice live stream"
+    },
+    {
+      "name": "lv_mute_member_title",
+      "value": "Mute participant?"
+    },
+    {
+      "name": "lv_mute_new_disabled",
+      "value": "New participants can unmute"
+    },
+    {
+      "name": "lv_mute_new_enabled",
+      "value": "New participants start muted"
+    },
+    {
+      "name": "lv_mute_new_participants",
+      "value": "Mute new participants"
+    },
+    {
+      "name": "lv_mute_new_participants_sub",
+      "value": "New joiners must be allowed to speak by hosts"
+    },
+    {
+      "name": "lv_online_count_short",
+      "value": "%s online"
+    },
+    {
+      "name": "lv_room_settings_sub",
+      "value": "Title, messages, mute new joiners, invite link"
+    },
+    {
+      "name": "lv_room_settings_title",
+      "value": "Room settings"
+    },
+    {
+      "name": "lv_room_title_hint",
+      "value": "Enter live title"
+    },
+    {
+      "name": "lv_room_title_label",
+      "value": "Live title"
+    },
+    {
+      "name": "lv_room_title_updated",
+      "value": "Live title updated"
+    },
+    {
+      "name": "lv_rtmp_copied",
+      "value": "Copied"
+    },
+    {
+      "name": "lv_rtmp_credentials_title",
+      "value": "RTMP URL & key"
+    },
+    {
+      "name": "lv_rtmp_hide_key",
+      "value": "Hide key"
+    },
+    {
+      "name": "lv_rtmp_live_mode_desc",
+      "value": "Broadcast from OBS or external streaming tools"
+    },
+    {
+      "name": "lv_rtmp_load_failed",
+      "value": "Could not load RTMP credentials"
+    },
+    {
+      "name": "lv_rtmp_loading",
+      "value": "Loading RTMP credentials…"
+    },
+    {
+      "name": "lv_rtmp_reset_confirm",
+      "value": "Reset key"
+    },
+    {
+      "name": "lv_rtmp_reset_done",
+      "value": "Stream key reset"
+    },
+    {
+      "name": "lv_rtmp_reset_key",
+      "value": "Reset stream key"
+    },
+    {
+      "name": "lv_rtmp_security_note",
+      "value": "Keep your server URL and stream key private. Reset immediately if leaked."
+    },
+    {
+      "name": "lv_rtmp_server_url",
+      "value": "Server URL"
+    },
+    {
+      "name": "lv_rtmp_show_key",
+      "value": "Show key"
+    },
+    {
+      "name": "lv_rtmp_stream_key",
+      "value": "Stream key"
+    },
+    {
+      "name": "lv_screen_share_warn_body",
+      "value": "Notifications, chats, and everything on your screen will be visible to everyone in the live stream."
+    },
+    {
+      "name": "lv_screen_share_warn_confirm",
+      "value": "Start sharing"
+    },
+    {
+      "name": "lv_screen_share_warn_title",
+      "value": "Share your screen?"
+    },
+    {
+      "name": "lv_send_to_channel_instead",
+      "value": "Post to channel"
+    },
+    {
+      "name": "lv_speaking_banner",
+      "value": "%s is speaking"
+    },
+    {
+      "name": "lv_start_mode_note",
+      "value": "Pick how to broadcast. You can manage settings anytime once live."
+    },
+    {
+      "name": "lv_start_now",
+      "value": "Start now"
+    },
+    {
+      "name": "lv_start_scheduled_body",
+      "value": "This stream is scheduled. Starting now notifies members and begins broadcasting immediately."
+    },
+    {
+      "name": "lv_start_scheduled_title",
+      "value": "Start scheduled live now?"
+    },
+    {
+      "name": "lv_stop_share_short",
+      "value": "Stop share"
+    },
+    {
+      "name": "lv_view_rtmp_key",
+      "value": "View RTMP URL & key"
+    },
+    {
+      "name": "lv_watch_live_title",
+      "value": "Watch live stream"
+    },
+    {
+      "name": "dm_review_count",
+      "value": "%s message(s) selected"
+    },
+    {
+      "name": "slow_5s",
+      "value": "5s"
+    },
+    {
+      "name": "ga_subscribers",
+      "value": "Subscribers"
+    },
+    {
+      "name": "ga_banned_subscribers",
+      "value": "Banned subscribers"
+    },
+    {
+      "name": "ga_channel_title",
+      "value": "Manage Channel"
+    },
+    {
+      "name": "ga_channel_join_requests",
+      "value": "Join requests"
+    },
+    {
+      "name": "ga_channel_type_and_link",
+      "value": "Channel type & link"
+    },
+    {
+      "name": "ga_channel_owner_actions",
+      "value": "Owner actions"
+    },
+    {
+      "name": "ga_section_channel_settings",
+      "value": "Channel settings"
+    },
+    {
+      "name": "ga_section_subscribers_rights",
+      "value": "Subscribers & permissions"
+    },
+    {
+      "name": "ga_channel_ban_subscribers",
+      "value": "Ban subscribers"
+    },
+    {
+      "name": "ga_channel_manage_dm",
+      "value": "Manage direct messages"
+    },
+    {
+      "name": "ga_full_info_stale",
+      "value": "Some details could not be loaded. Displayed values may be incomplete."
+    },
+    {
+      "name": "ga_member_status_load_failed",
+      "value": "Could not load this member’s current status. Please retry."
+    },
+    {
+      "name": "ga_owner_only_username_hint",
+      "value": "Only the owner can change the public link."
+    },
+    {
+      "name": "ga_multi_usernames_note",
+      "value": "This chat has multiple usernames; only the primary public username is shown here."
+    },
+    {
+      "name": "ga_rights_saved_tag_failed",
+      "value": "Admin rights saved, but the title/tag could not be updated. Please retry."
+    },
+    {
+      "name": "ga_custom_reactions_preserved",
+      "value": "%s custom/paid reaction(s) will be preserved as-is."
+    },
+    {
+      "name": "ga_keep_expiry_until",
+      "value": "Keep expiry (until %s)"
+    },
+    {
+      "name": "ga_keep_limit_count",
+      "value": "Keep limit (%s users)"
+    },
+    {
+      "name": "ga_loosen_scope_q",
+      "value": "Remove link restrictions?"
+    },
+    {
+      "name": "ga_loosen_expiry_forever",
+      "value": "Expiry will change to never expire."
+    },
+    {
+      "name": "ga_loosen_limit_none",
+      "value": "User limit will change to unlimited."
+    },
+    {
+      "name": "ga_delete_all_revoked_for_creator",
+      "value": "Permanently delete all revoked invite links created by %s. Active links are not affected."
+    },
+    {
+      "name": "ga_delete_revoked_hint",
+      "value": "This revoked link record will be permanently removed. Active links are unaffected."
+    },
+    {
+      "name": "ga_decline_one_q",
+      "value": "Decline this request?"
+    },
+    {
+      "name": "ga_decline_one_hint",
+      "value": "Declining will not ban this user. They can still apply again if allowed."
+    },
+    {
+      "name": "ga_batch_scope_link",
+      "value": "Scope: all pending requests from \"%s\" (including unloaded ones)."
+    },
+    {
+      "name": "ga_batch_scope_all",
+      "value": "Scope: all pending requests in this chat (including unloaded ones)."
+    },
+    {
+      "name": "ga_view_all_requests",
+      "value": "View all requests"
+    },
+    {
+      "name": "ga_loaded_count",
+      "value": "Loaded %s"
+    },
+    {
+      "name": "ga_link_precond_title",
+      "value": "Group update required"
+    },
+    {
+      "name": "ga_link_precond_confirm",
+      "value": "Continue & Link"
+    },
+    {
+      "name": "ga_link_precond_upgrade_history",
+      "value": "\"%s\" is a basic group. Linking it will permanently upgrade it to a supergroup and make chat history visible to new members. Continue?"
+    },
+    {
+      "name": "ga_link_precond_history",
+      "value": "\"%s\" currently hides history for new members. Linking it will make all chat history visible to new members. Continue?"
+    },
+    {
+      "name": "ga_link_tag_basic",
+      "value": "Will upgrade & show history"
+    },
+    {
+      "name": "ga_link_tag_history",
+      "value": "Will make history visible"
+    },
+    {
+      "name": "ga_transfer_final_warning",
+      "value": "Irreversible: you will immediately lose ownership upon confirmation."
+    },
+    {
+      "name": "mi_already_members",
+      "value": "Selected users are already members"
+    },
+    {
+      "name": "mi_channel_use_invite_link",
+      "value": "Cannot directly add members to this channel. Please use an invite link instead."
+    },
+    {
+      "name": "mi_failed_generic",
+      "value": "Could not add members. Please retry."
+    },
+    {
+      "name": "dm_inbox_title",
+      "value": "Channel Direct Messages"
+    },
+    {
+      "name": "dm_inbox_tab_all",
+      "value": "All"
+    },
+    {
+      "name": "dm_inbox_tab_unread",
+      "value": "Unread"
+    },
+    {
+      "name": "dm_inbox_search_placeholder",
+      "value": "Search names or last message"
+    },
+    {
+      "name": "dm_inbox_search_hint_loaded",
+      "value": "Matches loaded chat names and last messages only"
+    },
+    {
+      "name": "dm_inbox_search_hint_all",
+      "value": "Matches chat names and last messages"
+    },
+    {
+      "name": "dm_inbox_unread_hint_loaded",
+      "value": "Loaded conversations only"
+    },
+    {
+      "name": "dm_inbox_load_more",
+      "value": "Load More"
+    },
+    {
+      "name": "dm_inbox_loading_more",
+      "value": "Loading…"
+    },
+    {
+      "name": "dm_inbox_end_reached",
+      "value": "No more conversations"
+    },
+    {
+      "name": "dm_inbox_more_failed",
+      "value": "Failed to load more messages"
+    },
+    {
+      "name": "dm_inbox_empty_title",
+      "value": "No Direct Messages Yet"
+    },
+    {
+      "name": "dm_inbox_empty_detail",
+      "value": "Direct messages sent to this channel will appear here."
+    },
+    {
+      "name": "dm_inbox_error_title",
+      "value": "Couldn't Load Direct Messages"
+    },
+    {
+      "name": "dm_inbox_error_detail",
+      "value": "Check your network connection and try again."
+    },
+    {
+      "name": "dm_inbox_reload",
+      "value": "Reload"
+    },
+    {
+      "name": "dm_inbox_search_partial_title",
+      "value": "No Matches Found Yet"
+    },
+    {
+      "name": "dm_inbox_search_partial_detail",
+      "value": "Load earlier messages or try a different keyword."
+    },
+    {
+      "name": "dm_inbox_search_empty_title",
+      "value": "No Matching Conversations"
+    },
+    {
+      "name": "dm_inbox_search_empty_detail",
+      "value": "Try a different name or keyword."
+    },
+    {
+      "name": "dm_inbox_clear_search",
+      "value": "Clear Search"
+    },
+    {
+      "name": "dm_inbox_unread_partial_title",
+      "value": "No Unread Loaded"
+    },
+    {
+      "name": "dm_inbox_unread_partial_detail",
+      "value": "None of the loaded conversations are unread."
+    },
+    {
+      "name": "dm_inbox_unread_empty_title",
+      "value": "No Unread Messages"
+    },
+    {
+      "name": "dm_inbox_unread_empty_detail",
+      "value": "New unread direct messages will appear here."
+    },
+    {
+      "name": "dm_inbox_view_all",
+      "value": "Show All Conversations"
+    },
+    {
+      "name": "dm_inbox_a11y_search",
+      "value": "Search channel direct messages"
+    },
+    {
+      "name": "dm_inbox_a11y_exit_search",
+      "value": "Exit search"
+    },
+    {
+      "name": "dm_inbox_a11y_clear",
+      "value": "Clear keyword"
+    },
+    {
+      "name": "dm_inbox_a11y_loading",
+      "value": "Loading channel direct messages"
+    },
+    {
+      "name": "dm_inbox_a11y_unread_count",
+      "value": "%s unread"
+    },
+    {
+      "name": "dm_inbox_a11y_marked_unread",
+      "value": "Marked as unread"
+    },
+    {
+      "name": "dm_inbox_a11y_filter_group",
+      "value": "Filter conversations"
+    },
+    {
+      "name": "miniapp_minimize",
+      "value": "Minimize"
+    },
+    {
+      "name": "miniapp_restore",
+      "value": "Restore Mini App"
+    },
+    {
+      "name": "miniapp_phone_title",
+      "value": "Share Phone Number"
+    },
+    {
+      "name": "miniapp_phone_message",
+      "value": "Allow \"%1$s\" to access your phone number?"
+    },
+    {
+      "name": "miniapp_phone_share",
+      "value": "Share"
+    },
+    {
+      "name": "miniapp_settings",
+      "value": "Settings"
+    },
+    {
+      "name": "tglink_add_bot_group_title",
+      "value": "Add Bot to Group"
+    },
+    {
+      "name": "tglink_add_bot_channel_title",
+      "value": "Add Bot to Channel"
+    },
+    {
+      "name": "tglink_add_bot_subtitle",
+      "value": "Choose a group or channel for \"%1$s\""
+    },
+    {
+      "name": "tglink_add_bot_confirm_title",
+      "value": "Add as Admin"
+    },
+    {
+      "name": "tglink_add_bot_confirm_message",
+      "value": "Add \"%1$s\" as an admin of \"%2$s\" with the following rights:\n%3$s"
+    },
+    {
+      "name": "tglink_add_bot_confirm_btn",
+      "value": "Add as Admin"
+    },
+    {
+      "name": "tglink_add_bot_success",
+      "value": "Added bot to \"%1$s\""
+    },
+    {
+      "name": "tglink_add_bot_failed",
+      "value": "Failed to add bot"
+    },
+    {
+      "name": "tglink_add_bot_no_groups",
+      "value": "No eligible groups available"
+    },
+    {
+      "name": "tglink_add_bot_no_channels",
+      "value": "No channels you can manage"
+    },
+    {
+      "name": "tglink_pick_chat_title",
+      "value": "Choose Chat"
+    },
+    {
+      "name": "tglink_share_draft_title",
+      "value": "Share to…"
+    },
+    {
+      "name": "tglink_inline_bot_missing",
+      "value": "Could not get bot username"
+    },
+    {
+      "name": "miniapp_back_exit_title",
+      "value": "Leave Mini App?"
+    },
+    {
+      "name": "miniapp_back_exit_message",
+      "value": "You can exit the Mini App now, or minimize it to a floating button to keep running in the background."
+    },
+    {
+      "name": "miniapp_minimize_run",
+      "value": "Minimize & keep running"
+    },
+    {
+      "name": "miniapp_exit",
+      "value": "Exit Mini App"
     }
   ]
 }

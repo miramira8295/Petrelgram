@@ -4,6 +4,11 @@ export interface GroupCallStreamInfo {
   timeOffset: number;
 }
 
+export interface VideoChatRtmpUrl {
+  url: string;
+  streamKey: string;
+}
+
 export interface LiveStreamState {
   title: string;
   isActive: boolean;
@@ -15,6 +20,16 @@ export interface LiveStreamState {
   participantCount: number;
   streams: GroupCallStreamInfo[];
   error: string;
+  canBeManaged?: boolean;
+  isOwned?: boolean;
+  canToggleAreMessagesAllowed?: boolean;
+  muteNewParticipants?: boolean;
+  canToggleMuteNewParticipants?: boolean;
+  scheduledStartDate?: number;
+  enabledStartNotification?: boolean;
+  recordDuration?: number;
+  isVideoRecorded?: boolean;
+  canDeleteMessages?: boolean;
 }
 
 export function emptyLiveStreamState(): LiveStreamState {
@@ -22,7 +37,11 @@ export function emptyLiveStreamState(): LiveStreamState {
     title: '',
     isActive: false, isRtmpStream: false, isJoined: false, needRejoin: false,
     canSendMessages: false, areMessagesAllowed: false,
-    participantCount: 0, streams: [], error: ''
+    participantCount: 0, streams: [], error: '',
+    canBeManaged: false, isOwned: false, canToggleAreMessagesAllowed: false,
+    muteNewParticipants: false, canToggleMuteNewParticipants: false,
+    scheduledStartDate: 0, enabledStartNotification: false,
+    recordDuration: 0, isVideoRecorded: false, canDeleteMessages: false
   };
 }
 
@@ -55,4 +74,10 @@ export interface GroupCallParticipantInfo {
   isSpeaking: boolean;
   isMuted: boolean;
   videoSources: GroupCallVideoSource[];
+  avatarPath?: string;
+  canUnmuteSelf?: boolean;
+  isHandRaised?: boolean;
+  volumeLevel?: number;
+  canBeMutedForAllUsers?: boolean;
+  canBeUnmutedForAllUsers?: boolean;
 }

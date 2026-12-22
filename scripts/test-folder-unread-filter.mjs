@@ -62,7 +62,7 @@ test('stable folder ids, per-user preference restoration, target selection and u
   p.toggleFolderUnread('folder:3');
   p.restoreUnreadFolders();
   assert.equal(p.unreadFolderUserId, 70, 'old page must ignore the new registry while its runtime is still mounted');
-  for (const method of ['reconcileSelectedFolder', 'reloadFolderLists', 'scheduleTabPreload', 'refreshUnread', 'checkNewChatsForTab']) p[method] = () => {};
+  for (const method of ['reconcileSelectedFolder', 'reloadFolderLists', 'scheduleTabPreload', 'refreshUnread', 'publishActiveFolderUnread', 'checkNewChatsForTab']) p[method] = () => {};
   ctx.getFolderStore = () => ({ getMainChatListPosition: () => 0 });
   ctx.getFolderNewChatsStore = () => ({ pruneToFolders() {} });
   ctx.TAB_PRELOAD_IDLE_MS = 1;

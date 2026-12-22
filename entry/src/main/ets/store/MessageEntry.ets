@@ -257,6 +257,7 @@ export interface InlineBtn {
   url: string;
   webAppUrl?: string; // inlineKeyboardButtonTypeWebApp; optional for cached/older entries
   callbackData: string; // base64 payload for inlineKeyboardButtonTypeCallback
+  copyText?: string;    // inlineKeyboardButtonTypeCopyText
   isGame: boolean;      // inlineKeyboardButtonTypeCallbackGame
   disabled?: boolean;   // inlineKeyboardButtonTypeDisabled (TDLib 1.8.71+)
   style: string;        // 'primary' | 'success' | 'danger' | 'link' | '' (default look)
@@ -291,6 +292,9 @@ export function parseInlineKeyboard(replyMarkup: TdObject | undefined): InlineBt
         url: tt === 'inlineKeyboardButtonTypeUrl' ? ((t!['url'] as string | undefined) ?? '') : '',
         webAppUrl: tt === 'inlineKeyboardButtonTypeWebApp' ? miniAppUrlOf(t!['url']) : '',
         callbackData: tt === 'inlineKeyboardButtonTypeCallback' ? ((t!['data'] as string | undefined) ?? '') : '',
+        copyText: tt === 'inlineKeyboardButtonTypeCopyText'
+          ? ((t!['text'] as string | undefined) ?? (t!['copy_text'] as string | undefined) ?? '')
+          : '',
         isGame: tt === 'inlineKeyboardButtonTypeCallbackGame',
         disabled: tt === 'inlineKeyboardButtonTypeDisabled',
         style: buttonStyleOf(b)
