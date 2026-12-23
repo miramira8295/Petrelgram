@@ -20,6 +20,12 @@ export interface StagedMediaItem {
   isVideo: boolean;
 }
 
+export interface ImmediateShareItem {
+  kind: 'file' | 'audio';
+  uri: string;
+  title: string;
+}
+
 export interface SharePlan {
   // 进输入框上方暂存区的图片/视频。
   staged: StagedMediaItem[];
@@ -27,24 +33,33 @@ export interface SharePlan {
   documents: string[];
   // 立刻按音频发的路径。
   audios: string[];
+  // 保持原始附件顺序的立即发送清单（音频与文档不强行重排，配文归属真实首项）。
+  immediate: ImmediateShareItem[];
   // 进草稿的文字。图片被暂存时它是配文；只有文字时它就是全部内容。
   draft: string;
   // 因为超过暂存上限而没能带上的张数。调用方要告诉用户，不能悄悄少发。
   dropped: number;
+  // 当混合分享因余量耗尽导致 0 项可暂存时，默认不擅自将原编辑配文改绑到立即发送的文件上。
+  suppressImmediateCaption?: boolean;
 }
 
 // caption 归属：有图片被暂存时，说明文字进草稿（跟着图片一起发）；
-// 没有图片但有文档时，它是文档的配文，不该再留在草稿里重复一遍。
-export function planShare(payload: SharedPayload, alreadyStaged: number = 0): SharePlan {
+// 没有图片但有文档/音频时，它是首份立即发送项的配文，不该再留在草稿里重复一遍。
+export function planShare(
+  payload: SharedPayload, alreadyStaged: number = 0, allowMixedCaptionFallback: boolean = true
+): SharePlan {
   const staged: StagedMediaItem[] = [];
   const documents: string[] = [];
   const audios: string[] = [];
+  const immediate: ImmediateShareItem[] = [];
   let dropped: number = 0;
+  let hadStageable: boolean = false;
   const room: number = Math.max(0, PENDING_MEDIA_MAX - alreadyStaged);
 
   for (let i = 0; i < payload.media.length; i++) {
     const item: SharedItem = payload.media[i];
     if (item.kind === 'image' || item.kind === 'video') {
+      hadStageable = true;
       if (staged.length < room) {
         staged.push({ path: item.uri, isVideo: item.kind === 'video' });
       } else {
@@ -52,25 +67,34 @@ export function planShare(payload: SharedPayload, alreadyStaged: number = 0): Sh
       }
     } else if (item.kind === 'audio') {
       audios.push(item.uri);
+      immediate.push({ kind: 'audio', uri: item.uri, title: item.title });
     } else {
       documents.push(item.uri);
+      immediate.push({ kind: 'file', uri: item.uri, title: item.title });
     }
   }
 
   // 说明文字只能出现在一个地方，否则用户会看到它发两遍。
   const keepInDraft: boolean = staged.length > 0 ||
     (documents.length === 0 && audios.length === 0);
+  const suppressImmediateCaption: boolean = !allowMixedCaptionFallback &&
+    hadStageable && staged.length === 0 && immediate.length > 0;
   return {
     staged: staged,
     documents: documents,
     audios: audios,
+    immediate: immediate,
     draft: keepInDraft ? payload.caption : '',
-    dropped: dropped
+    dropped: dropped,
+    suppressImmediateCaption: suppressImmediateCaption
   };
 }
 
-// 直接发出去的那些的配文。只有在草稿没留住它的时候才用，避免重复。
+// 直接发出去的那些的配文。只有在草稿没留住它且未被容量安全闸拦下的时候才用，避免重复或错发。
 export function captionForDirectSend(payload: SharedPayload, plan: SharePlan): string {
+  if (plan.suppressImmediateCaption === true) {
+    return '';
+  }
   return plan.draft === '' ? payload.caption : '';
 }
 

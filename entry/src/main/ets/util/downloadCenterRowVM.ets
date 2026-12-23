@@ -40,6 +40,8 @@ export class DcRowVM {
   @Trace thumbFileId: number = 0;
   @Trace thumbPath: string = '';
   @Trace miniThumb: string = '';
+  @Trace protectedByRule: boolean = false;
+  @Trace otherProtectedChatId: number = 0;
 
   constructor(rowId: string, layout: string) {
     this.rowId = rowId;
@@ -147,6 +149,14 @@ export class DcRowVM {
     const miniThumb: string = it.miniThumb ?? '';
     if (this.miniThumb !== miniThumb) {
       this.miniThumb = miniThumb;
+    }
+    const protectedByRule: boolean = it.protectedByRule === true;
+    if (this.protectedByRule !== protectedByRule) {
+      this.protectedByRule = protectedByRule;
+    }
+    const otherProtectedChatId: number = it.otherProtectedChatId ?? 0;
+    if (this.otherProtectedChatId !== otherProtectedChatId) {
+      this.otherProtectedChatId = otherProtectedChatId;
     }
   }
 }

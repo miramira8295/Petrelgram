@@ -6,8 +6,8 @@ import vm from 'node:vm';
 import { testDownloadCenterPresentation } from './download-center-presentation-cases.mjs';
 const ts = (await import(process.env.TYPESCRIPT_MODULE || 'typescript')).default;
 const built = 'entry/build/default/cache/default/default@CompileArkTS/esmodule/debug/entry/src/main/ets/';
-const modules = ['util/cacheRegistryModel', 'store/CacheRegistry', 'util/downloadCenterModel',
-  'util/downloadCenterPaging', 'store/DownloadApi', 'store/DownloadCenterStore'];
+const modules = ['util/protectedChatsModel', 'util/cacheRegistryModel', 'store/CacheRegistry',
+  'util/downloadCenterModel', 'util/downloadCenterPaging', 'store/DownloadApi', 'store/DownloadCenterStore'];
 const code = ts.transpileModule(modules.map(file => fs.readFileSync(built + file + '.ts', 'utf8')
   .replace(/^import\b.*;\r?$/gm, '').replace(/^export /gm, '')).join('\n') + `
 globalThis.Store = DownloadCenterStore;
@@ -59,6 +59,12 @@ function setup(prefs = new Map()) {
       deleteSync:k=>prefs.delete(k), flush:async()=>{}})},
     savedLocalTotalBytes:()=>0, isSavedLocal:()=>false, ensureSavedLocalRegistry:async()=>{},
     subscribeSavedLocal:unsub, subscribeNetworkType:unsub, subscribeBackgroundCache:unsub, backgroundCacheWaitReason:()=>'',
+    CACHE_CLEAR_BLOCKED_ERR:'protected_groups_unavailable',
+    canDestructiveCacheActionProceed:()=>true, ensureProtectedChats:async()=>true,
+    isCacheFileProtected:()=>false, otherProtectedSourceForFile:()=>0,
+    protectedChatIdSet:()=>new Set(), protectedChatIds:()=>[], protectedChatsState:()=>'ready',
+    subscribeProtectedChats:unsub,
+    acquireTransferKeepAlive:()=>1, releaseTransferKeepAlive:noop,
     manualDownloadNotifications:{afterFileRemoval:unsub, paused:()=>undefined},
     downloadSaveService:{afterFileRemoval:unsub}, afterBackgroundCacheRemoval:unsub,
     registerMediaCache:async (_context,entry)=>ctx.note(entry),

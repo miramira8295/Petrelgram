@@ -380,7 +380,13 @@ export struct GroupMembersManagePage {
   }
 
   private openAddMembers(): void {
-    const params: Record<string, Object> = { 'addToChatId': this.chatId };
+    const existingIds: number[] = this.rows
+      .filter((r: SupergroupMemberRow): boolean => r.isMember && r.userId > 0)
+      .map((r: SupergroupMemberRow): number => r.userId);
+    const params: Record<string, Object> = {
+      'addToChatId': this.chatId,
+      'existingUserIds': existingIds
+    };
     this.getUIContext().getRouter().pushUrl({ url: 'pages/main/NewGroupPage', params })
       .catch((err: Error): void => { logE(`GroupMembersManagePage.openAddMembers failed: ${err.message}`); });
   }

@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "Keluar dari Mini App"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "Saluran Baru"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "Masukkan nama saluran"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "Nama saluran tidak boleh lebih dari 128 karakter"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "Deskripsi saluran tidak boleh lebih dari 255 karakter"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "Anda telah mencapai batas maksimum saluran untuk akun ini"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "Jumlah pelanggan yang dipilih melebihi batas saluran"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "Beberapa pengguna tidak dapat ditambahkan ke saluran karena pengaturan privasi"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "Nama saluran tidak valid. Ubah dan coba lagi"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "Gagal membuat saluran. Coba lagi nanti"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "Pilih minimal 1 anggota"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "Opsional · Hingga %1$d orang"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "%1$d pelanggan awal dipilih"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "Anda dapat mengundang pelanggan setelah membuat saluran"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "Melebihi %1$d orang"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "Atur Anggota Grup"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "Atur Pelanggan"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "Atur"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "Undang Pelanggan"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "Bisa dilewati dan undang kapan saja di pengelolaan saluran"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d dipilih — hapus %2$d"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "Maksimal %1$d orang per undangan; seluruh pilihan Anda tetap tersimpan"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "Atur Daftar"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "Pilih minimal 1 anggota untuk membuat grup"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "Pilih Anggota"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "Status Pembuatan Belum Pasti"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "Lihat Daftar Obrolan"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "Grup Dibuat"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "Saluran Dibuat"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "Saluran sudah dibuat, tetapi belum bisa dibuka. Ketuk Buka untuk mencoba lagi"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "Pelanggan Awal"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "Ubah jenis pembuatan"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "Anda dapat mengundang hingga %1$d pelanggan sekaligus"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "Gunakan Tautan Undangan"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "Lihat Tautan Undangan"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "Grup dibuat, %1$d orang tidak dapat ditambahkan"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "Saluran dibuat, %1$d orang tidak dapat ditambahkan"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "Saluran dibuat, sedang mengundang pelanggan"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "Mengirim undangan ke %1$d pelanggan awal; hasil akan diperbarui otomatis"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "Saluran dibuat, hasil undangan belum pasti"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "Permintaan undangan memakan waktu lama. Periksa daftar anggota di pengelolaan saluran"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s tidak dapat ditambahkan karena batasan privasi atau izin"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "Beberapa anggota tidak dapat ditambahkan ke grup karena pengaturan privasi"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "Beberapa orang tidak dapat ditambahkan ke saluran karena pengaturan privasi"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "Buka Pengelolaan Grup"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "Buka Pengelolaan Saluran"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "Deskripsi Saluran"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "Mengundang"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "Tambah Pelanggan"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "Kontak"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "Pencarian Global"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "Saluran dibuat, undangan dibatasi sementara"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "Undangan sementara dibatasi. Periksa pelanggan nanti di Pengaturan Saluran"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "Saluran dibuat, undangan awal gagal dikirim"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "Undang ulang pelanggan atau gunakan tautan undangan di Pengaturan Saluran"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "Tidak dapat memverifikasi anggota. Belum ada undangan dikirim; silakan coba lagi"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "%1$d ditambahkan; %2$d menunggu verifikasi, %3$d belum dikirim"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "%1$d ditambahkan; %2$d menunggu verifikasi"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "%1$d ditambahkan; %2$d tersisa: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "Kembali ke Pesan"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "Kembali ke Teruskan"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "Batalkan Jadwal"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "Pesan yang dipilih tidak dapat dikirim sebagai salinan"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "Obrolan asal membatasi penerusan konten."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "Pesan ini tidak dapat diteruskan"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "Tidak Dapat Meneruskan"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "Periksa & Tambah"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "Hanya obrolan yang dapat menerima konten ini yang ditampilkan."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "Memeriksa obrolan yang tersedia"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "Memeriksa…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "Hapus Komentar"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "Hapus Pilihan"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "Pesan asli telah terkirim. Anda dapat mengirim ulang komentar yang gagal saja."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d komentar gagal dikirim"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "Tambahkan komentar…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "Konfirmasi"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "\"%1$s\" ditambahkan ke penerima"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "Belum ada obrolan"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · Belum ada obrolan"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "Anda belum pernah mengobrol. Konfirmasi untuk memverifikasi izin dan menambahkan ke penerima."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "Tidak dapat memverifikasi kontak ini; tidak ditambahkan"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "Kontak"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · Kontak"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "Cari Lagi"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "Salin Tautan"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "Gagal menyalin tautan, silakan coba lagi"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "Hanya orang yang memiliki akses ke \"%1$s\" yang dapat membuka pesan ini. Tautan tidak membuat obrolan menjadi publik."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "Salin Tautan Pesan"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d Bintang per item, hanya diotorisasi untuk pengiriman ini. Tidak ada yang dikirim jika dibatalkan."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "Rincian Biaya"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 komentar"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "Konfirmasi Biaya Penerusan"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "Gratis"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "Teruskan %1$d pesan"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "%1$d penerima lainnya"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d penerima berbayar"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "Komentar"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d gagal, %2$d belum dikirim"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "Pesan dan komentar terkirim"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "Pesan terkirim, komentar gagal"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d dikonfirmasi"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d gagal"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "Belum dimulai"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "Dijadwalkan"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "Mengirimkan"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "Waktu habis — periksa obrolan terlebih dahulu"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "Menunggu konfirmasi"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "DM Saluran · Ketuk untuk ubah"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "DM Saluran"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "Kecualikan"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "Hanya mencari di dalam folder ini."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "Topik"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "Teruskan %1$d yang Tersedia"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "Teruskan Asli"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "Diteruskan dari %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "Buka Obrolan untuk Cek"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "Menampilkan nama pengirim secara default."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "Dikirim sebagai salinan tanpa nama pengirim."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "Obrolan ini tidak mengizinkan komentar teks. Hapus obrolan atau hapus komentar."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s tidak dapat menerima komentar"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "Penerusan terjadwal tidak dapat menyertakan komentar terpisah. Batalkan jadwal atau hapus komentar."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s tidak lagi dapat menerima pesan yang dipilih. Hapus untuk melanjutkan."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "Izin Berubah"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "Hapus penerima yang tidak kompatibel atau batalkan jadwal untuk melanjutkan."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "Beberapa penerima tidak mendukung penjadwalan"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "Tunggu sekitar %1$d dtk. Penerima lain belum dikirim."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "Mode lambat aktif di %1$s"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "Topik atau utas DM ini tidak tersedia. Ubah atau hapus."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s tidak tersedia"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "Hanya media"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "Lainnya"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "Hanya sebagian obrolan Anda yang diperiksa. Cari lagi atau ketik nama yang lebih lengkap."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "Belum ada obrolan yang cocok"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "Berlaku untuk %1$d pesan"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "Opsi"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "Opsi Penerusan"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "%1$d pesan yang tersisa hanya akan diteruskan setelah Anda konfirmasi."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d pesan tidak dapat diteruskan"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "Sebagian izin obrolan gagal dimuat; menampilkan obrolan yang tersedia"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "Bayar %1$d Bintang & Kirim"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "Bayar %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "Hanya foto"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "Pilih Pengirim"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "Pilih obrolan"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "Pilih Topik"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "Harga berubah dari %1$d menjadi %2$d Bintang per item. Harap konfirmasi ulang."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "Harga Berubah"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "Periksa Lagi"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "Hanya menghapus keterangan media; tetap menyimpan teks terpisah dan komentar."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "Hapus Penerima"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%2$d dari %1$d pesan tidak dapat diulang"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "Pesan terbatas"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d pesan · %2$d penerima"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "Hasil Penerusan"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "Kirim Ulang Komentar Saja"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "Coba Lagi %1$d Tersisa"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "Ulangi Pencarian"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "Tinjau Konten"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "Simpan ke Perangkat"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "Hanya terlihat oleh Anda"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%2$d dari %1$d pesan tidak tersimpan"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "Waktu Kustom"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "TTTT/BB/HH --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "Dalam 1 jam"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "Menggunakan waktu lokal perangkat. Kembali dan ketuk Kirim untuk menjadwalkan."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "Waktu terjadwal harus di masa mendatang"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "Kirim Sekarang"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "Tidak dapat membuka pemilih waktu"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "Jadwalkan"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "Besok 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "Dijadwalkan untuk %1$d penerima"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "Cari"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "Cari Semua Obrolan"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "Cari pengirim"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "Menampilkan obrolan yang cocok secara lokal."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "Sebagian hasil gagal dimuat"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "Cari topik"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s akan menerima salinan tanpa nama pengirim. Penerima lain tetap menggunakan opsi Anda saat ini."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "Kirim ke Obrolan Rahasia"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "Pesan ini tidak dapat diteruskan ke Obrolan Rahasia"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "Obrolan"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "Kontak"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "%1$d pesan dipilih"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d dipilih"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "Dipilih · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "Kirim"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "Opsi Pengiriman"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "Waktu Pengiriman"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "Mengirim ke penerima %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "Meneruskan"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "Pesan yang sudah terkirim tidak akan dibatalkan jika ditutup."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "Kirim Tanpa Suara"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "Penerima tidak akan mendapat suara notifikasi."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "Senyap"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "Pengirim disembunyikan"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "Pesan telah dihapus atau tidak tersedia"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "Penerusan dibatasi"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "Pesan terjadwal belum dapat diteruskan"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "Obrolan asal"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / item"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "Komentar gagal"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "Terkirim"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "Gagal"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "Menunggu"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "Tersisa %1$d"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "Dijadwalkan"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "Mengirim"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "Dihentikan"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "Dikirimkan"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "Cek obrolan"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "Menghentikan tidak akan menarik pesan yang sudah terkirim. Permintaan yang sedang berjalan mungkin masih selesai; penerima yang tersisa akan dilewati."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "Hentikan penerusan yang tersisa?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "Hentikan Sisanya"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d lainnya"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d foto"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d teks"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d video"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "Ketuk untuk pratinjau & ubah opsi"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "Tidak tersedia"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "Ditutup"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "Topik ini ditutup"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "Tidak dapat memuat topik"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "Topik grup · Ketuk untuk ubah"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "Coba masukkan nama yang lebih lengkap."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "Teks"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "Buka \"%1$s\" terlebih dahulu untuk memastikan apakah pesan sudah terkirim."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "Pengiriman yang belum pasti tidak akan dicoba ulang otomatis"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "Tidak dapat memverifikasi apakah pesan yang dipilih dapat diteruskan. Silakan coba lagi."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "Pemeriksaan Izin Gagal"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "Hanya video"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "Sesuaikan pilihan"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "Kembali ke chat"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "Konfirmasi foto yang ditambahkan"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "Lanjutkan"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "Kirim langsung"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "Edit di chat"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "Buka chat untuk memeriksa"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "Coba kirim ulang"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "Kirim audio"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "Kirim file"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "Kirim file & lanjutkan"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "Pilih satu atau beberapa chat"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "Tambahkan %1$d pertama & buka chat"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "Kirim file & tambah %1$d pertama"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "Editor menampung hingga %1$d item dan chat ini sudah berisi %2$d. Jika dilanjutkan, %3$d sisanya tidak akan ditambahkan."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d item"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "Hanya %1$d foto atau video yang akan ditambahkan"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "Kirim file saja (tanpa teks)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "Konfirmasi item yang ditambahkan"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "Editor menampung hingga %1$d item sekaligus. Jika dilanjutkan, %2$d item berlebih tidak akan ditambahkan."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "Akan ditambahkan"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "Tidak ditambahkan"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "Editor chat ini sudah berisi %1$d foto atau video. Kirim atau hapus terlebih dahulu, atau pilih beberapa chat untuk mengirim langsung."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "Editor chat ini penuh"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "Editor chat ini sudah menampung %1$d item, sehingga foto dan video tidak dapat ditambahkan. Anda dapat mengirim file saja (tanpa keterangan) atau kembali."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "Memeriksa chat yang tersedia…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "Hapus pencarian"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d lampiran"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d file audio"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d file"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d item"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d foto, %2$d video"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d foto"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d video"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "Edit di chat"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "Kirim segera"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "Editor satu chat menampung hingga %1$d item. Selanjutnya Anda akan mengonfirmasi foto yang akan ditambahkan."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "Langsung dikirim dan membuka chat"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "File langsung dikirim; foto, video, dan teks dibuka di editor chat"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "File dan audio langsung dikirim; foto, video, dan teks dibuka di editor chat"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "Beberapa chat dikirim langsung (%1$d item akan dikirim secara bertahap)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "Beberapa chat dikirim langsung tanpa membuka editor"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "Hanya mencoba ulang chat yang belum selesai. Yang sudah dikirim tidak akan diduplikasi."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "Arsip"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "File"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "Foto"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "Video"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "Chat yang dipilih tetap disimpan. Muat ulang untuk lanjut memilih atau mengirim."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d anggota"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d file & %2$d item media"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "Saat ini tidak ada chat yang mengizinkan pengiriman konten jenis ini."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "Tidak ada chat tersedia"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "Coba kata kunci lain atau hapus pencarian untuk melihat semua chat"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "Anda dapat mencoba ulang chat yang belum selesai atau kembali untuk menyesuaikan pilihan."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d chat gagal menyelesaikan pengiriman"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "Keterangan"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "Teks akan dikirim sebagai keterangan file."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "Teks akan dimasukkan ke editor chat untuk diedit bersama foto atau video."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "Teks asli"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "Saat mengedit di satu chat, editor menampung hingga 9 foto atau video sekaligus."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "Pilih satu chat untuk mengedit teks di editor; pilih beberapa chat untuk mengirim langsung."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "Konten untuk dibagikan"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "Status pengiriman"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "Berbagi cepat dari panel sistem belum selesai. Item yang tersisa tetap disimpan—pilih chat untuk melanjutkan."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "Berbagi cepat belum selesai"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "Tidak dapat membaca konten dari aplikasi sumber. File mungkin telah dipindahkan atau formatnya tidak didukung. Kembali ke aplikasi sumber dan coba lagi."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "%1$d item tersisa"
+    },
+    {
+      "name": "ss_reload",
+      "value": "Muat ulang"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "Coba lagi %1$d chat"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "Mencari di semua chat"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "Hanya mencari di folder saat ini"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "%1$d chat sesuai urutan pilihan"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "Chat dipilih"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d chat dipilih"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "Belum selesai"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "Terkirim"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "Mengirim…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "Periksa chat"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "Menunggu"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "Teks biasa"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "Teks & tautan"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "Item yang sudah dikirim tidak dapat dibatalkan di sini"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "Terkirim ke %1$d chat"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "Mengirim…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "Mengirim ke “%1$s”"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "Ketuk untuk pratinjau konten lengkap"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "Status “%1$s” belum dikonfirmasi. Buka chat untuk memeriksa sebelum mengirim ulang."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d chat perlu diverifikasi"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "Pesan asli telah dihapus atau tidak lagi tersedia."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "Pesan terjadwal tidak dapat diteruskan sebelum terkirim."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "Pengulangan langsung di utas komentar biasa tidak didukung"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "Pengguna ini membatasi obrolan baru sehingga akun Anda tidak dapat mengirim pesan langsung."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "Akun pengguna ini telah dihapus."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "Lanjutkan dengan sumber & keterangan"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "Konten ini tidak dapat dikirim sebagai salinan, sehingga sumber dan keterangan tidak dapat dihapus. Anda dapat melanjutkan seperti aslinya atau membatalkan."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "Tidak dapat menyembunyikan sumber"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d tujuan berbayar, mengotorisasi hingga %2$d Bintang untuk pengiriman ini. Jika dibatalkan, tidak ada yang dikirim."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "Pengaturan privasi pengguna ini mencegah memulai obrolan baru."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "Tidak dapat memulai obrolan dengan “%1$s”"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "Tidak dapat memverifikasi izin atau kemampuan terbaru obrolan ini. Hapus tujuan atau coba lagi."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "Tidak dapat memverifikasi “%1$s”"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "Obrolan ini mengharuskan memilih topik atau pengirim sebelum meneruskan."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "Pilih topik untuk “%1$s”"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "Muat lainnya"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "Kembali ke hasil penerusan"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "Dikirim ke Pesan Tersimpan, menunggu konfirmasi"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "Gagal membaca kemampuan obrolan, silakan coba lagi"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "Memverifikasi izin pesan…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "Selesaikan atau batalkan pengeditan pesan saat ini terlebih dahulu"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "Kembali ke hasil berbagi"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "Gagal mengirim konten berbagi. Silakan coba lagi"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "Dikirim ke %s"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "Mode coba lagi: hanya target dan langkah tersisa yang dikirim. Item selesai tidak akan dikirim ulang."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "Dengan beberapa obrolan dipilih, teks akan dikirim langsung ke setiap obrolan."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "Item dikirim langsung sesuai urutan asli ke tiap obrolan, dengan keterangan hanya pada item atau grup pertama."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "Kirim langsung sesuai urutan asli"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "Konten yang akan dibagikan"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "Obrolan yang baru ditambah menerima semua konten; obrolan gagal hanya mengulang langkah tersisa"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "Kirim audio saja (tanpa teks)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "Maksimal %d item dapat ditambahkan"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "Dikirim ke %d obrolan"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "Unggahan mungkin berlanjut di latar belakang. Ketuk obrolan untuk melihat."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "Menutup tidak membatalkan item yang sudah dikirim; item tersisa akan dihentikan."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "Hapus %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "Obrolan ini sudah dikirim atau menunggu pemeriksaan"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "Belum ada obrolan tersedia pada hasil yang diperiksa"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "Masih ada obrolan cocok lainnya yang belum diperiksa izin kirimnya"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "Cari lagi"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "Indeks pencarian tidak tersedia"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "Tidak dapat menyelesaikan pencarian di semua obrolan. Silakan coba lagi."
+    },
+    {
+      "name": "ss_retry",
+      "value": "Coba lagi"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "Sebagian hasil pencarian gagal dimuat; menampilkan hasil yang tersedia"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "Pratinjau konten berbagi: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "Konfirmasi media yang ditambahkan"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, dipilih"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, tidak dipilih"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "Tindakan lainnya"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "Cache Aplikasi"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "Batalkan %d unduhan yang sedang berlangsung"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "Hapus %d file cache (file yang disimpan di perangkat tetap ada)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "Melewati %d item cache grup yang dilindungi"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "Hapus %d item?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "Hapus %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "Simpan %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "Penghapusan akan melewati %d item yang dilindungi"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "Tidak dapat menghapus cache"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "Grup ini dilindungi. Hapus dari daftar pengecualian terlebih dahulu."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "Lanjutkan"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "Gunakan data seluler hanya untuk unduhan ini. Pengaturan cache latar belakang hanya di Wi‑Fi tidak akan berubah."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "Gunakan data seluler kali ini?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "%s dibebaskan"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "File yang disimpan di perangkat tetap dipertahankan"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "%d grup yang dilindungi dan file yang disimpan di perangkat tetap dipertahankan"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "Cache dibersihkan. Menghitung ulang penggunaan penyimpanan…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "Cache Dibersihkan"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "Selalu disimpan"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "Akan dibersihkan"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "File tersimpan di perangkat"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "Semua file cache di luar grup yang dilindungi"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "Tinjau ulang"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "Daftar grup yang dilindungi telah berubah. Tinjau ulang cakupan pembersihan sebelum melanjutkan."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "Cakupan pembersihan diperbarui"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "Hapus pencarian"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "Unduhan yang sedang berlangsung dilewati otomatis"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "File ini juga dibagikan di grup yang dilindungi \"%s\" sehingga tidak dapat dihapus langsung."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "Kelola pengecualian"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "Dibagikan di grup terlindungi lain"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "Mengerti"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "Kelola grup yang dilindungi"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "Tidak ada koneksi jaringan. Unduhan akan dilanjutkan saat kembali online."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "Opsi unduhan"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "Batas cache biasa adalah %s. Grup yang dilindungi disimpan terpisah, sehingga total penggunaan dapat melebihi batas ini."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "Lindungi grup sumber (jangan pernah bersihkan)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "dipilih"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "Mengunduh…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "Dijeda"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "Menunggu jaringan"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Menunggu Wi‑Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "Tampilkan semua jenis"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "Tambah Grup Dilindungi"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "Tambah"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "grup"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "Pilih grup"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "Tambah Grup Dilindungi"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "%d grup dilindungi ditambahkan"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "Ditambahkan"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "Diarsipkan"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "Tidak dapat membaca daftar grup dilindungi. Pembersihan dan penghapusan dijeda."
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "grup dilindungi"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "File yang di-cache dari grup ini selanjutnya akan dilindungi secara otomatis."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "Belum ada riwayat unduhan"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "Detail Cache Grup"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "Tambahkan grup yang filenya ingin Anda simpan secara offline. Grup ini akan selalu dilewati saat membersihkan cache."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "Belum ada grup dilindungi"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "Diatur untuk tidak pernah dibersihkan"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "Ukuran cache grup"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "Pembersihan cache manual, penghapusan massal, dan batas ukuran cache akan melewati grup ini (obrolan pribadi dan saluran dikecualikan)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "Cache grup yang tidak pernah dibersihkan"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "Tetap lindungi"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "Untuk mencegah penghapusan tidak sengaja atas cache grup yang dilindungi, pembersihan dan penghapusan cache dijeda. Silakan coba lagi."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "Tidak dapat membaca daftar grup dilindungi"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d anggota"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "Jangan pernah bersihkan"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "Dilewati oleh pembersihan manual dan batas cache"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "Tidak ada grup yang memenuhi syarat"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "Belum diatur"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "Hanya berlaku untuk obrolan non-terlindungi"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "Hanya berlaku untuk cache biasa. Grup yang dilindungi disimpan terpisah dan total cache dapat melebihi batas ini."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "Batas cache biasa"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "\"%s\" dilindungi dari pembersihan cache"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "Coba muat ulang"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "Hapus dari pengecualian"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "File yang sudah ada tidak akan langsung dihapus, tetapi grup ini akan kembali mengikuti pembersihan manual dan batas cache."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "Hapus \"%s\" dari pengecualian?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "Dihapus dari grup dilindungi"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "Coba tambahkan lagi"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "Gagal menyimpan. Pilihan Anda tetap tersimpan — silakan coba lagi."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "Cari grup"
+    },
+    {
+      "name": "pg_title",
+      "value": "Grup Dilindungi"
     }
   ]
 }

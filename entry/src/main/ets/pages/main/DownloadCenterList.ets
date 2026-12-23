@@ -1,31 +1,22 @@
-import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
 import { DownloadCenterRow } from './DownloadCenterRow';
 import { formatBytes } from '../../store/StorageApi';
 import { guardKey } from '../../util/keyGuard';
 import { str } from '../../util/strings';
 import { accentSoft, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
-import {
-  DC_SECTION_ACTIVE, DC_SORT_SIZE, DC_STATE_COMPLETE, DC_STATE_WAITING_WIFI
-} from '../../util/downloadCenterModel';
-import {
-  DC_ACTION_ALLOW_CELLULAR, DC_ACTION_CANCEL, DC_ACTION_DELETE, DC_ACTION_JUMP, DC_LAYOUT_GROUP, DC_LAYOUT_HEADER
-} from '../../util/downloadCenterRows';
+import { DC_SECTION_ACTIVE, DC_SORT_SIZE } from '../../util/downloadCenterModel';
+import { DC_ACTION_MORE, DC_LAYOUT_GROUP, DC_LAYOUT_HEADER } from '../../util/downloadCenterRows';
 import { DcRowVM } from '../../util/downloadCenterRowVM';
 import { DownloadDeleteEffects } from '../../util/downloadDeleteEffects';
 import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 
-// 下载中心一个页签的列表（2026-09-15；第四版行复用，第五版加折叠行、排序切换、长按菜单）。
-//
-// 单独做成 V2 组件，是因为行组件要 @ReusableV2 复用，而官方《@ReusableV2装饰器》的混用表写明：
-// V1 普通组件不能包含 V2 复用组件（编译报错）——页面本身是 V1（HdsSubDestination 那一套）。
-// 行数据是 DcRowVM（@ObservedV2）：key 只含身份 + 布局，进度、速度、勾选这些变化走 @Trace，不重建行；
-// 布局即 reuseId。长按条目：定位到消息 / 用流量继续 / 删除缓存（或取消）。
-// 滚到底报 onListEnd，由页面决定续不续拉下一页。
+// 下载中心一个页签的列表（V2 组件，托管 @ReusableV2 行与 LazyForEach）。
+// 行末「...」、长按、右键统一报 DC_ACTION_MORE，由页面弹出单条操作抽屉；
+// 断网时在列表顶部展示离线提醒；搜索空态提供清除关键词和切回全部类型按钮。
 
 const PAGE_INSET: number = 16;
 const SECTION_GAP: number = 18;
-const ROW_RADIUS: number = 14;
+const ROW_RADIUS: number = 18;
 const HAIRLINE: string = '1px';
 
 @ComponentV2
@@ -40,6 +31,7 @@ export struct DownloadCenterList {
   @Param loadFailed: boolean = false;
   @Param hasCache: boolean = false;
   @Param empty: boolean = false;
+  @Param offline: boolean = false;
   @Param endSpace: number = 32;
   @Event onRowTap: (itemId: string) => void = (_itemId: string): void => {};
   @Event onRowAction: (itemId: string, action: string) => void = (_itemId: string, _action: string): void => {};
@@ -49,11 +41,29 @@ export struct DownloadCenterList {
   @Event onListEnd: () => void = (): void => {};
   @Event onRetry: () => void = (): void => {};
   @Event onOpenStorageUsage: () => void = (): void => {};
-  @Local private menuItemId: string = '';
-  @Local private contextMenuShown: boolean = false;
+  @Event onClearSearch: () => void = (): void => {};
+  @Event onShowAllTab: () => void = (): void => {};
 
   build() {
     List() {
+      if (this.offline) {
+        ListItem() {
+          Row({ space: 8 }) {
+            SymbolGlyph($r('sys.symbol.exclamationmark_triangle_fill'))
+              .fontSize(15).fontColor([$r('app.color.dc_warn')]);
+            Text($r('app.string.dc_offline_banner'))
+              .fontSize(12.5).fontColor(COLOR_TEXT_PRIMARY)
+              .layoutWeight(1);
+          }
+          .width('100%')
+          .padding({ left: 12, right: 12, top: 9, bottom: 9 })
+          .backgroundColor($r('app.color.dc_warn_soft'))
+          .borderRadius(12);
+        }
+        .width('100%')
+        .padding({ left: PAGE_INSET, right: PAGE_INSET, bottom: 10 });
+      }
+
       LazyForEach(this.source, (vm: DcRowVM) => {
         ListItem() {
           if (vm.layout === DC_LAYOUT_HEADER) {
@@ -79,28 +89,19 @@ export struct DownloadCenterList {
             .parallelGesture(
               LongPressGesture({ fingers: 1, repeat: false, duration: 420 })
                 .onAction((): void => {
-                  this.menuItemId = vm.itemId;
-                  this.contextMenuShown = true;
+                  if (!this.batch) {
+                    this.onRowAction(vm.itemId, DC_ACTION_MORE);
+                  }
                 })
             )
             .onMouse((event: MouseEvent): void => {
-              if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+              if (!this.batch && isRightClickContextTrigger(
+                event.button === MouseButton.Right, event.action === MouseAction.Release
+              )) {
                 event.stopPropagation();
-                this.menuItemId = vm.itemId;
-                this.contextMenuShown = true;
+                this.onRowAction(vm.itemId, DC_ACTION_MORE);
               }
-            })
-            .bindContextMenu(
-              this.contextMenuShown && this.menuItemId === vm.itemId,
-              this.rowMenu(vm),
-              {
-                onDisappear: (): void => {
-                  if (this.menuItemId === vm.itemId) {
-                    this.contextMenuShown = false;
-                  }
-                }
-              }
-            );
+            });
           }
         }
         .width('100%')
@@ -113,6 +114,7 @@ export struct DownloadCenterList {
           }
         });
       }, (vm: DcRowVM, index: number): string => guardKey(this.source.keyTableId, index, `${vm.rowId}|${vm.layout}`))
+
       if (this.loadingMore) {
         ListItem() {
           Row() {
@@ -153,39 +155,15 @@ export struct DownloadCenterList {
   }
 
   @Builder
-  rowMenu(vm: DcRowVM) {
-    Menu() {
-      if (vm.canJump) {
-        MenuItem({
-          symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.arrow_up_right')),
-          content: $r('app.string.dc_jump_to_message')
-        }).onClick((): void => { this.onRowAction(vm.itemId, DC_ACTION_JUMP); });
-      }
-      if (vm.state === DC_STATE_WAITING_WIFI) {
-        MenuItem({
-          symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.arrow_down_circle')),
-          content: $r('app.string.dc_allow_cellular')
-        }).onClick((): void => { this.onRowAction(vm.itemId, DC_ACTION_ALLOW_CELLULAR); });
-      }
-      MenuItem({
-        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.trash')),
-        content: vm.state === DC_STATE_COMPLETE ? $r('app.string.dc_delete_cache') : $r('app.string.dc_action_cancel')
-      }).onClick((): void => {
-        this.onRowAction(vm.itemId, vm.state === DC_STATE_COMPLETE ? DC_ACTION_DELETE : DC_ACTION_CANCEL);
-      });
-    }
-  }
-
-  @Builder
   emptyState() {
-    Column({ space: 4 }) {
+    Column({ space: 6 }) {
       if (this.loading) {
         LoadingProgress().width(32).height(32).color(COLOR_PRIMARY);
         Text($r('app.string.dc_loading')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
       } else {
-        SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(44).fontColor([COLOR_TEXT_SECONDARY]).opacity(0.5);
+        SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(44).fontColor([COLOR_TEXT_SECONDARY]).opacity(0.45);
         if (this.listIndex === 0 && this.query.trim() === '') {
-          Text($r('app.string.gs_no_downloads')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
+          Text($r('app.string.gs_no_downloads')).fontSize(14.5).fontWeight(500).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
           if (this.hasCache) {
             Text($r('app.string.dc_cache_without_downloads'))
               .fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
@@ -202,17 +180,35 @@ export struct DownloadCenterList {
             .onClick((): void => { this.onOpenStorageUsage(); });
           }
         } else {
-          Text($r('app.string.dc_empty_title')).fontSize(14).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
+          Text($r('app.string.dc_empty_title')).fontSize(14.5).fontWeight(500).fontColor(COLOR_TEXT_SECONDARY).margin({ top: 8 });
           Text($r('app.string.dc_empty_sub')).fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY).opacity(0.8);
+          Row({ space: 8 }) {
+            if (this.query.trim() !== '') {
+              Button($r('app.string.dc_clear_search'))
+                .height(34).padding({ left: 14, right: 14 })
+                .fontSize(13).fontWeight(600)
+                .fontColor(COLOR_PRIMARY)
+                .backgroundColor(accentSoft())
+                .onClick((): void => { this.onClearSearch(); });
+            }
+            if (this.listIndex !== 0) {
+              Button($r('app.string.dc_view_all_types'))
+                .height(34).padding({ left: 14, right: 14 })
+                .fontSize(13).fontWeight(600)
+                .fontColor(COLOR_TEXT_PRIMARY)
+                .backgroundColor($r('app.color.dc_chip'))
+                .onClick((): void => { this.onShowAllTab(); });
+            }
+          }
+          .margin({ top: 8 });
         }
       }
     }
     .width('100%')
-    .padding({ left: 30, right: 30, top: 60, bottom: 60 });
+    .padding({ left: 30, right: 30, top: 56, bottom: 56 });
   }
 }
 
-// 段头：「进行中 · N」右边带「全部暂停 / 全部开始」，「已完成 · N」右边带「按时间 / 按大小」。
 @ComponentV2
 struct DownloadCenterSectionHeader {
   @Require @Param row: DcRowVM;
@@ -240,18 +236,17 @@ struct DownloadCenterSectionHeader {
   }
 }
 
-// 折叠行：来源不明的缓存（磁盘扫描出来、名字多半是一串数字）合成一行，点一下展开 / 收起。
 @ComponentV2
 struct DownloadCenterGroupRow {
   @Require @Param row: DcRowVM;
 
   build() {
     Column() {
-      Row({ space: 11 }) {
+      Row({ space: 12 }) {
         Row() {
           SymbolGlyph($r('sys.symbol.folder')).fontSize(22).fontColor(['#6B7A89']);
         }
-        .width(44).height(44).borderRadius(12)
+        .width(52).height(52).borderRadius(13)
         .backgroundColor('#226B7A89')
         .justifyContent(FlexAlign.Center);
         Column({ space: 3 }) {
@@ -270,7 +265,7 @@ struct DownloadCenterGroupRow {
           .rotate({ angle: this.row.expanded ? 180 : 0 });
       }
       .width('100%')
-      .padding({ left: 14, right: 14, top: 12, bottom: 12 })
+      .padding({ left: 14, right: 14, top: 11, bottom: 11 })
       .alignItems(VerticalAlign.Center);
       if (!this.row.last) {
         Divider().strokeWidth(HAIRLINE).color($r('app.color.dc_line'));

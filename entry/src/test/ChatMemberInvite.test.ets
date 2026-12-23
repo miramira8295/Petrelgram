@@ -1,14 +1,18 @@
 import { describe, it, expect } from '@ohos/hypium';
 import { TdObject, TdRequest, TdError } from '../main/ets/tdkit/TdTypes';
 import { canInviteChatMembers, loadMemberInviteContext, parseMemberInviteResult,
-  submitMemberInvites } from '../main/ets/util/chatMemberInvite';
+  submitMemberInvites, submitMemberInvitesDetailed } from '../main/ets/util/chatMemberInvite';
 
 class InviteFixture {
   requests: TdRequest[] = [];
   active: boolean = true;
   stopAfter: string = '';
   failMember: boolean = false;
+  failMemberTimeout: boolean = false;
   failAdd: boolean = false;
+  failAddOnCall: number = 0;
+  failAddErrorMessage: string = 'request timeout';
+  addCallCount: number = 0;
   allowed: boolean = true;
   basic: boolean = false;
   isChannel: boolean = false;
@@ -31,13 +35,17 @@ class InviteFixture {
     if (type === 'getMe') { return { 'id': 1 }; }
     if (type === 'getOption') { return { 'value': '200' }; }
     if (type === 'getChatMember') {
+      if (this.failMemberTimeout) { throw new TdError(-1, 'request timeout'); }
       if (this.failMember) { throw new TdError(500, 'NETWORK_ERROR'); }
       const sender = req['member_id'] as TdObject;
       const status: TdObject = { '@type': this.existing.indexOf(sender['user_id'] as number) >= 0
         ? 'chatMemberStatusMember' : 'chatMemberStatusLeft' };
       return { 'status': status };
     }
-    if (this.failAdd) { throw new TdError(-1, 'request timeout'); }
+    this.addCallCount++;
+    if (this.failAdd || (this.failAddOnCall > 0 && this.addCallCount === this.failAddOnCall)) {
+      throw new TdError(-1, this.failAddErrorMessage);
+    }
     const failure: TdObject = { 'user_id': 4 };
     return { '@type': 'failedToAddMembers', 'failed_to_add_members': [failure] };
   }
@@ -183,8 +191,58 @@ export default function chatMemberInviteTest(): void {
         -100999, (): boolean => f.active
       );
       expect(ctx.channelDirectAddBlocked).assertTrue();
+      expect(ctx.canManageInviteLinks).assertTrue();
       expect(ctx.maxSelectable).assertEqual(0);
       expect(await submit(f, [3])).assertEqual('CHANNEL_DIRECT_ADD_LIMIT');
+    });
+    it('detailed_preflight_timeout_does_not_mutate_and_reports_preflight_stage', 0, async (): Promise<void> => {
+      const f = new InviteFixture();
+      f.failMemberTimeout = true;
+      const res = await submitMemberInvitesDetailed(
+        (r: TdRequest, _ms: number): Promise<TdObject> => f.send(r),
+        -100123, [10, 11], (): boolean => f.active
+      );
+      expect(res.stage).assertEqual('preflight');
+      expect(res.isTimeout).assertTrue();
+      expect(res.addedUserIds.length).assertEqual(0);
+      expect(res.uncertainUserIds.length).assertEqual(0);
+      expect(res.notAttemptedUserIds.join(',')).assertEqual('10,11');
+      expect(f.requests.some((r: TdRequest): boolean => r['@type'] === 'addChatMembers')).assertFalse();
+    });
+    it('detailed_batch2_error_preserves_batch1_successes_and_remaining', 0, async (): Promise<void> => {
+      const f = new InviteFixture();
+      f.failAddOnCall = 2;
+      f.failAddErrorMessage = 'CHAT_ADMIN_REQUIRED';
+      const ids: number[] = [];
+      for (let i = 10; i < 31; i++) { ids.push(i); }
+      const res = await submitMemberInvitesDetailed(
+        (r: TdRequest, _ms: number): Promise<TdObject> => f.send(r),
+        -100123, ids, (): boolean => f.active
+      );
+      expect(res.stage).assertEqual('invite');
+      expect(res.isTimeout).assertFalse();
+      expect(res.errorMessage).assertEqual('CHAT_ADMIN_REQUIRED');
+      expect(res.addedUserIds.length).assertEqual(20);
+      expect(res.uncertainUserIds.length).assertEqual(0);
+      expect(res.notAttemptedUserIds.length).assertEqual(1);
+      expect(res.notAttemptedUserIds[0]).assertEqual(30);
+    });
+    it('detailed_batch2_timeout_separates_added_uncertain_and_not_attempted', 0, async (): Promise<void> => {
+      const f = new InviteFixture();
+      f.failAddOnCall = 2;
+      f.failAddErrorMessage = 'request timeout';
+      const ids: number[] = [];
+      for (let i = 10; i < 52; i++) { ids.push(i); }
+      const res = await submitMemberInvitesDetailed(
+        (r: TdRequest, _ms: number): Promise<TdObject> => f.send(r),
+        -100123, ids, (): boolean => f.active
+      );
+      expect(res.stage).assertEqual('invite');
+      expect(res.isTimeout).assertTrue();
+      expect(res.addedUserIds.length).assertEqual(20);
+      expect(res.uncertainUserIds.length).assertEqual(20);
+      expect(res.notAttemptedUserIds.length).assertEqual(2);
+      expect(res.notAttemptedUserIds.join(',')).assertEqual('50,51');
     });
   });
 }

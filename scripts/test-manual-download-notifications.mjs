@@ -162,7 +162,12 @@ function createFixture({ beforePublish = null, interceptRequest = null } = {}) {
     AppStorage: { setOrCreate: (k, v) => storage.set(k, v), get: k => storage.get(k) },
     Date: class extends Date { static now() { return time; } },
     setTimeout(fn, ms) { const id = ++timerId; timers.set(id, { fn, at: time + ms }); return id; }, clearTimeout: id => timers.delete(id),
-    forgetCachedMedia: noop, formatPreview: () => 'Document', str: resource, $r: resource, logE: noop, logI: noop, logW: noop, showToast: noop,
+    forgetCachedMedia: noop, cacheRecordFor: () => undefined, pruneUnprotectedCacheRecords: noop,
+    canDestructiveCacheActionProceed: () => true, ensureProtectedChats: async () => true,
+    isCacheFileProtected: () => false, otherProtectedSourceForFile: () => 0,
+    protectedChatIdSet: () => new Set(), protectedChatIds: () => [], protectedChatsState: () => 'ready',
+    subscribeProtectedChats: () => noop, collectSourceChatIds: (id, arr) => arr ?? (id ? [id] : []),
+    formatPreview: () => 'Document', str: resource, $r: resource, logE: noop, logI: noop, logW: noop, showToast: noop,
     isVideoPath: p => p.endsWith('.mp4'), publishThumbPath: noop, recordFileDc: noop
   });
   vm.runInContext(program, context);

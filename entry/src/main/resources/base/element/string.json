@@ -4626,7 +4626,7 @@
     },
     {
       "name": "ng_and_others",
-      "value": "%1$s 等 %2$d 人"
+      "value": "%1$s 及另外 %2$d 人"
     },
     {
       "name": "ng_created_partial",
@@ -17275,6 +17275,1826 @@
     {
       "name": "miniapp_exit",
       "value": "退出小程序"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "新建频道"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "请输入频道名称"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "频道名称不能超过 128 个字符"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "频道简介不能超过 255 个字符"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "已达到当前账号可创建的频道数量上限"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "选择的初始订阅者数量超过频道上限"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "部分用户的隐私设置不允许被直接加入频道"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "频道名称无效，请修改后重试"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "频道创建失败，请稍后重试"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "至少选择 1 人"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "可选 · 最多邀请 %1$d 人"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "已选 %1$d 位初始订阅者"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "可创建后再邀请订阅者"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "超出 %1$d 人"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "调整群组成员"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "调整订阅者"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "调整"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "邀请订阅者"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "可先跳过，创建后随时在频道管理中邀请"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "已选 %1$d 人，请移除 %2$d 人"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "本次最多邀请 %1$d 人，已保留全部选择"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "调整名单"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "至少选择 1 位成员才能创建群组"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "去选择成员"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "创建结果待确认"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "查看会话列表"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "群组已创建"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "频道已创建"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "频道已经创建，但暂时无法打开；点击“打开”重试"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "初始订阅者"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "切换新建类型"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "频道单次最多邀请 %1$d 位订阅者"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d 人"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "请使用邀请链接"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "查看邀请链接"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "群组已创建，%1$d 人未能加入"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "频道已创建，%1$d 人未能加入"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "频道已创建，正在邀请订阅者"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "正在为 %1$d 位初始订阅者发送邀请，结果将自动更新"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "频道已创建，邀请结果待确认"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "邀请请求耗时较长，请前往频道管理核对成员名单"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s 因权限或隐私限制未能加入"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "部分成员因权限或隐私限制未能加入群组"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "部分成员因权限或隐私限制未能加入频道"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "查看群组管理"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "查看频道管理"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "频道简介"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "邀请中"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "添加订阅者"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "联系人"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "公开用户"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "频道已创建，邀请暂受限制"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "当前邀请操作触发限流，请稍后前往频道管理核对订阅者"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "频道已创建，首批邀请未能发出"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "请前往频道管理重新邀请订阅者或使用邀请链接"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "未能核验成员状态，尚未发出邀请，请重试"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "已添加 %1$d 人，另有 %2$d 人待核对、%3$d 人未开始"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "已添加 %1$d 人，另有 %2$d 人结果待核对"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "已添加 %1$d 人，剩余 %2$d 人未处理：%3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d 人"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "返回原消息"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "返回转发面板"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "取消定时"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "所选消息不支持发送副本"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "原会话限制了内容转发。"
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "这条消息不允许转发"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "无法转发"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "检查并加入"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "只显示能接收本次内容的会话。"
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "正在检查可用会话"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "检查中…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "取消本次附言"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "清空选择"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "原消息均已发出，可以单独补发未发出的附言。"
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d 条附言未发出"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "添加附言…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "确认选择"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "已将「%1$s」加入收件名单"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "尚未聊天"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · 尚未聊天"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "你们还没有聊过天。确认后会检查能否发送，并将对方加入已选名单。"
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "暂时无法核验此联系人，未加入本次转发"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "联系人"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · 联系人"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "继续查找"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "复制链接"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "复制链接失败，请重试"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "只有能访问「%1$s」的人才能打开这条消息。链接不会公开原会话。"
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "复制消息链接"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "每条 %1$d 星，仅授权本次发送。取消后所有消息保持未提交。"
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "本次付费明细"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "附言 1 条"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "确认转发费用"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "免费"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "转发 %1$d 条消息"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "其他 %1$d 个目标"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d 个付费目标"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "本次附言"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d 条失败，%2$d 条未提交"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "消息与附言均已发送"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "原消息已发送，附言未发出"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d 条已确认"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d 条发送失败"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "尚未开始"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "已安排定时发送"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "正在提交"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "请求超时，先去会话确认"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "等待发送结果"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "频道私信 · 可更换"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "频道私信"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "移出本次"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "仅在当前文件夹中查找。"
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "论坛话题"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "仅转发可用的 %1$d 条"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "转发原消息"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "转发自 %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "去会话核对"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "默认显示转发来源。"
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "将以副本发送，不显示转发来源。"
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "该目标当前不支持发送文字附言，请移除目标或取消本次附言。"
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s 无法接收附言"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "定时转发暂不支持附带独立附言，请取消定时或移除附言。"
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s 当前无法接收所选消息，移除后可继续。"
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "目标权限已变化"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "请移除不兼容的目标，或取消定时后再确认发送。"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "部分目标不支持定时发送"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "还需等待约 %1$d 秒。其他目标尚未发送。"
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "%1$s 已开启慢速模式"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "该话题或私信当前不可发言，请更换或移除。"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s 暂不可用"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "仅媒体"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "更多"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "只检查了部分结果。可以继续查找，或输入更完整的名称。"
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "暂未找到可用会话"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "对本次 %1$d 条消息生效"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "选项"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "转发选项"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "只有你确认后，才会继续转发其余 %1$d 条消息。"
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d 条消息无法转发"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "部分会话权限未能检查，已保留可用列表"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "支付 %1$d 星并发送"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "支付 %1$d 星"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "仅图片"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "选择来信者"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "选择会话"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "选择话题"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "每条由 %1$d 星变为 %2$d 星，请重新确认。"
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "发送价格已变更"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "重新检查"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "只移除媒体配文，保留独立文字和附言。"
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "移除这个目标"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%1$d 条消息中有 %2$d 条未能复读"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "受限消息"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d 条消息 · %2$d 个目标"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "转发结果"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "仅补发附言"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "仅重试剩余 %1$d 条"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "重新搜索"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "核对转发内容"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "保存到设备"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "仅自己可见"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%1$d 条消息中有 %2$d 条未收藏"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "指定时间"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "年/月/日 --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "1 小时后"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "使用本机时间。设置完成后回到转发面板，点发送才会提交。"
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "定时发送时间必须晚于当前时间"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "立即发送"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "无法打开时间选择器"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "定时发送"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "明早 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "已为 %1$d 个目标安排定时发送"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "搜索"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "搜索全部会话"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "搜索来信者"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "已保留本地匹配的会话。"
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "部分结果未加载"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "搜索话题"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s 将收到不带来源的副本。其他目标仍按当前转发选项发送。"
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "发送到秘密聊天"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "此消息不允许转发到秘密聊天"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "会话"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "联系人"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "已选 %1$d 条消息"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "已选 %1$d 个目标"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "已选目标 · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "发送"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "发送方式"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "发送时间"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "正在处理第 %1$d 个目标"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "正在转发"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "已发出的内容不会因关闭而撤回。"
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "静音发送"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "对方收到消息时不会有提示音。"
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "静音"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "已隐藏来源"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "原消息已失效或被删除"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "此消息不允许转发"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "定时消息发送前无法转发"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "原会话"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "每条 %1$d 星"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d 星"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "附言失败"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "已发送"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "发送失败"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "等待中"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "剩余 %1$d 条"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "已安排"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "发送中"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "已停止"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "已提交"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "待核对"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "停止不会撤回已发出的消息。在途请求仍可能成功，尚未开始的目标将跳过。"
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "停止后续转发？"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "停止后续转发"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d 项其他"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d 张照片"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d 条文字"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d 段视频"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "轻触查看预览与转发选项"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "暂不可发送"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "已关闭"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "该话题已关闭，无法发送"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "未能加载话题列表"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "群组话题 · 可更换"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "可以尝试输入更完整的名称。"
+    },
+    {
+      "name": "fw_type_text",
+      "value": "文字"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "请先打开「%1$s」的会话，确认消息是否已发出。"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "待核对的消息不会自动重发"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "无法确定所选消息能否转发，请稍后重试。"
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "消息权限未能核验"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "仅视频"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "调整选择"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "返回选会话"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "确认本次加入的照片"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "继续"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "直接发送"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "进入会话编辑"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "打开会话核对"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "重试发送"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "发送音频"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "发送文件"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "发送文件并继续"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "可选择多个会话"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "仅加入前 %1$d 张并进入会话"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "发文件并加入前 %1$d 张"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "编辑区最多暂存 %1$d 张，该会话已有 %2$d 张。继续后，其余 %3$d 张不会加入。"
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d 项"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "这次只会加入 %1$d 张图片或视频"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "仅发送文件（不附带文字）"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "确认加入数量"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "单次编辑区最多暂存 %1$d 张。继续后，超出部分的 %2$d 张不会加入。"
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "将加入"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "不会加入"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "该会话的编辑区已存满 %1$d 张图片或视频。请先在会话中发出或移除后再试，或改选多个会话直接发送。"
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "该会话编辑区已满，当前没有空位"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "该会话的编辑区已存满 %1$d 张，图片和视频无法加入；你可以先发送文件（文字说明不会随文件发出），或返回调整选择。"
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "正在检查可发送会话…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "清空搜索"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d 个附件"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d 个音频"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d 个文件"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d 项"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d 张照片，%2$d 段视频"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d 张照片"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d 段视频"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "在会话中编辑"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "立即发送"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "单会话编辑区最多暂存 %1$d 张，下一步将确认要加入的照片"
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "点击后会立即提交发送，并打开该会话"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "文件会立即发送；图片、视频和附带文字会填入会话编辑区"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "文件和音频会立即发送；图片、视频和附带文字会填入会话编辑区"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "选择多个会话将直接发送（共 %1$d 张将自动分批提交）"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "选择多个会话将直接发送，不进入编辑区"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "仅重试未完成的会话，已提交的不会重复发送"
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "压缩包"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "音频"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "文件"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "照片"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "视频"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "已选会话会保留，刷新后可继续选择或发送"
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d 位成员"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d 个文件与 %2$d 项媒体"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "当前没有任何允许发送该类型内容的会话。"
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "没有可发送的会话"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "试试换一个关键词，或清空搜索查看全部会话"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "你可以重试未完成的会话，或返回调整目标选择。"
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d 个会话未完成发送"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "附带文字"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "附带文字会在发送文件时作为说明一并提交。"
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "附带文字会填入会话编辑区，与图片或视频一起编辑后发送。"
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "原始文本"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "进入单个会话编辑时，编辑区一次最多暂存 9 张照片或视频。"
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "选择单个会话时，文本会填入输入框供你继续编辑；选择多个会话时会直接发送。"
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "待分享内容"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "发送状态"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "系统面板快捷发送未全部完成，未发出的内容已为你保留，请重选目标继续。"
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "上次快捷分享未完成"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "未能读取来源应用传来的内容，文件可能已被移走或格式不受支持。请返回原应用重试。"
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "剩余 %1$d 项未发送"
+    },
+    {
+      "name": "ss_reload",
+      "value": "重新加载"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "重试 %1$d 个会话"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "正在搜索全部会话"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "仅在当前分组内搜索"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "按选择顺序排列，共 %1$d 个会话"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "已选会话"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "已选 %1$d 个会话"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "未完成"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "已提交"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "提交中…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "待核对"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "等待中"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "纯文本"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "文本与链接"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "已提交的内容无法在这里撤销"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "已提交发送到 %1$d 个会话"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "正在提交发送…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "正在处理「%1$s」"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "轻触查看完整内容"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "「%1$s」的状态尚未确认，请先打开会话核对，避免重复发送。"
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d 个会话需要打开核对"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "原消息已被删除或不再存在，无法转发。"
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "定时消息在发出前无法转发，请先发送或等待发送完成。"
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "当前版本不支持在普通评论串内直接复读转发"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "对方限制了陌生人发起新聊天，当前账号无法直接向其发送消息。"
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "该用户已注销，无法发送消息。"
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "保留原来源与配文继续"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "所选内容不允许以副本发送，因此无法隐藏原来源或移除配文。你可以选择保留原来源和配文继续转发，或取消本次操作。"
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "无法隐藏来源或去配文"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "共 %1$d 个付费目标，合计授权本次最多 %2$d 星。取消后所有消息保持未提交。"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "对方设置了隐私限制，当前账号无法发起私聊。"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "无法向「%1$s」发起聊天"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "未能确认该会话的最新权限或能力，请移除该目标或稍后重试。"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "未能核验「%1$s」的发送状态"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "该群组需要指定具体话题或来信者，请先完成选择再发送。"
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "请为「%1$s」选择话题"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "加载更多"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "返回转发结果"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "已提交到收藏，等待服务器确认"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "未能获取该会话的能力信息，请重试"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "正在核验消息权限，请稍候"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "正在编辑消息，请先完成或取消编辑"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "返回分享结果"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "分享提交失败，请重试"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "已提交到 %s"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "当前处于重试状态，仅会补发未完成的目标与剩余步骤，已提交项不会重复发送。"
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "选择多个会话后，文字将直接发送到每个已选会话。"
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "将按原顺序直接发送到每个会话，配文只随第一项或第一批发送。"
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "按原顺序直接发送"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "待分享内容"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "新增的会话将收到全部内容，已失败会话仅补发未完成项"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "仅发送音频（不附带文字）"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "本次最多可加入 %d 项"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "已提交到 %d 个会话"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "后台可能继续上传，可点击会话查看"
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "关闭后已提交项无法撤回，未开始项将停止提交"
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "移除 %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "该会话已提交或待核对，无需重复发送"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "当前已查结果暂无可用会话"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "仍有更多匹配会话尚未检查发送权限"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "继续查找"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "搜索索引暂时不可用"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "未能完成全部会话索引查询，可重试"
+    },
+    {
+      "name": "ss_retry",
+      "value": "重试"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "部分索引查询失败，已展示可用结果"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "预览待分享内容：%s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "确认加入的媒体"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s，已选中"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s，未选中"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "更多操作"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "应用缓存"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "取消 %d 项进行中的下载"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "删除 %d 项已完成缓存（已存本地的副本不受影响）"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "已自动跳过 %d 项受保护的群缓存"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "删除 %d 项？"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "删除 %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "保存 %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "删除时将跳过 %d 项受保护的缓存"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "无法删除缓存"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "所属群已设为永不清除，移出例外后才能删除"
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "继续下载"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "仅本次使用移动数据下载此任务，不会修改「仅在 Wi-Fi 下后台缓存」设置。"
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "本次使用移动数据？"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "已释放 %s 空间"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "已存本地的副本均已保留"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "%d 个例外群的缓存与已存本地的文件均已保留"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "缓存已清理，正在重新统计占用"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "清理完成"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "始终保留"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "本次清理"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "已存本地的副本"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "所有非例外群的缓存文件"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "重新核对"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "例外群名单已发生变化，请重新核对本次清理范围后再继续。"
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "清理范围已更新"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "清除搜索"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "进行中的下载任务会自动跳过"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "这份文件同时来自受保护的群「%s」，为避免误删，无法直接清除缓存。"
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "管理例外群"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "这份文件还有其他来源"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "知道了"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "管理例外群"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "当前无网络连接，恢复网络后将继续下载"
+    },
+    {
+      "name": "dc_options_title",
+      "value": "下载选项"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "普通缓存上限 %s，例外群单独保留，总占用可超过上限"
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "将来源群设为永不清除"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "项已选"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "正在下载…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "已暂停"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "等待网络连接"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "等待 Wi-Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "查看全部类型"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "添加例外群"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "添加"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "个群"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "请选择群组"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "添加例外群"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "已添加 %d 个例外群"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "已添加"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "已归档"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "无法读取例外群名单，已暂停清理与删除"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d 个"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "个例外群"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "该群后续缓存的文件都会自动受到保护。"
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "还没有可展示的下载记录"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "群缓存详情"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "把需要长期离线保留资料的群组加进来，清理缓存时将始终跳过。"
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "还没有例外群"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "已设为永不清除"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "当前群缓存"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "手动清理缓存、批量删除和自动缓存上限都会跳过这些群组（不含私聊与频道）。"
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "永不清除的群缓存"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "保留例外"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "为防止误删受保护的群缓存，已暂时禁用缓存清理和删除操作，请重试读取。"
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "无法读取例外群名单"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d 位成员"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "永不清除"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "清理缓存与缓存上限都会跳过此群"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "暂无可添加的群组"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "未设置"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "仅作用于非例外群，例外群单独保留"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "仅作用于非例外群；例外群单独保留，总占用可超过此上限。"
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "普通缓存上限"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "已将「%s」设为永不清除"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "重新读取"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "移出例外"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "移出后不会立即删除现有文件，但该群缓存将重新参与手动清理和普通缓存上限管理。"
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "将「%s」移出例外？"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "已移出例外群"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "重试添加"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "保存失败，已保留你的选择，请重试。"
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "搜索群组"
+    },
+    {
+      "name": "pg_title",
+      "value": "例外群"
     }
   ]
 }

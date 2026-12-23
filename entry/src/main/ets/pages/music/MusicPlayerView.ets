@@ -33,6 +33,7 @@ export struct MusicPlayerView {
   onOpenPlaylist: () => void = (): void => {};
   onOpenAddTo: () => void = (): void => {};
   onOpenInChat: () => void = (): void => {};
+  onForwardOriginal: () => void = (): void => {};
   onOpenSearch: () => void = (): void => {};
 
   private compactW(): boolean {
@@ -219,7 +220,22 @@ export struct MusicPlayerView {
         }
         .layoutWeight(1).alignItems(HorizontalAlign.Start);
 
-        Row() {
+        Row({ space: 6 }) {
+          if (this.track !== null && this.track.chatId !== 0 &&
+            ((this.track.sourceMessageId ?? this.track.messageId) > 0)) {
+            Stack() {
+              SystemGlassSurface({ surface: 'control', radius: 16, fixedWidth: 32, fixedHeight: 32 }) {
+                Row() {
+                  SymbolGlyph($r('sys.symbol.arrowshape_turn_up_right'))
+                    .fontSize(14).fontColor([COLOR_TEXT_SECONDARY]);
+                }
+                .width('100%').height('100%').justifyContent(FlexAlign.Center);
+              }
+            }
+            .width(32).height(32)
+            .accessibilityText($r('app.string.fw_forward_original'))
+            .onClick((): void => { this.onForwardOriginal(); });
+          }
           Stack() {
             SystemGlassSurface({ surface: 'control', radius: 16, fixedHeight: 32 }) {
               Row({ space: 5 }) {
@@ -238,12 +254,12 @@ export struct MusicPlayerView {
               .alignItems(VerticalAlign.Center);
             }
           }
-          .height(32);
+          .height(32)
+          .onClick((): void => { this.onOpenInChat(); });
         }
         .height(44)
         .justifyContent(FlexAlign.Center)
-        .alignItems(VerticalAlign.Center)
-        .onClick((): void => { this.onOpenInChat(); });
+        .alignItems(VerticalAlign.Center);
       }
       .width('100%')
       .alignItems(VerticalAlign.Center);

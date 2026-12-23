@@ -1,6 +1,8 @@
 import { image } from '@kit.ImageKit';
 import { sendableImage } from '@kit.ImageKit';
 import { DecodeSize, decodeDesiredSize } from './decodeSize';
+import { adaptCircularAvatarRgba, AvatarCornerAdaptResult } from './avatarCornerAdapt';
+import { AvatarDecodeOutput } from './avatarDecodeOutput';
 import { logE } from './log';
 
 // Image decoding, off the UI thread.
@@ -65,6 +67,67 @@ export async function decodeSendable(
         source.release();
       } catch (e) {
         logE(`pixelDecodeTask release failed: ${e}`);
+      }
+    }
+  }
+}
+
+// 头像专用离线解码通道：在 TaskPool 工作线程内完成 RGBA_8888 解码，并顺手执行
+// 预裁圆头像检测与单色圆标原位补角（复杂多色圆图则标记 circleFallback 交由渲染层切纯圆）。
+// 仅首次解码执行一次，结果随 pixelCache LRU 复用，主线程滑动零开销。
+@Concurrent
+export async function decodeAvatarSendable(
+  path: string, targetW: number, targetH: number
+): Promise<AvatarDecodeOutput> {
+  const out: AvatarDecodeOutput = new AvatarDecodeOutput();
+  let source: sendableImage.ImageSource | undefined = undefined;
+  try {
+    const opts: image.DecodingOptions = {
+      editable: true,
+      desiredPixelFormat: image.PixelMapFormat.RGBA_8888
+    };
+    const probe: image.ImageSource = image.createImageSource(path);
+    try {
+      const info: image.ImageInfo = await probe.getImageInfo();
+      const want: DecodeSize | undefined =
+        decodeDesiredSize(info.size.width, info.size.height, targetW, targetH);
+      if (want !== undefined) {
+        opts.desiredSize = { width: want.width, height: want.height };
+      }
+    } finally {
+      probe?.release();
+    }
+    source = sendableImage.createImageSource(path);
+    const pm: sendableImage.PixelMap = await source.createPixelMap(opts);
+    try {
+      const pmInfo: image.ImageInfo = pm.getImageInfoSync();
+      const w: number = pmInfo.size.width;
+      const h: number = pmInfo.size.height;
+      const byteCount: number = pm.getPixelBytesNumber();
+      if (w >= 24 && h >= 24 && byteCount === w * h * 4) {
+        const buf: ArrayBuffer = new ArrayBuffer(byteCount);
+        pm.readPixelsToBufferSync(buf);
+        const adapt: AvatarCornerAdaptResult = adaptCircularAvatarRgba(new Uint8Array(buf), w, h);
+        if (adapt.modified) {
+          pm.writeBufferToPixelsSync(buf);
+        } else if (adapt.kind === 'circle_fallback') {
+          out.circleFallback = true;
+        }
+      }
+    } catch (_e) {
+      // 像素采样/补角失败时回退原图显示，绝不影响头像出图。
+    }
+    out.pixelMap = pm;
+    return out;
+  } catch (e) {
+    logE(`decodeAvatarSendable(${path}) failed: ${e}`);
+    return out;
+  } finally {
+    if (source !== undefined) {
+      try {
+        source.release();
+      } catch (e) {
+        logE(`decodeAvatarSendable release failed: ${e}`);
       }
     }
   }

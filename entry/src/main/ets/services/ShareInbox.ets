@@ -28,8 +28,22 @@ const MAX_RECORDS: number = 20;
 // 待处理的分享。主应用取走之前一直放在这里。
 let pending: SharedPayload | null = null;
 let generation: number = 0;
+let pendingBatchId: number = 0;
+let pendingAccountSlot: string = '';
+let quickShareRecovery: boolean = false;
+
+export type ShareTargetClaimStatus = 'none' | 'claimed' | 'editing';
+
+export interface ShareContactTarget {
+  chatId: number;
+  accountSlotId: string;
+}
 
 export function pendingShareGeneration(): number { return generation; }
+export function pendingShareBatchId(): number { return pendingBatchId; }
+export function pendingShareAccountSlot(): string { return pendingAccountSlot; }
+export function isQuickShareRecovery(): boolean { return quickShareRecovery; }
+export function markQuickShareRecovery(flag: boolean): void { quickShareRecovery = flag; }
 const pendingListeners: Set<() => void> = new Set<() => void>();
 
 export function onPendingShareChanged(listener: () => void): () => void {
@@ -37,15 +51,27 @@ export function onPendingShareChanged(listener: () => void): () => void {
   return (): void => { pendingListeners.delete(listener); };
 }
 
-export function clearPendingShareIf(expected: SharedPayload): boolean {
+export function clearPendingShareIf(expected: SharedPayload, expectedBatchId: number = 0): boolean {
   if (pending !== expected) { return false; }
+  if (expectedBatchId > 0 && pendingBatchId !== expectedBatchId) { return false; }
   pending = null;
+  pendingBatchId = 0;
+  pendingAccountSlot = '';
+  quickShareRecovery = false;
   return true;
 }
 
-export function takePendingShare(): SharedPayload | null {
+export function takePendingShare(expectedBatchId: number = 0, expectedAccountSlot: string = ''): SharedPayload | null {
+  if (pending === null) { return null; }
+  if (expectedBatchId > 0 && pendingBatchId !== expectedBatchId) { return null; }
+  if (expectedAccountSlot !== '' && pendingAccountSlot !== '' && pendingAccountSlot !== expectedAccountSlot) {
+    return null;
+  }
   const payload: SharedPayload | null = pending;
   pending = null;
+  pendingBatchId = 0;
+  pendingAccountSlot = '';
+  quickShareRecovery = false;
   return payload;
 }
 
@@ -66,26 +92,51 @@ export function peekPendingShare(): SharedPayload | null {
 // 在栈顶时**什么都不做**，路由参数根本不会被重新应用——分享就静默丢了。
 // （复现：会话 X 开着 → 切到图库 → 分享给 Petrelgram → 选 X → 没反应。）
 //
-// 所以再开一条：选好目标时广播一次 chatId，开着的会话页认领自己那一条。
-// 两条路都靠 takePendingShare 的**取走**语义防重复，谁先到谁生效。
+// 所以再开一条：选好目标时广播一次 chatId，按后注册（栈顶/最新页面）优先认领。
+// 若最新匹配页正在编辑旧消息，返回 'editing' 提示用户先完成或取消编辑，不打断原编辑。
 
-const targetListeners: Set<(chatId: number) => void> = new Set<(chatId: number) => void>();
+export type ShareTargetListener = (
+  chatId: number, autoSend: boolean, batchId?: number, accountSlot?: string
+) => ShareTargetClaimStatus | void;
 
-export function onShareTargeted(listener: (chatId: number) => void): () => void {
-  targetListeners.add(listener);
+const targetListeners: ShareTargetListener[] = [];
+
+export function onShareTargeted(listener: ShareTargetListener): () => void {
+  targetListeners.push(listener);
   return (): void => {
-    targetListeners.delete(listener);
+    const idx: number = targetListeners.indexOf(listener);
+    if (idx >= 0) {
+      targetListeners.splice(idx, 1);
+    }
   };
 }
 
-export function notifyShareTargeted(chatId: number): void {
-  targetListeners.forEach((listener: (chatId: number) => void): void => listener(chatId));
+export function notifyShareTargeted(
+  chatId: number, autoSend: boolean = false, batchId: number = 0, accountSlot: string = ''
+): ShareTargetClaimStatus {
+  const snapshot: ShareTargetListener[] = targetListeners.slice();
+  let status: ShareTargetClaimStatus = 'none';
+  // 逆序遍历：最新打开（栈顶）的会话页优先认领，避免同 chatId 旧保活页抢走新批次。
+  for (let i: number = snapshot.length - 1; i >= 0; i--) {
+    const res: ShareTargetClaimStatus | void = snapshot[i](chatId, autoSend, batchId, accountSlot);
+    if (res === 'claimed') {
+      return 'claimed';
+    }
+    if (res === 'editing') {
+      status = 'editing';
+    }
+  }
+  return status;
 }
 
-export function stashPendingShare(payload: SharedPayload): void {
+export function stashPendingShare(payload: SharedPayload, accountSlot: string = ''): number {
   pending = payload;
+  quickShareRecovery = false;
   generation++;
+  pendingBatchId = generation;
+  pendingAccountSlot = accountSlot;
   pendingListeners.forEach((listener: () => void): void => listener());
+  return pendingBatchId;
 }
 
 // 这个 want 是不是"别人分享东西给我们"。
@@ -231,13 +282,30 @@ export async function parseShareWant(want: Want, cacheDir: string): Promise<Shar
   }
 }
 
+export function parseShareContactId(raw: string): ShareContactTarget {
+  const trimmed: string = raw.trim();
+  if (trimmed === '') {
+    return { chatId: 0, accountSlotId: '' };
+  }
+  const colon: number = trimmed.lastIndexOf(':');
+  if (colon > 0) {
+    const slot: string = trimmed.substring(0, colon).trim();
+    const id: number = Number.parseInt(trimmed.substring(colon + 1), 10);
+    return Number.isNaN(id) ? { chatId: 0, accountSlotId: '' } : { chatId: id, accountSlotId: slot };
+  }
+  const id: number = Number.parseInt(trimmed, 10);
+  return Number.isNaN(id) ? { chatId: 0, accountSlotId: '' } : { chatId: id, accountSlotId: '' };
+}
+
 // 意图框架推荐的联系人。用户从分享面板上直接点某个头像时，系统会把那个
-// 联系人的 entityId 放进 want——那正是我们捐献时写进去的 chatId。
-// 拿不到就返回 0，走"进应用自己挑"的路。
-export function contactChatIdOf(want: Want): Promise<number> {
+// 联系人的 entityId 放进 want——含账号槽位与 chatId。
+// 拿不到就返回 { chatId: 0, accountSlotId: '' }，走"进应用自己挑"的路。
+export function contactTargetOf(want: Want): Promise<ShareContactTarget> {
   return systemShare.getContactInfo(want).then(
-    (info: systemShare.ContactInfo): number => {
-      const id: number = Number.parseInt(info.contactId ?? '', 10);
-      return Number.isNaN(id) ? 0 : id;
-    }).catch((): number => 0);
+    (info: systemShare.ContactInfo): ShareContactTarget => parseShareContactId(info.contactId ?? '')
+  ).catch((): ShareContactTarget => ({ chatId: 0, accountSlotId: '' }));
+}
+
+export function contactChatIdOf(want: Want): Promise<number> {
+  return contactTargetOf(want).then((t: ShareContactTarget): number => t.chatId);
 }

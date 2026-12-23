@@ -11,7 +11,7 @@ import { str } from '../util/strings';
 import { promptAction, router } from '@kit.ArkUI';
 import { AuthStage } from '../tdkit/AuthService';
 import {
-  activeSummaryHasUser, canReturnToPreviousTdAccount, getAuthService, healActiveSlotIfSignedOut, returnToPreviousTdAccount
+  activeSummaryHasUser, canReturnToPreviousTdAccount, getActiveTdAccountSlot, getAuthService, healActiveSlotIfSignedOut, returnToPreviousTdAccount
 } from '../tdkit/Globals';
 import { PhoneNumberPage } from './login/PhoneNumberPage';
 import { CodePage } from './login/CodePage';
@@ -22,7 +22,7 @@ import { MainScreen } from './main/MainScreen';
 import { MainScreenPoolHost } from './main/MainScreenPoolHost';
 import { globalReusePoolAvailable } from '../util/messageReusePool';
 import { handleIncomingLink, normalizeTgScheme, parseOpenMessageLink } from '../util/deepLink';
-import { COLOR_TEXT_PRIMARY } from '../util/theme';
+import { COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../util/theme';
 import { refreshNetworkState } from '../services/NetworkStateService';
 import { logChatNavFailure, navigateToChat } from '../util/chatNav';
 import { getTdClient } from '../tdkit/Globals';
@@ -39,7 +39,8 @@ import { isStartupStage } from '../util/startupStage';
 import { ShareTargetSheet } from './share/ShareTargetSheet';
 import { dismissAllSheets, pushSheetDismiss } from '../util/sheetDismissStack';
 import {
-  clearPendingShareIf, hasPendingShare, notifyShareTargeted, peekPendingShare
+  ShareTargetClaimStatus, clearPendingShareIf, hasPendingShare, notifyShareTargeted,
+  peekPendingShare, pendingShareAccountSlot, pendingShareBatchId
 } from '../services/ShareInbox';
 import { resetShareTargets } from '../services/ShareTargetService';
 import { clearRecentOutgoing } from '../util/recentOutgoing';
@@ -71,18 +72,23 @@ struct Index {
   @StorageLink('pendingNotifySlotId') pendingNotifySlotId: string = '';
   // 后台缓存的通知栏点进来：打开「设置 › 下载中心」（util/downloadCenterWant）。
   @StorageLink(KEY_PENDING_DOWNLOAD_CENTER) @Watch('onOpenDownloadCenter') pendingOpenDownloadCenter: number = 0;
-  // 别的应用分享东西过来（EntryAbility 写入，登录就绪后消费）。epoch 是
-  // 清零-再置位的触发器，chatId 是分享面板里已经选好的目标（0 = 还没选）。
   @StorageLink('pendingShareEpoch') @Watch('onShare') pendingShareEpoch: number = 0;
   @StorageLink('pendingShareChatId') pendingShareChatId: number = 0;
-  // 面板上选的那一档：true = 进会话就发、发完退回后台（见 util/shareSendMode）。
   @StorageLink('pendingShareAutoSend') pendingShareAutoSend: boolean = false;
-  // 选择器开着。载荷本身在 ShareInbox 里，这里只管界面。
+  @StorageLink('pendingShareBatchId') pendingShareBatchId: number = 0;
+  @StorageLink('pendingShareAccountSlot') pendingShareAccountSlot: string = '';
+  @StorageLink('pendingShareCapacityChatId') pendingShareCapacityChatId: number = 0;
+  @StorageLink('shareReadFailureEpoch') @Watch('onShareReadFailure') shareReadFailureEpoch: number = 0;
+  @State private showShareReadFailureBanner: boolean = false;
+  private shareReadFailureTimer: number = -1;
   @State @Watch('onShareSheetChanged') private showShareSheet: boolean = false;
-  // 选择器在「返回键该关谁」那张表里的登记。开着时登记、关了注销。
+  @State private shareSheetSuspended: boolean = false;
+  @State private shareInitialCapacityChatId: number = 0;
+  @State private shareCapacityNonce: number = 0;
   private shareSheetOff: (() => void) | null = null;
-  // 当前由分享选择器展示的那份载荷：取消关闭时只清它自己，避免误删紧接着到达的新分享。
+  private shareSheetBackHandler: (() => boolean) | null = null;
   private shareSheetPayload: SharedPayload | null = null;
+  private shareSheetBatchId: number = 0;
   // 本进程里到达过 Ready。分享名单的清理要靠它区分"换账号"和"刚开机"。
   private hadReadySession: boolean = false;
   private switchingForNotice: boolean = false;
@@ -117,6 +123,10 @@ struct Index {
       clearTimeout(this.deepLinkTimer);
       this.deepLinkTimer = -1;
     }
+    if (this.shareReadFailureTimer !== -1) {
+      clearTimeout(this.shareReadFailureTimer);
+      this.shareReadFailureTimer = -1;
+    }
     if (this.offAuth !== null) {
       this.offAuth();
       this.offAuth = null;
@@ -137,6 +147,13 @@ struct Index {
     // 那时候清等于每次开机都把攒好的名单丢掉，用户不打开应用就永远没有推荐。
     if (this.hadReadySession) {
       this.hadReadySession = false;
+      this.dismissShareSheet();
+      this.pendingShareEpoch = 0;
+      this.pendingShareChatId = 0;
+      this.pendingShareAutoSend = false;
+      this.pendingShareBatchId = 0;
+      this.pendingShareAccountSlot = '';
+      this.pendingShareCapacityChatId = 0;
       resetShareTargets();
       clearRecentOutgoing();
     }
@@ -164,9 +181,15 @@ struct Index {
         resumeBackgroundCachesOnce(hostCtx);
         uploadKeepAlive.bind(hostCtx, getTdClient());
       } else if (s === AuthStage.LoggedOut) {
-        // 真退登：无条件抹掉磁盘上的名单。这里不能只靠"本进程写过"——
-        // 退登后杀进程再开机分享，读到的会是上一个账号的联系人。
+        // 真退登：无条件抹掉磁盘上的名单并收起系统分享抽屉，避免浮在登录页之上。
         this.hadReadySession = false;
+        this.dismissShareSheet();
+        this.pendingShareEpoch = 0;
+        this.pendingShareChatId = 0;
+        this.pendingShareAutoSend = false;
+        this.pendingShareBatchId = 0;
+        this.pendingShareAccountSlot = '';
+        this.pendingShareCapacityChatId = 0;
         resetShareTargets(true);
         clearRecentOutgoing();
       }
@@ -198,6 +221,18 @@ struct Index {
     this.consumeShare();
   }
 
+  private onShareReadFailure(): void {
+    if (this.shareReadFailureEpoch === 0) { return; }
+    this.showShareReadFailureBanner = true;
+    if (this.shareReadFailureTimer !== -1) {
+      clearTimeout(this.shareReadFailureTimer);
+    }
+    this.shareReadFailureTimer = setTimeout((): void => {
+      this.shareReadFailureTimer = -1;
+      this.showShareReadFailureBanner = false;
+    }, 4500);
+  }
+
   // 「分享到…」选择器也要进「返回键该关谁」那张表。
   //
   // 【为什么只挂在 Index.onBackPress 上不够】那是最外面的兜底。会话页的
@@ -211,67 +246,155 @@ struct Index {
   // （那会让下一次返回键"按了没反应"）。
   private dismissShareSheet(): void {
     const payload: SharedPayload | null = this.shareSheetPayload;
+    const batchId: number = this.shareSheetBatchId;
     this.shareSheetPayload = null;
+    this.shareSheetBatchId = 0;
+    this.shareSheetSuspended = false;
+    this.shareInitialCapacityChatId = 0;
     this.showShareSheet = false;
     if (payload !== null) {
-      clearPendingShareIf(payload);
+      clearPendingShareIf(payload, batchId);
     }
   }
 
-  private onShareSheetChanged(): void {
-    if (this.showShareSheet) {
-      if (this.shareSheetOff === null) {
-        this.shareSheetOff = pushSheetDismiss((): void => { this.dismissShareSheet(); });
-      }
+  private registerShareSheetDismiss(): void {
+    if (!this.showShareSheet || this.shareSheetSuspended || this.shareSheetOff !== null) {
       return;
     }
+    this.shareSheetOff = pushSheetDismiss((): void => {
+      // dismissTopSheet 触发回调前已先移除本条目；若内部子页/搜索消费了本次返回且抽屉仍可见，
+      // 必须立即重新登记，保证下一次从 ChatPage 返回仍由抽屉接收而非误退底层会话页。
+      this.shareSheetOff = null;
+      if (this.shareSheetBackHandler !== null && this.shareSheetBackHandler()) {
+        if (this.showShareSheet && !this.shareSheetSuspended) {
+          this.registerShareSheetDismiss();
+        }
+        return;
+      }
+      this.dismissShareSheet();
+    });
+  }
+
+  private detachShareSheetDismiss(): void {
     if (this.shareSheetOff !== null) {
       this.shareSheetOff();
       this.shareSheetOff = null;
     }
   }
 
-  // 分享进来的内容。目标已经在分享面板里选好了就直接进那个会话；没选就弹
-  // 选择器。**只等登录就绪**，不像深链那样还要等连接——内容全在本地，
-  // 进会话之后由发送链自己排队重试。
+  private onShareSheetChanged(): void {
+    if (this.showShareSheet && !this.shareSheetSuspended) {
+      this.registerShareSheetDismiss();
+      return;
+    }
+    this.detachShareSheetDismiss();
+    if (!this.showShareSheet) {
+      this.shareSheetBackHandler = null;
+    }
+  }
+
   private consumeShare(): void {
-    if (this.stage !== AuthStage.Ready || this.pendingShareEpoch === 0) {
+    if (this.stage !== AuthStage.Ready || this.tdAccountSwitching || this.pendingShareEpoch === 0) {
       return;
     }
     if (!hasPendingShare()) {
       // 载荷解析失败（文件读不了、格式不认）。标志清掉，什么都不做。
       this.pendingShareEpoch = 0;
+      this.pendingShareChatId = 0;
+      this.pendingShareAutoSend = false;
+      this.pendingShareBatchId = 0;
+      this.pendingShareAccountSlot = '';
+      this.pendingShareCapacityChatId = 0;
       return;
     }
     this.pendingShareEpoch = 0;
-    // 先把已经开着的面板收掉再谈进哪个会话。贴纸合集/全屏编辑这些是 bindSheet，
-    // 画在窗口浮层里，会把下面这个「分享到…」整块盖住（用户 2026-10-30：
-    // 「系统分享抽屉应该在最上方吧，现在会显示在添加贴纸抽屉下方」）。
-    dismissAllSheets();
-    const chatId: number = this.pendingShareChatId;
-    const autoSend: boolean = this.pendingShareAutoSend;
+    const batchId: number = this.pendingShareBatchId;
+    const accountSlot: string = this.pendingShareAccountSlot;
+    const capacityChatId: number = this.pendingShareCapacityChatId;
+    let chatId: number = this.pendingShareChatId;
+    let autoSend: boolean = this.pendingShareAutoSend;
     this.pendingShareChatId = 0;
     this.pendingShareAutoSend = false;
-    if (chatId !== 0) {
-      this.openShareTarget(chatId, autoSend);
+    this.pendingShareBatchId = 0;
+    this.pendingShareAccountSlot = '';
+    this.pendingShareCapacityChatId = 0;
+
+    const liveBatchId: number = pendingShareBatchId();
+    if (batchId > 0 && liveBatchId > 0 && batchId !== liveBatchId) {
       return;
     }
+    const currentSlot: string = getActiveTdAccountSlot();
+    const inboxSlot: string = pendingShareAccountSlot();
+    const expectedSlot: string = accountSlot !== '' ? accountSlot : inboxSlot;
+    if (expectedSlot !== '' && currentSlot !== '' && expectedSlot !== currentSlot) {
+      // 账号变化时停止旧的自动提交，落回选人页让用户重新确认。
+      chatId = 0;
+      autoSend = false;
+    }
+
+    // 先把其他已经开着的 bindSheet 收掉，但不要把分享抽屉自己的返回回调误当作其他弹层弹掉。
+    this.detachShareSheetDismiss();
+    dismissAllSheets();
+
+    if (chatId !== 0) {
+      this.openShareTarget(chatId, autoSend, liveBatchId, currentSlot);
+      return;
+    }
+    this.shareSheetSuspended = false;
     this.shareSheetPayload = peekPendingShare();
+    this.shareSheetBatchId = liveBatchId;
+    if (capacityChatId !== 0) {
+      this.shareInitialCapacityChatId = capacityChatId;
+      this.shareCapacityNonce++;
+    } else {
+      this.shareInitialCapacityChatId = 0;
+    }
     this.showShareSheet = true;
+    this.registerShareSheetDismiss();
   }
 
   // 进目标会话。载荷留在 ShareInbox 里，由 ChatPage 在应用路由参数时取走
   // （见 util/shareStaging）——不走路由参数是因为里面有一串路径和长文本，
   // 而路由参数会被序列化进导航栈。
-  private openShareTarget(chatId: number, autoSend: boolean = false): void {
+  private openShareTarget(
+    chatId: number, autoSend: boolean = false,
+    batchId: number = pendingShareBatchId(),
+    accountSlot: string = getActiveTdAccountSlot()
+  ): void {
+    // 先广播并同步携带 autoSend/batchId/accountSlot：目标会话已在栈顶时绝不复用上一次残留模式；
+    // 若目标会话正在编辑旧消息，保持选择器打开并给出明确提示，不打断原编辑。
+    const claim: ShareTargetClaimStatus = notifyShareTargeted(chatId, autoSend, batchId, accountSlot);
+    if (claim === 'editing') {
+      showToast($r('app.string.ss_target_editing_message'), 2600);
+      return;
+    }
     this.shareSheetPayload = null;
+    this.shareSheetBatchId = 0;
+    this.shareSheetSuspended = false;
+    this.shareInitialCapacityChatId = 0;
     this.showShareSheet = false;
-    // 先广播：目标会话可能已经开在栈顶，那时 navigateToChat 会 skip，
-    // 路由参数不会被重新应用（见 ShareInbox 里那条旁路的说明）。
-    notifyShareTargeted(chatId);
-    const params: Record<string, Object> =
-      { 'chatId': chatId, 'sharePending': true, 'shareAutoSend': autoSend };
+    const params: Record<string, Object> = {
+      'chatId': chatId,
+      'sharePending': true,
+      'shareAutoSend': autoSend,
+      'shareBatchId': batchId,
+      'shareAccountSlot': accountSlot
+    };
     navigateToChat(params).catch(logChatNavFailure);
+  }
+
+  // 「查看/核对」与「结束本批」分离：挂起分享结果页而非销毁，核对完可一键返回继续处理其他失败项。
+  private openChatToInspectShare(chatId: number): void {
+    if (chatId === 0) { return; }
+    this.shareSheetSuspended = true;
+    this.detachShareSheetDismiss();
+    navigateToChat({ 'chatId': chatId }).catch(logChatNavFailure);
+  }
+
+  private resumeSuspendedShareSheet(): void {
+    if (!this.showShareSheet || !this.shareSheetSuspended) { return; }
+    this.shareSheetSuspended = false;
+    this.registerShareSheetDismiss();
   }
 
   private sharePreview(): string {
@@ -358,6 +481,10 @@ struct Index {
       clearTimeout(this.deepLinkTimer);
       this.deepLinkTimer = -1;
     }
+    if (this.shareReadFailureTimer !== -1) {
+      clearTimeout(this.shareReadFailureTimer);
+      this.shareReadFailureTimer = -1;
+    }
     const uri = this.pendingDeepLink;
     this.pendingDeepLink = '';
     handleIncomingLink(this.getUIContext().getHostContext() as common.UIAbilityContext, uri);
@@ -403,8 +530,17 @@ struct Index {
     // 分享选择器开着时先吃掉返回键。它是画在 Index 这一层的浮层，不在
     // Navigation 的栈里——不拦的话返回键会去弹 Navigation 的目的地，
     // 抽屉留在原地不动（用户实测"不受返回键控制"）。
-    if (this.showShareSheet) {
+    if (this.showShareSheet && !this.shareSheetSuspended && this.shareSheetBackHandler) {
+      if (this.shareSheetBackHandler()) {
+        return true;
+      }
+    }
+    if (this.showShareSheet && !this.shareSheetSuspended) {
       this.dismissShareSheet();
+      return true;
+    }
+    if (this.showShareReadFailureBanner) {
+      this.showShareReadFailureBanner = false;
       return true;
     }
     if (this.isAddingAccount()) {
@@ -490,9 +626,61 @@ struct Index {
       if (this.showShareSheet) {
         ShareTargetSheet({
           preview: this.sharePreview(),
+          initialCapacityChatId: this.shareInitialCapacityChatId,
+          capacityTriggerNonce: this.shareCapacityNonce,
           onPick: (chatId: number): void => this.openShareTarget(chatId),
-          onCancel: (): void => { this.dismissShareSheet(); }
+          onCancel: (): void => { this.dismissShareSheet(); },
+          onOpenChatToCheck: (chatId: number): void => { this.openChatToInspectShare(chatId); },
+          onRegisterBackHandler: (handler: (() => boolean) | null): void => {
+            this.shareSheetBackHandler = handler;
+          }
         })
+          .visibility(this.shareSheetSuspended ? Visibility.None : Visibility.Visible)
+          .hitTestBehavior(this.shareSheetSuspended ? HitTestMode.None : HitTestMode.Default)
+      }
+
+      if (this.showShareSheet && this.shareSheetSuspended) {
+        Column() {
+          Row({ space: 8 }) {
+            SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(15).fontColor([COLOR_ON_PRIMARY]);
+            Text($r('app.string.ss_return_to_results'))
+              .fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_ON_PRIMARY);
+          }
+          .height(44).padding({ left: 16, right: 18 }).borderRadius(22)
+          .backgroundColor(COLOR_PRIMARY)
+          .shadow({ radius: 12, color: '#38000000', offsetX: 0, offsetY: 4 })
+          .accessibilityText($r('app.string.ss_return_to_results'))
+          .onClick((): void => { this.resumeSuspendedShareSheet(); });
+        }
+        .width('100%')
+        .padding({ top: this.topSafe + 54 })
+        .alignItems(HorizontalAlign.Center)
+        .hitTestBehavior(HitTestMode.Transparent);
+      }
+
+      if (this.showShareReadFailureBanner) {
+        Column() {
+          Column({ space: 4 }) {
+            Text($r('app.string.share_failed'))
+              .fontSize(15).fontWeight(FontWeight.Bold).fontColor(Color.White);
+            Text($r('app.string.ss_read_failed_recovery_body'))
+              .fontSize(13).fontColor('#D6E0DC');
+          }
+          .width('calc(100% - 24vp)')
+          .constraintSize({ maxWidth: 460 })
+          .padding({ left: 16, right: 16, top: 14, bottom: 14 })
+          .borderRadius(16)
+          .backgroundColor('#EB1B2623')
+          .alignItems(HorizontalAlign.Start)
+          .shadow({ radius: 14, color: '#38000000', offsetX: 0, offsetY: 6 })
+          .onClick((): void => { this.showShareReadFailureBanner = false; });
+        }
+        .width('100%')
+        .height('100%')
+        .justifyContent(FlexAlign.End)
+        .alignItems(HorizontalAlign.Center)
+        .padding({ bottom: 20 })
+        .hitTestBehavior(HitTestMode.Transparent);
       }
 
       if (this.isAddingAccount() && !this.tdAccountSwitching) {

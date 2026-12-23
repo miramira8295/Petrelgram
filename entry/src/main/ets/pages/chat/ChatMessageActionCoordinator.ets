@@ -23,7 +23,7 @@ import { TdClient } from '../../tdkit/TdClient';
 import { TdError, TdObject, TdRequest } from '../../tdkit/TdTypes';
 import { promptAction } from '@kit.ArkUI';
 import { PollOptionInfo } from '../../util/formatMsgContent';
-import { forwardDirect } from '../../store/ForwardDirect';
+import { forwardDirectDetailed, ForwardDirectOutcome } from '../../store/ForwardDirect';
 import { requestOutcomeUncertain } from '../../util/tdRequestTimeout';
 import { str } from '../../util/strings';
 
@@ -254,7 +254,7 @@ export class ChatMessageActionCoordinator {
     this.actions.openForwardPicker(validIds);
   }
 
-  // Saved Messages keeps the source header. forwardDirect owns sorting, deduplication and topic scope.
+  // Saved Messages keeps the source header. Uses forwardDirectDetailed for strict per-item outcome & topic_id.
   saveToSavedMessages(messageIds: number[]): void {
     const me: number = this.actions.currentUserId();
     if (me === 0) {
@@ -264,21 +264,69 @@ export class ChatMessageActionCoordinator {
     const epoch: number = this.sessionEpoch;
     const chatId: number = this.actions.chatId();
     const client: TdClient = this.actions.client();
-    forwardDirect(client, chatId, me, messageIds, this.actions.threadRootId(), false).then((sent: number): void => {
+    forwardDirectDetailed(
+      client, chatId, me, messageIds,
+      {
+        threadRootId: this.actions.threadRootId(),
+        forumTopicId: this.actions.forumTopicId(),
+        directMessagesTopicId: this.actions.directMessagesTopicId()
+      },
+      false,
+      (): boolean => this.isCurrent(epoch, chatId, client)
+    ).then((outcome: ForwardDirectOutcome): void => {
       if (!this.isCurrent(epoch, chatId, client)) { return; }
-      this.actions.toast({
-        message: sent > 0 ? $r('app.string.mb_saved_done') : $r('app.string.mb_forward_failed'), duration: 1600
-      });
+      if (outcome.status === 'confirmed') {
+        this.actions.toast({ message: $r('app.string.mb_saved_done'), duration: 1600 });
+      } else if (outcome.status === 'submitted') {
+        this.actions.toast({ message: $r('app.string.fw_saved_submitted'), duration: 1800 });
+      } else if (outcome.status === 'partial') {
+        const missed: number = Math.max(1, outcome.requestedCount - outcome.acceptedCount);
+        this.actions.toast({
+          message: str('fw_saved_partial', outcome.requestedCount, missed),
+          duration: 2200
+        });
+      } else if (outcome.status === 'blocked') {
+        this.actions.toast({ message: $r('app.string.cp_cannot_forward'), duration: 1800 });
+      } else if (outcome.status === 'uncertain') {
+        this.actions.toast({ message: $r('app.string.share_result_unknown'), duration: 2200 });
+      } else {
+        this.actions.toast({ message: $r('app.string.mb_forward_failed'), duration: 1800 });
+      }
     });
   }
 
-  // Repeat sends a copy back to the current chat, retaining its current topic.
+  // Repeat sends a copy back to the current chat, preserving TDLib 1.8.72 topic_id (forum/DM/thread).
   repeatMessages(messageIds: number[]): void {
     const epoch: number = this.sessionEpoch;
     const chatId: number = this.actions.chatId();
     const client: TdClient = this.actions.client();
-    forwardDirect(client, chatId, chatId, messageIds, this.actions.threadRootId(), true).then((sent: number): void => {
-      if (sent === 0 && this.isCurrent(epoch, chatId, client)) {
+    forwardDirectDetailed(
+      client, chatId, chatId, messageIds,
+      {
+        threadRootId: this.actions.threadRootId(),
+        forumTopicId: this.actions.forumTopicId(),
+        directMessagesTopicId: this.actions.directMessagesTopicId()
+      },
+      true,
+      (): boolean => this.isCurrent(epoch, chatId, client)
+    ).then((outcome: ForwardDirectOutcome): void => {
+      if (!this.isCurrent(epoch, chatId, client)) { return; }
+      if (outcome.status === 'confirmed' || outcome.status === 'submitted') {
+        return;
+      }
+      if (outcome.status === 'unsupported_thread') {
+        this.actions.toast({ message: $r('app.string.fw_comment_thread_unsupported'), duration: 2200 });
+      } else if (outcome.status === 'partial') {
+        const missed: number = Math.max(1, outcome.requestedCount - outcome.acceptedCount);
+        this.actions.toast({
+          message: str('fw_repeat_partial', outcome.requestedCount, missed),
+          duration: 2200
+        });
+      } else if (outcome.status === 'blocked') {
+        this.actions.toast({ message: $r('app.string.cp_cannot_forward'), duration: 1800 });
+      } else if (outcome.status === 'uncertain') {
+        this.actions.toast({ message: $r('app.string.share_result_unknown'), duration: 2200 });
+      } else {
         this.actions.toast({ message: $r('app.string.mb_forward_failed'), duration: 1800 });
       }
     });

@@ -53,7 +53,7 @@ function setup() {
       }
     },
     OneShotFrameCallback: class { constructor(task) { this.task = task; } },
-    DOCK_REVEAL_FRAME_DELAY_MS: 12, DOCK_FADE_DURATION: 120,
+    DOCK_REVEAL_FRAME_DELAY_MS: 12, DOCK_FADE_DURATION: 200,
     KEY_POWER_SMOOTH_TRANSITIONS: 'smooth', Curve: { EaseOut: 'easeOut' },
     powerAnimationDuration: (_, duration) => duration,
     closeLeftPane: () => false,
@@ -72,12 +72,16 @@ function setup() {
     }).join('\n');
   vm.runInContext(compile(`class DockProbe { ${fields}\n${methods} } globalThis.DockProbe = DockProbe;`), ctx);
   dock = new ctx.DockProbe();
+  let animateCount = 0;
   Object.assign(dock, {
     drawnWarmup: { update() {}, cancel() {} },
     tab: 0, appliedTab: 0, appIsForeground: true, dockModeFloating: false,
     floating: false, leftFloatingDock() { return this.floating; },
     chatNavBarVisible: false, contactsNavBarVisible: false, settingsNavBarVisible: false, profileNavBarVisible: false,
-    getUIContext: () => ({ postDelayedFrameCallback: cb => frames.push(cb.task), animateTo: (_, fn) => fn() }),
+    getUIContext: () => ({
+      postDelayedFrameCallback: cb => frames.push(cb.task),
+      animateTo: (_, fn) => { animateCount++; fn(); }
+    }),
     miniBarHolder: { dispose() {} }, unsubNowPlaying: null, unsubVoice: null, unsubUnread: null,
     unsubStore: null, unsubCall: null, store: null, syncDockUnreadMotion() {}
   });
@@ -102,6 +106,7 @@ function setup() {
   });
   return {
     dock, frames, handlers, chatPage,
+    animateCount: () => animateCount,
     mount() { dock.dockActive = true; dock.syncDock(); },
     flush() { let n = 0; while (frames.length) { assert.ok(++n < 50); frames.shift()(); } },
     select(tab) { dock.tab = tab; dock.onTabExternallyChanged(); }
@@ -221,5 +226,22 @@ check('changing layout while detail is visible cannot reveal the dock', () => {
   for (const floating of [true, false, true]) {
     s.dock.floating = floating; s.dock.syncDockLayout(); s.flush(); hidden(s.dock);
   }
+});
+check('reveal animates dockBarOpen and dockShown together on frame 2 and hides immediately on detail', () => {
+  const s = setup(); s.mount();
+  s.handlers[0](true);
+  assert.equal(s.dock.dockMounted, false);
+  assert.equal(s.dock.dockBarOpen, false);
+  assert.equal(s.dock.dockShown, false);
+  s.frames.shift()();
+  assert.equal(s.dock.dockMounted, true);
+  assert.equal(s.dock.dockBarOpen, false, 'dockBarOpen waits for frame 2 animateTo');
+  assert.equal(s.dock.dockShown, false);
+  assert.equal(s.animateCount(), 0);
+  s.frames.shift()();
+  assert.equal(s.animateCount(), 1);
+  visible(s.dock);
+  s.handlers[0](false);
+  hidden(s.dock);
 });
 console.log(`Dock visibility: ${passed} scenarios passed (native callbacks and frame scheduling are simulated).`);

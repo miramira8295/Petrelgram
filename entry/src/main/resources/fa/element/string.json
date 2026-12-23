@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "خروج از مینی‌اپ"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "کانال جدید"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "نام کانال را وارد کنید"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "نام کانال نمی‌تواند بیش از 128 نویسه باشد"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "توضیحات کانال نمی‌تواند بیش از 255 نویسه باشد"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "به حداکثر تعداد کانال برای این حساب رسیده‌اید"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "تعداد مشترکین انتخاب‌شده بیش از حد مجاز کانال است"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "برخی کاربران به دلیل تنظیمات حریم خصوصی به کانال اضافه نمی‌شوند"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "نام کانال نامعتبر است. لطفاً اصلاح کرده و دوباره تلاش کنید"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "ایجاد کانال ناموفق بود. لطفاً بعداً دوباره تلاش کنید"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "حداقل 1 عضو انتخاب کنید"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "اختیاری · تا %1$d نفر"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "%1$d مشترک اولیه انتخاب شد"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "پس از ایجاد می‌توانید مشترکین را دعوت کنید"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "%1$d نفر بیش از حد مجاز"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "ویرایش اعضای گروه"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "ویرایش مشترکین"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "ویرایش"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "دعوت مشترکین"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "می‌توانید رد کنید و بعداً از مدیریت کانال دعوت نمایید"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d نفر انتخاب شده‌اند — %2$d نفر را حذف کنید"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "حداکثر %1$d نفر در هر دعوت مجاز است؛ همه انتخاب‌ها حفظ شده‌اند"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "ویرایش فهرست"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "برای ایجاد گروه حداقل 1 عضو انتخاب کنید"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "انتخاب اعضا"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "وضعیت ایجاد نامشخص است"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "مشاهده فهرست گفتگوها"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "گروه ایجاد شد"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "کانال ایجاد شد"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "کانال ایجاد شد اما هنوز باز نمی‌شود. برای تلاش مجدد روی «باز کردن» بزنید"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "مشترکین اولیه"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "تغییر نوع ایجاد"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "در هر بار حداکثر %1$d مشترک را می‌توانید به کانال دعوت کنید"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "از لینک دعوت استفاده کنید"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "مشاهده لینک‌های دعوت"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "گروه ایجاد شد، %1$d نفر اضافه نشدند"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "کانال ایجاد شد، %1$d نفر اضافه نشدند"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "کانال ایجاد شد، در حال دعوت مشترکین"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "در حال ارسال دعوت برای %1$d مشترک اولیه؛ نتیجه به‌طور خودکار به‌روزرسانی می‌شود"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "کانال ایجاد شد، نتیجه دعوت نامشخص است"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "درخواست دعوت بیش از حد طول کشید. لطفاً فهرست اعضا را در مدیریت کانال بررسی کنید"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s به دلیل محدودیت‌های حریم خصوصی یا دسترسی اضافه نشدند"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "برخی اعضا به دلیل تنظیمات حریم خصوصی به گروه اضافه نشدند"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "برخی افراد به دلیل تنظیمات حریم خصوصی به کانال اضافه نشدند"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "مشاهده مدیریت گروه"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "مشاهده مدیریت کانال"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "توضیحات کانال"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "در حال دعوت"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "افزودن مشترک"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "مخاطبین"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "جستجوی عمومی"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "کانال ساخته شد، دعوت‌ها موقتاً محدود شده‌اند"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "ارسال دعوت به‌طور موقت محدود شده است. بعداً مشترکین را در مدیریت کانال بررسی کنید"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "کانال ساخته شد، دعوت‌های اولیه ارسال نشد"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "در مدیریت کانال دوباره مشترکین را دعوت کنید یا از لینک دعوت استفاده کنید"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "وضعیت اعضا بررسی نشد. هیچ دعوتی ارسال نشده است؛ دوباره تلاش کنید"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "%1$d نفر اضافه شدند؛ %2$d نفر در انتظار بررسی، %3$d نفر ارسال نشده"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "%1$d نفر اضافه شدند؛ %2$d نفر در انتظار بررسی"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "%1$d نفر اضافه شدند؛ %2$d نفر باقی‌مانده: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "بازگشت به پیام"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "بازگشت به پنل هدایت"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "لغو زمان‌بندی"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "پیام‌های انتخاب‌شده امکان ارسال به‌صورت کپی را ندارند"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "گفتگوی مبدأ هدایت محتوا را محدود کرده است."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "امکان هدایت این پیام وجود ندارد"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "هدایت امکان‌پذیر نیست"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "بررسی و افزودن"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "فقط گفتگوهایی نمایش داده می‌شوند که امکان دریافت این محتوا را دارند."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "در حال بررسی گفتگوهای در دسترس"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "در حال بررسی…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "حذف توضیح"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "پاک کردن انتخاب"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "پیام‌های اصلی ارسال شدند. می‌توانید فقط توضیح‌های ناموفق را دوباره ارسال کنید."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d توضیح ارسال نشد"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "افزودن توضیح…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "تأیید انتخاب"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "«%1$s» به فهرست گیرندگان اضافه شد"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "هنوز گفتگویی نداشته‌اید"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · هنوز گفتگویی نداشته‌اید"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "پیش‌تر با هم گفتگو نکرده‌اید. با تأیید، امکان ارسال بررسی شده و به گیرندگان اضافه می‌شود."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "امکان تأیید این مخاطب فعلاً وجود ندارد؛ اضافه نشد"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "مخاطب"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · مخاطب"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "ادامه جستجو"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "کپی پیوند"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "کپی پیوند ناموفق بود، دوباره تلاش کنید"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "فقط افرادی که به «%1$s» دسترسی دارند می‌توانند این پیام را باز کنند. این پیوند گفتگو را عمومی نمی‌کند."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "کپی پیوند پیام"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d ستاره برای هر مورد، فقط برای همین ارسال مجاز می‌شود. در صورت لغو هیچ پیامی ارسال نخواهد شد."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "جزئیات هزینه"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "۱ توضیح"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "تأیید هزینه هدایت"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "رایگان"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "هدایت %1$d پیام"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "%1$d گیرنده دیگر"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d گیرنده پولی"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "توضیح"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d ناموفق، %2$d ارسال‌نشده"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "پیام‌ها و توضیح ارسال شدند"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "پیام‌ها ارسال شدند، توضیح ارسال نشد"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d تأیید شد"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d ناموفق"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "شروع نشده"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "زمان‌بندی شد"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "در حال ارسال"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "مهلت تمام شد — ابتدا گفتگو را بررسی کنید"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "در انتظار نتیجه ارسال"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "پیام مستقیم کانال · قابل تغییر"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "پیام مستقیم کانال"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "حذف از این مورد"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "جستجو فقط در همین پوشه انجام می‌شود."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "موضوعات انجمن"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "هدایت فقط %1$d مورد مجاز"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "هدایت پیام اصلی"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "هدایت‌شده از %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "بررسی در گفتگو"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "به‌صورت پیش‌فرض نام فرستنده نمایش داده می‌شود."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "به‌صورت کپی و بدون نمایش نام فرستنده ارسال می‌شود."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "این مقصد فعلاً از ارسال توضیح متنی پشتیبانی نمی‌کند. مقصد را حذف کنید یا توضیح را بردارید."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s نمی‌تواند توضیح دریافت کند"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "هدایت زمان‌بندی‌شده فعلاً از توضیح جداگانه پشتیبانی نمی‌کند. زمان‌بندی را لغو یا توضیح را حذف کنید."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s دیگر نمی‌تواند پیام‌های انتخاب‌شده را دریافت کند. برای ادامه آن را حذف کنید."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "دسترسی مقصد تغییر کرده است"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "برای ادامه، مقصدهای ناسازگار را حذف کنید یا زمان‌بندی را لغو نمایید."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "برخی مقصدها از زمان‌بندی پشتیبانی نمی‌کنند"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "حدود %1$d ثانیه دیگر صبر کنید. سایر مقصدها هنوز ارسال نشده‌اند."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "حالت آهسته در %1$s فعال است"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "این موضوع یا رشته پیام مستقیم فعلاً در دسترس نیست. آن را تغییر دهید یا حذف کنید."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s در دسترس نیست"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "فقط رسانه"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "بیشتر"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "فقط بخشی از نتایج بررسی شد. می‌توانید جستجو را ادامه دهید یا نام کامل‌تری وارد کنید."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "هنوز گفتگوی در دسترسی یافت نشد"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "اعمال روی %1$d پیام"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "گزینه‌ها"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "گزینه‌های هدایت"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "بقیه %1$d پیام فقط پس از تأیید شما هدایت خواهند شد."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d پیام قابل هدایت نیست"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "دسترسی برخی گفتگوها بررسی نشد؛ فهرست موارد در دسترس نمایش داده می‌شود"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "پرداخت %1$d ستاره و ارسال"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "پرداخت %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "فقط عکس"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "انتخاب فرستنده"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "انتخاب گفتگوها"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "انتخاب موضوع"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "هزینه هر مورد از %1$d به %2$d ستاره تغییر کرده است. لطفاً دوباره تأیید کنید."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "قیمت ارسال تغییر کرد"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "بررسی مجدد"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "فقط شرح رسانه‌ها را حذف می‌کند؛ متن‌های مستقل و توضیح حفظ می‌شوند."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "حذف این مقصد"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%2$d مورد از %1$d پیام تکرار نشد"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "پیام محدودشده"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d پیام · %2$d مقصد"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "نتایج هدایت"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "ارسال مجدد فقط توضیح"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "تلاش مجدد برای %1$d مورد باقیمانده"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "جستجوی مجدد"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "بازبینی محتوا"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "ذخیره در دستگاه"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "فقط برای خودتان قابل مشاهده است"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%2$d مورد از %1$d پیام ذخیره نشد"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "زمان دلخواه"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/MM/DD --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "۱ ساعت دیگر"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "بر اساس زمان محلی دستگاه. پس از تنظیم برگردید و برای ثبت، ارسال را بزنید."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "زمان زمان‌بندی باید بعد از زمان فعلی باشد"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "ارسال فوری"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "باز کردن انتخابگر زمان امکان‌پذیر نیست"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "زمان‌بندی ارسال"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "فردا ۰۹:۰۰"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "برای %1$d مقصد زمان‌بندی شد"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "جستجو"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "جستجو در همه گفتگوها"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "جستجوی فرستندگان"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "گفتگوهای منطبق محلی نگه داشته شدند."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "برخی نتایج بارگذاری نشدند"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "جستجوی موضوعات"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s نسخه‌ای بدون نام فرستنده دریافت خواهد کرد. سایر مقصدها با گزینه‌های فعلی ارسال می‌شوند."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "ارسال به گفتگوی محرمانه"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "امکان هدایت این پیام به گفتگوی محرمانه وجود ندارد"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "گفتگوها"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "مخاطبان"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "%1$d پیام انتخاب شد"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d مورد انتخاب شد"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "انتخاب‌شده · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "ارسال"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "نحوه ارسال"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "زمان ارسال"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "در حال ارسال به مقصد %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "در حال هدایت"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "پیام‌های ارسال‌شده با بستن این صفحه پس گرفته نمی‌شوند."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "ارسال بی‌صدا"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "گیرندگان هنگام دریافت پیام صدای اعلان نخواهند شنید."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "بی‌صدا"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "فرستنده پنهان شد"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "پیام اصلی حذف شده یا در دسترس نیست"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "هدایت این پیام محدود شده است"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "پیام‌های زمان‌بندی‌شده پیش از ارسال قابل هدایت نیستند"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "گفتگوی مبدأ"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / مورد"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "خطا در توضیح"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "ارسال شد"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "ارسال ناموفق"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "در انتظار"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "%1$d مورد باقیمانده"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "زمان‌بندی‌شده"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "در حال ارسال"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "متوقف شد"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "ثبت شد"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "بررسی گفتگو"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "توقف باعث پس گرفتن پیام‌های ارسال‌شده نمی‌شود. درخواست‌های در حال انجام ممکن است کامل شوند و مقصدهای شروع‌نشده نادیده گرفته می‌شوند."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "توقف ادامه هدایت؟"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "توقف موارد باقیمانده"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d مورد دیگر"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d عکس"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d متن"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d ویدیو"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "برای پیش‌نمایش و تغییر گزینه‌ها لمس کنید"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "فعلاً در دسترس نیست"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "بسته‌شده"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "این موضوع بسته شده و امکان ارسال وجود ندارد"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "بارگذاری فهرست موضوعات ناموفق بود"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "موضوع گروه · قابل تغییر"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "نام کامل‌تری وارد کنید."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "متن"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "ابتدا گفتگوی «%1$s» را باز کنید تا مطمئن شوید پیام‌ها ارسال شده‌اند."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "ارسال‌های نامطمئن به‌طور خودکار تکرار نمی‌شوند"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "بررسی امکان هدایت پیام‌های انتخاب‌شده میسر نشد. لطفاً دوباره تلاش کنید."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "بررسی دسترسی ناموفق بود"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "فقط ویدیو"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "ویرایش انتخاب"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "بازگشت به گفتگوها"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "تأیید عکس‌ها برای افزودن"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "ادامه"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "ارسال مستقیم"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "ویرایش در گفتگو"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "باز کردن گفتگو برای بررسی"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "تلاش مجدد"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "ارسال صدا"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "ارسال فایل‌ها"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "ارسال فایل‌ها و ادامه"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "یک یا چند گفتگو انتخاب کنید"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "افزودن %1$d مورد اول و باز کردن گفتگو"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "ارسال فایل‌ها و افزودن %1$d مورد اول"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "بخش نوشتن حداکثر %1$d مورد ظرفیت دارد و این گفتگو اکنون %2$d مورد دارد. در صورت ادامه، %3$d مورد باقی‌مانده اضافه نمی‌شود."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d مورد"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "فقط %1$d عکس یا ویدیو اضافه خواهد شد"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "فقط ارسال فایل‌ها (بدون متن)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "تأیید تعداد موارد"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "بخش نوشتن هم‌زمان حداکثر %1$d مورد را نگه می‌دارد. در صورت ادامه، %2$d مورد اضافی اضافه نمی‌شود."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "اضافه می‌شود"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "اضافه نمی‌شود"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "بخش نوشتن این گفتگو از قبل %1$d عکس یا ویدیو دارد. ابتدا آن‌ها را ارسال یا پاک کنید، یا برای ارسال مستقیم چند گفتگو انتخاب کنید."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "بخش نوشتن این گفتگو پر است"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "بخش نوشتن این گفتگو از قبل %1$d مورد دارد و امکان افزودن عکس و ویدیو نیست. می‌توانید فقط فایل‌ها را (بدون شرح) ارسال کنید یا برگردید."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "در حال بررسی گفتگوهای در دسترس…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "پاک کردن جستجو"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d پیوست"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d فایل صوتی"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d فایل"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d مورد"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d عکس، %2$d ویدیو"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d عکس"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d ویدیو"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "ویرایش در گفتگو"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "ارسال فوری"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "بخش نوشتن یک گفتگو حداکثر %1$d مورد نگه می‌دارد. در مرحله بعد عکس‌های قابل افزودن را تأیید می‌کنید."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "فوراً ارسال می‌شود و گفتگو باز می‌شود"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "فایل‌ها فوراً ارسال می‌شوند؛ عکس‌ها، ویدیوها و متن در بخش نوشتن گفتگو قرار می‌گیرند"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "فایل‌ها و صداها فوراً ارسال می‌شوند؛ عکس‌ها، ویدیوها و متن در بخش نوشتن گفتگو قرار می‌گیرند"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "چند گفتگو مستقیماً ارسال می‌شوند (%1$d مورد به‌صورت دسته‌ای ارسال می‌شود)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "چند گفتگو بدون باز کردن بخش نوشتن مستقیماً ارسال می‌شوند"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "فقط گفتگوهای ناتمام دوباره تلاش می‌شوند و موارد ارسال‌شده تکرار نمی‌شوند."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "بایگانی"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "صدا"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "فایل"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "عکس"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "ویدیو"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "گفتگوهای انتخاب‌شده حفظ شدند. برای ادامه انتخاب یا ارسال، دوباره بارگذاری کنید."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d عضو"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d فایل و %2$d رسانه"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "در حال حاضر هیچ گفتگویی اجازه ارسال این نوع محتوا را ندارد."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "گفتگوی در دسترسی نیست"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "کلیدواژه دیگری را امتحان کنید یا جستجو را پاک کنید تا همه گفتگوها نمایش داده شوند"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "می‌توانید گفتگوهای ناتمام را دوباره امتحان کنید یا برای تغییر انتخاب برگردید."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "ارسال به %1$d گفتگو کامل نشد"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "شرح"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "این متن به‌عنوان شرح فایل ارسال خواهد شد."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "این متن برای ویرایش همراه با عکس‌ها یا ویدیوها در بخش نوشتن گفتگو قرار می‌گیرد."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "متن اصلی"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "هنگام ویرایش در یک گفتگو، بخش نوشتن هم‌زمان حداکثر ۹ عکس یا ویدیو را نگه می‌دارد."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "برای ویرایش متن در بخش نوشتن یک گفتگو انتخاب کنید؛ برای ارسال مستقیم چند گفتگو انتخاب کنید."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "محتوای آماده اشتراک‌گذاری"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "وضعیت ارسال"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "اشتراک‌گذاری سریع از صفحه سیستم کامل نشد. موارد باقی‌مانده نگه داشته شدند — برای ادامه گفتگوها را انتخاب کنید."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "اشتراک‌گذاری سریع کامل نشد"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "خواندن محتوا از برنامه مبدأ انجام نشد. ممکن است فایل جابه‌جا شده باشد یا قالب آن پشتیبانی نشود. به برنامه مبدأ برگردید و دوباره تلاش کنید."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "%1$d مورد باقی مانده"
+    },
+    {
+      "name": "ss_reload",
+      "value": "بارگذاری مجدد"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "تلاش مجدد برای %1$d گفتگو"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "جستجو در همه گفتگوها"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "جستجو فقط در پوشه فعلی"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "%1$d گفتگو به ترتیب انتخاب"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "گفتگوهای انتخاب‌شده"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d گفتگو انتخاب شد"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "ناتمام"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "ارسال شد"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "در حال ارسال…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "بررسی گفتگو"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "در انتظار"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "متن ساده"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "متن و پیوند"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "موارد ارسال‌شده را نمی‌توان از اینجا لغو کرد"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "به %1$d گفتگو ارسال شد"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "در حال ارسال…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "در حال ارسال به «%1$s»"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "برای پیش‌نمایش کامل ضربه بزنید"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "وضعیت «%1$s» هنوز تأیید نشده است. پیش از ارسال مجدد، گفتگو را باز کنید و بررسی نمایید."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d گفتگو نیاز به بررسی دارد"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "پیام اصلی حذف شده یا دیگر وجود ندارد."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "پیام‌های زمان‌بندی‌شده پیش از ارسال قابل فوروارد نیستند."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "تکرار مستقیم در رشته دیدگاه عادی پشتیبانی نمی‌شود"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "این کاربر گفتگوهای جدید را محدود کرده و حساب شما نمی‌تواند مستقیماً پیام بفرستد."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "این حساب کاربری حذف شده است."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "ادامه با حفظ منبع و شرح"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "این محتوا به‌صورت کپی ارسال نمی‌شود، بنابراین امکان پنهان‌کردن منبع یا حذف شرح وجود ندارد. می‌توانید با حفظ منبع ادامه دهید یا لغو کنید."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "امکان پنهان‌کردن منبع یا شرح نیست"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d مقصد پولی، مجوز حداکثر %2$d ستاره برای این ارسال. در صورت لغو چیزی ارسال نمی‌شود."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "تنظیمات حریم خصوصی این کاربر اجازه شروع گفتگوی خصوصی را نمی‌دهد."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "شروع گفتگو با «%1$s» ممکن نیست"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "بررسی آخرین مجوزها یا قابلیت‌های این گفتگو ممکن نشد. این مقصد را حذف کنید یا دوباره تلاش کنید."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "بررسی «%1$s» ممکن نشد"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "پیش از فوروارد به این گفتگو باید موضوع یا فرستنده مشخصی انتخاب شود."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "موضوعی برای «%1$s» انتخاب کنید"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "بارگذاری بیشتر"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "بازگشت به نتایج فوروارد"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "به پیام‌های ذخیره‌شده ارسال شد، در انتظار تأیید"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "خواندن قابلیت‌های گفتگو ممکن نشد، دوباره تلاش کنید"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "در حال بررسی مجوز پیام…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "ابتدا ویرایش پیام فعلی را تمام یا لغو کنید"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "بازگشت به نتایج اشتراک‌گذاری"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "ارسال اشتراک‌گذاری ناموفق بود. دوباره تلاش کنید"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "به %s ارسال شد"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "حالت تلاش مجدد: فقط موارد باقی‌مانده ارسال می‌شوند و موارد تکمیل‌شده تکرار نمی‌شوند."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "با انتخاب چند گفتگو، متن مستقیماً به هر گفتگو ارسال می‌شود."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "موارد به ترتیب اصلی مستقیماً به هر گفتگو ارسال می‌شوند و توضیح فقط همراه مورد یا دسته اول است."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "ارسال مستقیم به ترتیب اصلی"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "محتوای آماده اشتراک‌گذاری"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "گفتگوهای تازه اضافه‌شده همه موارد را دریافت می‌کنند؛ گفتگوهای ناموفق فقط مراحل باقی‌مانده را"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "ارسال فقط صدا (بدون متن)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "حداکثر %d مورد می‌توان اضافه کرد"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "به %d گفتگو ارسال شد"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "بارگذاری ممکن است در پس‌زمینه ادامه یابد. برای بررسی روی گفتگو بزنید."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "بستن باعث لغو موارد ارسال‌شده نمی‌شود؛ موارد باقی‌مانده متوقف می‌شوند."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "حذف %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "این گفتگو قبلاً ارسال شده یا در انتظار بررسی است"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "گفتگوی قابل ارسالی در نتایج بررسی‌شده یافت نشد"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "گفتگوهای منطبق بیشتری هست که هنوز مجوز ارسالشان بررسی نشده است"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "ادامه جستجو"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "نمایه جستجو در دسترس نیست"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "جستجو در همه گفتگوها کامل نشد. دوباره تلاش کنید."
+    },
+    {
+      "name": "ss_retry",
+      "value": "تلاش مجدد"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "برخی نتایج جستجو بارگیری نشد؛ نتایج موجود نمایش داده می‌شوند"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "پیش‌نمایش محتوای اشتراک‌گذاری: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "تأیید رسانه‌های افزودنی"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s، انتخاب‌شده"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s، انتخاب‌نشده"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "اقدامات بیشتر"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "کش برنامه"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "لغو %d دانلود در حال انجام"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "حذف %d فایل کش‌شده (فایل‌های ذخیره‌شده روی دستگاه باقی می‌مانند)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "%d مورد از کش گروه‌های محافظت‌شده به‌طور خودکار نادیده گرفته می‌شود"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "حذف %d مورد؟"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "حذف %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "ذخیره %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "هنگام حذف، %d مورد محافظت‌شده نادیده گرفته می‌شود"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "امکان حذف کش وجود ندارد"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "این گروه در فهرست محافظت‌شده است. برای حذف، ابتدا آن را از استثناها خارج کنید."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "ادامه دانلود"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "فقط برای این دانلود از داده همراه استفاده می‌شود و تنظیم «کش پس‌زمینه فقط با Wi‑Fi» تغییر نخواهد کرد."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "این بار از داده همراه استفاده شود؟"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "%s فضا آزاد شد"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "فایل‌های ذخیره‌شده روی دستگاه حفظ شدند"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "کش %d گروه محافظت‌شده و فایل‌های ذخیره‌شده روی دستگاه حفظ شدند"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "کش پاک شد. در حال محاسبهٔ مجدد فضای مصرفی…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "پاک‌سازی انجام شد"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "همیشه حفظ می‌شود"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "پاک خواهد شد"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "فایل‌های ذخیره‌شده روی دستگاه"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "همهٔ فایل‌های کش‌شده خارج از گروه‌های محافظت‌شده"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "بررسی دوباره"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "فهرست گروه‌های محافظت‌شده تغییر کرده است. لطفاً پیش از ادامه، محدودهٔ پاک‌سازی را دوباره بررسی کنید."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "محدودهٔ پاک‌سازی به‌روزرسانی شد"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "پاک کردن جست‌وجو"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "دانلودهای در حال انجام به‌طور خودکار نادیده گرفته می‌شوند"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "این فایل در گروه محافظت‌شدهٔ «%s» نیز به اشتراک گذاشته شده و برای جلوگیری از حذف ناخواسته، مستقیماً قابل حذف نیست."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "مدیریت استثناها"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "این فایل منبع محافظت‌شدهٔ دیگری هم دارد"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "متوجه شدم"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "مدیریت گروه محافظت‌شده"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "اتصال شبکه برقرار نیست. دانلودها پس از برقراری اتصال ادامه می‌یابند."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "گزینه‌های دانلود"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "سقف کش معمولی %s است. گروه‌های محافظت‌شده جداگانه نگهداری می‌شوند، بنابراین مجموع مصرف ممکن است از این سقف فراتر برود."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "محافظت از گروه مبدأ (هرگز پاک نشود)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "مورد انتخاب‌شده"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "در حال دانلود…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "متوقف شد"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "در انتظار اتصال شبکه"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "در انتظار Wi‑Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "نمایش همهٔ نوع‌ها"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "افزودن گروه محافظت‌شده"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "افزودن"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "گروه"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "گروه‌ها را انتخاب کنید"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "افزودن گروه‌های محافظت‌شده"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "%d گروه محافظت‌شده افزوده شد"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "افزوده‌شده"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "بایگانی‌شده"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "خواندن فهرست گروه‌های محافظت‌شده ممکن نشد؛ پاک‌سازی و حذف موقتاً متوقف شده است"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "گروه محافظت‌شده"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "فایل‌هایی که از این پس از این گروه کش شوند به‌طور خودکار محافظت خواهند شد."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "هنوز سابقهٔ دانلودی برای نمایش وجود ندارد"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "جزئیات کش گروه"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "گروه‌هایی را که می‌خواهید فایل‌هایشان را به‌صورت آفلاین نگه دارید اضافه کنید تا هنگام پاک‌کردن کش همیشه نادیده گرفته شوند."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "هنوز گروه محافظت‌شده‌ای وجود ندارد"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "روی «هرگز پاک نشود» تنظیم شد"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "حجم کش گروه"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "پاک‌سازی دستی کش، حذف گروهی و سقف حجم کش، این گروه‌ها را نادیده می‌گیرند (به‌جز گفتگوهای خصوصی و کانال‌ها)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "کش گروه‌هایی که هرگز پاک نمی‌شوند"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "محافظت‌شده بماند"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "برای جلوگیری از حذف تصادفی کش گروه‌های محافظت‌شده، پاک‌سازی و حذف موقتاً متوقف شده است. لطفاً دوباره تلاش کنید."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "خواندن گروه‌های محافظت‌شده ممکن نشد"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d عضو"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "هرگز پاک نشود"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "در پاک‌سازی دستی و سقف کش نادیده گرفته می‌شود"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "گروهی برای افزودن در دسترس نیست"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "تنظیم‌نشده"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "فقط برای گفتگوهای غیرمحافظت‌شده اعمال می‌شود"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "فقط برای کش معمولی اعمال می‌شود؛ گروه‌های محافظت‌شده جداگانه حفظ می‌شوند و مجموع کش ممکن است از این سقف بیشتر شود."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "سقف کش معمولی"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "گروه «%s» در حالت «هرگز پاک نشود» قرار گرفت"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "تلاش مجدد برای خواندن"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "حذف از استثناها"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "فایل‌های فعلی فوراً حذف نمی‌شوند، اما کش این گروه دوباره مشمول پاک‌سازی دستی و سقف کش خواهد شد."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "«%s» از استثناها حذف شود؟"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "از گروه‌های محافظت‌شده حذف شد"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "تلاش دوباره برای افزودن"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "ذخیره ناموفق بود. انتخاب شما حفظ شده است؛ لطفاً دوباره تلاش کنید."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "جست‌وجوی گروه‌ها"
+    },
+    {
+      "name": "pg_title",
+      "value": "گروه‌های محافظت‌شده"
     }
   ]
 }

@@ -9,7 +9,7 @@ const source = path => fs.readFileSync(compiled + path + '.ts', 'utf8');
 const moduleBody = path => source(path).replace(/^import\b.*;\r?$/gm, '').replace(/^export /gm, '');
 const cardAst = ts.createSourceFile('card.ts', source('pages/main/DownloadCenterStorageCard'), ts.ScriptTarget.Latest, true);
 const card = cardAst.statements.find(n => n.name?.getText(cardAst) === 'DownloadCenterStorageCard');
-const cardMethods = ['cacheText', 'totalUsedText'].map(name =>
+const cardMethods = ['cacheText', 'overOrdinaryLimit'].map(name =>
   card.members.find(m => m.name?.getText(cardAst) === name).getText(cardAst));
 const usageAst = ts.createSourceFile('usage.ts', source('pages/main/StorageUsagePage'), ts.ScriptTarget.Latest, true);
 const usage = usageAst.statements.find(n => n.name?.getText(usageAst) === 'StorageUsagePage');
@@ -26,13 +26,16 @@ function uiArgument(method, call) {
   return arg;
 }
 const js = ts.transpileModule([
-  moduleBody('util/downloadCenterModel'), moduleBody('store/StorageApi'), moduleBody('store/DownloadCenterStore'),
+  moduleBody('util/protectedChatsModel'), moduleBody('util/downloadCenterModel'),
+  moduleBody('store/StorageApi'), moduleBody('store/DownloadCenterStore'),
   'globalThis.Store = DownloadCenterStore; globalThis.Card = class {' + cardMethods.join('\n') + '};',
-  'globalThis.storage = {getDetailedStorageUsage, clearCacheSelection, clearCache};',
-  'globalThis.Page = class {' + usageMember('confirmClear').getText(usageAst) +
+  'globalThis.storage = {getDetailedStorageUsage, clearCacheSelection, clearCacheSelectionAndGetFreed, clearCache};',
+  'globalThis.Page = class {' +
+    usageMember('openClearConfirm').getText(usageAst) + '\n' +
+    usageMember('executePendingClear').getText(usageAst) +
     ' categoryEnabled(item){return ' + uiArgument('categoryRow','Column.enabled') + ';}' +
-    ' selectCategory(item){(' + uiArgument('categoryRow','Column.onClick') + ')();}' +
-    ' selectChat(item){(' + uiArgument('chatsCard','ListItem.onClick') + ')();} };'
+    ' selectCategory(item){(' + uiArgument('categoryRow','Column.onClick') + ')(); this.executePendingClear();}' +
+    ' selectChat(item){(' + uiArgument('chatsCard','ListItem.onClick') + ')(); if (this.clearConfirmOpen) this.executePendingClear();} };'
 ].join('\n'), { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText;
 const nextTurn = () => new Promise(resolve => setImmediate(resolve));
 const noOp = () => {};
@@ -49,10 +52,16 @@ function fixture() {
   };
   const host = vm.createContext({
     getTdClient: () => client, forgetCachedMedia: noOp, stopBackgroundCache: async () => {}, isBackgroundCaching: () => false,
+    cacheRecordFor: () => undefined, pruneUnprotectedCacheRecords: noOp,
+    canDestructiveCacheActionProceed: () => true, ensureProtectedChats: async () => true,
+    isCacheFileProtected: () => false, otherProtectedSourceForFile: () => 0,
+    protectedChatIdSet: () => new Set(), protectedChatIds: () => [], protectedChatsState: () => 'ready',
+    protectedChatsVersion: () => 1, subscribeProtectedChats: () => noOp,
+    acquireTransferKeepAlive: () => 1, releaseTransferKeepAlive: noOp,
     manualDownloadNotifications: { afterFileRemoval: () => noOp, paused: () => undefined },
     downloadSaveService: { afterFileRemoval: () => noOp }, afterBackgroundCacheRemoval: () => noOp,
     str: key => key, showToast: noOp, COLOR_TEXT_SECONDARY: '', DANGER: '',
-    storageStatistics: { getFreeSize: async () => 100000 }, logE: noOp, clearTimeout: id => timers.delete(id),
+    storageStatistics: { getFreeSize: async () => 100000 }, logE: noOp, logW: noOp, clearTimeout: id => timers.delete(id),
     setTimeout(fn) { timers.set(++timer, fn); return timer; }
   });
   vm.runInContext(js, host);
@@ -70,14 +79,15 @@ function fixture() {
 
 {
   const f = fixture();
-  const card = Object.assign(new f.Card(), { cacheBytes: f.store.totalCacheBytes, localBytes: 1024 });
+  const card = Object.assign(new f.Card(), { cacheBytes: f.store.totalCacheBytes, localBytes: 1024, ordinaryLimit: 512 });
   assert.equal(card.cacheText(), '--');
-  assert.equal(card.totalUsedText(), '--');
+  assert.equal(card.overOrdinaryLimit(), false);
   f.store.loadStats(); f.runTimers();
   f.stats()[0].resolve({ size: 0 }); await nextTurn();
   card.cacheBytes = f.store.totalCacheBytes;
   assert.equal(card.cacheText(), '0 B');
-  assert.equal(card.totalUsedText(), '1.0 KB');
+  card.cacheBytes = 1024;
+  assert.equal(card.overOrdinaryLimit(), true);
 }
 
 {
@@ -133,6 +143,7 @@ function fixture() {
   f.store.loadStats(); f.runTimers();
   f.store.reload = async () => f.store.loadStats(); // The history reload is independent of storage reporting.
   const cleared = f.store.clearAllCache({});
+  await nextTurn();
   const optimize = f.calls.find(c => c.request['@type'] === 'optimizeStorage');
   assert.equal(optimize.request.return_deleted_file_statistics, true);
   optimize.resolve({size: 8000}); assert.equal(await cleared, 8000, 'report the actual TDLib deletion, even with a stale card');
@@ -171,16 +182,16 @@ for (const alreadyReading of [false, true]) {
   assert.deepEqual(Array.from(stats.chats.find(x => x.chatId === 11).categories.find(x => x.key === 'other').fileTypes),
     ['fileTypeNotificationSound'], 'global aggregation must not mutate the first chat');
   const page = Object.assign(new f.Page(), {
-    actionKey: '', load: noOp, getUIContext: () => ({getPromptAction: () => ({showDialog: async () => ({index: 1})})})
+    active: true, actionKey: '', load: noOp, loadFreeSpace: noOp, openGroupDetail: noOp
   });
-  async function confirm(action, expected, owners = []) {
+  async function confirm(action, expected, owners = [], expectFreedReport = true) {
     const before = f.calls.length;
     const result = action();
     await nextTurn();
     assert.equal(f.calls.length, before + 1);
     const {request, resolve} = f.calls.at(-1);
     assert.equal(request['@type'], 'optimizeStorage');
-    assert.equal(request.return_deleted_file_statistics, false);
+    assert.equal(request.return_deleted_file_statistics, expectFreedReport);
     assert.deepEqual(Array.from(request.file_types, x => x['@type']).sort(), expected.slice().sort());
     assert.deepEqual(Array.from(request.chat_ids), owners);
     resolve({size: 0, count: 0});
@@ -191,8 +202,8 @@ for (const alreadyReading of [false, true]) {
   await confirm(() => page.selectCategory(category('file')), ['fileTypeDocument']);
   await confirm(() => page.selectCategory(category('video')), ['fileTypeVideo', 'fileTypeVideoNote']);
   await confirm(() => page.selectCategory(category('wallpaper')), ['fileTypeWallpaper']);
-  await confirm(() => page.selectChat({chatId:22, size:960, title:'chat'}), [], [22]);
-  await confirm(() => f.storage.clearCache(), []);
+  await confirm(() => page.selectChat({chatId:22, size:960, title:'chat', isProtected:false}), [], [22]);
+  await confirm(() => f.storage.clearCache(), [], [], false);
   const before = f.calls.length;
   page.selectChat({chatId:0, size:256, title:'combined'});
   for (const types of [[], [''], ['fileTypeNone'], ['fileTypeFuture'], ['fileTypeSecretThumbnail'],

@@ -45,7 +45,7 @@ import {
 import { OneShotFrameCallback } from '../../util/oneShotFrameCallback';
 import { updateChecker, STORAGE_UPDATE_AVAILABLE } from '../../services/UpdateChecker';
 import { DividerMode, HdsTabs, HdsTabsController } from '@kit.UIDesignKit';
-import { HdsTabsFloatingModifier } from '../../util/hdsTabsFloating';
+import { hdsTabsFloatingModifier } from '../../util/hdsTabsFloating';
 import { logicalTabIndex, physicalTabIndex } from '../../util/mainTabIndex';
 import { dockMiniBarLayer } from './DockMiniBar';
 import { SplitPlaceholderHolder } from '../../util/splitPlaceholderHolder';
@@ -109,7 +109,7 @@ const DOCK_ITEM_INSET: number = 5;
 const DOCK_SWITCH_DURATION: number = 240;
 // dock 返回时的淡入时长。进入目的页时立即撤下，避免它的材质层继续参与
 // NavDestination 的推入合成；返回列表时再用短淡入恢复视觉连续性。
-const DOCK_FADE_DURATION: number = 160;
+const DOCK_FADE_DURATION: number = 200;
 // 返回列表时 dock 分两拍放出来的帧间隔：12ms 至少跨过一个 120Hz 帧边界（取法同
 // chatPageTuning.INITIAL_MESSAGE_RELEASE_DELAY_MS）。
 const DOCK_REVEAL_FRAME_DELAY_MS: number = 12;
@@ -634,7 +634,6 @@ export struct MainScreen {
         return;
       }
       this.dockMounted = true;
-      this.dockBarOpen = true;
       ui.postDelayedFrameCallback(new OneShotFrameCallback((): void => {
         if (seq !== this.dockRevealSeq) {
           return;
@@ -647,7 +646,10 @@ export struct MainScreen {
         ui.animateTo({
           duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, DOCK_FADE_DURATION),
           curve: Curve.EaseOut
-        }, (): void => { this.dockShown = true; });
+        }, (): void => {
+          this.dockBarOpen = true;
+          this.dockShown = true;
+        });
       }), DOCK_REVEAL_FRAME_DELAY_MS);
     }), DOCK_REVEAL_FRAME_DELAY_MS);
   }
@@ -1260,7 +1262,7 @@ export struct MainScreen {
       .barHeight(this.dockBarOpen && !this.leftFloatingDock() && !this.immersiveDockHidden() ? DOCK_H : 0)
       // **一次都不设 barWidth**，交给修饰器按 sideBarWidth 决定（横排恒传 null）。
       // 依据见 HdsTabsFloatingOptions.sideBarWidth 里抄的官方两段。
-      .attributeModifier(new HdsTabsFloatingModifier({
+      .attributeModifier(hdsTabsFloatingModifier('phone', {
         bottomMargin: this.dockBottomGap(),
         sideBarWidth: null,
         // 没有迷你条时复用迁移前那套留白算法（胶囊宽度回到原来的比例）；
@@ -1336,7 +1338,7 @@ export struct MainScreen {
         // 同上：分栏这条自绘胶囊也有同一条分隔线。
         .divider({ mode: DividerMode.NONE })
         .barHeight(DOCK_H)
-        .attributeModifier(new HdsTabsFloatingModifier({
+        .attributeModifier(hdsTabsFloatingModifier('rail', {
           bottomMargin: this.dockBottomGap(),
           sideBarWidth: null,
           // 与手机端同一套留白规则：有迷你条时放开到 MINI_SIDE_MARGIN，否则页签和播放条叠在一起。
@@ -1351,7 +1353,7 @@ export struct MainScreen {
           floating: true,
           gradientMaskColor: Color.Transparent,
           epoch: this.materialEpoch,
-          barVisible: this.dockVisible()
+          barVisible: this.dockMounted
         }))
         .scrollable(false)
         .onTabBarClick((index: number): void => {
@@ -1364,9 +1366,13 @@ export struct MainScreen {
         .width(this.dockWidth())
         .offset({ x: this.tab === 0 ? this.folderRailInset : 0 })
         .height(DOCK_H + this.dockBottomGap() + 8)
-        // 保留 HDS 页签与音乐胶囊状态；全屏媒体期间整条隐藏并禁用交互。
-        .visibility(this.dockVisible() ? Visibility.Visible : Visibility.Hidden)
-        .enabled(this.dockVisible());
+        // 保留 HDS 页签与音乐胶囊状态；进出目的页走淡入+上移+微缩放过渡，隐藏时禁用交互。
+        .opacity(this.dockShown ? 1 : 0)
+        .translate({ y: this.dockShown ? 0 : 18 })
+        .scale({ x: this.dockShown ? 1 : 0.96, y: this.dockShown ? 1 : 0.96 })
+        .visibility(this.dockMounted ? Visibility.Visible : Visibility.Hidden)
+        .enabled(this.dockShown)
+        .hitTestBehavior(this.dockShown ? HitTestMode.Default : HitTestMode.None);
       }
 
       // 分栏下不再调用 dock()：普通页签走上面的系统胶囊，音乐中心/迷你播放条走同一颗

@@ -9,31 +9,64 @@ const ui=name=>new Proxy({}, {get:(_,key)=>(...args)=>calls.push([name,key,...ar
 const enums=new Proxy({}, {get:(_,k)=>k});
 const ctx=vm.createContext({Monitor:()=>()=>{},chatPlainFill:()=>({type:10001}),systemMaterialState:{chatEnabled:false},chatMaterialEnabled:level=>level>=-2&&level<=2,Context:{animation(){}},__Common__:ui('__Common__'),Stack:ui('Stack'),Row:ui('Row'),Column:ui('Column'),Text:ui('Text'),If:ui('If'),
  Button:ui('Button'),SymbolGlyph:ui('SymbolGlyph'),LoadingProgress:ui('LoadingProgress'),
- Visibility:enums,HitTestMode:enums,Alignment:enums,FlexAlign:enums,FontWeight:enums,TextAlign:enums,VerticalAlign:enums,
+ Visibility:enums,HitTestMode:enums,Alignment:enums,Direction:enums,TouchType:enums,FlexAlign:enums,FontWeight:enums,TextAlign:enums,VerticalAlign:enums,
  Color:enums,ButtonType:enums,Curve:enums,EffectScope:enums,EffectDirection:enums,
  BounceSymbolEffect:class{},ViewStackProcessor:{visualState(){}},$r:x=>x,
  COLOR_PRIMARY:'primary',COLOR_TEXT_PRIMARY:'text',COLOR_ON_PRIMARY:'white',KEY_POWER_SMOOTH_TRANSITIONS:'smooth',
  plainGlassFill:x=>x,plainBackdropBlur:()=>16,hdsVisualEffect:(kind,active)=>({kind,active}),powerAnimationDuration:()=>0,
- unreadBadgeText:n=>String(n),unreadBadgeWidth:()=>20,unreadBadgeOffsetX:()=>30,BADGE_HEIGHT:20,plural:()=>'',
+ formatViewCount:n=>String(n),plural:()=>'',
  NativeGlassHost:class{constructor(_owner,params){glassHosts.push(params);}},
  ScrollFab:class{constructor(_owner,params){children.push(params);}},ViewPU:{create(){}},ViewV2:{create(){}}
 });
 const run=s=>vm.runInContext(ts.transpileModule(s,{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
 const init=o=>{o.observeComponentCreation2=cb=>cb(1,true);o.ifElseBranchUpdateFunction=(_,cb)=>cb();return o;};
-run(`class Surface {${method('ChatPageSurface','commandSuggestionsVisible')} ${method('ChatPageSurface','composerPopupVisible')} ${method('ChatPageSurface','floatingActionsAllowed')} ${method('ChatPageSurface','floatingActions')}} globalThis.Surface=Surface;`);
+// Replay the actual gesture subscription and both animation phases, with platform callbacks under test control.
+let sensor, initialHand, subscriptions = 0, unsubscriptions = 0, timerSerial = 0;
+const timers = new Map();
+const animations = [];
+Object.assign(ctx, {
+ canIUse:()=>true,
+ motion:{
+  HoldingHandStatus:{LEFT_HAND_HELD:1,RIGHT_HAND_HELD:2},
+  on(_type,cb){assert.equal(sensor,undefined);sensor=cb;subscriptions++;if(initialHand)cb(initialHand);},
+  off(_type,cb){assert.equal(sensor,cb);sensor=undefined;unsubscriptions++;}
+ },
+ setTimeout(cb,ms){const id=++timerSerial;timers.set(id,{cb,ms});return id;},
+ clearTimeout(id){timers.delete(id);}
+});
+const flushTimers=match=>{for(const [id,t] of [...timers]){if(match(t.ms)){timers.delete(id);t.cb();}}};
+const compiled = name => fs.readFileSync(root+name+'.ts','utf8')
+ .replace(/^import .*;\s*$/gm,'').replace(/^\s*@(ObservedV2|Trace)\s*$/gm,'').replace(/\bexport /g,'');
+const members = ['commandSuggestionsVisible','composerPopupVisible','floatingActionsAllowed','showArrow','showMention',
+ 'syncFab','aboutToAppear','aboutToDisappear','floatingActions'].map(name=>method('ChatPageSurface',name))
+ .join('\n').replace(/^\s*@(Computed|Monitor).*$/gm,'');
+run(`${compiled('../../util/unreadBadge')}\n${compiled('ChatHoldingHand')}\n${compiled('ChatFabPlacement')}\nclass Surface {${members}} globalThis.Surface=Surface; globalThis.Placement=ChatFabPlacement;`);
+const starts=[];
+const placement=new ctx.Placement(()=>({animateTo(options,change){
+ starts.push(placement.shiftX());
+ change();animations.push(options.onFinish);
+}}));
 const surface=init(new ctx.Surface());Object.assign(surface,{search:{mode:false},emojiDrawer:{shellHeight:0},showEmojiPanel:false,
+ fab:placement,chatInteractive:true,isGroup:false,selecting:false,
  timeline:{initialMessageTransitionSettled:true},membershipState:'writable',replyKeyboardVisible:false,command:{commandPanelActive:()=>false},
  hasReturnTarget:false,unreadMentions:{count:0,busy:false,next(){}},pendingJumpId:0,unreadBadge:3,scrollToBottomBusy:false,bottomChromeH:76,chromeIconColor:'ink',onReturnTap:()=>tapped++});
 for(const [target,mention] of [[false,0],[true,0],[false,2],[true,2]]){
- surface.hasReturnTarget=target;surface.unreadMentions.count=mention;children.length=0;calls.length=0;surface.floatingActions();
+ surface.hasReturnTarget=target;surface.unreadMentions.count=mention;children.length=0;calls.length=0;surface.syncFab();surface.floatingActions();
+ assert.equal(!!sensor,target||mention>0);
  assert.equal(children.length,1+(mention>0?1:0));assert.equal(children[0].active,target);
  const margins=calls.filter(c=>c[1]==='margin').map(c=>c[2]);
  assert.equal(margins[0].bottom,84);if(mention)assert.equal(margins[1].bottom,84+(target?60:0));
+ assert.ok(margins.every(m=>m.right===14 && m.left===0));
 }
+assert.equal(subscriptions,1,'the two buttons share a single observer');
 for(const gate of ['search','emoji','drawer']){
  surface.search.mode=gate==='search';surface.showEmojiPanel=gate==='emoji';surface.emojiDrawer.shellHeight=gate==='drawer'?100:0;
- children.length=0;surface.floatingActions();assert.equal(children.length,1);assert.equal(children[0].active,false);
+ children.length=0;surface.syncFab();surface.floatingActions();assert.equal(children.length,1);assert.equal(children[0].active,false);
+ assert.equal(unsubscriptions,0,'deferred unsubscribe avoids churning motion.off during transient gates');
 }
+flushTimers(ms=>ms>=1000);
+assert.equal(sensor,undefined,'idle timer eventually unsubscribes');
+assert.equal(unsubscriptions,1);
 run(`class Fab {${method('ScrollFab','initialRender')}} globalThis.Fab=Fab;`);
 const fab=init(new ctx.Fab());Object.assign(fab,{active:false,busy:false,mention:false,unreadCount:3,iconColor:'ink',systemMaterialLevel:-4,onTap:()=>tapped++});
 for(const material of [false,true])for(const active of [false,true])for(const busy of [false,true]){
@@ -47,6 +80,68 @@ for(const material of [false,true])for(const active of [false,true])for(const bu
  const before=tapped;for(const c of calls.filter(c=>c[1]==='onClick'))c[2]();
  assert.equal(tapped-before,active&&!busy?2:0,'hidden/busy button AND badge cannot dispatch');
 }
+const render = () => {
+ children.length=0;calls.length=0;surface.syncFab();surface.floatingActions();
+ const values = key=>calls.filter(c=>c[1]===key).map(c=>c[2]);
+ assert.equal(values('direction')[0],'Ltr');
+ assert.equal(values('clip')[0],true);
+ return {margins:values('margin'),dx:values('translate').map(v=>v.x),align:values('alignContent')[0],hit:values('hitTestBehavior')[0]};
+};
+const setHand = hand=>{sensor(hand);flushTimers(ms=>ms<1000);};
+const touch = (type,id)=>({type,changedTouches:[{id}]});
+surface.emojiDrawer.shellHeight=0;initialHand=1;surface.aboutToAppear();
+// Check the visible circle edge against the actual compiled positioning, including the badge.
+const geometry = [];
+for(const group of [false,true])for(const selecting of [false,true])for(const hand of [2,1]){
+ surface.isGroup=group;surface.selecting=selecting;setHand(hand);
+ const view=render();
+ assert.equal(view.align,hand===1?'BottomStart':'BottomEnd');
+ assert.deepEqual(view.margins.map(m=>m.bottom),[84,144]);
+ for(const [i,m] of view.margins.entries()){
+  calls.length=0;Object.assign(fab,{active:true,mention:false},children[i]);fab.initialRender();
+  const attr=(name,key)=>calls.find(c=>c[0]===name && c[1]===key)[2];
+  const outer=attr('Stack','width'), x=attr('Stack','position').x, circle=attr('Button','width');
+  const distance=hand===1?m.left+x:m.right+outer-x-circle;
+  geometry.push({group,selecting,hand,control:i?'@':'arrow',distance});
+  if(!i)assert.equal(attr('Row','position').x+attr('Row','width'),x+circle);
+ }
+}
+assert.deepEqual(geometry.filter(item=>item.distance!==14),[],'each visible circle must be 14vp from its edge');
+assert.equal(calls.find(c=>c[0]==='Stack' && c[1]==='width')[2],46,'no asymmetric empty hit area');
+// Root contact includes both the independent badge and the button.
+const arrow=children[0],mention=children[1];
+calls.length=0;Object.assign(fab,arrow);fab.initialRender();
+const contact=calls.find(c=>c[0]==='Stack' && c[1]==='onTouch')[2];
+contact(touch('Down',10));mention.onContact(touch('Down',11));
+setHand(2);assert.equal(placement.left,true);
+contact(touch('Up',10));await Promise.resolve();assert.equal(placement.left,true);
+mention.onContact(touch('Cancel',11));await Promise.resolve();
+assert.equal(render().align,'BottomEnd');assert.equal(animations.length,0,'reduced motion snaps only after release');
+ctx.powerAnimationDuration=(_,duration)=>duration;
+setHand(1);assert.deepEqual(render().dx,[60,60]);assert.equal(render().hit,'Transparent');
+for (const params of children) {
+ assert.equal(params.switchingSide,true);
+ calls.length=0;Object.assign(fab,{active:true},params);fab.initialRender();
+ assert.equal(calls.find(c=>c[0]==='Stack' && c[1]==='hitTestBehavior')[2],'Block',
+   'a moving control blocks touches only within its bounds');
+}
+animations.shift()();assert.equal(render().align,'BottomStart');
+assert.deepEqual(starts,[0,-60],'entry starts outside the opposite edge');
+animations.shift()();assert.equal(render().hit,'Transparent');assert.ok(children.every(p=>!p.switchingSide));
+setHand(2);assert.deepEqual(render().dx,[-60,-60]);
+setHand(1);animations.shift()();animations.shift()();
+assert.equal(render().align,'BottomStart','reversal during exit keeps the latest side');
+setHand(2);const stale=animations.shift();
+surface.chatInteractive=false;render();assert.equal(unsubscriptions,1,'quick toggle defers unsubscribe');
+surface.chatInteractive=true;render();stale();
+assert.equal(animations.length,0);assert.deepEqual(render().dx,[0,0]);assert.equal(render().hit,'Transparent');
+children[1].onContact(touch('Down',12));setHand(1);assert.equal(animations.length,0);
+surface.unreadMentions.count=0;render();assert.equal(animations.length,1,'removed mention releases its hold');
+animations.shift()();surface.aboutToDisappear();animations.shift()();
+flushTimers(ms=>ms>=1000);
+assert.equal(sensor,undefined);assert.equal(animations.length,0);
+ctx.powerAnimationDuration=()=>0;
+console.log('PASS: 16 arrow/mention margins at 14vp, badge alignment, handedness, holds, reversal and teardown.');
 const date=method('FloatingDateOverlay','initialRender');
 assert.doesNotMatch(date,/ifElseBranchUpdateFunction/,'date subtree is resident even before first label');
 assert.match(date,/no-hide-descendants/);assert.match(date,/state\.shown/);

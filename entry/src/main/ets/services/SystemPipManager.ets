@@ -35,6 +35,7 @@ export interface SystemPipOwnerConfig {
   initialControlStatuses?: Array<PipControlStatusSync>;
   onAttachPipSurface?: (surfaceId: string, width: number, height: number) => void;
   onDetachPipSurface?: (restored: boolean) => void;
+  onPipRestoreStarting?: () => void;
   onPipActiveChanged?: (active: boolean, restored: boolean) => void;
   onPipDismissed?: () => void;
   onControlEvent?: (event: PiPWindow.ControlEventParam) => void;
@@ -102,6 +103,60 @@ export class PipAudioCardNodeController extends NodeController {
     if (this.builderNode === null) {
       this.builderNode = new BuilderNode<[PipAudioCardParams]>(uiContext);
       this.builderNode.build(wrapBuilder(buildPipAudioCard), this.params);
+    } else {
+      this.builderNode.update(this.params);
+    }
+    return this.builderNode.getFrameNode();
+  }
+
+  dispose(): void {
+    this.builderNode?.dispose();
+    this.builderNode = null;
+  }
+}
+
+interface PipTextureVideoParams {
+  componentId: string;
+  controller: XComponentController;
+  onLoad: () => void;
+  onDestroy: () => void;
+}
+
+// 直播/通话走 libtgcalls_ohos.so 的 CPU 帧写入路径（OH_NativeWindow_GetBufferHandleFromNative
+// 读取 handle->virAddr）。HarmonyOS 上 XComponentType.SURFACE 的画中画 BufferHandle 的
+// virAddr 为 nullptr（仅支持硬件解码直出），只有 XComponentType.TEXTURE 提供可写 virAddr。
+// 通过 PiPConfiguration.customUIController 托管 TEXTURE XComponent，与全屏直播页/通话页一致。
+@Builder
+function buildPipTextureVideo(params: PipTextureVideoParams) {
+  XComponent({
+    id: params.componentId,
+    type: XComponentType.TEXTURE,
+    controller: params.controller
+  })
+    .width('100%')
+    .height('100%')
+    .backgroundColor('#FF000000')
+    .onLoad((): void => {
+      params.onLoad();
+    })
+    .onDestroy((): void => {
+      params.onDestroy();
+    })
+}
+
+class PipTextureVideoNodeController extends NodeController {
+  private builderNode: BuilderNode<[PipTextureVideoParams]> | null = null;
+  private params: PipTextureVideoParams;
+
+  constructor(params: PipTextureVideoParams) {
+    super();
+    this.params = params;
+  }
+
+  override makeNode(uiContext: UIContext): FrameNode | null {
+    if (this.builderNode === null) {
+      this.builderNode = new BuilderNode<[PipTextureVideoParams]>(uiContext);
+      this.builderNode.build(wrapBuilder(buildPipTextureVideo), this.params);
     } else {
       this.builderNode.update(this.params);
     }
@@ -402,32 +457,38 @@ export class VideoSurfaceNodeController extends NodeController {
   }
 }
 
+interface FreePipSurfaceHandlers {
+  onCreated: (surfaceId: string) => void;
+  onChanged: (surfaceId: string, width: number, height: number) => void;
+  onDestroyed: (surfaceId: string) => void;
+}
+
+// HarmonyOS ArkUI XComponent C++ 桥接在 OnAttachToMainTree 回调 XComponentController
+// 子类的 onSurface* 时，传入的 this 可能不含 JS 子类实例字段（实机 jscrash 2026-12-22：
+// `TypeError: undefined is not callable`）。与 PipSurfaceXComponentController 一致，
+// 所有回调必须走模块级分发，禁止在 onSurface* 中访问 `this.` 字段。
+let activeFreePipHandlers: FreePipSurfaceHandlers | null = null;
+
 class FreePipXComponentController extends XComponentController {
-  private onCreatedCb: (surfaceId: string) => void;
-  private onChangedCb: (surfaceId: string, width: number, height: number) => void;
-  private onDestroyedCb: (surfaceId: string) => void;
-
-  constructor(
-    onCreated: (surfaceId: string) => void,
-    onChanged: (surfaceId: string, width: number, height: number) => void,
-    onDestroyed: (surfaceId: string) => void
-  ) {
-    super();
-    this.onCreatedCb = onCreated;
-    this.onChangedCb = onChanged;
-    this.onDestroyedCb = onDestroyed;
-  }
-
   onSurfaceCreated(surfaceId: string): void {
-    this.onCreatedCb(surfaceId);
+    const handlers: FreePipSurfaceHandlers | null = activeFreePipHandlers;
+    if (handlers !== null) {
+      handlers.onCreated(surfaceId);
+    }
   }
 
   onSurfaceChanged(surfaceId: string, rect: SurfaceRect): void {
-    this.onChangedCb(surfaceId, Math.round(rect.surfaceWidth), Math.round(rect.surfaceHeight));
+    const handlers: FreePipSurfaceHandlers | null = activeFreePipHandlers;
+    if (handlers !== null) {
+      handlers.onChanged(surfaceId, Math.round(rect.surfaceWidth), Math.round(rect.surfaceHeight));
+    }
   }
 
   onSurfaceDestroyed(surfaceId: string): void {
-    this.onDestroyedCb(surfaceId);
+    const handlers: FreePipSurfaceHandlers | null = activeFreePipHandlers;
+    if (handlers !== null) {
+      handlers.onDestroyed(surfaceId);
+    }
   }
 }
 
@@ -435,8 +496,9 @@ class SystemPipManager {
   private owners: Map<string, SystemPipOwnerConfig> = new Map<string, SystemPipOwnerConfig>();
   private activeOwnerId: string | null = null;
   private controller: PiPWindow.PiPController | null = null;
-  private freePipNode: typeNode.XComponent | null = null;
   private freePipController: FreePipXComponentController | null = null;
+  private freePipHandlers: FreePipSurfaceHandlers | null = null;
+  private freePipTextureUiController: PipTextureVideoNodeController | null = null;
   private freePipSurfaceId: string = '';
   private freePipWidth: number = 0;
   private freePipHeight: number = 0;
@@ -723,32 +785,58 @@ class SystemPipManager {
     }
 
     const useAudioCard: boolean = owner.audioCard !== undefined;
+    const useTexturePip: boolean = owner.sharedNodeController === undefined && !useAudioCard;
     if (useAudioCard && owner.audioCard !== undefined) {
       this.audioCardController.update(owner.audioCard);
     }
     const dims: PipDimensions = normalizePipDimensions(owner.contentWidth, owner.contentHeight, useAudioCard);
     let createdFreeController: FreePipXComponentController | null = null;
-    if (owner.sharedNodeController === undefined) {
-      createdFreeController = new FreePipXComponentController(
-        (surfaceId: string): void => {
+    let createdFreeHandlers: FreePipSurfaceHandlers | null = null;
+    let createdTextureUiController: PipTextureVideoNodeController | null = null;
+    if (useTexturePip) {
+      createdFreeController = new FreePipXComponentController();
+      createdFreeHandlers = {
+        onCreated: (surfaceId: string): void => {
           if (gen !== this.creatingGeneration) { return; }
           this.handleFreePipSurfaceCreated(surfaceId);
         },
-        (surfaceId: string, width: number, height: number): void => {
+        onChanged: (surfaceId: string, width: number, height: number): void => {
           if (gen !== this.creatingGeneration) { return; }
           this.handleFreePipSurfaceChanged(surfaceId, width, height);
         },
-        (surfaceId: string): void => {
+        onDestroyed: (surfaceId: string): void => {
           if (gen !== this.creatingGeneration) { return; }
           this.handleFreePipSurfaceDestroyed(surfaceId);
         }
-      );
+      };
+      activeFreePipHandlers = createdFreeHandlers;
+      const boundCtrl: FreePipXComponentController = createdFreeController;
+      createdTextureUiController = new PipTextureVideoNodeController({
+        componentId: `pip_texture_${gen}`,
+        controller: boundCtrl,
+        onLoad: (): void => {
+          if (gen !== this.creatingGeneration) { return; }
+          let sid: string = '';
+          try {
+            sid = boundCtrl.getXComponentSurfaceId();
+          } catch (_) {}
+          if (sid !== '') {
+            this.handleFreePipSurfaceCreated(sid);
+          }
+        },
+        onDestroy: (): void => {
+          if (gen !== this.creatingGeneration) { return; }
+          if (this.freePipSurfaceId !== '') {
+            this.handleFreePipSurfaceDestroyed(this.freePipSurfaceId);
+          }
+        }
+      });
     }
     const pipConfig: PiPWindow.PiPConfiguration = {
       context: abilityContext,
       componentController: owner.sharedNodeController !== undefined
         ? owner.sharedNodeController.xComponentController
-        : (createdFreeController as FreePipXComponentController),
+        : new XComponentController(),
       templateType: owner.templateType,
       contentWidth: dims.width,
       contentHeight: dims.height,
@@ -759,34 +847,27 @@ class SystemPipManager {
     }
     if (useAudioCard) {
       pipConfig.customUIController = this.audioCardController;
+    } else if (createdTextureUiController !== null) {
+      pipConfig.customUIController = createdTextureUiController;
     }
 
     let created: PiPWindow.PiPController;
-    let createdFreeNode: typeNode.XComponent | null = null;
     try {
       if (owner.sharedNodeController !== undefined && uiContext !== null) {
         const contentNode: typeNode.XComponent = owner.sharedNodeController.ensureNode(uiContext);
         created = await PiPWindow.create(pipConfig, contentNode);
-      } else if (uiContext !== null) {
-        // Live/Call PiP needs a real unmounted typeNode.XComponent so HarmonyOS
-        // actually creates a render surface and fires onSurfaceCreated; passing
-        // a bare XComponentController to 1-arg PiPWindow.create yields an empty
-        // surfaceId and a permanently black PiP window.
+      } else {
         this.freePipSurfaceId = '';
         this.freePipWidth = 0;
         this.freePipHeight = 0;
-        createdFreeNode = typeNode.createNode(uiContext, 'XComponent', {
-          type: XComponentType.SURFACE,
-          controller: createdFreeController as FreePipXComponentController
-        });
-        createdFreeNode.attribute.width('100%').height('100%');
-        created = await PiPWindow.create(pipConfig, createdFreeNode);
-      } else {
         created = await PiPWindow.create(pipConfig);
       }
     } catch (caught) {
-      if (createdFreeNode !== null) {
-        try { createdFreeNode.dispose(); } catch (_) {}
+      if (createdFreeHandlers !== null && activeFreePipHandlers === createdFreeHandlers) {
+        activeFreePipHandlers = null;
+      }
+      if (createdTextureUiController !== null) {
+        try { createdTextureUiController.dispose(); } catch (_) {}
       }
       const err = caught as BusinessError;
       logE(`SystemPipManager.create(${owner.ownerId}) failed code=${err?.code}: ${err?.message}`);
@@ -794,15 +875,19 @@ class SystemPipManager {
     }
 
     if (gen !== this.creatingGeneration || !this.owners.has(owner.ownerId)) {
-      this.releaseDetachedController(created, createdFreeNode);
+      if (createdFreeHandlers !== null && activeFreePipHandlers === createdFreeHandlers) {
+        activeFreePipHandlers = null;
+      }
+      this.releaseDetachedController(created, createdTextureUiController);
       return;
     }
 
     const latest: SystemPipOwnerConfig = this.owners.get(owner.ownerId) ?? owner;
     this.activeOwnerId = owner.ownerId;
     this.controller = created;
-    this.freePipNode = createdFreeNode;
-    this.freePipController = createdFreeNode !== null ? createdFreeController : null;
+    this.freePipController = createdFreeController;
+    this.freePipHandlers = createdFreeHandlers;
+    this.freePipTextureUiController = createdTextureUiController;
     this.boundStructureKey = this.structureKeyOf(latest);
     this.attachedSurfaceId = '';
     this.restoring = false;
@@ -860,6 +945,7 @@ class SystemPipManager {
         this.freeSurfaceReattached = true;
         owner.onDetachPipSurface?.(true);
       }
+      owner.onPipRestoreStarting?.();
       return;
     }
     if (state === PiPWindow.PiPState.ABOUT_TO_STOP) {
@@ -1001,10 +1087,15 @@ class SystemPipManager {
     const prior: Promise<void> | null = this.pendingTeardown;
     this.creatingGeneration++;
     const ctrl = this.controller;
-    const freeNode = this.freePipNode;
+    const oldHandlers = this.freePipHandlers;
+    const oldTextureUi = this.freePipTextureUiController;
     this.controller = null;
-    this.freePipNode = null;
     this.freePipController = null;
+    this.freePipHandlers = null;
+    this.freePipTextureUiController = null;
+    if (oldHandlers !== null && activeFreePipHandlers === oldHandlers) {
+      activeFreePipHandlers = null;
+    }
     this.freePipSurfaceId = '';
     this.freePipWidth = 0;
     this.freePipHeight = 0;
@@ -1029,8 +1120,8 @@ class SystemPipManager {
       }
       this.programStoppingOwnerId = null;
       this.finishPipStop(owner, false);
-      if (freeNode !== null) {
-        try { freeNode.dispose(); } catch (_) {}
+      if (oldTextureUi !== null) {
+        try { oldTextureUi.dispose(); } catch (_) {}
       }
     })();
     this.pendingTeardown = runPromise;
@@ -1045,19 +1136,19 @@ class SystemPipManager {
 
   private releaseDetachedController(
     ctrl: PiPWindow.PiPController,
-    freeNode: typeNode.XComponent | null = null
+    textureUi: PipTextureVideoNodeController | null = null
   ): void {
     try {
       ctrl.setAutoStartEnabled(false);
       this.detachControllerListeners(ctrl);
       ctrl.stopPiP().catch((): void => {}).finally((): void => {
-        if (freeNode !== null) {
-          try { freeNode.dispose(); } catch (_) {}
+        if (textureUi !== null) {
+          try { textureUi.dispose(); } catch (_) {}
         }
       });
     } catch (_) {
-      if (freeNode !== null) {
-        try { freeNode.dispose(); } catch (_) {}
+      if (textureUi !== null) {
+        try { textureUi.dispose(); } catch (_) {}
       }
     }
   }

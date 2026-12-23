@@ -1,7 +1,9 @@
 import { image } from '@kit.ImageKit';
 import { sendableImage } from '@kit.ImageKit';
 import { taskpool } from '@kit.ArkTS';
-import { decodeSendable } from './pixelDecodeTask';
+import { decodeAvatarSendable, decodeSendable } from './pixelDecodeTask';
+import { AvatarDecodeOutput } from './avatarDecodeOutput';
+import { adaptCircularAvatarRgba, AvatarCornerAdaptResult } from './avatarCornerAdapt';
 import { logE } from './log';
 import { pixelCacheKey } from './pixelCacheKey';
 import { IMAGE_CAP_BYTES, imagePixelLimitNow } from './nativePixelArbiter';
@@ -48,6 +50,8 @@ export interface PixelRequest {
   // 看不出来；单张大图和查看器不开。**带 alpha 的源一律不能开**——565 没有透明
   // 通道，PNG 贴上去会变成实心底。相册成员在 Telegram 侧一律是 JPEG。
   opaque: boolean;
+  // 头像专用：在工作线程离线识别「白/黑/透明四角圆头像」并智能补角或标记退回纯圆。
+  avatarAdapt?: boolean;
 }
 
 // Handed straight back to the caller, so retaining never has to look the entry
@@ -63,6 +67,7 @@ export class PixelHandle {
   readonly pixelMap: image.PixelMap;
   readonly width: number;
   readonly height: number;
+  readonly avatarCircleFallback: boolean;
   bytes: number = 0;
   // One reference is held by the cache itself while the entry is in the map,
   // plus one per component currently showing it. Pixels are freed when the
@@ -74,11 +79,15 @@ export class PixelHandle {
   // it out of the LRU would just buy that cost back on the next chat open.
   pinned: boolean = false;
 
-  constructor(pixelMap: image.PixelMap, bytes: number, width: number = 0, height: number = 0) {
+  constructor(
+    pixelMap: image.PixelMap, bytes: number, width: number = 0, height: number = 0,
+    avatarCircleFallback: boolean = false
+  ) {
     this.pixelMap = pixelMap;
     this.bytes = bytes;
     this.width = width;
     this.height = height;
+    this.avatarCircleFallback = avatarCircleFallback;
   }
 }
 
@@ -159,7 +168,7 @@ let holderReleaseTimer: number = -1;
 // 规则本身在 util/pixelCacheKey（纯函数 + 回归测试）：像素格式必须进 key，
 // 同一个文件同一个尺寸下 565 与 8888 是两份不同的位图。
 function keyOf(req: PixelRequest): string {
-  return pixelCacheKey(req.path, req.width, req.height, req.opaque);
+  return pixelCacheKey(req.path, req.width, req.height, req.opaque, req.avatarAdapt === true);
 }
 
 // Map iterates in insertion order, so the first live entry is the oldest.
@@ -329,15 +338,27 @@ async function decode(req: PixelRequest, key: string): Promise<PixelHandle | und
     // photos entering the viewport in one frame spent ~40ms of that frame
     // decoding — the dropped frames seen while scrolling a media-heavy chat.
     // `await` alone does not move work off the thread; TaskPool does.
-    const sendablePixelMap = await taskpool.execute(
-      decodeSendable, req.path, req.width, req.height, req.opaque
-    ) as sendableImage.PixelMap | undefined;
+    let sendablePixelMap: sendableImage.PixelMap | undefined = undefined;
+    let avatarCircleFallback: boolean = false;
+    if (req.avatarAdapt === true) {
+      const out = await taskpool.execute(
+        decodeAvatarSendable, req.path, req.width, req.height
+      ) as AvatarDecodeOutput | undefined;
+      if (out !== undefined) {
+        sendablePixelMap = out.pixelMap;
+        avatarCircleFallback = out.circleFallback;
+      }
+    } else {
+      sendablePixelMap = await taskpool.execute(
+        decodeSendable, req.path, req.width, req.height, req.opaque
+      ) as sendableImage.PixelMap | undefined;
+    }
     if (sendablePixelMap === undefined) {
       return undefined;
     }
     const pixelMap: image.PixelMap = sendableImage.convertToPixelMap(sendablePixelMap);
     const decoded = await pixelMap.getImageInfo();
-    return insertDecoded(key, pixelMap, decoded);
+    return insertDecoded(key, pixelMap, decoded, avatarCircleFallback);
   } catch (e) {
     logE(`pixelCache decode(${req.path}) failed: ${e}`);
     return undefined;
@@ -345,11 +366,14 @@ async function decode(req: PixelRequest, key: string): Promise<PixelHandle | und
 }
 
 // 解码结果入缓存：异步（taskpool）与同步（loadPixelMapSync）两条路共用。
-function insertDecoded(key: string, pixelMap: image.PixelMap, decoded: image.ImageInfo): PixelHandle {
+function insertDecoded(
+  key: string, pixelMap: image.PixelMap, decoded: image.ImageInfo,
+  avatarCircleFallback: boolean = false
+): PixelHandle {
   // stride, not width: DMA rows are padded to a hardware alignment, and the
   // padding is real memory this budget has to account for.
   const bytes = Math.max(1, decoded.stride) * Math.max(1, decoded.size.height);
-  const entry = new PixelHandle(pixelMap, bytes, decoded.size.width, decoded.size.height);
+  const entry = new PixelHandle(pixelMap, bytes, decoded.size.width, decoded.size.height, avatarCircleFallback);
   cache.set(key, entry);
   usedBytes += bytes;
   // The extra reference covers the hand-off: eviction below (or any eviction
@@ -388,12 +412,34 @@ export function loadPixelMapSync(req: PixelRequest): PixelHandle | undefined {
     const syncOpts: image.DecodingOptions = {
       desiredSize: { width: req.width, height: req.height }
     };
-    if (req.opaque) {
+    if (req.avatarAdapt === true) {
+      syncOpts.editable = true;
+      syncOpts.desiredPixelFormat = image.PixelMapFormat.RGBA_8888;
+    } else if (req.opaque) {
       syncOpts.desiredPixelFormat = image.PixelMapFormat.RGB_565;
     }
     const pixelMap: image.PixelMap = source.createPixelMapSync(syncOpts);
     const decoded: image.ImageInfo = pixelMap.getImageInfoSync();
-    const entry = insertDecoded(key, pixelMap, decoded);
+    let avatarCircleFallback: boolean = false;
+    if (req.avatarAdapt === true) {
+      try {
+        const byteCount: number = pixelMap.getPixelBytesNumber();
+        if (decoded.size.width >= 24 && decoded.size.height >= 24 &&
+          byteCount === decoded.size.width * decoded.size.height * 4) {
+          const buf: ArrayBuffer = new ArrayBuffer(byteCount);
+          pixelMap.readPixelsToBufferSync(buf);
+          const adapt: AvatarCornerAdaptResult = adaptCircularAvatarRgba(
+            new Uint8Array(buf), decoded.size.width, decoded.size.height
+          );
+          if (adapt.modified) {
+            pixelMap.writeBufferToPixelsSync(buf);
+          } else if (adapt.kind === 'circle_fallback') {
+            avatarCircleFallback = true;
+          }
+        }
+      } catch (_e) { /* 回退原图 */ }
+    }
+    const entry = insertDecoded(key, pixelMap, decoded, avatarCircleFallback);
     const task = pending.get(key);
     if (task !== undefined && !task.started) {
       removeQueued(task);

@@ -482,7 +482,11 @@ function handleInternalLinkType(context: common.UIAbilityContext, type: TdObject
     return;
   }
   if (typeName === 'internalLinkTypeNewGroupChat') {
-    pushUrl({ url: 'pages/main/NewGroupPage' });
+    pushUrl({ url: 'pages/main/NewGroupPage', params: { 'initialKind': 'group' } });
+    return;
+  }
+  if (typeName === 'internalLinkTypeNewChannelChat') {
+    pushUrl({ url: 'pages/main/NewGroupPage', params: { 'initialKind': 'channel' } });
     return;
   }
   if (typeName === 'internalLinkTypeSettings') {

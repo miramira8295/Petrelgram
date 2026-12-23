@@ -24,7 +24,7 @@ import { applyDefaultOrientation } from '../util/appOrientation';
 import { KEY_APP_DARK, darkResourceMode } from '../util/theme';
 import { recomputeAppearance } from '../util/appearance';
 import {
-  getTdClient, initTdKit, refreshHomeActiveStates, resetDownloadSession, setTdOnlineState, setUiAbilityContext
+  getActiveTdAccountSlot, getTdClient, initTdKit, refreshHomeActiveStates, resetDownloadSession, setTdOnlineState, setUiAbilityContext
 } from '../tdkit/Globals';
 import { installStringsFromContext, invalidateStringCache } from '../util/strings';
 import { clearLinkPreviewPresentationCache } from '../util/linkPreview';
@@ -45,12 +45,13 @@ import { updateChecker } from '../services/UpdateChecker';
 import { syncWebBridgeFromTd } from '../services/WebProxyBridge';
 import { liveLocation } from '../services/LiveLocationService';
 import { floatingLiveWindow } from '../pages/chat/LiveFloatingWindow';
+import { suspendHoldingHandSensor } from '../pages/chat/ChatHoldingHand';
 import { setInlinePhotoTargetPx } from '../util/formatMsgContent';
 import { trimPixelCache } from '../util/pixelCache';
 import { settleParkedWallpaperPins } from '../util/wallpaperPins';
 import { startShareTargetService } from '../services/ShareTargetService';
 import {
-  contactChatIdOf, isShareWant, parseShareWant, stashPendingShare
+  ShareContactTarget, contactTargetOf, isShareWant, parseShareWant, stashPendingShare
 } from '../services/ShareInbox';
 import { initShareHandoff, takeShareHandoff } from '../services/ShareHandoff';
 import { initShareSendMode, readShareSendMode } from '../services/ShareSendModeStore';
@@ -204,23 +205,32 @@ export default class EntryAbility extends UIAbility {
     // 的 chatId，直接进那个会话；拿不到就是 0，进应用自己挑。
     const request = ++this.shareRequest;
     this.shareReadFailed = false;
-    const target: Promise<number> = contactChatIdOf(want);
-    parseShareWant(want, this.context.cacheDir).then(
-      (payload: SharedPayload | null): void => {
+    const startAccountSlot: string = this.activeShareAccountSlot();
+    const target: Promise<ShareContactTarget> = this.resolveShareContact(want);
+    // 必须等内容解析与推荐联系人信息两者同时就绪后再原子暂存并发布，
+    // 防止新批次尚未查完推荐联系人时，旧路由或登录就绪把新内容发给上一批目标。
+    Promise.all([parseShareWant(want, this.context.cacheDir), target]).then(
+      (results: [SharedPayload | null, ShareContactTarget]): void => {
         if (request !== this.shareRequest) { return; }
+        const payload: SharedPayload | null = results[0];
+        const contact: ShareContactTarget = results[1];
         if (payload === null) {
           this.shareReadFailed = true;
           this.showShareReadFailure();
           return;
         }
-        stashPendingShare(payload);
-        // 意图框架推荐的联系人：用户在系统面板上直接点了某个头像，意图与
-        // 面板里点头像一致，按记住的那一档走。
-        target.then((chatId: number): void => {
-          if (request === this.shareRequest) {
-            this.publishShare(chatId, chatId !== 0 && isAutoSend(readShareSendMode()));
-          }
-        });
+        const currentSlot: string = this.activeShareAccountSlot();
+        const accountChanged: boolean =
+          startAccountSlot !== '' && currentSlot !== '' && startAccountSlot !== currentSlot;
+        const ownerMismatch: boolean = contact.chatId !== 0 &&
+          contact.accountSlotId !== '' && currentSlot !== '' && contact.accountSlotId !== currentSlot;
+        const ownerUnverified: boolean = contact.chatId !== 0 &&
+          currentSlot !== '' && contact.accountSlotId === '';
+        const resolvedChatId: number =
+          (accountChanged || ownerMismatch || ownerUnverified) ? 0 : contact.chatId;
+        const autoSend: boolean = resolvedChatId !== 0 && isAutoSend(readShareSendMode());
+        const batchId: number = stashPendingShare(payload, currentSlot);
+        this.publishShare(resolvedChatId, autoSend, batchId, currentSlot);
       });
   }
 
@@ -228,10 +238,26 @@ export default class EntryAbility extends UIAbility {
     if (this.contentLoaded && this.shareReadFailed) {
       this.shareReadFailed = false;
       showToast($r('app.string.share_failed'));
+      try {
+        AppStorage.setOrCreate('shareReadFailureEpoch', 0);
+        AppStorage.setOrCreate('shareReadFailureEpoch', Date.now());
+      } catch (_e) { /* host test sandbox */ }
     }
   }
 
   // 来路 B。返回 true 表示这个 want 是面板交接，不要再走解析那条路。
+  private activeShareAccountSlot(): string {
+    try {
+      return getActiveTdAccountSlot();
+    } catch (_e) {
+      return '';
+    }
+  }
+
+  private resolveShareContact(want: Want): Promise<ShareContactTarget> {
+    return contactTargetOf(want);
+  }
+
   private stashHandoffShare(want: Want): boolean {
     const flagged: boolean = want.parameters !== undefined &&
       (want.parameters['shareHandoff'] as boolean | undefined) === true;
@@ -244,15 +270,20 @@ export default class EntryAbility extends UIAbility {
       // 用户看到的是应用正常打开，比弹一句看不懂的错误好。
       return true;
     }
-    stashPendingShare(handoff.payload);
-    this.publishShare(handoff.chatId, handoff.autoSend);
+    const currentSlot: string = this.activeShareAccountSlot();
+    const batchId: number = stashPendingShare(handoff.payload, currentSlot);
+    this.publishShare(handoff.chatId, handoff.autoSend, batchId, currentSlot);
     return true;
   }
 
   // 清零-再置位，与 pendingDeepLink 同一套路：连着分享两次同样的东西
-  // 也要能各触发一次路由。chatId 必须在 epoch 之前写：Index 监听的是 epoch，
-  // 翻到它的那一刻两个值都得就位（与 stashNotifyTarget 同一顺序约束）。
-  private publishShare(chatId: number, autoSend: boolean): void {
+  // 也要能各触发一次路由。所有元数据必须在 epoch 之前写完。
+  private publishShare(
+    chatId: number, autoSend: boolean, batchId: number = 0, accountSlot: string = ''
+  ): void {
+    AppStorage.setOrCreate('pendingShareCapacityChatId', 0);
+    AppStorage.setOrCreate('pendingShareBatchId', batchId);
+    AppStorage.setOrCreate('pendingShareAccountSlot', accountSlot);
     AppStorage.setOrCreate('pendingShareAutoSend', autoSend);
     AppStorage.setOrCreate('pendingShareChatId', chatId);
     AppStorage.setOrCreate('pendingShareEpoch', 0);
@@ -916,8 +947,8 @@ export default class EntryAbility extends UIAbility {
     const now = Date.now();
     if (shouldTrimNow(limit, this.lastCacheTrimAt, now)) {
       this.lastCacheTrimAt = now;
-      // applyCacheLimit 内部已吞掉 TdError，这里的 catch 只兜底 Promise 层面的意外异常。
-      applyCacheLimit(limit).catch((e: Error): void => {
+      // applyCacheLimit 内部会先加载当前账号例外群名单（读取失败时跳过整理），传入 exclude_chat_ids 保护例外群。
+      applyCacheLimit(limit, this.context).catch((e: Error): void => {
         logE(`EntryAbility cache trim failed: ${e.message}`);
       });
     }
@@ -936,6 +967,7 @@ export default class EntryAbility extends UIAbility {
     // 日志平时攒够 300 行才落盘，后台被回收时最后那几行就没了——正好是出事的
     // 那几行。诊断页现在没有入口，这份落盘就是唯一能拿到的现场。
     flushDiagLog();
+    suspendHoldingHandSensor();
     // 解码后的位图很占内存（几十 MB 量级），后台留着只会抬高被系统查杀的概率。
     // 还挂在组件上的那些由引用计数保住，回前台重新解码代价很小。
     // 后台不拖着"已无 owner、还在 2 秒宽限期里"的壁纸光栅：先把它们结清，

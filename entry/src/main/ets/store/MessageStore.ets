@@ -259,6 +259,7 @@ export interface TextSendOptions {
   clearDraft?: boolean;
   silent?: boolean;
   sendDate?: number;
+  active?: () => boolean;
 }
 
 export interface MediaSendItem {
@@ -2481,7 +2482,7 @@ export class MessageStore {
       const beforeSend = clear === null ? undefined : (): void => {
         if (commitPendingDraftClear(clear)) { content['clear_draft'] = true; }
       };
-      const message = await sendWithChatPermissions(this.client, req, undefined, undefined, beforeSend);
+      const message = await sendWithChatPermissions(this.client, req, undefined, options.active, beforeSend);
       if (immediate) {
         const pendingId = (message['id'] as number | undefined) ?? 0;
         if (pendingId !== 0 && !this.retiredOutgoingIds.get(pendingId)) { this.sendStartedAt.set(pendingId, sentAt); }
@@ -2787,7 +2788,10 @@ export class MessageStore {
     });
   }
 
-  async sendDocumentAsync(path: string, caption: string, entities: TdObject[] = [], parseMarkdown: boolean = false): Promise<void> {
+  async sendDocumentAsync(
+    path: string, caption: string, entities: TdObject[] = [], parseMarkdown: boolean = false,
+    active?: () => boolean
+  ): Promise<void> {
     const pendingTopic = this.pendingTopicForSend(caption);
     if (pendingTopic !== null && !(await pendingTopic)) {
       throw new TdError(-1, 'failed to create bot topic');
@@ -2803,7 +2807,7 @@ export class MessageStore {
     req['input_message_content'] = content;
     this.applyTopicScope(req);
     noteOutgoingChat(this.chatId);
-    return sendWithChatPermissions(this.client, req).then((m: TdObject) => {
+    return sendWithChatPermissions(this.client, req, undefined, active).then((m: TdObject) => {
       this.publishOutgoing(buildMessageEntry(m, this.users));
       // Media returned by sendMessage still needs the same local-file
       // resolution as history/new-message entries. Omitting this left a newly
@@ -2814,7 +2818,9 @@ export class MessageStore {
   }
 
   // Shared sendMessage plumbing for media content types.
-  private async sendContent(content: TdObject, tag: string, replyToId: number = 0, strict: boolean = false): Promise<number> {
+  private async sendContent(
+    content: TdObject, tag: string, replyToId: number = 0, strict: boolean = false, active?: () => boolean
+  ): Promise<number> {
     const captionObj = content['caption'] as TdObject | undefined;
     const hint: string = (captionObj?.['text'] as string | undefined) ?? '';
     const pendingTopic = this.pendingTopicForSend(hint);
@@ -2833,7 +2839,7 @@ export class MessageStore {
       req['reply_to'] = replyTo;
     }
     this.applyTopicScope(req);
-    return sendWithChatPermissions(this.client, req).then((m: TdObject): number => {
+    return sendWithChatPermissions(this.client, req, undefined, active).then((m: TdObject): number => {
       this.publishOutgoing(buildMessageEntry(m, this.users));
       this.requestPhotos();
       this.notifySoon();
@@ -3066,14 +3072,17 @@ export class MessageStore {
     });
   }
 
-  async sendAudioAsync(path: string, caption: string, entities: TdObject[] = [], parseMarkdown: boolean = false): Promise<void> {
+  async sendAudioAsync(
+    path: string, caption: string, entities: TdObject[] = [], parseMarkdown: boolean = false,
+    active?: () => boolean
+  ): Promise<void> {
     const content: TdObject = { '@type': 'inputMessageAudio' };
     content['audio'] = MessageStore.wrapInputFile(
       'inputAudio', 'audio', MessageStore.localFile(path));
     if (caption !== '') {
       content['caption'] = parseMarkdown ? await parseComposeMarkdown(this.client, caption, entities) : composeFormattedText(caption, entities);
     }
-    return this.sendContent(content, 'sendAudio', 0, true).then((): void => {});
+    return this.sendContent(content, 'sendAudio', 0, true, active).then((): void => {});
   }
 
   sendDice(emoji: string): void {
@@ -3279,7 +3288,7 @@ export class MessageStore {
   // must use sendMessageAlbum; sending them one-by-one loses media_album_id and
   // the receiver can never render a real Telegram album.
   async sendMedia(items: MediaSendItem[], caption: string, replyToId: number = 0,
-    entities: TdObject[] = [], parseMarkdown: boolean = false): Promise<void> {
+    entities: TdObject[] = [], parseMarkdown: boolean = false, active?: () => boolean): Promise<void> {
     if (items.length === 0) { return; }
     // Check the entire mixed selection before sending its first GIF/photo/video.
     try {
@@ -3290,11 +3299,19 @@ export class MessageStore {
       showSendPermissionError(error as Error);
       throw error as Error;
     }
+    if (active !== undefined && !active()) {
+      throw new Error('send session ended');
+    }
     const formatted = parseMarkdown ? await parseComposeMarkdown(this.client, caption, entities) : composeFormattedText(caption, entities);
-    return this.sendMediaChecked(items, formatted['text'] as string, replyToId, formatted['entities'] as TdObject[]);
+    if (active !== undefined && !active()) {
+      throw new Error('send session ended');
+    }
+    return this.sendMediaChecked(items, formatted['text'] as string, replyToId, formatted['entities'] as TdObject[], active);
   }
 
-  private async sendMediaChecked(items: MediaSendItem[], caption: string, replyToId: number, entities: TdObject[]): Promise<void> {
+  private async sendMediaChecked(
+    items: MediaSendItem[], caption: string, replyToId: number, entities: TdObject[], active?: () => boolean
+  ): Promise<void> {
     if (items.length === 0) {
       return Promise.resolve();
     }
@@ -3309,9 +3326,9 @@ export class MessageStore {
       const rest: MediaSendItem[] = items.filter(
         (item: MediaSendItem): boolean => animations.indexOf(item) < 0);
       // 配文跟着第一条走：先发的那一条带上它，与全是照片时的行为一致。
-      return this.sendAnimations(animations, rest.length === 0 ? caption : '', replyToId, entities)
+      return this.sendAnimations(animations, rest.length === 0 ? caption : '', replyToId, entities, active)
         .then((): Promise<void> =>
-          rest.length === 0 ? Promise.resolve() : this.sendMediaChecked(rest, caption, replyToId, entities));
+          rest.length === 0 ? Promise.resolve() : this.sendMediaChecked(rest, caption, replyToId, entities, active));
     }
     const contents: TdObject[] = [];
     for (let i = 0; i < items.length; i++) {
@@ -3336,7 +3353,7 @@ export class MessageStore {
       throw new TdError(-1, 'failed to create bot topic');
     }
     this.applyTopicScope(req);
-    return sendWithChatPermissions(this.client, req).then((result: TdObject): void => {
+    return sendWithChatPermissions(this.client, req, undefined, active).then((result: TdObject): void => {
       const sent: TdObject[] = items.length > 1
         ? ((result['messages'] as TdObject[] | undefined) ?? [])
         : [result];
@@ -3363,12 +3380,12 @@ export class MessageStore {
   // 逐条发出本地 GIF。相册装不下它们，只能一条一条来（Telegram 官方客户端
   // 在混选时也是这么做的：GIF 单独成条，其余合成相册）。
   private sendAnimations(items: MediaSendItem[], caption: string,
-      replyToId: number, entities: TdObject[]): Promise<void> {
+      replyToId: number, entities: TdObject[], active?: () => boolean): Promise<void> {
     let chain: Promise<void> = Promise.resolve();
     for (let i = 0; i < items.length; i++) {
       const item: MediaSendItem = items[i];
       const own: string = i === 0 ? caption : '';
-      chain = chain.then((): Promise<void> => this.sendOneAnimation(item, own, replyToId, true, entities));
+      chain = chain.then((): Promise<void> => this.sendOneAnimation(item, own, replyToId, true, entities, active));
     }
     return chain.catch((e: TdError): Promise<void> => {
       logE(`MessageStore.sendAnimations failed: ${e.message}`);
@@ -3378,7 +3395,7 @@ export class MessageStore {
 
   // wrapped=true 发包装形状，被库拒了（旧 schema 不认 inputAnimation）再裸发一次。
   private async sendOneAnimation(item: MediaSendItem, caption: string, replyToId: number,
-    wrapped: boolean, entities: TdObject[]): Promise<void> {
+    wrapped: boolean, entities: TdObject[], active?: () => boolean): Promise<void> {
     const pendingTopic = this.pendingTopicForSend(caption);
     if (pendingTopic !== null && !(await pendingTopic)) {
       throw new TdError(-1, 'failed to create bot topic');
@@ -3394,14 +3411,14 @@ export class MessageStore {
       req['reply_to'] = replyTo;
     }
     this.applyTopicScope(req);
-    return sendWithChatPermissions(this.client, req).then((sent: TdObject): void => {
+    return sendWithChatPermissions(this.client, req, undefined, active).then((sent: TdObject): void => {
       this.publishOutgoing(buildMessageEntry(sent, this.users));
       this.resolveReplies();
       this.notifySoon();
     }).catch((e: TdError): Promise<void> => {
       if (wrapped && animationShapeRejected(e.message)) {
         logW(`MessageStore.sendAnimation wrapped rejected (${e.message}), retrying bare`);
-        return this.sendOneAnimation(item, caption, replyToId, false, entities);
+        return this.sendOneAnimation(item, caption, replyToId, false, entities, active);
       }
       return Promise.reject(e);
     });

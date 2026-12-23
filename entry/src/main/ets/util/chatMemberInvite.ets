@@ -6,18 +6,32 @@ export type MemberInviteClient = (request: TdRequest, timeoutMs: number) => Prom
 export interface MemberInviteContext {
   title: string;
   canInvite: boolean;
+  canManageInviteLinks?: boolean;
   selfUserId: number;
   maxSelectable: number;
   isBasicGroup: boolean;
   isChannel?: boolean;
   memberCount?: number;
   channelDirectAddBlocked?: boolean;
+  existingMemberIds?: number[];
 }
 
 export interface MemberInviteResult {
   addedUserIds: number[];
   failedUserIds: number[];
   existingUserIds: number[];
+}
+
+export interface MemberInviteDetailedResult {
+  addedUserIds: number[];
+  failedUserIds: number[];
+  existingUserIds: number[];
+  uncertainUserIds: number[];
+  notAttemptedUserIds: number[];
+  stage: 'done' | 'preflight' | 'invite';
+  errorMessage: string;
+  isTimeout: boolean;
+  isChannelLimit: boolean;
 }
 
 export function isPresentChatMember(status: TdObject | undefined): boolean {
@@ -66,7 +80,12 @@ export async function loadMemberInviteContext(client: MemberInviteClient, chatId
   requireActive(active);
   const isChannel = !basic && group['is_channel'] === true;
   const memberCount = (group['member_count'] as number | undefined) ?? 0;
-  const canInvite = canInviteChatMembers(group['status'] as TdObject | undefined,
+  const statusObj = group['status'] as TdObject | undefined;
+  const statusType = (statusObj?.['@type'] as string | undefined) ?? '';
+  const adminRights = statusObj?.['rights'] as TdObject | undefined;
+  const canManageInviteLinks = statusType === 'chatMemberStatusCreator' ||
+    (statusType === 'chatMemberStatusAdministrator' && (adminRights?.['can_invite_users'] === true));
+  const canInvite = canInviteChatMembers(statusObj,
     chat['permissions'] as TdObject | undefined, isChannel);
   if (!canInvite) { throw new Error('CHAT_ADMIN_REQUIRED'); }
   const me = await client({ '@type': 'getMe' } as TdRequest, 12000);
@@ -88,6 +107,7 @@ export async function loadMemberInviteContext(client: MemberInviteClient, chatId
   return {
     title: (chat['title'] as string | undefined) ?? '',
     canInvite,
+    canManageInviteLinks,
     selfUserId: (me['id'] as number | undefined) ?? 0,
     maxSelectable,
     isBasicGroup: basic,
@@ -108,48 +128,113 @@ export function parseMemberInviteResult(result: TdObject, userIds: number[],
     addedUserIds: userIds.filter((id: number): boolean => failedUserIds.indexOf(id) < 0) };
 }
 
-// 选人期间权限/成员关系可能变化。提交前重新查询，且在每个 await 后检查原账号/页面。
-export async function submitMemberInvites(client: MemberInviteClient, chatId: number, selectedIds: number[],
-  active: () => boolean, forwardLimit: number = 0): Promise<MemberInviteResult> {
-  const context = await loadMemberInviteContext(client, chatId, active);
-  if (context.channelDirectAddBlocked) { throw new Error('CHANNEL_DIRECT_ADD_LIMIT'); }
-  const ids = Array.from(new Set(selectedIds)).filter((id: number): boolean => id > 0 && id !== context.selfUserId);
+// 分批增量结算版：区分预检阶段（只读核验）与实际加人阶段；分批中途失败或超时时
+// 完整保留此前批次的 addedUserIds / existingUserIds，并准确划分待核对与未开始名单。
+export async function submitMemberInvitesDetailed(
+  client: MemberInviteClient, chatId: number, selectedIds: number[],
+  active: () => boolean, forwardLimit: number = 0
+): Promise<MemberInviteDetailedResult> {
+  const uniqueSelected = Array.from(new Set(selectedIds)).filter((id: number): boolean => id > 0);
+  let context: MemberInviteContext;
+  try {
+    context = await loadMemberInviteContext(client, chatId, active);
+  } catch (err) {
+    const msg = (err as Error).message ?? '';
+    if (msg === 'INVITE_SESSION_CHANGED') { throw err as Error; }
+    return {
+      addedUserIds: [],
+      failedUserIds: [],
+      existingUserIds: [],
+      uncertainUserIds: [],
+      notAttemptedUserIds: uniqueSelected,
+      stage: 'preflight',
+      errorMessage: msg,
+      isTimeout: requestOutcomeUncertain(msg),
+      isChannelLimit: false
+    };
+  }
+  if (context.channelDirectAddBlocked) {
+    return {
+      addedUserIds: [],
+      failedUserIds: [],
+      existingUserIds: [],
+      uncertainUserIds: [],
+      notAttemptedUserIds: uniqueSelected,
+      stage: 'preflight',
+      errorMessage: 'CHANNEL_DIRECT_ADD_LIMIT',
+      isTimeout: false,
+      isChannelLimit: true
+    };
+  }
+
+  const ids = uniqueSelected.filter((id: number): boolean => id !== context.selfUserId);
   const existingUserIds: number[] = [];
   const pending: number[] = [];
-  for (let offset = 0; offset < ids.length; offset += 6) {
-    requireActive(active);
-    const batch = ids.slice(offset, offset + 6);
-    const present = await Promise.all(batch.map(async (id: number): Promise<boolean> => {
-      try {
-        const memberRequest: TdRequest = { '@type': 'getChatMember' };
-        memberRequest['chat_id'] = chatId;
-        const sender: TdObject = { '@type': 'messageSenderUser', 'user_id': id };
-        memberRequest['member_id'] = sender;
-        const member = await client(memberRequest, 12000);
-        if (member['status'] === undefined) { throw new Error('INVITE_MEMBER_UNKNOWN'); }
-        return isPresentChatMember(member['status'] as TdObject | undefined);
-      } catch (error) {
-        const message = (error as TdError).message.toUpperCase();
-        if (message.indexOf('USER_NOT_PARTICIPANT') >= 0 ||
-          message.indexOf('MEMBER_NOT_FOUND') >= 0 ||
-          message.indexOf('CHAT MEMBER NOT FOUND') >= 0) { return false; }
-        throw error as Error;
+  try {
+    for (let offset = 0; offset < ids.length; offset += 6) {
+      requireActive(active);
+      const batch = ids.slice(offset, offset + 6);
+      const present = await Promise.all(batch.map(async (id: number): Promise<boolean> => {
+        try {
+          const memberRequest: TdRequest = { '@type': 'getChatMember' };
+          memberRequest['chat_id'] = chatId;
+          const sender: TdObject = { '@type': 'messageSenderUser', 'user_id': id };
+          memberRequest['member_id'] = sender;
+          const member = await client(memberRequest, 12000);
+          if (member['status'] === undefined) { throw new Error('INVITE_MEMBER_UNKNOWN'); }
+          return isPresentChatMember(member['status'] as TdObject | undefined);
+        } catch (error) {
+          const message = (error as TdError).message.toUpperCase();
+          if (message.indexOf('USER_NOT_PARTICIPANT') >= 0 ||
+            message.indexOf('MEMBER_NOT_FOUND') >= 0 ||
+            message.indexOf('CHAT MEMBER NOT FOUND') >= 0) { return false; }
+          throw error as Error;
+        }
+      }));
+      requireActive(active);
+      for (let i = 0; i < batch.length; i++) {
+        if (present[i]) { existingUserIds.push(batch[i]); } else { pending.push(batch[i]); }
       }
-    }));
-    requireActive(active);
-    for (let i = 0; i < batch.length; i++) {
-      if (present[i]) { existingUserIds.push(batch[i]); } else { pending.push(batch[i]); }
     }
+  } catch (err) {
+    const msg = (err as Error).message ?? '';
+    if (msg === 'INVITE_SESSION_CHANGED') { throw err as Error; }
+    return {
+      addedUserIds: [],
+      failedUserIds: [],
+      existingUserIds,
+      uncertainUserIds: [],
+      notAttemptedUserIds: ids.filter((id: number): boolean => existingUserIds.indexOf(id) < 0),
+      stage: 'preflight',
+      errorMessage: msg,
+      isTimeout: requestOutcomeUncertain(msg),
+      isChannelLimit: false
+    };
   }
-  if (pending.length === 0) { return { addedUserIds: [], failedUserIds: [], existingUserIds }; }
-  if (pending.length > context.maxSelectable) { throw new Error('USERS_TOO_MUCH'); }
+
+  if (pending.length === 0) {
+    return {
+      addedUserIds: [], failedUserIds: [], existingUserIds,
+      uncertainUserIds: [], notAttemptedUserIds: [],
+      stage: 'done', errorMessage: '', isTimeout: false, isChannelLimit: false
+    };
+  }
+  if (pending.length > context.maxSelectable) {
+    return {
+      addedUserIds: [], failedUserIds: [], existingUserIds,
+      uncertainUserIds: [], notAttemptedUserIds: pending,
+      stage: 'preflight', errorMessage: 'USERS_TOO_MUCH', isTimeout: false, isChannelLimit: false
+    };
+  }
+
   requireActive(active);
-  // TDLib 基础群统一走 addChatMember（单人/多人都一致）；默认 forward_limit=0，未经确认绝不转发历史。
+  const addedUserIds: number[] = [];
+  const failedUserIds: number[] = [];
+
   if (context.isBasicGroup) {
-    const addedUserIds: number[] = [];
-    const failedUserIds: number[] = [];
     const safeForward: number = Math.max(0, Math.floor(forwardLimit));
-    for (const uid of pending) {
+    for (let i = 0; i < pending.length; i++) {
+      const uid = pending[i];
       requireActive(active);
       const singleReq: TdRequest = { '@type': 'addChatMember' };
       singleReq['chat_id'] = chatId;
@@ -163,29 +248,82 @@ export async function submitMemberInvites(client: MemberInviteClient, chatId: nu
         for (const badId of parsed.failedUserIds) { failedUserIds.push(badId); }
       } catch (err) {
         const msg = (err as Error).message ?? '';
-        if (msg === 'INVITE_SESSION_CHANGED' || requestOutcomeUncertain(msg)) {
-          throw err as Error;
+        if (msg === 'INVITE_SESSION_CHANGED') { throw err as Error; }
+        if (requestOutcomeUncertain(msg) || msg === 'INVITE_RESULT_UNKNOWN') {
+          return {
+            addedUserIds, failedUserIds, existingUserIds,
+            uncertainUserIds: [uid],
+            notAttemptedUserIds: pending.slice(i + 1),
+            stage: 'invite', errorMessage: msg, isTimeout: true, isChannelLimit: false
+          };
+        }
+        if (msg.toUpperCase().indexOf('CHAT_ADMIN_REQUIRED') >= 0 ||
+          msg.toUpperCase().indexOf('RIGHT_FORBIDDEN') >= 0) {
+          return {
+            addedUserIds, failedUserIds, existingUserIds,
+            uncertainUserIds: [],
+            notAttemptedUserIds: pending.slice(i),
+            stage: 'invite', errorMessage: msg, isTimeout: false, isChannelLimit: false
+          };
         }
         failedUserIds.push(uid);
       }
     }
-    return { addedUserIds, failedUserIds, existingUserIds };
+    return {
+      addedUserIds, failedUserIds, existingUserIds,
+      uncertainUserIds: [], notAttemptedUserIds: [],
+      stage: 'done', errorMessage: '', isTimeout: false, isChannelLimit: false
+    };
   }
+
   // 超级群单批上限 20，频道单批上限 100。
   const chunkSize = context.isChannel ? 100 : 20;
-  const addedUserIds: number[] = [];
-  const failedUserIds: number[] = [];
   for (let offset = 0; offset < pending.length; offset += chunkSize) {
     requireActive(active);
     const chunk = pending.slice(offset, offset + chunkSize);
     const addRequest: TdRequest = { '@type': 'addChatMembers' };
     addRequest['chat_id'] = chatId;
     addRequest['user_ids'] = chunk;
-    const result = await client(addRequest, 20000);
-    requireActive(active);
-    const parsed = parseMemberInviteResult(result, chunk, []);
-    for (const okId of parsed.addedUserIds) { addedUserIds.push(okId); }
-    for (const badId of parsed.failedUserIds) { failedUserIds.push(badId); }
+    try {
+      const result = await client(addRequest, 20000);
+      requireActive(active);
+      const parsed = parseMemberInviteResult(result, chunk, []);
+      for (const okId of parsed.addedUserIds) { addedUserIds.push(okId); }
+      for (const badId of parsed.failedUserIds) { failedUserIds.push(badId); }
+    } catch (err) {
+      const msg = (err as Error).message ?? '';
+      if (msg === 'INVITE_SESSION_CHANGED') { throw err as Error; }
+      const uncertain = requestOutcomeUncertain(msg) || msg === 'INVITE_RESULT_UNKNOWN';
+      return {
+        addedUserIds,
+        failedUserIds,
+        existingUserIds,
+        uncertainUserIds: uncertain ? chunk : [],
+        notAttemptedUserIds: uncertain ? pending.slice(offset + chunk.length) : pending.slice(offset),
+        stage: 'invite',
+        errorMessage: msg,
+        isTimeout: uncertain,
+        isChannelLimit: msg === 'CHANNEL_DIRECT_ADD_LIMIT'
+      };
+    }
   }
-  return { addedUserIds, failedUserIds, existingUserIds };
+  return {
+    addedUserIds, failedUserIds, existingUserIds,
+    uncertainUserIds: [], notAttemptedUserIds: [],
+    stage: 'done', errorMessage: '', isTimeout: false, isChannelLimit: false
+  };
+}
+
+// 兼容旧调用点与单测契约：全成功返回汇总，出错按原约定抛出错误。
+export async function submitMemberInvites(client: MemberInviteClient, chatId: number, selectedIds: number[],
+  active: () => boolean, forwardLimit: number = 0): Promise<MemberInviteResult> {
+  const detailed = await submitMemberInvitesDetailed(client, chatId, selectedIds, active, forwardLimit);
+  if (detailed.stage !== 'done') {
+    throw new Error(detailed.errorMessage || 'INVITE_RESULT_UNKNOWN');
+  }
+  return {
+    addedUserIds: detailed.addedUserIds,
+    failedUserIds: detailed.failedUserIds,
+    existingUserIds: detailed.existingUserIds
+  };
 }

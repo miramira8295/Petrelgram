@@ -4,8 +4,10 @@ import { logE } from './log';
 import { KeyboardAvoidPolicy, KeyboardAvoidSetting } from './keyboardAvoidPolicy';
 
 let activeUi: UIContext | null = null;
+let currentKeyboardAvoidMode: KeyboardAvoidSetting = 'resize';
 
 function applyToUi(mode: KeyboardAvoidSetting): void {
+  currentKeyboardAvoidMode = mode;
   const ui: UIContext | null = activeUi ?? currentUIContext();
   if (ui === null) {
     return;
@@ -61,7 +63,12 @@ export function ensureKeyboardAvoidResizeNow(ui?: UIContext): void {
   policy.ensureResizeNow();
 }
 
+export function isKeyboardAvoidNoneActive(): boolean {
+  return currentKeyboardAvoidMode === 'none';
+}
+
 export function teardownKeyboardAvoidMode(): void {
   policy.reset();
+  currentKeyboardAvoidMode = 'resize';
   activeUi = null;
 }

@@ -24,6 +24,7 @@ export class DrawnImageSlot {
   readonly state: DrawnImageRevision = new DrawnImageRevision();
   readonly receiver: DrawnImageReceiver = new DrawnImageReceiver();
   pixels: image.PixelMap | undefined = undefined;
+  avatarCircleFallback: boolean = false;
   path: string = '';
   mini: string = '';
   miniShown: boolean = false;
@@ -49,11 +50,12 @@ export class DrawnImageSlot {
   constructor(notify: () => void, pixelsChanged: () => void = (): void => {}) {
     this.notify = notify;
     this.session = new CachedImageSession((pixels: image.PixelMap | undefined, _ready: boolean,
-      width?: number, height?: number): void => {
+      width?: number, height?: number, circleFallback?: boolean): void => {
       const previous = this.pixels;
       const wasReady = previous !== undefined;
       const wasNative = !this.receiver.canDraw(this.pixels, ImageFit.Cover);
       this.pixels = pixels;
+      this.avatarCircleFallback = pixels !== undefined && circleFallback === true;
       this.receiver.setPixels(pixels, width, height);
       pixelsChanged();
       if (this.active && (wasReady !== (pixels !== undefined) ||
@@ -163,6 +165,7 @@ export class DrawnImageSlot {
 export class DrawnMediaController {
   readonly slots: DrawnImageSlot[] = [];
   avatarPixels: image.PixelMap | undefined = undefined;
+  avatarCircleFallback: boolean = false;
   readonly avatar: DrawnImageReceiver = new DrawnImageReceiver();
   private avatarSession: CachedImageSession;
   private avatarKey: string = '';
@@ -197,10 +200,11 @@ export class DrawnMediaController {
   constructor(notify: () => void, changed: () => void, pixelsChanged: () => void = (): void => {}) {
     this.notify = notify; this.changed = changed; this.pixelsChanged = pixelsChanged;
     this.avatarSession = new CachedImageSession((pixels: image.PixelMap | undefined, _ready: boolean,
-      width?: number, height?: number): void => {
+      width?: number, height?: number, circleFallback?: boolean): void => {
       const previous = this.avatarPixels;
       const wasNative = !this.avatar.canDraw(previous, ImageFit.Cover);
       this.avatarPixels = pixels;
+      this.avatarCircleFallback = pixels !== undefined && circleFallback === true;
       this.avatar.setPixels(pixels, width, height);
       if (wasNative !== !this.avatar.canDraw(pixels, ImageFit.Cover) ||
         (wasNative && previous !== pixels)) { this.markDirty(); }
@@ -295,7 +299,8 @@ export class DrawnMediaController {
 
   private avatarSpec(): CachedImageSpec {
     return { path: this.avatarPath, boxWidth: 38, boxHeight: 38, radius: 38 / 3,
-      fit: ImageFit.Cover, sourceKey: this.avatarKey, pinBounded: true, drawOnCanvas: true };
+      fit: ImageFit.Cover, sourceKey: this.avatarKey, pinBounded: true, drawOnCanvas: true,
+      avatarAdapt: true };
   }
   private detachAvatar(): void {
     this.avatarGeneration++;

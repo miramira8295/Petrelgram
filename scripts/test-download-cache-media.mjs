@@ -175,6 +175,7 @@ function serviceFixture(prefs = new Map(), done = false, network = 'wifi', inter
     }
   };
   const ctx = vm.createContext({accountRegistry:{activeSlotId:()=>'A'},getTdClient:()=>client,
+    protectedChatIdSet:()=>new Set(),
     preferences:{getPreferences:async()=>({getSync:(k,defaultValue)=>prefs.get(k)??defaultValue,
       putSync:(k,v)=>prefs.set(k,v),deleteSync:k=>prefs.delete(k),flush:async()=>{}})},
     setTimeout(fn,ms){const id=++timerId; timers.set(id,{fn,ms}); return id;},clearTimeout:id=>timers.delete(id),

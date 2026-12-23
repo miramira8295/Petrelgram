@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "ออกจากมินิแอป"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "สร้างแชนแนลใหม่"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "กรุณาใส่ชื่อแชนแนล"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "ชื่อแชนแนลต้องไม่เกิน 128 ตัวอักษร"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "คำอธิบายแชนแนลต้องไม่เกิน 255 ตัวอักษร"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "คุณสร้างแชนแนลครบจำนวนสูงสุดของบัญชีนี้แล้ว"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "จำนวนผู้ติดตามที่เลือกเกินขีดจำกัดของแชนแนล"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "ผู้ใช้บางรายไม่สามารถถูกเพิ่มเข้าแชนแนลได้เนื่องจากการตั้งค่าความเป็นส่วนตัว"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "ชื่อแชนแนลไม่ถูกต้อง กรุณาแก้ไขแล้วลองใหม่"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "สร้างแชนแนลไม่สำเร็จ กรุณาลองใหม่ภายหลัง"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "เลือกอย่างน้อย 1 คน"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "ไม่บังคับ · เชิญได้สูงสุด %1$d คน"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "เลือกผู้ติดตามเริ่มต้น %1$d คน"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "สามารถเชิญผู้ติดตามหลังสร้างได้"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "เกิน %1$d คน"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "ปรับรายชื่อสมาชิกกลุ่ม"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "ปรับรายชื่อผู้ติดตาม"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "ปรับ"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "เชิญผู้ติดตาม"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "ข้ามได้ และเชิญได้ทุกเมื่อในการจัดการแชนแนล"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "เลือกแล้ว %1$d คน กรุณานำออก %2$d คน"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "เชิญได้สูงสุด %1$d คนต่อครั้ง รายชื่อที่เลือกทั้งหมดยังคงอยู่"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "ปรับรายชื่อ"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "เลือกสมาชิกอย่างน้อย 1 คนเพื่อสร้างกลุ่ม"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "เลือกสมาชิก"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "รอตรวจสอบผลการสร้าง"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "ดูรายการแชต"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "สร้างกลุ่มแล้ว"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "สร้างแชนแนลแล้ว"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "สร้างแชนแนลแล้ว แต่ยังไม่สามารถเปิดได้ แตะ “เปิด” เพื่อลองอีกครั้ง"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "ผู้ติดตามเริ่มต้น"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "สลับประเภทการสร้าง"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "เชิญผู้ติดตามเข้าแชนแนลได้สูงสุด %1$d คนต่อครั้ง"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "กรุณาใช้ลิงก์เชิญ"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "ดูลิงก์เชิญ"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "สร้างกลุ่มแล้ว แต่เพิ่มไม่ได้ %1$d คน"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "สร้างแชนแนลแล้ว แต่เพิ่มไม่ได้ %1$d คน"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "สร้างแชนแนลแล้ว กำลังเชิญผู้ติดตาม"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "กำลังส่งคำเชิญถึงผู้ติดตามเริ่มต้น %1$d คน ผลลัพธ์จะอัปเดตอัตโนมัติ"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "สร้างแชนแนลแล้ว รอตรวจสอบผลการเชิญ"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "การส่งคำเชิญใช้เวลานาน กรุณาตรวจสอบรายชื่อสมาชิกในการจัดการแชนแนล"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s ไม่สามารถเข้าร่วมได้เนื่องจากข้อจำกัดด้านความเป็นส่วนตัวหรือสิทธิ์"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "สมาชิกบางรายไม่สามารถเข้าร่วมกลุ่มได้เนื่องจากการตั้งค่าความเป็นส่วนตัว"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "บางคนไม่สามารถเข้าร่วมแชนแนลได้เนื่องจากการตั้งค่าความเป็นส่วนตัว"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "ดูการจัดการกลุ่ม"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "ดูการจัดการแชนแนล"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "คำอธิบายแชนแนล"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "กำลังเชิญ"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "เพิ่มผู้ติดตาม"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "รายชื่อติดต่อ"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "ผู้ใช้สาธารณะ"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "สร้างช่องแล้ว แต่การเชิญถูกจำกัดชั่วคราว"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "การเชิญถูกจำกัดชั่วคราว โปรดตรวจสอบผู้ติดตามภายหลังในการจัดการช่อง"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "สร้างช่องแล้ว แต่ส่งคำเชิญเริ่มต้นไม่สำเร็จ"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "โปรดเชิญผู้ติดตามอีกครั้งหรือใช้ลิงก์เชิญในการจัดการช่อง"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "ไม่สามารถตรวจสอบสถานะสมาชิกได้ ยังไม่ได้ส่งคำเชิญ โปรดลองอีกครั้ง"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "เพิ่มแล้ว %1$d คน; รอตรวจสอบ %2$d คน, ยังไม่ส่ง %3$d คน"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "เพิ่มแล้ว %1$d คน; รอตรวจสอบ %2$d คน"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "เพิ่มแล้ว %1$d คน; เหลืออีก %2$d คน: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d คน"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "กลับไปยังข้อความ"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "กลับไปหน้าส่งต่อ"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "ยกเลิกการตั้งเวลา"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "ข้อความที่เลือกไม่รองรับการส่งแบบสำเนา"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "แชทต้นทางจำกัดการส่งต่อเนื้อหา"
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "ไม่อนุญาตให้ส่งต่อข้อความนี้"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "ไม่สามารถส่งต่อได้"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "ตรวจสอบและเพิ่ม"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "แสดงเฉพาะแชทที่สามารถรับเนื้อหานี้ได้เท่านั้น"
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "กำลังตรวจสอบแชทที่ใช้ได้"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "กำลังตรวจสอบ…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "ลบความคิดเห็น"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "ล้างการเลือก"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "ส่งข้อความต้นฉบับแล้ว คุณสามารถส่งเฉพาะความคิดเห็นที่ส่งไม่สำเร็จซ้ำได้"
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "ส่งความคิดเห็นไม่สำเร็จ %1$d รายการ"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "เพิ่มความคิดเห็น…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "ยืนยัน"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "เพิ่ม \"%1$s\" ในรายชื่อผู้รับแล้ว"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "ยังไม่เคยแชท"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · ยังไม่เคยแชท"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "คุณยังไม่เคยแชทกันมาก่อน ยืนยันเพื่อตรวจสอบสิทธิ์และเพิ่มเป็นผู้รับ"
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "ไม่สามารถตรวจสอบผู้ติดต่อนี้ได้ จึงไม่ได้เพิ่มในการส่งต่อ"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "ผู้ติดต่อ"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · ผู้ติดต่อ"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "ค้นหาเพิ่มเติม"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "คัดลอกลิงก์"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "คัดลอกลิงก์ไม่สำเร็จ โปรดลองอีกครั้ง"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "เฉพาะผู้ที่มีสิทธิ์เข้าถึง \"%1$s\" เท่านั้นที่เปิดข้อความนี้ได้ ลิงก์จะไม่ทำให้แชทเป็นสาธารณะ"
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "คัดลอกลิงก์ข้อความ"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d ดาวต่อรายการ อนุญาตสำหรับการส่งครั้งนี้เท่านั้น หากยกเลิกจะไม่มีการส่งใดๆ"
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "รายละเอียดค่าใช้จ่าย"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "ความคิดเห็น 1 รายการ"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "ยืนยันค่าใช้จ่ายในการส่งต่อ"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "ฟรี"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "ส่งต่อ %1$d ข้อความ"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "ผู้รับอื่น %1$d ราย"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "ผู้รับที่มีค่าใช้จ่าย %1$d ราย"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "ความคิดเห็น"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "ล้มเหลว %1$d, ยังไม่ส่ง %2$d"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "ส่งข้อความและความคิดเห็นแล้ว"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "ส่งข้อความแล้ว แต่ส่งความคิดเห็นไม่สำเร็จ"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "ยืนยันแล้ว %1$d"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "ล้มเหลว %1$d"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "ยังไม่เริ่ม"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "ตั้งเวลาส่งแล้ว"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "กำลังส่งคำขอ"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "หมดเวลา — ตรวจสอบในแชทก่อน"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "รอการยืนยัน"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "ข้อความส่วนตัวช่อง · แตะเพื่อเปลี่ยน"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "ข้อความส่วนตัวช่อง"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "นำออก"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "ค้นหาเฉพาะในโฟลเดอร์นี้เท่านั้น"
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "หัวข้อ"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "ส่งต่อเฉพาะ %1$d รายการที่ใช้ได้"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "ส่งต่อข้อความต้นฉบับ"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "ส่งต่อจาก %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "เปิดแชทเพื่อตรวจสอบ"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "แสดงชื่อผู้ส่งตามค่าเริ่มต้น"
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "ส่งแบบสำเนาโดยไม่แสดงชื่อผู้ส่ง"
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "แชทนี้ไม่อนุญาตให้ส่งความคิดเห็นแบบข้อความ กรุณาลบเป้าหมายหรือลบความคิดเห็นออก"
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s ไม่สามารถรับความคิดเห็นได้"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "การส่งต่อแบบตั้งเวลาไม่รองรับความคิดเห็นแยกต่างหาก กรุณายกเลิกการตั้งเวลาหรือลบความคิดเห็น"
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s ไม่สามารถรับข้อความที่เลือกได้อีกต่อไป กรุณาลบออกเพื่อดำเนินการต่อ"
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "สิทธิ์ของเป้าหมายเปลี่ยนแปลง"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "ลบเป้าหมายที่ไม่รองรับออก หรือยกเลิกการตั้งเวลาเพื่อดำเนินการต่อ"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "บางเป้าหมายไม่รองรับการตั้งเวลาส่ง"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "โปรดรอประมาณ %1$d วินาที เป้าหมายอื่นยังไม่ได้รับการส่ง"
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "เปิดใช้โหมดช้าใน %1$s"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "หัวข้อหรือเธรดข้อความส่วนตัวนี้ไม่พร้อมใช้งานในขณะนี้ โปรดเปลี่ยนหรือลบออก"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s ไม่พร้อมใช้งาน"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "เฉพาะสื่อ"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "เพิ่มเติม"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "ตรวจสอบผลลัพธ์ไปเพียงบางส่วน ค้นหาเพิ่มเติมหรือพิมพ์ชื่อให้ครบถ้วนขึ้น"
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "ยังไม่พบแชทที่ตรงกัน"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "มีผลกับ %1$d ข้อความ"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "ตัวเลือก"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "ตัวเลือกการส่งต่อ"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "ระบบจะส่งต่ออีก %1$d ข้อความที่เหลือต่อเมื่อคุณยืนยันแล้วเท่านั้น"
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "ไม่สามารถส่งต่อ %1$d ข้อความได้"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "โหลดสิทธิ์บางแชทไม่สำเร็จ กำลังแสดงแชทที่ใช้ได้"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "จ่าย %1$d ดาวแล้วส่ง"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "จ่าย %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "เฉพาะรูปภาพ"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "เลือกผู้ส่ง"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "เลือกแชท"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "เลือกหัวข้อ"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "ราคาเปลี่ยนจาก %1$d เป็น %2$d ดาวต่อรายการ โปรดยืนยันอีกครั้ง"
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "ราคาการส่งเปลี่ยนแปลง"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "ตรวจสอบอีกครั้ง"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "ลบเฉพาะคำบรรยายสื่อ โดยยังคงข้อความแยกและความคิดเห็นไว้"
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "ลบเป้าหมายนี้"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "ไม่สามารถส่งซ้ำได้ %2$d จาก %1$d ข้อความ"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "ข้อความที่ถูกจำกัด"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d ข้อความ · %2$d เป้าหมาย"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "ผลการส่งต่อ"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "ส่งเฉพาะความคิดเห็นซ้ำ"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "ลองใหม่ที่เหลือ %1$d รายการ"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "ค้นหาใหม่"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "ตรวจสอบเนื้อหา"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "บันทึกลงอุปกรณ์"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "มองเห็นได้เฉพาะคุณเท่านั้น"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "ไม่ได้บันทึก %2$d จาก %1$d ข้อความ"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "กำหนดเวลาเอง"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/MM/DD --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "ในอีก 1 ชั่วโมง"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "ใช้เวลาท้องถิ่นของอุปกรณ์ เมื่อตั้งค่าเสร็จแล้วให้กลับไปแตะส่งเพื่อยืนยัน"
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "เวลาที่ตั้งต้องช้ากว่าเวลาปัจจุบัน"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "ส่งทันที"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "ไม่สามารถเปิดตัวเลือกเวลาได้"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "ตั้งเวลาส่ง"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "พรุ่งนี้ 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "ตั้งเวลาส่งสำหรับ %1$d เป้าหมายแล้ว"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "ค้นหา"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "ค้นหาแชททั้งหมด"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "ค้นหาผู้ส่ง"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "กำลังแสดงแชทที่ตรงกันในเครื่อง"
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "โหลดผลลัพธ์บางส่วนไม่สำเร็จ"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "ค้นหาหัวข้อ"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s จะได้รับสำเนาโดยไม่มีชื่อผู้ส่ง เป้าหมายอื่นยังคงใช้ตัวเลือกปัจจุบันของคุณ"
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "ส่งไปยังแชทลับ"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "ไม่อนุญาตให้ส่งต่อข้อความนี้ไปยังแชทลับ"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "แชท"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "รายชื่อติดต่อ"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "เลือกแล้ว %1$d ข้อความ"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "เลือกแล้ว %1$d"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "ที่เลือก · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "ส่ง"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "วิธีส่ง"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "เวลาส่ง"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "กำลังส่งไปยังเป้าหมายที่ %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "กำลังส่งต่อ"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "ข้อความที่ส่งไปแล้วจะไม่ถูกยกเลิกเมื่อปิดหน้าต่างนี้"
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "ส่งแบบเงียบ"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "ผู้รับจะไม่ได้ยินเสียงแจ้งเตือนเมื่อได้รับข้อความ"
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "เงียบ"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "ซ่อนผู้ส่งแล้ว"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "ข้อความถูกลบหรือไม่พร้อมใช้งาน"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "ข้อความนี้ถูกจำกัดการส่งต่อ"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "ไม่สามารถส่งต่อข้อความที่ตั้งเวลาไว้ก่อนถึงเวลาส่ง"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "แชทต้นทาง"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / รายการ"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "ส่งความคิดเห็นไม่สำเร็จ"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "ส่งแล้ว"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "ส่งไม่สำเร็จ"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "รอดำเนินการ"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "เหลือ %1$d"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "ตั้งเวลาแล้ว"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "กำลังส่ง"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "หยุดแล้ว"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "ส่งคำขอแล้ว"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "ตรวจสอบแชท"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "การหยุดจะไม่ดึงข้อความที่ส่งไปแล้วกลับ คำขอที่กำลังส่งอาจยังสำเร็จ ส่วนเป้าหมายที่ยังไม่เริ่มจะถูกข้ามไป"
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "หยุดการส่งต่อที่เหลือหรือไม่?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "หยุดที่เหลือ"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "อื่นๆ %1$d รายการ"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "รูปภาพ %1$d รูป"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "ข้อความ %1$d รายการ"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "วิดีโอ %1$d รายการ"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "แตะเพื่อดูตัวอย่างและเปลี่ยนตัวเลือก"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "ไม่พร้อมใช้งาน"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "ปิดแล้ว"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "หัวข้อนี้ถูกปิดแล้ว ไม่สามารถส่งได้"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "ไม่สามารถโหลดรายการหัวข้อได้"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "หัวข้อกลุ่ม · แตะเพื่อเปลี่ยน"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "ลองพิมพ์ชื่อให้ครบถ้วนมากขึ้น"
+    },
+    {
+      "name": "fw_type_text",
+      "value": "ข้อความ"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "เปิดแชทของ \"%1$s\" ก่อนเพื่อตรวจสอบว่าส่งข้อความสำเร็จหรือไม่"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "รายการที่ไม่แน่ใจจะไม่ส่งซ้ำอัตโนมัติ"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "ไม่สามารถตรวจสอบได้ว่าจะส่งต่อข้อความที่เลือกได้หรือไม่ โปรดลองอีกครั้ง"
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "ตรวจสอบสิทธิ์ไม่สำเร็จ"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "เฉพาะวิดีโอ"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "ปรับการเลือก"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "กลับไปยังแชท"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "ยืนยันรูปภาพที่จะเพิ่ม"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "ดำเนินการต่อ"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "ส่งโดยตรง"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "แก้ไขในแชท"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "เปิดแชทเพื่อตรวจสอบ"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "ลองส่งอีกครั้ง"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "ส่งเสียง"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "ส่งไฟล์"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "ส่งไฟล์และดำเนินการต่อ"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "เลือกได้หนึ่งแชทขึ้นไป"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "เพิ่ม %1$d รายการแรกและเปิดแชท"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "ส่งไฟล์และเพิ่ม %1$d รายการแรก"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "ช่องพิมพ์รองรับสูงสุด %1$d รายการ และแชทนี้มีอยู่แล้ว %2$d รายการ หากดำเนินการต่อ อีก %3$d รายการที่เหลือจะไม่ถูกเพิ่ม"
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d รายการ"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "จะเพิ่มรูปภาพหรือวิดีโอเพียง %1$d รายการ"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "ส่งเฉพาะไฟล์ (ไม่มีข้อความ)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "ยืนยันจำนวนรายการที่จะเพิ่ม"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "ช่องพิมพ์รองรับได้สูงสุด %1$d รายการต่อครั้ง หากดำเนินการต่อ ส่วนที่เกิน %2$d รายการจะไม่ถูกเพิ่ม"
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "จะเพิ่ม"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "จะไม่เพิ่ม"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "ช่องพิมพ์ของแชทนี้มีรูปภาพหรือวิดีโอครบ %1$d รายการแล้ว โปรดส่งหรือนำออกก่อน หรือเลือกหลายแชทเพื่อส่งโดยตรง"
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "ช่องพิมพ์ของแชทนี้เต็มแล้ว"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "ช่องพิมพ์ของแชทนี้มี %1$d รายการอยู่แล้ว จึงเพิ่มรูปภาพและวิดีโอไม่ได้ คุณสามารถส่งเฉพาะไฟล์ (ไม่มีคำอธิบาย) หรือย้อนกลับได้"
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "กำลังตรวจสอบแชทที่ใช้ได้…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "ล้างการค้นหา"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d ไฟล์แนบ"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d ไฟล์เสียง"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d ไฟล์"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d รายการ"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d รูปภาพ, %2$d วิดีโอ"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d รูปภาพ"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d วิดีโอ"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "แก้ไขในแชท"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "ส่งทันที"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "ช่องพิมพ์ของแชทเดียวรองรับสูงสุด %1$d รายการ ขั้นต่อไปคุณจะยืนยันรูปภาพที่จะเพิ่ม"
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "ส่งทันทีและเปิดแชทนั้น"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "ไฟล์จะถูกส่งทันที ส่วนรูปภาพ วิดีโอ และข้อความจะถูกใส่ในช่องพิมพ์ของแชท"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "ไฟล์และเสียงจะถูกส่งทันที ส่วนรูปภาพ วิดีโอ และข้อความจะถูกใส่ในช่องพิมพ์ของแชท"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "เลือกหลายแชทจะส่งโดยตรง (%1$d รายการจะถูกส่งเป็นชุด)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "เลือกหลายแชทจะส่งโดยตรงโดยไม่เปิดช่องพิมพ์"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "ลองส่งใหม่เฉพาะแชทที่ยังไม่เสร็จ แชทที่ส่งแล้วจะไม่ถูกส่งซ้ำ"
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "ไฟล์บีบอัด"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "เสียง"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "ไฟล์"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "รูปภาพ"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "วิดีโอ"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "แชทที่เลือกไว้ยังถูกเก็บไว้ โหลดซ้ำเพื่อเลือกหรือส่งต่อได้"
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d สมาชิก"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d ไฟล์และ %2$d สื่อ"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "ขณะนี้ไม่มีแชทที่อนุญาตให้ส่งเนื้อหาประเภทนี้"
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "ไม่มีแชทที่ใช้ได้"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "ลองใช้คำค้นอื่น หรือล้างการค้นหาเพื่อดูแชททั้งหมด"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "คุณสามารถลองส่งแชทที่ยังไม่เสร็จอีกครั้ง หรือย้อนกลับเพื่อปรับการเลือก"
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "ส่งไม่สำเร็จ %1$d แชท"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "คำอธิบาย"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "ข้อความจะถูกส่งเป็นคำอธิบายประกอบไฟล์"
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "ข้อความจะถูกใส่ในช่องพิมพ์ของแชทเพื่อแก้ไขร่วมกับรูปภาพหรือวิดีโอ"
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "ข้อความต้นฉบับ"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "เมื่อแก้ไขในแชทเดียว ช่องพิมพ์รองรับรูปภาพหรือวิดีโอได้สูงสุด 9 รายการต่อครั้ง"
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "เลือก 1 แชทเพื่อแก้ไขข้อความในช่องพิมพ์ หรือเลือกหลายแชทเพื่อส่งโดยตรง"
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "เนื้อหาที่จะแชร์"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "สถานะการส่ง"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "การแชร์ด่วนจากแผงระบบยังไม่เสร็จสมบูรณ์ รายการที่เหลือถูกเก็บไว้แล้ว โปรดเลือกแชทเพื่อดำเนินการต่อ"
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "การแชร์ด่วนยังไม่เสร็จสิ้น"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "ไม่สามารถอ่านเนื้อหาจากแอปต้นทางได้ ไฟล์อาจถูกย้ายหรือรูปแบบไม่รองรับ โปรดกลับไปที่แอปต้นทางแล้วลองอีกครั้ง"
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "เหลืออีก %1$d รายการ"
+    },
+    {
+      "name": "ss_reload",
+      "value": "โหลดซ้ำ"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "ลองใหม่ %1$d แชท"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "กำลังค้นหาในแชททั้งหมด"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "กำลังค้นหาเฉพาะในโฟลเดอร์ปัจจุบัน"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "%1$d แชทตามลำดับที่เลือก"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "แชทที่เลือก"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "เลือกแล้ว %1$d แชท"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "ไม่สมบูรณ์"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "ส่งแล้ว"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "กำลังส่ง…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "ตรวจสอบแชท"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "กำลังรอ"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "ข้อความธรรมดา"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "ข้อความและลิงก์"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "ไม่สามารถยกเลิกรายการที่ส่งไปแล้วจากที่นี่ได้"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "ส่งไปยัง %1$d แชทแล้ว"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "กำลังส่ง…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "กำลังส่งไปยัง “%1$s”"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "แตะเพื่อดูเนื้อหาทั้งหมด"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "สถานะของ “%1$s” ยังไม่ยืนยัน โปรดเปิดแชทเพื่อตรวจสอบก่อนส่งซ้ำ"
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d แชทต้องตรวจสอบ"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "ข้อความต้นฉบับถูกลบหรือไม่มีอยู่แล้ว จึงไม่สามารถส่งต่อได้"
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "ข้อความที่ตั้งเวลาไว้ไม่สามารถส่งต่อก่อนถึงเวลาส่งได้"
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "ไม่รองรับการส่งซ้ำโดยตรงในเธรดความคิดเห็นทั่วไป"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "ผู้ใช้นี้จำกัดการเริ่มแชตใหม่ บัญชีของคุณจึงไม่สามารถส่งข้อความโดยตรงได้"
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "บัญชีผู้ใช้นี้ถูกลบแล้ว"
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "คงแหล่งที่มาและคำบรรยายไว้แล้วดำเนินการต่อ"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "เนื้อหานี้ไม่สามารถส่งแบบสำเนาได้ จึงไม่สามารถซ่อนแหล่งที่มาหรือลบคำบรรยาย คุณสามารถส่งต่อโดยคงข้อมูลเดิมไว้หรือยกเลิกได้"
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "ไม่สามารถซ่อนแหล่งที่มาหรือคำบรรยายได้"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "ปลายทางแบบมีค่าใช้จ่าย %1$d รายการ อนุมัติสูงสุด %2$d ดาวสำหรับการส่งครั้งนี้ หากยกเลิกจะไม่มีการส่งใด ๆ"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "การตั้งค่าความเป็นส่วนตัวของผู้ใช้นี้ไม่อนุญาตให้เริ่มแชตส่วนตัว"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "ไม่สามารถเริ่มแชตกับ “%1$s”"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "ไม่สามารถตรวจสอบสิทธิ์หรือคุณสมบัติล่าสุดของแชตนี้ได้ กรุณานำปลายทางออกหรือลองใหม่"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "ไม่สามารถตรวจสอบ “%1$s”"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "แชตนี้ต้องเลือกหัวข้อหรือผู้ส่งก่อนทำการส่งต่อ"
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "เลือกหัวข้อสำหรับ “%1$s”"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "โหลดเพิ่มเติม"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "กลับไปที่ผลการส่งต่อ"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "ส่งคำขอไปยังข้อความที่บันทึกแล้ว กำลังรอยืนยัน"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "ไม่สามารถอ่านข้อมูลแชตได้ กรุณาลองอีกครั้ง"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "กำลังตรวจสอบสิทธิ์ข้อความ…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "โปรดแก้ไขข้อความปัจจุบันให้เสร็จหรือยกเลิกก่อน"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "กลับไปที่ผลการแชร์"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "ส่งรายการแชร์ไม่สำเร็จ โปรดลองอีกครั้ง"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "ส่งไปยัง %s แล้ว"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "โหมดลองใหม่: จะส่งเฉพาะเป้าหมายและขั้นตอนที่เหลือ รายการที่ส่งแล้วจะไม่ถูกส่งซ้ำ"
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "เมื่อเลือกหลายแชท ข้อความจะถูกส่งตรงไปยังแต่ละแชท"
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "ระบบจะส่งตรงตามลำดับเดิมไปยังแต่ละแชท โดยแนบคำบรรยายเฉพาะรายการหรือชุดแรกเท่านั้น"
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "ส่งตรงตามลำดับเดิม"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "เนื้อหาที่จะแชร์"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "แชทที่เพิ่มใหม่จะได้รับเนื้อหาทั้งหมด ส่วนแชทที่ล้มเหลวจะส่งเฉพาะขั้นตอนที่เหลือ"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "ส่งเฉพาะเสียง (ไม่แนบข้อความ)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "เพิ่มได้สูงสุด %d รายการ"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "ส่งไปยัง %d แชทแล้ว"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "การอัปโหลดอาจดำเนินต่อในพื้นหลัง แตะแชทเพื่อตรวจสอบได้"
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "การปิดจะไม่ยกเลิกรายการที่ส่งแล้ว ส่วนรายการที่ยังไม่เริ่มจะหยุดลง"
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "นำ %s ออก"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "แชทนี้ส่งแล้วหรือรอตรวจสอบอยู่"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "ยังไม่พบแชทที่ใช้ได้ในผลลัพธ์ที่ตรวจแล้ว"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "ยังมีแชทที่ตรงกันอีกซึ่งยังไม่ได้ตรวจสิทธิ์การส่ง"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "ค้นหาต่อ"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "ดัชนีการค้นหาไม่พร้อมใช้งาน"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "ไม่สามารถค้นหาแชททั้งหมดได้ โปรดลองใหม่"
+    },
+    {
+      "name": "ss_retry",
+      "value": "ลองใหม่"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "โหลดผลค้นหาบางส่วนไม่สำเร็จ กำลังแสดงผลที่ใช้ได้"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "ดูตัวอย่างเนื้อหาที่แชร์: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "ยืนยันสื่อที่จะเพิ่ม"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s เลือกแล้ว"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s ยังไม่เลือก"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "การดำเนินการเพิ่มเติม"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "แคชแอป"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "ยกเลิกการดาวน์โหลดที่กำลังทำอยู่ %d รายการ"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "ลบไฟล์แคช %d รายการ (สำเนาที่บันทึกไว้ในเครื่องจะยังอยู่)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "ข้ามรายการแคชของกลุ่มที่ได้รับการปกป้อง %d รายการ"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "ลบ %d รายการหรือไม่?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "ลบ %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "บันทึก %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "การลบจะข้ามรายการที่ได้รับการปกป้อง %d รายการ"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "ไม่สามารถลบแคชได้"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "กลุ่มนี้ได้รับการปกป้อง กรุณานำออกจากข้อยกเว้นก่อน"
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "ดำเนินการต่อ"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "ใช้เน็ตมือถือสำหรับการดาวน์โหลดครั้งนี้เท่านั้น โดยจะไม่เปลี่ยนการตั้งค่าแคชเบื้องหลังเฉพาะ Wi‑Fi"
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "ใช้เน็ตมือถือครั้งนี้หรือไม่?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "เพิ่มพื้นที่ว่างแล้ว %s"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "คงไฟล์ที่บันทึกไว้ในเครื่องไว้ทั้งหมดแล้ว"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "คงแคชของกลุ่มที่ได้รับการปกป้อง %d กลุ่มและไฟล์ที่บันทึกไว้ในเครื่องไว้แล้ว"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "ล้างแคชแล้ว กำลังคำนวณพื้นที่ใช้งานใหม่…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "ล้างแคชเสร็จสิ้น"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "เก็บไว้เสมอ"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "ที่จะล้างในครั้งนี้"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "ไฟล์ที่บันทึกไว้ในเครื่อง"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "ไฟล์แคชทั้งหมดที่อยู่นอกกลุ่มที่ได้รับการปกป้อง"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "ตรวจสอบอีกครั้ง"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "รายชื่อกลุ่มที่ได้รับการปกป้องมีการเปลี่ยนแปลง กรุณาตรวจสอบขอบเขตการล้างแคชล่าสุดก่อนดำเนินการต่อ"
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "อัปเดตขอบเขตการล้างแคชแล้ว"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "ล้างการค้นหา"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "การดาวน์โหลดที่กำลังทำอยู่จะถูกข้ามโดยอัตโนมัติ"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "ไฟล์นี้ถูกแชร์ในกลุ่มที่ได้รับการปกป้อง \"%s\" ด้วย จึงไม่สามารถลบแคชโดยตรงได้"
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "จัดการข้อยกเว้น"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "ไฟล์นี้มาจากกลุ่มที่ได้รับการปกป้องอื่นด้วย"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "เข้าใจแล้ว"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "จัดการกลุ่มที่ได้รับการปกป้อง"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "ไม่มีการเชื่อมต่อเครือข่าย การดาวน์โหลดจะดำเนินต่อเมื่อกลับมาออนไลน์"
+    },
+    {
+      "name": "dc_options_title",
+      "value": "ตัวเลือกการดาวน์โหลด"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "ขีดจำกัดแคชทั่วไปคือ %s กลุ่มที่ได้รับการปกป้องจะถูกเก็บแยกต่างหาก พื้นที่รวมจึงอาจเกินขีดจำกัดนี้ได้"
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "ปกป้องกลุ่มต้นทาง (ไม่ล้างแคช)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "รายการที่เลือก"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "กำลังดาวน์โหลด…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "หยุดชั่วคราว"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "กำลังรอเครือข่าย"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "กำลังรอ Wi‑Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "แสดงทุกประเภท"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "เพิ่มกลุ่มที่ได้รับการปกป้อง"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "เพิ่ม"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "กลุ่ม"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "เลือกกลุ่ม"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "เพิ่มกลุ่มที่ได้รับการปกป้อง"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "เพิ่มกลุ่มที่ได้รับการปกป้อง %d กลุ่มแล้ว"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "เพิ่มแล้ว"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "เก็บถาวรแล้ว"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "ไม่สามารถอ่านรายชื่อกลุ่มที่ได้รับการปกป้องได้ การล้างและการลบแคชถูกระงับชั่วคราว"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "กลุ่มที่ได้รับการปกป้อง"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "ไฟล์ที่แคชจากกลุ่มนี้ต่อจากนี้จะได้รับการปกป้องโดยอัตโนมัติ"
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "ยังไม่มีประวัติการดาวน์โหลด"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "รายละเอียดแคชของกลุ่ม"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "เพิ่มกลุ่มที่คุณต้องการเก็บไฟล์ไว้ใช้งานแบบออฟไลน์ ระบบจะข้ามกลุ่มเหล่านี้เสมอเมื่อล้างแคช"
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "ยังไม่มีกลุ่มที่ได้รับการปกป้อง"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "ตั้งเป็นไม่ล้างแคชแล้ว"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "ขนาดแคชของกลุ่ม"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "การล้างแคชด้วยตนเอง การลบเป็นชุด และขีดจำกัดขนาดแคชจะข้ามกลุ่มเหล่านี้ (ไม่รวมแชทส่วนตัวและช่อง)"
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "แคชกลุ่มที่ไม่ล้างอัตโนมัติ"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "คงการปกป้องไว้"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "เพื่อป้องกันการลบแคชของกลุ่มที่ได้รับการปกป้องโดยไม่ตั้งใจ การล้างและการลบแคชถูกระงับชั่วคราว กรุณาลองอีกครั้ง"
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "ไม่สามารถอ่านรายชื่อกลุ่มที่ได้รับการปกป้องได้"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "สมาชิก %d คน"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "ไม่ล้างแคชเลย"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "ข้ามเมื่อล้างแคชด้วยตนเองและเมื่อถึงขีดจำกัดแคช"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "ไม่มีกลุ่มที่สามารถเพิ่มได้"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "ไม่ได้ตั้งค่า"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "ใช้กับแชทที่ไม่ได้รับการปกป้องเท่านั้น"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "ใช้กับแคชทั่วไปเท่านั้น กลุ่มที่ได้รับการปกป้องจะถูกเก็บแยกต่างหาก และขนาดแคชรวมอาจเกินขีดจำกัดนี้ได้"
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "ขีดจำกัดแคชทั่วไป"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "ปกป้อง \"%s\" จากการล้างแคชแล้ว"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "ลองอ่านใหม่"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "นำออก"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "ไฟล์ที่มีอยู่จะไม่ถูกลบทันที แต่กลุ่มนี้จะกลับมามีผลกับการล้างแคชด้วยตนเองและขีดจำกัดแคชอีกครั้ง"
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "นำ \"%s\" ออกจากข้อยกเว้นหรือไม่?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "นำออกจากกลุ่มที่ได้รับการปกป้องแล้ว"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "ลองเพิ่มอีกครั้ง"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "บันทึกไม่สำเร็จ ระบบยังเก็บรายการที่คุณเลือกไว้ — กรุณาลองอีกครั้ง"
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "ค้นหากลุ่ม"
+    },
+    {
+      "name": "pg_title",
+      "value": "กลุ่มที่ได้รับการปกป้อง"
     }
   ]
 }

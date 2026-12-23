@@ -14,6 +14,7 @@ export interface CachedImageSpec {
   drawOnCanvas?: boolean;
   sourceKey?: string;
   opaque?: boolean;
+  avatarAdapt?: boolean;
   backdrop?: string;
   backdropImage?: string;
   deferBackdropOnScroll?: boolean;
@@ -22,7 +23,8 @@ export interface CachedImageSpec {
 export function sameCachedImageDecode(a: CachedImageSpec | undefined, b: CachedImageSpec): boolean {
   return a !== undefined && a.path === b.path && a.boxWidth === b.boxWidth &&
     a.boxHeight === b.boxHeight && a.sourceKey === b.sourceKey &&
-    a.opaque === b.opaque && a.syncSmall === b.syncSmall;
+    a.opaque === b.opaque && a.syncSmall === b.syncSmall &&
+    a.avatarAdapt === b.avatarAdapt;
 }
 
 // One entry per live thumbnail, bounded by its component lifetime. Parent

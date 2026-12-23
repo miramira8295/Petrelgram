@@ -1,4 +1,6 @@
 import { showToast } from '../../util/toast';
+import { getChatStore } from '../../tdkit/Globals';
+import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
 import { floatingVideoWindow, FloatingVideoSource } from './VideoFloatingWindow';
 import { closeFloatingVideo, VideoPlaybackControls, VideoPlaybackSnapshot } from '../../util/floatingVideoRuntime';
 import { common } from '@kit.AbilityKit';
@@ -180,6 +182,7 @@ export struct MediaViewerOverlay {
   @Param threadRootId: number = 0;
   @Event resolveForwardSource: (viewerId: number) => ViewerForwardSource | null = (): null => null;
   @Local private forwarding: ViewerForwardSession = new ViewerForwardSession();
+  private forwardBackHandler: (() => boolean) | null = null;
   private env: ChatEnvMirror = chatEnv;
   // 这一条能不能「在聊天中显示」。判据与列表长按菜单一致（downloadCenterRowVM 的
   // canJump：chatId !== 0 && messageId !== 0）——下载中心磁盘扫出来的条目两者都是 0，
@@ -735,6 +738,9 @@ export struct MediaViewerOverlay {
     }
     if (intent === 'close') {
       if (this.forwarding.source !== null) {
+        if (this.forwardBackHandler !== null && this.forwardBackHandler()) {
+          return true;
+        }
         this.forwarding.close(true);
         return true;
       }
@@ -1567,6 +1573,13 @@ export struct MediaViewerOverlay {
     ForwardSheet({
       show: true,
       sourceChatId: source.chatId,
+      sourceChatTitle: ((): string => {
+        try {
+          return getChatStore().entryOf(source.chatId)?.title ?? '';
+        } catch (_e) {
+          return '';
+        }
+      })(),
       messageIds: [source.messageId],
       threadRootId: source.threadRootId,
       canRemoveCaption: source.canRemoveCaption,
@@ -1574,7 +1587,16 @@ export struct MediaViewerOverlay {
       topInset: this.videoLandscape ? 0 : this.topSafe,
       effectDuration: (key: string, ms: number): number => this.effectDuration(key, ms),
       onShowChange: (show: boolean): void => { if (!show) { this.forwarding.close(); } },
-      onSent: (): void => { this.forwarding.close(); }
+      onSent: (): void => { this.forwarding.close(); },
+      onRegisterBackHandler: (handler: (() => boolean) | null): void => {
+        this.forwardBackHandler = handler;
+      },
+      onInspectTargetChat: (chatId: number, topicKind: string, topicId: number): void => {
+        const params: Record<string, Object> = { 'chatId': chatId };
+        if (topicKind === 'forum' && topicId > 0) { params['forumTopicId'] = topicId; }
+        else if (topicKind === 'directMessages' && topicId !== 0) { params['directMessagesTopicId'] = topicId; }
+        navigateToChat(params, 'navbar').catch(logChatNavFailure);
+      }
     });
   }
 

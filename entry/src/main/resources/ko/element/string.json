@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "미니 앱 종료"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "새 채널"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "채널 이름을 입력하세요"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "채널 이름은 128자를 초과할 수 없습니다"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "채널 설명은 255자를 초과할 수 없습니다"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "이 계정에서 만들 수 있는 최대 채널 수에 도달했습니다"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "선택한 구독자 수가 채널 한도를 초과했습니다"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "일부 사용자는 개인정보 설정 때문에 채널에 직접 추가할 수 없습니다"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "채널 이름이 올바르지 않습니다. 수정 후 다시 시도하세요"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "채널 생성에 실패했습니다. 잠시 후 다시 시도하세요"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "최소 1명을 선택하세요"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "선택 · 최대 %1$d명 초대"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "초기 구독자 %1$d명 선택됨"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "생성 후 구독자를 초대할 수 있습니다"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "%1$d명 초과"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "그룹 멤버 조정"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "구독자 조정"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "조정"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "구독자 초대"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "건너뛰어도 되며 생성 후 언제든지 채널 관리에서 초대할 수 있습니다"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d명 선택됨 · %2$d명을 제거하세요"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "한 번에 최대 %1$d명까지 초대할 수 있으며 현재 선택은 모두 유지됩니다"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "목록 조정"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "그룹을 만들려면 최소 1명의 멤버를 선택해야 합니다"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "멤버 선택"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "생성 결과를 확인할 수 없음"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "채팅 목록 보기"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "그룹이 생성됨"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "채널이 생성됨"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "채널이 생성되었지만 아직 열 수 없습니다. 열기를 눌러 다시 시도하세요"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "초기 구독자"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "생성 유형 전환"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "채널에는 한 번에 최대 %1$d명의 구독자를 초대할 수 있습니다"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d명"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "초대 링크를 사용하세요"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "초대 링크 보기"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "그룹이 생성되었지만 %1$d명을 추가하지 못했습니다"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "채널이 생성되었지만 %1$d명을 추가하지 못했습니다"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "채널이 생성되었으며 구독자를 초대하는 중입니다"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "초기 구독자 %1$d명에게 초대를 보내는 중이며 결과가 자동으로 업데이트됩니다"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "채널이 생성되었지만 초대 결과를 확인할 수 없습니다"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "초대 요청 시간이 길어졌습니다. 채널 관리에서 멤버 목록을 확인하세요"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s님은 권한 또는 개인정보 설정으로 인해 추가되지 않았습니다"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "일부 멤버는 권한 또는 개인정보 설정으로 인해 그룹에 추가되지 않았습니다"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "일부 사용자는 권한 또는 개인정보 설정으로 인해 채널에 추가되지 않았습니다"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "그룹 관리 보기"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "채널 관리 보기"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "채널 설명"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "초대 중"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "구독자 추가"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "연락처"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "공개 사용자"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "채널이 생성되었지만 초대가 일시 제한되었습니다"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "초대 요청이 제한되었습니다. 잠시 후 채널 관리에서 구독자를 확인하세요"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "채널이 생성되었지만 초기 초대를 보내지 못했습니다"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "채널 관리에서 구독자를 다시 초대하거나 초대 링크를 사용하세요"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "멤버 상태를 확인하지 못해 초대를 보내지 않았습니다. 다시 시도하세요"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "%1$d명 추가됨, %2$d명 확인 대기, %3$d명 미전송"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "%1$d명 추가됨, %2$d명 결과 확인 대기"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "%1$d명 추가됨, 남은 %2$d명 미처리: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d명"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "원래 메시지로 돌아가기"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "전달 화면으로 돌아가기"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "예약 취소"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "선택한 메시지는 사본으로 보낼 수 없습니다"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "원본 대화방에서 콘텐츠 전달이 제한되어 있습니다."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "이 메시지는 전달할 수 없습니다"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "전달할 수 없음"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "확인 후 추가"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "이 콘텐츠를 받을 수 있는 대화방만 표시됩니다."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "전송 가능한 대화방 확인 중"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "확인 중…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "코멘트 삭제"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "선택 해제"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "원본 메시지는 모두 전송되었습니다. 실패한 코멘트만 다시 보낼 수 있습니다."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "코멘트 %1$d건 전송 실패"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "코멘트 추가…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "확인"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "'%1$s'님을 받는 사람에 추가했습니다"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "대화 내역 없음"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · 대화 내역 없음"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "아직 대화한 적이 없습니다. 확인하면 전송 가능 여부를 검사한 뒤 받는 사람에 추가합니다."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "이 연락처를 확인할 수 없어 추가되지 않았습니다"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "연락처"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · 연락처"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "계속 검색"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "링크 복사"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "링크 복사에 실패했습니다. 다시 시도해 주세요"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "'%1$s'에 접근할 수 있는 사람만 이 메시지를 열 수 있습니다. 링크를 통해 원본 대화방이 공개되지는 않습니다."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "메시지 링크 복사"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "건당 %1$d 스타이며 이번 전송에만 승인됩니다. 취소하면 어떤 메시지도 전송되지 않습니다."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "비용 내역"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "코멘트 1건"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "전달 비용 확인"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "무료"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "메시지 %1$d개 전달"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "기타 받는 사람 %1$d곳"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "유료 받는 사람 %1$d곳"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "코멘트"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d건 실패, %2$d건 미전송"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "메시지와 코멘트가 모두 전송되었습니다"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "메시지는 전송되었으나 코멘트 전송에 실패했습니다"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d건 확인됨"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d건 실패"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "시작되지 않음"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "예약 전송 설정됨"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "전송 요청 중"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "시간 초과 — 먼저 대화방에서 확인하세요"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "전송 결과 대기 중"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "채널 DM · 탭하여 변경"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "채널 DM"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "제외"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "현재 폴더 내에서만 검색합니다."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "토픽"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "가능한 %1$d개만 전달"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "원본 그대로 전달"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "%1$s에서 전달됨"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "대화방 열어 확인"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "기본적으로 보낸 사람 이름이 표시됩니다."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "보낸 사람 이름 없이 사본으로 전송됩니다."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "이 대화방은 텍스트 코멘트를 허용하지 않습니다. 대상을 제외하거나 코멘트를 삭제하세요."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s은(는) 코멘트를 받을 수 없습니다"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "예약 전달에는 별도 코멘트를 포함할 수 없습니다. 예약을 취소하거나 코멘트를 삭제하세요."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s에서 선택한 메시지를 더 이상 받을 수 없습니다. 계속하려면 제외하세요."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "권한이 변경됨"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "지원되지 않는 대상을 제외하거나 예약을 취소한 후 계속하세요."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "일부 대상은 예약 전송을 지원하지 않습니다"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "약 %1$d초 기다려야 합니다. 다른 대상은 아직 전송되지 않았습니다."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "%1$s에서 슬로우 모드가 활성화되었습니다"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "이 토픽 또는 DM 스레드는 현재 사용할 수 없습니다. 변경하거나 제외하세요."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s을(를) 사용할 수 없습니다"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "미디어만"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "더보기"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "일부 대화방만 확인했습니다. 계속 검색하거나 더 정확한 이름을 입력하세요."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "일치하는 대화방이 없습니다"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "메시지 %1$d개에 적용됨"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "옵션"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "전달 옵션"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "확인하신 후 나머지 메시지 %1$d개만 계속 전달됩니다."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "메시지 %1$d개를 전달할 수 없습니다"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "일부 대화방 권한을 불러오지 못해 전송 가능한 대화방만 표시합니다"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "%1$d 스타 결제 및 전송"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "%1$d ★ 결제"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "사진만"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "보낸 사람 선택"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "대화방 선택"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "토픽 선택"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "건당 가격이 %1$d 스타에서 %2$d 스타로 변경되었습니다. 다시 확인해 주세요."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "가격 변경됨"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "다시 확인"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "미디어 캡션만 제거하며, 일반 텍스트와 코멘트는 유지됩니다."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "이 대상 제외"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%1$d개의 메시지 중 %2$d개를 재전송하지 못했습니다"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "제한된 메시지"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "메시지 %1$d개 · 대상 %2$d곳"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "전달 결과"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "코멘트만 다시 보내기"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "남은 %1$d건 다시 시도"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "다시 검색"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "전달 내용 확인"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "기기에 저장"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "나에게만 표시됨"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%1$d개의 메시지 중 %2$d개가 저장되지 않았습니다"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "날짜 및 시간 지정"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/MM/DD --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "1시간 후"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "기기의 현지 시각을 사용합니다. 돌아가서 전송을 누르면 예약됩니다."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "예약 시간은 현재 시간 이후여야 합니다"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "지금 전송"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "시간 선택기를 열 수 없습니다"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "예약 전송"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "내일 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "%1$d곳에 예약 전송을 설정했습니다"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "검색"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "모든 대화방 검색"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "보낸 사람 검색"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "로컬에서 일치하는 대화방을 표시합니다."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "일부 결과를 불러오지 못했습니다"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "토픽 검색"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s에게는 보낸 사람 이름 없이 사본이 전송됩니다. 다른 대상은 현재 옵션대로 전송됩니다."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "비밀 대화로 보내기"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "이 메시지는 비밀 대화로 전달할 수 없습니다"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "대화방"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "연락처"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "메시지 %1$d개 선택됨"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d개 선택됨"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "선택됨 · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "전송"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "전송 옵션"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "전송 시간"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "%1$d번째 대상으로 전송 중"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "전달 중"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "창을 닫아도 이미 전송된 메시지는 취소되지 않습니다."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "무음으로 보내기"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "받는 사람에게 알림음이 울리지 않습니다."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "무음"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "보낸 사람 숨김"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "메시지가 삭제되었거나 사용할 수 없습니다"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "전달이 제한되어 있습니다"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "예약 메시지는 전송 전에 전달할 수 없습니다"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "원본 대화방"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "건당 %1$d ★"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "코멘트 실패"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "전송됨"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "실패"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "대기 중"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "%1$d건 남음"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "예약됨"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "전송 중"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "중지됨"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "요청됨"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "확인 필요"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "중지해도 이미 전송된 메시지는 취소되지 않습니다. 진행 중인 요청은 완료될 수 있으며, 남은 대상은 건너뜁니다."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "남은 전달을 중지할까요?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "나머지 중지"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "기타 %1$d개"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "사진 %1$d장"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "텍스트 %1$d개"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "동영상 %1$d개"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "탭하여 미리보기 및 옵션 변경"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "사용 불가"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "닫힘"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "이 토픽은 닫혀 있습니다"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "토픽을 불러오지 못했습니다"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "그룹 토픽 · 탭하여 변경"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "더 정확한 이름을 입력해 보세요."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "텍스트"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "먼저 '%1$s' 대화방을 열어 메시지가 전송되었는지 확인하세요."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "확인 필요 메시지는 자동 재전송되지 않습니다"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "선택한 메시지의 전달 가능 여부를 확인할 수 없습니다. 다시 시도해 주세요."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "권한 확인 실패"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "동영상만"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "선택 조정"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "대화 선택으로"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "추가할 사진 확인"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "계속"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "바로 보내기"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "대화에서 편집"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "대화 열어 확인"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "다시 보내기"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "오디오 보내기"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "파일 보내기"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "파일 보내고 계속"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "여러 대화 선택 가능"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "처음 %1$d개만 추가하고 이동"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "파일 보내고 처음 %1$d개 추가"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "입력창에는 최대 %1$d개까지 담을 수 있으며 이 대화에 이미 %2$d개가 있습니다. 계속하면 나머지 %3$d개는 추가되지 않습니다."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d개"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "이번에는 사진 또는 동영상 %1$d개만 추가됩니다"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "파일만 보내기 (텍스트 제외)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "추가할 수량 확인"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "입력창에는 한 번에 최대 %1$d개까지 담을 수 있습니다. 계속하면 초과된 %2$d개는 추가되지 않습니다."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "추가됨"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "제외됨"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "이 대화의 입력창에 이미 사진 또는 동영상 %1$d개가 가득 찼습니다. 먼저 보내거나 삭제한 뒤 다시 시도하거나, 여러 대화를 선택해 바로 보내세요."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "이 대화의 입력창이 가득 찼습니다"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "이 대화의 입력창에 이미 %1$d개가 가득 차서 사진과 동영상을 추가할 수 없습니다. 파일만 먼저 보내거나(설명 문구 제외) 돌아가서 선택을 조정하세요."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "보낼 수 있는 대화 확인 중…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "검색 지우기"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "첨부파일 %1$d개"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "오디오 %1$d개"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "파일 %1$d개"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d개"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "사진 %1$d장, 동영상 %2$d개"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "사진 %1$d장"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "동영상 %1$d개"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "대화에서 편집"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "바로 보내기"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "단일 대화 입력창에는 최대 %1$d개까지 담을 수 있습니다. 다음 단계에서 추가할 사진을 확인합니다."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "누르면 즉시 전송하고 해당 대화를 엽니다"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "파일은 바로 전송되며, 사진·동영상·텍스트는 대화 입력창에 채워집니다"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "파일과 오디오는 바로 전송되며, 사진·동영상·텍스트는 대화 입력창에 채워집니다"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "여러 대화 선택 시 바로 전송됩니다 (총 %1$d개 자동 분할 전송)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "여러 대화를 선택하면 입력창을 열지 않고 바로 전송됩니다"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "완료되지 않은 대화만 다시 시도하며, 이미 전송된 대화는 중복 전송되지 않습니다."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "압축 파일"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "오디오"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "파일"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "사진"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "동영상"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "선택한 대화는 유지됩니다. 새로 고침 후 계속 선택하거나 보낼 수 있습니다."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "멤버 %1$d명"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "파일 %1$d개 및 미디어 %2$d개"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "현재 이 유형의 콘텐츠를 보낼 수 있는 대화가 없습니다."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "보낼 수 있는 대화 없음"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "다른 검색어를 입력하거나 검색을 지워 전체 대화를 확인하세요"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "완료되지 않은 대화를 다시 시도하거나 돌아가서 대상을 조정할 수 있습니다."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d개 대화의 전송을 완료하지 못했습니다"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "캡션"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "텍스트는 파일 전송 시 설명 문구로 함께 전송됩니다."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "텍스트는 대화 입력창에 채워져 사진이나 동영상과 함께 편집 후 전송됩니다."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "원본 텍스트"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "단일 대화에서 편집할 때 입력창에는 한 번에 최대 9개의 사진 또는 동영상을 담을 수 있습니다."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "대화를 1개 선택하면 입력창에서 계속 편집할 수 있고, 여러 개 선택하면 바로 전송됩니다."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "공유할 콘텐츠"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "전송 상태"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "시스템 시트의 빠른 공유가 모두 완료되지 않았습니다. 남은 항목은 보관되었으니 대상을 다시 선택해 계속하세요."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "이전 빠른 공유가 완료되지 않음"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "원본 앱에서 전달된 콘텐츠를 읽을 수 없습니다. 파일이 이동되었거나 지원되지 않는 형식일 수 있습니다. 원래 앱으로 돌아가 다시 시도하세요."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "미전송 %1$d개 남음"
+    },
+    {
+      "name": "ss_reload",
+      "value": "다시 불러오기"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "%1$d개 대화 재시도"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "전체 대화에서 검색 중"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "현재 폴더 내에서만 검색 중"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "선택 순서대로 총 %1$d개 대화"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "선택된 대화"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d개 대화 선택됨"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "미완료"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "전송 요청됨"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "전송 중…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "확인 필요"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "대기 중"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "일반 텍스트"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "텍스트 및 링크"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "이미 전송 요청된 내용은 여기서 취소할 수 없습니다"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "%1$d개 대화로 전송 요청했습니다"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "전송 요청 중…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "'%1$s' 처리 중"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "눌러서 전체 내용 보기"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "'%1$s'의 전송 상태가 아직 확인되지 않았습니다. 중복 전송을 방지하려면 먼저 대화를 열어 확인하세요."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d개 대화를 열어 확인해야 합니다"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "원본 메시지가 삭제되었거나 더 이상 존재하지 않아 전달할 수 없습니다."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "예약 메시지는 전송되기 전에 전달할 수 없습니다."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "일반 댓글 스레드에서는 바로 다시 보내기를 지원하지 않습니다"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "상대방이 새 대화를 제한하여 현재 계정에서 메시지를 보낼 수 없습니다."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "탈퇴한 사용자이므로 메시지를 보낼 수 없습니다."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "출처 및 캡션을 유지하고 계속"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "선택한 항목은 복사 전송이 허용되지 않아 출처 숨기기나 캡션 제거를 할 수 없습니다. 원래 출처와 캡션을 유지해 전달하거나 취소하세요."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "출처 또는 캡션을 숨길 수 없음"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "유료 대상 %1$d개, 이번 전송에 최대 %2$d 스타를 승인합니다. 취소하면 아무것도 전송되지 않습니다."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "상대방의 개인정보 설정으로 인해 새 대화를 시작할 수 없습니다."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "“%1$s”님과 대화를 시작할 수 없음"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "최신 권한 또는 채팅 정보를 확인할 수 없습니다. 대상을 제거하거나 다시 시도하세요."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "“%1$s” 전송 상태를 확인할 수 없음"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "이 채팅은 전송 전에 토픽 또는 보낸 사람을 지정해야 합니다."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "“%1$s”의 토픽을 선택하세요"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "더 불러오기"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "전달 결과로 돌아가기"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "저장한 메시지에 제출됨, 서버 확인 대기 중"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "채팅 정보를 불러올 수 없습니다. 다시 시도하세요"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "메시지 권한 확인 중…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "메시지 편집 중입니다. 먼저 편집을 완료하거나 취소하세요"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "공유 결과로 돌아가기"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "공유 제출에 실패했습니다. 다시 시도해 주세요"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "%s에 제출됨"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "재시도 모드: 남은 대상과 미전송 단계만 전송되며 완료된 항목은 다시 전송되지 않습니다."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "여러 채팅을 선택하면 텍스트가 각 채팅으로 바로 전송됩니다."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "원래 순서대로 각 채팅에 바로 전송되며 캡션은 첫 항목 또는 첫 묶음에만 포함됩니다."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "원래 순서대로 바로 전송"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "공유할 콘텐츠"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "새로 추가한 채팅에는 전체 항목이 전송되며 실패한 채팅은 남은 항목만 재시도합니다"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "오디오만 전송(텍스트 제외)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "최대 %d개 항목 추가 가능"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "%d개 채팅에 제출됨"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "백그라운드에서 업로드가 계속될 수 있습니다. 채팅을 눌러 확인하세요."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "닫아도 이미 제출된 항목은 취소되지 않으며 남은 항목은 중단됩니다"
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "%s 제거"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "이미 제출되었거나 확인 대기 중인 채팅입니다"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "확인된 결과에 사용 가능한 채팅이 없습니다"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "전송 권한을 아직 확인하지 않은 일치 채팅이 더 있습니다"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "더 찾기"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "검색 인덱스를 사용할 수 없습니다"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "모든 채팅 검색을 완료하지 못했습니다. 다시 시도하세요."
+    },
+    {
+      "name": "ss_retry",
+      "value": "재시도"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "일부 검색 결과를 불러오지 못했습니다. 사용 가능한 결과를 표시합니다"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "공유 콘텐츠 미리보기: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "추가할 미디어 확인"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, 선택됨"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, 선택 안 됨"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "추가 작업"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "앱 캐시"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "진행 중인 다운로드 %d개 취소"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "완료된 캐시 %d개 삭제(로컬에 저장된 사본은 유지됨)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "보호된 그룹 캐시 %d개를 자동으로 건너뛰었습니다"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "%d개 항목을 삭제할까요?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "%d개 삭제"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "%d개 저장"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "삭제 시 보호된 캐시 %d개를 건너뜁니다"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "캐시를 삭제할 수 없음"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "이 그룹은 삭제 안 함으로 설정되어 있습니다. 먼저 예외에서 제거해 주세요."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "계속 다운로드"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "이번 다운로드에만 모바일 데이터를 사용하며, 「백그라운드 캐시는 Wi‑Fi에서만」 설정은 변경되지 않습니다."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "이번에만 모바일 데이터를 사용할까요?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "%s 공간을 확보했습니다"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "로컬에 저장된 사본은 모두 유지되었습니다"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "예외 그룹 %d개의 캐시와 로컬에 저장된 파일이 모두 유지되었습니다"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "캐시를 정리했습니다. 저장공간 사용량을 다시 계산하는 중…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "정리 완료"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "항상 유지"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "이번에 정리"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "로컬에 저장된 사본"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "예외 그룹을 제외한 모든 캐시 파일"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "다시 확인"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "예외 그룹 목록이 변경되었습니다. 계속하기 전에 정리 범위를 다시 확인해 주세요."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "정리 범위가 업데이트되었습니다"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "검색어 지우기"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "진행 중인 다운로드는 자동으로 건너뜁니다"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "이 파일은 보호된 그룹 「%s」에도 속해 있어 실수로 삭제되지 않도록 캐시를 바로 지울 수 없습니다."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "예외 그룹 관리"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "이 파일은 다른 그룹에서도 공유됨"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "알겠습니다"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "예외 그룹 관리"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "인터넷에 연결되어 있지 않습니다. 연결이 복구되면 다운로드를 계속합니다"
+    },
+    {
+      "name": "dc_options_title",
+      "value": "다운로드 옵션"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "일반 캐시 한도는 %s입니다. 예외 그룹은 별도로 유지되므로 전체 사용량이 이 한도를 넘을 수 있습니다."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "원본 그룹을 삭제 안 함으로 설정"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "개 선택됨"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "다운로드 중…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "일시정지됨"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "네트워크 연결 대기 중"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Wi-Fi 대기 중"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "모든 유형 보기"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "예외 그룹 추가"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "선택한"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "개 그룹 추가"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "그룹 선택"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "예외 그룹 추가"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "예외 그룹 %d개를 추가했습니다"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "추가됨"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "보관됨"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "예외 그룹 목록을 읽을 수 없어 정리와 삭제를 일시 중지했습니다"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d개"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "개 예외 그룹"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "앞으로 이 그룹에서 캐시되는 파일은 자동으로 보호됩니다."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "아직 표시할 다운로드 기록이 없습니다"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "그룹 캐시 상세"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "파일을 오프라인으로 오래 보관할 그룹을 추가하면 캐시를 정리할 때 항상 건너뜁니다."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "아직 예외 그룹이 없습니다"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "삭제 안 함으로 설정했습니다"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "현재 그룹 캐시"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "수동 캐시 정리, 일괄 삭제 및 자동 캐시 한도 적용 시 이 그룹들은 제외됩니다(개인 채팅 및 채널 제외)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "삭제하지 않는 그룹 캐시"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "예외 유지"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "보호된 그룹 캐시가 실수로 삭제되는 것을 막기 위해 캐시 정리와 삭제가 일시 중지되었습니다. 다시 불러와 주세요."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "예외 그룹 목록을 불러올 수 없음"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "멤버 %d명"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "삭제 안 함"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "캐시 정리 및 캐시 한도 적용 시 이 그룹을 건너뜁니다"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "추가할 수 있는 그룹이 없습니다"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "설정 안 됨"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "예외가 아닌 채팅에만 적용(예외 그룹은 별도 유지)"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "일반 캐시에만 적용됩니다. 예외 그룹은 별도로 유지되므로 전체 캐시가 이 한도를 초과할 수 있습니다."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "일반 캐시 한도"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "「%s」을(를) 삭제 안 함으로 설정했습니다"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "다시 불러오기"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "예외에서 제거"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "제거해도 기존 파일이 즉시 삭제되지는 않지만, 앞으로 수동 정리 및 일반 캐시 한도 관리 대상에 다시 포함됩니다."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "「%s」을(를) 예외에서 제거할까요?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "예외 그룹에서 제거했습니다"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "다시 시도:"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "저장하지 못했습니다. 선택한 항목은 유지되어 있으니 다시 시도해 주세요."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "그룹 검색"
+    },
+    {
+      "name": "pg_title",
+      "value": "예외 그룹"
     }
   ]
 }

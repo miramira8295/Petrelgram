@@ -1,3 +1,4 @@
+import { ForwardSheet } from '../chat/ForwardSheet';
 import { showToast } from '../../util/toast';
 import { avatarInitialOf } from '../../util/avatarInitial';
 import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
@@ -163,6 +164,9 @@ export struct ChatProfilePage {
   private readonly chatDestToken: number = allocChatDestToken();
   // 顶/底虚化四件套：半径由开关算，只有头像形变期间例外（见 edgeBlurRadiusWhileMorphing）。
   @State private listViewH: number = 0;
+  @State private forwardSheetOpen: boolean = false;
+  private forwardBackHandler: (() => boolean) | null = null;
+  @State private forwardMessageIds: number[] = [];
   private edgeBlur: ScrollEdgeBlurBinder = new ScrollEdgeBlurBinder();
   // 路由参数。router 时代靠 this.getUIContext().getRouter().getParams() 现取，NavDestination 要在
   // onReady 里从 NavDestinationContext 拿，而 onReady 实测晚于 aboutToAppear
@@ -1197,6 +1201,23 @@ export struct ChatProfilePage {
       'jumpTo': messageId
     };
     navigateToChat(params, 'content').catch(logChatNavFailure);
+  }
+
+  private openContentItemActions(messageId: number): void {
+    if (this.chatId === 0 || messageId <= 0) { return; }
+    this.getUIContext().getPromptAction().showActionMenu({
+      buttons: [
+        { text: $r('app.string.dc_jump_to_message'), color: '#07735A' },
+        { text: $r('app.string.fw_forward_original'), color: '#07735A' }
+      ]
+    }).then((res): void => {
+      if (res.index === 0) {
+        this.openContentMessage(messageId);
+      } else if (res.index === 1) {
+        this.forwardMessageIds = [messageId];
+        this.forwardSheetOpen = true;
+      }
+    }).catch((): void => {});
   }
 
   private currentTabLabel(): string {
@@ -2901,7 +2922,10 @@ export struct ChatProfilePage {
               fileActions: true,
               onOpen: (messageId: number): void => { this.openContentMessage(messageId); },
               onFileAction: (messageId: number): void => { this.onContentFileActionById(messageId); }
-            });
+            })
+            .gesture(LongPressGesture({ repeat: false }).onAction((): void => {
+              this.openContentItemActions(item.messageId);
+            }));
             if (index < this.contentItems.length - 1) {
               Divider().strokeWidth(0.7).color($r('app.color.divider')).margin({ left: 69 });
             }
@@ -3141,6 +3165,25 @@ export struct ChatProfilePage {
         onClose: (): void => { this.viewerAvatarPath = ''; }
       }).zIndex(20);
     }
+    if (this.forwardSheetOpen && this.chatId !== 0 && this.forwardMessageIds.length > 0) {
+      ForwardSheet({
+        show: this.forwardSheetOpen,
+        onShowChange: (show: boolean): void => { this.forwardSheetOpen = show; },
+        messageIds: this.forwardMessageIds,
+        sourceChatId: this.chatId,
+        sourceChatTitle: this.title,
+        canRemoveCaption: true,
+        onRegisterBackHandler: (handler: (() => boolean) | null): void => {
+          this.forwardBackHandler = handler;
+        },
+        onInspectTargetChat: (targetChatId: number, topicKind: string, topicId: number): void => {
+          const params: Record<string, Object> = { 'chatId': targetChatId };
+          if (topicKind === 'forum' && topicId > 0) { params['forumTopicId'] = topicId; }
+          else if (topicKind === 'directMessages' && topicId !== 0) { params['directMessagesTopicId'] = topicId; }
+          navigateToChat(params, 'navbar').catch(logChatNavFailure);
+        }
+      }).zIndex(25);
+    }
     Column() {}
       .width(0)
       .height(0)
@@ -3175,6 +3218,13 @@ export struct ChatProfilePage {
     // 本页自绘标题栏（头图上那一行返回/退出），不要 HDS 的。
     .hideTitleBar(true)
     .onBackPressed((): boolean => {
+      if (this.forwardSheetOpen) {
+        if (this.forwardBackHandler !== null && this.forwardBackHandler()) {
+          return true;
+        }
+        this.forwardSheetOpen = false;
+        return true;
+      }
       if (this.viewerAvatarPath !== '') { this.viewerAvatarPath = ''; return true; }
       return collapseFloatingVideo();
     })

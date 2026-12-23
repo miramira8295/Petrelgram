@@ -1,4 +1,5 @@
 // Chat scroll surfaces use a translucent fill/outline, without compositor blur or shadows.
+import { SymbolGlyphModifier } from '@kit.ArkUI';
 import { COLOR_TEXT_PRIMARY } from '../../util/theme';
 import { CHAT_HEADER_ACTION_SIZE, CHAT_HEADER_RADIUS } from './ChatHeader';
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
@@ -66,6 +67,44 @@ export struct SelectionHeader {
   @Event onBackgroundCache: () => void = (): void => {};
   @Event onCopy: () => void = (): void => {};
   @Event onDelete: () => void = (): void => {};
+  @Local private barWidthVp: number = 390;
+
+  private compactOverflow(): boolean {
+    const extraCount: number = (this.showSearch ? 1 : 0) + (this.canBackgroundCache ? 1 : 0);
+    return this.barWidthVp < 420 || extraCount > 0;
+  }
+
+  @Builder
+  overflowMenu() {
+    Menu() {
+      if (this.showSearch) {
+        MenuItem({
+          symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.magnifyingglass')),
+          content: $r('app.string.fw_search_action')
+        }).onClick((): void => { this.onSearch(); });
+      }
+      MenuItem({
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.arrow_down_circle')),
+        content: $r('app.string.fw_save_to_device')
+      }).onClick((): void => { this.onSave(); });
+      if (this.canBackgroundCache) {
+        MenuItem({
+          symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.arrow_down_to_line')),
+          content: $r('app.string.dc_background_cache')
+        }).onClick((): void => { this.onBackgroundCache(); });
+      }
+      MenuItem({
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.plus_square_on_square')),
+        content: $r('app.string.copy')
+      }).onClick((): void => { this.onCopy(); });
+      MenuItem({
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.trash')),
+        content: $r('app.string.delete')
+      })
+        .contentFontColor(DESTRUCTIVE)
+        .onClick((): void => { this.onDelete(); });
+    }
+  }
 
   // 底色交给系统材质层，按压只叠一层很淡的暗色 + 缩放（2026-11-18 统一改造）。
   @Styles
@@ -121,26 +160,62 @@ export struct SelectionHeader {
       Text(str('cp_selected_n', this.selection.count()))
         .fontSize(16).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
         .layoutWeight(1).margin({ left: 6 });
-      if (this.showSearch) {
-        this.capsule('sys.symbol.magnifyingglass', COLOR_TEXT_PRIMARY,
-          (): void => { this.onSearch(); });
+      if (this.compactOverflow()) {
+        // 窄屏收拢次要项至「更多」，保留「转发」直达（对齐 Entry.png）
+        this.capsule('sys.symbol.arrowshape_turn_up_right', COLOR_TEXT_PRIMARY,
+          (): void => { this.onForward(); });
+        Stack() {
+          SystemGlassSurface({
+            surface: 'control', effectsEnabled: systemMaterialState.chatEnabled, plainOutline: true,
+            radius: CHAT_HEADER_RADIUS,
+            fixedWidth: CHAT_HEADER_ACTION_SIZE,
+            fixedHeight: CHAT_HEADER_ACTION_SIZE
+          }) {
+            Row() {
+              SymbolGlyph($r('sys.symbol.dot_grid_2x2')).fontSize(20).fontColor([COLOR_TEXT_PRIMARY]);
+            }
+            .width('100%').height('100%').justifyContent(FlexAlign.Center)
+            .borderRadius(CHAT_HEADER_RADIUS)
+            .stateStyles({ normal: this.actionNormalStyle, pressed: this.actionPressedStyle })
+            .animation({
+              duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 120),
+              curve: Curve.EaseOut
+            });
+          }
+        }
+        .width(CHAT_HEADER_ACTION_SIZE)
+        .height(CHAT_HEADER_ACTION_SIZE)
+        .borderRadius(CHAT_HEADER_RADIUS)
+        .accessibilityText($r('app.string.fw_more_actions'))
+        .bindMenu(this.overflowMenu());
+      } else {
+        if (this.showSearch) {
+          this.capsule('sys.symbol.magnifyingglass', COLOR_TEXT_PRIMARY,
+            (): void => { this.onSearch(); });
+        }
+        this.capsule('sys.symbol.arrow_down_circle', COLOR_TEXT_PRIMARY,
+          (): void => { this.onSave(); });
+        if (this.canBackgroundCache) {
+          this.capsule('sys.symbol.arrow_down_to_line', COLOR_TEXT_PRIMARY,
+            (): void => { this.onBackgroundCache(); });
+        }
+        this.capsule('sys.symbol.arrowshape_turn_up_right', COLOR_TEXT_PRIMARY,
+          (): void => { this.onForward(); });
+        this.capsule('sys.symbol.plus_square_on_square', COLOR_TEXT_PRIMARY,
+          (): void => { this.onCopy(); });
+        this.capsule('sys.symbol.trash', DESTRUCTIVE, (): void => { this.onDelete(); });
       }
-      this.capsule('sys.symbol.arrow_down_circle', COLOR_TEXT_PRIMARY,
-        (): void => { this.onSave(); });
-      if (this.canBackgroundCache) {
-        this.capsule('sys.symbol.arrow_down_to_line', COLOR_TEXT_PRIMARY,
-          (): void => { this.onBackgroundCache(); });
-      }
-      this.capsule('sys.symbol.arrowshape_turn_up_right', COLOR_TEXT_PRIMARY,
-        (): void => { this.onForward(); });
-      this.capsule('sys.symbol.plus_square_on_square', COLOR_TEXT_PRIMARY,
-        (): void => { this.onCopy(); });
-      this.capsule('sys.symbol.trash', DESTRUCTIVE, (): void => { this.onDelete(); });
     }
     .width('100%')
     .height(this.topSafe + CHAT_HEADER_BASE_HEIGHT)
     .padding({ left: 12, right: 12 + this.titleButtonAvoidRightVp, top: this.topSafe + 8, bottom: 8 })
     .alignItems(VerticalAlign.Center)
+    .onAreaChange((_oldArea: Area, newArea: Area): void => {
+      const w: number = Number(newArea.width);
+      if (Number.isFinite(w) && w > 0 && Math.abs(w - this.barWidthVp) >= 4) {
+        this.barWidthVp = w;
+      }
+    })
     .transition(TransitionEffect.OPACITY
       .combine(TransitionEffect.translate({ y: -5 }))
       .animation({

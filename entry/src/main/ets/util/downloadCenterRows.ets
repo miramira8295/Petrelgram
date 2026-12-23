@@ -30,6 +30,8 @@ export const DC_ACTION_DELETE: string = 'delete';
 export const DC_ACTION_SELECT: string = 'select';
 export const DC_ACTION_ALLOW_CELLULAR: string = 'allowCellular';
 export const DC_ACTION_JUMP: string = 'jump';
+export const DC_ACTION_FORWARD: string = 'forward';
+export const DC_ACTION_MORE: string = 'more';
 
 // 至少这么多条才折：只有一条的话折起来反而多点一下。
 const MIN_GROUP_SIZE: number = 2;

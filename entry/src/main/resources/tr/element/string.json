@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "Mini Uygulamadan çık"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "Yeni Kanal"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "Kanal adı girin"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "Kanal adı 128 karakteri aşamaz"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "Kanal açıklaması 255 karakteri aşamaz"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "Bu hesap için maksimum kanal sayısına ulaşıldı"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "Seçilen abone sayısı kanal sınırını aşıyor"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "Bazı kullanıcılar gizlilik ayarları nedeniyle kanala eklenemiyor"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "Geçersiz kanal adı. Düzenleyip tekrar deneyin"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "Kanal oluşturulamadı. Lütfen daha sonra tekrar deneyin"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "En az 1 üye seçin"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "İsteğe bağlı · En fazla %1$d kişi"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "%1$d başlangıç abonesi seçildi"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "Oluşturduktan sonra abone davet edebilirsiniz"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "Sınırı %1$d kişi aşıyor"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "Grup Üyelerini Düzenle"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "Aboneleri Düzenle"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "Düzenle"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "Abone Davet Et"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "Atlayabilir, oluşturduktan sonra kanal yönetiminden davet edebilirsiniz"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d kişi seçildi — %2$d kişi çıkarın"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "Tek seferde en fazla %1$d kişi davet edilebilir; tüm seçiminiz korundu"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "Listeyi Düzenle"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "Grup oluşturmak için en az 1 üye seçin"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "Üye Seç"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "Oluşturma Durumu Belirsiz"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "Sohbet Listesini Gör"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "Grup Oluşturuldu"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "Kanal Oluşturuldu"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "Kanal oluşturuldu ancak şu an açılamıyor. Tekrar denemek için Aç’a dokunun"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "İlk Aboneler"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "Oluşturma türünü değiştir"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "Kanala tek seferde en fazla %1$d abone davet edebilirsiniz"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "Davet Bağlantısı Kullanın"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "Davet Bağlantılarını Gör"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "Grup oluşturuldu, %1$d kişi eklenemedi"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "Kanal oluşturuldu, %1$d kişi eklenemedi"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "Kanal oluşturuldu, aboneler davet ediliyor"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "%1$d ilk aboneye davet gönderiliyor; sonuç otomatik güncellenecek"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "Kanal oluşturuldu, davet sonucu belirsiz"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "Davet isteği beklenenden uzun sürdü. Kanal yönetiminden üye listesini kontrol edin"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s gizlilik veya izin kısıtlamaları nedeniyle eklenemedi"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "Bazı üyeler gizlilik ayarları nedeniyle gruba eklenemedi"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "Bazı kişiler gizlilik ayarları nedeniyle kanala eklenemedi"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "Grup Yönetimini Aç"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "Kanal Yönetimini Aç"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "Kanal Açıklaması"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "Davet ediliyor"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "Abone Ekle"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "Kişiler"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "Genel Arama"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "Kanal oluşturuldu, davetler geçici olarak sınırlandı"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "Davetler geçici olarak sınırlandı. Aboneleri daha sonra Kanal Yönetimi bölümünden kontrol edin"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "Kanal oluşturuldu, ilk davetler gönderilemedi"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "Kanal Yönetimi bölümünden tekrar abone davet edin veya davet bağlantısı kullanın"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "Üyeler doğrulanamadı. Davet gönderilmedi; lütfen tekrar deneyin"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "%1$d eklendi; %2$d kontrol bekliyor, %3$d gönderilmedi"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "%1$d eklendi; %2$d kontrol bekliyor"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "%1$d eklendi; kalan %2$d kişi: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "Mesaja Dön"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "İletme Paneline Dön"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "Zamanlamayı İptal Et"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "Seçilen mesajlar kopya olarak gönderilemez"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "Kaynak sohbet içerik iletmeyi kısıtlıyor."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "Bu mesaj iletilemez"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "İletilemiyor"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "Doğrula ve Ekle"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "Yalnızca bu içeriği alabilen sohbetler gösterilir."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "Uygun sohbetler denetleniyor"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "Denetleniyor…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "Yorumu Kaldır"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "Seçimi Temizle"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "Asıl mesajlar gönderildi. Yalnızca başarısız yorumları yeniden gönderebilirsiniz."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d yorum gönderilemedi"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "Yorum ekle…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "Onayla"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "\"%1$s\" alıcılara eklendi"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "Henüz sohbet yok"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · Henüz sohbet yok"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "Daha önce sohbet etmediniz. İzinleri doğrulamak ve alıcılara eklemek için onaylayın."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "Bu kişi doğrulanamadı; eklenmedi"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "Kişi"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · Kişi"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "Aramaya Devam Et"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "Bağlantıyı Kopyala"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "Bağlantı kopyalanamadı, lütfen yeniden deneyin"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "Bu mesajı yalnızca \"%1$s\" erişimi olanlar açabilir. Bağlantı sohbeti herkese açık yapmaz."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "Mesaj Bağlantısını Kopyala"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "Öğe başına %1$d ★, yalnızca bu gönderim için onaylanır. İptal edilirse hiçbir şey gönderilmez."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "Maliyet Dökümü"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 yorum"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "İletme Ücretini Onayla"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "Ücretsiz"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "%1$d mesaj ilet"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "Diğer %1$d alıcı"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d ücretli alıcı"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "Yorum"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d başarısız, %2$d gönderilmedi"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "Mesajlar ve yorum gönderildi"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "Mesajlar gönderildi, yorum başarısız"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d onaylandı"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d başarısız"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "Başlamadı"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "Zamanlandı"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "Gönderiliyor"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "Zaman aşımı — önce sohbeti kontrol edin"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "Onay bekleniyor"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "Kanal DM · Değiştirmek için dokunun"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "Kanal DM"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "Hariç Tut"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "Yalnızca bu klasör içinde aranıyor."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "Konular"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "Uygun %1$d Mesajı İlet"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "Orijinali İlet"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "%1$s kaynağından iletildi"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "Kontrol İçin Sohbeti Aç"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "Varsayılan olarak gönderen adını gösterir."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "Gönderen adı olmadan kopya olarak gönderir."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "Bu sohbet metin yorumlarına izin vermiyor. Hedefi veya yorumu kaldırın."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s yorum alamıyor"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "Zamanlanmış iletmeler ayrı bir yorum içeremez. Zamanlamayı iptal edin veya yorumu kaldırın."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s artık seçilen mesajları alamıyor. Devam etmek için kaldırın."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "İzinler Değişti"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "Devam etmek için uyumsuz hedefleri kaldırın veya zamanlamayı iptal edin."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "Bazı hedefler zamanlamayı desteklemiyor"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "Yaklaşık %1$d sn bekleyin. Diğer hedeflere henüz gönderilmedi."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "%1$s sohbetinde yavaş mod etkin"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "Bu konu veya DM dizisi kullanılamıyor. Değiştirin veya kaldırın."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s kullanılamıyor"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "Yalnızca medya"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "Daha fazla"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "Sohbetlerinizin yalnızca bir kısmı denetlendi. Aramaya devam edin veya daha tam bir ad yazın."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "Henüz eşleşen sohbet yok"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "%1$d mesaj için geçerli"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "Seçenekler"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "İletme Seçenekleri"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "Kalan %1$d mesaj yalnızca siz onayladıktan sonra iletilecektir."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d mesaj iletilemiyor"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "Bazı sohbet izinleri yüklenemedi; uygun sohbetler gösteriliyor"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "%1$d ★ Öde ve Gönder"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "%1$d ★ Öde"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "Yalnızca fotoğraf"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "Gönderen Seç"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "Sohbet seç"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "Konu Seç"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "Fiyat öğe başına %1$d ★ değerinden %2$d ★ değerine değişti. Lütfen yeniden onaylayın."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "Fiyat Değişti"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "Tekrar Denetle"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "Yalnızca medya altyazılarını kaldırır; bağımsız metin ve yorumu korur."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "Hedefi Kaldır"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%1$d mesajdan %2$d tanesi tekrarlanamadı"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "Kısıtlı mesaj"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d mesaj · %2$d hedef"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "İletme Sonuçları"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "Yalnızca Yorumu Yeniden Gönder"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "Kalan %1$d Öğeyi Dene"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "Aramayı Yinele"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "İçeriği İncele"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "Cihaza Kaydet"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "Yalnızca size görünür"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%1$d mesajdan %2$d tanesi kaydedilmedi"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "Özel Zaman"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/AA/GG --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "1 saat içinde"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "Yerel cihaz saati kullanılır. Zamanlamak için geri dönüp Gönder'e dokunun."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "Zamanlanan saat gelecekte olmalıdır"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "Şimdi Gönder"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "Zaman seçici açılamıyor"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "Zamanla"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "Yarın 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "%1$d hedef için zamanlandı"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "Ara"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "Tüm Sohbetlerde Ara"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "Gönderenleri ara"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "Yerel olarak eşleşen sohbetler gösteriliyor."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "Bazı sonuçlar yüklenemedi"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "Konuları ara"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s gönderen adı olmadan bir kopya alacak. Diğer hedefler mevcut seçeneklerinizi korur."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "Gizli Sohbete Gönder"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "Bu mesaj Gizli Sohbete iletilemez"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "Sohbetler"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "Kişiler"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "%1$d mesaj seçildi"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d seçildi"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "Seçilenler · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "Gönder"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "Gönderme Seçenekleri"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "Gönderim Zamanı"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "%1$d. hedefe gönderiliyor"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "İletiliyor"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "Gönderilmiş mesajlar kapatıldığında geri alınmaz."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "Sessiz Gönder"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "Alıcılar bildirim sesi duymaz."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "Sessiz"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "Gönderen gizli"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "Mesaj silinmiş veya kullanılamıyor"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "İletme kısıtlandı"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "Zamanlanmış mesajlar henüz iletilemez"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "Orijinal sohbet"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / öğe"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "Yorum başarısız"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "Gönderildi"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "Başarısız"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "Bekliyor"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "%1$d kaldı"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "Zamanlandı"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "Gönderiliyor"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "Durduruldu"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "İletildi"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "Sohbeti denetle"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "Durdurmak gönderilmiş mesajları geri almaz. Sürmekte olan istekler tamamlanabilir; kalan hedefler atlanır."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "Kalan iletmeler durdurulsun mu?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "Kalanları Durdur"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d diğer"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d fotoğraf"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d metin"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d video"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "Önizleme ve seçenekler için dokunun"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "Kullanılamıyor"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "Kapalı"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "Bu konu kapalı"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "Konular yüklenemedi"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "Forum konusu · Değiştirmek için dokunun"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "Daha tam bir ad girmeyi deneyin."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "Metin"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "Mesajların ulaşıp ulaşmadığını doğrulamak için önce \"%1$s\" sohbetini açın."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "Belirsiz teslimatlar otomatik yeniden denenmez"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "Seçilen mesajların iletilip iletilemeyeceği doğrulanamadı. Lütfen yeniden deneyin."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "İzin Denetimi Başarısız"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "Yalnızca video"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "Seçimi düzenle"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "Sohbetlere dön"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "Eklenecek fotoğrafları onayla"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "Devam et"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "Doğrudan gönder"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "Sohbette düzenle"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "Doğrulamak için sohbeti aç"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "Tekrar gönder"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "Ses gönder"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "Dosyaları gönder"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "Dosyaları gönder ve devam et"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "Bir veya daha fazla sohbet seçin"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "İlk %1$d öğeyi ekle ve sohbeti aç"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "Dosyaları gönder ve ilk %1$d öğeyi ekle"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "Oluşturucu en fazla %1$d öğe tutabilir ve bu sohbette zaten %2$d öğe var. Devam ederseniz kalan %3$d öğe eklenmeyecek."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d öğe"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "Yalnızca %1$d fotoğraf veya video eklenecek"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "Yalnızca dosyaları gönder (metinsiz)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "Eklenecek öğeleri onayla"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "Oluşturucu tek seferde en fazla %1$d öğe tutabilir. Devam ederseniz fazladan %2$d öğe eklenmeyecek."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "Eklenecek"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "Eklenmeyecek"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "Bu sohbetin oluşturucusunda zaten %1$d fotoğraf veya video var. Önce bunları gönderin veya temizleyin ya da doğrudan göndermek için birden fazla sohbet seçin."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "Bu sohbetin oluşturucusu dolu"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "Bu sohbetin oluşturucusunda zaten %1$d öğe var, bu nedenle fotoğraf ve videolar eklenemiyor. Yalnızca dosyaları (açıklamasız) gönderebilir veya geri dönebilirsiniz."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "Uygun sohbetler kontrol ediliyor…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "Aramayı temizle"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d ek"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d ses dosyası"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d dosya"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d öğe"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d fotoğraf, %2$d video"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d fotoğraf"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d video"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "Sohbette düzenle"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "Hemen gönder"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "Tek bir sohbet oluşturucusu en fazla %1$d öğe tutabilir. Sonraki adımda hangi fotoğrafların ekleneceğini onaylayacaksınız."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "Hemen gönderir ve sohbeti açar"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "Dosyalar hemen gönderilir; fotoğraflar, videolar ve metin sohbet oluşturucusunda açılır"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "Dosyalar ve sesler hemen gönderilir; fotoğraflar, videolar ve metin sohbet oluşturucusunda açılır"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "Birden fazla sohbet doğrudan gönderilir (%1$d öğe gruplar halinde gönderilecek)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "Birden fazla sohbet oluşturucuyu açmadan doğrudan gönderilir"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "Yalnızca tamamlanmayan sohbetler yeniden denenir. Zaten gönderilenler yinelenmez."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "Arşiv"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "Ses"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "Dosya"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "Fotoğraf"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "Video"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "Seçtiğiniz sohbetler korundu. Seçmeye veya göndermeye devam etmek için yenileyin."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d üye"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d dosya ve %2$d medya öğesi"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "Şu anda bu tür içeriğin gönderilmesine izin veren sohbet yok."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "Uygun sohbet yok"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "Farklı bir anahtar kelime deneyin veya tüm sohbetleri görmek için aramayı temizleyin"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "Tamamlanmayan sohbetleri yeniden deneyebilir veya seçiminizi düzenlemek için geri dönebilirsiniz."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d sohbete gönderim tamamlanamadı"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "Açıklama"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "Metin, dosya açıklaması olarak gönderilecek."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "Metin, fotoğraflar veya videolarla birlikte düzenlenmek üzere sohbet oluşturucusuna yerleştirilecek."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "Orijinal metin"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "Tek bir sohbette düzenlerken oluşturucu tek seferde en fazla 9 fotoğraf veya video tutar."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "Metni oluşturucuda düzenlemek için tek bir sohbet seçin; doğrudan göndermek için birden fazla sohbet seçin."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "Paylaşılacak içerik"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "Gönderim durumu"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "Sistem paylaşım sayfasından hızlı paylaşım tamamlanamadı. Kalan öğeler korundu; devam etmek için sohbet seçin."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "Hızlı paylaşım tamamlanamadı"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "Kaynak uygulamadaki içerik okunamadı. Dosya taşınmış veya biçimi desteklenmiyor olabilir. Kaynak uygulamaya dönüp tekrar deneyin."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "%1$d öğe kaldı"
+    },
+    {
+      "name": "ss_reload",
+      "value": "Yeniden yükle"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "%1$d sohbeti yeniden dene"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "Tüm sohbetlerde aranıyor"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "Yalnızca geçerli klasörde aranıyor"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "Seçim sırasıyla %1$d sohbet"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "Seçilen sohbetler"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d sohbet seçildi"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "Tamamlanmadı"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "Gönderildi"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "Gönderiliyor…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "Kontrol et"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "Bekliyor"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "Düz metin"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "Metin ve bağlantı"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "Gönderilmiş öğeler buradan geri alınamaz"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "%1$d sohbete gönderildi"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "Gönderiliyor…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "“%1$s” sohbetine gönderiliyor"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "Tam içeriği önizlemek için dokunun"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "“%1$s” sohbetinin durumu henüz doğrulanmadı. Tekrar göndermeden önce kontrol etmek için sohbeti açın."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d sohbet doğrulama gerektiriyor"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "Orijinal mesaj silinmiş veya artık mevcut değil."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "Zamanlanmış mesajlar gönderilmeden önce iletilemez."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "Normal yorum dizisinde doğrudan yineleme desteklenmiyor"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "Bu kullanıcı yeni sohbetleri kısıtladığı için hesabınız doğrudan mesaj gönderemez."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "Bu kullanıcı hesabı silinmiş."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "Kaynak ve başlıkla devam et"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "Bu içerik kopya olarak gönderilemez; bu nedenle kaynak gizlenemez veya başlık kaldırılamaz. Orijinal haliyle devam edebilir ya da iptal edebilirsiniz."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "Kaynak veya başlık gizlenemiyor"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d ücretli hedef, bu gönderim için en fazla %2$d Yıldız yetkilendirilir. İptal edilirse hiçbir şey gönderilmez."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "Bu kullanıcının gizlilik ayarları yeni sohbet başlatmayı engelliyor."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "“%1$s” ile sohbet başlatılamıyor"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "Sohbetin güncel izin veya özellikleri doğrulanamadı. Hedefi kaldırın veya tekrar deneyin."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "“%1$s” doğrulanamadı"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "Bu sohbete iletmeden önce bir konu veya gönderen seçmelisiniz."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "“%1$s” için konu seçin"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "Daha fazla yükle"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "İletme sonuçlarına dön"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "Kayıtlı Mesajlara gönderildi, onay bekleniyor"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "Sohbet özellikleri alınamadı, lütfen tekrar deneyin"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "Mesaj izinleri doğrulanıyor…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "Önce mevcut mesaj düzenlemesini tamamlayın veya iptal edin"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "Paylaşım sonuçlarına dön"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "Paylaşım gönderilemedi. Lütfen tekrar deneyin"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "%s sohbetine gönderildi"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "Yeniden deneme modu: Yalnızca kalan hedefler ve adımlar gönderilir; tamamlananlar tekrarlanmaz."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "Birden fazla sohbet seçildiğinde metin her sohbete doğrudan gönderilir."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "Öğeler orijinal sırayla doğrudan gönderilir, açıklama yalnızca ilk öğe veya gruba eklenir."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "Orijinal sırayla doğrudan gönder"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "Paylaşılacak içerik"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "Yeni eklenen sohbetler tüm içeriği alır; başarısız olanlarda yalnızca kalan adımlar denenir"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "Yalnızca ses gönder (metinsiz)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "En fazla %d öğe eklenebilir"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "%d sohbete gönderildi"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "Yüklemeler arka planda devam edebilir. Kontrol etmek için sohbete dokunun."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "Kapatmak gönderilen öğeleri geri almaz; kalan öğeler durdurulur."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "%s öğesini kaldır"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "Bu sohbet zaten gönderildi veya doğrulama bekliyor"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "Şimdiye kadar kontrol edilen sonuçlarda uygun sohbet yok"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "Gönderim izni henüz kontrol edilmemiş daha fazla eşleşen sohbet var"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "Aramaya devam et"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "Arama dizini kullanılamıyor"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "Tüm sohbetler aranamadı. Lütfen tekrar deneyin."
+    },
+    {
+      "name": "ss_retry",
+      "value": "Tekrar dene"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "Bazı arama sonuçları yüklenemedi; mevcut eşleşmeler gösteriliyor"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "Paylaşılan içeriği önizle: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "Eklenecek medyayı onayla"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, seçili"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, seçili değil"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "Diğer işlemler"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "Uygulama önbelleği"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "Devam eden %d indirmeyi iptal et"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "Önbellekteki %d dosyayı sil (cihaza kaydedilen kopyalar korunur)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "Korunan grup önbelleğindeki %d öğe atlanıyor"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "%d öğe silinsin mi?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "Sil (%d)"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "Kaydet (%d)"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "Silme işleminde %d korunan öğe atlanacak"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "Önbellek silinemiyor"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "Bu grup korumalı. Önce grubu istisnalardan çıkarın."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "Devam et"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "Yalnızca bu indirme için mobil veri kullanılsın. \"Arka plan önbelleği yalnızca Wi-Fi'de\" ayarınız değişmeyecek."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "Bu sefer mobil veri kullanılsın mı?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "%s alan açıldı"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "Cihaza kaydedilen dosyalar korundu"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "%d korunan grubun önbelleği ve cihaza kaydedilen dosyalar korundu"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "Önbellek temizlendi. Depolama kullanımı yeniden hesaplanıyor…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "Önbellek temizlendi"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "Her zaman korunur"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "Temizlenecek"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "Cihaza kaydedilen dosyalar"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "Korunan gruplar dışındaki tüm önbellek dosyaları"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "Yeniden gözden geçir"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "Korunan gruplar listesi değişti. Devam etmeden önce güncellenen temizleme kapsamını kontrol edin."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "Temizleme kapsamı güncellendi"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "Aramayı temizle"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "Devam eden indirmeler otomatik olarak atlanır"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "Bu dosya korunan \"%s\" grubunda da bulunduğu için doğrudan önbellekten silinemez."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "İstisnaları yönet"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "Başka bir korunan grupla ortak"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "Anladım"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "Korunan grubu yönet"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "Ağ bağlantısı yok. Bağlantı sağlandığında indirmeler devam edecek."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "İndirme seçenekleri"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "Normal önbellek sınırı %s. Korunan gruplar ayrı tutulur, bu nedenle toplam kullanım bu sınırı aşabilir."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "Kaynak grubu koru (hiç temizleme)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "seçili"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "İndiriliyor…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "Duraklatıldı"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "Ağ bekleniyor"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Wi-Fi bekleniyor"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "Tüm türleri göster"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "Korunan grup ekle"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "Ekle:"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "grup"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "Grupları seçin"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "Korunan grup ekle"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "%d korunan grup eklendi"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "Eklendi"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "Arşivlenmiş"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "Korunan gruplar okunamadı. Temizleme ve silme duraklatıldı."
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "korunan grup"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "Bundan sonra bu gruptan önbelleğe alınan dosyalar otomatik olarak korunacak."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "Henüz indirme kaydı yok"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "Grup önbelleği ayrıntıları"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "Dosyalarını çevrimdışı saklamak istediğiniz grupları ekleyin. Önbellek temizlenirken her zaman atlanırlar."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "Henüz korunan grup yok"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "Hiç temizlenmeyecek şekilde ayarlandı"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "Grup önbellek boyutu"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "Elle önbellek temizleme, toplu silme ve önbellek boyut sınırı bu grupları atlar (özel sohbetler ve kanallar hariç)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "Hiç temizlenmeyen grup önbelleği"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "Korumayı sürdür"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "Korunan grup önbelleklerinin yanlışlıkla silinmesini önlemek için önbellek temizleme ve silme duraklatıldı. Lütfen tekrar deneyin."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "Korunan gruplar okunamadı"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d üye"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "Hiç temizleme"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "Elle temizlemede ve önbellek sınırında atlanır"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "Eklenebilecek uygun grup yok"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "Yok"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "Yalnızca korumasız sohbetler için geçerlidir"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "Yalnızca normal önbellek için geçerlidir. Korunan gruplar ayrı korunur ve toplam önbellek bu sınırı aşabilir."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "Normal önbellek sınırı"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "\"%s\" önbellek temizlemeden korundu"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "Tekrar dene"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "Çıkar"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "Mevcut dosyalar hemen silinmez, ancak bu grup yeniden elle temizlemeye ve önbellek sınırına tabi olur."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "\"%s\" istisnalardan çıkarılsın mı?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "Korunan gruplardan çıkarıldı"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "Tekrar ekle:"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "Kaydedilemedi. Seçiminiz korundu — lütfen tekrar deneyin."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "Gruplarda ara"
+    },
+    {
+      "name": "pg_title",
+      "value": "Korunan gruplar"
     }
   ]
 }

@@ -47,6 +47,30 @@ export function matchesQuery(title: string, query: string): boolean {
   return q === '' || title.toLowerCase().indexOf(q) >= 0;
 }
 
+export interface PagedLocalShareRows {
+  rows: ShareRow[];
+  totalMatches: number;
+  hasMore: boolean;
+}
+
+// 分页版第 1 层：避免 50 条硬截断导致第 51+ 条可发送目标永远搜不到（「假空态」）。
+export function localRowsPaged(
+  entries: ChatEntry[], query: string, offset: number, limit: number,
+  eligible: (chatId: number) => boolean = (): boolean => true
+): PagedLocalShareRows {
+  const hits: ChatEntry[] = entries.filter((entry: ChatEntry): boolean =>
+    entry.id !== 0 && eligible(entry.id) && matchesQuery(entry.title, query));
+  hits.sort((a: ChatEntry, b: ChatEntry): number => b.lastMessageDate - a.lastMessageDate);
+  const safeOffset: number = Math.max(0, offset);
+  const safeLimit: number = Math.max(1, limit);
+  const slice: ShareRow[] = hits.slice(safeOffset, safeOffset + safeLimit).map(rowFromEntry);
+  return {
+    rows: slice,
+    totalMatches: hits.length,
+    hasMore: safeOffset + slice.length < hits.length
+  };
+}
+
 // 第 1 层：本机全部会话里按标题过滤，按最后消息时间从新到旧。
 // 不改入参——先复制再排。
 //

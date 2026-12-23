@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "Выйти из мини-приложения"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "Новый канал"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "Введите название канала"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "Название канала не может превышать 128 символов"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "Описание канала не может превышать 255 символов"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "Достигнут лимит каналов для этого аккаунта"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "Число выбранных подписчиков превышает лимит канала"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "Некоторых пользователей нельзя добавить в канал из-за настроек приватности"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "Недопустимое название канала. Измените его и повторите попытку"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "Не удалось создать канал. Повторите попытку позже"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "Выберите хотя бы 1 участника"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "Необязательно · До %1$d чел."
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "Выбрано подписчиков: %1$d"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "Подписчиков можно пригласить после создания"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "Превышение на %1$d"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "Изменить участников"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "Изменить подписчиков"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "Изменить"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "Пригласить подписчиков"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "Можно пропустить и пригласить позже в управлении каналом"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "Выбрано %1$d — уберите %2$d"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "За раз можно пригласить до %1$d чел.; весь выбор сохранён"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "Изменить список"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "Выберите хотя бы 1 участника, чтобы создать группу"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "Выбрать участников"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "Статус создания не подтверждён"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "Открыть список чатов"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "Группа создана"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "Канал создан"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "Канал создан, но пока не открывается. Нажмите «Открыть», чтобы повторить"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "Первые подписчики"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "Сменить тип"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "В канал можно пригласить до %1$d подписчиков за раз"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "Используйте пригласительную ссылку"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "Открыть пригласительные ссылки"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "Группа создана, не удалось добавить: %1$d"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "Канал создан, не удалось добавить: %1$d"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "Канал создан, приглашаем подписчиков"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "Отправляем приглашения %1$d подписчикам; статус обновится автоматически"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "Канал создан, статус приглашений не подтверждён"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "Приглашение заняло слишком много времени. Проверьте список участников в управлении каналом"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s не удалось добавить из-за настроек приватности или прав"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "Некоторых участников не удалось добавить в группу из-за настроек приватности"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "Некоторых пользователей не удалось добавить в канал из-за настроек приватности"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "Управление группой"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "Управление каналом"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "Описание канала"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "Приглашаем"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "Добавить подписчиков"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "Контакты"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "Глобальный поиск"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "Канал создан, приглашения временно ограничены"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "Сработало ограничение на приглашения. Проверьте подписчиков позже в управлении каналом"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "Канал создан, не удалось отправить приглашения"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "Пригласите подписчиков повторно или используйте ссылку-приглашение в управлении каналом"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "Не удалось проверить статус участников. Приглашения не отправлены — попробуйте снова"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "Добавлено %1$d; %2$d требуют проверки, %3$d не отправлены"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "Добавлено %1$d; %2$d требуют проверки"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "Добавлено %1$d; осталось %2$d: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "К сообщению"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "К пересылке"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "Отменить отложку"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "Выбранные сообщения нельзя отправить как копию"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "В исходном чате запрещена пересылка."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "Это сообщение нельзя переслать"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "Нельзя переслать"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "Проверить и добавить"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "Показаны только чаты, куда можно отправить этот контент."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "Проверка доступных чатов"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "Проверка…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "Убрать комментарий"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "Сбросить выбор"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "Исходные сообщения отправлены. Неотправленные комментарии можно отправить повторно."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "Не отправлено комментариев: %1$d"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "Добавить комментарий…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "Подтвердить"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "«%1$s» добавлен(а) в получатели"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "Нет переписки"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · Нет переписки"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "У вас ещё не было переписки. Подтвердите, чтобы проверить права и добавить в получатели."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "Не удалось проверить контакт; не добавлен"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "Контакт"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · Контакт"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "Искать ещё"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "Копировать ссылку"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "Не удалось скопировать ссылку, попробуйте ещё раз"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "Открыть сообщение смогут только участники «%1$s». Ссылка не делает чат публичным."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "Копировать ссылку"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d ★ за сообщение, оплата только за эту отправку. При отмене ничего не отправится."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "Детализация оплаты"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 комментарий"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "Подтвердите стоимость"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "Бесплатно"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "Переслать сообщений: %1$d"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "Ещё получателей: %1$d"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "Платных получателей: %1$d"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "Комментарий"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "Ошибок: %1$d, не отправлено: %2$d"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "Сообщения и комментарий отправлены"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "Сообщения отправлены, комментарий — нет"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "Подтверждено: %1$d"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "Не отправлено: %1$d"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "Не начато"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "Отправка запланирована"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "Отправка"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "Время ожидания истекло — проверьте чат"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "Ожидание подтверждения"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "ЛС канала · Нажмите для смены"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "ЛС канала"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "Исключить"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "Поиск только в текущей папке."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "Темы"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "Переслать доступные (%1$d)"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "Переслать оригинал"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "Переслано от %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "Открыть чат"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "По умолчанию имя отправителя отображается."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "Будет отправлено как копия без имени отправителя."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "Этот чат не поддерживает текстовые комментарии. Уберите чат или комментарий."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s не принимает комментарии"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "Отложенная пересылка не поддерживает отдельный комментарий. Отмените таймер или уберите комментарий."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s больше не может принять выбранные сообщения. Уберите чат, чтобы продолжить."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "Права изменились"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "Уберите несовместимых получателей или отмените отложенную отправку."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "Часть чатов не поддерживает отложку"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "Подождите около %1$d сек. Другие чаты ещё не получили сообщения."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "В «%1$s» включён медленный режим"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "Эта тема или ветка ЛС недоступна. Выберите другую или уберите."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s недоступен"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "Только медиа"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "Ещё"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "Проверена только часть чатов. Продолжите поиск или уточните название."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "Подходящие чаты не найдены"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "Применяется к %1$d сообщ."
+    },
+    {
+      "name": "fw_options_short",
+      "value": "Параметры"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "Параметры пересылки"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "Оставшиеся сообщения (%1$d) будут пересланы только после подтверждения."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "Нельзя переслать сообщений: %1$d"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "Права некоторых чатов не загрузились; показаны доступные"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "Оплатить %1$d ★ и отправить"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "Оплатить %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "Только фото"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "Выбрать отправителя"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "Выбрать чаты"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "Выбрать тему"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "Цена изменилась с %1$d до %2$d ★ за сообщение. Подтвердите снова."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "Цена изменилась"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "Проверить снова"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "Удаляет только подписи к медиа; отдельный текст и комментарий сохраняются."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "Убрать получателя"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "Не удалось повторить %2$d из %1$d сообщ."
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "Ограниченное сообщение"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "Сообщений: %1$d · Чатов: %2$d"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "Результаты пересылки"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "Повторить комментарий"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "Повторить оставшиеся (%1$d)"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "Повторить поиск"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "Проверка содержимого"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "Сохранить на устройство"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "Видно только вам"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "Не сохранено %2$d из %1$d сообщ."
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "Выбрать время"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "ГГГГ/ММ/ДД --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "Через 1 час"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "По времени устройства. Вернитесь и нажмите «Отправить» для планирования."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "Время отправки должно быть в будущем"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "Отправить сейчас"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "Не удалось открыть выбор времени"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "Запланировать"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "Завтра в 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "Запланировано для %1$d чатов"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "Поиск"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "Искать во всех чатах"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "Поиск отправителей"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "Показаны локально найденные чаты."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "Загружены не все результаты"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "Поиск тем"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s получит копию без имени отправителя. Для остальных чатов сохранятся текущие параметры."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "Отправить в секретный чат"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "Это сообщение нельзя переслать в секретный чат"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "Чаты"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "Контакты"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "Выбрано сообщений: %1$d"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "Выбрано: %1$d"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "Выбрано · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "Отправить"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "Способ отправки"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "Время отправки"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "Отправка получателю %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "Пересылка"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "Уже отправленные сообщения нельзя отозвать при закрытии."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "Отправить без звука"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "Получатели не услышат звук уведомления."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "Без звука"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "Отправитель скрыт"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "Сообщение удалено или недоступно"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "Пересылка запрещена"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "Отложенные сообщения пока нельзя переслать"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "Исходный чат"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / шт."
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "Ошибка комментария"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "Отправлено"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "Ошибка"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "Ожидание"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "Осталось: %1$d"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "Запланировано"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "Отправка"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "Остановлено"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "Отправлено"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "Проверьте чат"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "Остановка не отменит уже отправленные сообщения. Текущие запросы могут завершиться, остальные получатели будут пропущены."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "Остановить пересылку?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "Остановить"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "Прочее: %1$d"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "Фото: %1$d"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "Текст: %1$d"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "Видео: %1$d"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "Нажмите для предпросмотра и настроек"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "Недоступен"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "Закрыта"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "Эта тема закрыта"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "Не удалось загрузить темы"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "Тема форума · Нажмите для смены"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "Попробуйте ввести более полное название."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "Текст"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "Сначала откройте чат «%1$s», чтобы проверить доставку сообщений."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "Неподтверждённые отправки не повторяются автоматически"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "Не удалось проверить возможность пересылки выбранных сообщений. Повторите попытку."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "Ошибка проверки прав"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "Только видео"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "Изменить выбор"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "К выбору чатов"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "Подтвердить добавление фото"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "Продолжить"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "Отправить сразу"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "Редактировать в чате"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "Открыть чат для проверки"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "Повторить отправку"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "Отправить аудио"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "Отправить файлы"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "Отправить файлы и продолжить"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "Можно выбрать несколько чатов"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "Добавить первые %1$d и открыть чат"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "Отправить файлы и добавить первые %1$d"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "Поле ввода вмещает до %1$d, в этом чате уже %2$d. Если продолжить, остальные %3$d не будут добавлены."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d шт."
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "Будет добавлено только %1$d фото или видео"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "Отправить только файлы (без текста)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "Подтвердите количество"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "Поле ввода вмещает до %1$d за раз. Если продолжить, лишние %2$d не будут добавлены."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "Будет добавлено"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "Не будет добавлено"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "В поле ввода этого чата уже %1$d фото или видео. Сначала отправьте или удалите их, либо выберите несколько чатов для прямой отправки."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "Поле ввода этого чата заполнено"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "В поле ввода этого чата уже %1$d элементов, поэтому фото и видео добавить нельзя. Можно отправить только файлы (без подписи) или вернуться назад."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "Проверка доступных чатов…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "Очистить поиск"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "Вложений: %1$d"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "Аудиофайлов: %1$d"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "Файлов: %1$d"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "Элементов: %1$d"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "Фото: %1$d, видео: %2$d"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "Фото: %1$d"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "Видео: %1$d"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "Редактировать в чате"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "Отправить сразу"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "Поле ввода одного чата вмещает до %1$d. Далее вы подтвердите, какие фото добавить."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "Отправит сразу и откроет чат"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "Файлы отправятся сразу; фото, видео и текст откроются в поле ввода чата"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "Файлы и аудио отправятся сразу; фото, видео и текст откроются в поле ввода чата"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "При выборе нескольких чатов отправка идёт сразу (%1$d шт. будут отправлены партиями)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "При выборе нескольких чатов отправка идёт сразу, без открытия поля ввода"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "Повторит отправку только для незавершённых чатов. Уже отправленное не продублируется."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "Архив"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "Аудио"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "Файл"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "Фото"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "Видео"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "Выбранные чаты сохранены. Обновите список, чтобы продолжить выбор или отправку."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "Участников: %1$d"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "Файлов: %1$d, медиа: %2$d"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "Сейчас нет чатов, в которые можно отправить контент такого типа."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "Нет доступных чатов"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "Попробуйте другой запрос или очистите поиск, чтобы увидеть все чаты"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "Можно повторить отправку для незавершённых чатов или вернуться и изменить выбор."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "Не завершена отправка (чатов: %1$d)"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "Подпись"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "Текст будет отправлен как подпись к файлу."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "Текст будет добавлен в поле ввода чата для редактирования вместе с фото или видео."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "Исходный текст"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "При редактировании в одном чате поле ввода вмещает до 9 фото или видео за раз."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "Выберите один чат, чтобы отредактировать текст в поле ввода, или несколько — для быстрой отправки."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "К отправке"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "Статус отправки"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "Быстрая отправка через системное меню не завершилась. Оставшиеся элементы сохранены — выберите чаты, чтобы продолжить."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "Быстрая отправка не завершена"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "Не удалось прочитать данные из исходного приложения. Возможно, файл перемещён или формат не поддерживается. Вернитесь в исходное приложение и попробуйте снова."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "Осталось отправить: %1$d"
+    },
+    {
+      "name": "ss_reload",
+      "value": "Обновить"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "Повторить (%1$d)"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "Поиск по всем чатам"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "Поиск только в текущей папке"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "Выбрано чатов: %1$d (в порядке выбора)"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "Выбранные чаты"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "Выбрано чатов: %1$d"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "Не завершено"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "Отправлено"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "Отправка…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "Проверить"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "Ожидание"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "Обычный текст"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "Текст и ссылка"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "Уже отправленные элементы нельзя отменить здесь"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "Отправлено в чаты: %1$d"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "Отправка…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "Отправка в «%1$s»"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "Нажмите для полного просмотра"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "Статус отправки в «%1$s» ещё не подтверждён. Откройте чат для проверки перед повторной отправкой."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "Чатов для проверки: %1$d"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "Исходное сообщение удалено или больше не существует."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "Отложенные сообщения нельзя переслать до их отправки."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "Повтор напрямую в обычной ветке комментариев не поддерживается"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "Пользователь ограничил новые чаты, поэтому ваш аккаунт не может написать ему напрямую."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "Этот аккаунт удалён."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "Оставить источник и подпись"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "Этот контент нельзя отправить копией, поэтому скрыть автора или удалить подпись невозможно. Вы можете продолжить с исходными данными или отменить."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "Нельзя скрыть источник или подпись"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "Платных чатов: %1$d, авторизация до %2$d звёзд на эту отправку. При отмене ничего не отправится."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "Настройки приватности пользователя запрещают начать личный чат."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "Нельзя начать чат с «%1$s»"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "Не удалось проверить актуальные права или возможности чата. Удалите получателя или повторите попытку."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "Не удалось проверить «%1$s»"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "Для этого чата нужно выбрать тему или отправителя перед пересылкой."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "Выберите тему для «%1$s»"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "Загрузить ещё"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "Вернуться к результатам"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "Отправлено в Избранное, ожидание подтверждения"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "Не удалось получить данные чата, попробуйте ещё раз"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "Проверка прав сообщения…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "Сначала завершите или отмените редактирование сообщения"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "Вернуться к результатам"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "Не удалось отправить. Попробуйте снова"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "Отправлено в «%s»"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "Режим повтора: будут отправлены только оставшиеся шаги. Уже отправленное не дублируется."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "При выборе нескольких чатов текст будет отправлен напрямую в каждый чат."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "Файлы отправятся в исходном порядке в каждый чат, подпись — только к первому элементу или группе."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "Отправка напрямую по порядку"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "Содержимое для отправки"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "Новые чаты получат все файлы, а для неудавшихся повторятся только оставшиеся шаги"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "Отправить только аудио (без текста)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "Можно добавить до %d элементов"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "Отправлено в %d чатов"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "Загрузка может продолжаться в фоне. Нажмите на чат, чтобы проверить."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "Закрытие не отменит уже отправленное; оставшиеся отправки остановятся."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "Удалить %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "Чат уже отправлен или ожидает проверки"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "Среди проверенных результатов нет доступных чатов"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "Есть ещё подходящие чаты, права отправки для которых не проверены"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "Искать дальше"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "Индекс поиска недоступен"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "Не удалось завершить поиск по всем чатам. Повторите попытку."
+    },
+    {
+      "name": "ss_retry",
+      "value": "Повторить"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "Часть результатов поиска не загрузилась; показаны доступные"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "Предпросмотр: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "Подтвердить добавляемые медиа"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, выбрано"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, не выбрано"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "Другие действия"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "Кэш приложения"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "Отменить %d активных загрузок"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "Удалить %d файлов из кэша (сохранённые на устройстве копии останутся)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "Пропущено %d объектов защищённого кэша групп"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "Удалить %d объектов?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "Удалить (%d)"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "Сохранить (%d)"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "При удалении будет пропущено %d защищённых объектов"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "Нельзя удалить кэш"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "Эта группа защищена от очистки. Сначала уберите её из исключений."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "Продолжить"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "Использовать мобильный интернет только для этой загрузки. Настройка «Фоновое кэширование только по Wi-Fi» не изменится."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "Скачать через мобильный интернет?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "Освобождено %s"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "Сохранённые на устройстве файлы оставлены"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "Кэш %d защищённых групп и сохранённые на устройстве файлы оставлены"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "Кэш очищен. Пересчёт занятого места…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "Кэш очищен"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "Всегда сохраняются"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "Будет очищено"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "Файлы, сохранённые на устройстве"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "Все кэшированные файлы, кроме защищённых групп"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "Проверить снова"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "Список защищённых групп изменился. Проверьте обновлённую область очистки перед продолжением."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "Область очистки обновлена"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "Очистить поиск"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "Активные загрузки пропускаются автоматически"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "Этот файл также есть в защищённой группе «%s», поэтому его нельзя удалить напрямую из кэша."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "Управление исключениями"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "Файл есть в защищённой группе"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "Понятно"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "Управление защищённой группой"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "Нет подключения к сети. Загрузки возобновятся, когда появится интернет."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "Параметры загрузки"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "Лимит обычного кэша — %s. Защищённые группы хранятся отдельно, поэтому общий объём может превышать этот лимит."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "Защитить группу-источник (не очищать)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "выбрано"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "Загрузка…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "Приостановлено"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "Ожидание сети"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Ожидание Wi-Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "Показать все типы"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "Добавить группы"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "Добавить"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "гр."
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "Выберите группы"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "Добавить защищённые группы"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "Добавлено защищённых групп: %d"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "Добавлено"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "В архиве"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "Не удалось загрузить защищённые группы. Очистка и удаление приостановлены."
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "защищённых групп"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "Новые кэшированные файлы из этой группы будут защищены автоматически."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "Загрузок пока нет"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "Сведения о кэше группы"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "Добавьте группы, файлы из которых нужно сохранять офлайн. Они всегда будут пропускаться при очистке кэша."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "Защищённых групп пока нет"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "Установлено «Никогда не очищать»"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "Размер кэша группы"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "Ручная очистка кэша, пакетное удаление и лимит размера кэша не затрагивают эти группы (кроме личных чатов и каналов)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "Неочищаемый кэш групп"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "Оставить защиту"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "Чтобы случайно не удалить кэш защищённых групп, очистка и удаление кэша временно приостановлены. Повторите попытку."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "Не удалось загрузить защищённые группы"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d участников"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "Никогда не очищать"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "Пропускается при ручной очистке и учёте лимита кэша"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "Нет подходящих групп"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "Нет"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "Действует только для незащищённых чатов"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "Действует только для обычного кэша. Защищённые группы сохраняются отдельно, и общий размер кэша может превышать этот лимит."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "Лимит обычного кэша"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "Группа «%s» защищена от очистки кэша"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "Повторить загрузку"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "Убрать"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "Существующие файлы не будут удалены сразу, но кэш этой группы снова будет учитываться при ручной очистке и лимите кэша."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "Убрать «%s» из исключений?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "Удалено из защищённых групп"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "Повторить добавление"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "Не удалось сохранить. Выбор сохранён — повторите попытку."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "Поиск групп"
+    },
+    {
+      "name": "pg_title",
+      "value": "Защищённые группы"
     }
   ]
 }

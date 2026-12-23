@@ -16,6 +16,9 @@ export interface ChatRouteParams {
   sharePending: boolean;
   // 「直接发送」那一档：不落输入框，进来就发（见 util/shareSendMode）。
   shareAutoSend: boolean;
+  // 分享批次号与所属账号槽位：防止旧延迟导航抢走新批次或跨账号提交。
+  shareBatchId: number;
+  shareAccountSlot: string;
 }
 
 function numberParam(params: Record<string, Object> | undefined, key: string,
@@ -56,7 +59,9 @@ export function parseChatRouteParams(params: Record<string, Object> | undefined)
     searchQuery: stringParam(params, 'searchQuery'),
     startSearch: boolParam(params, 'startSearch'),
     sharePending: boolParam(params, 'sharePending'),
-    shareAutoSend: boolParam(params, 'shareAutoSend')
+    shareAutoSend: boolParam(params, 'shareAutoSend'),
+    shareBatchId: numberParam(params, 'shareBatchId'),
+    shareAccountSlot: stringParam(params, 'shareAccountSlot')
   };
 }
 

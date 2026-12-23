@@ -34,10 +34,12 @@ function nextEventLoop(): Promise<void> {
 export async function copyToUri(
   srcPath: string, destUri: string, progress?: FileSaveProgress
 ): Promise<void> {
-  const dest = fs.openSync(destUri,
-    fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
+  // 先开源文件再创建目标，避免源文件已被清理/失效时泄漏目标 FD 或留下 0 字节空文件。
   const src = fs.openSync(srcPath, fs.OpenMode.READ_ONLY);
+  let dest: fs.File | null = null;
   try {
+    dest = fs.openSync(destUri,
+      fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC);
     const total: number = fs.statSync(src.fd).size;
     let copied: number = 0;
     let chunkCount: number = 0;
@@ -55,8 +57,10 @@ export async function copyToUri(
       readLen = fs.readSync(src.fd, buffer);
     }
   } finally {
-    fs.closeSync(src);
-    fs.closeSync(dest);
+    try { fs.closeSync(src); } catch (_e) {}
+    if (dest !== null) {
+      try { fs.closeSync(dest); } catch (_e) {}
+    }
   }
 }
 

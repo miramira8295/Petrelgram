@@ -5,6 +5,8 @@ import {
   CACHE_REGISTRY_CAP, CacheRecord, copyCacheRecord, parseCacheRecords, removeCacheRecord, serializeCacheRecords, upsertCacheRecord,
   withCacheAllowCellular, withCachePaused
 } from '../util/cacheRegistryModel';
+import { protectedChatIdSet } from './ProtectedChatsStore';
+import { isAnySourceChatProtected } from '../util/protectedChatsModel';
 import { logE, logI } from '../util/log';
 
 // 缓存记录的存取（2026-09-15）。为什么要有它见 util/cacheRegistryModel 的文件头。
@@ -50,8 +52,9 @@ export function ensureCacheRegistry(context: common.Context): Promise<void> {
     const slot: string = currentCacheSlot();
     let merged: CacheRecord[] = loadSlotRecords(p, slot);
     // 内存里的是更新的：倒着并进去，保持它们原来的先后。
+    const protectedIds: Set<number> = protectedChatIdSet();
     for (const r of records.slice().reverse()) {
-      merged = upsertCacheRecord(merged, r, CACHE_REGISTRY_CAP);
+      merged = upsertCacheRecord(merged, r, CACHE_REGISTRY_CAP, protectedIds);
     }
     records = merged;
     recordsSlot = slot;
@@ -116,7 +119,7 @@ export function noteCachedMedia(rec: CacheRecord): void {
   if (rec.fileId <= 0) { return; }
   syncSlot();
   logI(`[DC] note file=${rec.fileId} kind=${rec.kind} bg=${rec.background} ready=${prefs !== null}`);
-  records = upsertCacheRecord(records, rec, CACHE_REGISTRY_CAP);
+  records = upsertCacheRecord(records, rec, CACHE_REGISTRY_CAP, protectedChatIdSet());
   schedulePersist();
   const updated: CacheRecord = records[0];
   recordListeners.forEach((listener: (record: CacheRecord) => void): void => {
@@ -126,6 +129,32 @@ export function noteCachedMedia(rec: CacheRecord): void {
       logE(`CacheRegistry listener failed: ${error}`);
     }
   });
+}
+
+export function cacheRecordsForChat(chatId: number): CacheRecord[] {
+  if (chatId === 0) { return []; }
+  syncSlot();
+  return records.filter((r: CacheRecord): boolean =>
+    r.chatId === chatId || (r.sourceChatIds !== undefined && r.sourceChatIds.indexOf(chatId) >= 0)
+  );
+}
+
+// 一键清理普通缓存后，移除已不在磁盘上的非保护记录，避免陈旧脏项继续占用 300 条索引配额；
+// 受保护群记录与正在进行中的任务记录始终保留。
+export function pruneUnprotectedCacheRecords(
+  protectedIds: Set<number>, skipFileIds: Set<number> = new Set<number>()
+): void {
+  syncSlot();
+  const before: number = records.length;
+  records = records.filter((r: CacheRecord): boolean => {
+    if (skipFileIds.has(r.fileId) || backgroundActive.has(r.fileId)) {
+      return true;
+    }
+    return isAnySourceChatProtected(protectedIds, r.chatId, r.sourceChatIds);
+  });
+  if (records.length !== before) {
+    schedulePersist();
+  }
 }
 
 export function subscribeCachedMedia(listener: (record: CacheRecord) => void): () => void {

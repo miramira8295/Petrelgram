@@ -9,12 +9,12 @@ import {
 } from '../../util/overlayMaterial';
 import { hdsVisualEffect } from '../../util/hdsPointLight';
 import {
-  BADGE_HEIGHT, unreadBadgeOffsetX, unreadBadgeText, unreadBadgeWidth
+  BADGE_HEIGHT, SCROLL_FAB_DIAMETER, unreadBadgeOffsetX, unreadBadgeText, unreadBadgeWidth
 } from '../../util/unreadBadge';
 import { plural } from '../../util/strings';
 import { NativeGlassHost } from './NativeGlassHost';
 
-// 右下角的「↓」：回到最新，或者退回引用链上的上一站。
+// 会话底部的「↓」：回到最新，或者退回引用链上的上一站。
 //
 // 从 ChatPage 搬出来。它只显示，不判断——"该不该出现"和"点了去哪儿"都由
 // util/readingReturn 的三级返回决定，页面算好后一个回调传进来。
@@ -34,6 +34,7 @@ export struct ScrollFab {
   @Prop busy: boolean;
   @Prop mention: boolean = false;
   @Prop active: boolean = true;
+  @Prop switchingSide: boolean = false;
   @Prop chromeGlassReady: boolean = true;
   // 箭头的颜色由页面按**壁纸**算好传进来（chatChrome）：这颗浮在壁纸上，
   // 跟深浅色模式取色会在"浅色模式 + 黑壁纸"下变成黑箭头压黑底。
@@ -50,6 +51,7 @@ export struct ScrollFab {
   private grabStartY: number = 0;
 
   onTap: () => void = (): void => {};
+  onContact: (event: TouchEvent) => void = (_event: TouchEvent): void => {};
 
   // 【底色不在这里，在属性链上】（2026-09-21）
   //
@@ -70,7 +72,9 @@ export struct ScrollFab {
       // 提交版（PR #21 前）玻璃就画在按钮自身，这两者天然同层；拆成 NativeGlassHost
       // 之后玻璃变成了兄弟节点，所以要把变换上提到这层包壳。
       Stack() {
-      NativeGlassHost({ effectsEnabled: this.chromeGlassReady !== false && chatMaterialEnabled(this.systemMaterialLevel), surface: 'control', hostWidth: 46, hostHeight: 46, hostRadius: 23 });
+      NativeGlassHost({ effectsEnabled: this.chromeGlassReady !== false && chatMaterialEnabled(this.systemMaterialLevel),
+        surface: 'control', hostWidth: SCROLL_FAB_DIAMETER, hostHeight: SCROLL_FAB_DIAMETER,
+        hostRadius: SCROLL_FAB_DIAMETER / 2 });
       Button({ type: ButtonType.Circle }) {
         if (this.busy) {
           LoadingProgress().width(20).height(20).color(COLOR_PRIMARY);
@@ -82,8 +86,8 @@ export struct ScrollFab {
             .symbolEffect(new BounceSymbolEffect(EffectScope.WHOLE, EffectDirection.DOWN), this.active);
         }
       }
-      .width(46).height(46)
-      .borderRadius(23)
+      .width(SCROLL_FAB_DIAMETER).height(SCROLL_FAB_DIAMETER)
+      .borderRadius(SCROLL_FAB_DIAMETER / 2)
       // 和输入栏那条逐属性一致：plainGlassFill + plainBackdropBlur + hdsVisualEffect。
       // **必须写在属性链上**，不能挪回 stateStyles（理由见上面那段）。
       // 底色与模糊交给下面那层材质，自己保持透明（自绘底色会把材质盖死）。
@@ -145,7 +149,7 @@ export struct ScrollFab {
       })
       .position({ x: 0, y: 0 });
       }
-      .width(46).height(46)
+      .width(SCROLL_FAB_DIAMETER).height(SCROLL_FAB_DIAMETER)
       .opacity(this.pressed ? 0.84 : 1)
       .scale({ x: this.pressed ? 0.92 : 1, y: this.pressed ? 0.92 : 1 })
       .animation({
@@ -155,7 +159,7 @@ export struct ScrollFab {
       // 跟手位移写在 animation 之后：缩放走 130ms 缓动，位移必须逐帧直达，
       // 否则拖动会拖出一条黏糊的尾巴（输入栏那颗同理）。
       .translate({ x: this.grabDX, y: this.grabDY })
-      .position({ x: 6, y: 10 });
+      .position({ x: 0, y: 10 });
       if (this.unreadCount > 0) {
         Row() {
           Text(unreadBadgeText(this.unreadCount))
@@ -174,9 +178,15 @@ export struct ScrollFab {
         .accessibilityText(plural('cp_unread_a11y', this.unreadCount, this.unreadCount));
       }
     }
-    .width(52).height(56)
+    .width(SCROLL_FAB_DIAMETER).height(56)
+    // 角标也是独立的可点区域。只在浮钮内部跟踪按住状态，不监听整页的滚动触摸。
+    .onTouch((event: TouchEvent): void => {
+      if (event.type !== TouchType.Move) { this.onContact(event); }
+    })
     .visibility(this.active ? Visibility.Visible : Visibility.Hidden)
-    .hitTestBehavior(this.active ? HitTestMode.Default : HitTestMode.None)
+    // 换边中只拦住浮钮自身的区域，避免误点它下面的气泡。其余区域照常滚动。
+    .hitTestBehavior(!this.active ? HitTestMode.None :
+      (this.switchingSide ? HitTestMode.Block : HitTestMode.Default))
     .accessibilityLevel(this.active ? 'auto' : 'no-hide-descendants')
     // Visibility is state driven and synchronous while the list is moving.
   }

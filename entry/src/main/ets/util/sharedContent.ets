@@ -126,28 +126,42 @@ export function ancestorCandidates(): string[] {
     'general.hyperlink', 'general.plain-text'];
 }
 
+function isLocalFileUri(uri: string): boolean {
+  return uri.startsWith('file://') || uri.startsWith('/');
+}
+
 // 单条记录的分类。`ancestor` 是可选的归化结果（见文件头第 3 段）。
 export function classifyRecord(rec: SharedRecordLike, ancestor: string = ''): SharedKind {
+  const uri: string = rec.uri ?? '';
+  const content: string = rec.content ?? '';
   const direct: SharedKind | undefined = UTD_KIND[rec.utd];
   if (direct !== undefined) {
+    // 分享 .txt/.md/.json/.html 等本地文本文件时，分享方给的是本地 file:// URI 且 content 为空，
+    // 必须按文件发送，绝不能把本地路径当纯文字发出去。
+    if (direct === 'text' && content === '' && isLocalFileUri(uri)) {
+      return 'file';
+    }
     // 图/视频/音频类必须有 uri 才成立；只给了 content 的当文本发。
-    if ((rec.uri ?? '') === '' && direct !== 'text' && direct !== 'link') {
-      return (rec.content ?? '') !== '' ? 'text' : 'file';
+    if (uri === '' && direct !== 'text' && direct !== 'link') {
+      return content !== '' ? 'text' : 'file';
     }
     return direct;
   }
   if (ancestor !== '') {
     const byAncestor: SharedKind | undefined = ANCESTOR_KIND[ancestor];
     if (byAncestor !== undefined) {
+      if (byAncestor === 'text' && content === '' && isLocalFileUri(uri)) {
+        return 'file';
+      }
       return byAncestor;
     }
   }
-  const byExt: SharedKind | undefined = EXT_KIND[extensionOf(rec.uri ?? '')];
+  const byExt: SharedKind | undefined = EXT_KIND[extensionOf(uri)];
   if (byExt !== undefined) {
     return byExt;
   }
-  if ((rec.uri ?? '') === '') {
-    return (rec.content ?? '') !== '' ? 'text' : 'file';
+  if (uri === '') {
+    return content !== '' ? 'text' : 'file';
   }
   return 'file';
 }
@@ -196,13 +210,37 @@ export function splitPayload(items: SharedItem[]): SharedPayload {
   return { caption: texts.join('\n'), media: media };
 }
 
-// 分享面板/选择页上给用户看的一行摘要。
+// 分享面板/选择页上给用户看的一行摘要（不暴露沙箱/缓存路径）。
+function cleanPreviewName(item: SharedItem): string {
+  const title: string = item.title.trim();
+  if (title === '') {
+    return extensionOf(item.uri).toUpperCase();
+  }
+  if (title.indexOf('/') < 0 && title.indexOf('\\') < 0) {
+    return title;
+  }
+  // 来源把完整路径当成 title 传入时，剥离目录仅保留安全文件名。
+  const stripped: string = title.split(/[?#]/)[0].replace(/[\/\\]+$/, '');
+  const slash: number = Math.max(stripped.lastIndexOf('/'), stripped.lastIndexOf('\\'));
+  const base: string = slash >= 0 ? stripped.substring(slash + 1) : stripped;
+  try {
+    const decoded: string = decodeURIComponent(base);
+    if (decoded !== '' && decoded.indexOf('/') < 0 && decoded.indexOf('\\') < 0) {
+      return decoded;
+    }
+  } catch (_e) { /* keep base */ }
+  if (base !== '' && base.indexOf('/') < 0 && base.indexOf('\\') < 0) {
+    return base;
+  }
+  return extensionOf(item.uri).toUpperCase();
+}
+
 export function previewOf(payload: SharedPayload): string {
   if (payload.media.length === 0) {
     return payload.caption;
   }
   const first: SharedItem = payload.media[0];
-  const name: string = first.title !== '' ? first.title : extensionOf(first.uri).toUpperCase();
+  const name: string = cleanPreviewName(first);
   return payload.media.length > 1 ? `${name} +${payload.media.length - 1}` : name;
 }
 

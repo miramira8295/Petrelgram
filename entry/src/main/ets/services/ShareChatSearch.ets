@@ -3,7 +3,7 @@ import { getActiveTdUserId, getChatStore, getTdClient } from '../tdkit/Globals';
 import { TdObject, TdRequest } from '../tdkit/TdTypes';
 import { ChatEntry, computeInitials } from '../store/ChatEntry';
 import { listKeyOf } from '../store/ListKey';
-import { ShareRow, localRows, mergeRows, unknownIds, rowFromEntry, withSavedTarget, matchesQuery } from '../util/shareSearch';
+import { ShareRow, PagedLocalShareRows, localRows, localRowsPaged, mergeRows, unknownIds, rowFromEntry, withSavedTarget, matchesQuery } from '../util/shareSearch';
 import { logE } from '../util/log';
 
 // 「分享到…」搜会话的取数。合并规则在 util/shareSearch（纯函数、有单测），
@@ -34,11 +34,112 @@ const RESULT_LIMIT: number = 60;
 // 前十几行。
 const DETAIL_BATCH_SIZE: number = 8;
 
+export interface DetailedShareSearchResult {
+  rows: ShareRow[];
+  hasMoreLocal: boolean;
+  totalLocalMatches: number;
+  remoteFailed: boolean;
+  partialDetailFailure: boolean;
+}
+
+export function localShareRowsPaged(
+  query: string, folderId: number = 0, includeArchived: boolean = false,
+  offset: number = 0, limit: number = PER_SOURCE_LIMIT
+): PagedLocalShareRows {
+  const store = getChatStore();
+  const paged: PagedLocalShareRows = localRowsPaged(store.allEntries(), query, offset, limit,
+    (chatId: number): boolean => inTargetList(chatId, folderId, includeArchived));
+  if (offset === 0 && folderId === 0) {
+    const withSaved: ShareRow[] = pickerRows(paged.rows).filter((row: ShareRow): boolean =>
+      matchesQuery(row.title, query) ||
+      (row.isSavedMessages && matchesQuery(store.entryOf(row.chatId)?.title ?? '', query)));
+    return {
+      rows: withSaved,
+      totalMatches: paged.totalMatches,
+      hasMore: paged.hasMore
+    };
+  }
+  return paged;
+}
+
+// 完整状态版搜索：区分「本地仍有未检查分段（可继续查找）」、「远端/详情局部失败（保留已有结果与重试）」。
+export async function searchShareRowsDetailed(
+  query: string, folderId: number = 0, includeArchived: boolean = false,
+  localLimit: number = PER_SOURCE_LIMIT
+): Promise<DetailedShareSearchResult> {
+  const trimmed: string = query.trim();
+  const paged: PagedLocalShareRows = localShareRowsPaged(trimmed, folderId, includeArchived, 0, localLimit);
+  if (trimmed === '') {
+    return {
+      rows: paged.rows,
+      hasMoreLocal: paged.hasMore,
+      totalLocalMatches: paged.totalMatches,
+      remoteFailed: false,
+      partialDetailFailure: false
+    };
+  }
+  let flat: number[] = [];
+  let remoteFailed: boolean = false;
+  try {
+    const request: TdRequest = { '@type': 'searchChats' };
+    request['query'] = trimmed;
+    request['limit'] = PER_SOURCE_LIMIT;
+    const res: TdObject = await getTdClient().send(request, 12000);
+    flat = ((res['chat_ids'] as number[] | undefined) ?? []).slice();
+  } catch (e) {
+    logE(`searchShareRowsDetailed.searchChats failed: ${e}`);
+    remoteFailed = true;
+  }
+
+  const known = new Set<number>(paged.rows.map((row: ShareRow): number => row.chatId));
+  const missing: number[] = unknownIds(flat, (id: number): boolean => known.has(id));
+  const remote: ShareRow[] = [];
+  let partialDetailFailure: boolean = false;
+  for (let i: number = 0; i < missing.length; i += DETAIL_BATCH_SIZE) {
+    const batch: number[] = missing.slice(i, i + DETAIL_BATCH_SIZE);
+    const settled = await Promise.all(batch.map(async (id: number): Promise<ShareRow | null | 'error'> => {
+      const cached: ChatEntry | undefined = getChatStore().entryOf(id);
+      if (cached !== undefined && ((folderId === 0 && id === selfTargetId()) || inTargetList(id, folderId, includeArchived))) {
+        return rowFromEntry(cached);
+      }
+      try {
+        const req: TdRequest = { '@type': 'getChat' };
+        req['chat_id'] = id;
+        const chat: TdObject = await getTdClient().send(req, 10000);
+        return rowFromChat(chat, folderId, includeArchived);
+      } catch (_err) {
+        return 'error';
+      }
+    }));
+    for (let j: number = 0; j < settled.length; j++) {
+      const item = settled[j];
+      if (item === 'error') {
+        partialDetailFailure = true;
+      } else if (item !== null && item.title !== '') {
+        remote.push(item.isSavedMessages ? withSavedTarget([], item.chatId, str('cl_saved_messages'))[0] : item);
+      }
+    }
+  }
+
+  const mergedLimit: number = Math.max(RESULT_LIMIT, localLimit + remote.length);
+  const freshLocal: PagedLocalShareRows = localShareRowsPaged(trimmed, folderId, includeArchived, 0, localLimit);
+  return {
+    rows: mergeRows(freshLocal.rows, remote, mergedLimit),
+    hasMoreLocal: freshLocal.hasMore,
+    totalLocalMatches: freshLocal.totalMatches,
+    remoteFailed,
+    partialDetailFailure
+  };
+}
+
 // 第 1 层。同步，输入的每一下都能立刻出结果。
 export function localShareRows(query: string, folderId: number = 0, includeArchived: boolean = false): ShareRow[] {
   const store = getChatStore();
   const rows: ShareRow[] = localRows(store.allEntries(), query, PER_SOURCE_LIMIT,
     (chatId: number): boolean => inTargetList(chatId, folderId, includeArchived));
+  if (folderId !== 0) {
+    return rows;
+  }
   return pickerRows(rows).filter((row: ShareRow): boolean => matchesQuery(row.title, query) ||
     (row.isSavedMessages && matchesQuery(store.entryOf(row.chatId)?.title ?? '', query)));
 }
@@ -70,7 +171,7 @@ function chatInTargetList(chat: TdObject, folderId: number, includeArchived: boo
 // 裸 chat 对象 → 展示行。本机没有 entry 时只能从 chat 上取，副标题就空着。
 function rowFromChat(chat: TdObject, folderId: number, includeArchived: boolean): ShareRow | null {
   const id: number = (chat['id'] as number | undefined) ?? 0;
-  if (id === 0 || (id !== selfTargetId() && !chatInTargetList(chat, folderId, includeArchived))) {
+  if (id === 0 || (!(folderId === 0 && id === selfTargetId()) && !chatInTargetList(chat, folderId, includeArchived))) {
     return null;
   }
   const title: string = (chat['title'] as string | undefined) ?? '';
@@ -89,7 +190,7 @@ function rowFromChat(chat: TdObject, folderId: number, includeArchived: boolean)
 
 function detailOf(chatId: number, folderId: number, includeArchived: boolean): Promise<ShareRow | null> {
   const cached: ChatEntry | undefined = getChatStore().entryOf(chatId);
-  if (cached !== undefined && (chatId === selfTargetId() || inTargetList(chatId, folderId, includeArchived))) {
+  if (cached !== undefined && ((folderId === 0 && chatId === selfTargetId()) || inTargetList(chatId, folderId, includeArchived))) {
     const row: ShareRow = {
       chatId: cached.id, title: cached.title, subtitle: cached.lastMessageText,
       avatarPath: cached.avatarPath, initials: cached.initials,

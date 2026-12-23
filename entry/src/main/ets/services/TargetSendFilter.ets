@@ -8,6 +8,7 @@ import { readSendPermissions, SendPermissionPort } from '../store/SendPermission
 export class TargetSendFilter {
   private candidates: Set<number> = new Set();
   private permissions: Map<number, GroupPermissions | null> = new Map();
+  private failedChats: Set<number> = new Set();
   private pending: Set<number> = new Set();
   private groupRefs: Map<number, string> = new Map();
   private refToChats: Map<string, Set<number>> = new Map();
@@ -54,7 +55,7 @@ export class TargetSendFilter {
   }
   reload(): void {
     const generation = ++this.generation;
-    this.keys = null; this.sourceFailed = false; this.permissions.clear(); this.pending.clear();
+    this.keys = null; this.sourceFailed = false; this.permissions.clear(); this.failedChats.clear(); this.pending.clear();
     this.chatGenerations.clear(); this.hadAllowed = false;
     this.clearNotifyTimer();
     this.notifyNow();
@@ -69,7 +70,7 @@ export class TargetSendFilter {
   invalidate(): void {
     if (this.disposed) { return; }
     if (this.keys === null) { this.reload(); return; }
-    this.generation++; this.permissions.clear(); this.pending.clear();
+    this.generation++; this.permissions.clear(); this.failedChats.clear(); this.pending.clear();
     this.chatGenerations.clear(); this.hadAllowed = false;
     this.clearNotifyTimer();
     this.pump(); this.notifyNow();
@@ -80,6 +81,7 @@ export class TargetSendFilter {
     const nextGen: number = (this.chatGenerations.get(chatId) ?? 0) + 1;
     this.chatGenerations.set(chatId, nextGen);
     this.permissions.delete(chatId);
+    this.failedChats.delete(chatId);
     this.pending.delete(chatId);
     this.pump();
     this.scheduleNotify(false);
@@ -119,7 +121,7 @@ export class TargetSendFilter {
     const keep: Set<number> = new Set(ids);
     for (const id of this.candidates) {
       if (!keep.has(id)) {
-        this.candidates.delete(id); this.permissions.delete(id); this.pending.delete(id);
+        this.candidates.delete(id); this.permissions.delete(id); this.failedChats.delete(id); this.pending.delete(id);
         this.chatGenerations.delete(id);
         this.unbindGroupRef(id);
       }
@@ -167,6 +169,20 @@ export class TargetSendFilter {
   }
   isReady(): boolean { return !this.sourceFailed && this.keys !== null; }
   failed(): boolean { return this.sourceFailed; }
+  hasPartialFailures(): boolean { return this.failedChats.size > 0; }
+  failedChatIds(): number[] { return Array.from(this.failedChats); }
+  retryFailedChats(): void {
+    if (this.disposed || this.failedChats.size === 0) { return; }
+    const retryIds: number[] = Array.from(this.failedChats);
+    this.failedChats.clear();
+    for (let i: number = 0; i < retryIds.length; i++) {
+      const id: number = retryIds[i];
+      this.permissions.delete(id);
+      this.pending.delete(id);
+    }
+    this.pump();
+    this.notifyNow();
+  }
   dispose(): void {
     this.disposed = true; this.generation++;
     this.priorityOrder = [];
@@ -243,9 +259,15 @@ export class TargetSendFilter {
       }
       return response;
     }, id).then((value: GroupPermissions): void => {
-      if (this.currentChat(generation, id, chatGen)) { this.permissions.set(id, value); }
+      if (this.currentChat(generation, id, chatGen)) {
+        this.failedChats.delete(id);
+        this.permissions.set(id, value);
+      }
     }).catch((): void => {
-      if (this.currentChat(generation, id, chatGen)) { this.permissions.set(id, null); }
+      if (this.currentChat(generation, id, chatGen)) {
+        this.failedChats.add(id);
+        this.permissions.set(id, null);
+      }
     }).finally((): void => {
       this.running--;
       if (this.currentChat(generation, id, chatGen)) { this.pending.delete(id); }

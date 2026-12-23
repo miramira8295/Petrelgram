@@ -17215,6 +17215,1826 @@
     {
       "name": "miniapp_exit",
       "value": "Exit Mini App"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "New Channel"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "Enter a channel name"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "Channel name cannot exceed 128 characters"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "Channel description cannot exceed 255 characters"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "You have reached the maximum number of channels for this account"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "Selected subscribers exceed the channel limit"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "Some users cannot be added to channels due to privacy settings"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "Invalid channel name. Please edit and try again"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "Failed to create channel. Please try again later"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "Select at least 1 member"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "Optional · Up to %1$d people"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "%1$d initial subscribers selected"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "You can invite subscribers after creating"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "%1$d over limit"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "Edit Group Members"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "Edit Subscribers"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "Edit"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "Invite Subscribers"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "Optional — you can invite people anytime in Channel Settings"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d selected — remove %2$d"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "Up to %1$d people per invite; your full selection is kept"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "Edit List"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "Select at least 1 member to create a group"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "Pick Members"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "Creation Status Unconfirmed"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "View Chat List"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "Group Created"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "Channel Created"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "Channel created, but could not be opened yet. Tap Open to retry"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "Initial Subscribers"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "Switch chat type"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "You can invite up to %1$d subscribers at once"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "Use an Invite Link"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "View Invite Links"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "Group created, %1$d could not be added"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "Channel created, %1$d could not be added"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "Channel created, inviting subscribers"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "Sending invites to %1$d initial subscribers; status will update automatically"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "Channel created, invite status unconfirmed"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "Inviting took longer than expected. Check the member list in Channel Settings"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s could not be added due to privacy or permission settings"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "Some members could not be added to the group due to privacy settings"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "Some people could not be added to the channel due to privacy settings"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "Open Group Settings"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "Open Channel Settings"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "Channel Description"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "Inviting"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "Add Subscribers"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "Contacts"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "Global Search"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "Channel created, invites rate-limited"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "Invites are temporarily rate-limited. Check subscribers later in Channel Settings"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "Channel created, initial invites failed"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "Invite subscribers again or share an invite link in Channel Settings"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "Could not verify members. No invites were sent; please retry"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "Added %1$d; %2$d pending check, %3$d not sent"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "Added %1$d; %2$d pending check"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "Added %1$d; %2$d remaining: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "Back to Message"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "Back to Forward"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "Cancel Schedule"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "Selected messages cannot be sent as a copy"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "The source chat restricts content forwarding."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "This message cannot be forwarded"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "Cannot Forward"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "Verify and Add"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "Only chats that can receive this content are shown."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "Checking available chats"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "Checking…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "Remove Comment"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "Clear Selection"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "Original messages were sent. You can resend only the failed comments."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d comment(s) failed"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "Add a comment…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "Confirm"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "Added \"%1$s\" to recipients"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "No chat yet"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · No chat yet"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "You haven't chatted before. Confirm to verify permissions and add to recipients."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "Could not verify this contact; not added"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "Contact"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · Contact"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "Search More"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "Copy Link"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "Failed to copy link, please retry"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "Only people with access to \"%1$s\" can open this message. The link does not make the chat public."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "Copy Message Link"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d Stars per item, authorized for this send only. Nothing is sent if cancelled."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "Cost Breakdown"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 comment"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "Confirm Forward Cost"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "Free"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "Forward %1$d message(s)"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "%1$d other recipient(s)"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d paid recipient(s)"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "Comment"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d failed, %2$d not sent"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "Messages and comment sent"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "Messages sent, comment failed"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d confirmed"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d failed"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "Not started"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "Scheduled"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "Submitting"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "Timed out — check chat first"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "Waiting for confirmation"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "Channel DM · Tap to change"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "Channel DM"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "Exclude"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "Searching only inside this folder."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "Topics"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "Forward %1$d Available"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "Forward Original"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "Forwarded from %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "Open Chat to Check"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "Shows sender name by default."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "Sends as a copy without sender name."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "This chat does not allow text comments. Remove it or remove the comment."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s cannot receive comments"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "Scheduled forwards cannot include a separate comment. Cancel schedule or remove comment."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s can no longer receive the selected messages. Remove it to continue."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "Permissions Changed"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "Remove incompatible targets or cancel the schedule to continue."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "Some targets don't support scheduling"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "Wait about %1$ds. Other targets have not been sent yet."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "Slow mode is active in %1$s"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "This topic or DM thread is unavailable. Change or remove it."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s is unavailable"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "Media only"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "More"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "Only part of your chats was checked. Search more or type a fuller name."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "No matching chats yet"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "Applies to %1$d message(s)"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "Options"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "Forward Options"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "The remaining %1$d message(s) will only be forwarded after you confirm."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d message(s) cannot be forwarded"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "Some chat permissions failed to load; showing available chats"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "Pay %1$d Stars & Send"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "Pay %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "Photo only"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "Select Sender"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "Select chats"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "Select Topic"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "Price changed from %1$d to %2$d Stars per item. Please confirm again."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "Price Changed"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "Check Again"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "Removes media captions only; keeps standalone text and comment."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "Remove Target"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%2$d of %1$d message(s) could not be repeated"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "Restricted message"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d message(s) · %2$d target(s)"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "Forward Results"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "Resend Comment Only"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "Retry Remaining %1$d"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "Retry Search"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "Review Content"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "Save to Device"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "Only visible to you"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%2$d of %1$d message(s) were not saved"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "Custom Time"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/MM/DD --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "In 1 hour"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "Uses local device time. Return and tap Send to schedule."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "Scheduled time must be in the future"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "Send Now"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "Cannot open time picker"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "Schedule"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "Tomorrow 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "Scheduled for %1$d target(s)"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "Search"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "Search All Chats"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "Search senders"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "Showing locally matched chats."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "Some results failed to load"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "Search topics"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s will receive a copy without sender name. Other targets keep your current options."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "Send to Secret Chat"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "This message cannot be forwarded to a Secret Chat"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "Chats"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "Contacts"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "%1$d message(s) selected"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d selected"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "Selected · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "Send"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "Send Options"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "Send Time"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "Sending to target %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "Forwarding"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "Already sent messages will not be unsent if closed."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "Send Silently"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "Recipients will receive no notification sound."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "Silent"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "Sender hidden"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "Message is deleted or unavailable"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "Forwarding is restricted"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "Scheduled messages cannot be forwarded yet"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "Original chat"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / item"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "Comment failed"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "Sent"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "Failed"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "Pending"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "%1$d left"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "Scheduled"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "Sending"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "Stopped"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "Submitted"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "Check chat"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "Stopping will not recall already sent messages. In-flight requests may still finish; remaining targets will be skipped."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "Stop remaining forwards?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "Stop Remaining"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d other(s)"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d photo(s)"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d text(s)"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d video(s)"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "Tap to preview & change options"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "Unavailable"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "Closed"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "This topic is closed"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "Could not load topics"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "Forum topic · Tap to change"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "Try entering a fuller name."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "Text"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "Open \"%1$s\" first to verify whether messages were delivered."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "Uncertain deliveries won't auto-retry"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "Could not verify whether selected messages can be forwarded. Please retry."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "Permission Check Failed"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "Video only"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "Adjust selection"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "Back to chats"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "Confirm photos to add"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "Continue"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "Send directly"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "Edit in chat"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "Open chat to verify"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "Retry sending"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "Send audio"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "Send files"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "Send files & continue"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "Select one or more chats"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "Add first %1$d & open chat"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "Send files & add first %1$d"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "The composer holds up to %1$d items and this chat already has %2$d. If you continue, the remaining %3$d won't be added."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d items"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "Only %1$d photos or videos will be added"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "Send files only (without text)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "Confirm items to add"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "The composer holds up to %1$d items at once. If you continue, the extra %2$d won't be added."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "Will be added"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "Won't be added"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "This chat's composer already has %1$d photos or videos. Send or clear them first, or select multiple chats to send directly."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "This chat's composer is full"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "This chat's composer already holds %1$d items, so photos and videos can't be added. You can send the files only (without caption) or go back."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "Checking available chats…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "Clear search"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d attachments"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d audio files"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d files"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d items"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d photos, %2$d videos"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d photos"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d videos"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "Edit in chat"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "Send immediately"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "A single chat composer holds up to %1$d items. Next you'll confirm which photos to add."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "Submits immediately and opens the chat"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "Files send immediately; photos, videos, and text open in the chat composer"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "Files and audio send immediately; photos, videos, and text open in the chat composer"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "Multiple chats send directly (%1$d items will be submitted in batches)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "Multiple chats send directly without opening the composer"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "Only retries incomplete chats. Already submitted ones won't be duplicated."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "Archive"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "File"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "Photo"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "Video"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "Your selected chats are kept. Reload to continue picking or sending."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d members"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d files & %2$d media items"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "No chats currently allow sending this type of content."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "No available chats"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "Try a different keyword or clear search to view all chats"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "You can retry the incomplete chats or go back to adjust your selection."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d chats failed to finish sending"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "Caption"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "The text will be submitted as the file caption."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "The text will be placed in the chat composer to edit alongside photos or videos."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "Original text"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "When editing in a single chat, the composer holds up to 9 photos or videos at a time."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "Pick one chat to edit text in the composer; pick multiple chats to send directly."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "Content to share"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "Sending status"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "Quick share from the system sheet didn't finish. The remaining items were kept—pick chats to continue."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "Quick share didn't finish"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "Couldn't read the content from the source app. The file may have been moved or its format isn't supported. Return to the source app and try again."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "%1$d items remaining"
+    },
+    {
+      "name": "ss_reload",
+      "value": "Reload"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "Retry %1$d chats"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "Searching all chats"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "Searching in current folder only"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "%1$d chats in selection order"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "Selected chats"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d chats selected"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "Incomplete"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "Submitted"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "Submitting…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "Check chat"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "Waiting"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "Plain text"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "Text & link"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "Already submitted items can't be undone here"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "Submitted to %1$d chats"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "Submitting…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "Sending to “%1$s”"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "Tap to preview full content"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "The status of “%1$s” isn't confirmed yet. Open the chat to verify before resending."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d chats need verification"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "The original message has been deleted or no longer exists."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "Scheduled messages can't be forwarded before they are sent."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "Repeating directly inside an ordinary comment thread isn't supported"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "This user restricts new chats, so your account can't message them directly."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "This user account has been deleted."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "Keep source & caption and continue"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "This content can't be sent as a copy, so the original sender and caption can't be removed. You can continue with attribution and caption intact, or cancel."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "Can't hide source or caption"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d paid targets, authorizing up to %2$d Stars for this send. If canceled, nothing is submitted."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "This user's privacy settings prevent starting a private chat."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "Can't start a chat with “%1$s”"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "Couldn't verify the latest permissions or chat capabilities. Remove this target or try again."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "Couldn't verify “%1$s”"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "This chat requires selecting a specific topic or sender before forwarding."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "Select a topic for “%1$s”"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "Load more"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "Back to forward results"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "Submitted to Saved Messages, awaiting confirmation"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "Couldn't read chat capabilities. Please try again."
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "Verifying message permissions…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "Finish or cancel editing the current message first"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "Back to share results"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "Failed to submit share. Please try again"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "Submitted to %s"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "Retry mode: only remaining targets and unsent steps will be submitted. Completed items will not be sent again."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "With multiple chats selected, this text will be sent directly to each chat."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "Items will be sent directly to each chat in original order, with the caption attached only to the first item or batch."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "Send directly in original order"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "Content to share"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "Newly added chats will receive all items; failed chats only retry remaining steps"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "Send audio only (without text)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "Up to %d items can be added"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "Submitted to %d chats"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "Uploads may continue in the background. Tap any chat to view."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "Closing won't undo submitted items; remaining items will stop."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "Remove %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "This chat is already submitted or pending verification"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "No available chats in results checked so far"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "More matching chats haven't been checked for send permissions yet"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "Search more"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "Search index unavailable"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "Could not finish searching all chats. Please retry."
+    },
+    {
+      "name": "ss_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "Some search results failed to load; showing available matches"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "Preview shared content: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "Confirm media to add"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, selected"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, not selected"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "More actions"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "App Cache"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "Cancel %d active downloads"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "Delete %d cached files (files saved locally are kept)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "Skipping %d protected group cache items"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "Delete %d items?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "Delete %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "Save %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "Delete will skip %d protected items"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "Cannot delete cache"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "This group is protected. Remove it from exceptions first."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "Continue"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "Use mobile data for this download only. Your Wi-Fi-only background caching setting will not change."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "Use mobile data this time?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "Freed %s"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "Files saved locally were kept"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "%d protected groups and locally saved files were kept"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "Cache cleared. Recalculating storage usage…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "Cache Cleared"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "Always kept"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "Will be cleared"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "Files saved locally"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "All cached files outside protected groups"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "Review again"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "Protected groups have changed. Review the updated cleanup scope before continuing."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "Cleanup scope updated"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "Clear search"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "Active downloads are skipped automatically"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "This file is also shared in protected group \"%s\" and cannot be deleted directly."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "Manage exceptions"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "Shared with another protected group"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "Got it"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "Manage protected group"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "No network connection. Downloads will resume when back online."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "Download options"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "Regular cache limit is %s. Protected groups are kept separately, so total usage may exceed this limit."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "Protect source group (never clear)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "selected"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "Downloading…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "Paused"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "Waiting for network"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Waiting for Wi-Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "Show all types"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "Add Protected Groups"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "Add"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "groups"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "Select groups"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "Add Protected Groups"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "Added %d protected groups"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "Added"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "Archived"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "Could not read protected groups. Clearing and deletion are paused."
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "protected groups"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "Files cached from this group going forward will be protected automatically."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "No download records yet"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "Group Cache Details"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "Add groups whose files you want to keep offline. They will always be skipped when clearing cache."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "No protected groups yet"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "Set to never clear"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "Group cache size"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "Manual cache clearing, batch deletion, and the cache size limit will skip these groups (private chats and channels excluded)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "Never-clear group cache"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "Keep protected"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "To prevent accidental deletion of protected group caches, cache clearing and deletion are paused. Please retry."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "Could not read protected groups"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d members"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "Never clear"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "Skipped by manual cleanup and cache limit"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "No eligible groups available"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "None"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "Applies to non-protected chats only"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "Applies to regular cache only. Protected groups are preserved separately and total cache may exceed this limit."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "Regular cache limit"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "Protected \"%s\" from cache clearing"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "Retry reading"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "Remove"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "Existing files will not be deleted immediately, but this group will again be subject to manual cleanup and the cache limit."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "Remove \"%s\" from exceptions?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "Removed from protected groups"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "Retry adding"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "Failed to save. Your selection is kept — please retry."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "Search groups"
+    },
+    {
+      "name": "pg_title",
+      "value": "Protected Groups"
     }
   ]
 }

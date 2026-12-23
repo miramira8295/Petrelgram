@@ -39,12 +39,19 @@ export default class ShareTargetAbility extends ShareExtensionAbility {
     // 按钮点不动（第一版就栽在这里）。所以初值给一个空载荷对象。
     const storage: LocalStorage = shareStorage;
     const empty: SharedPayload = { caption: '', media: [] };
+    // setOrCreate 只在 key 尚未存在时写入；扩展进程暖复用时需紧跟 set 覆盖上一次的残留载荷和 session。
     storage.setOrCreate('shareTargets', targets);
+    storage.set('shareTargets', targets);
     storage.setOrCreate('sharePayload', empty);
+    storage.set('sharePayload', empty);
     storage.setOrCreate('shareReady', false);
+    storage.set('shareReady', false);
     storage.setOrCreate('shareFailed', false);
+    storage.set('shareFailed', false);
     storage.setOrCreate('shareSession', session);
+    storage.set('shareSession', session);
     storage.setOrCreate('shareContext', this.context);
+    storage.set('shareContext', this.context);
     session.loadContent('pages/share/SharePanel', storage);
 
     parseShareWant(want, this.context.cacheDir).then(

@@ -1,8 +1,7 @@
 import { showToast } from '../../util/toast';
 import { common } from '@kit.AbilityKit';
-import { promptAction } from '@kit.ArkUI';
 import { HdsSubDestination } from '../common/HdsSubDestination';
-import { BLUR_MAX_VP, EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
@@ -13,17 +12,33 @@ import { KeyedListDataSource } from '../common/KeyedListDataSource';
 import { initVideoPosterStore } from '../../util/videoPosterStore';
 import { DownloadCenterList } from './DownloadCenterList';
 import { DownloadCenterStorageCard } from './DownloadCenterStorageCard';
+import {
+  BatchDeleteConfirmSheet, CellularOnceSheet, ClearCacheConfirmSheet, ClearCacheResultSheet,
+  DownloadItemActionSheet, DownloadOptionsSheet, MultiSourceConflictSheet
+} from './DownloadProtectionSheets';
 import { DownloadCenterStore } from '../../store/DownloadCenterStore';
-import { formatBytes } from '../../store/StorageApi';
-import { KEY_BG_CACHE_WIFI_ONLY, KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration, setBoolean } from '../../store/AppSettings';
+import {
+  addProtectedGroupsPersistent, canDestructiveCacheActionProceed, ensureProtectedChats,
+  protectedChatsState, protectedChatsVersion, protectedGroupById, protectedGroups,
+  subscribeProtectedChats
+} from '../../store/ProtectedChatsStore';
+import { isEligibleProtectedGroupKind, ProtectedGroupRecord } from '../../util/protectedChatsModel';
+import { CACHE_LIMIT_DEFAULT } from '../../store/CacheLimit';
+import {
+  KEY_BG_CACHE_WIFI_ONLY, KEY_CACHE_LIMIT, KEY_CURRENT_NETWORK_TYPE, KEY_POWER_SMOOTH_TRANSITIONS,
+  powerAnimationDuration, setBoolean
+} from '../../store/AppSettings';
 import { DownloadDeleteEffects } from '../../util/downloadDeleteEffects';
 import { onBackgroundCachePolicyChanged } from '../../services/BackgroundCache';
 import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
+import { getChatStore } from '../../tdkit/Globals';
+import { ChatEntry } from '../../store/ChatEntry';
 import { buildDownloadViewerSet, DownloadViewerSet } from '../../util/downloadViewerSet';
 import { openLocalFile } from '../../util/openLocalFile';
 import { str } from '../../util/strings';
 import {
-  accentSoft, COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY
+  accentSoft, COLOR_ON_PRIMARY, COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE,
+  COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY
 } from '../../util/theme';
 import {
   copyDownloadCenterItem, DC_KIND_PHOTO, DC_KIND_VIDEO, DC_SORT_SIZE, DC_SORT_TIME, DC_SOURCE_MANAGER,
@@ -33,37 +48,28 @@ import {
 import { cachedMessageThumb } from '../../util/downloadCenterThumbStore';
 import { thumbPathFor } from '../../util/mediaThumbChannel';
 import { dcKindLabel } from '../../util/downloadCenterLabels';
+import { ForwardSheet } from '../chat/ForwardSheet';
 import {
-  buildDownloadCenterRows, DC_ACTION_ALLOW_CELLULAR, DC_ACTION_CANCEL, DC_ACTION_DELETE, DC_ACTION_JUMP, DC_ACTION_OPEN,
-  DC_ACTION_PAUSE, DC_ACTION_RESUME, DC_ACTION_RETRY, DC_ACTION_SAVE, DC_ACTION_SELECT, DcRow, DcRowOptions, dcRowId,
-  dcRowLayout
+  buildDownloadCenterRows, DC_ACTION_ALLOW_CELLULAR, DC_ACTION_CANCEL, DC_ACTION_DELETE,
+  DC_ACTION_FORWARD, DC_ACTION_JUMP, DC_ACTION_MORE, DC_ACTION_OPEN, DC_ACTION_PAUSE,
+  DC_ACTION_RESUME, DC_ACTION_RETRY, DC_ACTION_SAVE, DC_ACTION_SELECT, DcRow, DcRowOptions,
+  dcRowId, dcRowLayout
 } from '../../util/downloadCenterRows';
 import { DcRowVM } from '../../util/downloadCenterRowVM';
 import { shouldTopUp } from '../../util/downloadCenterPaging';
 import { DeferredRemoval } from '../../util/deferredRemoval';
 import { logE, logI } from '../../util/log';
 
-// 下载中心（2026-09-15，设置 → 下载中心；第三版照 Claude Design「下载中心」稿，第四版行复用与分页，第五版补体验）。
-//
-// 从上到下：存储占用卡片（含「仅在 Wi‑Fi 下后台缓存」）→ 搜索框 → 胶囊类型页签（可横滑；内容区也能左右滑）→
-// 「进行中」「已完成」两张卡片（已完成可按时间 / 大小排；来源不明的磁盘缓存只计入存储占用，不展示在列表里）。
-// 标题栏右上角「选择」进批量模式（可全选），底部浮出批量操作条；取消 / 删除先藏起来给几秒「撤销」再真正执行。
-// 长按条目：定位到消息 / 用流量继续 / 删除。返回键先退出批量模式。
-//
-// 滚动结构：外层 Scroll 装着卡片、搜索框、页签条和 Tabs；每个页签的列表（DownloadCenterList，V2）用 nestedScroll
-// 让外层先滚——往上滑时存储卡片和搜索框先滚走，页签条停在顶上，再滚列表。Tabs 高度 = 外层视口高 - 页签条高。
-//
-// 刷新：每个页签按行身份各留一份 DcRowVM，数据变了原地改字段（@Trace），只重算当前页签和左右相邻的，
-// 其余标脏、切过去时再算。分页：滑到底续拉；当前页签条目太少自动续拉；输入关键词、按大小排时把全部拉完。
-// 数据见 store/DownloadCenterStore，行的切分见 util/downloadCenterRows，分页水位线见 util/downloadCenterPaging。
+// 下载中心 · 群缓存保护版：
+// 实色背景覆盖全局壁纸；顶部集成搜索 + 下载选项菜单；搜索态收起存储卡片但保留 7 个分类页签；
+// 23vp 顶部存储卡片集成「永不清除」例外群入口与 fail-safe 保护态；
+// 清理缓存带快照版本复核与结果抽屉；单条操作统一走底部抽屉；批量删除跳过受保护群但仍可批量存本地。
 
 const PAGE_INSET: number = 16;
 const PILL_BAR_HEIGHT: number = 48;
 const LIST_END_SPACE: number = 32;
-const BATCH_BAR_SPACE: number = 96;
+const BATCH_BAR_SPACE: number = 128;
 const UNDO_BAR_SPACE: number = 56;
-const DANGER_COLOR: string = '#E64646';
-const MUTED_COLOR: string = '#8E8E93';
 const UNDO_BAR_FILL: string = '#EB2C2C2E';
 const UNDO_ACTION_COLOR: string = '#7CC4FF';
 
@@ -81,7 +87,11 @@ export struct DownloadCenterPage {
   @StorageProp(KEY_EDGE_BLUR_OTHER_TOP) private edgeBlurOtherTop: string = EDGE_BLUR_FOLLOW;
   @StorageProp(KEY_EDGE_BLUR_OTHER_BOTTOM) private edgeBlurOtherBottom: string = EDGE_BLUR_FOLLOW;
   @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp(KEY_CACHE_LIMIT) private cacheLimit: number = CACHE_LIMIT_DEFAULT;
+  @StorageProp(KEY_CURRENT_NETWORK_TYPE) private networkType: string = '';
   @StorageLink(KEY_BG_CACHE_WIFI_ONLY) private wifiOnly: boolean = true;
+
+  @State private searching: boolean = false;
   @State private query: string = '';
   @State private currentTab: number = 0;
   @State private loading: boolean = true;
@@ -89,14 +99,44 @@ export struct DownloadCenterPage {
   @State private tabLoadFailed: boolean[] = DC_TABS.map((_t: string): boolean => false);
   @State private batch: boolean = false;
   @State private selectedCount: number = 0;
+  @State private selectedProtectedCount: number = 0;
+  @State private selectedDeletableCount: number = 0;
+  @State private selectedSavableCount: number = 0;
   @State private cacheBytes: number = -1;
   @State private localBytes: number = 0;
   @State private freeBytes: number = -1;
   @State private clearing: boolean = false;
+  @State private protectedCount: number = 0;
+  @State private protectedPreview: ProtectedGroupRecord[] = [];
+  @State private protectedLoadError: boolean = false;
+
+  // 底部抽屉状态
+  @State private optionsSheetOpen: boolean = false;
+  @State private clearConfirmOpen: boolean = false;
+  @State private clearScopeChanged: boolean = false;
+  @State private clearResultOpen: boolean = false;
+  @State private clearResultFreed: number = 0;
+  @State private clearResultKnown: boolean = true;
+  @State private itemSheetId: string = '';
+  @State private cellularItemId: string = '';
+  @State private conflictFileName: string = '';
+  @State private conflictGroupId: number = 0;
+  @State private conflictGroupTitle: string = '';
+  @State private batchConfirmOpen: boolean = false;
+  @State private batchConfirmComplete: number = 0;
+  @State private batchConfirmActive: number = 0;
+  @State private batchConfirmSkipped: number = 0;
+
+  @State private forwardSheetOpen: boolean = false;
+  @State private forwardChatId: number = 0;
+  @State private forwardMessageIds: number[] = [];
+  @State private forwardSourceTitle: string = '';
   @State private viewportHeight: number = 0;
   @State private sortMode: string = DC_SORT_TIME;
   @State private undoMessage: string = '';
   @State private tabItemCounts: number[] = DC_TABS.map((_t: string): number => 0);
+
+  private clearSnapshotVersion: number = -1;
   private items: DownloadCenterItem[] = [];
   private selected: Set<string> = new Set<string>();
   private busy: Set<string> = new Set<string>();
@@ -115,16 +155,23 @@ export struct DownloadCenterPage {
   private removal: DeferredRemoval = new DeferredRemoval((): void => { this.onRemovalChanged(); });
   private deleteEffects: DownloadDeleteEffects = new DownloadDeleteEffects();
   private store: DownloadCenterStore = new DownloadCenterStore((): void => { this.onStoreChanged(); });
-  private visitedStorageUsage: boolean = false;
+  private unsubProtected: (() => void) | null = null;
+  private visitedExternalPage: boolean = false;
+  private forwardBackHandler: (() => boolean) | null = null;
+  private readonly countFlip: NumericTextTransition =
+    new NumericTextTransition({ flipDirection: FlipDirection.UP, enableBlur: false });
 
   aboutToAppear(): void {
-    // 视频海报的缓存目录。组件自己不取 context，由页面初始化一次（见 util/videoPosterStore）。
     initVideoPosterStore(this.ctx().cacheDir);
+    this.unsubProtected = subscribeProtectedChats((): void => { this.syncProtectedState(); });
+    ensureProtectedChats(this.ctx()).then((): void => { this.syncProtectedState(); });
+    this.syncProtectedState();
     this.store.load(this.ctx());
   }
 
   aboutToDisappear(): void {
-    // 等撤销的那一批离开页面就执行：用户看到的是「已删除」，不能因为离开页面就当没发生。
+    this.unsubProtected?.();
+    this.unsubProtected = null;
     this.deleteEffects.flush();
     this.removal.flush();
     this.store.dispose();
@@ -134,25 +181,63 @@ export struct DownloadCenterPage {
     return this.getUIContext().getHostContext() as common.UIAbilityContext;
   }
 
+  private syncProtectedState(): void {
+    const st = protectedChatsState();
+    this.protectedLoadError = st === 'error';
+    const list: ProtectedGroupRecord[] = protectedGroups();
+    this.protectedCount = list.length;
+    this.protectedPreview = list.slice(0, 3);
+    if (this.clearConfirmOpen && this.clearSnapshotVersion >= 0 &&
+      protectedChatsVersion() !== this.clearSnapshotVersion) {
+      this.clearScopeChanged = true;
+    }
+    this.recomputeSelectionStats();
+  }
+
   private onPageShown(): void {
-    if (!this.visitedStorageUsage) {
+    this.syncProtectedState();
+    if (!this.visitedExternalPage) {
       return;
     }
-    this.visitedStorageUsage = false;
+    this.visitedExternalPage = false;
     this.store.refreshAfterStorageVisit(this.ctx());
   }
 
-  private openStorageUsage(): void {
-    if (this.clearing) {
-      return;
-    }
+  private openRouterPage(url: string, params?: Record<string, Object>): void {
+    if (this.clearing) { return; }
     this.deleteEffects.flush();
     this.removal.flush();
-    this.visitedStorageUsage = true;
-    this.getUIContext().getRouter().pushUrl({ url: 'pages/main/StorageUsagePage' }).catch((e: Error): void => {
-      this.visitedStorageUsage = false;
-      logE(`DownloadCenter.openStorageUsage failed: ${e.message}`);
-    });
+    this.visitedExternalPage = true;
+    this.getUIContext().getRouter().pushUrl(params !== undefined ? { url, params } : { url })
+      .catch((e: Error): void => {
+        this.visitedExternalPage = false;
+        logE(`DownloadCenter.openRouterPage(${url}) failed: ${e.message}`);
+      });
+  }
+
+  private openStorageUsage(): void {
+    this.optionsSheetOpen = false;
+    this.openRouterPage('pages/main/StorageUsagePage');
+  }
+
+  private openProtectedGroups(): void {
+    this.optionsSheetOpen = false;
+    this.clearConfirmOpen = false;
+    this.openRouterPage('pages/main/ProtectedGroupsPage');
+  }
+
+  private openGroupDetail(chatId: number, fallbackTitle: string): void {
+    this.itemSheetId = '';
+    this.conflictGroupId = 0;
+    const entry: ChatEntry | undefined = getChatStore().entryOf(chatId);
+    const saved = protectedGroupById(chatId);
+    const params: Record<string, Object> = {};
+    params['chatId'] = chatId;
+    params['title'] = entry?.title ?? saved?.title ?? fallbackTitle;
+    params['avatarPath'] = entry?.avatarPath ?? saved?.avatarPath ?? '';
+    params['memberCount'] = getChatStore().supergroupMemberCount(chatId) || saved?.memberCount || 0;
+    params['isArchived'] = entry !== undefined ? getChatStore().isArchived(chatId) : (saved?.isArchived ?? false);
+    this.openRouterPage('pages/main/GroupCacheDetailPage', params);
   }
 
   // —— 数据 ——
@@ -177,7 +262,6 @@ export struct DownloadCenterPage {
     this.syncVisibleTabs();
   }
 
-  // 等撤销的条目先从列表里藏起来。
   private visibleItems(): DownloadCenterItem[] {
     return this.items.filter((it: DownloadCenterItem): boolean => !this.removal.isHidden(downloadCenterItemId(it)));
   }
@@ -189,7 +273,6 @@ export struct DownloadCenterPage {
     };
   }
 
-  // 只算当前页签和左右相邻的（左右滑时要看得到），其余标脏。
   private syncVisibleTabs(): void {
     const base: DownloadCenterItem[] = this.visibleItems();
     const counts: number[] = this.tabItemCounts.slice();
@@ -220,7 +303,6 @@ export struct DownloadCenterPage {
     }
   }
 
-  // 同一身份、同一布局的行沿用原来的 DcRowVM（原地改字段）；布局变了换新对象，key 跟着变。
   private syncTab(i: number, base: DownloadCenterItem[], counts: number[]): void {
     const filtered: DownloadCenterItem[] = filterDownloadCenterItems(base, DC_TABS[i], this.query);
     const rows: DcRow[] = buildDownloadCenterRows(groupDownloadCenterItems(filtered, this.sortMode), this.rowOptions());
@@ -255,7 +337,18 @@ export struct DownloadCenterPage {
     return this.items.find((it: DownloadCenterItem): boolean => downloadCenterItemId(it) === id);
   }
 
-  // —— 分页、排序 ——
+  // —— 搜索、分页、排序 ——
+
+  private toggleSearch(): void {
+    if (this.searching) {
+      this.searching = false;
+      if (this.query !== '') {
+        this.onQueryChanged('');
+      }
+    } else {
+      this.searching = true;
+    }
+  }
 
   private maybeTopUp(): void {
     if (shouldTopUp(this.tabItemCounts[this.currentTab], this.store.hasMore(),
@@ -280,14 +373,19 @@ export struct DownloadCenterPage {
     this.syncVisibleTabs();
   }
 
-  // 按大小排要看全部：把各路翻到底。
-  private toggleSort(): void {
-    this.sortMode = this.sortMode === DC_SORT_SIZE ? DC_SORT_TIME : DC_SORT_SIZE;
+  private selectSortMode(mode: string): void {
+    this.optionsSheetOpen = false;
+    if (this.sortMode === mode) { return; }
+    this.sortMode = mode;
     if (this.sortMode === DC_SORT_SIZE) {
       this.store.loadAll(this.ctx());
     }
     this.markAllDirty();
     this.syncVisibleTabs();
+  }
+
+  private toggleSort(): void {
+    this.selectSortMode(this.sortMode === DC_SORT_SIZE ? DC_SORT_TIME : DC_SORT_SIZE);
   }
 
   private setWifiOnly(on: boolean): void {
@@ -321,33 +419,65 @@ export struct DownloadCenterPage {
   // —— 批量选择 ——
 
   private toggleBatch(): void {
+    this.optionsSheetOpen = false;
     this.batch = !this.batch;
     this.setSelection(new Set<string>());
   }
 
-  private leaveBatchOnBack(): boolean {
-    if (!this.batch) {
-      return false;
+  private handleBackPressed(): boolean {
+    if (this.forwardSheetOpen) {
+      if (this.forwardBackHandler !== null && this.forwardBackHandler()) {
+        return true;
+      }
+      this.forwardSheetOpen = false;
+      return true;
     }
-    this.toggleBatch();
-    return true;
+    if (this.clearResultOpen) { this.clearResultOpen = false; return true; }
+    if (this.clearConfirmOpen) { if (!this.clearing) { this.clearConfirmOpen = false; } return true; }
+    if (this.batchConfirmOpen) { this.batchConfirmOpen = false; return true; }
+    if (this.conflictGroupId !== 0) { this.conflictGroupId = 0; return true; }
+    if (this.cellularItemId !== '') { this.cellularItemId = ''; return true; }
+    if (this.itemSheetId !== '') { this.itemSheetId = ''; return true; }
+    if (this.optionsSheetOpen) { this.optionsSheetOpen = false; return true; }
+    if (this.batch) { this.toggleBatch(); return true; }
+    if (this.searching) { this.toggleSearch(); return true; }
+    return false;
   }
 
   private toggleSelect(id: string): void {
     const next: Set<string> = new Set<string>(this.selected);
-    if (next.has(id)) {
-      next.delete(id);
-    } else {
-      next.add(id);
-    }
+    if (next.has(id)) { next.delete(id); } else { next.add(id); }
     this.setSelection(next);
   }
 
   private setSelection(next: Set<string>): void {
     this.selected = next;
-    this.selectedCount = next.size;
+    this.recomputeSelectionStats();
     this.markAllDirty();
     this.syncVisibleTabs();
+  }
+
+  private recomputeSelectionStats(): void {
+    this.selectedCount = this.selected.size;
+    let protectedN: number = 0;
+    let deletableN: number = 0;
+    let savableN: number = 0;
+    const ready: boolean = canDestructiveCacheActionProceed();
+    for (const it of this.items) {
+      const id: string = downloadCenterItemId(it);
+      if (!this.selected.has(id)) { continue; }
+      if (it.state === DC_STATE_COMPLETE && it.path !== '' && !it.savedLocal) {
+        savableN++;
+      }
+      if (!ready || this.store.isItemProtected(it)) {
+        protectedN++;
+      } else {
+        deletableN++;
+      }
+    }
+    this.selectedProtectedCount = protectedN;
+    this.selectedDeletableCount = deletableN;
+    this.selectedSavableCount = savableN;
   }
 
   private tabItemIds(): string[] {
@@ -360,12 +490,17 @@ export struct DownloadCenterPage {
     return ids.length > 0 && ids.every((id: string): boolean => this.selected.has(id));
   }
 
-  // 全选 = 当前页签（含搜索条件）里已加载的全部条目；再点一次取消。
   private toggleSelectAll(): void {
-    this.setSelection(this.allSelectedInTab() ? new Set<string>() : new Set<string>(this.tabItemIds()));
+    const next = new Set<string>(this.selected);
+    const ids: string[] = this.tabItemIds();
+    if (this.allSelectedInTab()) {
+      for (const id of ids) { next.delete(id); }
+    } else {
+      for (const id of ids) { next.add(id); }
+    }
+    this.setSelection(next);
   }
 
-  // 条目没了（取消、删除、清理缓存）就从选中里剔掉。
   private pruneSelection(): void {
     if (this.selected.size === 0) {
       return;
@@ -378,7 +513,7 @@ export struct DownloadCenterPage {
       }
     }
     this.selected = next;
-    this.selectedCount = next.size;
+    this.recomputeSelectionStats();
   }
 
   private selectedItems(): DownloadCenterItem[] {
@@ -394,8 +529,37 @@ export struct DownloadCenterPage {
     }).catch((e: Object): void => { this.reportFailure('batchSave', e); });
   }
 
-  private batchDelete(): void {
+  private askBatchDelete(): void {
+    if (!canDestructiveCacheActionProceed()) {
+      showToast(str('pg_card_error_banner'), 2000);
+      return;
+    }
     const picked: DownloadCenterItem[] = this.selectedItems();
+    let completeN: number = 0;
+    let activeN: number = 0;
+    let skippedN: number = 0;
+    for (const it of picked) {
+      if (this.store.isItemProtected(it)) {
+        skippedN++;
+      } else if (it.state === DC_STATE_COMPLETE) {
+        completeN++;
+      } else {
+        activeN++;
+      }
+    }
+    if (completeN + activeN === 0) {
+      return;
+    }
+    this.batchConfirmComplete = completeN;
+    this.batchConfirmActive = activeN;
+    this.batchConfirmSkipped = skippedN;
+    this.batchConfirmOpen = true;
+  }
+
+  private confirmBatchDelete(): void {
+    this.batchConfirmOpen = false;
+    const picked: DownloadCenterItem[] = this.selectedItems()
+      .filter((it: DownloadCenterItem): boolean => !this.store.isItemProtected(it));
     if (picked.length === 0) {
       return;
     }
@@ -404,7 +568,6 @@ export struct DownloadCenterPage {
       (): Promise<void> => this.store.deleteBatch(picked).then((_n: number): void => {}));
   }
 
-  // 先消散，再进入原有撤销窗口；过几秒（或下一次删除、离开页面）才真正执行。
   private deferRemoval(items: DownloadCenterItem[], message: string, run: () => Promise<void>): void {
     const ids: string[] = items.map((it: DownloadCenterItem): string => downloadCenterItemId(it));
     this.deleteEffects.start(this.currentTab, ids,
@@ -431,9 +594,7 @@ export struct DownloadCenterPage {
   private onRowTap(itemId: string): void {
     if (this.deleteEffects.isPending(itemId)) { return; }
     const it: DownloadCenterItem | undefined = this.findItem(itemId);
-    if (it === undefined) {
-      return;
-    }
+    if (it === undefined) { return; }
     if (this.batch) {
       this.toggleSelect(itemId);
     } else {
@@ -444,11 +605,17 @@ export struct DownloadCenterPage {
   private onRowAction(itemId: string, action: string): void {
     if (this.deleteEffects.isPending(itemId)) { return; }
     const it: DownloadCenterItem | undefined = this.findItem(itemId);
-    if (it === undefined) {
+    if (it === undefined) { return; }
+    if (action === DC_ACTION_MORE) {
+      this.itemSheetId = itemId;
       return;
     }
     if (action === DC_ACTION_SELECT) {
       this.toggleSelect(itemId);
+      return;
+    }
+    if (action === DC_ACTION_ALLOW_CELLULAR) {
+      this.cellularItemId = itemId;
       return;
     }
     if (action === DC_ACTION_OPEN) {
@@ -459,19 +626,80 @@ export struct DownloadCenterPage {
       this.jumpToMessage(it);
       return;
     }
-    if (action === DC_ACTION_CANCEL) {
-      this.deferRemoval([it], str('dc_cancelled', this.itemTitle(it)), (): Promise<void> => this.store.cancel(it));
+    if (action === DC_ACTION_FORWARD) {
+      this.openForward(it);
       return;
     }
-    if (action === DC_ACTION_DELETE) {
+    if (action === DC_ACTION_CANCEL || action === DC_ACTION_DELETE) {
+      this.attemptSingleDeleteOrCancel(it);
+      return;
+    }
+    this.dispatchBusyAction(itemId, it, action);
+  }
+
+  private attemptSingleDeleteOrCancel(it: DownloadCenterItem): void {
+    if (!canDestructiveCacheActionProceed()) {
+      showToast(str('pg_card_error_banner'), 2000);
+      return;
+    }
+    const otherProtectedId: number = this.store.otherProtectedSourceOf(it);
+    if (otherProtectedId !== 0) {
+      const entry = getChatStore().entryOf(otherProtectedId);
+      const saved = protectedGroupById(otherProtectedId);
+      this.conflictFileName = this.itemTitle(it);
+      this.conflictGroupId = otherProtectedId;
+      this.conflictGroupTitle = entry?.title ?? saved?.title ?? '';
+      return;
+    }
+    if (this.store.isItemProtected(it)) {
+      this.openGroupDetail(it.chatId, it.session);
+      return;
+    }
+    if (it.state !== DC_STATE_COMPLETE) {
+      this.deferRemoval([it], str('dc_cancelled', this.itemTitle(it)), (): Promise<void> => this.store.cancel(it));
+    } else {
       this.deferRemoval([it], it.savedLocal ? str('dc_cache_deleted_keep_local') : str('dc_cache_deleted'),
         (): Promise<void> => this.store.deleteCache(it));
-      return;
     }
+  }
+
+  private quickProtectItemGroup(it: DownloadCenterItem): void {
+    this.itemSheetId = '';
+    if (it.chatId === 0) { return; }
+    const entry = getChatStore().entryOf(it.chatId);
+    const title: string = entry?.title ?? (it.session !== '' ? it.session : str('storage_untitled_chat'));
+    addProtectedGroupsPersistent(this.ctx(), [{
+      chatId: it.chatId,
+      title,
+      avatarPath: entry?.avatarPath ?? '',
+      memberCount: getChatStore().supergroupMemberCount(it.chatId),
+      isArchived: entry !== undefined ? getChatStore().isArchived(it.chatId) : false,
+      addedAt: Date.now()
+    }]).then((ok: boolean): void => {
+      showToast(ok ? str('pg_quick_enabled_toast', title) : str('dc_action_failed'), 1800);
+    }).catch((_e: Object): void => {
+      showToast(str('dc_action_failed'), 1800);
+    });
+  }
+
+  private canProtectSourceGroup(it: DownloadCenterItem): boolean {
+    if (it.chatId === 0) { return false; }
+    const entry = getChatStore().entryOf(it.chatId);
+    return entry !== undefined && isEligibleProtectedGroupKind(entry.kind);
+  }
+
+  private openForward(it: DownloadCenterItem): void {
+    if (it.chatId !== 0 && it.messageId > 0) {
+      this.forwardChatId = it.chatId;
+      this.forwardMessageIds = [it.messageId];
+      this.forwardSourceTitle = getChatStore().entryOf(it.chatId)?.title ?? '';
+      this.forwardSheetOpen = true;
+    }
+  }
+
+  private dispatchBusyAction(itemId: string, it: DownloadCenterItem, action: string): void {
     const key: string = `${itemId}|${action}`;
-    if (this.busy.has(key)) {
-      return;
-    }
+    if (this.busy.has(key)) { return; }
     this.busy.add(key);
     this.runAction(it, action).catch((e: Object): void => {
       this.reportFailure(action, e);
@@ -479,25 +707,19 @@ export struct DownloadCenterPage {
   }
 
   private runAction(it: DownloadCenterItem, action: string): Promise<void> {
-    if (action === DC_ACTION_PAUSE) {
-      return this.store.pause(it);
-    }
-    if (action === DC_ACTION_RESUME || action === DC_ACTION_RETRY) {
-      return this.store.resume(this.ctx(), it);
-    }
-    if (action === DC_ACTION_ALLOW_CELLULAR) {
-      return this.store.allowCellular(this.ctx(), it);
-    }
+    if (action === DC_ACTION_PAUSE) { return this.store.pause(it); }
+    if (action === DC_ACTION_RESUME || action === DC_ACTION_RETRY) { return this.store.resume(this.ctx(), it); }
+    if (action === DC_ACTION_ALLOW_CELLULAR) { return this.store.allowCellular(this.ctx(), it); }
     if (action === DC_ACTION_SAVE) {
-      return this.store.saveToLocal(this.ctx(), it).then((_saved: boolean): void => {});
+      return this.store.saveToLocal(this.ctx(), it).then((saved: boolean): void => {
+        if (saved) { showToast(str('dc_saved_n', 1), 1600); }
+      });
     }
     return Promise.resolve();
   }
 
   private jumpToMessage(it: DownloadCenterItem): void {
-    if (it.chatId === 0 || it.messageId === 0) {
-      return;
-    }
+    if (it.chatId === 0 || it.messageId === 0) { return; }
     const params: Record<string, Object> = { 'chatId': it.chatId, 'jumpTo': it.messageId };
     navigateToChat(params).catch(logChatNavFailure);
   }
@@ -516,37 +738,48 @@ export struct DownloadCenterPage {
     this.store.toggleAll(this.ctx(), pauseAll).catch((e: Object): void => { this.reportFailure('toggleAll', e); });
   }
 
+  // —— 清理缓存（含快照版本校验 + 完成抽屉） ——
+
   private askClearCache(): void {
-    this.getUIContext().getPromptAction().showDialog({
-      title: str('dc_clear_cache'),
-      message: str('dc_clear_cache_confirm'),
-      buttons: [
-        { text: $r('app.string.cancel'), color: MUTED_COLOR },
-        { text: $r('app.string.dc_clear_cache_action'), color: DANGER_COLOR }
-      ]
-    }).then((res: promptAction.ShowDialogSuccessResponse): void => {
-      if (res.index === 1) {
-        this.clearCache();
-      }
-    }).catch((_e: Object): void => {});
+    if (!canDestructiveCacheActionProceed()) {
+      showToast(str('pg_card_error_banner'), 2000);
+      return;
+    }
+    this.clearSnapshotVersion = protectedChatsVersion();
+    this.clearScopeChanged = false;
+    this.clearConfirmOpen = true;
   }
 
-  private clearCache(): void {
+  private reverifyClearScope(): void {
+    this.syncProtectedState();
+    this.clearSnapshotVersion = protectedChatsVersion();
+    this.clearScopeChanged = false;
+  }
+
+  private executeClearCache(): void {
+    if (this.clearing) { return; }
+    if (protectedChatsVersion() !== this.clearSnapshotVersion) {
+      this.clearScopeChanged = true;
+      return;
+    }
     this.clearing = true;
     this.store.clearAllCache(this.ctx()).then((freed: number): void => {
-      showToast(str('dc_cache_cleared', formatBytes(freed)), 1800);
+      this.clearConfirmOpen = false;
+      this.clearResultFreed = Math.max(0, freed);
+      this.clearResultKnown = Number.isFinite(freed) && freed >= 0;
+      this.clearResultOpen = true;
     }).catch((e: Object): void => {
+      this.clearConfirmOpen = false;
       this.reportFailure('clearCache', e);
-    }).finally((): void => { this.clearing = false; });
+    }).finally((): void => {
+      this.clearing = false;
+    });
   }
 
-  // 点条目：完整的图片视频进聊天的媒体查看器（当前页签同类可左右滑），完整的其它文件交给系统应用；
-  // 没下完的视频边缓存边播，其它的接着缓存。
   private openItem(it: DownloadCenterItem): void {
     logI(`[DC] open kind=${it.kind} state=${it.state} source=${it.source} path=${it.path !== ''} ` +
       `file=${it.fileId} stack=${this.navStack !== undefined}`);
     if (it.state === DC_STATE_COMPLETE && it.path !== '') {
-      // 进不了查看器的（磁盘扫出来、没有 fileId 的视频）同其它文件一样交给系统应用。
       if ((it.kind === DC_KIND_PHOTO || it.kind === DC_KIND_VIDEO) && this.pushViewer(it)) {
         return;
       }
@@ -557,9 +790,7 @@ export struct DownloadCenterPage {
       });
       return;
     }
-    if (it.fileId === 0) {
-      return;
-    }
+    if (it.fileId === 0) { return; }
     if (it.kind === DC_KIND_VIDEO) {
       if (it.source !== DC_SOURCE_MANAGER || it.state !== DC_STATE_DOWNLOADING) {
         this.store.resume(this.ctx(), it).catch((e: Object): void => { this.reportFailure('resume', e); });
@@ -572,8 +803,6 @@ export struct DownloadCenterPage {
     this.store.resume(this.ctx(), it).catch((e: Object): void => { this.reportFailure('resume', e); });
   }
 
-  // 推聊天的媒体查看器（pages/main/DownloadPreviewPage）：当前页签 + 搜索下能看的图片 / 视频拼成一组，从点的这一项开始
-  // （util/downloadViewerSet）。返回 false = 这一项进不了查看器，由调用方兜底。
   private pushViewer(it: DownloadCenterItem): boolean {
     const stack: NavPathStack | undefined = this.navStack;
     if (stack === undefined) {
@@ -582,30 +811,20 @@ export struct DownloadCenterPage {
     }
     const set: DownloadViewerSet | null =
       buildDownloadViewerSet(this.visibleItems(), it, DC_TABS[this.currentTab], this.query, this.sortMode);
-    if (set === null) {
-      return false;
-    }
+    if (set === null) { return false; }
     const viewerItems: DownloadCenterItem[] = set.items.map((item: DownloadCenterItem): DownloadCenterItem => {
       const next: DownloadCenterItem = copyDownloadCenterItem(item);
       const cached = item.chatId !== 0 && item.messageId !== 0
         ? cachedMessageThumb(item.chatId, item.messageId, item.fileId) : undefined;
       if (cached !== undefined) {
-        if ((next.thumbFileId ?? 0) === 0 && cached.thumbFileId > 0) {
-          next.thumbFileId = cached.thumbFileId;
-        }
-        if ((next.thumbPath ?? '') === '' && cached.thumbPath !== '') {
-          next.thumbPath = cached.thumbPath;
-        }
-        if ((next.miniThumb ?? '') === '' && cached.miniThumb !== '') {
-          next.miniThumb = cached.miniThumb;
-        }
+        if ((next.thumbFileId ?? 0) === 0 && cached.thumbFileId > 0) { next.thumbFileId = cached.thumbFileId; }
+        if ((next.thumbPath ?? '') === '' && cached.thumbPath !== '') { next.thumbPath = cached.thumbPath; }
+        if ((next.miniThumb ?? '') === '' && cached.miniThumb !== '') { next.miniThumb = cached.miniThumb; }
       }
       const tid: number = next.thumbFileId ?? 0;
       if ((next.thumbPath ?? '') === '' && tid > 0) {
         const knownPath: string = thumbPathFor(tid);
-        if (knownPath !== '') {
-          next.thumbPath = knownPath;
-        }
+        if (knownPath !== '') { next.thumbPath = knownPath; }
       }
       return next;
     });
@@ -619,69 +838,103 @@ export struct DownloadCenterPage {
       this.bottomSafe;
   }
 
+  private animateCount(): boolean {
+    return powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180) > 0;
+  }
+
   build() {
     HdsSubDestination({
       title: $r('app.string.dc_title'),
+      pageBackground: COLOR_PAGE_BG,
       scroller: this.scroller,
-      actionIcon: this.batch ? $r('sys.symbol.checkmark') : $r('sys.symbol.checkmark_circle'),
-      actionLabel: this.batch ? $r('app.string.dc_batch_done') : $r('app.string.dc_batch_select'),
-      onAction: (): void => { this.toggleBatch(); },
-      onBackPressed: (): boolean => this.leaveBatchOnBack(),
+      secondaryActionIcon: this.batch ? ''
+        : (this.searching ? $r('sys.symbol.xmark') : $r('sys.symbol.magnifyingglass')),
+      secondaryActionLabel: this.searching ? $r('app.string.cancel') : $r('app.string.settings_search'),
+      onSecondaryAction: (): void => { this.toggleSearch(); },
+      actionIcon: this.batch ? $r('sys.symbol.checkmark') : $r('sys.symbol.dot_grid_1x2'),
+      actionLabel: this.batch ? $r('app.string.dc_batch_done') : $r('app.string.dc_options_title'),
+      onAction: (): void => {
+        if (this.batch) { this.toggleBatch(); } else { this.optionsSheetOpen = true; }
+      },
+      onBackPressed: (): boolean => this.handleBackPressed(),
       onNavStack: (stack: NavPathStack): void => { this.navStack = stack; },
       onShown: (): void => { this.onPageShown(); },
       onRouteParams: (param: Object | undefined): void => {
         if (param === undefined || param === null) { return; }
-        const query = (param as Record<string, Object>)['query'];
-        if (typeof query === 'string') { this.onQueryChanged(query as string); }
+        const q = (param as Record<string, Object>)['query'];
+        if (typeof q === 'string' && q !== '') {
+          this.searching = true;
+          this.onQueryChanged(q as string);
+        }
       }
     }) {
       Stack({ alignContent: Alignment.Bottom }) {
         Scroll(this.scroller) {
           Column() {
-            Column() {
-              DownloadCenterStorageCard({
-                cacheBytes: this.cacheBytes, localBytes: this.localBytes, freeBytes: this.freeBytes,
-                clearing: this.clearing, wifiOnly: this.wifiOnly,
-                onClear: (): void => { this.askClearCache(); },
-                onWifiOnlyChange: (on: boolean): void => { this.setWifiOnly(on); },
-                onOpenStorageUsage: (): void => { this.openStorageUsage(); }
-              });
+            if (!this.searching) {
+              Column() {
+                DownloadCenterStorageCard({
+                  cacheBytes: this.cacheBytes,
+                  localBytes: this.localBytes,
+                  freeBytes: this.freeBytes,
+                  ordinaryLimit: this.cacheLimit,
+                  clearing: this.clearing,
+                  protectedCount: this.protectedCount,
+                  protectedPreview: this.protectedPreview,
+                  protectedLoadError: this.protectedLoadError,
+                  showStorageLink: true,
+                  onClear: (): void => { this.askClearCache(); },
+                  onOpenStorageUsage: (): void => { this.openStorageUsage(); },
+                  onOpenProtectedGroups: (): void => { this.openProtectedGroups(); },
+                  onRetryProtected: (): void => {
+                    ensureProtectedChats(this.ctx(), true).then((): void => { this.syncProtectedState(); });
+                  }
+                });
+              }
+              .width('100%')
+              .padding({ left: PAGE_INSET, right: PAGE_INSET, top: 6, bottom: 12 });
+            } else {
+              Column() {
+                Search({ value: this.query, placeholder: $r('app.string.dc_search_hint') })
+                  .width('100%')
+                  .height(40)
+                  .backgroundColor(COLOR_SURFACE)
+                  .borderRadius(12)
+                  .borderWidth('1px')
+                  .borderColor($r('app.color.dc_line'))
+                  .placeholderColor(COLOR_TEXT_SECONDARY)
+                  .fontColor(COLOR_TEXT_PRIMARY)
+                  .textFont({ size: 14.5 })
+                  .searchIcon({ size: 16, color: COLOR_TEXT_SECONDARY })
+                  .cancelButton({ style: CancelButtonStyle.INPUT })
+                  .onChange((value: string): void => { this.onQueryChanged(value); });
+              }
+              .width('100%')
+              .padding({ left: PAGE_INSET, right: PAGE_INSET, top: 4, bottom: 10 });
             }
-            .width('100%')
-            .padding({ left: PAGE_INSET, right: PAGE_INSET, top: 6, bottom: 12 });
-            Column() {
-              Search({ value: this.query, placeholder: $r('app.string.dc_search_hint') })
-                .width('100%')
-                .height(40)
-                .backgroundColor(COLOR_SURFACE)
-                .borderRadius(12)
-                .borderWidth('1px')
-                .borderColor($r('app.color.dc_line'))
-                .placeholderColor(COLOR_TEXT_SECONDARY)
-                .fontColor(COLOR_TEXT_PRIMARY)
-                .textFont({ size: 14.5 })
-                .searchIcon({ size: 16, color: COLOR_TEXT_SECONDARY })
-                .cancelButton({ style: CancelButtonStyle.INPUT })
-                .onChange((value: string): void => { this.onQueryChanged(value); });
-            }
-            .width('100%')
-            .padding({ left: PAGE_INSET, right: PAGE_INSET, bottom: 12 });
+
             this.pillBar();
+
             Tabs({ controller: this.tabsController, index: this.currentTab }) {
               ForEach(DC_TABS, (_tab: string, i: number) => {
                 TabContent() {
                   DownloadCenterList({
-                    deleteEffects: this.deleteEffects, listIndex: i,
-                    source: this.sources[i], query: this.query,
+                    deleteEffects: this.deleteEffects,
+                    listIndex: i,
+                    source: this.sources[i],
+                    query: this.query,
                     batch: this.batch,
                     loading: this.loading,
                     loadingMore: this.loadingMore,
                     loadFailed: this.tabLoadFailed[i],
                     hasCache: this.cacheBytes > 0,
+                    empty: this.tabItemCounts[i] === 0,
+                    offline: this.networkType === 'none',
+                    endSpace: this.listEndSpace(),
                     onRetry: (): void => { this.store.retryList(this.ctx()); },
                     onOpenStorageUsage: (): void => { this.openStorageUsage(); },
-                    empty: this.tabItemCounts[i] === 0,
-                    endSpace: this.listEndSpace(),
+                    onClearSearch: (): void => { this.onQueryChanged(''); },
+                    onShowAllTab: (): void => { this.pickTab(0); },
                     onRowTap: (itemId: string): void => { this.onRowTap(itemId); },
                     onRowAction: (itemId: string, action: string): void => { this.onRowAction(itemId, action); },
                     onToggleAll: (pauseAll: boolean): void => { this.toggleAll(pauseAll); },
@@ -704,8 +957,16 @@ export struct DownloadCenterPage {
         .scrollBar(BarState.Off)
         .edgeEffect(EdgeEffect.Spring)
         .onAreaChange((_old: Area, area: Area): void => { this.viewportHeight = area.height as number; })
-        // 边缘渐变虚化：与设置页/首页同一套参数（顶/底 118vp、峰 22px）。
-        .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop) || edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.viewportHeight, edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop), edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)));
+        .attributeModifier(this.edgeBlur.bind(
+          edgeBlurRadiusOf(
+            edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop) ||
+            edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)
+          ),
+          this.viewportHeight,
+          edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop),
+          edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)
+        ));
+
         if (this.undoMessage !== '' || this.batch) {
           Column({ space: 8 }) {
             if (this.undoMessage !== '') {
@@ -716,12 +977,190 @@ export struct DownloadCenterPage {
             }
           }
           .width('100%')
-          .padding({ left: PAGE_INSET, right: PAGE_INSET, bottom: 18 + this.bottomSafe })
+          .padding({ left: PAGE_INSET, right: PAGE_INSET, bottom: 16 + this.bottomSafe })
           .hitTestBehavior(HitTestMode.Transparent);
+        }
+
+        if (this.optionsSheetOpen) {
+          DownloadOptionsSheet({
+            wifiOnly: this.wifiOnly,
+            protectedCount: this.protectedCount,
+            sortMode: this.sortMode,
+            onDismiss: (): void => { this.optionsSheetOpen = false; },
+            onBatchSelect: (): void => { this.toggleBatch(); },
+            onWifiOnlyChange: (on: boolean): void => { this.setWifiOnly(on); },
+            onOpenProtected: (): void => { this.openProtectedGroups(); },
+            onOpenStorageUsage: (): void => { this.openStorageUsage(); },
+            onSelectSort: (mode: string): void => { this.selectSortMode(mode); }
+          });
+        }
+
+        if (this.itemSheetId !== '') {
+          this.buildItemActionSheet();
+        }
+
+        if (this.cellularItemId !== '') {
+          this.buildCellularOnceSheet();
+        }
+
+        if (this.conflictGroupId !== 0) {
+          MultiSourceConflictSheet({
+            fileName: this.conflictFileName,
+            otherGroupTitle: this.conflictGroupTitle,
+            onDismiss: (): void => { this.conflictGroupId = 0; },
+            onManageGroup: (): void => {
+              this.openGroupDetail(this.conflictGroupId, this.conflictGroupTitle);
+            }
+          });
+        }
+
+        if (this.batchConfirmOpen) {
+          BatchDeleteConfirmSheet({
+            completeCount: this.batchConfirmComplete,
+            activeCount: this.batchConfirmActive,
+            skippedProtectedCount: this.batchConfirmSkipped,
+            onDismiss: (): void => { this.batchConfirmOpen = false; },
+            onConfirm: (): void => { this.confirmBatchDelete(); }
+          });
+        }
+
+        if (this.clearConfirmOpen) {
+          ClearCacheConfirmSheet({
+            protectedCount: this.protectedCount,
+            showLocalKeep: true,
+            scopeChanged: this.clearScopeChanged,
+            busy: this.clearing,
+            onDismiss: (): void => { this.clearConfirmOpen = false; },
+            onOpenProtected: (): void => { this.openProtectedGroups(); },
+            onReverify: (): void => { this.reverifyClearScope(); },
+            onConfirm: (): void => { this.executeClearCache(); }
+          });
+        }
+
+        if (this.clearResultOpen) {
+          ClearCacheResultSheet({
+            freedBytes: this.clearResultFreed,
+            freedKnown: this.clearResultKnown,
+            protectedCount: this.protectedCount,
+            onDismiss: (): void => { this.clearResultOpen = false; }
+          });
+        }
+
+        if (this.forwardSheetOpen && this.forwardChatId !== 0 && this.forwardMessageIds.length > 0) {
+          ForwardSheet({
+            show: this.forwardSheetOpen,
+            onShowChange: (show: boolean): void => { this.forwardSheetOpen = show; },
+            messageIds: this.forwardMessageIds,
+            sourceChatId: this.forwardChatId,
+            sourceChatTitle: this.forwardSourceTitle,
+            canRemoveCaption: true,
+            onRegisterBackHandler: (handler: (() => boolean) | null): void => {
+              this.forwardBackHandler = handler;
+            },
+            onInspectTargetChat: (chatId: number, topicKind: string, topicId: number): void => {
+              const params: Record<string, Object> = { 'chatId': chatId };
+              if (topicKind === 'forum' && topicId > 0) { params['forumTopicId'] = topicId; }
+              else if (topicKind === 'directMessages' && topicId !== 0) { params['directMessagesTopicId'] = topicId; }
+              navigateToChat(params, 'navbar').catch(logChatNavFailure);
+            }
+          });
         }
       }
       .width('100%')
       .height('100%');
+    }
+  }
+
+  @Builder
+  private buildItemActionSheet() {
+    if (this.findItem(this.itemSheetId) !== undefined) {
+      DownloadItemActionSheet({
+        fileName: this.itemTitle(this.findItem(this.itemSheetId)!),
+        sessionTitle: this.findItem(this.itemSheetId)!.session,
+        sizeBytes: this.findItem(this.itemSheetId)!.size,
+        state: this.findItem(this.itemSheetId)!.state,
+        savedLocal: this.findItem(this.itemSheetId)!.savedLocal,
+        canJump: this.findItem(this.itemSheetId)!.chatId !== 0 && this.findItem(this.itemSheetId)!.messageId !== 0,
+        canProtectGroup: this.canProtectSourceGroup(this.findItem(this.itemSheetId)!),
+        protectedByRule: this.findItem(this.itemSheetId)!.protectedByRule === true,
+        otherProtectedChatId: this.findItem(this.itemSheetId)!.otherProtectedChatId ?? 0,
+        onDismiss: (): void => { this.itemSheetId = ''; },
+        onOpen: (): void => {
+          const it = this.findItem(this.itemSheetId);
+          this.itemSheetId = '';
+          if (it !== undefined) { this.openItem(it); }
+        },
+        onSaveLocal: (): void => {
+          const id = this.itemSheetId;
+          const it = this.findItem(id);
+          this.itemSheetId = '';
+          if (it !== undefined) { this.dispatchBusyAction(id, it, DC_ACTION_SAVE); }
+        },
+        onPause: (): void => {
+          const id = this.itemSheetId;
+          const it = this.findItem(id);
+          this.itemSheetId = '';
+          if (it !== undefined) { this.dispatchBusyAction(id, it, DC_ACTION_PAUSE); }
+        },
+        onResume: (): void => {
+          const id = this.itemSheetId;
+          const it = this.findItem(id);
+          this.itemSheetId = '';
+          if (it !== undefined) { this.dispatchBusyAction(id, it, DC_ACTION_RESUME); }
+        },
+        onAllowCellular: (): void => {
+          const id = this.itemSheetId;
+          this.itemSheetId = '';
+          this.cellularItemId = id;
+        },
+        onJump: (): void => {
+          const it = this.findItem(this.itemSheetId);
+          this.itemSheetId = '';
+          if (it !== undefined) { this.jumpToMessage(it); }
+        },
+        onForward: (): void => {
+          const it = this.findItem(this.itemSheetId);
+          this.itemSheetId = '';
+          if (it !== undefined) { this.openForward(it); }
+        },
+        onQuickProtect: (): void => {
+          const it = this.findItem(this.itemSheetId);
+          if (it !== undefined) { this.quickProtectItemGroup(it); }
+        },
+        onManageProtection: (): void => {
+          const it = this.findItem(this.itemSheetId);
+          if (it !== undefined) {
+            const targetId: number = (it.otherProtectedChatId ?? 0) !== 0 ? (it.otherProtectedChatId ?? 0) : it.chatId;
+            this.openGroupDetail(targetId, it.session);
+          } else {
+            this.itemSheetId = '';
+          }
+        },
+        onDeleteOrCancel: (): void => {
+          const it = this.findItem(this.itemSheetId);
+          this.itemSheetId = '';
+          if (it !== undefined) { this.attemptSingleDeleteOrCancel(it); }
+        }
+      });
+    }
+  }
+
+  @Builder
+  private buildCellularOnceSheet() {
+    if (this.findItem(this.cellularItemId) !== undefined) {
+      CellularOnceSheet({
+        fileName: this.itemTitle(this.findItem(this.cellularItemId)!),
+        sizeBytes: this.findItem(this.cellularItemId)!.size,
+        onDismiss: (): void => { this.cellularItemId = ''; },
+        onConfirm: (): void => {
+          const id = this.cellularItemId;
+          const it = this.findItem(id);
+          this.cellularItemId = '';
+          if (it !== undefined) {
+            this.dispatchBusyAction(id, it, DC_ACTION_ALLOW_CELLULAR);
+          }
+        }
+      });
     }
   }
 
@@ -775,35 +1214,63 @@ export struct DownloadCenterPage {
 
   @Builder
   batchBar() {
-    Row({ space: 8 }) {
-      Text(this.selectedCount > 0 && this.allSelectedInTab()
-        ? $r('app.string.dc_deselect_all') : $r('app.string.dc_select_all'))
-        .fontSize(13).fontWeight(600).fontColor(COLOR_PRIMARY)
-        .onClick((): void => { this.toggleSelectAll(); });
-      Text(str('dc_selected_count', this.selectedCount))
-        .fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+    Column({ space: 8 }) {
+      if (this.selectedProtectedCount > 0) {
+        Row({ space: 6 }) {
+          SymbolGlyph($r('sys.symbol.checkmark_shield'))
+            .fontSize(13).fontColor([$r('app.color.dc_ok')]);
+          Text(str('dc_batch_skip_protected_bar', this.selectedProtectedCount))
+            .fontSize(12).fontWeight(500).fontColor($r('app.color.dc_ok'))
+            .layoutWeight(1);
+        }
+        .width('100%')
+        .padding({ left: 8, right: 8, top: 5, bottom: 5 })
+        .backgroundColor($r('app.color.dc_ok_soft'))
+        .borderRadius(10);
+      }
+
+      Row({ space: 8 }) {
+        Text(this.selectedCount > 0 && this.allSelectedInTab()
+          ? $r('app.string.dc_deselect_all') : $r('app.string.dc_select_all'))
+          .fontSize(13).fontWeight(600).fontColor(COLOR_PRIMARY)
+          .onClick((): void => { this.toggleSelectAll(); });
+
+        Row({ space: 2 }) {
+          Text(`${this.selectedCount}`)
+            .fontSize(13).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY)
+            .contentTransition(this.animateCount() ? this.countFlip : undefined);
+          Text($r('app.string.dc_selected_suffix'))
+            .fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+        }
         .layoutWeight(1);
-      Button($r('app.string.dc_batch_save'))
-        .height(34)
-        .padding({ left: 13, right: 13 })
-        .fontSize(13).fontWeight(600)
-        .fontColor(COLOR_PRIMARY)
-        .backgroundColor(accentSoft())
-        .enabled(this.selectedCount > 0)
-        .onClick((): void => { this.batchSave(); });
-      Button($r('app.string.dc_batch_delete'))
-        .height(34)
-        .padding({ left: 13, right: 13 })
-        .fontSize(13).fontWeight(600)
-        .fontColor($r('app.color.dc_err'))
-        .backgroundColor($r('app.color.dc_err_soft'))
-        .enabled(this.selectedCount > 0)
-        .onClick((): void => { this.batchDelete(); });
+
+        Button(this.selectedSavableCount > 0
+          ? str('dc_batch_save_n', this.selectedSavableCount) : str('dc_batch_save'))
+          .height(34)
+          .padding({ left: 12, right: 12 })
+          .fontSize(13).fontWeight(600)
+          .fontColor(COLOR_PRIMARY)
+          .backgroundColor(accentSoft())
+          .enabled(this.selectedSavableCount > 0)
+          .onClick((): void => { this.batchSave(); });
+
+        Button(this.selectedDeletableCount > 0
+          ? str('dc_batch_delete_n', this.selectedDeletableCount) : str('dc_batch_delete'))
+          .height(34)
+          .padding({ left: 12, right: 12 })
+          .fontSize(13).fontWeight(600)
+          .fontColor($r('app.color.dc_err'))
+          .backgroundColor($r('app.color.dc_err_soft'))
+          .enabled(this.selectedDeletableCount > 0)
+          .onClick((): void => { this.askBatchDelete(); });
+      }
+      .width('100%')
+      .alignItems(VerticalAlign.Center);
     }
     .width('100%')
     .padding({ left: 12, right: 12, top: 10, bottom: 10 })
     .backgroundColor(COLOR_SURFACE)
-    .borderRadius(16)
+    .borderRadius(18)
     .borderWidth('1px')
     .borderColor($r('app.color.dc_line'))
     .shadow({ radius: 17, color: '#38000000', offsetY: 10 });

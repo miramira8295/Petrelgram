@@ -1,7 +1,8 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
   buildCacheTrimRequest, shouldTrimCache, CACHE_LIMIT_UNLIMITED,
-  CACHE_LIMIT_DEFAULT, CACHE_LIMIT_OPTIONS, shouldTrimNow, CACHE_TRIM_MIN_INTERVAL_MS
+  CACHE_LIMIT_DEFAULT, CACHE_LIMIT_OPTIONS, shouldTrimNow, CACHE_TRIM_MIN_INTERVAL_MS,
+  CACHE_TRIM_NO_TTL, CACHE_TRIM_NO_COUNT
 } from '../main/ets/store/CacheLimit';
 
 export default function cacheLimitTest() {
@@ -25,15 +26,19 @@ export default function cacheLimitTest() {
       expect(shouldTrimCache(CACHE_LIMIT_DEFAULT)).assertTrue();
     });
 
-    it('收缩请求把上限写进 size，其余参数交给 TDLib 默认值', 0, () => {
-      const req = buildCacheTrimRequest(CACHE_LIMIT_DEFAULT);
+    it('收缩请求仅按容量上限 LRU 收缩，禁用 7 天隐式 TTL 淘汰并支持排除例外群', 0, () => {
+      const req = buildCacheTrimRequest(CACHE_LIMIT_DEFAULT, [-1001, -1002, -1001, 0]);
       expect(req['@type']).assertEqual('optimizeStorage');
       expect(req['size']).assertEqual(CACHE_LIMIT_DEFAULT);
-      expect(req['ttl']).assertEqual(-1);
-      expect(req['count']).assertEqual(-1);
+      expect(req['ttl']).assertEqual(CACHE_TRIM_NO_TTL);
+      expect(req['count']).assertEqual(CACHE_TRIM_NO_COUNT);
       expect(req['immunity_delay']).assertEqual(-1);
       expect(req['return_deleted_file_statistics']).assertEqual(false);
       expect(req['chat_limit']).assertEqual(0);
+      const excluded = req['exclude_chat_ids'] as number[];
+      expect(excluded.length).assertEqual(2);
+      expect(excluded[0]).assertEqual(-1001);
+      expect(excluded[1]).assertEqual(-1002);
     });
 
     it('收缩不限定文件类型与会话（全局 LRU）', 0, () => {

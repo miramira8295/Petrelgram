@@ -52,6 +52,9 @@ export interface DownloadCenterItem {
   thumbFileId?: number;
   thumbPath?: string;
   miniThumb?: string;
+  sourceChatIds?: number[];
+  protectedByRule?: boolean;
+  otherProtectedChatId?: number;
 }
 
 export interface DownloadCenterSection {
@@ -64,7 +67,10 @@ export function copyDownloadCenterItem(it: DownloadCenterItem): DownloadCenterIt
     fileId: it.fileId, path: it.path, name: it.name, kind: it.kind, size: it.size, downloaded: it.downloaded,
     state: it.state, source: it.source, mtime: it.mtime, preview: it.preview, chatId: it.chatId,
     messageId: it.messageId, mimeType: it.mimeType, session: it.session, savedLocal: it.savedLocal, speed: it.speed,
-    thumbFileId: it.thumbFileId, thumbPath: it.thumbPath, miniThumb: it.miniThumb
+    thumbFileId: it.thumbFileId, thumbPath: it.thumbPath, miniThumb: it.miniThumb,
+    sourceChatIds: it.sourceChatIds !== undefined ? it.sourceChatIds.slice() : undefined,
+    protectedByRule: it.protectedByRule,
+    otherProtectedChatId: it.otherProtectedChatId
   };
 }
 
@@ -76,7 +82,7 @@ export function downloadCenterItemId(it: DownloadCenterItem): string {
 // 内容签名：会改变这一行画法的字段都进来。速度按 KB/s 取整，免得每个字节都重建。
 export function downloadCenterItemKey(it: DownloadCenterItem): string {
   return `${downloadCenterItemId(it)}_${it.state}_${it.downloaded}_${it.size}_${it.path}_${it.name}_${it.session}` +
-    `_${it.savedLocal}_${Math.round(it.speed / 1024)}`;
+    `_${it.savedLocal}_${it.protectedByRule === true}_${Math.round(it.speed / 1024)}`;
 }
 
 export function progressPercent(downloaded: number, size: number, complete: boolean): number {
@@ -152,17 +158,41 @@ export function refineKindByName(kind: string, name: string): string {
   return kind === DC_KIND_FILE && isPackageFileName(name) ? DC_KIND_APK : kind;
 }
 
-// 三路合并：同一 fileId 下载管理器优先于缓存记录；磁盘扫描出来的文件若路径已被带 fileId 的条目占着就丢掉。
+// 三路合并：同一 fileId 下载管理器优先于缓存记录，同时合并所有已知来源群 ID 以保证多源保护不漏判。
 export function mergeDownloadCenterItems(manager: DownloadCenterItem[], cached: DownloadCenterItem[],
   disk: DownloadCenterItem[] = []): DownloadCenterItem[] {
-  const seenFiles: Set<number> = new Set();
+  const byFile = new Map<number, DownloadCenterItem>();
   const out: DownloadCenterItem[] = [];
   for (const it of [...manager, ...cached]) {
-    if (it.fileId === 0 || seenFiles.has(it.fileId)) {
+    if (it.fileId === 0) {
       continue;
     }
-    seenFiles.add(it.fileId);
-    out.push(it);
+    const prev: DownloadCenterItem | undefined = byFile.get(it.fileId);
+    if (prev !== undefined) {
+      const mergedSources: number[] = [];
+      const seen = new Set<number>();
+      const pushId = (cid: number): void => {
+        if (Number.isFinite(cid) && cid !== 0 && !seen.has(cid)) {
+          seen.add(cid);
+          mergedSources.push(cid);
+        }
+      };
+      pushId(prev.chatId);
+      if (prev.sourceChatIds !== undefined) {
+        for (let i: number = 0; i < prev.sourceChatIds.length; i++) { pushId(prev.sourceChatIds[i]); }
+      }
+      pushId(it.chatId);
+      if (it.sourceChatIds !== undefined) {
+        for (let i: number = 0; i < it.sourceChatIds.length; i++) { pushId(it.sourceChatIds[i]); }
+      }
+      if (mergedSources.length > 0) {
+        prev.sourceChatIds = mergedSources;
+      }
+      continue;
+    }
+    const copy: DownloadCenterItem = copyDownloadCenterItem(it);
+    byFile.set(copy.fileId, copy);
+    out.push(copy);
   }
   if (disk.length === 0) { return out; }
   const seenPaths: Set<string> = new Set();

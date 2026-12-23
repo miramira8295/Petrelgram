@@ -79,6 +79,10 @@ export struct HdsSubDestination {
   @Prop actionLabel: ResourceStr = '';
   @Prop actionEnabled: boolean = true;
   onAction: () => void = (): void => {};
+  @Prop secondaryActionIcon: ResourceStr = '';
+  @Prop secondaryActionLabel: ResourceStr = '';
+  @Prop secondaryActionEnabled: boolean = true;
+  onSecondaryAction: () => void = (): void => {};
 
   // ┌──────────────────────────────────────────────────────────────────────┐
   // │ router 页生命周期 / 入参的转发入口                                     │
@@ -173,16 +177,26 @@ export struct HdsSubDestination {
 
   // 菜单项在这里拼，不从外面接。理由见 actionIcon 那组字段的说明。
   private menuValue(): HdsNavigationMenuItemOptions[] {
-    if (this.actionIcon === '') {
-      return [];
+    const items: HdsNavigationMenuItemOptions[] = [];
+    if (this.secondaryActionIcon !== '') {
+      const secondary: HdsNavigationIconOptions = {
+        icon: this.secondaryActionIcon,
+        label: this.secondaryActionLabel,
+        isEnabled: this.secondaryActionEnabled,
+        action: (): void => { this.onSecondaryAction(); }
+      };
+      items.push({ content: secondary });
     }
-    const icon: HdsNavigationIconOptions = {
-      icon: this.actionIcon,
-      label: this.actionLabel,
-      isEnabled: this.actionEnabled,
-      action: (): void => { this.onAction(); }
-    };
-    return [{ content: icon }];
+    if (this.actionIcon !== '') {
+      const primary: HdsNavigationIconOptions = {
+        icon: this.actionIcon,
+        label: this.actionLabel,
+        isEnabled: this.actionEnabled,
+        action: (): void => { this.onAction(); }
+      };
+      items.push({ content: primary });
+    }
+    return items;
   }
 
   build() {

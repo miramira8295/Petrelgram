@@ -222,9 +222,9 @@ test('TargetGridModel updates only changed TargetRowState instances in O(delta) 
 
 test('Index share dismissal clears only the dismissed payload and preserves newer incoming shares', () => {
   const indexSrc = source('pages/Index');
-  assert.match(indexSrc, /private dismissShareSheet\(\): void[\s\S]*?clearPendingShareIf\(payload\)/);
+  assert.match(indexSrc, /private dismissShareSheet\(\): void[\s\S]*?clearPendingShareIf\(payload(?:,\s*batchId)?\)/);
   assert.match(indexSrc, /private openShareTarget\([\s\S]*?this\.shareSheetPayload = null;/);
-  assert.match(indexSrc, /if \(this\.showShareSheet\) \{\s*this\.dismissShareSheet\(\);/);
+  assert.match(indexSrc, /if \(this\.showShareSheet(?:\s*&&\s*!this\.shareSheetSuspended)?\) \{\s*this\.dismissShareSheet\(\);/);
   assert.match(indexSrc, /onCancel:\s*\(\): void => \{ this\.dismissShareSheet\(\); \}/);
 });
 

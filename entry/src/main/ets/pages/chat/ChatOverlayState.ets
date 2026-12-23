@@ -134,6 +134,7 @@ export class ChatOverlayState {
   // 观察的行为差异，但这确实是"新增一层依赖收集"的变化，不是纯粹的逐字搬迁，
   // 在此明确标注，不要被当成顺手优化漏审。
   @Trace forwardMessageIds: number[] = [];
+  forwardBackHandler: (() => boolean) | null = null;
   // 贴纸"飞出"动画：从点击处向上收缩淡出，动画收尾时才关面板 —— 关面板要
   // 同步卸载整个贴纸网格并触发全页重排（实测 51ms），压在点击那一帧就是可感
   // 的顿挫；挪到运动尾声则被动作本身盖住。
@@ -332,6 +333,7 @@ export class ChatOverlayState {
   closeForwardSheet(): void {
     this.showForwardSheet = false;
     this.forwardMessageIds = [];
+    this.forwardBackHandler = null;
   }
 
   // Show/hide the emoji/sticker panel without resizing the message viewport.

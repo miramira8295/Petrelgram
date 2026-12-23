@@ -9,6 +9,9 @@ import { TgcallsGroupSession } from '../../services/TgcallsGroupSession';
 import {
   GroupCallParticipantInfo, GroupCallStreamInfo, GroupCallVideoSource, LiveStreamState
 } from '../../tdkit/GroupCallTypes';
+import { GroupCallMessageEntry } from '../../store/GroupCallMessageStore';
+import { MessageEntry } from '../../store/MessageEntry';
+import { LiveInteractionEntry } from '../../util/liveInteractionPresentation';
 import {
   getGroupCall, leaveGroupCall, setGroupCallParticipantIsSpeaking,
   toggleGroupCallParticipantIsMuted
@@ -33,6 +36,16 @@ export interface FloatingLiveDescriptor {
   primarySource: GroupCallVideoSource | null;
 }
 
+export interface FloatingLiveUiSnapshot {
+  channelAvatarPath?: string;
+  channelMemberCount?: number;
+  channelCanSendMessages?: boolean;
+  channelMessages?: MessageEntry[];
+  groupCallMessages?: GroupCallMessageEntry[];
+  participants?: GroupCallParticipantInfo[];
+  interactionMessages?: LiveInteractionEntry[];
+}
+
 // In-memory ownership packet. It never crosses a process boundary and contains
 // the same live session object, so minimizing/restoring does not join again.
 export interface FloatingLiveSessionHandoff {
@@ -49,6 +62,7 @@ export interface FloatingLiveSessionHandoff {
   desiredLocalVideoMode: number;
   screenShareActive: boolean;
   screenShareDesired: boolean;
+  uiSnapshot?: FloatingLiveUiSnapshot;
 }
 
 interface PipSurfaceBinding {
@@ -131,6 +145,7 @@ export class LiveFloatingWindowController {
   private primarySource: GroupCallVideoSource | null = null;
   private requestedEndpoint: string = '';
   private pipSurfaceBinding: PipSurfaceBinding | null = null;
+  private boundPipSurfaceKey: string = '';
   private generation: number = 0;
   private hasJoinedOnce: boolean = false;
   private reconnectTimer: number = -1;
@@ -144,6 +159,7 @@ export class LiveFloatingWindowController {
   private seamlessScreenShareActive: boolean = false;
   private seamlessScreenShareDesired: boolean = false;
   private seamlessVideoAspectRatio: number = 0;
+  private seamlessUiSnapshot: FloatingLiveUiSnapshot | undefined = undefined;
   private pipActive: boolean = false;
   private startingPip: boolean = false;
   private restoringToFullPage: boolean = false;
@@ -188,6 +204,7 @@ export class LiveFloatingWindowController {
     this.seamlessScreenShareActive = handoff.screenShareActive;
     this.seamlessScreenShareDesired = handoff.screenShareDesired;
     this.seamlessVideoAspectRatio = handoff.videoAspectRatio;
+    this.seamlessUiSnapshot = handoff.uiSnapshot;
     this.hasJoinedOnce = handoff.hasJoinedOnce;
     this.title = descriptor.title !== '' ? descriptor.title : str('lfw_live');
     this.participantCount = descriptor.participantCount;
@@ -208,6 +225,7 @@ export class LiveFloatingWindowController {
     this.closing = false;
     this.pipActive = false;
     this.pipSurfaceBinding = null;
+    this.boundPipSurfaceKey = '';
 
     const config = this.buildSystemPipConfig();
     const started = config !== null
@@ -292,13 +310,15 @@ export class LiveFloatingWindowController {
     }
   }
 
-  async restoreFullPage(): Promise<void> {
+  async restoreFullPage(skipUnregisterAwait: boolean = false): Promise<void> {
     const descriptor = this.descriptor;
-    if (descriptor === null || this.restoringToFullPage || this.closing) { return; }
+    if (descriptor === null || this.restoringToFullPage || this.takingSession || this.closing) { return; }
     this.restoringToFullPage = true;
     const title = this.title;
     const participantCount = this.participantCount;
-    await systemPipManager.unregisterAsync('live_floating');
+    if (!skipUnregisterAwait) {
+      await systemPipManager.unregisterAsync('live_floating');
+    }
     const params: Record<string, Object> = {
       'groupCallId': descriptor.groupCallId,
       'chatId': descriptor.chatId,
@@ -351,9 +371,10 @@ export class LiveFloatingWindowController {
       localVideoActive: this.seamlessLocalVideoActive,
       desiredLocalVideoMode: this.seamlessDesiredLocalVideoMode,
       screenShareActive: this.seamlessScreenShareActive,
-      screenShareDesired: this.seamlessScreenShareDesired
+      screenShareDesired: this.seamlessScreenShareDesired,
+      uiSnapshot: this.seamlessUiSnapshot
     };
-    if (this.requestedEndpoint !== '') {
+    if (this.requestedEndpoint !== '' && this.pipSurfaceBinding !== null) {
       session.setVideoSurface(this.requestedEndpoint, '0');
     }
     if (!descriptor.isRtmp && this.seamlessLocalVideoActive) {
@@ -372,6 +393,7 @@ export class LiveFloatingWindowController {
     this.abilityContext = null;
     this.primarySource = null;
     this.pipSurfaceBinding = null;
+    this.boundPipSurfaceKey = '';
     this.pipActive = false;
     this.active = false;
     this.ended = false;
@@ -507,6 +529,7 @@ export class LiveFloatingWindowController {
     }
     this.requestedEndpoint = '';
     this.pipSurfaceBinding = null;
+    this.boundPipSurfaceKey = '';
     this.hasJoinedOnce = false;
     this.refreshInFlight = false;
     this.seamlessLiveState = null;
@@ -517,6 +540,7 @@ export class LiveFloatingWindowController {
     this.seamlessScreenShareActive = false;
     this.seamlessScreenShareDesired = false;
     this.seamlessVideoAspectRatio = 0;
+    this.seamlessUiSnapshot = undefined;
   }
 
   private isCurrent(session: TgcallsGroupSession, sequence: number): boolean {
@@ -678,11 +702,17 @@ export class LiveFloatingWindowController {
     this.syncSystemPip();
   }
 
-  private bindPipSurface(): void {
+  private bindPipSurface(force: boolean = false): void {
     if (!this.pipActive || this.pipSurfaceBinding === null ||
       this.requestedEndpoint === '' || this.session === null) {
       return;
     }
+    const key: string = `${this.requestedEndpoint}:${this.pipSurfaceBinding.surfaceId}:` +
+      `${this.pipSurfaceBinding.width}x${this.pipSurfaceBinding.height}`;
+    if (!force && this.boundPipSurfaceKey === key) {
+      return;
+    }
+    this.boundPipSurfaceKey = key;
     this.session.setVideoSurface(
       this.requestedEndpoint,
       this.pipSurfaceBinding.surfaceId,
@@ -769,7 +799,12 @@ export class LiveFloatingWindowController {
         this.session?.setVideoSurface(this.requestedEndpoint, '0');
       }
       this.pipSurfaceBinding = null;
+      this.boundPipSurfaceKey = '';
       this.pipActive = false;
+    };
+    const onPipRestoreStarting = (): void => {
+      // 在 PiP 进入 ABOUT_TO_RESTORE 时即刻推入直播页，避免等 STOPPED 后露底闪回聊天页再重推。
+      this.restoreFullPage(true);
     };
     const onPipActiveChanged = (active: boolean, restored: boolean): void => {
       this.pipActive = active;
@@ -777,6 +812,7 @@ export class LiveFloatingWindowController {
         this.bindPipSurface();
       } else {
         this.pipSurfaceBinding = null;
+        this.boundPipSurfaceKey = '';
         const action = decideHeadlessLivePipStopAction(
           restored, this.startingPip, this.restoringToFullPage, this.takingSession, this.closing
         );
@@ -808,6 +844,7 @@ export class LiveFloatingWindowController {
         onAttachPipSurface,
         onPipSizeChanged,
         onDetachPipSurface,
+        onPipRestoreStarting,
         onPipActiveChanged,
         onPipDismissed
       };
@@ -838,6 +875,7 @@ export class LiveFloatingWindowController {
       onAttachPipSurface,
       onPipSizeChanged,
       onDetachPipSurface,
+      onPipRestoreStarting,
       onPipActiveChanged,
       onPipDismissed,
       onControlEvent: (event: PiPWindow.ControlEventParam): void => {

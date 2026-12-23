@@ -1,4 +1,8 @@
 import drawnRichTextTest from './DrawnRichText.test';
+import forwardV8Test from './ForwardV8.test';
+import systemShareV8Test from './SystemShareV8.test';
+import avatarCornerAdaptTest from './AvatarCornerAdapt.test';
+import protectedChatsTest from './ProtectedChats.test';
 import directMessagesInboxTest from './DirectMessagesInbox.test';
 import groupEventModelTest from './GroupEventModel.test';
 import adminReviewFixesTest from './AdminReviewFixes.test';
@@ -874,4 +878,8 @@ export default function testsuite() {
   groupCallParticipantsStoreTest();
   groupEventModelTest();
   adminReviewFixesTest();
+  forwardV8Test();
+  systemShareV8Test();
+  avatarCornerAdaptTest();
+  protectedChatsTest();
 }

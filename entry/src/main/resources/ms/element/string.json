@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "Keluar Aplikasi Mini"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "Saluran Baharu"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "Masukkan nama saluran"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "Nama saluran tidak boleh melebihi 128 aksara"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "Perihalan saluran tidak boleh melebihi 255 aksara"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "Anda telah mencapai had maksimum saluran untuk akaun ini"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "Bilangan pelanggan yang dipilih melebihi had saluran"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "Sesetengah pengguna tidak dapat ditambah ke saluran disebabkan tetapan privasi"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "Nama saluran tidak sah. Sila sunting dan cuba lagi"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "Gagal mencipta saluran. Sila cuba lagi nanti"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "Pilih sekurang-kurangnya 1 ahli"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "Pilihan · Sehingga %1$d orang"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "%1$d pelanggan awal dipilih"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "Anda boleh menjemput pelanggan selepas mencipta"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "Melebihi %1$d orang"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "Ubah Ahli Kumpulan"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "Ubah Pelanggan"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "Ubah"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "Jemput Pelanggan"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "Boleh langkau dan jemput bila-bila masa di pengurusan saluran"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d dipilih — buang %2$d"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "Maksimum %1$d orang setiap jemputan; semua pilihan anda dikekalkan"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "Ubah Senarai"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "Pilih sekurang-kurangnya 1 ahli untuk mencipta kumpulan"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "Pilih Ahli"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "Status Penciptaan Belum Disahkan"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "Lihat Senarai Sembang"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "Kumpulan Dicipta"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "Saluran Dicipta"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "Saluran telah dicipta, tetapi belum dapat dibuka. Ketik Buka untuk cuba lagi"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "Pelanggan Awal"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "Tukar jenis ciptaan"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "Anda boleh menjemput sehingga %1$d pelanggan sekali gus"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "Gunakan Pautan Jemputan"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "Lihat Pautan Jemputan"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "Kumpulan dicipta, %1$d orang tidak dapat ditambah"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "Saluran dicipta, %1$d orang tidak dapat ditambah"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "Saluran dicipta, sedang menjemput pelanggan"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "Menghantar jemputan kepada %1$d pelanggan awal; keputusan akan dikemas kini secara automatik"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "Saluran dicipta, keputusan jemputan belum disahkan"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "Permintaan jemputan mengambil masa terlalu lama. Semak senarai ahli di pengurusan saluran"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s tidak dapat ditambah kerana sekatan privasi atau kebenaran"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "Sesetengah ahli tidak dapat ditambah ke kumpulan disebabkan tetapan privasi"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "Sesetengah orang tidak dapat ditambah ke saluran disebabkan tetapan privasi"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "Buka Pengurusan Kumpulan"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "Buka Pengurusan Saluran"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "Perihalan Saluran"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "Menjemput"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "Tambah Pelanggan"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "Kenalan"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "Carian Global"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "Saluran dicipta, jemputan dihadkan sementara"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "Jemputan dihadkan buat sementara waktu. Semak pelanggan kemudian dalam Tetapan Saluran"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "Saluran dicipta, jemputan awal gagal dihantar"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "Jemput pelanggan semula atau gunakan pautan jemputan dalam Tetapan Saluran"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "Gagal mengesahkan ahli. Tiada jemputan dihantar; sila cuba lagi"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "%1$d ditambah; %2$d menunggu semakan, %3$d belum dihantar"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "%1$d ditambah; %2$d menunggu semakan"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "%1$d ditambah; %2$d berbaki: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "Kembali ke Mesej"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "Kembali ke Majukan"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "Batalkan Jadual"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "Mesej yang dipilih tidak boleh dihantar sebagai salinan"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "Sembang asal mengehadkan pemajuan kandungan."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "Mesej ini tidak boleh dimajukan"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "Tidak Boleh Dimajukan"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "Sahkan & Tambah"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "Hanya sembang yang boleh menerima kandungan ini dipaparkan."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "Menyemak sembang yang tersedia"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "Menyemak…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "Alih Keluar Komen"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "Kosongkan Pilihan"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "Mesej asal telah dihantar. Anda boleh menghantar semula komen yang gagal sahaja."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d komen gagal dihantar"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "Tambah komen…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "Sahkan"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "\"%1$s\" ditambah ke senarai penerima"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "Belum ada sembang"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · Belum ada sembang"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "Anda belum pernah bersembang sebelum ini. Sahkan untuk mengesahkan kebenaran dan menambah ke penerima."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "Tidak dapat mengesahkan kenalan ini; tidak ditambah"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "Kenalan"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · Kenalan"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "Cari Lagi"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "Salin Pautan"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "Gagal menyalin pautan, sila cuba lagi"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "Hanya mereka yang mempunyai akses kepada \"%1$s\" boleh membuka mesej ini. Pautan ini tidak menjadikan sembang tersebut umum."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "Salin Pautan Mesej"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d Bintang setiap item, dibenarkan untuk penghantaran ini sahaja. Tiada apa-apa dihantar jika dibatalkan."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "Pecahan Kos"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 komen"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "Sahkan Kos Pemajuan"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "Percuma"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "Majukan %1$d mesej"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "%1$d penerima lain"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d penerima berbayar"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "Komen"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d gagal, %2$d tidak dihantar"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "Mesej dan komen dihantar"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "Mesej dihantar, komen gagal"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d disahkan"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d gagal"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "Belum bermula"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "Dijadualkan"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "Menghantar"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "Tamat masa — semak sembang dahulu"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "Menunggu pengesahan"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "DM Saluran · Ketik untuk tukar"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "DM Saluran"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "Kecualikan"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "Mencari hanya di dalam folder ini."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "Topik"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "Majukan %1$d yang Tersedia"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "Majukan Asal"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "Dimajukan daripada %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "Buka Sembang untuk Semak"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "Memaparkan nama pengirim secara lalai."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "Dihantar sebagai salinan tanpa nama pengirim."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "Sembang ini tidak membenarkan komen teks. Alih keluar sembang ini atau alih keluar komen."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s tidak boleh menerima komen"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "Pemajuan berjadual tidak boleh menyertakan komen berasingan. Batalkan jadual atau alih keluar komen."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s tidak lagi boleh menerima mesej yang dipilih. Alih keluar untuk meneruskan."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "Kebenaran Berubah"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "Alih keluar penerima yang tidak serasi atau batalkan jadual untuk meneruskan."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "Sesetengah penerima tidak menyokong penjadualan"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "Tunggu kira-kira %1$d s. Penerima lain belum dihantar lagi."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "Mod perlahan aktif dalam %1$s"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "Topik atau urutan DM ini tidak tersedia. Tukar atau alih keluar."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s tidak tersedia"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "Media sahaja"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "Lagi"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "Hanya sebahagian daripada sembang anda telah disemak. Cari lagi atau taip nama yang lebih penuh."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "Tiada sembang yang sepadan lagi"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "Terpakai pada %1$d mesej"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "Pilihan"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "Pilihan Pemajuan"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "Baki %1$d mesej hanya akan dimajukan selepas anda mengesahkannya."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d mesej tidak boleh dimajukan"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "Sesetengah kebenaran sembang gagal dimuatkan; memaparkan sembang yang tersedia"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "Bayar %1$d Bintang & Hantar"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "Bayar %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "Foto sahaja"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "Pilih Pengirim"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "Pilih sembang"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "Pilih Topik"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "Harga berubah daripada %1$d kepada %2$d Bintang setiap item. Sila sahkan semula."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "Harga Berubah"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "Semak Semula"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "Mengalih keluar kapsyen media sahaja; mengekalkan teks berasingan dan komen."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "Alih Keluar Penerima"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%2$d daripada %1$d mesej tidak dapat diulang"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "Mesej terhad"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d mesej · %2$d penerima"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "Keputusan Pemajuan"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "Hantar Semula Komen Sahaja"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "Cuba Semula Baki %1$d"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "Cuba Semula Carian"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "Semak Kandungan"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "Simpan ke Peranti"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "Hanya kelihatan kepada anda"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%2$d daripada %1$d mesej tidak disimpan"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "Masa Tersuai"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "TTTT/BB/HH --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "Dalam 1 jam"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "Menggunakan masa tempatan peranti. Kembali dan ketik Hantar untuk menjadualkan."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "Masa yang dijadualkan mestilah pada masa hadapan"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "Hantar Sekarang"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "Tidak dapat membuka pemilih masa"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "Jadualkan"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "Esok 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "Dijadualkan untuk %1$d penerima"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "Cari"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "Cari Semua Sembang"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "Cari pengirim"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "Memaparkan sembang yang sepadan secara setempat."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "Sesetengah hasil gagal dimuatkan"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "Cari topik"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s akan menerima salinan tanpa nama pengirim. Penerima lain mengekalkan pilihan semasa anda."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "Hantar ke Sembang Rahsia"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "Mesej ini tidak boleh dimajukan ke Sembang Rahsia"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "Sembang"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "Kenalan"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "%1$d mesej dipilih"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d dipilih"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "Dipilih · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "Hantar"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "Pilihan Penghantaran"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "Masa Penghantaran"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "Menghantar ke penerima %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "Memajukan"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "Mesej yang sudah dihantar tidak akan ditarik balik jika ditutup."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "Hantar Secara Senyap"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "Penerima tidak akan mendengar bunyi pemberitahuan."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "Senyap"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "Pengirim disembunyikan"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "Mesej telah dipadamkan atau tidak tersedia"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "Pemajuan dihadkan"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "Mesej berjadual belum boleh dimajukan lagi"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "Sembang asal"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / item"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "Komen gagal"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "Dihantar"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "Gagal"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "Menunggu"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "Baki %1$d"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "Dijadualkan"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "Menghantar"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "Dihentikan"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "Diserahkan"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "Semak sembang"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "Menghentikan tidak akan menarik balik mesej yang sudah dihantar. Permintaan yang sedang berjalan mungkin masih selesai; penerima yang selebihnya akan dilangkau."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "Hentikan pemajuan yang selebihnya?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "Hentikan Selebihnya"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d lain-lain"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d foto"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d teks"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d video"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "Ketik untuk pratonton & tukar pilihan"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "Tidak tersedia"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "Ditutup"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "Topik ini ditutup"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "Tidak dapat memuatkan topik"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "Topik kumpulan · Ketik untuk tukar"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "Cuba masukkan nama yang lebih penuh."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "Teks"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "Buka \"%1$s\" dahulu untuk mengesahkan sama ada mesej telah dihantar."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "Penghantaran yang tidak pasti tidak akan dicuba semula secara automatik"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "Tidak dapat mengesahkan sama ada mesej yang dipilih boleh dimajukan. Sila cuba lagi."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "Semakan Kebenaran Gagal"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "Video sahaja"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "Laraskan pilihan"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "Kembali ke sembang"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "Sahkan foto untuk ditambah"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "Teruskan"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "Hantar terus"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "Edit dalam sembang"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "Buka sembang untuk sahkan"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "Cuba hantar semula"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "Hantar audio"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "Hantar fail"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "Hantar fail & teruskan"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "Pilih satu atau lebih sembang"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "Tambah %1$d pertama & buka sembang"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "Hantar fail & tambah %1$d pertama"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "Editor menampung sehingga %1$d item dan sembang ini sudah mempunyai %2$d. Jika anda teruskan, baki %3$d tidak akan ditambah."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d item"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "Hanya %1$d foto atau video akan ditambah"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "Hantar fail sahaja (tanpa teks)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "Sahkan item untuk ditambah"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "Editor menampung sehingga %1$d item sekali gus. Jika anda teruskan, %2$d item lebihan tidak akan ditambah."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "Akan ditambah"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "Tidak akan ditambah"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "Editor sembang ini sudah mempunyai %1$d foto atau video. Hantar atau buang item sedia ada dahulu, atau pilih beberapa sembang untuk hantar terus."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "Editor sembang ini penuh"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "Editor sembang ini sudah menampung %1$d item, jadi foto dan video tidak dapat ditambah. Anda boleh hantar fail sahaja (tanpa kapsyen) atau kembali."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "Menyemak sembang yang tersedia…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "Kosongkan carian"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d lampiran"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d fail audio"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d fail"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d item"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d foto, %2$d video"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d foto"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d video"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "Edit dalam sembang"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "Hantar serta-merta"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "Editor satu sembang menampung sehingga %1$d item. Seterusnya anda akan mengesahkan foto untuk ditambah."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "Dihantar serta-merta dan membuka sembang"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "Fail dihantar serta-merta; foto, video dan teks dibuka dalam editor sembang"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "Fail dan audio dihantar serta-merta; foto, video dan teks dibuka dalam editor sembang"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "Beberapa sembang dihantar terus (%1$d item akan dihantar secara berperingkat)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "Beberapa sembang dihantar terus tanpa membuka editor"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "Hanya mencuba semula sembang yang belum selesai. Yang sudah dihantar tidak akan digandakan."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "Arkib"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "Fail"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "Foto"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "Video"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "Sembang yang dipilih dikekalkan. Muat semula untuk terus memilih atau menghantar."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d ahli"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d fail & %2$d item media"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "Tiada sembang yang membenarkan penghantaran kandungan jenis ini buat masa ini."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "Tiada sembang tersedia"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "Cuba kata kunci lain atau kosongkan carian untuk melihat semua sembang"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "Anda boleh mencuba semula sembang yang belum selesai atau kembali untuk melaraskan pilihan."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d sembang gagal melengkapkan penghantaran"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "Kapsyen"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "Teks akan dihantar sebagai kapsyen fail."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "Teks akan diletakkan dalam editor sembang untuk diedit bersama foto atau video."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "Teks asal"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "Apabila mengedit dalam satu sembang, editor menampung sehingga 9 foto atau video sekali gus."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "Pilih satu sembang untuk mengedit teks dalam editor; pilih beberapa sembang untuk hantar terus."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "Kandungan untuk dikongsi"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "Status penghantaran"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "Perkongsian pantas daripada panel sistem tidak selesai. Item yang tinggal dikekalkan—pilih sembang untuk meneruskan."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "Perkongsian pantas tidak selesai"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "Tidak dapat membaca kandungan daripada aplikasi sumber. Fail mungkin telah dipindahkan atau formatnya tidak disokong. Kembali ke aplikasi sumber dan cuba lagi."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "%1$d item berbaki"
+    },
+    {
+      "name": "ss_reload",
+      "value": "Muat semula"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "Cuba semula %1$d sembang"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "Mencari dalam semua sembang"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "Mencari dalam folder semasa sahaja"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "%1$d sembang mengikut urutan pilihan"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "Sembang dipilih"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d sembang dipilih"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "Tidak lengkap"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "Dihantar"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "Menghantar…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "Semak sembang"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "Menunggu"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "Teks biasa"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "Teks & pautan"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "Item yang sudah dihantar tidak boleh dibuat asal di sini"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "Dihantar ke %1$d sembang"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "Menghantar…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "Menghantar ke “%1$s”"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "Ketik untuk pratonton kandungan penuh"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "Status “%1$s” belum disahkan. Buka sembang untuk sahkan sebelum menghantar semula."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d sembang perlu disahkan"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "Mesej asal telah dipadam atau tidak lagi wujud."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "Mesej berjadual tidak boleh dimajukan sebelum dihantar."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "Ulangan terus dalam utas komen biasa tidak disokong"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "Pengguna ini mengehadkan sembang baharu; akaun anda tidak boleh menghantar mesej terus."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "Akaun pengguna ini telah dipadamkan."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "Teruskan dengan sumber & kapsyen"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "Kandungan ini tidak boleh dihantar sebagai salinan, jadi sumber dan kapsyen tidak boleh dibuang. Teruskan dengan maklumat asal atau batal."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "Tidak dapat sembunyikan sumber"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d sasaran berbayar, membenarkan sehingga %2$d Bintang untuk penghantaran ini. Jika dibatalkan, tiada apa yang dihantar."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "Tetapan privasi pengguna ini menghalang permulaan sembang peribadi."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "Tidak dapat mulakan sembang dengan “%1$s”"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "Tidak dapat mengesahkan kebenaran atau keupayaan terkini sembang ini. Buang sasaran atau cuba lagi."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "Tidak dapat mengesahkan “%1$s”"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "Sembang ini memerlukan pilihan topik atau pengirim sebelum memajukan."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "Pilih topik untuk “%1$s”"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "Muat lagi"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "Kembali ke keputusan majukan"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "Dihantar ke Mesej Disimpan, menunggu pengesahan"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "Gagal membaca keupayaan sembang, sila cuba lagi"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "Mengesahkan kebenaran mesej…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "Selesaikan atau batalkan suntingan mesej semasa dahulu"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "Kembali ke keputusan perkongsian"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "Gagal menghantar perkongsian. Sila cuba lagi"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "Dihantar ke %s"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "Mod cuba semula: hanya sasaran dan langkah berbaki akan dihantar. Item selesai tidak akan diulang."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "Dengan beberapa sembang dipilih, teks akan dihantar terus ke setiap sembang."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "Item dihantar terus mengikut susunan asal ke setiap sembang, dengan kapsyen hanya pada item atau kumpulan pertama."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "Hantar terus mengikut susunan asal"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "Kandungan untuk dikongsi"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "Sembang baharu akan menerima semua item; sembang gagal hanya mengulang langkah berbaki"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "Hantar audio sahaja (tanpa teks)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "Sehingga %d item boleh ditambah"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "Dihantar ke %d sembang"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "Muat naik mungkin diteruskan di latar belakang. Ketik sembang untuk menyemak."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "Menutup tidak membatalkan item yang telah dihantar; item berbaki akan dihentikan."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "Buang %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "Sembang ini sudah dihantar atau menunggu semakan"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "Tiada sembang tersedia dalam keputusan yang disemak setakat ini"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "Masih ada sembang sepadan lain yang belum disemak kebenaran hantarnya"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "Terus mencari"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "Indeks carian tidak tersedia"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "Tidak dapat melengkapkan carian semua sembang. Sila cuba lagi."
+    },
+    {
+      "name": "ss_retry",
+      "value": "Cuba lagi"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "Sebahagian keputusan carian gagal dimuatkan; memaparkan hasil tersedia"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "Pratonton kandungan dikongsi: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "Sahkan media untuk ditambah"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, dipilih"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, tidak dipilih"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "Lagi tindakan"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "Cache Aplikasi"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "Batal %d muat turun aktif"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "Padam %d fail cache (fail yang disimpan secara setempat dikekalkan)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "Melangkau %d item cache kumpulan yang dilindungi"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "Padam %d item?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "Padam %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "Simpan %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "Pemadaman akan melangkau %d item yang dilindungi"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "Tidak dapat memadam cache"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "Kumpulan ini dilindungi. Alih keluar daripada pengecualian dahulu."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "Teruskan"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "Gunakan data mudah alih untuk muat turun ini sahaja. Tetapan cache latar belakang hanya pada Wi‑Fi tidak akan berubah."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "Gunakan data mudah alih kali ini?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "%s dibebaskan"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "Fail yang disimpan secara setempat dikekalkan"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "%d kumpulan yang dilindungi dan fail yang disimpan secara setempat dikekalkan"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "Cache dikosongkan. Mengira semula penggunaan storan…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "Cache Dikosongkan"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "Sentiasa dikekalkan"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "Akan dikosongkan"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "Fail disimpan secara setempat"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "Semua fail cache di luar kumpulan yang dilindungi"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "Semak semula"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "Kumpulan yang dilindungi telah berubah. Semak skop pembersihan yang dikemas kini sebelum meneruskan."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "Skop pembersihan dikemas kini"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "Kosongkan carian"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "Muat turun aktif dilangkau secara automatik"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "Fail ini juga dikongsi dalam kumpulan yang dilindungi \"%s\" dan tidak boleh dipadam secara terus."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "Urus pengecualian"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "Dikongsi dalam kumpulan dilindungi yang lain"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "Faham"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "Urus kumpulan yang dilindungi"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "Tiada sambungan rangkaian. Muat turun akan disambung semula apabila kembali dalam talian."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "Pilihan muat turun"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "Had cache biasa ialah %s. Kumpulan yang dilindungi disimpan secara berasingan, jadi jumlah penggunaan mungkin melebihi had ini."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "Lindungi kumpulan sumber (jangan kosongkan)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "dipilih"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "Memuat turun…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "Dijeda"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "Menunggu rangkaian"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Menunggu Wi‑Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "Tunjukkan semua jenis"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "Tambah Kumpulan Dilindungi"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "Tambah"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "kumpulan"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "Pilih kumpulan"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "Tambah Kumpulan Dilindungi"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "%d kumpulan dilindungi ditambah"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "Ditambah"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "Diarkibkan"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "Tidak dapat membaca kumpulan yang dilindungi. Pengosongan dan pemadaman dijeda."
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "kumpulan dilindungi"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "Fail yang di-cache daripada kumpulan ini selepas ini akan dilindungi secara automatik."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "Belum ada rekod muat turun"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "Butiran Cache Kumpulan"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "Tambah kumpulan yang failnya ingin anda simpan luar talian. Kumpulan ini akan sentiasa dilangkau apabila mengosongkan cache."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "Belum ada kumpulan dilindungi"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "Ditetapkan supaya tidak dikosongkan"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "Saiz cache kumpulan"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "Pengosongan cache manual, pemadaman kelompok dan had saiz cache akan melangkau kumpulan ini (sembang peribadi dan saluran dikecualikan)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "Cache kumpulan yang tidak pernah dikosongkan"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "Kekal dilindungi"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "Untuk mengelakkan pemadaman tidak sengaja cache kumpulan yang dilindungi, pengosongan dan pemadaman cache dijeda. Sila cuba lagi."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "Tidak dapat membaca kumpulan yang dilindungi"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d ahli"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "Jangan kosongkan"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "Dilangkau oleh pembersihan manual dan had cache"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "Tiada kumpulan layak tersedia"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "Tiada"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "Terpakai untuk sembang tidak dilindungi sahaja"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "Terpakai untuk cache biasa sahaja. Kumpulan yang dilindungi disimpan secara berasingan dan jumlah cache mungkin melebihi had ini."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "Had cache biasa"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "\"%s\" dilindungi daripada pengosongan cache"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "Cuba baca semula"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "Alih keluar"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "Fail sedia ada tidak akan dipadam serta-merta, tetapi kumpulan ini akan kembali tertakluk kepada pembersihan manual dan had cache."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "Alih keluar \"%s\" daripada pengecualian?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "Dialih keluar daripada kumpulan dilindungi"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "Cuba tambah lagi"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "Gagal menyimpan. Pilihan anda dikekalkan — sila cuba lagi."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "Cari kumpulan"
+    },
+    {
+      "name": "pg_title",
+      "value": "Kumpulan Dilindungi"
     }
   ]
 }

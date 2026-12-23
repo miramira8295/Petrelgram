@@ -13,12 +13,16 @@ export struct MessageSenderAvatar {
   // per reuse. The caller keeps the 38vp sender / 22vp comment policies.
   @Require @Param spec: SenderAvatarSpec;
   @Local private avatarState: SenderAvatarState = EMPTY_SENDER_AVATAR_STATE;
+  @Local private circleFallback: boolean = false;
   private get path(): string { return this.avatarState.path; }
   private get animated(): boolean { return this.avatarState.animated; }
 
   private setAvatarState(path: string, animated: boolean): void {
     if (this.path !== path || this.animated !== animated) {
       this.avatarState = { path, animated };
+    }
+    if (path === '' && this.circleFallback) {
+      this.circleFallback = false;
     }
   }
   // 无装饰器成员复用时不重置（官方表格 + 批 0.5 实测），照旧记订阅与回收态。
@@ -67,6 +71,9 @@ export struct MessageSenderAvatar {
 
   aboutToRecycle(): void {
     this.detachAvatarChannel();
+    if (this.circleFallback) {
+      this.circleFallback = false;
+    }
   }
 
   aboutToReuse(): void {
@@ -88,14 +95,23 @@ export struct MessageSenderAvatar {
     return this.spec.circular === true ? size / 2 : size / 3;
   }
 
+  private backdropRadius(size: number = this.spec.avatarSize): number {
+    if (this.spec.circular === true || (this.path !== '' && this.circleFallback)) {
+      return size / 2;
+    }
+    return size / 3;
+  }
+
   private imageSpec(): CachedImageSpec {
     const size: number = this.spec.avatarSize;
     const radius: number = this.cornerRadius(size);
     const path: string = this.path;
+    const adapt: boolean = this.spec.circular !== true;
     const previous = this.preparedImageSpec;
     // All other fields are fixed policy or derived from size. Read live values
     // before comparing so channel updates and in-place input changes still win.
-    if (previous !== undefined && previous.path === path && previous.boxWidth === size && previous.radius === radius) {
+    if (previous !== undefined && previous.path === path && previous.boxWidth === size &&
+      previous.radius === radius && previous.avatarAdapt === adapt) {
       return previous;
     }
     // Preserve bounded pinning; render cached pixels on the container. Misses decode on the
@@ -103,7 +119,8 @@ export struct MessageSenderAvatar {
     // child expression reads the current path/size.
     const next: CachedImageSpec = {
       path: path, boxWidth: size, boxHeight: size, radius: radius,
-      fit: ImageFit.Cover, pinBounded: true, syncDisplay: true, drawOnCanvas: true
+      fit: ImageFit.Cover, pinBounded: true, syncDisplay: true, drawOnCanvas: true,
+      avatarAdapt: adapt
     };
     this.preparedImageSpec = next;
     return next;
@@ -119,11 +136,18 @@ export struct MessageSenderAvatar {
       // 字母只在真没头像时画；有路径但图还没到（极少数走异步的情况）就是纯色圆，
       // 色块→照片比字母→照片柔和得多——所以有图时只清空文字、不藏背景。
       Text(this.path === '' ? this.spec.initials : '')
-        .width(this.spec.avatarSize).height(this.spec.avatarSize).borderRadius(this.cornerRadius())
+        .width(this.spec.avatarSize).height(this.spec.avatarSize).borderRadius(this.backdropRadius())
         .backgroundColor(AVATAR_PALETTE[Math.abs(this.spec.senderId) % AVATAR_PALETTE.length])
         .textAlign(TextAlign.Center).align(Alignment.Center)
         .fontColor(Color.White).fontSize(this.spec.avatarSize * 0.4).fontWeight(FontWeight.Medium);
-      CachedImage({ spec: this.imageSpec() })
+      CachedImage({
+        spec: this.imageSpec(),
+        onCircleFallbackChange: (circle: boolean): void => {
+          if (this.circleFallback !== circle) {
+            this.circleFallback = circle;
+          }
+        }
+      })
         .visibility(this.path !== '' ? Visibility.Visible : Visibility.None);
       if (this.animated) {
         SenderAnimatedLayer({

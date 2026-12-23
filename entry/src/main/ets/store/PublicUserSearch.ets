@@ -8,11 +8,18 @@ import { logW } from '../util/log';
 const SEARCH_REQUEST_TIMEOUT_MS: number = 4500;
 const RESOLVE_REQUEST_TIMEOUT_MS: number = 3500;
 const PUBLIC_SEARCH_BUDGET_MS: number = 8000;
-const MAX_CANDIDATES: number = 24;
+const MAX_RESOLVED_USERS: number = 24;
+const MAX_INSPECTED_CHATS: number = 72;
+const RESOLVE_BATCH_SIZE: number = 12;
 
 interface ChatSearchAttempt {
   ids: number[];
   success: boolean;
+}
+
+interface ResolvePrivateUserOutcome {
+  kind: 'user' | 'non_private' | 'error';
+  user: ContactItem | null;
 }
 
 export interface PublicUserSearchResult {
@@ -30,7 +37,7 @@ async function runChatSearch(
   const request: TdRequest = { '@type': type };
   request['query'] = query;
   if (type === 'searchChatsOnServer') {
-    request['limit'] = 30;
+    request['limit'] = 50;
   }
   try {
     return { ids: chatIds(await client.send(request, SEARCH_REQUEST_TIMEOUT_MS)), success: true };
@@ -66,18 +73,18 @@ function avatarPath(user: TdObject, chat: TdObject): string {
   return chatLocal !== undefined ? ((chatLocal['path'] as string | undefined) ?? '') : '';
 }
 
-async function resolvePrivateUser(client: TdClient, chatId: number): Promise<ContactItem | null> {
+async function resolvePrivateUser(client: TdClient, chatId: number): Promise<ResolvePrivateUserOutcome> {
   try {
     const chatRequest: TdRequest = { '@type': 'getChat' };
     chatRequest['chat_id'] = chatId;
     const chat = await client.send(chatRequest, RESOLVE_REQUEST_TIMEOUT_MS);
     const type = chat['type'] as TdObject | undefined;
     if (type === undefined || type['@type'] !== 'chatTypePrivate') {
-      return null;
+      return { kind: 'non_private', user: null };
     }
     const userId = (type['user_id'] as number | undefined) ?? 0;
     if (userId <= 0) {
-      return null;
+      return { kind: 'non_private', user: null };
     }
     const userRequest: TdRequest = { '@type': 'getUser' };
     userRequest['user_id'] = userId;
@@ -92,18 +99,22 @@ async function resolvePrivateUser(client: TdClient, chatId: number): Promise<Con
       ? `@${username}`
       : formatLastSeen(status, Math.floor(Date.now() / 1000));
     return {
-      id: userId,
-      name: name !== '' ? name : (username !== '' ? username : str('bu_untitled_user')),
-      initials: name !== '' ? name.substring(0, 1).toUpperCase() : '?',
-      avatarPath: avatarPath(user, chat),
-      statusText: statusText,
-      online: online,
-      sortKey: online ? Number.MAX_SAFE_INTEGER : 0
+      kind: 'user',
+      user: {
+        id: userId,
+        name: name !== '' ? name : (username !== '' ? username : str('bu_untitled_user')),
+        username: username,
+        initials: name !== '' ? name.substring(0, 1).toUpperCase() : '?',
+        avatarPath: avatarPath(user, chat),
+        statusText: statusText,
+        online: online,
+        sortKey: online ? Number.MAX_SAFE_INTEGER : 0
+      }
     };
   } catch (error) {
     const caught = error as TdError;
     logW(`PublicUserSearch.resolvePrivateUser(${chatId}) failed: ${caught.message}`);
-    return null;
+    return { kind: 'error', user: null };
   }
 }
 
@@ -140,14 +151,13 @@ function withinBudget<T>(work: Promise<T>, timeoutMs: number, fallback: T): Prom
 async function runPublicUserSearch(
   client: TdClient, query: string
 ): Promise<PublicUserSearchResult> {
-  // Both TDLib searches are independent. Running them together avoids waiting
-  // for two full request timeouts when the network is unavailable.
   const searchResults = await Promise.all([
     runChatSearch(client, 'searchPublicChats', query),
     runChatSearch(client, 'searchChatsOnServer', query)
   ]);
   const publicIds = searchResults[0].ids;
   const serverIds = searchResults[1].ids;
+  const anySourceFailed = !searchResults[0].success || !searchResults[1].success;
   if (!searchResults[0].success && !searchResults[1].success) {
     return { users: [], state: 'error' };
   }
@@ -158,24 +168,39 @@ async function runPublicUserSearch(
     }
   }
 
-  // Candidate chats are independent too. The previous serial loop could take
-  // minutes (getChat + getUser per candidate, each with a 15s timeout).
-  const candidates = ids.slice(0, MAX_CANDIDATES);
-  const resolved = await Promise.all(
-    candidates.map((id: number): Promise<ContactItem | null> => resolvePrivateUser(client, id))
-  );
+  // 分批解析私聊用户，避免前 24 项全是公开群/频道时把第 25 项及之后的真实用户截掉。
+  const toInspect = ids.slice(0, MAX_INSPECTED_CHATS);
   const users: ContactItem[] = [];
-  for (const user of resolved) {
-    if (user !== null && !users.some((item: ContactItem): boolean => item.id === user.id)) {
-      users.push(user);
+  let inspectedCount: number = 0;
+  let errorCount: number = 0;
+  for (let offset = 0; offset < toInspect.length && users.length < MAX_RESOLVED_USERS; offset += RESOLVE_BATCH_SIZE) {
+    const batch = toInspect.slice(offset, offset + RESOLVE_BATCH_SIZE);
+    const outcomes = await Promise.all(
+      batch.map((id: number): Promise<ResolvePrivateUserOutcome> => resolvePrivateUser(client, id))
+    );
+    for (const outcome of outcomes) {
+      inspectedCount++;
+      if (outcome.kind === 'error') {
+        errorCount++;
+      } else if (outcome.user !== null &&
+        !users.some((item: ContactItem): boolean => item.id === outcome.user!.id)) {
+        users.push(outcome.user);
+        if (users.length >= MAX_RESOLVED_USERS) {
+          break;
+        }
+      }
     }
   }
-  return { users, state: users.length > 0 ? 'ready' : 'empty' };
+  if (users.length > 0) {
+    return { users, state: 'ready' };
+  }
+  // 任一来源失败且无命中，或所有候选详情解析全部失败时，不能误报为「确实无匹配用户」。
+  if (anySourceFailed || (inspectedCount > 0 && errorCount === inspectedCount)) {
+    return { users: [], state: 'error' };
+  }
+  return { users: [], state: 'empty' };
 }
 
-// Telegram can only discover strangers who have a public username/searchable
-// chat. Combine public search with server-side chat search, then keep private
-// user chats and expose them in the same shape as the local contact list.
 export function searchPublicUsers(client: TdClient, rawQuery: string): Promise<ContactItem[]> {
   return searchPublicUsersDetailed(client, rawQuery).then(
     (result: PublicUserSearchResult): ContactItem[] => result.users

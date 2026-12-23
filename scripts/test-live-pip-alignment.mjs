@@ -29,11 +29,29 @@ for (const pagePath of [
   assert.equal(src.includes('unregisterAsync'), true, `${pagePath} must await unregisterAsync before startSystemPipSeamless`);
   assert.equal(src.includes('startSystemPipSeamless'), true, `${pagePath} must hand off to startSystemPipSeamless`);
   assert.equal(src.includes('shouldBindLivePageSurface'), true, `${pagePath} must guard surface binding with shouldBindLivePageSurface`);
+  assert.equal(src.includes('autoStartEnabled: false'), true, `${pagePath} must not auto-start PiP when user did not explicitly enter PiP`);
+  assert.equal(src.includes('pauseForBackgroundIfNotPip'), true, `${pagePath} must pause on background and reconnect on foreground when not in PiP`);
 }
 
 const pipManager = read('entry/src/main/ets/services/SystemPipManager.ets');
 assert.equal(pipManager.includes('unregisterAsync('), true, 'SystemPipManager must expose unregisterAsync');
 assert.equal(pipManager.includes('pendingTeardown'), true, 'SystemPipManager must serialize teardown via pendingTeardown');
+// ArkUI C++ XComponent bridge invokes XComponentController subclass onSurface*
+// with a receiver lacking JS subclass instance fields (jscrash 2026-12-22).
+const xcompClassRe = /class\s+(\w+)\s+extends\s+XComponentController\s*\{([\s\S]*?)\n\}/g;
+let xcompMatch;
+let xcompCount = 0;
+while ((xcompMatch = xcompClassRe.exec(pipManager)) !== null) {
+  xcompCount++;
+  const className = xcompMatch[1];
+  const classBody = xcompMatch[2];
+  assert.equal(/\bthis\./.test(classBody), false,
+    `${className} must not access 'this.' inside XComponentController callbacks; use module-level dispatch`);
+}
+assert.equal(xcompCount >= 2, true, 'SystemPipManager must define both XComponentController subclasses');
+// Live/Call tgcalls CPU frame writer requires XComponentType.TEXTURE (handle->virAddr is null on SURFACE PiP).
+assert.equal(pipManager.includes('PipTextureVideoNodeController'), true, 'SystemPipManager must host TEXTURE XComponent via customUIController for tgcalls PiP');
+assert.equal(pipManager.includes('XComponentType.TEXTURE'), true, 'SystemPipManager must use XComponentType.TEXTURE for live/call PiP');
 
 const ability = read('entry/src/main/ets/entryability/EntryAbility.ets');
 assert.equal(ability.includes('floatingLiveWindow.resumeMedia()'), true, 'EntryAbility must call floatingLiveWindow.resumeMedia() in onForeground');

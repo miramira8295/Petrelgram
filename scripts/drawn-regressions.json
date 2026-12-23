@@ -40,6 +40,7 @@
   "test-overlay-message-deps.mjs",
   "test-message-row-clock.mjs",
   "test-scroll-chrome-retention.mjs",
+  "test-chat-holding-hand.mjs",
   "test-composer-button-geometry.mjs",
   "test-scroll-stop-stages.mjs",
   "test-message-id-search.mjs",

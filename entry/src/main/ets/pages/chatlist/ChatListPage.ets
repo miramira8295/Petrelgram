@@ -1316,7 +1316,25 @@ export struct ChatListPage {
       })
         .onClick((): void => {
           this.moreMenuShown = false;
-          this.getUIContext().getRouter().pushUrl({ url: 'pages/main/NewGroupPage' });
+          this.getUIContext().getRouter().pushUrl({
+            url: 'pages/main/NewGroupPage',
+            params: { 'initialKind': 'group' }
+          }).catch((error: Error): void => {
+            logE(`ChatListPage.openNewGroup failed: ${error.message}`);
+          });
+        });
+      MenuItem({
+        symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.speaker')).fontColor([COLOR_TEXT_PRIMARY]),
+        content: $r('app.string.ct_new_channel')
+      })
+        .onClick((): void => {
+          this.moreMenuShown = false;
+          this.getUIContext().getRouter().pushUrl({
+            url: 'pages/main/NewGroupPage',
+            params: { 'initialKind': 'channel' }
+          }).catch((error: Error): void => {
+            logE(`ChatListPage.openNewChannel failed: ${error.message}`);
+          });
         });
       MenuItem({
         symbolStartIcon: new SymbolGlyphModifier($r('sys.symbol.bookmark')).fontColor([COLOR_TEXT_PRIMARY]),

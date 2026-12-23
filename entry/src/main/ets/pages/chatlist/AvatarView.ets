@@ -1,5 +1,5 @@
 import { image } from '@kit.ImageKit';
-import { AVATAR_PALETTE, AVATAR_SIZE, COLOR_PRIMARY } from '../../util/theme';
+import { AVATAR_PALETTE, AVATAR_SIZE, COLOR_PRIMARY, KEY_APP_DARK } from '../../util/theme';
 import { formatTTL } from '../../util/formatTTL';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { AvLoopVideo } from '../common/AvLoopVideo';
@@ -14,6 +14,7 @@ export struct AvatarView {
   @Prop @Watch('onAvatarInputChanged') colorSeed: number;
   @Prop autoDeleteTime: number = 0;
   @StorageProp(LANGUAGE_EPOCH) private languageEpoch: number = 0;
+  @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
   @Prop isLive: boolean = false;
   @Prop livePulseExpanded: boolean = false;
   @Prop isOnline: boolean = false;
@@ -50,11 +51,19 @@ export struct AvatarView {
   // V1 @Reusable，复用 V2 子组件会导致 ArkUI AceStateMgmt 报
   // `CachedImage activeCount_ error:2` 并冻住旧频道的头像位图。
   @State private pixelMap: image.PixelMap | undefined = undefined;
+  @State private avatarCircleFallback: boolean = false;
   private imageActive: boolean = false;
   private imageSession: CachedImageSession = new CachedImageSession(
-    (pixels: image.PixelMap | undefined, _ready: boolean): void => {
+    (
+      pixels: image.PixelMap | undefined, _ready: boolean, _w?: number, _h?: number,
+      circleFallback?: boolean
+    ): void => {
       if (this.pixelMap !== pixels) {
         this.pixelMap = pixels;
+      }
+      const nextCircle: boolean = pixels !== undefined && circleFallback === true;
+      if (this.avatarCircleFallback !== nextCircle) {
+        this.avatarCircleFallback = nextCircle;
       }
     }
   );
@@ -68,6 +77,9 @@ export struct AvatarView {
     this.imageActive = false;
     if (this.pixelMap !== undefined) {
       this.pixelMap = undefined;
+    }
+    if (this.avatarCircleFallback) {
+      this.avatarCircleFallback = false;
     }
     this.imageSession.recycle();
   }
@@ -110,6 +122,9 @@ export struct AvatarView {
     if (this.boxRadius >= 0) {
       return this.boxRadius;
     }
+    if (this.avatarCircleFallback) {
+      return Math.min(this.boxW(), this.boxH()) / 2;
+    }
     return Math.min(this.boxW(), this.boxH()) / 3;
   }
 
@@ -126,6 +141,7 @@ export struct AvatarView {
       radius: this.boxRadius >= 0 ? this.boxRadius : Math.min(dw, dh) / 3,
       fit: ImageFit.Cover,
       pinBounded: true,
+      avatarAdapt: true
     };
   }
 
@@ -187,6 +203,9 @@ export struct AvatarView {
             .draggable(false)
             .width(this.boxW()).height(this.boxH())
             .borderRadius(this.boxR())
+            .border(this.boxRadius < 0 && this.pixelMap !== undefined
+              ? { width: 0.5, color: this.appDark ? '#1FFFFFFF' : '#14000000' }
+              : { width: 0 })
             .clip(true)
             .interpolation(ImageInterpolation.High)
             .objectFit(ImageFit.Cover);

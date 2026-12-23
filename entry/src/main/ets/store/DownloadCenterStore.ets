@@ -8,11 +8,19 @@ import {
   DownloadEntry, DownloadPage, DownloadQuery, defaultDownloadQuery, parseDownloadEntry, removeDownload, searchDownloads,
   setAllDownloadsPaused, setDownloadPaused
 } from './DownloadApi';
-import { clearCacheAndGetFreedBytes, DetailedStorageUsage, getDetailedStorageUsage } from './StorageApi';
+import {
+  CACHE_CLEAR_BLOCKED_ERR, clearCacheAndGetFreedBytes, DetailedStorageUsage, getDetailedStorageUsage
+} from './StorageApi';
 import {
   cacheRecordFor, cachedMediaRecords, currentCacheSlot, ensureCacheRegistry, forgetCachedMedia, isBackgroundCaching,
-  markCachedMediaComplete, subscribeCachedMedia
+  markCachedMediaComplete, pruneUnprotectedCacheRecords, subscribeCachedMedia
 } from './CacheRegistry';
+import {
+  canDestructiveCacheActionProceed, ensureProtectedChats, isCacheFileProtected,
+  otherProtectedSourceForFile, protectedChatIdSet, protectedChatIds, protectedChatsState,
+  subscribeProtectedChats
+} from './ProtectedChatsStore';
+import { collectSourceChatIds } from '../util/protectedChatsModel';
 import {
   ensureSavedLocalRegistry, isSavedLocal, savedLocalTotalBytes, subscribeSavedLocal
 } from './SavedLocalRegistry';
@@ -21,7 +29,9 @@ import {
   afterBackgroundCacheRemoval, allowCellularForBackgroundCache, backgroundCacheWaitReason, registerMediaCache, stopBackgroundCache,
   subscribeBackgroundCache
 } from '../services/BackgroundCache';
-import { downloadSaveService } from '../services/DownloadSaveNotification';
+import {
+  acquireTransferKeepAlive, downloadSaveService, releaseTransferKeepAlive
+} from '../services/DownloadSaveNotification';
 import { subscribeNetworkType } from '../services/NetworkStateService';
 import { manualDownloadNotifications } from '../services/ManualDownloadNotifications';
 import { KEY_CURRENT_NETWORK_TYPE } from './AppSettings';
@@ -218,6 +228,7 @@ export class DownloadCenterStore {
   private unsubRecords: (() => void) | null = null;
   private unsubCache: (() => void) | null = null;
   private unsubNetwork: (() => void) | null = null;
+  private unsubProtected: (() => void) | null = null;
   private notifyTimer: number = -1;
   private cacheStatsRevision: number = 0;
   private cacheStatsTimer: number = -1;
@@ -300,6 +311,7 @@ export class DownloadCenterStore {
       });
     }
     this.watchCacheState();
+    this.watchProtected(context);
     this.notifyNow();
     this.initialLoad = this.reload(context).then((): void => {
       this.loading = false;
@@ -363,6 +375,10 @@ export class DownloadCenterStore {
     if (this.unsubSaved !== null) {
       this.unsubSaved();
       this.unsubSaved = null;
+    }
+    if (this.unsubProtected !== null) {
+      this.unsubProtected();
+      this.unsubProtected = null;
     }
     if (this.unsubCache !== null) {
       this.unsubCache();
@@ -522,16 +538,54 @@ export class DownloadCenterStore {
     return file;
   }
 
-  // 取消：停下并丢掉已缓存的部分，条目随之消失。
+  // 保护状态统一判定：结合条目主 chatId、多源 sourceChatIds 以及 CacheRegistry 中的已知来源。
+  isItemProtected(item: DownloadCenterItem): boolean {
+    if (protectedChatsState() !== 'ready') {
+      return true;
+    }
+    const rec: CacheRecord | undefined = item.fileId > 0 ? cacheRecordFor(item.fileId) : undefined;
+    const sources: number[] = collectSourceChatIds(item.chatId, item.sourceChatIds);
+    if (rec !== undefined) {
+      const recSources: number[] = collectSourceChatIds(rec.chatId, rec.sourceChatIds);
+      for (let i: number = 0; i < recSources.length; i++) {
+        if (sources.indexOf(recSources[i]) < 0) { sources.push(recSources[i]); }
+      }
+    }
+    return isCacheFileProtected(item.chatId, sources);
+  }
+
+  otherProtectedSourceOf(item: DownloadCenterItem): number {
+    if (protectedChatsState() !== 'ready') { return 0; }
+    const rec: CacheRecord | undefined = item.fileId > 0 ? cacheRecordFor(item.fileId) : undefined;
+    const sources: number[] = collectSourceChatIds(item.chatId, item.sourceChatIds);
+    if (rec !== undefined) {
+      const recSources: number[] = collectSourceChatIds(rec.chatId, rec.sourceChatIds);
+      for (let i: number = 0; i < recSources.length; i++) {
+        if (sources.indexOf(recSources[i]) < 0) { sources.push(recSources[i]); }
+      }
+    }
+    return otherProtectedSourceForFile(item.chatId, sources);
+  }
+
+  // 取消：停下并丢掉已缓存的部分，条目随之消失。受保护群条目禁止取消并删除（只能暂停）。
   async cancel(item: DownloadCenterItem): Promise<void> {
     if (item.fileId === 0 || this.ownerClient !== getTdClient()) { return; }
+    if (!canDestructiveCacheActionProceed() || this.isItemProtected(item)) {
+      logW(`[DC] cancel blocked by protected group rule file=${item.fileId} chat=${item.chatId}`);
+      return;
+    }
     await this.removeFile(item, true);
     this.scheduleCacheStatsRefresh();
   }
 
-  // 删缓存：有 fileId 的交给 TDLib（下载管理器里的顺带摘掉）；只有路径的直接删文件。存到本地的副本不受影响。
+  // 删缓存：有 fileId 的交给 TDLib（下载管理器里的顺带摘掉）；只有路径的直接删文件。
+  // 受保护群（含多源共享同一 fileId 的情况）与名单读取失败时一律拒绝删除。
   async deleteCache(item: DownloadCenterItem): Promise<void> {
     if (this.ownerClient !== getTdClient()) { return; }
+    if (!canDestructiveCacheActionProceed() || this.isItemProtected(item)) {
+      logW(`[DC] deleteCache blocked by protected group rule file=${item.fileId} chat=${item.chatId}`);
+      return;
+    }
     if (item.fileId !== 0) {
       await this.removeFile(item, false);
     } else if (item.path !== '') {
@@ -541,18 +595,24 @@ export class DownloadCenterStore {
     this.notifyNow();
   }
 
-  // 存本地：图片视频进相册（系统确认框），其余进下载目录。「已存本地」由 util/mediaSaver 在成功后统一记。
-  saveToLocal(context: common.UIAbilityContext, item: DownloadCenterItem): Promise<boolean> {
+  // 存本地：图片视频进相册（系统确认框），其余进下载目录；接入后台传输保活防止导出大视频被挂起。
+  async saveToLocal(context: common.UIAbilityContext, item: DownloadCenterItem): Promise<boolean> {
     if (item.state !== DC_STATE_COMPLETE || item.path === '') {
-      return Promise.resolve(false);
+      return false;
     }
     const path: string = item.path;
-    if (item.kind === DC_KIND_PHOTO || item.kind === DC_KIND_VIDEO) {
-      return saveMediaToGallery(context, path, item.kind === DC_KIND_VIDEO).then((): boolean => isSavedLocal(path));
+    const lease: number = acquireTransferKeepAlive(context);
+    try {
+      if (item.kind === DC_KIND_PHOTO || item.kind === DC_KIND_VIDEO) {
+        await saveMediaToGallery(context, path, item.kind === DC_KIND_VIDEO);
+        return isSavedLocal(path);
+      }
+      return await new Promise<boolean>((resolve: (value: boolean) => void): void => {
+        saveFileToDownloads(context, path, item.name, new SaveOutcome(resolve));
+      });
+    } finally {
+      releaseTransferKeepAlive(lease);
     }
-    return new Promise<boolean>((resolve: (value: boolean) => void): void => {
-      saveFileToDownloads(context, path, item.name, new SaveOutcome(resolve));
-    });
   }
 
   // 「用流量继续」：这一条不再受「只在 Wi‑Fi 下后台缓存」限制。
@@ -632,13 +692,20 @@ export class DownloadCenterStore {
     return saved;
   }
 
-  // 批量删除：已完成的删缓存，进行中的取消。返回处理成功的条数。
+  // 批量删除：真正执行前再次核对例外群名单（防止 4 秒撤销期内新加保护被误删）。
   async deleteBatch(items: DownloadCenterItem[]): Promise<number> {
+    if (!canDestructiveCacheActionProceed()) {
+      logW('[DC] deleteBatch blocked: protected groups unavailable');
+      return 0;
+    }
     this.cacheRemovalBatches++;
     let removed: number = 0;
     try {
       for (const it of items) {
         if (this.ownerClient !== getTdClient()) { break; }
+        if (!canDestructiveCacheActionProceed() || this.isItemProtected(it)) {
+          continue;
+        }
         try {
           if (it.state === DC_STATE_COMPLETE) {
             await this.deleteCache(it);
@@ -657,10 +724,25 @@ export class DownloadCenterStore {
     return removed;
   }
 
-  // 清理缓存（存储卡片右上角）：TDLib optimizeStorage 删干净，然后从第一页重新加载。返回释放的字节数。
+  // 清理缓存（存储卡片右上角）：严格排除例外群（读取失败时中止）；清理后同步剔除非保护陈旧记录，跳过进行中任务。
   async clearAllCache(context: common.Context): Promise<number> {
     if (this.ownerClient !== getTdClient()) { return 0; }
-    const freed: number = await clearCacheAndGetFreedBytes();
+    const ok: boolean = await ensureProtectedChats(context);
+    if (!ok || !canDestructiveCacheActionProceed()) {
+      throw new Error(CACHE_CLEAR_BLOCKED_ERR);
+    }
+    const excludeIds: number[] = protectedChatIds();
+    const activeIds = new Set<number>();
+    for (const m of this.managerActive) {
+      if (m.fileId > 0) { activeIds.add(m.fileId); }
+    }
+    for (const c of this.cached) {
+      if (c.fileId > 0 && c.state !== DC_STATE_COMPLETE && c.state !== DC_STATE_PARTIAL) {
+        activeIds.add(c.fileId);
+      }
+    }
+    const freed: number = await clearCacheAndGetFreedBytes(excludeIds);
+    pruneUnprotectedCacheRecords(protectedChatIdSet(), activeIds);
     if (!this.disposed && this.ownerClient === getTdClient()) {
       this.totalCacheBytes = -1;
       this.initialLoad = this.reload(context);
@@ -727,6 +809,22 @@ export class DownloadCenterStore {
       out.state = DC_STATE_FAILED;
     }
     out.state = this.waitingState(it, out.state);
+    if (protectedChatsState() === 'ready') {
+      const rec: CacheRecord | undefined = it.fileId > 0 ? cacheRecordFor(it.fileId) : undefined;
+      const sources: number[] = collectSourceChatIds(it.chatId, it.sourceChatIds);
+      if (rec !== undefined) {
+        const recSources: number[] = collectSourceChatIds(rec.chatId, rec.sourceChatIds);
+        for (let i: number = 0; i < recSources.length; i++) {
+          if (sources.indexOf(recSources[i]) < 0) { sources.push(recSources[i]); }
+        }
+      }
+      out.sourceChatIds = sources.length > 0 ? sources : undefined;
+      out.protectedByRule = isCacheFileProtected(it.chatId, sources);
+      out.otherProtectedChatId = otherProtectedSourceForFile(it.chatId, sources);
+    } else {
+      out.protectedByRule = false;
+      out.otherProtectedChatId = 0;
+    }
     return out;
   }
 
@@ -767,6 +865,20 @@ export class DownloadCenterStore {
     if (this.unsubNetwork === null) {
       this.unsubNetwork = subscribeNetworkType((_network: string): void => { this.scheduleNotify(); });
     }
+  }
+
+  private watchProtected(context: common.Context): void {
+    if (this.unsubProtected !== null) {
+      return;
+    }
+    this.unsubProtected = subscribeProtectedChats((): void => {
+      this.notifyNow();
+    });
+    ensureProtectedChats(context).then((): void => {
+      if (!this.disposed) {
+        this.notifyNow();
+      }
+    });
   }
 
   private watchSaved(context: common.Context): void {
@@ -1040,7 +1152,8 @@ export class DownloadCenterStore {
       session: '', savedLocal: false, speed: 0,
       thumbFileId: recordThumbId > 0 ? recordThumbId : prevThumbId,
       thumbPath: prev?.thumbPath ?? '',
-      miniThumb: prev?.miniThumb ?? ''
+      miniThumb: prev?.miniThumb ?? '',
+      sourceChatIds: r.sourceChatIds !== undefined ? r.sourceChatIds.slice() : undefined
     };
     return prev === undefined ? it
       : withFileState(it, prev.path, prev.size > 0 ? prev.size : it.size, prev.downloaded, prev.state);

@@ -29,6 +29,10 @@ export struct TargetAvatarCell {
   @Prop savedMessages: boolean = false;
   @Prop title: string = '';
   @Prop selected: boolean = false;
+  // 同群多话题选中数（>1 时右下角显示数字角标而非对勾，对齐 UED Overview/Topics）。
+  @Prop selectedCount: number = 0;
+  // 非选中态角标：'forum' 显示 #，'dm' 显示信封图标。
+  @Prop badgeKind: string = '';
   // 正在往这个会话发：头像上压一层转圈。
   @Prop busy: boolean = false;
   @Prop avatarSize: number = TARGET_AVATAR_SIZE;
@@ -78,12 +82,48 @@ export struct TargetAvatarCell {
               .hitTestBehavior(HitTestMode.None);
             LoadingProgress().width(24).height(24).color(Color.White)
               .hitTestBehavior(HitTestMode.None);
+          } else if (this.selectedCount > 1) {
+            Row() {
+              Text(`${this.selectedCount}`)
+                .fontSize(11)
+                .fontWeight(FontWeight.Bold)
+                .fontColor(Color.White);
+            }
+            .width(CHECK_BADGE_SIZE)
+            .height(CHECK_BADGE_SIZE)
+            .borderRadius(CHECK_BADGE_SIZE / 2)
+            .backgroundColor(COLOR_PRIMARY)
+            .border({ width: 1.5, color: $r('app.color.surface') })
+            .justifyContent(FlexAlign.Center)
+            .offset({ x: (this.avatarSize - CHECK_BADGE_SIZE) / 2 + 2, y: (this.avatarSize - CHECK_BADGE_SIZE) / 2 + 2 })
+            .hitTestBehavior(HitTestMode.None);
           } else if (this.selected) {
             // 勾选圈压在头像右下角。
             SymbolGlyph($r('sys.symbol.checkmark_circle_fill'))
               .fontSize(CHECK_BADGE_SIZE).fontColor([COLOR_PRIMARY, Color.White])
               .offset({ x: (this.avatarSize - CHECK_BADGE_SIZE) / 2 + 2, y: (this.avatarSize - CHECK_BADGE_SIZE) / 2 + 2 })
               .hitTestBehavior(HitTestMode.None);
+          } else if (this.badgeKind === 'forum' || this.badgeKind === 'dm') {
+            Row() {
+              if (this.badgeKind === 'forum') {
+                Text('#')
+                  .fontSize(11)
+                  .fontWeight(FontWeight.Bold)
+                  .fontColor(Color.White);
+              } else {
+                SymbolGlyph($r('sys.symbol.envelope_fill'))
+                  .fontSize(10)
+                  .fontColor([Color.White]);
+              }
+            }
+            .width(18)
+            .height(18)
+            .borderRadius(9)
+            .backgroundColor('#55606E')
+            .border({ width: 1.5, color: $r('app.color.surface') })
+            .justifyContent(FlexAlign.Center)
+            .offset({ x: (this.avatarSize - 18) / 2 + 2, y: (this.avatarSize - 18) / 2 + 2 })
+            .hitTestBehavior(HitTestMode.None);
           }
         }
         .width(this.ringBox()).height(this.ringBox());

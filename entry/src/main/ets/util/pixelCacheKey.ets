@@ -13,7 +13,7 @@
 // 不同调用点可能差出浮点尾数。差一点点就是两份解码——这正是 mediaBox 文件头里
 // 那条"差一像素就是两份解码"的同一条规矩。
 export function pixelCacheKey(
-  path: string, width: number, height: number, opaque: boolean
+  path: string, width: number, height: number, opaque: boolean, avatarAdapt: boolean = false
 ): string {
-  return `${path}@${Math.round(width)}x${Math.round(height)}${opaque ? '#565' : ''}`;
+  return `${path}@${Math.round(width)}x${Math.round(height)}${opaque ? '#565' : ''}${avatarAdapt ? '#av' : ''}`;
 }

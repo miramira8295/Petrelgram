@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "Вийти з мінізастосунку"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "Новий канал"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "Введіть назву каналу"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "Назва каналу не може перевищувати 128 символів"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "Опис каналу не може перевищувати 255 символів"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "Досягнуто ліміт каналів для цього акаунта"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "Кількість вибраних підписників перевищує ліміт каналу"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "Деяких користувачів не можна додати до каналу через налаштування приватності"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "Неприпустима назва каналу. Змініть її та спробуйте ще раз"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "Не вдалося створити канал. Спробуйте пізніше"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "Виберіть принаймні 1 учасника"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "Необов’язково · До %1$d осіб"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "Вибрано підписників: %1$d"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "Підписників можна запросити після створення"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "Перевищення на %1$d"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "Змінити учасників"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "Змінити підписників"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "Змінити"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "Запросити підписників"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "Можна пропустити та запросити пізніше в керуванні каналом"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "Вибрано %1$d — приберіть %2$d"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "За раз можна запросити до %1$d осіб; увесь вибір збережено"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "Змінити список"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "Виберіть принаймні 1 учасника, щоб створити групу"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "Вибрати учасників"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "Статус створення не підтверджено"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "Переглянути список чатів"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "Групу створено"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "Канал створено"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "Канал створено, але поки не вдається відкрити. Натисніть «Відкрити» ще раз"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "Перші підписники"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "Змінити тип"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "До каналу можна запросити до %1$d підписників за раз"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "Використайте посилання-запрошення"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "Переглянути посилання-запрошення"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "Групу створено, не вдалося додати: %1$d"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "Канал створено, не вдалося додати: %1$d"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "Канал створено, запрошуємо підписників"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "Надсилаємо запрошення %1$d підписникам; статус оновиться автоматично"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "Канал створено, статус запрошень не підтверджено"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "Запрошення тривало надто довго. Перевірте список учасників у керуванні каналом"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s не вдалося додати через обмеження приватності чи прав"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "Деяких учасників не вдалося додати до групи через налаштування приватності"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "Деяких користувачів не вдалося додати до каналу через налаштування приватності"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "Керування групою"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "Керування каналом"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "Опис каналу"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "Запрошуємо"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "Додати підписників"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "Контакти"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "Глобальний пошук"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "Канал створено, запрошення тимчасово обмежено"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "Спрацювало обмеження на запрошення. Перевірте підписників пізніше в керуванні каналом"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "Канал створено, початкові запрошення не надіслано"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "Запросіть підписників повторно або скористайтеся посиланням у керуванні каналом"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "Не вдалося перевірити учасників. Запрошення не надіслано — спробуйте ще раз"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "Додано %1$d; %2$d потребують перевірки, %3$d не надіслано"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "Додано %1$d; %2$d потребують перевірки"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "Додано %1$d; залишилося %2$d: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "До повідомлення"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "До пересилання"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "Скасувати розклад"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "Вибрані повідомлення не можна надіслати як копію"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "У вихідному чаті обмежено пересилання вмісту."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "Це повідомлення не можна переслати"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "Неможливо переслати"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "Перевірити й додати"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "Показано лише чати, які можуть прийняти цей вміст."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "Перевірка доступних чатів"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "Перевірка…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "Прибрати коментар"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "Очистити вибір"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "Основні повідомлення надіслано. Можна повторно надіслати лише невдалі коментарі."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "Не надіслано коментарів: %1$d"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "Додати коментар…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "Підтвердити"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "«%1$s» додано до отримувачів"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "Ще немає чату"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · Ще немає чату"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "Ви ще не спілкувалися. Підтвердьте, щоб перевірити дозволи й додати до отримувачів."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "Не вдалося перевірити контакт; не додано"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "Контакт"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · Контакт"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "Шукати ще"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "Копіювати посилання"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "Не вдалося скопіювати посилання, спробуйте ще раз"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "Відкрити це повідомлення зможуть лише ті, хто має доступ до «%1$s». Посилання не робить чат публічним."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "Копіювати посилання"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d ★ за елемент, оплата лише за це надсилання. У разі скасування нічого не надішлеться."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "Деталі оплати"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 коментар"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "Підтвердьте вартість"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "Безкоштовно"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "Переслати повідомлень: %1$d"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "Інших отримувачів: %1$d"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "Платних отримувачів: %1$d"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "Коментар"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "Помилок: %1$d, не надіслано: %2$d"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "Повідомлення та коментар надіслано"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "Повідомлення надіслано, коментар — ні"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "Підтверджено: %1$d"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "Помилок: %1$d"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "Не розпочато"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "Заплановано"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "Надсилання"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "Час вичерпано — спершу перевірте чат"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "Очікування підтвердження"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "ПП каналу · Натисніть для зміни"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "ПП каналу"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "Вилучити"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "Пошук лише в цій папці."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "Теми"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "Переслати доступні (%1$d)"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "Переслати оригінал"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "Переслано від %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "Відкрити чат"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "Типово показує ім'я відправника."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "Надсилає як копію без імені відправника."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "Цей чат не дозволяє текстові коментарі. Приберіть чат або коментар."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s не приймає коментарі"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "Заплановане пересилання не підтримує окремий коментар. Скасуйте розклад або приберіть коментар."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s більше не може приймати вибрані повідомлення. Приберіть, щоб продовжити."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "Дозволи змінилися"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "Приберіть несумісні чати або скасуйте розклад, щоб продовжити."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "Деякі чати не підтримують планування"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "Зачекайте близько %1$d с. Іншим отримувачам ще не надіслано."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "У «%1$s» увімкнено повільний режим"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "Ця тема або гілка ПП недоступна. Змініть або приберіть її."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s недоступна"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "Лише медіа"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "Ще"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "Перевірено лише частину чатів. Шукайте далі або введіть повнішу назву."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "Збігів поки немає"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "Діє для %1$d повід."
+    },
+    {
+      "name": "fw_options_short",
+      "value": "Параметри"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "Параметри пересилання"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "Решту повідомлень (%1$d) буде переслано лише після вашого підтвердження."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "Неможливо переслати повідомлень: %1$d"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "Дозволи деяких чатів не завантажилися; показано доступні"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "Сплатити %1$d ★ і надіслати"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "Сплатити %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "Лише фото"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "Вибрати відправника"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "Вибрати чати"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "Вибрати тему"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "Ціна змінилася з %1$d на %2$d ★ за елемент. Підтвердьте ще раз."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "Ціна змінилася"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "Перевірити знову"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "Прибирає лише підписи до медіа; окремий текст і коментар залишаються."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "Прибрати отримувача"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "Не вдалося повторити %2$d з %1$d повід."
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "Обмежене повідомлення"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "Повідомлень: %1$d · Цілей: %2$d"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "Результати пересилання"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "Повторити коментар"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "Повторити решту (%1$d)"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "Повторити пошук"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "Перевірка вмісту"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "Зберегти на пристрій"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "Видно лише вам"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "Не збережено %2$d з %1$d повід."
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "Власний час"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "РРРР/ММ/ДД --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "За 1 годину"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "Використовується місцевий час пристрою. Поверніться й натисніть «Надіслати», щоб запланувати."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "Запланований час має бути в майбутньому"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "Надіслати зараз"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "Не вдалося відкрити вибір часу"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "Запланувати"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "Завтра о 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "Заплановано для %1$d отримувачів"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "Пошук"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "Шукати в усіх чатах"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "Пошук відправників"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "Показано локально знайдені чати."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "Завантажено не всі результати"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "Пошук тем"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s отримає копію без імені відправника. Інші отримувачі збережуть поточні параметри."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "Надіслати в секретний чат"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "Це повідомлення не можна переслати в секретний чат"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "Чати"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "Контакти"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "Вибрано повідомлень: %1$d"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "Вибрано: %1$d"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "Вибрано · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "Надіслати"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "Спосіб надсилання"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "Час надсилання"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "Надсилання отримувачу %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "Пересилання"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "Уже надіслані повідомлення не буде відкликано після закриття."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "Надіслати без звуку"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "Отримувачі не почують звуку сповіщення."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "Без звуку"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "Відправника приховано"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "Повідомлення видалено або недоступне"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "Пересилання обмежено"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "Заплановані повідомлення поки не можна переслати"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "Вихідний чат"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / шт."
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "Помилка коментаря"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "Надіслано"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "Помилка"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "Очікування"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "Залишилось: %1$d"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "Заплановано"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "Надсилання"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "Зупинено"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "Надіслано"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "Перевірте чат"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "Зупинка не скасує вже надіслані повідомлення. Поточні запити можуть завершитися, решту отримувачів буде пропущено."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "Зупинити пересилання?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "Зупинити решту"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "Інше: %1$d"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "Фото: %1$d"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "Текст: %1$d"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "Відео: %1$d"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "Натисніть для перегляду й налаштувань"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "Недоступно"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "Закрито"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "Цю тему закрито"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "Не вдалося завантажити теми"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "Тема форуму · Натисніть для зміни"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "Спробуйте ввести повнішу назву."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "Текст"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "Спершу відкрийте «%1$s», щоб перевірити доставку повідомлень."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "Непідтверджені надсилання не повторюються автоматично"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "Не вдалося перевірити, чи можна переслати вибрані повідомлення. Спробуйте ще раз."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "Помилка перевірки дозволів"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "Лише відео"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "Змінити вибір"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "До вибору чатів"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "Підтвердити додавання фото"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "Продовжити"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "Надіслати одразу"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "Редагувати в чаті"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "Відкрити чат для перевірки"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "Повторити надсилання"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "Надіслати аудіо"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "Надіслати файли"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "Надіслати файли та продовжити"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "Можна вибрати кілька чатів"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "Додати перші %1$d і відкрити чат"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "Надіслати файли й додати перші %1$d"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "Поле введення вміщує до %1$d, у цьому чаті вже %2$d. Якщо продовжити, решту %3$d не буде додано."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d шт."
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "Буде додано лише %1$d фото або відео"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "Надіслати лише файли (без тексту)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "Підтвердьте кількість"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "Поле введення вміщує до %1$d за раз. Якщо продовжити, зайві %2$d не буде додано."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "Буде додано"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "Не буде додано"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "У полі введення цього чату вже %1$d фото або відео. Спочатку надішліть чи видаліть їх або виберіть кілька чатів для прямого надсилання."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "Поле введення цього чату заповнене"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "У полі введення цього чату вже %1$d елементів, тому фото й відео додати не можна. Можна надіслати лише файли (без підпису) або повернутися назад."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "Перевірка доступних чатів…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "Очистити пошук"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "Вкладень: %1$d"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "Аудіофайлів: %1$d"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "Файлів: %1$d"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "Елементів: %1$d"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "Фото: %1$d, відео: %2$d"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "Фото: %1$d"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "Відео: %1$d"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "Редагувати в чаті"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "Надіслати одразу"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "Поле введення одного чату вміщує до %1$d. Далі ви підтвердите, які фото додати."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "Надішле одразу та відкриє чат"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "Файли надішлються одразу; фото, відео та текст відкриються в полі введення чату"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "Файли й аудіо надішлються одразу; фото, відео та текст відкриються в полі введення чату"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "При виборі кількох чатів надсилання відбувається одразу (%1$d шт. буде надіслано частинами)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "При виборі кількох чатів надсилання відбувається одразу, без відкриття поля введення"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "Повторить надсилання лише для незавершених чатів. Уже надіслане не дублюватиметься."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "Архів"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "Аудіо"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "Файл"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "Фото"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "Відео"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "Вибрані чати збережено. Оновіть список, щоб продовжити вибір або надсилання."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "Учасників: %1$d"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "Файлів: %1$d, медіа: %2$d"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "Зараз немає чатів, у які можна надіслати контент такого типу."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "Немає доступних чатів"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "Спробуйте інший запит або очистьте пошук, щоб переглянути всі чати"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "Можна повторити надсилання для незавершених чатів або повернутися й змінити вибір."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "Не завершено надсилання (чатів: %1$d)"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "Підпис"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "Текст буде надіслано як підпис до файлу."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "Текст буде додано в поле введення чату для редагування разом із фото або відео."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "Вихідний текст"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "Під час редагування в одному чаті поле введення вміщує до 9 фото або відео за раз."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "Виберіть один чат, щоб відредагувати текст у полі введення, або кілька — для швидкого надсилання."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "До надсилання"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "Стан надсилання"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "Швидке надсилання через системне меню не завершилося. Решту елементів збережено — виберіть чати, щоб продовжити."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "Швидке надсилання не завершено"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "Не вдалося прочитати дані з вихідної програми. Можливо, файл переміщено або формат не підтримується. Поверніться до вихідної програми й спробуйте знову."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "Залишилося надіслати: %1$d"
+    },
+    {
+      "name": "ss_reload",
+      "value": "Оновити"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "Повторити (%1$d)"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "Пошук в усіх чатах"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "Пошук лише в поточній папці"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "Вибрано чатів: %1$d (у порядку вибору)"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "Вибрані чати"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "Вибрано чатів: %1$d"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "Не завершено"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "Надіслано"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "Надсилання…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "Перевірити"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "Очікування"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "Звичайний текст"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "Текст і посилання"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "Уже надіслані елементи не можна скасувати тут"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "Надіслано в чати: %1$d"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "Надсилання…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "Надсилання в «%1$s»"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "Натисніть для повного перегляду"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "Стан надсилання в «%1$s» ще не підтверджено. Відкрийте чат для перевірки перед повторним надсиланням."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "Чатів для перевірки: %1$d"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "Вихідне повідомлення видалено або воно більше не існує."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "Заплановані повідомлення не можна переслати до їх надсилання."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "Прямий повтор у звичайній гілці коментарів не підтримується"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "Користувач обмежив нові чати, тому ваш акаунт не може написати йому напряму."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "Цей обліковий запис видалено."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "Залишити джерело й підпис"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "Цей вміст не можна надіслати копією, тому неможливо приховати автора чи прибрати підпис. Продовжте з оригіналом або скасуйте."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "Неможливо приховати джерело"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "Платних чатів: %1$d, авторизація до %2$d зірок для цієї відправки. У разі скасування нічого не буде надіслано."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "Налаштування приватності користувача не дозволяють почати приватний чат."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "Неможливо почати чат із «%1$s»"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "Не вдалося перевірити актуальні права або можливості чату. Видаліть отримувача або спробуйте ще раз."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "Не вдалося перевірити «%1$s»"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "Для цього чату потрібно вибрати тему або відправника перед пересиланням."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "Виберіть тему для «%1$s»"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "Завантажити ще"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "Повернутися до результатів"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "Надіслано до Збереженого, очікування підтвердження"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "Не вдалося отримати дані чату, спробуйте ще раз"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "Перевірка прав повідомлення…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "Спочатку завершіть або скасуйте редагування повідомлення"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "Повернутися до результатів"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "Не вдалося надіслати. Спробуйте ще раз"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "Надіслано до «%s»"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "Режим повтору: буде надіслано лише решту кроків. Уже надіслане не дублюється."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "Якщо вибрано кілька чатів, текст буде надіслано напряму в кожен чат."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "Елементи будуть надіслані в початковому порядку в кожен чат, підпис — лише до першого елемента або групи."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "Надсилання напряму по порядку"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "Вміст для надсилання"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "Нові чати отримають увесь вміст, а для невдалих повторяться лише решта кроків"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "Надіслати лише аудіо (без тексту)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "Можна додати до %d елементів"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "Надіслано до %d чатів"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "Завантаження може тривати у фоні. Натисніть на чат для перевірки."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "Закриття не скасує вже надіслане; решта надсилань зупиниться."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "Видалити %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "Чат уже надіслано або очікує перевірки"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "Серед перевірених результатів немає доступних чатів"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "Є ще відповідні чати, права надсилання яких не перевірено"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "Шукати далі"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "Індекс пошуку недоступний"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "Не вдалося завершити пошук по всіх чатах. Повторіть спробу."
+    },
+    {
+      "name": "ss_retry",
+      "value": "Повторити"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "Частина результатів пошуку не завантажилася; показано доступні"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "Попередній перегляд: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "Підтвердити медіа для додавання"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, вибрано"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, не вибрано"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "Інші дії"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "Кеш застосунку"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "Скасувати %d активних завантажень"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "Видалити %d файлів із кешу (збережені на пристрої копії залишаться)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "Пропущено %d об'єктів захищеного кешу груп"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "Видалити %d об'єктів?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "Видалити (%d)"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "Зберегти (%d)"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "Під час видалення буде пропущено %d захищених об'єктів"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "Неможливо видалити кеш"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "Ця група захищена від очищення. Спочатку приберіть її з винятків."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "Продовжити"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "Використати мобільний інтернет лише для цього завантаження. Налаштування «Фонове кешування лише через Wi-Fi» не зміниться."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "Завантажити через мобільний інтернет?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "Звільнено %s"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "Збережені на пристрої файли залишено"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "Кеш %d захищених груп і збережені на пристрої файли залишено"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "Кеш очищено. Перерахунок зайнятого місця…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "Кеш очищено"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "Завжди зберігаються"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "Буде очищено"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "Файли, збережені на пристрої"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "Усі кешовані файли, крім захищених груп"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "Перевірити знову"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "Список захищених груп змінився. Перевірте оновлену область очищення перед продовженням."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "Область очищення оновлено"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "Очистити пошук"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "Активні завантаження пропускаються автоматично"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "Цей файл також є в захищеній групі «%s», тому його не можна видалити безпосередньо з кешу."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "Керувати винятками"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "Файл є в захищеній групі"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "Зрозуміло"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "Керувати захищеною групою"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "Немає з'єднання з мережею. Завантаження відновляться після підключення."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "Параметри завантаження"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "Ліміт звичайного кешу — %s. Захищені групи зберігаються окремо, тому загальний обсяг може перевищувати цей ліміт."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "Захистити групу-джерело (не очищати)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "вибрано"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "Завантаження…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "Призупинено"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "Очікування мережі"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Очікування Wi-Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "Показати всі типи"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "Додати групи"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "Додати"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "гр."
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "Виберіть групи"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "Додати захищені групи"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "Додано захищених груп: %d"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "Додано"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "В архіві"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "Не вдалося завантажити захищені групи. Очищення та видалення призупинено."
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "захищених груп"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "Нові кешовані файли з цієї групи захищатимуться автоматично."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "Завантажень поки немає"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "Деталі кешу групи"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "Додайте групи, файли з яких потрібно зберігати офлайн. Вони завжди пропускатимуться під час очищення кешу."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "Захищених груп поки немає"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "Установлено «Ніколи не очищати»"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "Розмір кешу групи"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "Ручне очищення кешу, пакетне видалення та ліміт розміру кешу не зачіпають ці групи (окрім приватних чатів і каналів)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "Неочищуваний кеш груп"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "Залишити захист"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "Щоб випадково не видалити кеш захищених груп, очищення та видалення кешу тимчасово призупинено. Повторіть спробу."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "Не вдалося завантажити захищені групи"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d учасників"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "Ніколи не очищати"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "Пропускається під час ручного очищення та врахування ліміту кешу"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "Немає відповідних груп"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "Немає"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "Діє лише для незахищених чатів"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "Діє лише для звичайного кешу. Захищені групи зберігаються окремо, і загальний розмір кешу може перевищувати цей ліміт."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "Ліміт звичайного кешу"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "Групу «%s» захищено від очищення кешу"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "Повторити завантаження"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "Прибрати"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "Наявні файли не буде видалено одразу, але кеш цієї групи знову враховуватиметься під час ручного очищення та ліміту кешу."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "Прибрати «%s» із винятків?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "Видалено із захищених груп"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "Повторити додавання"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "Не вдалося зберегти. Вибір збережено — повторіть спробу."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "Пошук груп"
+    },
+    {
+      "name": "pg_title",
+      "value": "Захищені групи"
     }
   ]
 }

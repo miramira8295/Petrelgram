@@ -1,9 +1,19 @@
+import { common } from '@kit.AbilityKit';
+import { storageStatistics } from '@kit.CoreFileKit';
 import { showToast } from '../../util/toast';
-import { router, promptAction } from '@kit.ArkUI';
 import {
-  DetailedStorageUsage, StorageCategory, ChatStorageUsage, formatBytes,
-  getDetailedStorageUsage, clearCacheSelection, canClearStorageCategory
+  DetailedStorageUsage, StorageCategory, ChatStorageUsage, CacheClearWithFreedResult,
+  formatBytes, getDetailedStorageUsage, clearCacheSelectionAndGetFreed,
+  canClearStorageCategory, applyCacheLimit
 } from '../../store/StorageApi';
+import {
+  canDestructiveCacheActionProceed, ensureProtectedChats, isGroupProtected,
+  protectedChatsState, protectedChatsVersion, protectedGroups, subscribeProtectedChats
+} from '../../store/ProtectedChatsStore';
+import { ensureSavedLocalRegistry, savedLocalTotalBytes, subscribeSavedLocal } from '../../store/SavedLocalRegistry';
+import { ProtectedGroupRecord } from '../../util/protectedChatsModel';
+import { CACHE_LIMIT_DEFAULT, CACHE_LIMIT_UNLIMITED } from '../../store/CacheLimit';
+import { KEY_CACHE_LIMIT, setNumber } from '../../store/AppSettings';
 import { getChatStore } from '../../tdkit/Globals';
 import { ChatEntry } from '../../store/ChatEntry';
 import { TdError } from '../../tdkit/TdTypes';
@@ -11,12 +21,11 @@ import {
   COLOR_DIVIDER, COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE,
   COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_ON_PRIMARY
 } from '../../util/theme';
-import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
 import { plural, str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { logE } from '../../util/log';
 import { readableContentWidth } from '../../util/contentWidth';
-import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
+import { edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
@@ -24,23 +33,33 @@ import {
   KEY_EDGE_BLUR_TOP_ON, edgeBlurOtherBottomOn, edgeBlurOtherTopOn
 } from '../../util/edgeBlurSetting';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
+import { AvatarView } from '../chatlist/AvatarView';
+import { DownloadCenterStorageCard } from './DownloadCenterStorageCard';
+import {
+  CacheLimitPickerSheet, ClearCacheConfirmSheet, ClearCacheResultSheet
+} from './DownloadProtectionSheets';
 import { guardKey } from '../../util/keyGuard';
 
-const CARD_RADIUS: number = 14;
-const DANGER: string = '#E64646';
-const SIDE_PADDING: number = 12;
+// 存储使用情况页：与下载中心共用顶部「应用缓存 + 永不清除」卡片，
+// 提供「普通缓存上限」抽屉、按类型 / 按会话分段切换；受保护群标注「永不清除」并跳转单群缓存详情，
+// 按类型与全量清理均排除例外群、带版本快照校验与释放结果抽屉。
 
-// 按会话占用的一行显示数据：标题 / 缩写在同步时向 ChatStore 解析好。
+const CARD_RADIUS: number = 18;
+const DANGER: string = '#D9534F';
+const SIDE_PADDING: number = 14;
+
 interface StorageChatItem {
   chatId: number;
   title: string;
   initials: string;
+  avatarPath: string;
   size: number;
   count: number;
+  isProtected: boolean;
 }
 
 function storageChatKey(item: StorageChatItem): string {
-  return `${item.chatId}_${item.size}_${item.count}_${item.title}_${item.initials}`;
+  return `${item.chatId}_${item.size}_${item.count}_${item.isProtected ? 1 : 0}_${item.title}_${item.avatarPath}`;
 }
 
 @Entry
@@ -55,19 +74,41 @@ struct StorageUsagePage {
   @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
-  // 窗口宽（不是屏幕宽），限宽用。平板上把一列拉满 2880px 眼睛要横扫一行。
   @StorageProp('screenWidthVp') screenW: number = 360;
+  @StorageProp(KEY_CACHE_LIMIT) private cacheLimit: number = CACHE_LIMIT_DEFAULT;
+
   @State @Watch('syncChatsData') usage: DetailedStorageUsage | null = null;
   @State loading: boolean = true;
   @State refreshing: boolean = false;
   @State loadError: string = '';
   @State syncWarning: string = '';
   @State actionKey: string = '';
-  // 列表实测高度（vp）：linearGradientBlur 的 fractionStops 要按实际高度归一化。
+  @State private activeTab: string = 'type';
+  @State private localBytes: number = 0;
+  @State private freeBytes: number = -1;
+  @State private protectedCount: number = 0;
+  @State private protectedPreview: ProtectedGroupRecord[] = [];
+  @State private protectedLoadError: boolean = false;
+
+  // 抽屉状态
+  @State private limitSheetOpen: boolean = false;
+  @State private clearConfirmOpen: boolean = false;
+  @State private clearConfirmTitle: string = '';
+  @State private clearConfirmSummary: string = '';
+  @State private clearScopeChanged: boolean = false;
+  @State private clearResultOpen: boolean = false;
+  @State private clearResultFreed: number = 0;
+  @State private clearResultKnown: boolean = true;
   @State private listViewH: number = 0;
+
+  private pendingClearKey: string = '';
+  private pendingClearCategory: StorageCategory | null = null;
+  private pendingClearChatId: number = 0;
+  private clearSnapshotVersion: number = -1;
   private active: boolean = false;
   private sequence: number = 0;
-  // 按会话那张卡的 LazyForEach 数据源（见 syncChatsData）。
+  private unsubProtected: (() => void) | null = null;
+  private unsubSaved: (() => void) | null = null;
   private chatsData: KeyedListDataSource<StorageChatItem> = new KeyedListDataSource<StorageChatItem>('storage-chats');
 
   @Styles
@@ -92,23 +133,70 @@ struct StorageUsagePage {
 
   aboutToAppear(): void {
     this.active = true;
+    this.unsubProtected = subscribeProtectedChats((): void => {
+      if (this.active) { this.syncProtectedState(); }
+    });
+    ensureProtectedChats(this.ctx()).then((): void => {
+      if (this.active) { this.syncProtectedState(); }
+    });
+    this.unsubSaved = subscribeSavedLocal((): void => {
+      if (this.active) { this.localBytes = savedLocalTotalBytes(); }
+    });
+    ensureSavedLocalRegistry(this.ctx()).then((): void => {
+      if (this.active) { this.localBytes = savedLocalTotalBytes(); }
+    });
+    this.syncProtectedState();
+    this.loadFreeSpace();
     this.load(true);
+  }
+
+  onPageShow(): void {
+    if (!this.active) { return; }
+    this.syncProtectedState();
+    this.loadFreeSpace();
+    if (!this.loading && !this.refreshing) {
+      this.load(false);
+    }
   }
 
   aboutToDisappear(): void {
     this.active = false;
     this.sequence++;
+    this.unsubProtected?.();
+    this.unsubProtected = null;
+    this.unsubSaved?.();
+    this.unsubSaved = null;
   }
 
-  private duration(value: number): number {
-    return powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, value);
+  private ctx(): common.UIAbilityContext {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  }
+
+  private syncProtectedState(): void {
+    this.protectedLoadError = protectedChatsState() === 'error';
+    const list: ProtectedGroupRecord[] = protectedGroups();
+    this.protectedCount = list.length;
+    this.protectedPreview = list.slice(0, 3);
+    if (this.clearConfirmOpen && this.clearSnapshotVersion >= 0 &&
+      protectedChatsVersion() !== this.clearSnapshotVersion) {
+      this.clearScopeChanged = true;
+    }
+    this.syncChatsData();
+  }
+
+  private loadFreeSpace(): void {
+    storageStatistics.getFreeSize().then((bytes: number): void => {
+      if (this.active && Number.isFinite(bytes) && bytes >= 0) {
+        this.freeBytes = bytes;
+      }
+    }).catch((_e: Object): void => {});
   }
 
   private load(initial: boolean): void {
     const current = ++this.sequence;
     if (initial && this.usage === null) { this.loading = true; this.loadError = ''; }
     else { this.refreshing = true; this.syncWarning = ''; }
-    getDetailedStorageUsage(30).then((value: DetailedStorageUsage): void => {
+    getDetailedStorageUsage(50).then((value: DetailedStorageUsage): void => {
       if (!this.active || current !== this.sequence) { return; }
       this.usage = value;
       this.loading = false;
@@ -137,22 +225,29 @@ struct StorageUsagePage {
     return entry !== undefined ? entry.initials : '?';
   }
 
-  // 占用数据换了（加载、清理后刷新）：交给 LazyForEach。
-  private syncChatsData(): void {
-    const chats: ChatStorageUsage[] = this.usage !== null ? this.usage.chats : [];
-    const items: StorageChatItem[] = chats.map((c: ChatStorageUsage): StorageChatItem => {
-      const item: StorageChatItem = {
-        chatId: c.chatId, title: this.titleOf(c.chatId), initials: this.initialsOf(c.chatId),
-        size: c.size, count: c.count
-      };
-      return item;
-    });
-    this.chatsData.update(items,
-      items.map((i: StorageChatItem): string => `${i.chatId}`),
-      items.map((i: StorageChatItem): string => storageChatKey(i)));
+  private avatarOf(chatId: number): string {
+    if (chatId === 0) { return ''; }
+    return getChatStore().entryOf(chatId)?.avatarPath ?? '';
   }
 
-  // 卡片最宽 = 可读宽度减去 List 两侧内边距（原来是限宽内容列里再留 12）。
+  private syncChatsData(): void {
+    const chats: ChatStorageUsage[] = this.usage !== null ? this.usage.chats : [];
+    const items: StorageChatItem[] = chats.map((c: ChatStorageUsage): StorageChatItem => ({
+      chatId: c.chatId,
+      title: this.titleOf(c.chatId),
+      initials: this.initialsOf(c.chatId),
+      avatarPath: this.avatarOf(c.chatId),
+      size: c.size,
+      count: c.count,
+      isProtected: c.chatId !== 0 && isGroupProtected(c.chatId)
+    }));
+    this.chatsData.update(
+      items,
+      items.map((i: StorageChatItem): string => `${i.chatId}`),
+      items.map((i: StorageChatItem): string => storageChatKey(i))
+    );
+  }
+
   private cardMaxWidth(): number {
     return readableContentWidth(this.screenW) - SIDE_PADDING * 2;
   }
@@ -162,28 +257,97 @@ struct StorageUsagePage {
     return total > 0 ? Math.max(0.02, Math.min(1, size / total)) : 0;
   }
 
-  private confirmClear(key: string, title: string, message: string,
-    category: StorageCategory | null, chatId: number): void {
-    if (this.actionKey !== '') { return; }
-    this.getUIContext().getPromptAction().showDialog({
-      title, message,
-      buttons: [
-        { text: $r('app.string.cancel'), color: COLOR_TEXT_SECONDARY as string },
-        { text: $r('app.string.clear'), color: DANGER }
-      ]
-    }).then((result: promptAction.ShowDialogSuccessResponse): void => {
-      if (result.index !== 1 || this.actionKey !== '') { return; }
-      this.actionKey = key;
-      clearCacheSelection(category, chatId).then((): void => {
-        this.actionKey = '';
-        showToast($r('app.string.storage_clear_done'), 1500);
-        this.load(false);
-      }).catch((error: TdError): void => {
-        this.actionKey = '';
-        logE(`StorageUsagePage.clear failed: ${error.message}`);
-        showToast($r('app.string.clear_failed_retry'), 1700);
-      });
+  private selectCacheLimit(limitBytes: number): void {
+    this.limitSheetOpen = false;
+    if (this.cacheLimit === limitBytes) { return; }
+    setNumber(KEY_CACHE_LIMIT, limitBytes);
+    applyCacheLimit(limitBytes, this.ctx()).then((): void => {
+      if (this.active) { this.load(false); }
+    }).catch((error: TdError): void => {
+      logE(`StorageUsagePage.applyCacheLimit failed: ${error.message}`);
     });
+  }
+
+  private openProtectedGroups(): void {
+    this.clearConfirmOpen = false;
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/main/ProtectedGroupsPage' }).catch((e: Error): void => {
+      logE(`StorageUsagePage.openProtectedGroups failed: ${e.message}`);
+    });
+  }
+
+  private openGroupDetail(item: StorageChatItem): void {
+    const store = getChatStore();
+    const params: Record<string, Object> = {};
+    params['chatId'] = item.chatId;
+    params['title'] = item.title;
+    params['avatarPath'] = item.avatarPath;
+    params['memberCount'] = store.supergroupMemberCount(item.chatId);
+    params['isArchived'] = store.isArchived(item.chatId);
+    this.getUIContext().getRouter().pushUrl({
+      url: 'pages/main/GroupCacheDetailPage',
+      params
+    }).catch((e: Error): void => {
+      logE(`StorageUsagePage.openGroupDetail failed: ${e.message}`);
+    });
+  }
+
+  private openClearConfirm(
+    key: string, title: string, summary: string, category: StorageCategory | null, chatId: number
+  ): void {
+    if (this.actionKey !== '') { return; }
+    if (!canDestructiveCacheActionProceed()) {
+      showToast(str('pg_card_error_banner'), 2000);
+      return;
+    }
+    this.pendingClearKey = key;
+    this.pendingClearCategory = category;
+    this.pendingClearChatId = chatId;
+    this.clearConfirmTitle = title;
+    this.clearConfirmSummary = summary;
+    this.clearSnapshotVersion = protectedChatsVersion();
+    this.clearScopeChanged = false;
+    this.clearConfirmOpen = true;
+  }
+
+  private executePendingClear(): void {
+    if (this.actionKey !== '') { return; }
+    if (protectedChatsVersion() !== this.clearSnapshotVersion) {
+      this.clearScopeChanged = true;
+      return;
+    }
+    const key: string = this.pendingClearKey;
+    const category: StorageCategory | null = this.pendingClearCategory;
+    const chatId: number = this.pendingClearChatId;
+    const requireValidChat: boolean = key.startsWith('chat_');
+    this.actionKey = key;
+    clearCacheSelectionAndGetFreed(category, chatId, requireValidChat).then(
+      (res: CacheClearWithFreedResult): void => {
+        if (!this.active) { return; }
+        this.actionKey = '';
+        this.clearConfirmOpen = false;
+        this.clearResultFreed = res.freedBytes;
+        this.clearResultKnown = res.freedKnown;
+        this.clearResultOpen = true;
+        this.loadFreeSpace();
+        this.load(false);
+      }
+    ).catch((error: TdError): void => {
+      if (!this.active) { return; }
+      this.actionKey = '';
+      this.clearConfirmOpen = false;
+      logE(`StorageUsagePage.clear failed: ${error.message}`);
+      showToast($r('app.string.clear_failed_retry'), 1700);
+    });
+  }
+
+  onBackPress(): boolean {
+    if (this.clearResultOpen) { this.clearResultOpen = false; return true; }
+    if (this.clearConfirmOpen) {
+      if (this.actionKey === '') { this.clearConfirmOpen = false; }
+      return true;
+    }
+    if (this.limitSheetOpen) { this.limitSheetOpen = false; return true; }
+    return false;
   }
 
   @Builder
@@ -222,40 +386,80 @@ struct StorageUsagePage {
       SymbolGlyph($r('sys.symbol.exclamationmark_circle')).fontSize(34).fontColor([DANGER]);
       Text($r('app.string.storage_load_failed')).fontSize(18).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
       Text(this.loadError).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-      Text($r('app.string.settings_reload')).fontSize(14).fontColor(COLOR_ON_PRIMARY).padding({ left: 17, right: 17, top: 10, bottom: 10 })
+      Text($r('app.string.settings_reload')).fontSize(14).fontColor(COLOR_ON_PRIMARY)
+        .padding({ left: 17, right: 17, top: 10, bottom: 10 })
         .backgroundColor(COLOR_PRIMARY).borderRadius(20).onClick((): void => this.load(true));
     }.width('100%').padding({ top: 54, bottom: 54 }).backgroundColor(COLOR_SURFACE)
       .borderRadius(CARD_RADIUS);
   }
 
   @Builder
-  summaryCard() {
-    Column({ space: 12 }) {
+  limitTriggerCard() {
+    Row({ space: 10 }) {
+      Column({ space: 2 }) {
+        Text($r('app.string.pg_ordinary_limit_title'))
+          .fontSize(15).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY);
+        Text($r('app.string.pg_ordinary_limit_short_sub'))
+          .fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start);
+
+      Text(this.cacheLimit === CACHE_LIMIT_UNLIMITED
+        ? str('ms_cache_unlimited') : formatBytes(this.cacheLimit))
+        .fontSize(13.5).fontWeight(600).fontColor(COLOR_PRIMARY);
+      SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([COLOR_TEXT_SECONDARY]);
+    }
+    .width('100%')
+    .padding({ left: 16, right: 14, top: 13, bottom: 13 })
+    .backgroundColor(COLOR_SURFACE)
+    .borderRadius(CARD_RADIUS)
+    .borderWidth('1px')
+    .borderColor($r('app.color.dc_line'))
+    .onClick((): void => { this.limitSheetOpen = true; });
+  }
+
+  @Builder
+  segmentedTabs() {
+    Row({ space: 6 }) {
       Row() {
-        Column({ space: 3 }) {
-          Text($r('app.string.storage_clearable')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-          Text(this.usage !== null ? formatBytes(this.usage.size) : '—')
-            .fontSize(30).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
-        }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-        Text(this.usage !== null ? plural('storage_file_count', this.usage.count, this.usage.count) : '')
-          .fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-      }.width('100%');
-      Text($r('app.string.storage_note'))
-        .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).width('100%');
-    }.width('100%').padding(16).backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
+        Text($r('app.string.network_by_type'))
+          .fontSize(13.5).fontWeight(600)
+          .fontColor(this.activeTab === 'type' ? COLOR_ON_PRIMARY : COLOR_TEXT_PRIMARY);
+      }
+      .layoutWeight(1).height(36).borderRadius(18)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(this.activeTab === 'type' ? COLOR_PRIMARY : Color.Transparent)
+      .onClick((): void => { this.activeTab = 'type'; });
+
+      Row() {
+        Text($r('app.string.storage_by_chat'))
+          .fontSize(13.5).fontWeight(600)
+          .fontColor(this.activeTab === 'chat' ? COLOR_ON_PRIMARY : COLOR_TEXT_PRIMARY);
+      }
+      .layoutWeight(1).height(36).borderRadius(18)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor(this.activeTab === 'chat' ? COLOR_PRIMARY : Color.Transparent)
+      .onClick((): void => { this.activeTab = 'chat'; });
+    }
+    .width('100%')
+    .padding(4)
+    .backgroundColor($r('app.color.dc_chip'))
+    .borderRadius(22);
   }
 
   @Builder
   categoryRow(item: StorageCategory) {
     Column({ space: 7 }) {
       Row() {
-        Text(item.label).fontSize(16).fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1);
+        Text(item.label).fontSize(15.5).fontWeight(500).fontColor(COLOR_TEXT_PRIMARY).layoutWeight(1);
         if (this.actionKey === `category_${item.key}`) {
           LoadingProgress().width(17).height(17).color(COLOR_PRIMARY).margin({ right: 10 });
         }
         Text(formatBytes(item.size)).fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
         if (canClearStorageCategory(item)) {
-          Text($r('app.string.clear')).fontSize(13).fontColor(COLOR_PRIMARY).margin({ left: 12 });
+          Text($r('app.string.clear')).fontSize(13).fontWeight(600).fontColor(COLOR_PRIMARY).margin({ left: 12 });
         }
       }.width('100%');
       Stack({ alignContent: Alignment.Start }) {
@@ -263,46 +467,50 @@ struct StorageUsagePage {
         Row().width(`${Math.round(this.share(item.size) * 100)}%`).height(5).borderRadius(3)
           .backgroundColor(COLOR_PRIMARY);
       }.width('100%').height(5);
-      Text(plural('storage_file_count', item.count, item.count)).fontSize(11).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+      Text(plural('storage_file_count', item.count, item.count)).fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY).width('100%');
     }
-    .width('100%').padding({ left: 14, right: 14, top: 11, bottom: 11 })
+    .width('100%').padding({ left: 14, right: 14, top: 12, bottom: 12 })
     .enabled(this.actionKey === '' && canClearStorageCategory(item))
     .stateStyles({ normal: this.rowNormalStyle, pressed: this.rowPressedStyle })
-    .onClick((): void => this.confirmClear(`category_${item.key}`, str('storage_clear_category', item.label),
-      str('storage_clear_category_confirm', formatBytes(item.size), item.label), item, 0));
+    .onClick((): void => {
+      this.openClearConfirm(
+        `category_${item.key}`,
+        str('storage_clear_category', item.label),
+        str('storage_clear_category_confirm', formatBytes(item.size), item.label),
+        item,
+        0
+      );
+    });
   }
 
   @Builder
   categoriesCard() {
     Column() {
-      Text($r('app.string.network_by_type')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
-        .width('100%').padding({ left: 14, right: 14, top: 12, bottom: 6 });
       if (this.usage !== null) {
         ForEach(this.usage.categories, (item: StorageCategory, index: number) => {
-          if (index > 0) { Divider().strokeWidth(0.5).color(COLOR_DIVIDER).margin({ left: 14 }); }
+          if (index > 0) { Divider().strokeWidth('1px').color(COLOR_DIVIDER).margin({ left: 14 }); }
           this.categoryRow(item);
         }, (item: StorageCategory): string =>
           `${item.key}_${item.size}_${item.count}_${item.fileTypes.join(',')}_${item.label}`);
       }
-    }.width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS).clip(true);
+    }
+    .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
+    .borderWidth('1px').borderColor($r('app.color.dc_line')).clip(true);
   }
 
-  @Builder
-  chatsHeader() {
-    Text($r('app.string.storage_by_chat')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
-      .width('100%').padding({ left: 14, right: 14, top: 12, bottom: 6 });
-  }
-
-  // 按会话占用：ListItemGroup + LazyForEach + 复用行（StorageChatRow）。分隔线交给组的
-  // divider：原来按 index > 0 在行内插 Divider，LazyForEach 下删掉第一行后，新的第一行
-  // 沿用旧节点，顶上会多一条线。点击、禁用、按压态挂在 ListItem 上，闭包随行 key 重建。
   @Builder
   chatsCard() {
-    ListItemGroup({ header: this.chatsHeader() }) {
+    ListItemGroup() {
       LazyForEach(this.chatsData, (item: StorageChatItem) => {
         ListItem() {
           StorageChatRow({
-            title: item.title, initials: item.initials, sizeBytes: item.size, fileCount: item.count,
+            chatId: item.chatId,
+            title: item.title,
+            initials: item.initials,
+            avatarPath: item.avatarPath,
+            sizeBytes: item.size,
+            fileCount: item.count,
+            isProtected: item.isProtected,
             busy: this.actionKey === `chat_${item.chatId}`
           });
         }
@@ -310,17 +518,26 @@ struct StorageUsagePage {
         .opacity(item.chatId === 0 ? 0.72 : 1)
         .stateStyles({ normal: this.rowNormalStyle, pressed: this.rowPressedStyle })
         .onClick((): void => {
-          if (item.chatId !== 0) {
-            this.confirmClear(`chat_${item.chatId}`, str('storage_clear_chat', item.title),
-              str('storage_clear_chat_confirm', formatBytes(item.size)), null, item.chatId);
+          if (item.chatId === 0) { return; }
+          if (item.isProtected) {
+            this.openGroupDetail(item);
+          } else {
+            this.openClearConfirm(
+              `chat_${item.chatId}`,
+              str('storage_clear_chat', item.title),
+              str('storage_clear_chat_confirm', formatBytes(item.size)),
+              null,
+              item.chatId
+            );
           }
         });
       }, (item: StorageChatItem, index: number): string =>
         guardKey(this.chatsData.keyTableId, index, storageChatKey(item)));
     }
-    .divider({ strokeWidth: 0.5, color: COLOR_DIVIDER, startMargin: 62 })
+    .divider({ strokeWidth: '1px', color: COLOR_DIVIDER, startMargin: 66 })
     .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() })
-    .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS).clip(true);
+    .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
+    .borderWidth('1px').borderColor($r('app.color.dc_line')).clip(true);
   }
 
   @Builder
@@ -330,17 +547,12 @@ struct StorageUsagePage {
       Text($r('app.string.storage_empty')).fontSize(18).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
       Text($r('app.string.storage_empty_sub'))
         .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
-    }.width('100%').padding({ top: 52, bottom: 52 }).backgroundColor(COLOR_SURFACE)
+    }.width('100%').padding({ top: 44, bottom: 44 }).backgroundColor(COLOR_SURFACE)
       .borderRadius(CARD_RADIUS);
   }
 
   build() {
-    // header 画在内容层之上、不占布局高度：列表从屏幕最上沿开始铺垫，
-    // 顶部那条渐变模糊才有东西可糊（内容穿过 header 底下）。
     Stack({ alignContent: Alignment.Top }) {
-      // 每张卡片占一项，按会话那张是 ListItemGroup（见 chatsCard）。限宽改由每一项自己的
-      // constraintSize + alignListItem 居中：List 仍铺满窗口，边缘回弹不跟着缩进来，侧边
-      // 留白也还在它的命中区里。分类占比条按父宽的百分比算，跟着卡片一起收窄。
       List({ space: 12 }) {
         if (this.syncWarning !== '') {
           ListItem() {
@@ -349,6 +561,7 @@ struct StorageUsagePage {
           }
           .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() });
         }
+
         if (this.loading && this.usage === null) {
           ListItem() {
             this.loadingState();
@@ -359,24 +572,53 @@ struct StorageUsagePage {
             this.errorState();
           }
           .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() });
-        } else if (this.usage !== null && this.usage.size <= 0) {
-          ListItem() {
-            this.emptyState();
-          }
-          .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() });
         } else if (this.usage !== null) {
           ListItem() {
-            this.summaryCard();
+            DownloadCenterStorageCard({
+              cacheBytes: this.usage.size,
+              localBytes: this.localBytes,
+              freeBytes: this.freeBytes,
+              ordinaryLimit: this.cacheLimit,
+              clearing: this.actionKey === 'all',
+              protectedCount: this.protectedCount,
+              protectedPreview: this.protectedPreview,
+              protectedLoadError: this.protectedLoadError,
+              showStorageLink: false,
+              onClear: (): void => {
+                this.openClearConfirm('all', str('dc_clear_cache'), str('dc_clear_ordinary_desc'), null, 0);
+              },
+              onOpenProtectedGroups: (): void => { this.openProtectedGroups(); },
+              onRetryProtected: (): void => {
+                ensureProtectedChats(this.ctx(), true).then((): void => { this.syncProtectedState(); });
+              }
+            });
           }
           .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() });
-          if (this.usage.categories.length > 0) {
+
+          ListItem() {
+            this.limitTriggerCard();
+          }
+          .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() });
+
+          if (this.usage.size <= 0) {
             ListItem() {
-              this.categoriesCard();
+              this.emptyState();
             }
             .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() });
-          }
-          if (this.usage.chats.length > 0) {
-            this.chatsCard();
+          } else {
+            ListItem() {
+              this.segmentedTabs();
+            }
+            .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() });
+
+            if (this.activeTab === 'type' && this.usage.categories.length > 0) {
+              ListItem() {
+                this.categoriesCard();
+              }
+              .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() });
+            } else if (this.activeTab === 'chat' && this.usage.chats.length > 0) {
+              this.chatsCard();
+            }
           }
         }
       }
@@ -384,54 +626,126 @@ struct StorageUsagePage {
       .cachedCount(4)
       .alignListItem(ListItemAlign.Center)
       .padding({ left: SIDE_PADDING, right: SIDE_PADDING })
-      // 上下留白原来是内容列的 padding（随内容滚动），在 List 上对应两个 contentOffset。
-      // 上沿让出状态栏 + 56vp header，否则第一张卡会被 header 压住。
       .contentStartOffset(this.topSafe + 56 + 6)
       .contentEndOffset(this.bottomSafe + 24)
-      .attributeModifier(this.edgeBlur.bind(edgeBlurRadiusOf(edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop) || edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)), this.listViewH, edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop), edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
+      .attributeModifier(this.edgeBlur.bind(
+        edgeBlurRadiusOf(
+          edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop) ||
+          edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)
+        ),
+        this.listViewH,
+        edgeBlurOtherTopOn(this.edgeBlurOn, this.edgeBlurTopOn, this.edgeBlurOtherTop),
+        edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)
+      ))
       .clip(false)
       .onAreaChange((_o: Area, n: Area): void => {
         const h: number = n.height as number;
         if (h > 0 && Math.abs(h - this.listViewH) > 0.5) { this.listViewH = h; }
       });
+
       Column() {
         this.header();
       }
       .width('100%')
       .padding({ top: this.topSafe })
-      .hitTestBehavior(HitTestMode.Transparent)
-    }.width('100%').height('100%').backgroundColor(COLOR_PAGE_BG)
-      .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
+      .hitTestBehavior(HitTestMode.Transparent);
+
+      if (this.limitSheetOpen) {
+        CacheLimitPickerSheet({
+          currentLimit: this.cacheLimit,
+          onDismiss: (): void => { this.limitSheetOpen = false; },
+          onSelect: (limitBytes: number): void => { this.selectCacheLimit(limitBytes); }
+        });
+      }
+
+      if (this.clearConfirmOpen) {
+        ClearCacheConfirmSheet({
+          title: this.clearConfirmTitle,
+          clearSummary: this.clearConfirmSummary,
+          protectedCount: this.protectedCount,
+          showLocalKeep: true,
+          scopeChanged: this.clearScopeChanged,
+          busy: this.actionKey !== '',
+          onDismiss: (): void => { this.clearConfirmOpen = false; },
+          onOpenProtected: (): void => { this.openProtectedGroups(); },
+          onReverify: (): void => {
+            this.syncProtectedState();
+            this.clearSnapshotVersion = protectedChatsVersion();
+            this.clearScopeChanged = false;
+          },
+          onConfirm: (): void => { this.executePendingClear(); }
+        });
+      }
+
+      if (this.clearResultOpen) {
+        ClearCacheResultSheet({
+          freedBytes: this.clearResultFreed,
+          freedKnown: this.clearResultKnown,
+          protectedCount: this.protectedCount,
+          onDismiss: (): void => { this.clearResultOpen = false; }
+        });
+      }
+    }
+    .width('100%').height('100%').backgroundColor(COLOR_PAGE_BG)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
   }
 }
 
-// 按会话占用的一行（原 chatRow）。复用组件；只画，交互在页面的 ListItem 上。
 @Reusable
 @Component
 struct StorageChatRow {
+  @Prop chatId: number = 0;
   @Prop title: string = '';
   @Prop initials: string = '';
+  @Prop avatarPath: string = '';
   @Prop sizeBytes: number = 0;
   @Prop fileCount: number = 0;
+  @Prop isProtected: boolean = false;
   @Prop busy: boolean = false;
 
   build() {
-    Row({ space: 11 }) {
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 40, height: 40 }).fill('#173478F6');
-        Text(this.initials).fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY);
-      }
+    Row({ space: 12 }) {
+      AvatarView({
+        avatarPath: this.avatarPath,
+        initials: this.initials,
+        colorSeed: this.chatId,
+        avatarSize: 42
+      });
       Column({ space: 3 }) {
-        Text(this.title).fontSize(15).fontColor(COLOR_TEXT_PRIMARY).maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis });
-        Text(plural('storage_file_count', this.fileCount, this.fileCount)).fontSize(11).fontColor(COLOR_TEXT_SECONDARY);
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start);
+        Row({ space: 6 }) {
+          Text(this.title).fontSize(15).fontWeight(500).fontColor(COLOR_TEXT_PRIMARY)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+            .layoutWeight(1);
+        }
+        .width('100%');
+        Row({ space: 6 }) {
+          if (this.isProtected) {
+            Row({ space: 3 }) {
+              SymbolGlyph($r('sys.symbol.checkmark_shield')).fontSize(11).fontColor([$r('app.color.dc_ok')]);
+              Text($r('app.string.pg_never_clear')).fontSize(10.5).fontWeight(600).fontColor($r('app.color.dc_ok'));
+            }
+            .padding({ left: 6, right: 6, top: 2, bottom: 2 })
+            .backgroundColor($r('app.color.dc_ok_soft'))
+            .borderRadius(6);
+          }
+          Text(plural('storage_file_count', this.fileCount, this.fileCount))
+            .fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY);
+        }
+        .alignItems(VerticalAlign.Center);
+      }
+      .layoutWeight(1)
+      .alignItems(HorizontalAlign.Start);
+
       if (this.busy) {
         LoadingProgress().width(17).height(17).color(COLOR_PRIMARY);
       } else {
         Text(formatBytes(this.sizeBytes)).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
+        if (this.isProtected) {
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(13).fontColor([COLOR_TEXT_SECONDARY]);
+        }
       }
     }
-    .width('100%').height(62).padding({ left: 12, right: 14 });
+    .width('100%').height(64).padding({ left: 14, right: 14 })
+    .alignItems(VerticalAlign.Center);
   }
 }

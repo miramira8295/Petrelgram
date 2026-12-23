@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "मिनी ऐप से बाहर निकलें"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "नया चैनल"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "चैनल का नाम दर्ज करें"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "चैनल का नाम 128 अक्षरों से अधिक नहीं हो सकता"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "चैनल विवरण 255 अक्षरों से अधिक नहीं हो सकता"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "आप इस खाते के लिए अधिकतम चैनलों की सीमा तक पहुँच चुके हैं"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "चुने गए सब्सक्राइबर चैनल की सीमा से अधिक हैं"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "गोपनीयता सेटिंग्स के कारण कुछ उपयोगकर्ताओं को चैनल में नहीं जोड़ा जा सकता"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "चैनल का नाम अमान्य है। कृपया बदलें और पुनः प्रयास करें"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "चैनल बनाने में विफल। कृपया बाद में पुनः प्रयास करें"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "कम से कम 1 सदस्य चुनें"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "वैकल्पिक · अधिकतम %1$d लोग"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "%1$d प्रारंभिक सब्सक्राइबर चुने गए"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "बनाने के बाद भी सब्सक्राइबर आमंत्रित कर सकते हैं"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "सीमा से %1$d अधिक"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "ग्रुप सदस्य बदलें"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "सब्सक्राइबर बदलें"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "बदलें"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "सब्सक्राइबर आमंत्रित करें"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "वैकल्पिक — बनाने के बाद चैनल प्रबंधन में कभी भी आमंत्रित करें"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d चुने गए — %2$d को हटाएँ"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "एक बार में अधिकतम %1$d लोगों को आमंत्रित कर सकते हैं; आपका पूरा चयन सुरक्षित है"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "सूची बदलें"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "ग्रुप बनाने के लिए कम से कम 1 सदस्य चुनें"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "सदस्य चुनें"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "बनाने की स्थिति अनिश्चित है"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "चैट सूची देखें"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "ग्रुप बन गया"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "चैनल बन गया"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "चैनल बन गया है, लेकिन अभी खुल नहीं सका। पुनः प्रयास के लिए खोलें पर टैप करें"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "प्रारंभिक सब्सक्राइबर"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "चैट प्रकार बदलें"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "आप एक बार में अधिकतम %1$d सब्सक्राइबर आमंत्रित कर सकते हैं"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "आमंत्रण लिंक का उपयोग करें"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "आमंत्रण लिंक देखें"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "ग्रुप बन गया, %1$d लोगों को जोड़ा नहीं जा सका"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "चैनल बन गया, %1$d लोगों को जोड़ा नहीं जा सका"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "चैनल बन गया, सब्सक्राइबर आमंत्रित किए जा रहे हैं"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "%1$d प्रारंभिक सब्सक्राइबर को निमंत्रण भेजा जा रहा है; परिणाम स्वतः अपडेट होगा"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "चैनल बन गया, निमंत्रण की स्थिति अनिश्चित है"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "निमंत्रण में अधिक समय लगा। कृपया चैनल प्रबंधन में सदस्य सूची जाँचें"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s गोपनीयता या अनुमति प्रतिबंधों के कारण नहीं जुड़ सके"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "गोपनीयता सेटिंग्स के कारण कुछ सदस्य ग्रुप में नहीं जुड़ सके"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "गोपनीयता सेटिंग्स के कारण कुछ लोग चैनल में नहीं जुड़ सके"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "ग्रुप प्रबंधन देखें"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "चैनल प्रबंधन देखें"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "चैनल विवरण"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "आमंत्रित किया जा रहा है"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "सब्सक्राइबर जोड़ें"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "संपर्क"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "ग्लोबल खोज"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "चैनल बन गया, आमंत्रण अस्थायी रूप से सीमित हैं"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "आमंत्रण पर अस्थायी सीमा लागू है। बाद में चैनल प्रबंधन में सब्सक्राइबर जांचें"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "चैनल बन गया, शुरुआती आमंत्रण नहीं भेजे जा सके"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "चैनल प्रबंधन से फिर से आमंत्रित करें या आमंत्रण लिंक का उपयोग करें"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "सदस्यों की जांच नहीं हो सकी। कोई आमंत्रण नहीं भेजा गया; कृपया पुनः प्रयास करें"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "%1$d जोड़े गए; %2$d की पुष्टि बाकी, %3$d नहीं भेजे गए"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "%1$d जोड़े गए; %2$d की पुष्टि बाकी"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "%1$d जोड़े गए; शेष %2$d: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "मूल संदेश पर लौटें"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "फ़ॉरवर्ड पर लौटें"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "शेड्यूल रद्द करें"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "चयनित संदेश कॉपी के रूप में नहीं भेजे जा सकते"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "मूल चैट में सामग्री फ़ॉरवर्ड करने पर प्रतिबंध है।"
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "यह संदेश फ़ॉरवर्ड नहीं किया जा सकता"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "फ़ॉरवर्ड नहीं हो सकता"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "जाँचें और जोड़ें"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "केवल वे चैट दिखाए जा रहे हैं जो यह सामग्री प्राप्त कर सकते हैं।"
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "उपलब्ध चैट जाँचे जा रहे हैं"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "जाँच रहा है…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "टिप्पणी हटाएँ"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "चयन साफ़ करें"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "मूल संदेश भेज दिए गए हैं। आप केवल विफल हुई टिप्पणियों को दोबारा भेज सकते हैं।"
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d टिप्पणी नहीं भेजी जा सकी"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "टिप्पणी जोड़ें…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "पुष्टि करें"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "\"%1$s\" को प्राप्तकर्ता सूची में जोड़ा गया"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "अभी तक कोई चैट नहीं"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · अभी तक कोई चैट नहीं"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "आपने पहले चैट नहीं की है। पुष्टि करने पर भेजने की अनुमति जाँची जाएगी और उन्हें सूची में जोड़ा जाएगा।"
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "इस संपर्क को सत्यापित नहीं किया जा सका; सूची में नहीं जोड़ा गया"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "संपर्क"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · संपर्क"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "और खोजें"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "लिंक कॉपी करें"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "लिंक कॉपी नहीं हो सका, कृपया पुनः प्रयास करें"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "केवल वे लोग जिन्हें \"%1$s\" तक पहुँच है, यह संदेश खोल सकते हैं। लिंक से चैट सार्वजनिक नहीं होती।"
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "संदेश लिंक कॉपी करें"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "प्रति आइटम %1$d स्टार्स, केवल इसी बार भेजने के लिए अधिकृत। रद्द करने पर कुछ भी भेजा नहीं जाएगा।"
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "शुल्क विवरण"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 टिप्पणी"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "फ़ॉरवर्ड शुल्क की पुष्टि करें"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "निःशुल्क"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "%1$d संदेश फ़ॉरवर्ड करें"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "%1$d अन्य प्राप्तकर्ता"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d सशुल्क प्राप्तकर्ता"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "टिप्पणी"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d विफल, %2$d भेजे नहीं गए"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "संदेश और टिप्पणी दोनों भेजे गए"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "संदेश भेजे गए, टिप्पणी विफल रही"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d की पुष्टि हुई"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d विफल"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "शुरू नहीं हुआ"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "शेड्यूल किया गया"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "सबमिट हो रहा है"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "समय समाप्त — पहले चैट जाँचें"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "पुष्टि की प्रतीक्षा है"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "चैनल DM · बदलने के लिए टैप करें"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "चैनल DM"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "हटाएँ"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "केवल इसी फ़ोल्डर में खोजा जा रहा है।"
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "टॉपिक"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "केवल उपलब्ध %1$d फ़ॉरवर्ड करें"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "मूल संदेश फ़ॉरवर्ड करें"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "%1$s से फ़ॉरवर्ड किया गया"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "जाँचने के लिए चैट खोलें"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "डिफ़ॉल्ट रूप से भेजने वाले का नाम दिखता है।"
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "भेजने वाले के नाम के बिना कॉपी के रूप में भेजा जाएगा।"
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "यह चैट अभी टेक्स्ट टिप्पणियों की अनुमति नहीं देता। लक्ष्य हटाएँ या टिप्पणी हटाएँ।"
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s टिप्पणियाँ प्राप्त नहीं कर सकता"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "शेड्यूल किए गए फ़ॉरवर्ड में अलग टिप्पणी शामिल नहीं की जा सकती। शेड्यूल रद्द करें या टिप्पणी हटाएँ।"
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s अब चयनित संदेश प्राप्त नहीं कर सकता। आगे बढ़ने के लिए इसे हटाएँ।"
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "अनुमतियाँ बदल गई हैं"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "आगे बढ़ने के लिए असमर्थित लक्ष्य हटाएँ या शेड्यूल रद्द करें।"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "कुछ लक्ष्य शेड्यूलिंग का समर्थन नहीं करते"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "लगभग %1$d सेकंड प्रतीक्षा करें। अन्य लक्ष्यों को अभी भेजा नहीं गया है।"
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "%1$s में स्लो मोड सक्रिय है"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "यह टॉपिक या DM थ्रेड अभी उपलब्ध नहीं है। इसे बदलें या हटाएँ।"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s उपलब्ध नहीं है"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "केवल मीडिया"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "अधिक"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "केवल कुछ परिणाम जाँचे गए हैं। अधिक खोजें या पूरा नाम लिखें।"
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "अभी तक कोई उपयुक्त चैट नहीं मिला"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "%1$d संदेश पर लागू होता है"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "विकल्प"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "फ़ॉरवर्ड विकल्प"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "आपकी पुष्टि के बाद ही शेष %1$d संदेश फ़ॉरवर्ड किए जाएँगे।"
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d संदेश फ़ॉरवर्ड नहीं हो सकते"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "कुछ चैट अनुमतियाँ लोड नहीं हो सकीं; उपलब्ध चैट दिखाए जा रहे हैं"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "%1$d स्टार्स चुकाएँ और भेजें"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "%1$d ★ चुकाएँ"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "केवल फ़ोटो"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "प्रेषक चुनें"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "चैट चुनें"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "टॉपिक चुनें"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "प्रति आइटम शुल्क %1$d से बदलकर %2$d स्टार्स हो गया है। कृपया पुनः पुष्टि करें।"
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "भेजने का शुल्क बदल गया"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "फिर से जाँचें"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "केवल मीडिया कैप्शन हटाता है; अलग टेक्स्ट और टिप्पणी बनी रहती है।"
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "यह लक्ष्य हटाएँ"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%1$d में से %2$d संदेश दोहराए नहीं जा सके"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "प्रतिबंधित संदेश"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d संदेश · %2$d लक्ष्य"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "फ़ॉरवर्ड परिणाम"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "केवल टिप्पणी दोबारा भेजें"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "शेष %1$d पुनः प्रयास करें"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "पुनः खोजें"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "सामग्री की समीक्षा करें"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "डिवाइस में सहेजें"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "केवल आपको दिखाई देता है"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%1$d में से %2$d संदेश सहेजे नहीं गए"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "कस्टम समय"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/MM/DD --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "1 घंटे बाद"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "डिवाइस का स्थानीय समय उपयोग होता है। वापस जाकर शेड्यूल करने के लिए भेजें दबाएँ।"
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "शेड्यूल समय वर्तमान समय के बाद का होना चाहिए"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "अभी भेजें"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "समय चयनकर्ता नहीं खुल सका"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "शेड्यूल करें"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "कल 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "%1$d लक्ष्य के लिए शेड्यूल किया गया"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "खोजें"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "सभी चैट खोजें"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "प्रेषक खोजें"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "स्थानीय रूप से मेल खाने वाले चैट दिखाए जा रहे हैं।"
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "कुछ परिणाम लोड नहीं हो सके"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "टॉपिक खोजें"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s को बिना प्रेषक के नाम वाली कॉपी मिलेगी। अन्य लक्ष्य आपके मौजूदा विकल्पों के अनुसार भेजे जाएँगे।"
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "सीक्रेट चैट में भेजें"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "इस संदेश को सीक्रेट चैट में फ़ॉरवर्ड नहीं किया जा सकता"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "चैट"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "संपर्क"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "%1$d संदेश चयनित"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d चयनित"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "चयनित · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "भेजें"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "भेजने के विकल्प"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "भेजने का समय"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "लक्ष्य %1$d पर भेजा जा रहा है"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "फ़ॉरवर्ड हो रहा है"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "इसे बंद करने से पहले ही भेजे जा चुके संदेश वापस नहीं होंगे।"
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "बिना आवाज़ भेजें"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "प्राप्तकर्ताओं को संदेश मिलने पर कोई सूचना ध्वनि नहीं सुनाई देगी।"
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "मौन"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "स्रोत छिपाया गया"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "संदेश हटा दिया गया है या अनुपलब्ध है"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "इस संदेश को फ़ॉरवर्ड करना प्रतिबंधित है"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "शेड्यूल किए गए संदेश भेजे जाने से पहले फ़ॉरवर्ड नहीं हो सकते"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "मूल चैट"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / आइटम"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "टिप्पणी विफल"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "भेजा गया"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "विफल"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "लंबित"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "%1$d शेष"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "शेड्यूल किया गया"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "भेज रहा है"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "रोका गया"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "सबमिट किया गया"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "चैट जाँचें"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "रोकने से पहले ही भेजे गए संदेश वापस नहीं होंगे। चल रहे अनुरोध पूरे हो सकते हैं; शेष लक्ष्यों को छोड़ दिया जाएगा।"
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "शेष फ़ॉरवर्ड रोकें?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "शेष रोकें"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d अन्य"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d फ़ोटो"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d टेक्स्ट"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d वीडियो"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "पूर्वावलोकन और विकल्प बदलने के लिए टैप करें"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "अनुपलब्ध"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "बंद"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "यह टॉपिक बंद है, भेजा नहीं जा सकता"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "टॉपिक सूची लोड नहीं हो सकी"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "फ़ोरम टॉपिक · बदलने के लिए टैप करें"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "अधिक पूरा नाम लिखने का प्रयास करें।"
+    },
+    {
+      "name": "fw_type_text",
+      "value": "टेक्स्ट"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "यह जाँचने के लिए कि संदेश पहुँचे या नहीं, पहले \"%1$s\" की चैट खोलें।"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "अनिश्चित संदेश स्वतः पुनः नहीं भेजे जाते"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "यह सत्यापित नहीं हो सका कि चयनित संदेश फ़ॉरवर्ड किए जा सकते हैं या नहीं। कृपया पुनः प्रयास करें।"
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "अनुमति जाँच विफल"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "केवल वीडियो"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "चयन बदलें"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "चैट पर वापस जाएं"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "जोड़ने के लिए फ़ोटो कन्फ़र्म करें"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "जारी रखें"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "सीधे भेजें"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "चैट में संपादित करें"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "जांचने के लिए चैट खोलें"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "फिर से भेजें"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "ऑडियो भेजें"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "फ़ाइलें भेजें"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "फ़ाइलें भेजें और आगे बढ़ें"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "एक या अधिक चैट चुनें"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "पहले %1$d जोड़ें और चैट खोलें"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "फ़ाइलें भेजें और पहले %1$d जोड़ें"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "कंपोज़र में अधिकतम %1$d आइटम रह सकते हैं और इस चैट में पहले से %2$d हैं। आगे बढ़ने पर शेष %3$d नहीं जुड़ेंगे।"
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d आइटम"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "केवल %1$d फ़ोटो या वीडियो जोड़े जाएंगे"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "केवल फ़ाइलें भेजें (बिना टेक्स्ट के)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "जोड़ने के लिए आइटम कन्फ़र्म करें"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "कंपोज़र में एक बार में अधिकतम %1$d आइटम रह सकते हैं। आगे बढ़ने पर अतिरिक्त %2$d नहीं जुड़ेंगे।"
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "जोड़े जाएंगे"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "नहीं जोड़े जाएंगे"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "इस चैट के कंपोज़र में पहले से %1$d फ़ोटो या वीडियो हैं। पहले उन्हें भेजें या हटाएं, या सीधे भेजने के लिए कई चैट चुनें।"
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "इस चैट का कंपोज़र भरा है"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "इस चैट के कंपोज़र में पहले से %1$d आइटम हैं, इसलिए फ़ोटो और वीडियो नहीं जोड़े जा सकते। आप केवल फ़ाइलें (बिना कैप्शन) भेज सकते हैं या वापस जा सकते हैं।"
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "उपलब्ध चैट जांचे जा रहे हैं…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "खोज साफ़ करें"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d अटैचमेंट"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d ऑडियो फ़ाइलें"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d फ़ाइलें"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d आइटम"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d फ़ोटो, %2$d वीडियो"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d फ़ोटो"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d वीडियो"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "चैट में संपादित करें"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "तुरंत भेजें"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "एक चैट कंपोज़र में अधिकतम %1$d आइटम रह सकते हैं। अगले चरण में आप जोड़ने के लिए फ़ोटो कन्फ़र्म करेंगे।"
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "तुरंत भेजता है और चैट खोलता है"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "फ़ाइलें तुरंत भेजी जाएंगी; फ़ोटो, वीडियो और टेक्स्ट चैट कंपोज़र में खुलेंगे"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "फ़ाइलें और ऑडियो तुरंत भेजे जाएंगे; फ़ोटो, वीडियो और टेक्स्ट चैट कंपोज़र में खुलेंगे"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "कई चैट में सीधे भेजा जाएगा (%1$d आइटम बैच में भेजे जाएंगे)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "कई चैट में कंपोज़र खोले बिना सीधे भेजा जाएगा"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "केवल अधूरे चैट के लिए फिर प्रयास किया जाएगा। पहले भेजे जा चुके चैट दोहराए नहीं जाएंगे।"
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "आर्काइव"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "ऑडियो"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "फ़ाइल"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "फ़ोटो"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "वीडियो"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "आपके चुने हुए चैट सुरक्षित हैं। चुनना या भेजना जारी रखने के लिए रीलोड करें।"
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d सदस्य"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d फ़ाइलें और %2$d मीडिया आइटम"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "फ़िलहाल कोई भी चैट इस प्रकार की सामग्री भेजने की अनुमति नहीं देता।"
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "कोई चैट उपलब्ध नहीं"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "कोई अन्य कीवर्ड आज़माएं या सभी चैट देखने के लिए खोज साफ़ करें"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "आप अधूरे चैट के लिए फिर से प्रयास कर सकते हैं या चयन बदलने के लिए वापस जा सकते हैं।"
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d चैट में भेजना पूरा नहीं हो सका"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "कैप्शन"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "यह टेक्स्ट फ़ाइल कैप्शन के रूप में भेजा जाएगा।"
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "फ़ोटो या वीडियो के साथ संपादित करने के लिए यह टेक्स्ट चैट कंपोज़र में रखा जाएगा।"
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "मूल टेक्स्ट"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "एक चैट में संपादित करते समय कंपोज़र में एक बार में अधिकतम 9 फ़ोटो या वीडियो रह सकते हैं।"
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "कंपोज़र में टेक्स्ट संपादित करने के लिए एक चैट चुनें; सीधे भेजने के लिए कई चैट चुनें।"
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "शेयर करने के लिए सामग्री"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "भेजने की स्थिति"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "सिस्टम शीट से क्विक शेयर पूरा नहीं हुआ। शेष आइटम सुरक्षित रखे गए हैं—आगे बढ़ने के लिए चैट चुनें।"
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "क्विक शेयर पूरा नहीं हुआ"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "स्रोत ऐप से सामग्री पढ़ी नहीं जा सकी। हो सकता है फ़ाइल हटा दी गई हो या उसका फ़ॉर्मैट समर्थित न हो। स्रोत ऐप पर लौटकर फिर प्रयास करें।"
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "%1$d आइटम शेष"
+    },
+    {
+      "name": "ss_reload",
+      "value": "रीलोड करें"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "%1$d चैट फिर से भेजें"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "सभी चैट में खोजा जा रहा है"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "केवल वर्तमान फ़ोल्डर में खोजा जा रहा है"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "चयन क्रम में %1$d चैट"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "चुने गए चैट"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d चैट चुने गए"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "अधूरा"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "भेजा गया"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "भेजा जा रहा है…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "चैट जांचें"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "प्रतीक्षा में"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "सादा टेक्स्ट"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "टेक्स्ट और लिंक"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "पहले ही भेजे गए आइटम यहां से पूर्ववत नहीं किए जा सकते"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "%1$d चैट में भेजा गया"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "भेजा जा रहा है…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "“%1$s” को भेजा जा रहा है"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "पूरी सामग्री देखने के लिए टैप करें"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "“%1$s” की स्थिति अभी पक्की नहीं है। दोबारा भेजने से पहले चैट खोलकर जांच लें।"
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d चैट की जांच ज़रूरी है"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "मूल संदेश हटा दिया गया है या अब मौजूद नहीं है।"
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "शेड्यूल किए गए संदेश भेजे जाने से पहले फ़ॉरवर्ड नहीं किए जा सकते।"
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "सामान्य कमेंट थ्रेड में सीधे रिपीट फ़ॉरवर्ड समर्थित नहीं है"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "यह उपयोगकर्ता नई चैट प्रतिबंधित करता है, इसलिए आपका खाता सीधे संदेश नहीं भेज सकता।"
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "यह उपयोगकर्ता खाता हटा दिया गया है।"
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "स्रोत और कैप्शन रखकर जारी रखें"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "इस सामग्री को कॉपी के रूप में नहीं भेजा जा सकता, इसलिए मूल स्रोत या कैप्शन हटाया नहीं जा सकता। मूल जानकारी के साथ जारी रखें या रद्द करें।"
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "स्रोत या कैप्शन छिपाया नहीं जा सकता"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d पेड लक्ष्य, इस बार अधिकतम %2$d स्टार्स की अनुमति। रद्द करने पर कुछ भी नहीं भेजा जाएगा।"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "इस उपयोगकर्ता की गोपनीयता सेटिंग्स नई निजी चैट शुरू करने से रोकती हैं।"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "“%1$s” के साथ चैट शुरू नहीं हो सकती"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "चैट की नवीनतम अनुमतियाँ या क्षमताएँ सत्यापित नहीं हो सकीं। लक्ष्य हटाएँ या पुनः प्रयास करें।"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "“%1$s” को सत्यापित नहीं किया जा सका"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "फ़ॉरवर्ड करने से पहले इस चैट के लिए कोई विषय या प्रेषक चुनना आवश्यक है।"
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "“%1$s” के लिए विषय चुनें"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "और लोड करें"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "फ़ॉरवर्ड परिणामों पर लौटें"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "सहेजे गए संदेशों में सबमिट किया गया, पुष्टि की प्रतीक्षा है"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "चैट क्षमताएँ नहीं पढ़ी जा सकीं, कृपया पुनः प्रयास करें"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "संदेश अनुमतियाँ जाँची जा रही हैं…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "पहले वर्तमान संदेश का संपादन पूरा करें या रद्द करें"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "शेयर परिणामों पर वापस जाएँ"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "शेयर भेजने में विफल। कृपया पुनः प्रयास करें"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "%s को सबमिट किया गया"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "पुनः प्रयास मोड: केवल शेष लक्ष्य और अधूरे चरण भेजे जाएँगे। पूर्ण आइटम दोबारा नहीं भेजे जाएँगे।"
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "एक से अधिक चैट चुनने पर यह टेक्स्ट सीधे प्रत्येक चैट में भेजा जाएगा।"
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "आइटम मूल क्रम में प्रत्येक चैट को सीधे भेजे जाएँगे, और कैप्शन केवल पहले आइटम या बैच के साथ जाएगा।"
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "मूल क्रम में सीधे भेजें"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "शेयर करने योग्य सामग्री"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "नए जोड़े गए चैट को पूरी सामग्री मिलेगी; विफल चैट केवल शेष चरण पुनः प्रयास करेंगे"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "केवल ऑडियो भेजें (बिना टेक्स्ट)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "अधिकतम %d आइटम जोड़े जा सकते हैं"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "%d चैट में सबमिट किया गया"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "अपलोड बैकग्राउंड में जारी रह सकते हैं। देखने के लिए किसी चैट पर टैप करें।"
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "बंद करने से पहले सबमिट हुए आइटम रद्द नहीं होंगे; शेष आइटम रुक जाएँगे।"
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "%s हटाएँ"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "यह चैट पहले ही सबमिट हो चुका है या जाँच के लिए लंबित है"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "अब तक जाँचे गए परिणामों में कोई उपलब्ध चैट नहीं है"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "अधिक मिलते-जुलते चैट की भेजने की अनुमति अभी जाँची जानी बाकी है"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "आगे खोजें"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "खोज इंडेक्स अनुपलब्ध है"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "सभी चैट की खोज पूरी नहीं हो सकी। कृपया पुनः प्रयास करें।"
+    },
+    {
+      "name": "ss_retry",
+      "value": "पुनः प्रयास करें"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "कुछ खोज परिणाम लोड नहीं हो सके; उपलब्ध मिलान दिखाए जा रहे हैं"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "शेयर सामग्री पूर्वावलोकन: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "जोड़ने हेतु मीडिया की पुष्टि करें"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, चयनित"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, अचयनित"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "अधिक विकल्प"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "ऐप कैश"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "%d सक्रिय डाउनलोड रद्द करें"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "%d कैश की गई फ़ाइलें हटाएँ (डिवाइस में सहेजी गई फ़ाइलें सुरक्षित रहेंगी)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "%d संरक्षित समूह कैश आइटम अपने आप छोड़ दिए जाएँगे"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "%d आइटम हटाएँ?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "%d हटाएँ"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "%d सहेजें"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "हटाते समय %d संरक्षित आइटम छोड़ दिए जाएँगे"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "कैश हटाया नहीं जा सकता"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "यह समूह संरक्षित है। हटाने के लिए पहले इसे अपवादों से निकालें।"
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "जारी रखें"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "केवल इस डाउनलोड के लिए मोबाइल डेटा का उपयोग किया जाएगा। आपकी «बैकग्राउंड कैश केवल Wi‑Fi पर» सेटिंग नहीं बदलेगी।"
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "इस बार मोबाइल डेटा का उपयोग करें?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "%s स्थान खाली हुआ"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "डिवाइस में सहेजी गई फ़ाइलें सुरक्षित रखी गईं"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "%d संरक्षित समूहों का कैश और डिवाइस में सहेजी गई फ़ाइलें सुरक्षित रखी गईं"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "कैश साफ़ हो गया। स्टोरेज उपयोग की पुनः गणना हो रही है…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "कैश साफ़ हो गया"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "हमेशा सुरक्षित रहेगा"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "इस बार साफ़ होगा"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "डिवाइस में सहेजी गई फ़ाइलें"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "संरक्षित समूहों के बाहर की सभी कैश फ़ाइलें"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "फिर से जाँचें"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "संरक्षित समूहों की सूची बदल गई है। आगे बढ़ने से पहले कृपया अद्यतन सफ़ाई दायरा फिर से जाँच लें।"
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "सफ़ाई का दायरा अपडेट हुआ"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "खोज साफ़ करें"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "सक्रिय डाउनलोड अपने आप छोड़ दिए जाते हैं"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "यह फ़ाइल संरक्षित समूह «%s» में भी मौजूद है, इसलिए गलती से हटने से बचाने के लिए इसे सीधे नहीं हटाया जा सकता।"
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "अपवाद प्रबंधित करें"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "यह फ़ाइल किसी अन्य संरक्षित समूह में भी है"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "समझ गया"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "संरक्षित समूह प्रबंधित करें"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "कोई नेटवर्क कनेक्शन नहीं है। इंटरनेट जुड़ने पर डाउनलोड फिर से शुरू हो जाएँगे।"
+    },
+    {
+      "name": "dc_options_title",
+      "value": "डाउनलोड विकल्प"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "सामान्य कैश सीमा %s है। संरक्षित समूह अलग रखे जाते हैं, इसलिए कुल उपयोग इस सीमा से अधिक हो सकता है।"
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "स्रोत समूह को सुरक्षित करें (कभी साफ़ न हो)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "चयनित"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "डाउनलोड हो रहा है…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "रुका हुआ"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "नेटवर्क की प्रतीक्षा"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Wi‑Fi की प्रतीक्षा"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "सभी प्रकार दिखाएँ"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "संरक्षित समूह जोड़ें"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "चुने गए"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "समूह जोड़ें"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "समूह चुनें"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "संरक्षित समूह जोड़ें"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "%d संरक्षित समूह जोड़े गए"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "पहले से जुड़ा"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "आर्काइव"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "संरक्षित समूहों की सूची पढ़ी नहीं जा सकी; सफ़ाई और हटाना अस्थायी रूप से रोका गया है"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "संरक्षित समूह"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "इस समूह से आगे कैश होने वाली फ़ाइलें अपने आप सुरक्षित रहेंगी।"
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "अभी दिखाने के लिए कोई डाउनलोड रिकॉर्ड नहीं है"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "समूह कैश विवरण"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "वे समूह जोड़ें जिनकी फ़ाइलें आप ऑफ़लाइन सुरक्षित रखना चाहते हैं; कैश साफ़ करते समय इन्हें हमेशा छोड़ दिया जाएगा।"
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "अभी कोई संरक्षित समूह नहीं है"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "«कभी साफ़ न हो» पर सेट किया गया"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "वर्तमान समूह कैश"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "मैन्युअल कैश सफ़ाई, सामूहिक हटाना और कैश आकार सीमा इन समूहों को छोड़ देंगे (निजी चैट और चैनल शामिल नहीं हैं)।"
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "कभी न साफ़ होने वाला समूह कैश"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "संरक्षित रखें"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "संरक्षित समूहों के कैश को गलती से हटने से बचाने के लिए, कैश साफ़ करना और हटाना अस्थायी रूप से रोका गया है। कृपया पुनः प्रयास करें।"
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "संरक्षित समूह पढ़े नहीं जा सके"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d सदस्य"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "कभी साफ़ न हो"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "मैन्युअल सफ़ाई और कैश सीमा में यह समूह छोड़ा जाएगा"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "जोड़ने के लिए कोई उपयुक्त समूह उपलब्ध नहीं है"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "सेट नहीं"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "केवल गैर-संरक्षित चैट पर लागू होता है"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "केवल सामान्य कैश पर लागू होता है; संरक्षित समूह अलग रखे जाते हैं, इसलिए कुल कैश इस सीमा से अधिक हो सकता है।"
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "सामान्य कैश सीमा"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "«%s» को «कभी साफ़ न हो» के रूप में सेट किया गया"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "फिर से पढ़ें"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "अपवाद से हटाएँ"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "मौजूदा फ़ाइलें तुरंत नहीं हटाई जाएँगी, लेकिन यह समूह फिर से मैन्युअल सफ़ाई और कैश सीमा के दायरे में आ जाएगा।"
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "«%s» को अपवादों से हटाएँ?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "संरक्षित समूहों से हटाया गया"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "पुनः"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "सहेजना विफल रहा। आपका चयन सुरक्षित है — कृपया पुनः प्रयास करें।"
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "समूह खोजें"
+    },
+    {
+      "name": "pg_title",
+      "value": "संरक्षित समूह"
     }
   ]
 }

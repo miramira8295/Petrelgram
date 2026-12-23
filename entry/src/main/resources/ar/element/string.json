@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "إنهاء التطبيق المصغّر"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "قناة جديدة"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "أدخل اسم القناة"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "لا يمكن أن يتجاوز اسم القناة 128 حرفًا"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "لا يمكن أن يتجاوز وصف القناة 255 حرفًا"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "وصلت إلى الحد الأقصى لعدد القنوات لهذا الحساب"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "عدد المشتركين المحددين يتجاوز حد القناة"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "لا يمكن إضافة بعض المستخدمين إلى القناة بسبب إعدادات الخصوصية"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "اسم القناة غير صالح. يرجى تعديله والمحاولة مجددًا"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "تعذر إنشاء القناة. يرجى المحاولة لاحقًا"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "اختر عضوًا واحدًا على الأقل"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "اختياري · حتى %1$d شخص"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "تم تحديد %1$d من المشتركين الأوائل"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "يمكنك دعوة المشتركين بعد الإنشاء"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "تجاوز الحد بمقدار %1$d"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "تعديل أعضاء المجموعة"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "تعديل المشتركين"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "تعديل"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "دعوة المشتركين"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "يمكنك التخطي والدعوة لاحقًا من إدارة القناة في أي وقت"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "تم تحديد %1$d — يرجى إزالة %2$d"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "الحد الأقصى %1$d شخص لكل دعوة؛ تم الاحتفاظ بكامل اختيارك"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "تعديل القائمة"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "اختر عضوًا واحدًا على الأقل لإنشاء المجموعة"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "اختيار الأعضاء"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "حالة الإنشاء غير مؤكدة"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "عرض قائمة المحادثات"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "تم إنشاء المجموعة"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "تم إنشاء القناة"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "تم إنشاء القناة، لكن تعذر فتحها الآن. اضغط على «فتح» لإعادة المحاولة"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "المشتركون الأوائل"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "تبديل نوع الإنشاء"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "يمكنك دعوة ما يصل إلى %1$d مشترك في المرة الواحدة"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "استخدم رابط دعوة"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "عرض روابط الدعوة"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "تم إنشاء المجموعة، وتعذرت إضافة %1$d"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "تم إنشاء القناة، وتعذرت إضافة %1$d"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "تم إنشاء القناة، جارٍ دعوة المشتركين"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "جارٍ إرسال الدعوات إلى %1$d مشترك؛ سيتم تحديث النتيجة تلقائيًا"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "تم إنشاء القناة، ونتيجة الدعوة غير مؤكدة"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "استغرق طلب الدعوة وقتًا طويلًا. يرجى مراجعة قائمة الأعضاء في إدارة القناة"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "تعذرت إضافة %1$s بسبب قيود الخصوصية أو الصلاحيات"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "تعذرت إضافة بعض الأعضاء إلى المجموعة بسبب إعدادات الخصوصية"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "تعذرت إضافة بعض الأشخاص إلى القناة بسبب إعدادات الخصوصية"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "فتح إدارة المجموعة"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "فتح إدارة القناة"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "وصف القناة"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "جارٍ الدعوة"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "إضافة مشتركين"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "جهات الاتصال"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "البحث العام"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "تم إنشاء القناة، والدعوات محدودة مؤقتًا"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "تم تقييد الدعوات مؤقتًا. راجع المشتركين لاحقًا في إدارة القناة"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "تم إنشاء القناة، وتعذر إرسال الدعوات الأولية"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "أعد دعوة المشتركين أو استخدم رابط دعوة من إدارة القناة"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "تعذر التحقق من الأعضاء. لم تُرسل أي دعوات؛ يُرجى المحاولة مجددًا"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "تمت إضافة %1$d؛ بانتظار التحقق من %2$d، ولم يُرسل إلى %3$d"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "تمت إضافة %1$d؛ بانتظار التحقق من %2$d"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "تمت إضافة %1$d؛ المتبقي %2$d: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "العودة إلى الرسالة"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "العودة إلى لوحة التوجيه"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "إلغاء الجدولة"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "الرسائل المحددة لا تدعم الإرسال كنسخة"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "المحادثة الأصلية تقيّد إعادة توجيه المحتوى."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "لا يُسمح بإعادة توجيه هذه الرسالة"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "تعذرت إعادة التوجيه"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "التحقق والإضافة"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "تُعرض فقط المحادثات التي يمكنها استقبال هذا المحتوى."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "جاري فحص المحادثات المتاحة"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "جاري الفحص…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "إزالة التعليق"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "مسح التحديد"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "تم إرسال الرسائل الأصلية. يمكنك إعادة إرسال التعليقات التي تعذر إرسالها فقط."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "فشل إرسال %1$d تعليق"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "إضافة تعليق…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "تأكيد الاختيار"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "تمت إضافة «%1$s» إلى المستلمين"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "لا توجد محادثة بعد"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · لا توجد محادثة بعد"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "لم تتحدثا من قبل. أكّد للتحقق من إمكانية الإرسال وإضافته إلى القائمة المحددة."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "تعذر التحقق من جهة الاتصال هذه؛ لم تتم إضافتها"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "جهة اتصال"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · جهة اتصال"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "متابعة البحث"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "نسخ الرابط"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "فشل نسخ الرابط، يُرجى المحاولة مجدداً"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "يمكن فقط لمن لديهم صلاحية الوصول إلى «%1$s» فتح هذه الرسالة. لا يجعل الرابط المحادثة عامة."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "نسخ رابط الرسالة"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d نجوم لكل عنصر، مُصرّح بها لهذا الإرسال فقط. لن يُرسل أي شيء عند الإلغاء."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "تفاصيل التكلفة"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "تعليق واحد"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "تأكيد رسوم إعادة التوجيه"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "مجاني"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "إعادة توجيه %1$d رسالة"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "%1$d مستلم آخر"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d مستلم مدفوع"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "التعليق"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "فشل %1$d، لم يُرسل %2$d"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "تم إرسال الرسائل والتعليق"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "أُرسلت الرسائل وفشل التعليق"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "تم تأكيد %1$d"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "فشل إرسال %1$d"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "لم يبدأ بعد"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "تمت الجدولة"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "جاري الإرسال"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "انتهت المهلة — تحقق من المحادثة أولاً"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "بانتظار تأكيد الإرسال"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "رسائل القناة المباشرة · انقر للتغيير"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "رسالة قناة مباشرة"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "استبعاد"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "البحث داخل هذا المجلد فقط."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "الموضوعات"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "توجيه %1$d متاحة فقط"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "توجيه الرسالة الأصلية"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "مُعاد توجيهها من %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "الانتقال للمحادثة للتحقق"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "يُعرض اسم المُرسِل افتراضياً."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "تُرسل كنسخة دون عرض اسم المُرسِل."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "لا تسمح هذه المحادثة بالتعليقات النصية حالياً. أزِل الهدف أو أزِل التعليق."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "لا يمكن لـ %1$s استقبال التعليقات"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "لا تدعم إعادة التوجيه المجدولة إرفاق تعليق منفصل. ألغِ الجدولة أو أزِل التعليق."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "لم يعد بإمكان %1$s استقبال الرسائل المحددة. أزِله للمتابعة."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "تغيّرت أذونات الهدف"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "أزِل الأهداف غير المتوافقة أو ألغِ الجدولة قبل تأكيد الإرسال."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "بعض الأهداف لا تدعم الجدولة"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "يلزم الانتظار قرابة %1$d ث. لم يتم الإرسال إلى بقية الأهداف بعد."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "الوضع البطيء مفعّل في %1$s"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "هذا الموضوع أو سلسلة الرسائل المباشرة غير متاح حالياً. غيّره أو أزِله."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s غير متاح حالياً"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "الوسائط فقط"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "المزيد"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "تم فحص جزء من النتائج فقط. يمكنك متابعة البحث أو كتابة اسم أكثر اكتمالاً."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "لم يتم العثور على محادثات مطابقة بعد"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "ينطبق على %1$d رسالة"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "خيارات"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "خيارات إعادة التوجيه"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "لن تُستكمل إعادة توجيه بقية الرسائل (%1$d) إلا بعد تأكيدك."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "تعذرت إعادة توجيه %1$d رسالة"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "تعذر فحص أذونات بعض المحادثات؛ يتم عرض القائمة المتاحة"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "دفع %1$d نجوم وإرسال"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "دفع %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "الصور فقط"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "اختيار المُرسِل"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "اختيار المحادثات"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "اختيار الموضوع"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "تغيّر السعر من %1$d إلى %2$d نجوم لكل عنصر. يُرجى التأكيد مجدداً."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "تغيّر سعر الإرسال"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "إعادة الفحص"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "يزيل تسميات الوسائط فقط؛ ويُبقي النصوص المستقلة والتعليق."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "إزالة هذا الهدف"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "تعذر تكرار %2$d من أصل %1$d رسالة"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "رسالة مقيّدة"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d رسالة · %2$d هدف"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "نتائج إعادة التوجيه"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "إعادة إرسال التعليق فقط"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "إعادة محاولة %1$d المتبقية"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "إعادة البحث"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "مراجعة المحتوى"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "حفظ على الجهاز"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "مرئي لك فقط"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "لم يتم حفظ %2$d من أصل %1$d رسالة"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "وقت مخصص"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/MM/DD --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "بعد ساعة واحدة"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "يُستخدم توقيت الجهاز المحلي. عُد واضغط على إرسال لتأكيد الجدولة."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "يجب أن يكون وقت الجدولة بعد الوقت الحالي"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "إرسال الآن"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "تعذر فتح منتقي الوقت"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "جدولة الإرسال"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "غداً 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "تمت جدولة الإرسال لـ %1$d هدف"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "بحث"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "البحث في كل المحادثات"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "البحث عن المُرسِلين"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "تم عرض المحادثات المطابقة محلياً."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "تعذر تحميل بعض النتائج"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "البحث في الموضوعات"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "سيتلقى %1$s نسخة دون اسم المُرسِل. ستحتفظ الأهداف الأخرى بخياراتك الحالية."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "إرسال إلى محادثة سرية"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "لا يُسمح بإعادة توجيه هذه الرسالة إلى محادثة سرية"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "المحادثات"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "جهات الاتصال"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "تم تحديد %1$d رسالة"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "تم تحديد %1$d"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "المحددة · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "إرسال"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "طريقة الإرسال"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "وقت الإرسال"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "جاري الإرسال إلى الهدف %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "جاري إعادة التوجيه"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "الرسائل التي تم إرسالها لن تُسحب عند الإغلاق."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "إرسال بصمت"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "لن يسمع المستلمون صوت إشعار عند الاستلام."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "بصمت"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "تم إخفاء المصدر"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "الرسالة الأصلية محذوفة أو غير متوفرة"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "إعادة التوجيه مقيّدة لهذه الرسالة"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "لا يمكن إعادة توجيه الرسائل المجدولة قبل إرسالها"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "المحادثة الأصلية"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / رسالة"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "فشل التعليق"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "تم الإرسال"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "فشل الإرسال"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "قيد الانتظار"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "متبقٍ %1$d"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "مجدولة"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "جاري الإرسال"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "متوقف"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "تم التقديم"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "تحقق من المحادثة"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "لن يؤدي الإيقاف إلى سحب الرسائل المرسلة بالفعل. قد تكتمل الطلبات الجارية، وسيتم تخطي الأهداف التي لم تبدأ بعد."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "إيقاف الإرسال المتبقي؟"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "إيقاف المتبقي"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d عناصر أخرى"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d صورة"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d رسالة نصية"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d فيديو"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "انقر للمعاينة وتغيير الخيارات"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "غير متاح مؤقتاً"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "مغلق"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "هذا الموضوع مغلق ولا يمكن الإرسال إليه"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "تعذر تحميل قائمة الموضوعات"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "موضوع مجموعة · انقر للتغيير"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "جرّب إدخال اسم أكثر اكتمالاً."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "نص"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "افتح محادثة «%1$s» أولاً للتحقق مما إذا كانت الرسائل قد وصلت."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "لن تُعاد محاولة الرسائل غير المؤكدة تلقائياً"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "تعذر التحقق مما إذا كان يمكن إعادة توجيه الرسائل المحددة. يُرجى المحاولة لاحقاً."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "تعذر التحقق من الأذونات"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "الفيديو فقط"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "تعديل التحديد"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "العودة إلى المحادثات"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "تأكيد الصور المراد إضافتها"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "متابعة"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "إرسال مباشر"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "تعديل في المحادثة"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "فتح المحادثة للتحقق"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "إعادة الإرسال"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "إرسال صوت"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "إرسال ملفات"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "إرسال الملفات والمتابعة"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "يمكن تحديد محادثة أو أكثر"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "إضافة أول %1$d وفتح المحادثة"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "إرسال الملفات وإضافة أول %1$d"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "يتسع محرر الرسائل لـ %1$d عنصرًا كحد أقصى، وتحتوي هذه المحادثة بالفعل على %2$d. عند المتابعة، لن تتم إضافة الـ %3$d المتبقية."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d عنصر"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "ستتم إضافة %1$d من الصور أو الفيديوهات فقط"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "إرسال الملفات فقط (بدون نص)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "تأكيد عدد العناصر"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "يتسع محرر الرسائل لـ %1$d عنصرًا كحد أقصى في المرة الواحدة. عند المتابعة، لن تتم إضافة العناصر الإضافية (%2$d)."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "ستتم الإضافة"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "لن تتم الإضافة"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "يحتوي محرر هذه المحادثة بالفعل على %1$d صورة أو فيديو. أرسلها أو أزلها أولاً، أو حدد عدة محادثات للإرسال المباشر."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "محرر هذه المحادثة ممتلئ"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "يحتوي محرر هذه المحادثة بالفعل على %1$d عنصرًا، لذا لا يمكن إضافة الصور والفيديوهات. يمكنك إرسال الملفات فقط (بدون شرح) أو الرجوع."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "جارٍ التحقق من المحادثات المتاحة…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "مسح البحث"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d مرفق"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d ملف صوتي"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d ملف"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d عنصر"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d صورة، %2$d فيديو"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d صورة"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d فيديو"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "تعديل في المحادثة"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "إرسال فوري"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "يتسع محرر المحادثة الواحدة لـ %1$d عنصرًا كحد أقصى. في الخطوة التالية ستؤكد الصور المراد إضافتها."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "يُرسل فورًا ويفتح المحادثة"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "تُرسل الملفات فورًا؛ وتُدرج الصور والفيديوهات والنص في محرر المحادثة"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "تُرسل الملفات والصوتيات فورًا؛ وتُدرج الصور والفيديوهات والنص في محرر المحادثة"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "تُرسل المحادثات المتعددة مباشرة (سيتم إرسال %1$d عنصرًا على دفعات)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "تُرسل المحادثات المتعددة مباشرة دون فتح المحرر"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "تتم إعادة محاولة المحادثات غير المكتملة فقط، ولن يُكرر إرسال ما تم إرساله."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "أرشيف"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "صوت"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "ملف"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "صورة"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "فيديو"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "تم الاحتفاظ بالمحادثات المحددة. أعد التحميل لمتابعة الاختيار أو الإرسال."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d عضو"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d ملف و%2$d عنصر وسائط"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "لا توجد محادثات تسمح بإرسال هذا النوع من المحتوى حاليًا."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "لا توجد محادثات متاحة"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "جرّب كلمة أخرى أو امسح البحث لعرض جميع المحادثات"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "يمكنك إعادة محاولة المحادثات غير المكتملة أو الرجوع لتعديل التحديد."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "تعذّر إتمام الإرسال إلى %1$d محادثة"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "النص المرفق"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "سيتم إرسال النص كشرح مرفق مع الملف."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "سيُدرج النص في محرر المحادثة لتعديله وإرساله مع الصور أو الفيديوهات."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "النص الأصلي"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "عند التعديل في محادثة واحدة، يتسع المحرر لـ 9 صور أو فيديوهات كحد أقصى في المرة الواحدة."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "اختر محادثة واحدة لتعديل النص في المحرر، أو اختر عدة محادثات للإرسال المباشر."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "المحتوى المراد مشاركته"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "حالة الإرسال"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "لم تكتمل المشاركة السريعة من لوحة النظام. تم الاحتفاظ بالعناصر المتبقية — اختر المحادثات للمتابعة."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "لم تكتمل المشاركة السريعة"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "تعذّرت قراءة المحتوى من التطبيق المصدر. قد يكون الملف قد نُقل أو أن تنسيقه غير مدعوم. ارجع إلى التطبيق المصدر وحاول مجددًا."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "متبقٍ %1$d عنصر"
+    },
+    {
+      "name": "ss_reload",
+      "value": "إعادة التحميل"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "إعادة محاولة %1$d محادثة"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "البحث في جميع المحادثات"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "البحث في المجلد الحالي فقط"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "%1$d محادثة بترتيب التحديد"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "المحادثات المحددة"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "تم تحديد %1$d محادثة"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "غير مكتمل"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "تم الإرسال"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "جارٍ الإرسال…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "تحقق من المحادثة"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "في الانتظار"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "نص عادي"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "نص ورابط"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "لا يمكن التراجع عن العناصر المرسلة من هنا"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "تم الإرسال إلى %1$d محادثة"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "جارٍ الإرسال…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "جارٍ الإرسال إلى «%1$s»"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "انقر لمعاينة المحتوى بالكامل"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "لم تتأكد حالة «%1$s» بعد. افتح المحادثة للتحقق قبل إعادة الإرسال."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d محادثة تحتاج إلى تحقق"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "تم حذف الرسالة الأصلية أو لم تعد موجودة."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "لا يمكن إعادة توجيه الرسائل المجدولة قبل إرسالها."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "التكرار المباشر داخل سلسلة تعليقات عادية غير مدعوم"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "يقيّد هذا المستخدم المحادثات الجديدة، لذلك لا يمكن لحسابك مراسلته مباشرة."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "تم حذف حساب هذا المستخدم."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "المتابعة مع المصدر والتسمية التوضيحية"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "لا يمكن إرسال هذا المحتوى كنسخة، لذا لا يمكن إخفاء المصدر أو إزالة التسمية التوضيحية. يمكنك المتابعة بالمعلومات الأصلية أو الإلغاء."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "تعذّر إخفاء المصدر أو التسمية"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d وجهات مدفوعة، بحد أقصى %2$d نجمة لهذا الإرسال. عند الإلغاء لن يتم إرسال أي شيء."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "تمنع إعدادات خصوصية هذا المستخدم بدء محادثة خاصة."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "تعذّر بدء المحادثة مع «%1$s»"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "تعذّر التحقق من أحدث الصلاحيات أو خصائص المحادثة. أزل هذه الوجهة أو أعد المحاولة."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "تعذّر التحقق من «%1$s»"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "تتطلب هذه المحادثة اختيار موضوع أو مرسِل محدد قبل إعادة التوجيه."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "اختر موضوعًا لـ «%1$s»"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "تحميل المزيد"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "العودة إلى نتائج إعادة التوجيه"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "تم الإرسال إلى الرسائل المحفوظة، بانتظار التأكيد"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "تعذّر قراءة خصائص المحادثة، يرجى المحاولة مرة أخرى"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "جارٍ التحقق من صلاحيات الرسالة…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "أنهِ أو ألغِ تعديل الرسالة الحالية أولاً"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "العودة إلى نتائج المشاركة"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "تعذر إرسال المشاركة، يُرجى المحاولة مجدداً"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "تم الإرسال إلى %s"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "وضع إعادة المحاولة: سيتم إرسال العناصر المتبقية فقط ولن تُعاد العناصر المكتملة."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "عند اختيار عدة محادثات، سيُرسل النص مباشرة إلى كل محادثة."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "ستُرسل العناصر مباشرة بالترتيب الأصلي إلى كل محادثة مع إرفاق الوصف بالعنصر أو المجموعة الأولى فقط."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "إرسال مباشر بالترتيب الأصلي"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "المحتوى المراد مشاركته"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "المحادثات المضافة حديثاً ستستلم كامل المحتوى، والفاشلة ستعيد الخطوات المتبقية فقط"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "إرسال الصوت فقط (بدون نص)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "يمكن إضافة حتى %d عناصر"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "تم الإرسال إلى %d محادثات"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "قد يستمر الرفع في الخلفية. انقر على أي محادثة للعرض."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "الإغلاق لن يتراجع عن العناصر المُرسلة، وستتوقف العناصر المتبقية."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "إزالة %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "تم إرسال هذه المحادثة بالفعل أو هي بانتظار التحقق"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "لا توجد محادثات متاحة في النتائج المفحوصة حتى الآن"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "هناك المزيد من المحادثات المطابقة لم تُفحص صلاحيات الإرسال لها بعد"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "متابعة البحث"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "فهرس البحث غير متاح حالياً"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "تعذر إكمال البحث في جميع المحادثات. يُرجى إعادة المحاولة."
+    },
+    {
+      "name": "ss_retry",
+      "value": "إعادة المحاولة"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "تعذر تحميل بعض نتائج البحث؛ يتم عرض النتائج المتاحة"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "معاينة المحتوى المشارك: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "تأكيد الوسائط المضافة"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s، محدد"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s، غير محدد"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "المزيد من الإجراءات"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "ذاكرة التطبيق المؤقتة"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "إلغاء %d من التنزيلات النشطة"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "حذف %d من الملفات المخزنة مؤقتًا (تبقى النسخ المحفوظة محليًا)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "تم تخطي %d من عناصر الذاكرة المؤقتة للمجموعات المحمية تلقائيًا"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "حذف %d من العناصر؟"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "حذف %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "حفظ %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "سيتخطى الحذف %d من العناصر المحمية"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "تعذّر حذف الذاكرة المؤقتة"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "هذه المجموعة محمية ولا تُمسح أبدًا. أزلها من الاستثناءات أولاً للحذف."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "متابعة التنزيل"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "استخدام بيانات الجوال لهذه المهمة فقط، ولن يتغير إعداد «التخزين المؤقت في الخلفية عبر Wi‑Fi فقط»."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "استخدام بيانات الجوال هذه المرة؟"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "تم تحرير %s من المساحة"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "تم الاحتفاظ بالملفات المحفوظة على الجهاز"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "تم الاحتفاظ بذاكرة %d من المجموعات المحمية والملفات المحفوظة على الجهاز"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "تم مسح الذاكرة المؤقتة، جارٍ إعادة حساب المساحة المستخدمة…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "اكتمل المسح"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "يُحتفظ به دائمًا"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "سيتم مسحه"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "الملفات المحفوظة على الجهاز"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "جميع الملفات المخزنة مؤقتًا خارج المجموعات المحمية"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "إعادة المراجعة"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "طرأ تغيير على قائمة المجموعات المحمية. يُرجى مراجعة نطاق المسح المحدّث قبل المتابعة."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "تم تحديث نطاق المسح"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "مسح البحث"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "يتم تخطي التنزيلات النشطة تلقائيًا"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "هذا الملف موجود أيضًا في المجموعة المحمية «%s»، ولا يمكن حذفه مباشرة لتجنب الحذف غير المقصود."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "إدارة الاستثناءات"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "لهذا الملف مصدر محمي آخر"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "فهمت"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "إدارة المجموعة المحمية"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "لا يوجد اتصال بالإنترنت. ستُستأنف التنزيلات عند عودة الاتصال."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "خيارات التنزيل"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "حد الذاكرة المؤقتة العادية هو %s. تُحفظ المجموعات المحمية بشكل منفصل، لذا قد يتجاوز الإجمالي هذا الحد."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "حماية مجموعة المصدر (عدم المسح أبدًا)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "محدد"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "جارٍ التنزيل…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "متوقف مؤقتًا"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "بانتظار الاتصال بالشبكة"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "بانتظار Wi‑Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "عرض جميع الأنواع"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "إضافة مجموعات محمية"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "إضافة"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "مجموعات"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "اختر المجموعات"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "إضافة مجموعات محمية"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "تمت إضافة %d من المجموعات المحمية"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "مضاف بالفعل"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "مؤرشف"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "تعذّرت قراءة قائمة المجموعات المحمية، وتم إيقاف المسح والحذف مؤقتًا"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "مجموعات محمية"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "ستُحمى الملفات المخزنة مؤقتًا من هذه المجموعة تلقائيًا من الآن فصاعدًا."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "لا توجد سجلات تنزيل لعرضها بعد"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "تفاصيل ذاكرة المجموعة المؤقتة"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "أضف المجموعات التي ترغب في الاحتفاظ بملفاتها دون اتصال، وسيتم تخطيها دائمًا عند مسح الذاكرة المؤقتة."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "لا توجد مجموعات محمية بعد"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "تم التعيين على عدم المسح أبدًا"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "حجم ذاكرة المجموعة المؤقتة"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "سيتخطى المسح اليدوي والحذف الجماعي وحد حجم الذاكرة المؤقتة هذه المجموعات (تُستثنى الدردشات الخاصة والقنوات)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "ذاكرة المجموعات التي لا تُمسح أبدًا"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "الإبقاء ضمن الحماية"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "لمنع حذف ذاكرة المجموعات المحمية عن طريق الخطأ، تم إيقاف المسح والحذف مؤقتًا. يُرجى إعادة المحاولة."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "تعذّرت قراءة المجموعات المحمية"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d عضو"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "عدم المسح أبدًا"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "يُتخطى عند المسح اليدوي وحد الذاكرة المؤقتة"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "لا توجد مجموعات متاحة للإضافة"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "غير معيّن"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "ينطبق على المحادثات غير المحمية فقط"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "ينطبق على الذاكرة المؤقتة العادية فقط؛ تُحفظ المجموعات المحمية بشكل منفصل وقد يتجاوز الإجمالي هذا الحد."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "حد الذاكرة المؤقتة العادية"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "تم تعيين «%s» لعدم المسح أبدًا"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "إعادة القراءة"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "إزالة من الاستثناءات"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "لن تُحذف الملفات الحالية فورًا، ولكن ستخضع ذاكرة هذه المجموعة مجددًا للمسح اليدوي وحد الذاكرة المؤقتة."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "إزالة «%s» من الاستثناءات؟"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "تمت الإزالة من المجموعات المحمية"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "إعادة محاولة إضافة"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "تعذّر الحفظ. تم الاحتفاظ باختيارك، يُرجى إعادة المحاولة."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "البحث في المجموعات"
+    },
+    {
+      "name": "pg_title",
+      "value": "المجموعات المحمية"
     }
   ]
 }

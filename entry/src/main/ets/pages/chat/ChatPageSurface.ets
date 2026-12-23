@@ -5,6 +5,8 @@ import { InlineResultsBar, StickerSuggestionBar } from './ComposerStrips';
 import { MentionItem, CommandItem } from '../../store/InputSuggestions';
 import { InlineResultRow } from '../../store/BotApi';
 import { ScrollFab } from './ScrollFab';
+import { ChatFabPlacement } from './ChatFabPlacement';
+import { UIContext } from '@kit.ArkUI';
 import { UnreadMentionSession } from './UnreadMentionSession';
 import { SearchSession } from './SearchSession';
 import { COLOR_PRIMARY } from '../../util/theme';
@@ -30,6 +32,8 @@ export struct ChatPageSurface {
   @Param screenW: number = 360;
   // 页面是否在屏上（NavDestination.onShown/onHidden）→ 背景层的 pin 生命周期。
   @Param surfaceActive: boolean = true;
+  // 现有 chatMotionAllowed 已涵盖导航、应用前后台和全屏查看器。
+  @Param chatInteractive: boolean = false;
   @Param screenH: number = 0;
   @Param chatBgPattern: number = 0;
   @Param chatBgDim: number = 0;
@@ -61,6 +65,31 @@ export struct ChatPageSurface {
   @Event onPickInline: (row: InlineResultRow) => void = (_row: InlineResultRow): void => {};
   @Event onPickSticker: (fileId: number) => void = (_fileId: number): void => {};
   @Event onReturnTap: () => void = (): void => {};
+
+  private readonly fab: ChatFabPlacement = new ChatFabPlacement((): UIContext => this.getUIContext());
+
+  @Computed
+  private get showArrow(): boolean {
+    return this.hasReturnTarget && this.floatingActionsAllowed();
+  }
+
+  @Computed
+  private get showMention(): boolean {
+    return this.unreadMentions.count > 0 && this.floatingActionsAllowed();
+  }
+
+  aboutToAppear(): void {
+    this.syncFab();
+  }
+
+  @Monitor('chatInteractive', 'showArrow', 'showMention')
+  private syncFab(): void {
+    this.fab.sync(this.chatInteractive, this.showArrow, this.showMention);
+  }
+
+  aboutToDisappear(): void {
+    this.fab.dispose();
+  }
 
   @Builder
   private bottomSuggestions() {
@@ -127,24 +156,35 @@ export struct ChatPageSurface {
     // Retain one return button per surface; toggling the return target no
     // longer builds a V1 subtree during a fling. Absolute bottom alignment
     // keeps a mention-only button at the original bottom position.
-    Stack({ alignContent: Alignment.BottomEnd }) {
+    Stack() {
       ScrollFab({
-        active: this.hasReturnTarget && this.floatingActionsAllowed(),
+        active: this.showArrow,
+        switchingSide: this.fab.moving,
         chromeGlassReady: this.chromeGlassReady,
         unreadCount: this.unreadBadge,
         busy: this.scrollToBottomBusy,
         iconColor: this.chromeIconColor,
-        onTap: (): void => { this.onReturnTap(); }
-      }).margin({ right: 14, bottom: this.bottomChromeH + 8 });
-      if (this.unreadMentions.count > 0 && this.floatingActionsAllowed()) {
+        onTap: (): void => { this.onReturnTap(); },
+        onContact: (event: TouchEvent): void => { this.fab.contact(false, event); }
+      })
+        .margin(this.fab.margin(this.bottomChromeH + 8))
+        .translate({ x: this.fab.shiftX() });
+      if (this.showMention) {
         ScrollFab({ unreadCount: 0, mention: true,
+          switchingSide: this.fab.moving,
           chromeGlassReady: this.chromeGlassReady,
           busy: this.unreadMentions.busy || this.pendingJumpId !== 0,
-          iconColor: COLOR_PRIMARY, onTap: (): void => { this.unreadMentions.next(); } })
-          .margin({ right: 14, bottom: this.bottomChromeH + 8 + (this.hasReturnTarget ? 60 : 0) });
+          iconColor: COLOR_PRIMARY, onTap: (): void => { this.unreadMentions.next(); },
+          onContact: (event: TouchEvent): void => { this.fab.contact(true, event); } })
+          .margin(this.fab.margin(this.bottomChromeH + 8 + (this.showArrow ? 60 : 0)))
+          .translate({ x: this.fab.shiftX() });
       }
     }
     .width('100%').height('100%')
+    // 握持手按物理左右区分，分栏时滑出只到会话边缘。
+    .direction(Direction.Ltr)
+    .alignContent(this.fab.left ? Alignment.BottomStart : Alignment.BottomEnd)
+    .clip(true)
     .hitTestBehavior(HitTestMode.Transparent);
   }
 

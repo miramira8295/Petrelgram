@@ -30,6 +30,9 @@ export struct ChatOverlayHost {
   @Require @Param selection: SelectionSession;
   @Param chatId: number = 0;
   @Param threadRootId: number = 0;
+  @Param forumTopicId: number = 0;
+  @Param directMessagesTopicId: number = 0;
+  @Param chatTitle: string = '';
   // 「全部置顶消息」面板的数据源。路由切换途中可能为 null，面板自己判。
   @Param store: MessageStore | null = null;
   @Param bottomSafe: number = 0;
@@ -46,6 +49,8 @@ export struct ChatOverlayHost {
   @Event onReactionPick: (reactionKey: string, chosen: boolean) => void =
     (): void => {};
   @Event onForwardSent: () => void = (): void => {};
+  @Event onInspectForwardTarget: (chatId: number, topicKind: string, topicId: number) => void =
+    (_c: number, _k: string, _t: number): void => {};
   @Event onPollSubmit: (question: string, options: string[], isAnonymous: boolean,
     isQuiz: boolean, correctOptionId: number) => void = (): void => {};
   @Param onChecklistSubmit: (title: string, tasks: string[], allowAdd: boolean, allowMark: boolean) => Promise<void> =
@@ -109,10 +114,19 @@ export struct ChatOverlayHost {
           messageIds: this.overlayState.forwardMessageIds,
           sourceChatId: this.chatId,
           threadRootId: this.threadRootId,
+          sourceForumTopicId: this.forumTopicId,
+          sourceDirectMessagesTopicId: this.directMessagesTopicId,
+          sourceChatTitle: this.chatTitle,
           canRemoveCaption: this.forwardHasRemovableCaption(),
+          onRegisterBackHandler: (handler: (() => boolean) | null): void => {
+            this.overlayState.forwardBackHandler = handler;
+          },
           topInset: this.topInset,
           effectDuration: (key: string, ms: number): number => this.effectDuration(key, ms),
-          onSent: (): void => { this.onForwardSent(); }
+          onSent: (): void => { this.onForwardSent(); },
+          onInspectTargetChat: (chatId: number, topicKind: string, topicId: number): void => {
+            this.onInspectForwardTarget(chatId, topicKind, topicId);
+          }
         });
       }
       if (this.overlayState.showScheduledSheet) {

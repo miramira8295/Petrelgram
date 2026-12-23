@@ -38,6 +38,7 @@
     ],
     "requestPermissions": [
       { "name": "ohos.permission.VIBRATE" },
+      { "name": "ohos.permission.DETECT_GESTURE" },
       {
         "name": "ohos.permission.FILE_ACCESS_PERSIST",
         "reason": "$string:FILE_ACCESS_PERSIST_reason",

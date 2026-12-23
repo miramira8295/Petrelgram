@@ -1,7 +1,7 @@
 import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
 import { common } from '@kit.AbilityKit';
 import { HdsNavDestination } from '@kit.UIDesignKit';
-import { getTdClient } from '../../tdkit/Globals';
+import { getChatStore, getTdClient } from '../../tdkit/Globals';
 import { MusicLibraryStore } from '../../store/MusicLibraryStore';
 import { MusicPlaybackSnapshot, MusicPlayerController } from '../../store/MusicPlayerController';
 import {
@@ -34,6 +34,7 @@ import {
 } from '../../util/edgeBlurSetting';
 import { str } from '../../util/strings';
 import { showToast } from '../../util/toast';
+import { ForwardSheet } from '../chat/ForwardSheet';
 import { MusicPlayerView } from './MusicPlayerView';
 import { MusicCollectionsView } from './MusicCollectionsView';
 import { MusicCollectionDetailView } from './MusicCollectionDetailView';
@@ -113,6 +114,11 @@ export struct MusicCenterPage {
   @State private chatError: string = '';
   @State private chatFetching: number = -1;
   @State private collections: MusicCollection[] = [];
+  @State private forwardSheetOpen: boolean = false;
+  @State private forwardChatId: number = 0;
+  @State private forwardMessageIds: number[] = [];
+  @State private forwardSourceTitle: string = '';
+  private forwardBackHandler: (() => boolean) | null = null;
   @State private snapshot: MusicPlaybackSnapshot = {
     trackKey: '', index: -1, playing: false, loading: false, positionMs: 0, durationMs: 0
   };
@@ -451,6 +457,17 @@ export struct MusicCenterPage {
     navigateToChat(params, 'navbar').catch(logChatNavFailure);
   }
 
+  private forwardCurrentTrackOriginal(): void {
+    const track: MusicTrack | null = this.current;
+    if (track === null || track.chatId === 0) { return; }
+    const msgId: number = track.sourceMessageId ?? track.messageId;
+    if (msgId <= 0) { return; }
+    this.forwardChatId = track.chatId;
+    this.forwardMessageIds = [msgId];
+    this.forwardSourceTitle = getChatStore().entryOf(track.chatId)?.title ?? '';
+    this.forwardSheetOpen = true;
+  }
+
   private goBack(): void {
     const stack: NavPathStack | undefined = this.navStack;
     if (stack !== undefined) {
@@ -459,6 +476,13 @@ export struct MusicCenterPage {
   }
 
   private onBack(): boolean {
+    if (this.forwardSheetOpen) {
+      if (this.forwardBackHandler !== null && this.forwardBackHandler()) {
+        return true;
+      }
+      this.forwardSheetOpen = false;
+      return true;
+    }
     if (this.sheet !== SHEET_NONE) {
       this.closeSheet();
       return true;
@@ -619,6 +643,7 @@ export struct MusicCenterPage {
           onOpenPlaylist: (): void => { this.sheet = SHEET_PLAYLIST; },
           onOpenAddTo: (): void => { if (this.current?.sourceMessageId === undefined) { this.sheet = SHEET_ADD; } },
           onOpenInChat: (): void => { this.openInChat(); },
+          onForwardOriginal: (): void => { this.forwardCurrentTrackOriginal(); },
           onOpenSearch: (): void => { this.sheet = SHEET_SEARCH; }
         });
       }
@@ -736,6 +761,25 @@ export struct MusicCenterPage {
         onChatSearch: (): void => { this.runChatBotSearch(); },
         onChatPick: (index: number): void => { this.pickChatBotHit(index); },
         onLoadMore: (): void => { this.library.loadMore(); }
+      });
+    }
+    if (this.forwardSheetOpen && this.forwardChatId !== 0 && this.forwardMessageIds.length > 0) {
+      ForwardSheet({
+        show: this.forwardSheetOpen,
+        onShowChange: (show: boolean): void => { this.forwardSheetOpen = show; },
+        messageIds: this.forwardMessageIds,
+        sourceChatId: this.forwardChatId,
+        sourceChatTitle: this.forwardSourceTitle,
+        canRemoveCaption: true,
+        onRegisterBackHandler: (handler: (() => boolean) | null): void => {
+          this.forwardBackHandler = handler;
+        },
+        onInspectTargetChat: (chatId: number, topicKind: string, topicId: number): void => {
+          const params: Record<string, Object> = { 'chatId': chatId };
+          if (topicKind === 'forum' && topicId > 0) { params['forumTopicId'] = topicId; }
+          else if (topicKind === 'directMessages' && topicId !== 0) { params['directMessagesTopicId'] = topicId; }
+          navigateToChat(params, 'navbar').catch(logChatNavFailure);
+        }
       });
     }
   }

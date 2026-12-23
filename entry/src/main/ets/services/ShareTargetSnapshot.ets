@@ -93,7 +93,11 @@ export function writeShareTargetSnapshot(targets: ShareTarget[]): void {
   fs.open(snapshotPath,
     fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE | fs.OpenMode.TRUNC)
     .then((file: fs.File): Promise<void> =>
-      fs.write(file.fd, payload).then((): void => { fs.closeSync(file); }))
+      fs.write(file.fd, payload).then((): void => {}, (err: Object): void => {
+        logE(`writeShareTargetSnapshot write failed: ${err}`);
+      }).finally((): void => {
+        try { fs.closeSync(file); } catch (_e) {}
+      }))
     .catch((e: Object): void => {
       logE(`writeShareTargetSnapshot failed: ${e}`);
     });

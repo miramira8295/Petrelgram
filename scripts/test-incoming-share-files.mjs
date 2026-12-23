@@ -129,12 +129,18 @@ test('failed share reports once after cold startup, immediately in a warm window
   const body = ts.transpileModule('class Entry {' + methods + '}\nEntry',
     {compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText;
   const toasts=[], pending=[], requests=[];
+  let batchSeq = 0;
+  let activeSlot = 'slotA';
   const Entry=vm.runInNewContext(body, {$r:key=>key,showToast:key=>toasts.push(key),isShareWant:()=>true,
-    contactChatIdOf:async want=>want.id, parseShareWant:()=>new Promise(done=>requests.push(done)),
-    stashPendingShare:payload=>pending.push(payload),readShareSendMode:()=>0,isAutoSend:()=>false});
+    parseShareWant:()=>new Promise(done=>requests.push(done)),
+    stashPendingShare:(payload, slot)=>{ pending.push({payload, slot}); return ++batchSeq; },
+    readShareSendMode:()=>1,isAutoSend:m=>m===1});
   const entry=new Entry(), published=[];
   Object.assign(entry,{contentLoaded:false,shareReadFailed:false,shareRequest:0,context:{cacheDir:'/cache'},
-    stashHandoffShare:()=>false,publishShare:chatId=>published.push(chatId)});
+    stashHandoffShare:()=>false,
+    activeShareAccountSlot:()=>activeSlot,
+    resolveShareContact:async want=>({ chatId: want.id, accountSlotId: want.slot ?? activeSlot }),
+    publishShare:(chatId, autoSend, batchId, slot)=>published.push({chatId, autoSend, batchId, slot})});
   const settle=()=>new Promise(res=>setImmediate(res));
   entry.stashShare({id:1}); requests.shift()(null); await settle();
   assert.equal(toasts.length,0); entry.contentLoaded=true; entry.showShareReadFailure(); entry.showShareReadFailure();
@@ -142,6 +148,27 @@ test('failed share reports once after cold startup, immediately in a warm window
   entry.stashShare({id:2}); requests.shift()(null); await settle();
   assert.equal(toasts.length,2);
   entry.stashShare({id:3}); entry.stashShare({id:4});
-  const [old,fresh]=requests; fresh('fresh'); old('old'); await settle();
-  assert.deepEqual(pending,['fresh']); assert.deepEqual(published,[4]); assert.equal(toasts.length,2);
+  const [old,fresh]=requests.splice(0, 2); fresh('fresh'); old('old'); await settle();
+  assert.deepEqual(pending.map(p=>p.payload),['fresh']);
+  assert.equal(published.length, 1);
+  assert.equal(published[0].chatId, 4);
+  assert.equal(published[0].autoSend, true);
+  assert.equal(toasts.length,2);
+
+  // §02: account switched while parsing must block auto-send and drop recommended chatId
+  entry.stashShare({id:42, slot:'slotA'});
+  activeSlot = 'slotB';
+  requests.shift()('afterSwitch');
+  await settle();
+  assert.equal(published.length, 2);
+  assert.equal(published[1].chatId, 0);
+  assert.equal(published[1].autoSend, false);
+
+  // §02: unverified contact owner (legacy empty slot) must not auto-send
+  entry.stashShare({id:99, slot:''});
+  requests.shift()('unverifiedContact');
+  await settle();
+  assert.equal(published.length, 3);
+  assert.equal(published[2].chatId, 0);
+  assert.equal(published[2].autoSend, false);
 });

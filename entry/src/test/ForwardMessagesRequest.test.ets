@@ -44,13 +44,38 @@ export default function forwardMessagesRequestTest() {
       expect(noCaption['remove_caption'] as boolean).assertFalse();
     });
 
-    it('keeps a topic only when forwarding inside the source chat', 0, () => {
+    it('keeps_a_topic_only_when_forwarding_inside_the_source_chat_or_explicit_target_topic', 0, () => {
       const crossChat: TdRequest = buildForwardMessagesRequest(inputOf())!;
-      expect(crossChat['message_thread_id'] as number).assertEqual(0);
+      expect(crossChat['topic_id'] === undefined).assertTrue();
+      expect(crossChat['message_thread_id'] === undefined).assertTrue();
       const sameChat: ForwardMessagesRequestInput = inputOf();
       sameChat.toChatId = sameChat.fromChatId;
-      const req: TdRequest = buildForwardMessagesRequest(sameChat)!;
-      expect(req['message_thread_id'] as number).assertEqual(99);
+      // TDLib 1.8.72 forwardMessages 不支持普通频道评论串（messageTopicThread），拒绝构造避免错投或报错。
+      expect(buildForwardMessagesRequest(sameChat) === null).assertTrue();
+      // 同一论坛/频道私信会话内转发保留原 topic_id
+      sameChat.threadRootId = 0;
+      sameChat.sourceForumTopicId = 321;
+      const sameForumReq: TdRequest = buildForwardMessagesRequest(sameChat)!;
+      const sameForumTopic = sameForumReq['topic_id'] as Record<string, Object>;
+      expect(sameForumTopic['@type']).assertEqual('messageTopicForum');
+      expect(sameForumTopic['forum_topic_id']).assertEqual(321);
+
+      // 显式论坛话题与频道私信话题走 TDLib 1.8.72 topic_id
+      const forumInput: ForwardMessagesRequestInput = inputOf();
+      forumInput.targetTopicKind = 'forum';
+      forumInput.targetTopicId = 456;
+      const forumReq: TdRequest = buildForwardMessagesRequest(forumInput)!;
+      const forumTopic = forumReq['topic_id'] as Record<string, Object>;
+      expect(forumTopic['@type']).assertEqual('messageTopicForum');
+      expect(forumTopic['forum_topic_id']).assertEqual(456);
+
+      const dmInput: ForwardMessagesRequestInput = inputOf();
+      dmInput.targetTopicKind = 'directMessages';
+      dmInput.targetTopicId = 789;
+      const dmReq: TdRequest = buildForwardMessagesRequest(dmInput)!;
+      const dmTopic = dmReq['topic_id'] as Record<string, Object>;
+      expect(dmTopic['@type']).assertEqual('messageTopicDirectMessages');
+      expect(dmTopic['direct_messages_chat_topic_id']).assertEqual(789);
     });
 
     it('recognizes captions without treating ordinary text as a caption', 0, () => {

@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "Thoát Ứng dụng nhỏ"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "Kênh mới"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "Nhập tên kênh"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "Tên kênh không được vượt quá 128 ký tự"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "Mô tả kênh không được vượt quá 255 ký tự"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "Bạn đã đạt giới hạn số lượng kênh của tài khoản này"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "Số người đăng ký đã chọn vượt quá giới hạn của kênh"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "Một số người dùng không thể được thêm vào kênh do cài đặt quyền riêng tư"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "Tên kênh không hợp lệ. Vui lòng sửa và thử lại"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "Không thể tạo kênh. Vui lòng thử lại sau"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "Chọn ít nhất 1 thành viên"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "Tùy chọn · Tối đa %1$d người"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "Đã chọn %1$d người đăng ký ban đầu"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "Bạn có thể mời người đăng ký sau khi tạo"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "Vượt quá %1$d người"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "Điều chỉnh thành viên"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "Điều chỉnh người đăng ký"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "Điều chỉnh"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "Mời người đăng ký"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "Có thể bỏ qua và mời bất kỳ lúc nào trong quản lý kênh"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "Đã chọn %1$d người — hãy bỏ %2$d người"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "Tối đa %1$d người mỗi lần mời; toàn bộ lựa chọn của bạn vẫn được giữ"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "Sửa danh sách"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "Chọn ít nhất 1 thành viên để tạo nhóm"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "Chọn thành viên"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "Chưa xác nhận kết quả tạo"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "Xem danh sách trò chuyện"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "Đã tạo nhóm"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "Đã tạo kênh"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "Đã tạo kênh nhưng tạm thời chưa mở được. Nhấn Mở để thử lại"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "Người đăng ký ban đầu"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "Chuyển loại tạo mới"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "Bạn chỉ có thể mời tối đa %1$d người đăng ký mỗi lần"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "Hãy dùng liên kết mời"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "Xem liên kết mời"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "Đã tạo nhóm, không thể thêm %1$d người"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "Đã tạo kênh, không thể thêm %1$d người"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "Đã tạo kênh, đang mời người đăng ký"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "Đang gửi lời mời tới %1$d người đăng ký ban đầu; kết quả sẽ tự cập nhật"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "Đã tạo kênh, chưa xác nhận kết quả mời"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "Yêu cầu mời mất nhiều thời gian. Hãy kiểm tra danh sách thành viên trong quản lý kênh"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s không thể tham gia do giới hạn quyền riêng tư hoặc quyền hạn"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "Một số thành viên không thể tham gia nhóm do cài đặt quyền riêng tư"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "Một số người không thể tham gia kênh do cài đặt quyền riêng tư"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "Xem quản lý nhóm"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "Xem quản lý kênh"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "Mô tả kênh"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "Đang mời"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "Thêm người đăng ký"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "Danh bạ"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "Tìm kiếm toàn cầu"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "Đã tạo kênh, tạm giới hạn lời mời"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "Thao tác mời đang tạm bị giới hạn. Vui lòng kiểm tra người đăng ký sau trong Quản lý kênh"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "Đã tạo kênh, chưa gửi được lời mời ban đầu"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "Hãy mời lại người đăng ký hoặc dùng liên kết mời trong Quản lý kênh"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "Không thể kiểm tra thành viên. Chưa có lời mời nào được gửi; vui lòng thử lại"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "Đã thêm %1$d; %2$d chờ kiểm tra, %3$d chưa gửi"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "Đã thêm %1$d; %2$d chờ kiểm tra"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "Đã thêm %1$d; còn %2$d chưa xử lý: %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "Quay lại tin nhắn gốc"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "Quay lại bảng chuyển tiếp"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "Hủy hẹn giờ"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "Tin nhắn đã chọn không thể gửi dưới dạng bản sao"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "Cuộc trò chuyện gốc hạn chế chuyển tiếp nội dung."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "Không thể chuyển tiếp tin nhắn này"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "Không thể chuyển tiếp"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "Kiểm tra và thêm"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "Chỉ hiển thị các cuộc trò chuyện có thể nhận nội dung này."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "Đang kiểm tra cuộc trò chuyện khả dụng"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "Đang kiểm tra…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "Xóa lời nhắn"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "Bỏ chọn tất cả"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "Tin nhắn gốc đã được gửi. Bạn có thể gửi lại riêng các lời nhắn bị lỗi."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "Không gửi được %1$d lời nhắn"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "Thêm lời nhắn…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "Xác nhận"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "Đã thêm \"%1$s\" vào danh sách nhận"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "Chưa trò chuyện"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · Chưa trò chuyện"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "Hai bạn chưa từng trò chuyện. Xác nhận để kiểm tra quyền gửi và thêm vào danh sách nhận."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "Không thể xác minh liên hệ này nên chưa được thêm"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "Liên hệ"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · Liên hệ"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "Tìm kiếm thêm"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "Sao chép liên kết"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "Sao chép liên kết thất bại, vui lòng thử lại"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "Chỉ những người có quyền truy cập \"%1$s\" mới mở được tin nhắn này. Liên kết không làm công khai cuộc trò chuyện gốc."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "Sao chép liên kết tin nhắn"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d Sao mỗi mục, chỉ ủy quyền cho lần gửi này. Nếu hủy, mọi tin nhắn sẽ không được gửi."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "Chi tiết chi phí"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 lời nhắn"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "Xác nhận phí chuyển tiếp"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "Miễn phí"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "Chuyển tiếp %1$d tin nhắn"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "%1$d người nhận khác"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d người nhận trả phí"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "Lời nhắn"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d thất bại, %2$d chưa gửi"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "Đã gửi tin nhắn và lời nhắn"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "Đã gửi tin nhắn, lỗi gửi lời nhắn"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "Đã xác nhận %1$d"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d thất bại"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "Chưa bắt đầu"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "Đã hẹn giờ gửi"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "Đang gửi yêu cầu"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "Hết thời gian — hãy kiểm tra cuộc trò chuyện trước"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "Đang chờ xác nhận"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "Tin nhắn kênh · Chạm để đổi"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "Tin nhắn kênh"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "Loại bỏ"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "Chỉ tìm kiếm trong thư mục này."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "Chủ đề"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "Chuyển tiếp %1$d tin khả dụng"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "Chuyển tiếp bản gốc"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "Chuyển tiếp từ %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "Mở trò chuyện để kiểm tra"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "Mặc định hiển thị tên người gửi."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "Gửi dưới dạng bản sao không kèm tên người gửi."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "Cuộc trò chuyện này không cho phép gửi lời nhắn văn bản. Hãy xóa người nhận này hoặc xóa lời nhắn."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s không thể nhận lời nhắn"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "Chuyển tiếp hẹn giờ không thể kèm lời nhắn riêng. Hãy hủy hẹn giờ hoặc xóa lời nhắn."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s hiện không thể nhận các tin nhắn đã chọn. Hãy xóa mục này để tiếp tục."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "Quyền đã thay đổi"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "Hãy xóa các đích không tương thích hoặc hủy hẹn giờ để tiếp tục."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "Một số đích không hỗ trợ gửi hẹn giờ"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "Vui lòng đợi khoảng %1$d giây. Các đích khác chưa được gửi."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "Chế độ chậm đang bật ở %1$s"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "Chủ đề hoặc luồng tin nhắn này hiện không khả dụng. Hãy đổi hoặc xóa."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s hiện không khả dụng"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "Chỉ phương tiện"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "Thêm"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "Mới chỉ kiểm tra một phần cuộc trò chuyện. Hãy tìm thêm hoặc nhập tên đầy đủ hơn."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "Chưa tìm thấy cuộc trò chuyện phù hợp"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "Áp dụng cho %1$d tin nhắn"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "Tùy chọn"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "Tùy chọn chuyển tiếp"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "%1$d tin nhắn còn lại sẽ chỉ được chuyển tiếp sau khi bạn xác nhận."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "Không thể chuyển tiếp %1$d tin nhắn"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "Không thể kiểm tra quyền của một số cuộc trò chuyện; đang hiển thị danh sách khả dụng"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "Thanh toán %1$d Sao & Gửi"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "Trả %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "Chỉ ảnh"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "Chọn người gửi"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "Chọn cuộc trò chuyện"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "Chọn chủ đề"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "Giá mỗi mục đã đổi từ %1$d thành %2$d Sao. Vui lòng xác nhận lại."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "Giá đã thay đổi"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "Kiểm tra lại"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "Chỉ xóa chú thích phương tiện; giữ lại văn bản độc lập và lời nhắn."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "Xóa đích này"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "Không thể lặp lại %2$d trong số %1$d tin nhắn"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "Tin nhắn bị hạn chế"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d tin nhắn · %2$d đích"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "Kết quả chuyển tiếp"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "Chỉ gửi lại lời nhắn"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "Thử lại %1$d mục còn lại"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "Tìm kiếm lại"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "Kiểm tra nội dung"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "Lưu vào thiết bị"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "Chỉ mình bạn thấy"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "Chưa lưu được %2$d trong số %1$d tin nhắn"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "Chọn thời gian"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/MM/DD --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "Sau 1 giờ"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "Sử dụng giờ địa phương của thiết bị. Quay lại và nhấn Gửi để hẹn giờ."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "Thời gian hẹn giờ phải ở trong tương lai"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "Gửi ngay"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "Không thể mở bộ chọn thời gian"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "Hẹn giờ gửi"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "09:00 ngày mai"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "Đã hẹn giờ gửi cho %1$d đích"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "Tìm kiếm"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "Tìm trong tất cả cuộc trò chuyện"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "Tìm người gửi"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "Đang hiển thị các cuộc trò chuyện khớp cục bộ."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "Không tải được một số kết quả"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "Tìm chủ đề"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s sẽ nhận bản sao không kèm tên người gửi. Các đích khác vẫn giữ tùy chọn hiện tại."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "Gửi đến Trò chuyện bí mật"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "Không thể chuyển tiếp tin nhắn này đến Trò chuyện bí mật"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "Cuộc trò chuyện"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "Danh bạ"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "Đã chọn %1$d tin nhắn"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "Đã chọn %1$d"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "Đã chọn · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "Gửi"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "Tùy chọn gửi"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "Thời gian gửi"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "Đang gửi tới đích thứ %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "Đang chuyển tiếp"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "Đóng bảng này sẽ không thu hồi các tin nhắn đã gửi."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "Gửi im lặng"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "Người nhận sẽ không nghe thấy âm thanh thông báo."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "Im lặng"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "Đã ẩn người gửi"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "Tin nhắn đã bị xóa hoặc không khả dụng"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "Không được phép chuyển tiếp"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "Chưa thể chuyển tiếp tin nhắn đã hẹn giờ"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "Cuộc trò chuyện gốc"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / mục"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "Lỗi lời nhắn"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "Đã gửi"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "Thất bại"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "Đang chờ"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "Còn %1$d"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "Đã hẹn giờ"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "Đang gửi"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "Đã dừng"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "Đã gửi yêu cầu"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "Kiểm tra lại"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "Việc dừng sẽ không thu hồi các tin nhắn đã gửi. Các yêu cầu đang xử lý vẫn có thể hoàn tất; các đích còn lại sẽ bị bỏ qua."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "Dừng chuyển tiếp các mục còn lại?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "Dừng phần còn lại"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d mục khác"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d ảnh"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d văn bản"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d video"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "Chạm để xem trước & đổi tùy chọn"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "Không khả dụng"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "Đã đóng"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "Chủ đề này đã đóng"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "Không thể tải danh sách chủ đề"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "Chủ đề nhóm · Chạm để đổi"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "Hãy thử nhập tên đầy đủ hơn."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "Văn bản"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "Hãy mở \"%1$s\" trước để xác minh xem tin nhắn đã được gửi hay chưa."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "Các tin chưa rõ trạng thái sẽ không tự gửi lại"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "Không thể xác minh liệu có thể chuyển tiếp các tin nhắn đã chọn không. Vui lòng thử lại."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "Kiểm tra quyền thất bại"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "Chỉ video"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "Điều chỉnh lựa chọn"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "Quay lại chọn chat"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "Xác nhận ảnh thêm"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "Tiếp tục"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "Gửi trực tiếp"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "Sửa trong chat"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "Mở chat để kiểm tra"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "Gửi lại"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "Gửi âm thanh"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "Gửi tệp"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "Gửi tệp & tiếp tục"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "Có thể chọn nhiều chat"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "Thêm %1$d mục đầu & mở chat"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "Gửi tệp & thêm %1$d mục đầu"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "Khung soạn chứa tối đa %1$d mục và đoạn chat này đã có %2$d. Nếu tiếp tục, %3$d mục còn lại sẽ không được thêm."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d mục"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "Lần này chỉ thêm %1$d ảnh hoặc video"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "Chỉ gửi tệp (không kèm chữ)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "Xác nhận số lượng thêm"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "Khung soạn chỉ giữ tối đa %1$d mục mỗi lần. Nếu tiếp tục, %2$d mục vượt quá sẽ không được thêm."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "Sẽ thêm"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "Không thêm"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "Khung soạn của đoạn chat này đã có đủ %1$d ảnh hoặc video. Hãy gửi hoặc xóa bớt trước khi thử lại, hoặc chọn nhiều chat để gửi trực tiếp."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "Khung soạn của đoạn chat này đã đầy"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "Khung soạn của đoạn chat này đã chứa đủ %1$d mục nên không thể thêm ảnh và video. Bạn có thể chỉ gửi tệp (không kèm chú thích) hoặc quay lại điều chỉnh."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "Đang kiểm tra các đoạn chat khả dụng…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "Xóa tìm kiếm"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d tệp đính kèm"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d tệp âm thanh"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d tệp"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d mục"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d ảnh, %2$d video"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d ảnh"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d video"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "Sửa trong chat"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "Gửi ngay"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "Khung soạn của một đoạn chat giữ tối đa %1$d mục. Bước tiếp theo bạn sẽ xác nhận ảnh cần thêm."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "Chạm để gửi ngay và mở đoạn chat"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "Tệp sẽ gửi ngay; ảnh, video và chữ sẽ được điền vào khung soạn chat"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "Tệp và âm thanh sẽ gửi ngay; ảnh, video và chữ sẽ được điền vào khung soạn chat"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "Chọn nhiều chat sẽ gửi trực tiếp (tổng %1$d mục sẽ được gửi theo đợt)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "Chọn nhiều chat sẽ gửi trực tiếp mà không mở khung soạn"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "Chỉ thử lại các đoạn chat chưa hoàn tất, mục đã gửi sẽ không bị gửi lặp."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "Tệp nén"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "Âm thanh"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "Tệp"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "Ảnh"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "Video"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "Các đoạn chat đã chọn được giữ lại. Tải lại để tiếp tục chọn hoặc gửi."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d thành viên"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d tệp & %2$d mục media"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "Hiện không có đoạn chat nào cho phép gửi loại nội dung này."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "Không có đoạn chat khả dụng"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "Thử từ khóa khác hoặc xóa tìm kiếm để xem tất cả đoạn chat"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "Bạn có thể thử lại các đoạn chat chưa xong hoặc quay lại điều chỉnh lựa chọn."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d đoạn chat gửi chưa hoàn tất"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "Chú thích"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "Chữ đính kèm sẽ được gửi cùng tệp dưới dạng chú thích."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "Chữ đính kèm sẽ được điền vào khung soạn để sửa cùng ảnh hoặc video trước khi gửi."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "Văn bản gốc"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "Khi sửa trong một đoạn chat, khung soạn giữ tối đa 9 ảnh hoặc video mỗi lần."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "Chọn 1 đoạn chat để sửa chữ trong khung soạn; chọn nhiều chat để gửi trực tiếp."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "Nội dung chia sẻ"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "Trạng thái gửi"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "Chia sẻ nhanh từ bảng hệ thống chưa hoàn tất. Nội dung chưa gửi đã được giữ lại—hãy chọn lại đoạn chat để tiếp tục."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "Chia sẻ nhanh lần trước chưa xong"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "Không thể đọc nội dung từ ứng dụng nguồn. Tệp có thể đã bị di chuyển hoặc định dạng không được hỗ trợ. Hãy quay lại ứng dụng gốc và thử lại."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "Còn %1$d mục chưa gửi"
+    },
+    {
+      "name": "ss_reload",
+      "value": "Tải lại"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "Thử lại %1$d chat"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "Đang tìm trong tất cả đoạn chat"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "Chỉ tìm trong thư mục hiện tại"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "Theo thứ tự chọn, tổng %1$d đoạn chat"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "Đoạn chat đã chọn"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "Đã chọn %1$d đoạn chat"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "Chưa xong"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "Đã gửi"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "Đang gửi…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "Cần kiểm tra"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "Đang chờ"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "Văn bản thuần"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "Văn bản & liên kết"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "Nội dung đã gửi không thể hoàn tác tại đây"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "Đã gửi tới %1$d đoạn chat"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "Đang gửi…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "Đang gửi tới “%1$s”"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "Chạm để xem toàn bộ nội dung"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "Trạng thái của “%1$s” chưa được xác nhận. Hãy mở đoạn chat để kiểm tra trước khi gửi lại."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d đoạn chat cần kiểm tra"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "Tin nhắn gốc đã bị xóa hoặc không còn tồn tại nên không thể chuyển tiếp."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "Tin nhắn hẹn giờ không thể chuyển tiếp trước khi được gửi."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "Không hỗ trợ lặp lại trực tiếp trong chuỗi bình luận thông thường"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "Người dùng này hạn chế cuộc trò chuyện mới nên tài khoản của bạn không thể nhắn trực tiếp."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "Tài khoản này đã bị xóa nên không thể gửi tin nhắn."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "Giữ nguồn & chú thích để tiếp tục"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "Nội dung này không cho phép gửi bản sao nên không thể ẩn nguồn hoặc bỏ chú thích. Bạn có thể giữ nguyên nguồn và chú thích để tiếp tục hoặc hủy."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "Không thể ẩn nguồn hoặc bỏ chú thích"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d đích trả phí, ủy quyền tối đa %2$d Sao cho lần gửi này. Nếu hủy, không có gì được gửi."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "Cài đặt quyền riêng tư của người này không cho phép bắt đầu cuộc trò chuyện mới."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "Không thể bắt đầu trò chuyện với “%1$s”"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "Không thể xác minh quyền hoặc thông tin mới nhất của cuộc trò chuyện này. Hãy gỡ mục tiêu hoặc thử lại."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "Không thể xác minh “%1$s”"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "Cuộc trò chuyện này yêu cầu chọn chủ đề hoặc người gửi trước khi chuyển tiếp."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "Chọn chủ đề cho “%1$s”"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "Tải thêm"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "Quay lại kết quả chuyển tiếp"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "Đã gửi tới Tin nhắn đã lưu, đang chờ xác nhận"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "Không thể đọc thông tin cuộc trò chuyện, vui lòng thử lại"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "Đang xác minh quyền tin nhắn…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "Vui lòng hoàn tất hoặc hủy chỉnh sửa tin nhắn hiện tại trước"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "Quay lại kết quả chia sẻ"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "Gửi chia sẻ thất bại. Vui lòng thử lại"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "Đã gửi tới %s"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "Chế độ thử lại: chỉ gửi các mục và bước còn lại. Mục đã hoàn tất sẽ không gửi lại."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "Khi chọn nhiều cuộc trò chuyện, văn bản sẽ được gửi trực tiếp tới từng cuộc trò chuyện."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "Các mục sẽ được gửi trực tiếp theo thứ tự gốc tới từng cuộc trò chuyện, chú thích chỉ đi kèm mục hoặc đợt đầu tiên."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "Gửi trực tiếp theo thứ tự gốc"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "Nội dung sẽ chia sẻ"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "Cuộc trò chuyện mới thêm sẽ nhận toàn bộ nội dung; cuộc trò chuyện lỗi chỉ thử lại phần còn lại"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "Chỉ gửi âm thanh (không kèm chữ)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "Có thể thêm tối đa %d mục"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "Đã gửi tới %d cuộc trò chuyện"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "Quá trình tải lên có thể tiếp tục chạy nền. Chạm vào cuộc trò chuyện để xem."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "Đóng sẽ không thu hồi mục đã gửi; các mục chưa bắt đầu sẽ dừng lại."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "Xóa %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "Cuộc trò chuyện này đã gửi hoặc đang chờ kiểm tra"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "Chưa có cuộc trò chuyện khả dụng trong kết quả đã kiểm tra"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "Vẫn còn thêm cuộc trò chuyện khớp chưa kiểm tra quyền gửi"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "Tìm tiếp"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "Chỉ mục tìm kiếm tạm thời không khả dụng"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "Không thể hoàn tất tìm kiếm tất cả cuộc trò chuyện. Vui lòng thử lại."
+    },
+    {
+      "name": "ss_retry",
+      "value": "Thử lại"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "Một phần kết quả tìm kiếm bị lỗi; đang hiển thị kết quả khả dụng"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "Xem trước nội dung chia sẻ: %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "Xác nhận phương tiện sẽ thêm"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, đã chọn"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, chưa chọn"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "Thao tác khác"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "Bộ nhớ đệm ứng dụng"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "Hủy %d mục đang tải xuống"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "Xóa %d tệp đã lưu đệm (bản sao đã lưu trên máy vẫn được giữ nguyên)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "Đã tự động bỏ qua %d mục bộ nhớ đệm của nhóm được bảo vệ"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "Xóa %d mục?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "Xóa %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "Lưu %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "Khi xóa sẽ bỏ qua %d mục được bảo vệ"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "Không thể xóa bộ nhớ đệm"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "Nhóm này đang được bảo vệ (không bao giờ xóa). Hãy gỡ khỏi danh sách ngoại lệ trước khi xóa."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "Tiếp tục tải xuống"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "Chỉ dùng dữ liệu di động cho tác vụ tải xuống lần này, không làm thay đổi cài đặt \"Lưu đệm nền chỉ khi dùng Wi‑Fi\"."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "Dùng dữ liệu di động lần này?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "Đã giải phóng %s dung lượng"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "Các bản sao đã lưu trên máy đều được giữ lại"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "Bộ nhớ đệm của %d nhóm ngoại lệ và các tệp đã lưu trên máy đều được giữ lại"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "Đã dọn bộ nhớ đệm, đang tính lại dung lượng sử dụng…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "Dọn dẹp hoàn tất"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "Luôn giữ lại"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "Sẽ dọn lần này"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "Bản sao đã lưu trên máy"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "Tất cả tệp bộ nhớ đệm ngoài nhóm ngoại lệ"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "Kiểm tra lại"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "Danh sách nhóm ngoại lệ đã thay đổi. Vui lòng kiểm tra lại phạm vi dọn dẹp trước khi tiếp tục."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "Phạm vi dọn dẹp đã cập nhật"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "Xóa tìm kiếm"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "Các mục đang tải xuống sẽ tự động được bỏ qua"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "Tệp này cũng có trong nhóm được bảo vệ \"%s\", nên không thể xóa trực tiếp khỏi bộ nhớ đệm để tránh xóa nhầm."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "Quản lý nhóm ngoại lệ"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "Tệp này còn có từ nguồn khác"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "Đã hiểu"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "Quản lý nhóm ngoại lệ"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "Không có kết nối mạng. Quá trình tải xuống sẽ tiếp tục khi có mạng trở lại"
+    },
+    {
+      "name": "dc_options_title",
+      "value": "Tùy chọn tải xuống"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "Giới hạn bộ nhớ đệm thông thường là %s. Nhóm ngoại lệ được giữ riêng nên tổng dung lượng có thể vượt mức này."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "Đặt nhóm nguồn thành không bao giờ xóa"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "mục đã chọn"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "Đang tải xuống…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "Đã tạm dừng"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "Đang chờ kết nối mạng"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Đang chờ Wi-Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "Xem tất cả loại"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "Thêm nhóm ngoại lệ"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "Thêm"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "nhóm"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "Chọn nhóm"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "Thêm nhóm ngoại lệ"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "Đã thêm %d nhóm ngoại lệ"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "Đã thêm"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "Đã lưu trữ"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "Không thể đọc danh sách nhóm ngoại lệ, đã tạm dừng dọn dẹp và xóa"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "nhóm ngoại lệ"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "Các tệp được lưu đệm từ nhóm này về sau sẽ tự động được bảo vệ."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "Chưa có bản ghi tải xuống nào"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "Chi tiết bộ nhớ đệm nhóm"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "Thêm các nhóm cần giữ tài liệu ngoại tuyến lâu dài; các nhóm này sẽ luôn được bỏ qua khi dọn bộ nhớ đệm."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "Chưa có nhóm ngoại lệ nào"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "Đã đặt thành không bao giờ xóa"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "Bộ nhớ đệm hiện tại của nhóm"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "Việc dọn bộ nhớ đệm thủ công, xóa hàng loạt và giới hạn bộ nhớ đệm tự động sẽ bỏ qua các nhóm này (không áp dụng cho trò chuyện riêng và kênh)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "Bộ nhớ đệm nhóm không bao giờ xóa"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "Giữ ngoại lệ"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "Để tránh xóa nhầm bộ nhớ đệm của nhóm được bảo vệ, tính năng dọn và xóa bộ nhớ đệm đã tạm tắt. Vui lòng thử đọc lại."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "Không thể đọc danh sách nhóm ngoại lệ"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d thành viên"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "Không bao giờ xóa"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "Nhóm này sẽ được bỏ qua khi dọn và tính giới hạn bộ nhớ đệm"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "Hiện chưa có nhóm nào để thêm"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "Chưa đặt"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "Chỉ áp dụng cho cuộc trò chuyện thường, nhóm ngoại lệ được giữ riêng"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "Chỉ áp dụng cho bộ nhớ đệm thông thường; nhóm ngoại lệ được giữ riêng nên tổng dung lượng có thể vượt mức này."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "Giới hạn bộ nhớ đệm thông thường"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "Đã đặt \"%s\" thành không bao giờ xóa"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "Đọc lại"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "Gỡ khỏi ngoại lệ"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "Các tệp hiện có sẽ không bị xóa ngay, nhưng bộ nhớ đệm của nhóm sẽ quay lại diện dọn thủ công và áp dụng giới hạn thông thường."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "Gỡ \"%s\" khỏi danh sách ngoại lệ?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "Đã gỡ khỏi danh sách nhóm ngoại lệ"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "Thử thêm lại"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "Lưu thất bại. Lựa chọn của bạn vẫn được giữ nguyên, vui lòng thử lại."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "Tìm kiếm nhóm"
+    },
+    {
+      "name": "pg_title",
+      "value": "Nhóm ngoại lệ"
     }
   ]
 }

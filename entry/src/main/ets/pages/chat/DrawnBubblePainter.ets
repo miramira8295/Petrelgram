@@ -78,16 +78,19 @@ export class DrawnBubbleAvatar extends DrawModifier {
     try {
       const c = context.canvas, d = p.density;
       if (p.avatar.width > 0) {
+        const clipRect: drawing.RoundRect | null =
+          (this.media?.avatarCircleFallback === true && this.avatarCircleRound !== null)
+            ? this.avatarCircleRound : this.avatarRound;
         c.save(); c.translate(p.avatar.x * d, p.avatar.y * d);
         this.brush.setColor(p.avatarColor); c.attachBrush(this.brush);
-        if (this.avatarRound !== null) { c.drawRoundRect(this.avatarRound); }
+        if (clipRect !== null) { c.drawRoundRect(clipRect); }
         c.detachBrush();
         if (p.initials !== null && !this.media?.avatarHasPath) {
           p.initials.paragraph.paint(c, (38 * d - p.initials.widthPx) / 2,
             (38 * d - p.initials.heightPx) / 2);
         }
         // The clip is prepared during bind, never during painting.
-        if (this.avatarRound !== null) { c.clipRoundRect(this.avatarRound); }
+        if (clipRect !== null) { c.clipRoundRect(clipRect); }
         this.media?.avatar.drawFront(context);
         c.restore();
       }
@@ -95,14 +98,16 @@ export class DrawnBubbleAvatar extends DrawModifier {
   }
 
   private avatarRound: drawing.RoundRect | null = null;
+  private avatarCircleRound: drawing.RoundRect | null = null;
   private avatarDensity: number = 0;
   private avatarClip(p: DrawnBubblePlan): drawing.RoundRect {
     // Prepared before painting; draw never allocates a native clip.
     if (this.avatarRound === null || this.avatarDensity !== p.density) {
       this.avatarDensity = p.density;
       const r = (38 / 3) * p.density;
-      this.avatarRound = new drawing.RoundRect({ left: 0, top: 0,
-        right: 38 * p.density, bottom: 38 * p.density }, r, r);
+      const full = 38 * p.density;
+      this.avatarRound = new drawing.RoundRect({ left: 0, top: 0, right: full, bottom: full }, r, r);
+      this.avatarCircleRound = new drawing.RoundRect({ left: 0, top: 0, right: full, bottom: full }, full * 0.5, full * 0.5);
     }
     return this.avatarRound;
   }

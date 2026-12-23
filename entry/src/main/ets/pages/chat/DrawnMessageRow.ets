@@ -1630,7 +1630,8 @@ export struct DrawnMessageRow {
                 .drawModifier(this.avatarPainter.bind(this.plan, this.media)).hitTestBehavior(HitTestMode.None);
             }
             if ((this.plan?.avatar.width ?? 0) > 0 && this.nativeAvatar(this.avatarStateRevision)) {
-              Image(this.media.avatarPixels).width(38).height(38).borderRadius(38 / 3).clip(true)
+              Image(this.media.avatarPixels).width(38).height(38)
+                .borderRadius(this.media.avatarCircleFallback ? 19 : 38 / 3).clip(true)
                 .position({ x: this.plan?.avatar.x ?? 0, y: this.plan?.avatar.y ?? 0 })
                 .draggable(false).objectFit(ImageFit.Cover).hitTestBehavior(HitTestMode.None);
             }

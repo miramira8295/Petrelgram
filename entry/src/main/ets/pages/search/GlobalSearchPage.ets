@@ -1,3 +1,4 @@
+import { ForwardSheet } from '../chat/ForwardSheet';
 import { HomeConversationPanel } from '../chatlist/HomeConversationPanel';
 import { homeCardBottomMarginVp, homeCardMarginVp } from '../../util/pageMargin';
 import {
@@ -217,6 +218,11 @@ export struct GlobalSearchPage {
   @State channelAvatarPath: string = '';
   @State channelInitials: string = '';
   @State channelPickerOpen: boolean = false;
+  @State private forwardSheetOpen: boolean = false;
+  private forwardBackHandler: (() => boolean) | null = null;
+  @State private forwardChatId: number = 0;
+  @State private forwardMessageIds: number[] = [];
+  @State private forwardSourceTitle: string = '';
   private searchFocused: boolean = false;
   @State searchPending: boolean = false;
   @State closingSearch: boolean = false;
@@ -1292,6 +1298,25 @@ export struct GlobalSearchPage {
       params['searchQuery'] = q;
     }
     this.openChatAndClose(params);
+  }
+
+  private openResultActions(it: FoundItem): void {
+    if (it.chatId === 0 || it.messageId <= 0) { return; }
+    this.getUIContext().getPromptAction().showActionMenu({
+      buttons: [
+        { text: $r('app.string.dc_jump_to_message'), color: '#07735A' },
+        { text: $r('app.string.fw_forward_original'), color: '#07735A' }
+      ]
+    }).then((res): void => {
+      if (res.index === 0) {
+        this.openResult(it);
+      } else if (res.index === 1) {
+        this.forwardChatId = it.chatId;
+        this.forwardMessageIds = [it.messageId];
+        this.forwardSourceTitle = it.chatTitle;
+        this.forwardSheetOpen = true;
+      }
+    }).catch((): void => {});
   }
 
   private resolvedTopUsers(): SearchRow[] {
@@ -2699,7 +2724,8 @@ export struct GlobalSearchPage {
             });
           }
           .accessibilityText(str('gs_media_a11y', it.isVideo ? str('storage_video') : str('storage_photo'), it.chatTitle))
-          .onClick(() => { this.openResult(it); });
+          .onClick(() => { this.openResult(it); })
+          .gesture(LongPressGesture({ repeat: false }).onAction((): void => { this.openResultActions(it); }));
         }, (it: FoundItem, index: number): string =>
           guardKey(this.mediaItemsData.keyTableId, index, mediaItemKey(it)));
         if (this.pagingBusy || this.pagingError ||
@@ -2762,7 +2788,8 @@ export struct GlobalSearchPage {
               });
             }
             .accessibilityText(`${it.chatTitle}，${it.preview}`)
-            .onClick(() => { this.openResult(it); });
+            .onClick(() => { this.openResult(it); })
+            .gesture(LongPressGesture({ repeat: false }).onAction((): void => { this.openResultActions(it); }));
           }, (it: FoundItem) =>
             `ht_${it.chatId}_${it.messageId}_${it.chatTitle}_${it.avatarPath}`);
         }
@@ -2850,7 +2877,8 @@ export struct GlobalSearchPage {
               });
             }
             .accessibilityText(`${it.chatTitle}，${it.preview}`)
-            .onClick(() => { this.openResult(it); });
+            .onClick(() => { this.openResult(it); })
+            .gesture(LongPressGesture({ repeat: false }).onAction((): void => { this.openResultActions(it); }));
           }, (it: FoundItem, index: number): string =>
             guardKey(this.combinedMessagesData.keyTableId, index, foundItemKey(it)));
         }
@@ -2948,7 +2976,8 @@ export struct GlobalSearchPage {
             });
           }
           .accessibilityText(this.messageResultA11y(it))
-          .onClick(() => { this.openResult(it); });
+          .onClick(() => { this.openResult(it); })
+          .gesture(LongPressGesture({ repeat: false }).onAction((): void => { this.openResultActions(it); }));
         }, (it: FoundItem, index: number): string =>
           guardKey(this.messageItemsData.keyTableId, index, foundItemKey(it) + this.query + JSON.stringify(it.match)));
         if (this.pagingBusy || this.pagingError ||
@@ -3155,7 +3184,16 @@ export struct GlobalSearchPage {
     }
     .hideTitleBar(true)
     .bindSheet($$this.channelPickerOpen, this.channelPicker(), { height: '80%', dragBar: true })
-    .onBackPressed((): boolean => collapseFloatingVideo())
+    .onBackPressed((): boolean => {
+      if (this.forwardSheetOpen) {
+        if (this.forwardBackHandler !== null && this.forwardBackHandler()) {
+          return true;
+        }
+        this.forwardSheetOpen = false;
+        return true;
+      }
+      return collapseFloatingVideo();
+    })
     .onReady((context: NavDestinationContext): void => {
       this.navStack = context.pathStack;
     })
@@ -3237,6 +3275,25 @@ export struct GlobalSearchPage {
         top: this.physicalEnvelope() ? 0 : this.topSafe + 10,
         bottom: this.physicalEnvelope() ? 0 : homeCardBottomMarginVp(this.widthBp, this.bottomSafe)
       });
+      if (this.forwardSheetOpen && this.forwardChatId !== 0 && this.forwardMessageIds.length > 0) {
+        ForwardSheet({
+          show: this.forwardSheetOpen,
+          onShowChange: (show: boolean): void => { this.forwardSheetOpen = show; },
+          messageIds: this.forwardMessageIds,
+          sourceChatId: this.forwardChatId,
+          sourceChatTitle: this.forwardSourceTitle,
+          canRemoveCaption: true,
+          onRegisterBackHandler: (handler: (() => boolean) | null): void => {
+            this.forwardBackHandler = handler;
+          },
+          onInspectTargetChat: (chatId: number, topicKind: string, topicId: number): void => {
+            const params: Record<string, Object> = { 'chatId': chatId };
+            if (topicKind === 'forum' && topicId > 0) { params['forumTopicId'] = topicId; }
+            else if (topicKind === 'directMessages' && topicId !== 0) { params['directMessagesTopicId'] = topicId; }
+            this.openChatAndClose(params);
+          }
+        });
+      }
     }
     .width('100%').height('100%')
     .backgroundColor(mainPageFill(this.appWallpaperOn))

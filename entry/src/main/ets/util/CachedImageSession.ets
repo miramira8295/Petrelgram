@@ -27,10 +27,18 @@ export class CachedImageSession {
   private scheduleDecode: ((start: () => void) => (() => void)) | undefined;
   private retryTimer: number = -1;
   private retryCount: number = 0;
-  private publish: (pixels: image.PixelMap | undefined, ready: boolean, width?: number, height?: number) => void;
+  private publish: (
+    pixels: image.PixelMap | undefined, ready: boolean, width?: number, height?: number,
+    avatarCircleFallback?: boolean
+  ) => void;
 
-  constructor(publish: (pixels: image.PixelMap | undefined, ready: boolean, width?: number, height?: number) => void,
-    scheduleDecode?: (start: () => void) => (() => void)) {
+  constructor(
+    publish: (
+      pixels: image.PixelMap | undefined, ready: boolean, width?: number, height?: number,
+      avatarCircleFallback?: boolean
+    ) => void,
+    scheduleDecode?: (start: () => void) => (() => void)
+  ) {
     this.publish = publish; this.scheduleDecode = scheduleDecode;
   }
 
@@ -83,9 +91,9 @@ export class CachedImageSession {
   }
 
 
-  private sameAsHeld(path: string, width: number, height: number, opaque: boolean): boolean {
+  private sameAsHeld(path: string, width: number, height: number, opaque: boolean, avatarAdapt: boolean): boolean {
     const held = this.heldReq;
-    return held !== null && held.opaque === opaque &&
+    return held !== null && held.opaque === opaque && (held.avatarAdapt === true) === avatarAdapt &&
       sameDecodeTarget(held.path, held.width, held.height, path, width, height);
   }
 
@@ -104,7 +112,7 @@ export class CachedImageSession {
     } else if (spec.pinBounded === true) {
       pinPixelMapBounded(req, handle);
     }
-    this.publish(handle.pixelMap, true, handle.width, handle.height);
+    this.publish(handle.pixelMap, true, handle.width, handle.height, handle.avatarCircleFallback);
     // Retain/publish the replacement before returning the old reference.
     if (previous !== null) {
       releasePixelMap(previous);
@@ -131,16 +139,19 @@ export class CachedImageSession {
     const width: number = vp2pxUI(spec.boxWidth);
     const height: number = vp2pxUI(spec.boxHeight);
     const opaque: boolean = spec.opaque === true;
+    const avatarAdapt: boolean = spec.avatarAdapt === true;
     if (shouldBlankBeforeDecode(this.heldReq !== null ? this.heldReq.path : '', spec.path,
       this.heldKey, spec.sourceKey ?? '')) {
       this.releaseHeld();
     }
     if (this.heldKey === (spec.sourceKey ?? '') &&
-      this.sameAsHeld(spec.path, width, height, opaque) && this.held !== null) {
-      this.publish(this.held.pixelMap, true, this.held.width, this.held.height);
+      this.sameAsHeld(spec.path, width, height, opaque, avatarAdapt) && this.held !== null) {
+      this.publish(this.held.pixelMap, true, this.held.width, this.held.height, this.held.avatarCircleFallback);
       return;
     }
-    const req: PixelRequest = { path: spec.path, width: width, height: height, opaque: opaque };
+    const req: PixelRequest = {
+      path: spec.path, width: width, height: height, opaque: opaque, avatarAdapt: avatarAdapt
+    };
     const hit = cachedPixelMap(req);
     if (hit !== undefined) {
       this.swapTo(req, hit);
@@ -159,9 +170,9 @@ export class CachedImageSession {
     // invalidate the native Image with an empty bitmap. On a miss, clear a
     // different source before awaiting, or reseed the owned same-source image.
     if (this.held === null) {
-      this.publish(undefined, false);
+      this.publish(undefined, false, undefined, undefined, false);
     } else if (reseed) {
-      this.publish(this.held.pixelMap, false, this.held.width, this.held.height);
+      this.publish(this.held.pixelMap, false, this.held.width, this.held.height, this.held.avatarCircleFallback);
     }
     const token = this.seq;
     const start = (): void => {

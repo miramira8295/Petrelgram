@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "Quitter la mini-app"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "Nouveau canal"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "Saisissez un nom de canal"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "Le nom du canal ne peut pas dépasser 128 caractères"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "La description du canal ne peut pas dépasser 255 caractères"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "Limite maximale de canaux atteinte pour ce compte"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "Le nombre d’abonnés sélectionnés dépasse la limite du canal"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "Certains utilisateurs ne peuvent pas être ajoutés au canal en raison de leurs paramètres de confidentialité"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "Nom de canal invalide. Modifiez-le puis réessayez"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "Impossible de créer le canal. Veuillez réessayer plus tard"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "Sélectionnez au moins 1 membre"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "Facultatif · Jusqu’à %1$d personnes"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "%1$d abonnés initiaux sélectionnés"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "Vous pourrez inviter des abonnés après la création"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "%1$d au-dessus de la limite"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "Modifier les membres"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "Modifier les abonnés"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "Modifier"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "Inviter des abonnés"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "Facultatif — invitez des personnes à tout moment dans les paramètres du canal"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d sélectionnés — retirez-en %2$d"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "Maximum %1$d personnes par invitation ; votre sélection complète est conservée"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "Modifier la liste"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "Sélectionnez au moins 1 membre pour créer un groupe"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "Choisir des membres"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "Statut de création incertain"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "Voir la liste des discussions"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "Groupe créé"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "Canal créé"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "Canal créé, mais impossible à ouvrir pour le moment. Touchez Ouvrir pour réessayer"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "Abonnés initiaux"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "Changer le type"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "Vous pouvez inviter jusqu’à %1$d abonnés à la fois"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "Utilisez un lien d’invitation"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "Voir les liens d’invitation"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "Groupe créé, %1$d personnes n’ont pas pu être ajoutées"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "Canal créé, %1$d personnes n’ont pas pu être ajoutées"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "Canal créé, invitation des abonnés en cours"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "Envoi d’invitations à %1$d abonnés initiaux ; le statut sera mis à jour automatiquement"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "Canal créé, statut des invitations incertain"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "L’invitation prend plus de temps que prévu. Vérifiez la liste des membres dans la gestion du canal"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s n’ont pas pu être ajoutés en raison des paramètres de confidentialité ou d’autorisation"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "Certains membres n’ont pas pu être ajoutés au groupe en raison de la confidentialité"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "Certaines personnes n’ont pas pu être ajoutées au canal en raison de la confidentialité"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "Ouvrir la gestion du groupe"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "Ouvrir la gestion du canal"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "Description du canal"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "Invitation…"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "Ajouter des abonnés"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "Contacts"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "Recherche globale"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "Canal créé, invitations temporairement limitées"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "Les invitations sont temporairement limitées. Vérifiez les abonnés plus tard dans les paramètres du canal"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "Canal créé, échec des invitations initiales"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "Réinvitez les abonnés ou utilisez un lien d’invitation dans les paramètres du canal"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "Impossible de vérifier les membres. Aucune invitation envoyée ; veuillez réessayer"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "%1$d ajoutés ; %2$d à vérifier, %3$d non envoyés"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "%1$d ajoutés ; %2$d à vérifier"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "%1$d ajoutés ; %2$d restants : %3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "Retour au message"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "Retour au transfert"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "Annuler la programmation"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "Les messages sélectionnés ne peuvent pas être envoyés en tant que copie"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "La discussion source restreint le transfert de contenu."
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "Ce message ne peut pas être transféré"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "Transfert impossible"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "Vérifier et ajouter"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "Seules les discussions pouvant recevoir ce contenu sont affichées."
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "Vérification des discussions disponibles"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "Vérification…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "Supprimer le commentaire"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "Effacer la sélection"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "Les messages d'origine ont été envoyés. Vous pouvez renvoyer uniquement les commentaires échoués."
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d commentaire(s) non envoyé(s)"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "Ajouter un commentaire…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "Confirmer"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "« %1$s » ajouté aux destinataires"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "Aucune discussion"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · Aucune discussion"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "Vous n'avez pas encore discuté. Confirmez pour vérifier les autorisations et l'ajouter aux destinataires."
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "Impossible de vérifier ce contact ; non ajouté"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "Contact"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · Contact"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "Chercher plus"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "Copier le lien"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "Échec de la copie du lien, veuillez réessayer"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "Seules les personnes ayant accès à « %1$s » peuvent ouvrir ce message. Le lien ne rend pas la discussion publique."
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "Copier le lien du message"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "%1$d étoiles par élément, autorisées uniquement pour cet envoi. Rien n'est envoyé en cas d'annulation."
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "Détail des coûts"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "1 commentaire"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "Confirmer le coût du transfert"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "Gratuit"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "Transférer %1$d message(s)"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "%1$d autre(s) destinataire(s)"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d destinataire(s) payant(s)"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "Commentaire"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d échoué(s), %2$d non envoyé(s)"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "Messages et commentaire envoyés"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "Messages envoyés, échec du commentaire"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d confirmé(s)"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d échoué(s)"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "Non démarré"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "Programmé"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "Envoi en cours"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "Délai dépassé — vérifiez d'abord la discussion"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "En attente de confirmation"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "MP de canal · Toucher pour changer"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "MP de canal"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "Exclure"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "Recherche uniquement dans ce dossier."
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "Sujets"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "Transférer %1$d disponible(s)"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "Transférer l'original"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "Transféré de %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "Ouvrir la discussion pour vérifier"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "Affiche le nom de l'expéditeur par défaut."
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "Envoie en tant que copie sans le nom de l'expéditeur."
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "Cette discussion n'autorise pas les commentaires texte. Supprimez-la ou retirez le commentaire."
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s ne peut pas recevoir de commentaires"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "Les transferts programmés ne peuvent pas inclure de commentaire séparé. Annulez la programmation ou retirez le commentaire."
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s ne peut plus recevoir les messages sélectionnés. Supprimez cette cible pour continuer."
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "Autorisations modifiées"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "Supprimez les cibles incompatibles ou annulez la programmation pour continuer."
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "Certaines cibles ne prennent pas en charge la programmation"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "Veuillez patienter environ %1$d s. Les autres cibles n'ont pas encore été envoyées."
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "Mode lent actif dans %1$s"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "Ce sujet ou ce fil de MP est indisponible. Modifiez-le ou supprimez-le."
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s est indisponible"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "Médias uniquement"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "Plus"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "Seule une partie de vos discussions a été vérifiée. Cherchez plus ou saisissez un nom plus complet."
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "Aucune discussion correspondante pour l'instant"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "S'applique à %1$d message(s)"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "Options"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "Options de transfert"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "Les %1$d message(s) restant(s) ne seront transférés qu'après votre confirmation."
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d message(s) ne peuvent pas être transférés"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "Certaines autorisations de discussion n'ont pas pu être chargées ; affichage des discussions disponibles"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "Payer %1$d étoiles et envoyer"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "Payer %1$d ★"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "Photos uniquement"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "Choisir l'expéditeur"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "Choisir des discussions"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "Choisir un sujet"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "Le prix est passé de %1$d à %2$d étoiles par élément. Veuillez confirmer à nouveau."
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "Prix modifié"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "Revérifier"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "Supprime uniquement les légendes des médias ; conserve les textes isolés et le commentaire."
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "Supprimer la cible"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%2$d message(s) sur %1$d n'ont pas pu être répétés"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "Message restreint"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d message(s) · %2$d cible(s)"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "Résultats du transfert"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "Renvoyer le commentaire uniquement"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "Réessayer les %1$d restant(s)"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "Relancer la recherche"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "Vérifier le contenu"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "Enregistrer sur l'appareil"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "Visible uniquement par vous"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%2$d message(s) sur %1$d n'ont pas été enregistrés"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "Heure personnalisée"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "JJ/MM/AAAA --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "Dans 1 heure"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "Utilise l'heure locale de l'appareil. Revenez et appuyez sur Envoyer pour programmer."
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "L'heure programmée doit être dans le futur"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "Envoyer maintenant"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "Impossible d'ouvrir le sélecteur d'heure"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "Programmer"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "Demain à 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "Programmé pour %1$d cible(s)"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "Rechercher"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "Rechercher dans toutes les discussions"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "Rechercher des expéditeurs"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "Affichage des discussions trouvées localement."
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "Certains résultats n'ont pas pu être chargés"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "Rechercher des sujets"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s recevra une copie sans nom d'expéditeur. Les autres cibles conservent vos options actuelles."
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "Envoyer vers une discussion secrète"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "Ce message ne peut pas être transféré vers une discussion secrète"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "Discussions"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "Contacts"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "%1$d message(s) sélectionné(s)"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d sélectionné(s)"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "Sélectionnés · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "Envoyer"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "Options d'envoi"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "Heure d'envoi"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "Envoi vers la cible %1$d"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "Transfert en cours"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "Les messages déjà envoyés ne seront pas annulés à la fermeture."
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "Envoyer sans notification"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "Les destinataires ne recevront aucun son de notification."
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "Silencieux"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "Expéditeur masqué"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "Le message a été supprimé ou est indisponible"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "Le transfert est restreint"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "Les messages programmés ne peuvent pas encore être transférés"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "Discussion d'origine"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / élément"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "Échec du commentaire"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "Envoyé"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "Échoué"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "En attente"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "%1$d restant(s)"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "Programmé"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "Envoi…"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "Arrêté"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "Soumis"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "Vérifier la discussion"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "L'arrêt ne rappelle pas les messages déjà envoyés. Les requêtes en cours peuvent encore aboutir ; les cibles restantes seront ignorées."
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "Arrêter les transferts restants ?"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "Arrêter le reste"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d autre(s)"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d photo(s)"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d texte(s)"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d vidéo(s)"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "Toucher pour prévisualiser et modifier les options"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "Indisponible"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "Fermé"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "Ce sujet est fermé"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "Impossible de charger les sujets"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "Sujet de forum · Toucher pour changer"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "Essayez de saisir un nom plus complet."
+    },
+    {
+      "name": "fw_type_text",
+      "value": "Texte"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "Ouvrez d'abord « %1$s » pour vérifier si les messages ont été remis."
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "Les envois incertains ne sont pas réessayés automatiquement"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "Impossible de vérifier si les messages sélectionnés peuvent être transférés. Veuillez réessayer."
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "Échec de la vérification des autorisations"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "Vidéos uniquement"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "Ajuster la sélection"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "Retour aux discussions"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "Confirmer les photos à ajouter"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "Continuer"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "Envoyer directement"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "Modifier dans la discussion"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "Ouvrir la discussion pour vérifier"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "Réessayer l'envoi"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "Envoyer l'audio"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "Envoyer les fichiers"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "Envoyer les fichiers et continuer"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "Sélectionnez une ou plusieurs discussions"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "Ajouter les %1$d premiers et ouvrir"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "Envoyer fichiers et ajouter %1$d"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "La zone de saisie accepte jusqu'à %1$d éléments et cette discussion en contient déjà %2$d. Si vous continuez, les %3$d restants ne seront pas ajoutés."
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d éléments"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "Seuls %1$d photos ou vidéos seront ajoutés"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "Envoyer uniquement les fichiers (sans texte)"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "Confirmer le nombre d'ajouts"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "La zone de saisie accepte jusqu'à %1$d éléments à la fois. Si vous continuez, les %2$d en trop ne seront pas ajoutés."
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "Seront ajoutés"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "Ne seront pas ajoutés"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "La zone de saisie de cette discussion contient déjà %1$d photos ou vidéos. Envoyez-les ou retirez-les d'abord, ou sélectionnez plusieurs discussions pour un envoi direct."
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "La zone de saisie est pleine"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "La zone de saisie de cette discussion contient déjà %1$d éléments ; les photos et vidéos ne peuvent pas être ajoutées. Vous pouvez envoyer les fichiers seuls (sans légende) ou revenir en arrière."
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "Vérification des discussions disponibles…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "Effacer la recherche"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d pièces jointes"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d fichiers audio"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d fichiers"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d éléments"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d photos, %2$d vidéos"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d photos"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d vidéos"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "Modifier dans la discussion"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "Envoyer immédiatement"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "La zone de saisie d'une discussion accepte jusqu'à %1$d éléments. Vous confirmerez ensuite les photos à ajouter."
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "Envoie immédiatement et ouvre la discussion"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "Les fichiers sont envoyés immédiatement ; les photos, vidéos et le texte sont placés dans la zone de saisie"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "Les fichiers et l'audio sont envoyés immédiatement ; les photos, vidéos et le texte sont placés dans la zone de saisie"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "Envoi direct vers plusieurs discussions (%1$d éléments envoyés par lots)"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "Envoi direct vers plusieurs discussions sans ouvrir la zone de saisie"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "Réessaie uniquement les discussions inachevées. Les envois déjà effectués ne seront pas dupliqués."
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "Archive"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "Audio"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "Fichier"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "Photo"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "Vidéo"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "Vos discussions sélectionnées sont conservées. Actualisez pour continuer."
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d membres"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d fichiers et %2$d médias"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "Aucune discussion n'autorise actuellement l'envoi de ce type de contenu."
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "Aucune discussion disponible"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "Essayez un autre mot-clé ou effacez la recherche pour tout afficher"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "Vous pouvez réessayer les discussions inachevées ou revenir ajuster votre sélection."
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "Échec d'envoi pour %1$d discussions"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "Légende"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "Le texte sera envoyé comme description avec le fichier."
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "Le texte sera placé dans la zone de saisie pour être modifié avec les photos ou vidéos."
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "Texte d'origine"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "Lors de l'édition dans une seule discussion, la zone de saisie accepte jusqu'à 9 photos ou vidéos à la fois."
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "Choisissez une discussion pour modifier le texte avant l'envoi ; choisissez-en plusieurs pour envoyer directement."
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "Contenu à partager"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "État de l'envoi"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "Le partage rapide depuis le panneau système ne s'est pas terminé. Les éléments restants ont été conservés : sélectionnez des discussions pour continuer."
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "Partage rapide inachevé"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "Impossible de lire le contenu de l'application source. Le fichier a peut-être été déplacé ou son format n'est pas pris en charge. Réessayez depuis l'application d'origine."
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "%1$d éléments restants"
+    },
+    {
+      "name": "ss_reload",
+      "value": "Recharger"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "Réessayer %1$d discussions"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "Recherche dans toutes les discussions"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "Recherche dans le dossier actuel uniquement"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "%1$d discussions par ordre de sélection"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "Discussions sélectionnées"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d discussions sélectionnées"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "Inachevé"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "Envoyé"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "Envoi…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "À vérifier"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "En attente"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "Texte brut"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "Texte et lien"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "Les éléments déjà envoyés ne peuvent pas être annulés ici"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "Envoyé à %1$d discussions"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "Envoi en cours…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "Envoi vers « %1$s »"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "Appuyez pour voir le contenu complet"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "Le statut de « %1$s » n'est pas encore confirmé. Ouvrez la discussion pour vérifier avant de renvoyer."
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d discussions à vérifier"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "Le message d’origine a été supprimé ou n’existe plus."
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "Les messages programmés ne peuvent pas être transférés avant leur envoi."
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "La répétition directe dans un fil de commentaires ordinaire n’est pas prise en charge"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "Cet utilisateur restreint les nouvelles discussions ; votre compte ne peut pas lui écrire directement."
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "Ce compte utilisateur a été supprimé."
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "Conserver la source et la légende"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "Ce contenu ne peut pas être envoyé en copie : la source et la légende ne peuvent pas être retirées. Vous pouvez continuer avec l’attribution d’origine ou annuler."
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "Impossible de masquer la source"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "%1$d cibles payantes, autorisation jusqu’à %2$d Étoiles pour cet envoi. En cas d’annulation, rien n’est envoyé."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "Les paramètres de confidentialité de cet utilisateur empêchent d’ouvrir une discussion."
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "Impossible d’écrire à « %1$s »"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "Impossible de vérifier les autorisations ou capacités de cette discussion. Retirez cette cible ou réessayez."
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "Vérification impossible pour « %1$s »"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "Cette discussion exige de choisir un sujet ou un expéditeur avant le transfert."
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "Choisir un sujet pour « %1$s »"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "Charger plus"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "Retour aux résultats"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "Soumis aux Messages enregistrés, en attente de confirmation"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "Impossible de lire les capacités de la discussion, réessayez"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "Vérification des autorisations…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "Terminez ou annulez d'abord la modification du message"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "Retour aux résultats"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "Échec de l'envoi du partage. Réessayez"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "Soumis à %s"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "Mode nouvelle tentative : seuls les éléments restants seront envoyés, sans renvoyer ceux déjà soumis."
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "Avec plusieurs discussions sélectionnées, le texte sera envoyé directement à chacune."
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "Les éléments seront envoyés directement dans l'ordre d'origine, avec la légende sur le premier élément ou lot uniquement."
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "Envoi direct dans l'ordre d'origine"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "Contenu à partager"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "Les discussions ajoutées recevront tout le contenu ; celles en échec ne renverront que le reste"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "Envoyer l'audio uniquement (sans texte)"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "Jusqu'à %d éléments peuvent être ajoutés"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "Soumis à %d discussions"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "Les envois peuvent continuer en arrière-plan. Touchez une discussion pour vérifier."
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "Fermer n'annule pas les éléments déjà soumis ; les suivants seront arrêtés."
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "Retirer %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "Cette discussion est déjà soumise ou en attente de vérification"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "Aucune discussion disponible parmi les résultats vérifiés"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "D'autres discussions correspondantes n'ont pas encore été vérifiées"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "Chercher plus"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "Index de recherche indisponible"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "Impossible de terminer la recherche dans toutes les discussions. Réessayez."
+    },
+    {
+      "name": "ss_retry",
+      "value": "Réessayer"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "Certains résultats n'ont pas pu charger ; affichage des résultats disponibles"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "Aperçu du contenu partagé : %s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "Confirmer les médias à ajouter"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s, sélectionné"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s, non sélectionné"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "Plus d’actions"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "Cache de l’app"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "Annuler %d téléchargements en cours"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "Supprimer %d fichiers en cache (les fichiers enregistrés localement sont conservés)"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "%d éléments du cache de groupes protégés seront ignorés"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "Supprimer %d éléments ?"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "Supprimer (%d)"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "Enregistrer (%d)"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "La suppression ignorera %d éléments protégés"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "Impossible de supprimer le cache"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "Ce groupe est protégé. Retirez-le d’abord des exceptions."
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "Continuer"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "Utiliser les données mobiles uniquement pour ce téléchargement. Votre réglage de mise en cache en arrière-plan en Wi-Fi uniquement ne changera pas."
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "Utiliser les données mobiles cette fois ?"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "%s libérés"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "Les fichiers enregistrés localement ont été conservés"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "%d groupes protégés et les fichiers enregistrés localement ont été conservés"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "Cache vidé. Recalcul de l’espace utilisé…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "Cache vidé"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "Toujours conservé"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "Sera vidé"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "Fichiers enregistrés localement"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "Tous les fichiers en cache hors groupes protégés"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "Vérifier à nouveau"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "Les groupes protégés ont changé. Vérifiez le périmètre mis à jour avant de continuer."
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "Périmètre de nettoyage mis à jour"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "Effacer la recherche"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "Les téléchargements en cours sont ignorés automatiquement"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "Ce fichier est également partagé dans le groupe protégé « %s » et ne peut pas être supprimé directement."
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "Gérer les exceptions"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "Partagé avec un autre groupe protégé"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "Compris"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "Gérer le groupe protégé"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "Aucune connexion réseau. Les téléchargements reprendront dès le retour en ligne."
+    },
+    {
+      "name": "dc_options_title",
+      "value": "Options de téléchargement"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "La limite du cache standard est de %s. Les groupes protégés sont conservés à part ; l’espace total peut donc dépasser cette limite."
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "Protéger le groupe source (ne jamais vider)"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "sélectionné(s)"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "Téléchargement…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "En pause"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "En attente du réseau"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "En attente du Wi-Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "Tout afficher"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "Ajouter des groupes protégés"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "Ajouter"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "groupes"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "Sélectionner des groupes"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "Ajouter des groupes protégés"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "%d groupes protégés ajoutés"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "Ajouté"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "Archivé"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "Impossible de lire les groupes protégés. Le vidage et la suppression sont en pause."
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "groupes protégés"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "Les fichiers mis en cache depuis ce groupe à partir de maintenant seront protégés automatiquement."
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "Aucun téléchargement pour le moment"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "Détails du cache du groupe"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "Ajoutez les groupes dont vous voulez garder les fichiers hors ligne. Ils seront toujours ignorés lors du vidage du cache."
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "Aucun groupe protégé"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "Défini sur Ne jamais vider"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "Taille du cache du groupe"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "Le vidage manuel du cache, la suppression par lot et la limite de taille ignoreront ces groupes (hors discussions privées et chaînes)."
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "Cache de groupe jamais vidé"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "Garder protégé"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "Pour éviter toute suppression accidentelle des caches de groupes protégés, le vidage et la suppression du cache sont en pause. Veuillez réessayer."
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "Impossible de lire les groupes protégés"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d membres"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "Ne jamais vider"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "Ignoré lors du nettoyage manuel et par la limite du cache"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "Aucun groupe éligible disponible"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "Aucun"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "S’applique uniquement aux discussions non protégées"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "S’applique uniquement au cache standard. Les groupes protégés sont conservés séparément et le cache total peut dépasser cette limite."
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "Limite du cache standard"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "« %s » protégé contre le vidage du cache"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "Réessayer la lecture"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "Retirer"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "Les fichiers existants ne seront pas supprimés immédiatement, mais ce groupe sera de nouveau soumis au nettoyage manuel et à la limite du cache."
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "Retirer « %s » des exceptions ?"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "Retiré des groupes protégés"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "Réessayer d’ajouter"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "Échec de l’enregistrement. Votre sélection est conservée — veuillez réessayer."
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "Rechercher des groupes"
+    },
+    {
+      "name": "pg_title",
+      "value": "Groupes protégés"
     }
   ]
 }

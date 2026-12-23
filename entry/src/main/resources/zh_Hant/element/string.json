@@ -4486,7 +4486,7 @@
     },
     {
       "name": "ng_and_others",
-      "value": "%1$s 等 %2$d 人"
+      "value": "%1$s 及另外 %2$d 人"
     },
     {
       "name": "ng_created_partial",
@@ -16467,6 +16467,1826 @@
     {
       "name": "miniapp_exit",
       "value": "退出小程式"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "新增頻道"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "請輸入頻道名稱"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "頻道名稱不能超過 128 個字元"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "頻道簡介不能超過 255 個字元"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "已達到目前帳號可建立的頻道數量上限"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "選擇的初始訂閱者數量超過頻道上限"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "部分使用者的隱私設定不允許被直接加入頻道"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "頻道名稱無效，請修改後重試"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "頻道建立失敗，請稍後重試"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "至少選擇 1 人"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "選填 · 最多邀請 %1$d 人"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "已選 %1$d 位初始訂閱者"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "可建立後再邀請訂閱者"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "超出 %1$d 人"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "調整群組成員"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "調整訂閱者"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "調整"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "邀請訂閱者"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "可先略過，建立後隨時在頻道管理中邀請"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "已選 %1$d 人，請移除 %2$d 人"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "本次最多邀請 %1$d 人，已保留全部選擇"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "調整名單"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "至少選擇 1 位成員才能建立群組"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "去選擇成員"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "建立結果待確認"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "查看對話列表"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "群組已建立"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "頻道已建立"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "頻道已經建立，但暫時無法開啟；點擊「開啟」重試"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "初始訂閱者"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "切換新增類型"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "頻道單次最多邀請 %1$d 位訂閱者"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d 人"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "請使用邀請連結"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "查看邀請連結"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "群組已建立，%1$d 人未能加入"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "頻道已建立，%1$d 人未能加入"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "頻道已建立，正在邀請訂閱者"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "正在為 %1$d 位初始訂閱者傳送邀請，結果將自動更新"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "頻道已建立，邀請結果待確認"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "邀請請求耗時較長，請前往頻道管理核對成員名單"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s 因權限或隱私限制未能加入"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "部分成員因權限或隱私限制未能加入群組"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "部分成員因權限或隱私限制未能加入頻道"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "查看群組管理"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "查看頻道管理"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "頻道簡介"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "邀請中"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "新增訂閱者"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "聯絡人"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "公開使用者"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "頻道已建立，邀請暫受限制"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "目前邀請操作觸發限流，請稍後前往頻道管理核對訂閱者"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "頻道已建立，首批邀請未能發出"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "請前往頻道管理重新邀請訂閱者或使用邀請連結"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "未能核驗成員狀態，尚未發出邀請，請重試"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "已新增 %1$d 人，另有 %2$d 人待核對、%3$d 人未開始"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "已新增 %1$d 人，另有 %2$d 人結果待核對"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "已新增 %1$d 人，剩餘 %2$d 人未處理：%3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d 人"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "返回原訊息"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "返回轉發面板"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "取消排程"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "所選訊息不支援發送副本"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "原對話限制了內容轉發。"
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "這則訊息不允許轉發"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "無法轉發"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "檢查並加入"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "只顯示能接收本次內容的對話。"
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "正在檢查可用對話"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "檢查中…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "取消本次附言"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "清空選擇"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "原訊息均已發出，可單獨補發未送出的附言。"
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d 則附言未送出"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "新增附言…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "確認選擇"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "已將「%1$s」加入收件名單"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "尚未聊天"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · 尚未聊天"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "你們還沒有聊過天。確認後會檢查能否發送，並將對方加入已選名單。"
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "暫時無法核驗此聯絡人，未加入本次轉發"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "聯絡人"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · 聯絡人"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "繼續尋找"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "複製連結"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "複製連結失敗，請重試"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "只有能存取「%1$s」的人才能開啟這則訊息。連結不會公開原對話。"
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "複製訊息連結"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "每則 %1$d 星，僅授權本次發送。取消後所有訊息保持未提交。"
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "本次付費明細"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "附言 1 則"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "確認轉發費用"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "免費"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "轉發 %1$d 則訊息"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "其他 %1$d 個目標"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d 個付費目標"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "本次附言"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d 則失敗，%2$d 則未提交"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "訊息與附言均已發送"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "原訊息已發送，附言未送出"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d 則已確認"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d 則發送失敗"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "尚未開始"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "已安排排程發送"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "正在提交"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "請求逾時，先至對話確認"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "等待發送結果"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "頻道私訊 · 可更換"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "頻道私訊"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "移出本次"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "僅在目前資料夾中尋找。"
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "論壇話題"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "僅轉發可用的 %1$d 則"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "轉發原訊息"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "轉發自 %1$s"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "前往對話核對"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "預設顯示轉發來源。"
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "將以副本發送，不顯示轉發來源。"
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "該目標目前不支援發送文字附言，請移除目標或取消本次附言。"
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s 無法接收附言"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "排程轉發暫不支援附帶獨立附言，請取消排程或移除附言。"
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s 目前無法接收所選訊息，移除後可繼續。"
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "目標權限已變更"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "請移除不相容的目標，或取消排程後再確認發送。"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "部分目標不支援排程發送"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "仍需等待約 %1$d 秒。其他目標尚未發送。"
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "%1$s 已開啟慢速模式"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "該話題或私訊目前不可發言，請更換或移除。"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s 暫不可用"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "僅媒體"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "更多"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "只檢查了部分結果。可以繼續尋找，或輸入更完整的名稱。"
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "暫未找到可用對話"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "對本次 %1$d 則訊息生效"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "選項"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "轉發選項"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "只有你確認後，才會繼續轉發其餘 %1$d 則訊息。"
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d 則訊息無法轉發"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "部分對話權限未能檢查，已保留可用清單"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "支付 %1$d 星並發送"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "支付 %1$d 星"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "僅圖片"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "選擇來信者"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "選擇對話"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "選擇話題"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "每則由 %1$d 星變為 %2$d 星，請重新確認。"
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "發送價格已變更"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "重新檢查"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "只移除媒體說明文字，保留獨立文字和附言。"
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "移除這個目標"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%1$d 則訊息中有 %2$d 則未能複讀"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "受限訊息"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d 則訊息 · %2$d 個目標"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "轉發結果"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "僅補發附言"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "僅重試剩餘 %1$d 則"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "重新搜尋"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "核對轉發內容"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "儲存到裝置"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "僅自己可見"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%1$d 則訊息中有 %2$d 則未收藏"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "指定時間"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "年/月/日 --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "1 小時後"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "使用本機時間。設定完成後回到轉發面板，點擊發送才會提交。"
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "排程發送時間必須晚於目前時間"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "立即發送"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "無法開啟時間選擇器"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "排程發送"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "明早 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "已為 %1$d 個目標安排排程發送"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "搜尋"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "搜尋全部對話"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "搜尋來信者"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "已保留本機符合的對話。"
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "部分結果未載入"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "搜尋話題"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s 將收到不帶來源的副本。其他目標仍按目前轉發選項發送。"
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "發送到秘密聊天"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "此訊息不允許轉發到秘密聊天"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "對話"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "聯絡人"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "已選 %1$d 則訊息"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "已選 %1$d 個目標"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "已選目標 · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "發送"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "發送方式"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "發送時間"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "正在處理第 %1$d 個目標"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "正在轉發"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "已發出的內容不會因關閉而撤回。"
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "靜音發送"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "對方收到訊息時不會有提示音。"
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "靜音"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "已隱藏來源"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "原訊息已失效或遭刪除"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "此訊息不允許轉發"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "排程訊息發送前無法轉發"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "原對話"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "每則 %1$d 星"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d 星"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "附言失敗"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "已發送"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "發送失敗"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "等待中"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "剩餘 %1$d 則"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "已安排"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "發送中"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "已停止"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "已提交"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "待核對"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "停止不會撤回已發出的訊息。在途請求仍可能成功，尚未開始的目標將跳過。"
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "停止後續轉發？"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "停止後續轉發"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "%1$d 項其他"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "%1$d 張照片"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "%1$d 則文字"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "%1$d 段影片"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "輕觸檢視預覽與轉發選項"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "暫不可發送"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "已關閉"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "該話題已關閉，無法發送"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "未能載入話題清單"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "群組話題 · 可更換"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "可以嘗試輸入更完整的名稱。"
+    },
+    {
+      "name": "fw_type_text",
+      "value": "文字"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "請先開啟「%1$s」的對話，確認訊息是否已發出。"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "待核對的訊息不會自動重發"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "無法確定所選訊息能否轉發，請稍後重試。"
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "訊息權限未能核驗"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "僅影片"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "調整選擇"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "返回選取對話"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "確認本次加入的照片"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "繼續"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "直接傳送"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "進入對話編輯"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "開啟對話核對"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "重試傳送"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "傳送音訊"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "傳送檔案"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "傳送檔案並繼續"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "可選擇多個對話"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "僅加入前 %1$d 張並進入對話"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "傳檔案並加入前 %1$d 張"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "編輯區最多暫存 %1$d 張，此對話已有 %2$d 張。繼續後，其餘 %3$d 張不會加入。"
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d 項"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "這次只會加入 %1$d 張圖片或影片"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "僅傳送檔案（不附帶文字）"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "確認加入數量"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "單次編輯區最多暫存 %1$d 張。繼續後，超出部分的 %2$d 張不會加入。"
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "將加入"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "不會加入"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "此對話的編輯區已存滿 %1$d 張圖片或影片。請先在對話中送出或移除後再試，或改選多個對話直接傳送。"
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "此對話編輯區已滿，目前沒有空位"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "此對話的編輯區已存滿 %1$d 張，圖片和影片無法加入；你可以先傳送檔案（文字說明不會隨檔案送出），或返回調整選擇。"
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "正在檢查可傳送的對話…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "清除搜尋"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "%1$d 個附件"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "%1$d 個音訊"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "%1$d 個檔案"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d 項"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "%1$d 張照片，%2$d 段影片"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "%1$d 張照片"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "%1$d 段影片"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "在對話中編輯"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "立即傳送"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "單一對話編輯區最多暫存 %1$d 張，下一步將確認要加入的照片"
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "點擊後會立即提交傳送，並開啟該對話"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "檔案會立即傳送；圖片、影片與附帶文字會填入對話編輯區"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "檔案和音訊會立即傳送；圖片、影片與附帶文字會填入對話編輯區"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "選擇多個對話將直接傳送（共 %1$d 張將自動分批提交）"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "選擇多個對話將直接傳送，不進入編輯區"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "僅重試未完成的對話，已提交的不會重複傳送"
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "壓縮檔"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "音訊"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "檔案"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "照片"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "影片"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "已選對話會保留，重新整理後可繼續選擇或傳送"
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d 位成員"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "%1$d 個檔案與 %2$d 項媒體"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "目前沒有任何允許傳送此類型內容的對話。"
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "沒有可傳送的對話"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "試試換一個關鍵字，或清除搜尋檢視全部對話"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "你可以重試未完成的對話，或返回調整目標選擇。"
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d 個對話未完成傳送"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "附帶文字"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "附帶文字會在傳送檔案時作為說明一併提交。"
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "附帶文字會填入對話編輯區，與圖片或影片一起編輯後傳送。"
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "原始文字"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "進入單一對話編輯時，編輯區一次最多暫存 9 張照片或影片。"
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "選擇單一對話時，文字會填入輸入框供你繼續編輯；選擇多個對話時會直接傳送。"
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "待分享內容"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "傳送狀態"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "系統面板快捷傳送未全部完成，未送出的內容已為你保留，請重選目標繼續。"
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "上次快捷分享未完成"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "無法讀取來源應用程式傳來的內容，檔案可能已被移走或格式不受支援。請返回原應用程式重試。"
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "剩餘 %1$d 項未傳送"
+    },
+    {
+      "name": "ss_reload",
+      "value": "重新載入"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "重試 %1$d 個對話"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "正在搜尋全部對話"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "僅在目前資料夾內搜尋"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "依選擇順序排列，共 %1$d 個對話"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "已選對話"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "已選 %1$d 個對話"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "未完成"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "已提交"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "提交中…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "待核對"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "等待中"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "純文字"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "文字與連結"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "已提交的內容無法在這裡復原"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "已提交傳送到 %1$d 個對話"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "正在提交傳送…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "正在處理「%1$s」"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "輕觸檢視完整內容"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "「%1$s」的狀態尚未確認，請先開啟對話核對，避免重複傳送。"
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d 個對話需要開啟核對"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "原訊息已被刪除或不再存在，無法轉寄。"
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "排程訊息在送出前無法轉寄，請先傳送或等待傳送完成。"
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "目前版本不支援在一般留言串內直接複讀轉寄"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "對方限制了陌生人發起新對話，目前帳號無法直接傳送訊息。"
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "該使用者已註銷，無法傳送訊息。"
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "保留原來源與說明文字繼續"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "所選內容不允許以副本傳送，因此無法隱藏原來源或移除說明文字。你可以選擇保留原來源與說明文字繼續轉寄，或取消此次操作。"
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "無法隱藏來源或移除說明"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "共 %1$d 個付費目標，合計授權本次最多 %2$d 星。取消後所有訊息維持未提交。"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "對方設定了隱私限制，目前帳號無法發起私聊。"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "無法向「%1$s」發起對話"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "無法確認該對話的最新權限或能力，請移除此目標或稍後重試。"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "未能核驗「%1$s」的傳送狀態"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "此群組需要指定具體話題或來信者，請先完成選擇再傳送。"
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "請為「%1$s」選擇話題"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "載入更多"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "返回轉寄結果"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "已提交至已儲存訊息，等待伺服器確認"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "無法取得該對話的能力資訊，請重試"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "正在核驗訊息權限，請稍候"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "正在編輯訊息，請先完成或取消編輯"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "返回分享結果"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "分享提交失敗，請重試"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "已提交至 %s"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "目前處於重試狀態，僅會補發未完成的目標與剩餘步驟，已提交項目不會重複傳送。"
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "選擇多個對話後，文字將直接傳送至每個已選對話。"
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "將按原順序直接傳送至每個對話，配文僅隨第一項或第一批傳送。"
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "按原順序直接傳送"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "待分享內容"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "新增的對話將收到全部內容，已失敗對話僅補發未完成項目"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "僅傳送音訊（不附帶文字）"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "本次最多可加入 %d 項"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "已提交至 %d 個對話"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "背景可能繼續上傳，可點擊對話查看"
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "關閉後已提交項目無法撤回，未開始項目將停止提交"
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "移除 %s"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "此對話已提交或待核對，無需重複傳送"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "目前已查結果暫無可用對話"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "仍有更多相符對話尚未檢查傳送權限"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "繼續查找"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "搜尋索引暫時無法使用"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "未能完成全部對話索引查詢，可重試"
+    },
+    {
+      "name": "ss_retry",
+      "value": "重試"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "部分索引查詢失敗，已顯示可用結果"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "預覽待分享內容：%s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "確認加入的媒體"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s，已選取"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s，未選取"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "更多操作"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "應用程式快取"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "取消 %d 項進行中的下載"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "刪除 %d 項已完成快取（已存本機的副本不受影響）"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "已自動略過 %d 項受保護的群組快取"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "刪除 %d 項？"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "刪除 %d"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "儲存 %d"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "刪除時將略過 %d 項受保護的快取"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "無法刪除快取"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "所屬群組已設為永不清除，移出例外後才能刪除"
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "繼續下載"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "僅本次使用行動數據下載此任務，不會變更「僅在 Wi‑Fi 下背景快取」設定。"
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "本次使用行動數據？"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "已釋放 %s 空間"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "已存本機的副本均已保留"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "%d 個例外群組的快取與已存本機的檔案均已保留"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "快取已清理，正在重新統計佔用空間"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "清理完成"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "始終保留"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "本次清理"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "已存本機的副本"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "所有非例外群組的快取檔案"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "重新核對"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "例外群組名單已變更，請重新核對本次清理範圍後再繼續。"
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "清理範圍已更新"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "清除搜尋"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "進行中的下載任務會自動略過"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "這份檔案同時來自受保護的群組「%s」，為避免誤刪，無法直接清除快取。"
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "管理例外群組"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "這份檔案還有其他來源"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "知道了"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "管理例外群組"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "目前無網路連線，恢復連線後將繼續下載"
+    },
+    {
+      "name": "dc_options_title",
+      "value": "下載選項"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "一般快取上限為 %s，例外群組單獨保留，總佔用空間可能會超過此上限"
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "將來源群組設為永不清除"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "項已選"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "正在下載…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "已暫停"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "等待網路連線"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "等待 Wi-Fi"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "查看全部類型"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "新增例外群組"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "新增"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "個群組"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "請選擇群組"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "新增例外群組"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "已新增 %d 個例外群組"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "已新增"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "已歸檔"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "無法讀取例外群組名單，已暫停清理與刪除"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d 個"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "個例外群組"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "此群組之後快取的檔案都會自動受到保護。"
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "尚無可顯示的下載記錄"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "群組快取詳情"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "將需要長期離線保留資料的群組加進來，清理快取時將始終略過。"
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "尚無例外群組"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "已設為永不清除"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "目前群組快取"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "手動清理快取、批次刪除和自動快取上限都會略過這些群組（不含私聊與頻道）。"
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "永不清除的群組快取"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "保留例外"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "為防止誤刪受保護的群組快取，已暫時停用快取清理與刪除操作，請重試讀取。"
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "無法讀取例外群組名單"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "%d 位成員"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "永不清除"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "清理快取與快取上限都會略過此群組"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "暫無可新增的群組"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "未設定"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "僅套用於非例外群組，例外群組單獨保留"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "僅套用於非例外群組；例外群組單獨保留，總佔用空間可能會超過此上限。"
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "一般快取上限"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "已將「%s」設為永不清除"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "重新讀取"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "移出例外"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "移出後不會立即刪除現有檔案，但該群組快取將重新參與手動清理和一般快取上限管理。"
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "將「%s」移出例外？"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "已移出例外群組"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "重試新增"
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "儲存失敗，已保留您的選擇，請重試。"
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "搜尋群組"
+    },
+    {
+      "name": "pg_title",
+      "value": "例外群組"
     }
   ]
 }

@@ -1208,8 +1208,7 @@ struct MiniAppOverlayView {
           avatarPath: this.botAvatarPath,
           initials: this.botInitials,
           colorSeed: this.launch.botUserId,
-          avatarSize: 30,
-          boxRadius: 10
+          avatarSize: 30
         });
       } else {
         Row() {

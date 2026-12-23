@@ -2,6 +2,10 @@ import { getTdClient } from '../tdkit/Globals';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { str } from '../util/strings';
 import { buildCacheTrimRequest, shouldTrimCache } from './CacheLimit';
+import {
+  canDestructiveCacheActionProceed, ensureProtectedChats, protectedChatIds
+} from './ProtectedChatsStore';
+import { common } from '@kit.AbilityKit';
 import { logE } from '../util/log';
 
 export interface StorageUsage {
@@ -184,10 +188,18 @@ export async function getDetailedStorageUsage(chatLimit: number = 30): Promise<D
   };
 }
 
+export const CACHE_CLEAR_BLOCKED_ERR: string = 'protected_groups_unavailable';
+export const CACHE_CLEAR_PROTECTED_CHAT_ERR: string = 'chat_protected_by_rule';
+export const CACHE_CLEAR_INVALID_CHAT_ERR: string = 'invalid_chat_id';
+
+export interface CacheClearWithFreedResult {
+  freedBytes: number;
+  freedKnown: boolean;
+}
+
 // size/ttl/count are explicit zero targets. Unlike -1 (TDLib defaults), this
-// reliably removes every eligible cached media file. TDLib deliberately keeps
-// protected classes such as secret thumbnails; the UI describes the result as
-// "可清理缓存" rather than promising the whole file database becomes empty.
+// reliably removes every eligible cached media file while ALWAYS excluding
+// protected groups via exclude_chat_ids.
 export async function clearCache(): Promise<CacheClearResult> {
   return clearCacheSelection(null, 0);
 }
@@ -197,7 +209,36 @@ export function canClearStorageCategory(category: StorageCategory): boolean {
     category.fileTypes.every((name: string): boolean => STORAGE_FILE_CATEGORIES.get(name) === category.key);
 }
 
-function cacheCleanupRequest(fileTypes: string[], chatId: number, reportDeleted: boolean): TdRequest {
+function sanitizeExcludeIds(ids: number[]): number[] {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  for (let i: number = 0; i < ids.length; i++) {
+    const id: number = ids[i];
+    if (Number.isFinite(id) && id !== 0 && !seen.has(id)) {
+      seen.add(id);
+      out.push(Math.trunc(id));
+    }
+  }
+  return out;
+}
+
+function resolveExcludeIds(explicitExclude?: number[]): number[] {
+  if (explicitExclude !== undefined) {
+    return sanitizeExcludeIds(explicitExclude);
+  }
+  if (!canDestructiveCacheActionProceed()) {
+    throw new Error(CACHE_CLEAR_BLOCKED_ERR);
+  }
+  return sanitizeExcludeIds(protectedChatIds());
+}
+
+export function buildCacheCleanupRequest(
+  fileTypes: string[], chatId: number, reportDeleted: boolean, excludeChatIds: number[] = []
+): TdRequest {
+  const safeExclude: number[] = sanitizeExcludeIds(excludeChatIds);
+  if (chatId !== 0 && safeExclude.indexOf(chatId) >= 0) {
+    throw new Error(CACHE_CLEAR_PROTECTED_CHAT_ERR);
+  }
   const request: TdRequest = { '@type': 'optimizeStorage' };
   request['size'] = 0;
   request['ttl'] = 0;
@@ -205,23 +246,48 @@ function cacheCleanupRequest(fileTypes: string[], chatId: number, reportDeleted:
   request['immunity_delay'] = 0;
   request['file_types'] = fileTypes.map((name: string): TdObject => ({ '@type': name }));
   request['chat_ids'] = chatId !== 0 ? [chatId] : [];
-  request['exclude_chat_ids'] = [];
+  request['exclude_chat_ids'] = safeExclude;
   request['return_deleted_file_statistics'] = reportDeleted;
   request['chat_limit'] = 0;
   return request;
 }
 
-export async function clearCacheAndGetFreedBytes(): Promise<number> {
-  const result = await getTdClient().send(cacheCleanupRequest([], 0, true), 60000);
+export async function clearCacheAndGetFreedBytes(explicitExclude?: number[]): Promise<number> {
+  const exclude: number[] = resolveExcludeIds(explicitExclude);
+  const result = await getTdClient().send(buildCacheCleanupRequest([], 0, true, exclude), 60000);
   return safeNumber(result['size']);
 }
 
-export async function clearCacheSelection(category: StorageCategory | null, chatId: number): Promise<CacheClearResult> {
+export async function clearCacheSelection(
+  category: StorageCategory | null, chatId: number, explicitExclude?: number[]
+): Promise<CacheClearResult> {
   if (category !== null && !canClearStorageCategory(category)) {
     throw new Error('Unsupported storage category');
   }
-  const result = await getTdClient().send(cacheCleanupRequest(category?.fileTypes ?? [], chatId, false), 60000);
+  const exclude: number[] = resolveExcludeIds(explicitExclude);
+  const result = await getTdClient().send(
+    buildCacheCleanupRequest(category?.fileTypes ?? [], chatId, false, exclude), 60000
+  );
   return { remainingSize: safeNumber(result['size']), remainingCount: safeNumber(result['count']) };
+}
+
+export async function clearCacheSelectionAndGetFreed(
+  category: StorageCategory | null, chatId: number, requireValidChatId: boolean = false,
+  explicitExclude?: number[]
+): Promise<CacheClearWithFreedResult> {
+  if (requireValidChatId && (!Number.isFinite(chatId) || chatId === 0)) {
+    throw new Error(CACHE_CLEAR_INVALID_CHAT_ERR);
+  }
+  if (category !== null && !canClearStorageCategory(category)) {
+    throw new Error('Unsupported storage category');
+  }
+  const exclude: number[] = resolveExcludeIds(explicitExclude);
+  const result = await getTdClient().send(
+    buildCacheCleanupRequest(category?.fileTypes ?? [], chatId, true, exclude), 60000
+  );
+  const rawSize = result['size'] as number | undefined;
+  const freedKnown: boolean = rawSize !== undefined && Number.isFinite(rawSize) && rawSize >= 0;
+  return { freedBytes: freedKnown ? rawSize! : 0, freedKnown };
 }
 
 function networkInfo(type: TdObject | undefined): NetworkBreakdown {
@@ -321,12 +387,22 @@ export async function syncAutosaveSettings(scope: string, enabled: boolean,
   await getTdClient().send(request, 15000);
 }
 
-export async function applyCacheLimit(limitBytes: number): Promise<void> {
+export async function applyCacheLimit(limitBytes: number, context?: common.Context): Promise<void> {
   if (!shouldTrimCache(limitBytes)) {
     return;
   }
   try {
-    await getTdClient().send(buildCacheTrimRequest(limitBytes) as TdRequest, 60000);
+    if (context !== undefined) {
+      const ok: boolean = await ensureProtectedChats(context);
+      if (!ok) {
+        logE('StorageApi.applyCacheLimit skipped: protected groups failed to load');
+        return;
+      }
+    } else if (!canDestructiveCacheActionProceed()) {
+      logE('StorageApi.applyCacheLimit skipped: protected groups not ready');
+      return;
+    }
+    await getTdClient().send(buildCacheTrimRequest(limitBytes, protectedChatIds()) as TdRequest, 60000);
   } catch (e) {
     const error = e as TdError;
     logE(`StorageApi.applyCacheLimit failed: ${error.message}`);

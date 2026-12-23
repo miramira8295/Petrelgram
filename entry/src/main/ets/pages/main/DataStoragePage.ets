@@ -2,10 +2,15 @@ import { showToast } from '../../util/toast';
 import { router, promptAction } from '@kit.ArkUI';
 import { TdError } from '../../tdkit/TdTypes';
 import {
-  StorageUsage, NetworkUsage, formatBytes, getStorageUsage, clearCache,
-  getNetworkUsage, resetNetworkUsage, clearAllDrafts,
+  StorageUsage, NetworkUsage, formatBytes, getStorageUsage, clearCacheSelectionAndGetFreed,
+  CacheClearWithFreedResult, getNetworkUsage, resetNetworkUsage, clearAllDrafts,
   prepareAutosaveSettings, syncAutosaveSettings, applyCacheLimit
 } from '../../store/StorageApi';
+import {
+  canDestructiveCacheActionProceed, ensureProtectedChats, protectedChatsState,
+  protectedChatsVersion, protectedGroups, subscribeProtectedChats
+} from '../../store/ProtectedChatsStore';
+import { ClearCacheConfirmSheet, ClearCacheResultSheet } from './DownloadProtectionSheets';
 import {
   KEY_CACHE_LIMIT, powerAnimationDuration,
   KEY_POWER_SMOOTH_TRANSITIONS,
@@ -82,6 +87,15 @@ export struct DataStoragePage {
   @State autosaveWarning: string = '';
   @State downloadPath: string = '';
   @State changingDownloadPath: boolean = false;
+  @State private protectedCount: number = 0;
+  @State private protectedLoadError: boolean = false;
+  @State private clearConfirmOpen: boolean = false;
+  @State private clearScopeChanged: boolean = false;
+  @State private clearResultOpen: boolean = false;
+  @State private clearResultFreed: number = 0;
+  @State private clearResultKnown: boolean = true;
+  private clearSnapshotVersion: number = -1;
+  private unsubProtected: (() => void) | null = null;
   private downloadPathWatchdog: number = -1;
   private active: boolean = false;
   private loadSequence: number = 0;
@@ -121,6 +135,13 @@ export struct DataStoragePage {
     this.autosavePrivate = AppStorage.get<boolean>(KEY_AUTOSAVE_PRIVATE) ?? false;
     this.autosaveGroup = AppStorage.get<boolean>(KEY_AUTOSAVE_GROUP) ?? false;
     this.autosaveChannel = AppStorage.get<boolean>(KEY_AUTOSAVE_CHANNEL) ?? false;
+    this.unsubProtected = subscribeProtectedChats((): void => {
+      if (this.active) { this.syncProtectedState(); }
+    });
+    ensureProtectedChats(this.ctx()).then((): void => {
+      if (this.active) { this.syncProtectedState(); }
+    });
+    this.syncProtectedState();
     this.refreshDownloadPath();
     this.load(true);
     prepareAutosaveSettings().then((): void => {
@@ -129,6 +150,19 @@ export struct DataStoragePage {
       logW(`DataStoragePage.prepareAutosave failed: ${error.message}`);
       if (this.active) { this.autosaveWarning = str('ms_album_sync_failed'); }
     });
+  }
+
+  private ctx(): common.UIAbilityContext {
+    return this.getUIContext().getHostContext() as common.UIAbilityContext;
+  }
+
+  private syncProtectedState(): void {
+    this.protectedLoadError = protectedChatsState() === 'error';
+    this.protectedCount = protectedGroups().length;
+    if (this.clearConfirmOpen && this.clearSnapshotVersion >= 0 &&
+      protectedChatsVersion() !== this.clearSnapshotVersion) {
+      this.clearScopeChanged = true;
+    }
   }
 
   private refreshDownloadPath(): void {
@@ -190,6 +224,7 @@ export struct DataStoragePage {
   // 返回时重新拉一次用量"才不显示陈旧数字的，而那两个页面还是 router 页，盖在
   // 本 NavDestination 之上、退出时本页重新可见——正是 onShown。
   onShown(): void {
+    this.syncProtectedState();
     if (Date.now() - this.lastLoadAt > 1200) { this.load(false); }
   }
 
@@ -197,7 +232,10 @@ export struct DataStoragePage {
     this.active = false;
     this.loadSequence++;
     this.autosaveSyncSequence++;
+    this.clearDownloadPathWatchdog();
     this.stopSkeleton();
+    this.unsubProtected?.();
+    this.unsubProtected = null;
   }
 
   private animationDuration(value: number): number {
@@ -259,10 +297,55 @@ export struct DataStoragePage {
   private selectLimit(value: number): void {
     if (this.cacheLimit === value) { return; }
     setNumber(KEY_CACHE_LIMIT, value);
-    applyCacheLimit(value).catch((error: TdError): void => {
+    applyCacheLimit(value, this.ctx()).catch((error: TdError): void => {
       if (this.active) { this.autosaveWarning = str('ms_download_sync_failed'); }
       logE(`DataStoragePage.applyCacheLimit failed: ${error.message}`);
     });
+  }
+
+  private askClearCache(): void {
+    if (this.actionKey !== '') { return; }
+    if (!canDestructiveCacheActionProceed()) {
+      showToast(str('pg_card_error_banner'), 2000);
+      return;
+    }
+    this.clearSnapshotVersion = protectedChatsVersion();
+    this.clearScopeChanged = false;
+    this.clearConfirmOpen = true;
+  }
+
+  private executeClearCache(): void {
+    if (this.actionKey !== '') { return; }
+    if (protectedChatsVersion() !== this.clearSnapshotVersion) {
+      this.clearScopeChanged = true;
+      return;
+    }
+    this.actionKey = 'cache';
+    clearCacheSelectionAndGetFreed(null, 0, false).then((res: CacheClearWithFreedResult): void => {
+      if (!this.active) { return; }
+      this.actionKey = '';
+      this.clearConfirmOpen = false;
+      this.clearResultFreed = res.freedBytes;
+      this.clearResultKnown = res.freedKnown;
+      this.clearResultOpen = true;
+      this.load(false);
+    }).catch((error: TdError): void => {
+      if (!this.active) { return; }
+      this.actionKey = '';
+      this.clearConfirmOpen = false;
+      logE(`DataStoragePage.cache failed: ${error.message}`);
+      showToast($r('app.string.action_failed_retry'), 1800);
+      this.load(false);
+    });
+  }
+
+  private handleBackPressed(): boolean {
+    if (this.clearResultOpen) { this.clearResultOpen = false; return true; }
+    if (this.clearConfirmOpen) {
+      if (this.actionKey === '') { this.clearConfirmOpen = false; }
+      return true;
+    }
+    return false;
   }
 
   private setAutosave(scope: string, value: boolean): void {
@@ -402,6 +485,12 @@ export struct DataStoragePage {
         this.storage !== null ? formatBytes(this.storage.filesSize) : '—',
         'pages/main/StorageUsagePage');
       Divider().strokeWidth(0.5).color(COLOR_DIVIDER).margin({ left: 62 });
+      this.navRow($r('sys.symbol.checkmark_shield'), $r('app.string.pg_title'),
+        this.protectedLoadError ? $r('app.string.pg_card_error_banner') : $r('app.string.pg_never_clear_sub'),
+        this.protectedLoadError ? str('load_failed')
+          : (this.protectedCount > 0 ? str('pg_count_short', this.protectedCount) : str('pg_none_short')),
+        'pages/main/ProtectedGroupsPage');
+      Divider().strokeWidth(0.5).color(COLOR_DIVIDER).margin({ left: 62 });
       this.navRow($r('sys.symbol.data_proportion'), $r('app.string.network_title'),
         this.networkError !== '' ? this.networkError : this.sinceLabel(),
         this.network !== null ? formatBytes(this.network.sent + this.network.received) : '—',
@@ -426,9 +515,9 @@ export struct DataStoragePage {
   @Builder
   limitCard() {
     Column() {
-      Text(str('ms_cache_limit')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
+      Text(str('pg_ordinary_limit_title')).fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
         .width('100%').padding({ left: 14, right: 14, top: 12, bottom: 2 });
-      Text(str('ms_cache_limit_sub')).fontSize(11).fontColor(COLOR_TEXT_SECONDARY)
+      Text(str('pg_ordinary_limit_sub')).fontSize(11).fontColor(COLOR_TEXT_SECONDARY)
         .width('100%').padding({ left: 14, right: 14, bottom: 6 });
       ForEach(CACHE_LIMIT_OPTIONS, (value: number, index: number) => {
         if (index > 0) { Divider().strokeWidth(0.5).color(COLOR_DIVIDER).margin({ left: 14 }); }
@@ -522,11 +611,7 @@ export struct DataStoragePage {
   actionsCard() {
     Column() {
       this.actionRow($r('app.string.ds_clear_cache'), $r('app.string.ds_clear_cache_sub'), 'cache', false, (): void => {
-        const before = this.storage !== null ? this.storage.filesSize : 0;
-        this.confirmAction('cache', $r('app.string.ds_clear_cache'),
-          str('ds_clear_confirm', formatBytes(before)),
-          $r('app.string.clear'), COLOR_PRIMARY as string,
-          (): Promise<void> => clearCache().then((): void => {}), $r('app.string.storage_clear_done'));
+        this.askClearCache();
       });
       Divider().strokeWidth(0.5).color(COLOR_DIVIDER).margin({ left: 14 });
       this.actionRow($r('app.string.network_reset'), $r('app.string.ds_reset_sub'), 'network', false, (): void => {
@@ -554,11 +639,12 @@ export struct DataStoragePage {
   }
 
   build() {
-    Column() {
+    Stack({ alignContent: Alignment.Bottom }) {
       HdsSubDestination({
         title: $r('app.string.settings_data'), scroller: this.hdsScroller,
         pageBackground: COLOR_PAGE_BG,
-        onShown: (): void => { this.onShown(); }
+        onShown: (): void => { this.onShown(); },
+        onBackPressed: (): boolean => this.handleBackPressed()
       }) {
       Scroll(this.hdsScroller) {
         Column({ space: 12 }) {
@@ -596,7 +682,36 @@ export struct DataStoragePage {
           this.blurViewH = h;
         }
       });
-    }
+      }
+
+      if (this.clearConfirmOpen) {
+        ClearCacheConfirmSheet({
+          protectedCount: this.protectedCount,
+          showLocalKeep: true,
+          scopeChanged: this.clearScopeChanged,
+          busy: this.actionKey === 'cache',
+          onDismiss: (): void => { this.clearConfirmOpen = false; },
+          onOpenProtected: (): void => {
+            this.clearConfirmOpen = false;
+            this.getUIContext().getRouter().pushUrl({ url: 'pages/main/ProtectedGroupsPage' });
+          },
+          onReverify: (): void => {
+            this.syncProtectedState();
+            this.clearSnapshotVersion = protectedChatsVersion();
+            this.clearScopeChanged = false;
+          },
+          onConfirm: (): void => { this.executeClearCache(); }
+        });
+      }
+
+      if (this.clearResultOpen) {
+        ClearCacheResultSheet({
+          freedBytes: this.clearResultFreed,
+          freedKnown: this.clearResultKnown,
+          protectedCount: this.protectedCount,
+          onDismiss: (): void => { this.clearResultOpen = false; }
+        });
+      }
     }
     .width('100%').height('100%').backgroundColor(COLOR_PAGE_BG)
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);

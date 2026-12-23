@@ -12,6 +12,7 @@ export interface ContactItem {
   id: number;
   name: string;
   sortName?: string; // Original name; empty remains # rather than the localized unnamed label.
+  username?: string;
   initials: string;
   avatarPath: string;
   statusText: string;
@@ -183,12 +184,20 @@ export class ContactsStore {
     const first = (user['first_name'] as string | undefined) ?? '';
     const last = (user['last_name'] as string | undefined) ?? '';
     const name = `${first}${last !== '' ? ' ' + last : ''}`.trim();
+    const usernames = user['usernames'] as TdObject | undefined;
+    const activeUsernames = usernames !== undefined
+      ? ((usernames['active_usernames'] as string[] | undefined) ?? [])
+      : [];
+    const username = activeUsernames.length > 0
+      ? activeUsernames[0]
+      : ((user['username'] as string | undefined) ?? '');
     const status = user['status'] as TdObject | undefined;
     const previous = this.byId.get(id);
     const item: ContactItem = {
       id,
       name: name !== '' ? name : str('cs_unnamed'),
       sortName: name,
+      username,
       initials: name.length > 0 ? name.substring(0, 1).toUpperCase() : '?',
       avatarPath: previous !== undefined ? previous.avatarPath : '',
       statusText: formatLastSeen(status, Math.floor(Date.now() / 1000)),

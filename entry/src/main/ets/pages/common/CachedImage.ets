@@ -12,17 +12,27 @@ import { scrollPlaceholderState } from '../../util/scrollEffects';
 export struct CachedImage {
   @Require @Param spec: CachedImageSpec;
   @Event onReady: () => void = (): void => {};
+  @Event onCircleFallbackChange: (circle: boolean) => void = (_circle: boolean): void => {};
   @Local pixelMap: image.PixelMap | undefined = undefined;
+  @Local private avatarCircleFallback: boolean = false;
   private scrollState = scrollPlaceholderState;
   private imageReceiver: DrawnImageReceiver = new DrawnImageReceiver();
   private imageActive: boolean = false;
   private imageSession: CachedImageSession = new CachedImageSession(
-    (pixels: image.PixelMap | undefined, ready: boolean, width?: number, height?: number): void => {
+    (
+      pixels: image.PixelMap | undefined, ready: boolean, width?: number, height?: number,
+      circleFallback?: boolean
+    ): void => {
       this.imageReceiver.setPixels(this.spec.drawOnCanvas === true ? pixels : undefined, width, height);
       // 同值不写：activate/reuse 会把同一个位图重新投递一次，@Local 写同值也会
       // 走一遍通知（12.4s 采集里 804 次变更，多数是这种重投）。
       if (this.pixelMap !== pixels) {
         this.pixelMap = pixels;
+      }
+      const nextCircle: boolean = pixels !== undefined && circleFallback === true && this.spec.avatarAdapt === true;
+      if (this.avatarCircleFallback !== nextCircle) {
+        this.avatarCircleFallback = nextCircle;
+        this.onCircleFallbackChange(nextCircle);
       }
       if (ready) { this.onReady(); }
     });
@@ -30,6 +40,12 @@ export struct CachedImage {
   private get boxWidth(): number { return this.spec.boxWidth; }
   private get boxHeight(): number { return this.spec.boxHeight; }
   private get radius(): number { return this.spec.radius ?? 0; }
+  private get effectiveRadius(): number {
+    if (this.avatarCircleFallback) {
+      return Math.min(this.boxWidth, this.boxHeight) / 2;
+    }
+    return this.radius;
+  }
   private get fit(): ImageFit { return this.spec.fit ?? ImageFit.Cover; }
   private get syncDisplay(): boolean { return this.spec.syncDisplay === true; }
   private get backdrop(): string { return this.spec.backdrop ?? ''; }
@@ -86,7 +102,7 @@ export struct CachedImage {
       // 而不是"画糊了"——官方客户端也是这个做法。
       if (this.showMiniPlaceholder()) {
         StaticMiniThumbnail({ source: this.backdropImage, boxW: this.boxWidth, boxH: this.boxHeight, imageFit: this.fit })
-          .borderRadius(this.radius).clip(true);
+          .borderRadius(this.effectiveRadius).clip(true);
       }
       if (!this.useDrawnImage()) {
         Image(this.pixelMap)
@@ -97,7 +113,7 @@ export struct CachedImage {
           // 到位图落地之间格子是透明的，就是"图片闪一下"（见 util/thumbBackdrop）。
           // 位图盖上来之后它被完全遮住，不额外占节点。
           .backgroundColor(this.backdrop !== '' ? this.backdrop : Color.Transparent)
-          .borderRadius(this.radius)
+          .borderRadius(this.effectiveRadius)
           // **borderRadius 要配 clip(true)**，否则圆角只是把角画圆，内容并没有被
           // 按那条曲线裁剪、边缘不做抗锯齿——头像的圆周上就是一圈台阶状锯齿
           // （issue #92，用户拿官方客户端对比过）。AvatarView 自己的另外两个分支
@@ -112,7 +128,7 @@ export struct CachedImage {
     }
     .width(this.boxWidth).height(this.boxHeight)
     .backgroundColor(this.useDrawnImage() && this.backdrop !== '' ? this.backdrop : Color.Transparent)
-    .borderRadius(this.radius).clip(this.useDrawnImage())
+    .borderRadius(this.effectiveRadius).clip(this.useDrawnImage())
     .drawModifier(this.bindImageReceiver());
   }
 }

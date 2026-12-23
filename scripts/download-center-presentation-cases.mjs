@@ -36,11 +36,12 @@ export function testDownloadCenterPresentation() {
       Text: widget({create: label}), Button: widget({createWithLabel: label, onClick: fn => { buttonClick = fn; }}),
       SymbolGlyph: widget({}), LoadingProgress: widget({}), ViewStackProcessor: widget({}), Color: {},
       BarState: {}, EdgeEffect: {}, FlexAlign: {}, FontWeight: {}, HoverEffect: {}, NestedScrollMode: {}, TextAlign: {},
-      accentSoft: () => 0, COLOR_TEXT_SECONDARY: 0, COLOR_PRIMARY: 0
+      accentSoft: () => 0, COLOR_TEXT_SECONDARY: 0, COLOR_TEXT_PRIMARY: 0, COLOR_PRIMARY: 0
     });
     vm.runInContext(program, context);
     Object.assign(new context.ListView(), {empty: true, query: '', listIndex: 0, loading: false, loadingMore: false,
-      onRetry: () => { retries++; }, onOpenStorageUsage: () => { storageOpens++; },
+      offline: false, onRetry: () => { retries++; }, onOpenStorageUsage: () => { storageOpens++; },
+      onClearSearch: noop, onShowAllTab: noop,
       ifElseBranchUpdateFunction: (_, fn) => fn(), observeComponentCreation2: fn => fn(1, true), ...props
     }).initialRender();
     if (buttonClick) buttonClick();
@@ -51,9 +52,8 @@ export function testDownloadCenterPresentation() {
   assert.deepEqual(cacheEmpty.labels, ['gs_no_downloads','dc_cache_without_downloads','storage_title']);
   assert.equal(cacheEmpty.storageOpens, 1);
   assert.deepEqual(render({hasCache:false}).labels, ['gs_no_downloads']);
-  for (const props of [{query:'video'}, {listIndex:3}]) {
-    assert.deepEqual(render({...props,hasCache:true}).labels, ['dc_empty_title','dc_empty_sub']);
-  }
+  assert.deepEqual(render({query:'video', hasCache:true}).labels, ['dc_empty_title','dc_empty_sub','dc_clear_search']);
+  assert.deepEqual(render({listIndex:3, hasCache:true}).labels, ['dc_empty_title','dc_empty_sub','dc_view_all_types']);
   for (const empty of [true,false]) {
     const failed = render({empty,hasCache:true,loadFailed:true});
     assert.deepEqual(failed.labels, ['load_failed','dc_action_retry']);

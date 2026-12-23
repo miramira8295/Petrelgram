@@ -140,3 +140,36 @@ export class HdsTabsFloatingModifier implements AttributeModifier<HdsTabsAttribu
     });
   }
 }
+
+interface CachedFloatingModifier {
+  key: string;
+  miniBar: ComponentContent<Object> | null;
+  modifier: HdsTabsFloatingModifier;
+}
+
+const floatingModifierCache: Map<string, CachedFloatingModifier> = new Map<string, CachedFloatingModifier>();
+
+function colorFingerprint(color: ResourceColor): string {
+  if (typeof color === 'string' || typeof color === 'number') {
+    return `${typeof color}:${color}`;
+  }
+  return `res:${JSON.stringify(color)}`;
+}
+
+function floatingOptionsKey(options: HdsTabsFloatingOptions): string {
+  return `${options.bottomMargin}|${options.sideMargin}|${options.adaptToHandedness ? 1 : 0}`
+    + `|${options.sideBarWidth === null ? 'null' : options.sideBarWidth}`
+    + `|${options.floating ? 1 : 0}|${colorFingerprint(options.gradientMaskColor)}`
+    + `|${options.epoch}|${options.barVisible === false ? 0 : 1}`;
+}
+
+export function hdsTabsFloatingModifier(slot: string, options: HdsTabsFloatingOptions): HdsTabsFloatingModifier {
+  const key: string = floatingOptionsKey(options);
+  const hit: CachedFloatingModifier | undefined = floatingModifierCache.get(slot);
+  if (hit !== undefined && hit.key === key && hit.miniBar === options.miniBar) {
+    return hit.modifier;
+  }
+  const modifier: HdsTabsFloatingModifier = new HdsTabsFloatingModifier(options);
+  floatingModifierCache.set(slot, { key, miniBar: options.miniBar, modifier });
+  return modifier;
+}

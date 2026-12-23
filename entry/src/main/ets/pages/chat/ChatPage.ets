@@ -147,12 +147,16 @@ import {
   removePendingMedia
 } from '../../util/pendingMedia';
 import { sendDirectShareWithRecovery, stageShareWithPermissions } from '../../services/DirectShareSend';
+import { reportChatStagedMediaCount, clearChatStagedMediaCount } from '../../util/shareSheetModel';
 import { ShareArrivalHost, applyShareArrival } from '../../util/shareArrival';
 import {
   ShareMediaGeometry, UpgradedShare, upgradeLivePhotos
 } from '../../util/shareLivePhoto';
 import { SharedPayload } from '../../util/sharedContent';
-import { onShareTargeted, takePendingShare } from '../../services/ShareInbox';
+import {
+  ShareTargetClaimStatus, markQuickShareRecovery, onShareTargeted,
+  peekPendingShare, pendingShareBatchId, stashPendingShare, takePendingShare
+} from '../../services/ShareInbox';
 import { ChatComposerHost, ChatBottomDrawerHost } from './ChatComposerHost';
 import { BOTTOM_DRAWER_HEIGHT, composerBottomGapForLift, drawerBottomInset } from '../../util/drawerMetrics';
 import { ChatSessionLifecycle } from './ChatSessionLifecycle';
@@ -258,6 +262,11 @@ import {
 import { BOT_START_COMMAND, composerSlotState } from '../../util/botStart';
 import { getAdministrators, getMemberStatus, AdminRow, MemberStatusInfo } from '../../store/ChatAdminApi';
 import { navigateToGroupAdmin, navigateToGroupJoinRequests } from '../../util/groupAdminNav';
+import {
+  CreateResultNotice, dismissCreateResultNotice, getCreateResultNotice, subscribeCreateResultNotice
+} from '../../util/createResultNoticeChannel';
+import { CreateResultNoticeBanner } from './CreateResultNoticeBanner';
+import { TD_SESSION_EPOCH } from '../../tdkit/AccountRegistry';
 import { gaAutoDeleteSummary, gaPageBg } from '../groupadmin/GroupAdminShared';
 import { MemberManageSheet, MemberManageTarget } from '../groupadmin/MemberManageSheet';
 import { ViewerAdminRights } from '../../util/memberMenu';
@@ -311,7 +320,8 @@ import { hasExternalDragSource, isMessageDragEvent } from '../../util/messageDra
 import { DropHoverOverlay } from './DropHoverOverlay';
 import { DropHoverState } from './DropHoverState';
 import {
-  chatChromeHeight, ChatChromeGeometryInput, chatTopBannerHeight, chatTopicBarHeight
+  CHAT_CREATE_NOTICE_DEFAULT_HEIGHT, chatChromeHeight, ChatChromeGeometryInput,
+  chatTopBannerHeight, chatTopicBarHeight
 } from '../../util/ChatChromeGeometry';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
 import { ForumTopicsStore } from '../../store/ForumTopicsStore';
@@ -411,6 +421,9 @@ interface RouteApplyContext {
   // 系统分享送进来的内容等着落到这个会话。**必须等 store 建好之后再消费**
   // （见 applyRouteParams 里那句调用的说明）。
   sharePending: boolean;
+  shareAutoSend: boolean;
+  shareBatchId: number;
+  shareAccountSlot: string;
 }
 
 // 向上翻页的锚点采样（与下面 append 那组是镜像判据，不是重复代码，不合并）。
@@ -1204,6 +1217,9 @@ export struct ChatPage {
   private clientJoinNoticeDate: number = 0;
   private clientJoinNoticeEntryCache: MessageEntry | null = null;
   private clientJoinNoticeRouteChatId: number = 0;
+  @Local private createNotice: CreateResultNotice | null = null;
+  @Local private createNoticeHeightVp: number = 0;
+  private offCreateNotice: (() => void) | null = null;
   // 成员资格状态机控制器（第二轮 R2-A 批）：refreshMembership/
   // applyMembershipStatus 连同 membershipSupergroupId/membershipBasicGroupId/
   // membershipSeq 三个记账字段一并搬入。membershipState 本身按 B8 的所有权
@@ -1695,6 +1711,7 @@ export struct ChatPage {
     // 本地文件路径没有，要留就得自建一套持久化，不值。
     this.preliminaryUpload.cancelAll();
     this.pendingMedia = clearPendingMedia();
+    this.reportRootStagedMediaCount();
     this.composerSending = false;
     this.composerFocused = false;
     this.composerMountSeq++;
@@ -1864,6 +1881,11 @@ export struct ChatPage {
   private shareAutoSend: boolean = false;
 
   aboutToAppear(): void {
+    if (this.offCreateNotice === null) {
+      this.offCreateNotice = subscribeCreateResultNotice((): void => {
+        this.syncCreateResultNotice();
+      });
+    }
     if (this.rowPresentations.isClosed()) {
       this.rowPresentations = new MessageRowPresentations();
       this.messageActionsCache = null;
@@ -2002,12 +2024,21 @@ export struct ChatPage {
     this.timeline.bind(timelineBindings);
     this.rowLeave.stage = this.shatterStage;
 
-    // 目标会话正是自己时把分享取走。放在最前：它只是登记一个回调，
-    // 不依赖下面任何初始化。
-    this.offShareTargeted = onShareTargeted((chatId: number): void => {
-      if (chatId === this.chatId) {
-        this.consumeSharedContent();
+    // 目标会话正是自己（根会话且不在编辑某条消息）时把分享取走并锁定本次批次/模式/账号，
+    // 防止同会话栈顶沿用上一次残留模式、编辑旧消息被打断，或子话题/旧保活页误截胡。
+    this.offShareTargeted = onShareTargeted((
+      chatId: number, autoSend: boolean, batchId: number = 0, accountSlot: string = ''
+    ): ShareTargetClaimStatus => {
+      if (chatId !== this.chatId) { return 'none'; }
+      if (this.threadRootId === 0 && this.forumTopicId === 0 &&
+        this.directMessagesTopicId === 0 && this.composer.editingId !== 0) {
+        return 'editing';
       }
+      if (this.threadRootId === 0 && this.forumTopicId === 0 &&
+        this.directMessagesTopicId === 0 && this.composer.editingId === 0) {
+        return this.consumeSharedContent(autoSend, batchId, accountSlot) ? 'claimed' : 'none';
+      }
+      return 'none';
     });
     // 顶栏浮卡控制器接上宿主（B5）。全是箭头函数字段：前六个是取值器——控制器
     // 不缓存页面的值，每次要用就现取；后五个是动作回调——共享的滚动/跳转真源
@@ -2250,6 +2281,7 @@ export struct ChatPage {
         const beforeCount: number = this.pendingMedia.length;
         const merged: PendingMediaAppend = appendPendingMedia(this.pendingMedia, items);
         this.pendingMedia = merged.items;
+        this.reportRootStagedMediaCount();
         const added: PendingMediaItem[] = merged.items.slice(beforeCount);
         if (added.length > 0) {
           this.preliminaryUpload.startBatch(getTdClient(), added);
@@ -2582,7 +2614,7 @@ export struct ChatPage {
     // ——那一步跑在 createMessageStore 之前，那时 this.store 还是 null（或上一个
     // 会话的），载荷会被取走又丢掉，现象就是"点了分享只进会话、什么都没有"。
     if (ctx.sharePending) {
-      this.consumeSharedContent();
+      this.consumeSharedContent(ctx.shareAutoSend, ctx.shareBatchId, ctx.shareAccountSlot);
     }
     this.search.scheduleEntrySearch();
     // 命令键（输入栏里那颗「方框斜杠」）只在有可用 Bot 命令的会话显示，
@@ -2609,6 +2641,7 @@ export struct ChatPage {
     // 会话翻译驱动的会话重置（B10）：排除/加入名单都是本地的，chatId 一确定
     // 就能读，不用等 getChat 回来。
     this.translation.load(this.chatId);
+    this.syncCreateResultNotice();
     if (route.showJoinedNotice && this.clientJoinNoticeRouteChatId !== this.chatId) {
       this.clientJoinNoticeRouteChatId = this.chatId;
       this.clientJoinNoticeVisible = true;
@@ -2646,46 +2679,88 @@ export struct ChatPage {
 
     this.search.seedFromRoute(route.searchQuery, route.startSearch, jumpTo !== undefined ? jumpTo : 0);
     this.shareAutoSend = route.shareAutoSend;
-    const ctx: RouteApplyContext = { jumpTo: jumpTo, sharePending: route.sharePending };
+    const ctx: RouteApplyContext = {
+      jumpTo: jumpTo,
+      sharePending: route.sharePending,
+      shareAutoSend: route.shareAutoSend,
+      shareBatchId: route.shareBatchId,
+      shareAccountSlot: route.shareAccountSlot
+    };
     return ctx;
   }
 
-  // 系统分享送进来的内容落到本会话。**取走式**：ShareInbox 里那份是一次性的，
-  // 取过就没了——否则回退再进同一个会话会把同一批图再放一遍。
-  private consumeSharedContent(): void {
+  private stagedCountOwner(): string {
+    return `chat:${this.chatDestToken}`;
+  }
+
+  private isRootShareScope(): boolean {
+    return this.chatId !== 0 && this.threadRootId === 0 &&
+      this.forumTopicId === 0 && this.directMessagesTopicId === 0;
+  }
+
+  private reportRootStagedMediaCount(): void {
+    if (!this.isRootShareScope()) { return; }
+    reportChatStagedMediaCount(this.chatId, this.pendingMedia.length, this.stagedCountOwner());
+  }
+
+  // 系统分享送进来的内容落到本会话。**取走式 + 批次/账号/模式冻结**：
+  // 领取时立刻锁定本次 autoSend、batchId 与 accountSlot，异步解析完不再读共享字段，
+  // 确保两批并发或延迟导航绝不串批、编辑批次绝不误入直发。
+  private consumeSharedContent(
+    autoSend: boolean = this.shareAutoSend,
+    expectedBatchId: number = 0,
+    expectedAccountSlot: string = ''
+  ): boolean {
     const store: MessageStore | null = this.store;
     if (store === null) {
       // **不能在这之前 takePendingShare()**：取走是破坏性的，store 还没建好时
       // 取了就等于把这次分享丢了（真机复现过）。
       logW('[Share] chat page not ready, leaving payload for the next attempt');
-      return;
+      return false;
     }
-    const payload: SharedPayload | null = takePendingShare();
+    const currentSlot: string = this.draftAccountSlot !== '' ? this.draftAccountSlot : getActiveTdAccountSlot();
+    if (expectedAccountSlot !== '' && currentSlot !== '' && expectedAccountSlot !== currentSlot) {
+      logW('[Share] account changed before chat page claimed share, aborting');
+      return false;
+    }
+    const liveBatchId: number = pendingShareBatchId();
+    const lockedBatchId: number = expectedBatchId > 0 ? expectedBatchId : liveBatchId;
+    const payload: SharedPayload | null = takePendingShare(expectedBatchId, currentSlot);
     if (payload === null) {
-      return;
+      return false;
     }
-    logI(`[Share] staging into chat ${this.chatId}: ` +
+    const lockedAutoSend: boolean = autoSend;
+    const lockedSlot: string = currentSlot;
+    this.shareAutoSend = false;
+    logI(`[Share] staging into chat ${this.chatId} batch=${lockedBatchId} auto=${lockedAutoSend}: ` +
       `${payload.media.length} media, caption ${payload.caption.length}ch`);
     // 实况照片的动态部分要现去媒体库取（秒级），所以整条落地是异步的。
     // 取不到就原样按静图发，见 util/shareLivePhoto。
     upgradeLivePhotos(this.getUIContext().getHostContext() as common.Context, payload)
       .then((upgraded: UpgradedShare): void => {
-        this.stageSharedPayload(upgraded, store);
+        this.stageSharedPayload(upgraded, store, lockedAutoSend, lockedBatchId, lockedSlot);
       }).catch((e: Object): void => {
         logE(`[Share] live photo upgrade failed: ${e}`);
         this.stageSharedPayload(
-          { payload: payload, geometry: new Map<string, ShareMediaGeometry>() }, store);
+          { payload: payload, geometry: new Map<string, ShareMediaGeometry>() },
+          store, lockedAutoSend, lockedBatchId, lockedSlot);
       });
+    return true;
   }
 
-  // 真正把分享落到输入框/发送链上。决策在 util/shareStaging（纯函数、有单测），
-  // 这里只是把页面的几个落点接上去。
-  private stageSharedPayload(upgraded: UpgradedShare, store: MessageStore): void {
-    if (this.shareAutoSend) {
-      this.sendSharedDirectly(upgraded, store);
+  // 真正把分享落到输入框/发送链上。使用领取时冻结的模式/批次/账号，绝不跨批串用。
+  private stageSharedPayload(
+    upgraded: UpgradedShare, store: MessageStore,
+    autoSend: boolean, batchId: number, accountSlot: string
+  ): void {
+    if (this.store !== store) { return; }
+    const currentSlot: string = this.draftAccountSlot !== '' ? this.draftAccountSlot : getActiveTdAccountSlot();
+    if (accountSlot !== '' && currentSlot !== '' && accountSlot !== currentSlot) { return; }
+    if (autoSend) {
+      this.sendSharedDirectly(upgraded, store, batchId, accountSlot);
       return;
     }
-    this.stageSharedPayloadInComposer(upgraded, store);
+    this.stageSharedPayloadInComposer(upgraded, store, batchId, accountSlot);
   }
 
   private setDropHover(visible: boolean, sendMode: boolean | null = null): void {
@@ -2837,14 +2912,20 @@ export struct ChatPage {
       !this.recording.isRecording && this.membershipState === 'writable';
   }
 
-  private shareHost(store: MessageStore): ShareArrivalHost {
+  private shareHost(
+    store: MessageStore,
+    active?: () => boolean,
+    accountSlot: string = ''
+  ): ShareArrivalHost {
     const followSent: () => void = this.captureSendFollow();
+    const isCurrent = (): boolean => this.store === store && (active === undefined || active());
     return {
       checkPermissions: (payload: SharedPayload): Promise<void> => store.checkSharePermissions(payload),
       appendMedia: (items: MediaSendItem[]): number => {
         const beforeCount: number = this.pendingMedia.length;
         const merged: PendingMediaAppend = appendPendingMedia(this.pendingMedia, items);
         this.pendingMedia = merged.items;
+        this.reportRootStagedMediaCount();
         const added: PendingMediaItem[] = merged.items.slice(beforeCount);
         if (added.length > 0) {
           this.preliminaryUpload.startBatch(getTdClient(), added);
@@ -2852,13 +2933,47 @@ export struct ChatPage {
         return merged.dropped;
       },
       setDraft: (text: string): void => { this.setComposePayload(text, [], true); },
+      appendDraft: (incoming: string): void => {
+        if (incoming === '') { return; }
+        const cur: ComposerEditPayload = this.currentComposePayload();
+        if (cur.text === '') {
+          this.setComposePayload(incoming, [], cur.parseMarkdown);
+          return;
+        }
+        // 在原草稿末尾追加新行：原有隐藏链接/提及实体偏移量保持不变，parseMarkdown 设置一并保留。
+        this.setComposePayload(`${cur.text}\n${incoming}`, cur.entities, cur.parseMarkdown);
+      },
       draftText: (): string => this.draft,
-      sendDocument: (path: string, caption: string): Promise<void> => store.sendDocumentAsync(path, caption),
-      sendAudio: (path: string, caption: string): Promise<void> => store.sendAudioAsync(path, caption),
+      sendDocument: (path: string, caption: string): Promise<void> =>
+        store.sendDocumentAsync(path, caption, [], false, isCurrent),
+      sendAudio: (path: string, caption: string): Promise<void> =>
+        store.sendAudioAsync(path, caption, [], false, isCurrent),
       sendMedia: (items: MediaSendItem[], caption: string): Promise<void> =>
-        store.sendMedia(items, caption),
-      sendText: (text: string): Promise<void> => store.sendAsync(text),
-      scrollToBottom: followSent
+        store.sendMedia(items, caption, 0, [], false, isCurrent),
+      sendText: (text: string): Promise<void> =>
+        store.sendAsync(text, 0, [], { active: isCurrent }),
+      scrollToBottom: followSent,
+      onImmediateFailure: (remaining: SharedPayload, uncertain: boolean, error: Object): void => {
+        if (!isCurrent()) { return; }
+        if (uncertain) {
+          showToast($r('app.string.share_result_unknown'), 3000);
+          return;
+        }
+        const msg: string | Resource = error instanceof SendPermissionError
+          ? error.message : $r('app.string.ss_send_failed');
+        showToast(msg, 2400);
+        if (peekPendingShare() === null && (remaining.media.length > 0 || remaining.caption !== '')) {
+          const nextBatch: number = stashPendingShare(remaining, accountSlot);
+          markQuickShareRecovery(true);
+          AppStorage.setOrCreate('pendingShareCapacityChatId', 0);
+          AppStorage.setOrCreate('pendingShareBatchId', nextBatch);
+          AppStorage.setOrCreate('pendingShareAccountSlot', accountSlot);
+          AppStorage.setOrCreate('pendingShareAutoSend', false);
+          AppStorage.setOrCreate('pendingShareChatId', 0);
+          AppStorage.setOrCreate('pendingShareEpoch', 0);
+          AppStorage.setOrCreate('pendingShareEpoch', Date.now());
+        }
+      }
     };
   }
 
@@ -2866,11 +2981,19 @@ export struct ChatPage {
   // 当场发出去，然后把应用退回后台——用户人还在图库里，看到的是"闪了一下"。
   //
   // 失败留在前台，由服务只把未确认发送的内容交回选择器，避免自动重发文件。
-  private sendSharedDirectly(upgraded: UpgradedShare, store: MessageStore): void {
-    const host: ShareArrivalHost = this.shareHost(store);
-    sendDirectShareWithRecovery(upgraded, host, (): boolean => this.store === store).then((sent: boolean): void => {
+  private sendSharedDirectly(
+    upgraded: UpgradedShare, store: MessageStore, batchId: number, accountSlot: string
+  ): void {
+    this.shareAutoSend = false;
+    const isTaskActive = (): boolean => {
+      if (this.store !== store || this.pageDisposed) { return false; }
+      const curSlot: string = this.draftAccountSlot !== '' ? this.draftAccountSlot : getActiveTdAccountSlot();
+      return accountSlot === '' || curSlot === '' || accountSlot === curSlot;
+    };
+    const host: ShareArrivalHost = this.shareHost(store, isTaskActive, accountSlot);
+    sendDirectShareWithRecovery(upgraded, host, isTaskActive, batchId, accountSlot).then((sent: boolean): void => {
       if (!sent) { return; }
-      showToast(str('share_sent_to', this.header.titleTextOf()), 1600);
+      showToast(str('ss_submitted_to_chat', this.header.titleTextOf()), 1800);
       // 请求已被 TDLib 收下，上传在后台继续（dataTransfer 长时任务）。
       const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
       ctx.moveAbilityToBackground().catch((e: Object): void => {
@@ -2880,9 +3003,42 @@ export struct ChatPage {
     });
   }
 
-  private stageSharedPayloadInComposer(upgraded: UpgradedShare, store: MessageStore): void {
-    stageShareWithPermissions(upgraded, this.shareHost(store), this.pendingMedia.length,
-      (): boolean => this.store === store);
+  private stageSharedPayloadInComposer(
+    upgraded: UpgradedShare, store: MessageStore, batchId: number, accountSlot: string
+  ): void {
+    this.shareAutoSend = false;
+    const isTaskActive = (): boolean => {
+      if (this.store !== store || this.pageDisposed) { return false; }
+      const curSlot: string = this.draftAccountSlot !== '' ? this.draftAccountSlot : getActiveTdAccountSlot();
+      return accountSlot === '' || curSlot === '' || accountSlot === curSlot;
+    };
+    stageShareWithPermissions(
+      upgraded,
+      this.shareHost(store, isTaskActive, accountSlot),
+      this.pendingMedia.length,
+      isTaskActive,
+      batchId,
+      accountSlot,
+      (): number => this.pendingMedia.length,
+      (payload: SharedPayload, currentStaged: number): void => {
+        if (!isTaskActive()) { return; }
+        reportChatStagedMediaCount(this.chatId, currentStaged, this.stagedCountOwner());
+        if (peekPendingShare() === null) {
+          const nextBatch: number = stashPendingShare(payload, accountSlot);
+          AppStorage.setOrCreate('pendingShareCapacityChatId', this.chatId);
+          AppStorage.setOrCreate('pendingShareBatchId', nextBatch);
+          AppStorage.setOrCreate('pendingShareAccountSlot', accountSlot);
+          AppStorage.setOrCreate('pendingShareAutoSend', false);
+          AppStorage.setOrCreate('pendingShareChatId', 0);
+          AppStorage.setOrCreate('pendingShareEpoch', 0);
+          AppStorage.setOrCreate('pendingShareEpoch', Date.now());
+        }
+      }
+    ).then((): void => {
+      if (this.store === store) {
+        this.reportRootStagedMediaCount();
+      }
+    });
   }
 
   // 会话重置决策。结果留在 routeResumeWaiting 字段上——拆分前它是 applyRouteParams
@@ -4221,6 +4377,7 @@ export struct ChatPage {
     this.scrollResumeCapturedOnHide = false;
     markChatDestShown(this.chatDestToken);
     this.surfaceActive = true;
+    this.reportRootStagedMediaCount();
     this.scheduleChromeGlassEnable();
     // 只有真正显示出来、且 chatId 已经由 applyRouteParams 赋好值时才登记；
     // 通知层会再叠加「屏幕亮」才抑制，见 NotificationService.shouldSuppress。
@@ -4299,11 +4456,16 @@ export struct ChatPage {
 
   aboutToDisappear(): void {
     this.pageDisposed = true;
+    clearChatStagedMediaCount(this.chatId, this.stagedCountOwner());
     this.chromeGlassSeq++;
     this.clearChromeGlassFallback();
     if (this.offChatShortcuts !== null) {
       this.offChatShortcuts();
       this.offChatShortcuts = null;
+    }
+    if (this.offCreateNotice !== null) {
+      this.offCreateNotice();
+      this.offCreateNotice = null;
     }
     this.disposeRichEditor(this.richEditorSession);
     hideNoticeChat(this.chatDestToken);
@@ -5116,6 +5278,9 @@ export struct ChatPage {
       return true;
     }
     if (this.overlayState.showForwardSheet) {
+      if (this.overlayState.forwardBackHandler !== null && this.overlayState.forwardBackHandler()) {
+        return true;
+      }
       this.overlayState.closeForwardSheet();
       return true;
     }
@@ -6582,6 +6747,13 @@ export struct ChatPage {
     });
   }
 
+  private activeCreateNoticeHeight(): number {
+    if (this.createNotice === null || this.createNotice.chatId !== this.chatId) {
+      return 0;
+    }
+    return this.createNoticeHeightVp > 0 ? this.createNoticeHeightVp : CHAT_CREATE_NOTICE_DEFAULT_HEIGHT;
+  }
+
   private chromeGeometryInput(): ChatChromeGeometryInput {
     return {
       topSafe: this.topSafe,
@@ -6590,7 +6762,8 @@ export struct ChatPage {
       musicVisible: this.topCard.musicVisible(),
       liveVisible: this.topCard.liveGroupCallId > 0 && this.topCard.liveCallIsActive,
       actionBarVisible: this.actionBarKind !== '',
-      topicBarVisible: topicBarShown(this.topicBarCount, this.topicCreateAllowed)
+      topicBarVisible: topicBarShown(this.topicBarCount, this.topicCreateAllowed),
+      createNoticeHeight: this.activeCreateNoticeHeight()
     };
   }
 
@@ -7173,6 +7346,7 @@ export struct ChatPage {
       if (this.store !== store) { return false; }
       this.preliminaryUpload.consume(selection.map((item: PendingMediaItem): string => item.path));
       this.pendingMedia = this.pendingMedia.filter((item: PendingMediaItem): boolean => selection.indexOf(item) < 0);
+      this.reportRootStagedMediaCount();
       if (this.draftSync.revision === revision && this.draft === captionSnapshot) {
         this.setComposePayload('', [], true);
       }
@@ -8258,6 +8432,7 @@ export struct ChatPage {
           this.preliminaryUpload.cancel(removed.path);
         }
         this.pendingMedia = removePendingMedia(this.pendingMedia, index);
+        this.reportRootStagedMediaCount();
       },
       onMoveMedia: (from: number, to: number): void => {
         this.pendingMedia = movePendingMedia(this.pendingMedia, from, to);
@@ -8265,6 +8440,7 @@ export struct ChatPage {
       onClearMedia: (): void => {
         this.preliminaryUpload.cancelAll();
         this.pendingMedia = clearPendingMedia();
+        this.reportRootStagedMediaCount();
       },
       onCancelEdit: (): void => {
         this.beginComposerResizeIntent();
@@ -8646,9 +8822,45 @@ export struct ChatPage {
       onActionBarAction: (id: string): void => { this.onActionBar(id); },
       onActionBarDismiss: (): void => { dismissActionBar(this.chatId); }
       });
+      if (this.createNotice !== null && this.createNotice.chatId === this.chatId) {
+        CreateResultNoticeBanner({
+          notice: this.createNotice,
+          appDark: this.appDark,
+          canManageGroup: this.canManageCreateNoticeChat(),
+          onManage: (): void => {
+            dismissCreateResultNotice(this.chatId);
+            navigateToGroupAdmin(this.chatId);
+          },
+          onDismiss: (): void => {
+            dismissCreateResultNotice(this.chatId);
+          },
+          onMeasuredHeight: (h: number): void => {
+            if (Math.abs(h - this.createNoticeHeightVp) >= 1) {
+              this.createNoticeHeightVp = h;
+            }
+          }
+        });
+      }
     }
     .width('100%')
     .hitTestBehavior(HitTestMode.None);
+  }
+
+  private canManageCreateNoticeChat(): boolean {
+    if (getChatStore().viewerStatusOf(this.chatId) === undefined) {
+      // 刚完成创建进入会话时，群/频道元数据更新可能晚几十毫秒到达；创建者本人默认具备管理权限。
+      return true;
+    }
+    return getChatStore().canManageGroup(this.chatId);
+  }
+
+  private syncCreateResultNotice(): void {
+    const epoch: number = AppStorage.get<number>(TD_SESSION_EPOCH) ?? 0;
+    const next = getCreateResultNotice(this.chatId, epoch);
+    this.createNotice = next;
+    if (next === null) {
+      this.createNoticeHeightVp = 0;
+    }
   }
 
   @Builder
@@ -8782,6 +8994,9 @@ export struct ChatPage {
       timeline: this.timeline,
       chatId: this.chatId,
       threadRootId: this.threadRootId,
+      forumTopicId: this.forumTopicId,
+      directMessagesTopicId: this.directMessagesTopicId,
+      chatTitle: this.header.title,
       store: this.store,
       bottomSafe: this.bottomSafe,
       keyboardH: this.keyboardH,
@@ -8796,6 +9011,16 @@ export struct ChatPage {
         if (this.selection.active) {
           this.selection.exit();
         }
+      },
+      onInspectForwardTarget: (targetChatId: number, topicKind: string, topicId: number): void => {
+        if (targetChatId === 0) { return; }
+        const params: Record<string, Object> = { 'chatId': targetChatId };
+        if (topicKind === 'forum' && topicId > 0) {
+          params['forumTopicId'] = topicId;
+        } else if (topicKind === 'directMessages' && topicId !== 0) {
+          params['directMessagesTopicId'] = topicId;
+        }
+        navigateToChat(params, 'navbar').catch(logChatNavFailure);
       },
       onChecklistSubmit: (title: string, tasks: string[], allowAdd: boolean, allowMark: boolean): Promise<void> => {
         const store = this.store, chatId = this.chatId, replyId = this.composer.replyToId;
@@ -8863,6 +9088,7 @@ export struct ChatPage {
         screenW: this.screenW,
         screenH: this.screenH,
         surfaceActive: this.surfaceActive,
+        chatInteractive: this.contentAnimationsAllowed,
         chromeGlassReady: this.chromeGlassReady,
         chatBgPattern: this.chatBgPattern,
         chatBgDim: this.chatBgDim,

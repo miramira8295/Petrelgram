@@ -1,55 +1,174 @@
 import { sendWithChatPermissions } from './SendPermissionApi';
 import { TdClient } from '../tdkit/TdClient';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
+import {
+  buildForwardMessagesRequests, isUnsupportedForwardCommentThread, normalizedForwardMessageIds
+} from '../util/forwardMessagesRequest';
+import { parseForwardMessagesBatchResult } from '../util/forwardSendTask';
+import { verifyForwardSources } from '../services/ForwardSourceVerifier';
+import { requestOutcomeUncertain } from '../util/tdRequestTimeout';
 import { logE } from '../util/log';
 
-// 不经过选择面板、直接转发到某个已知会话。
-//
-// 「保存消息」（转到收藏）和「复读」（转回本群）都不需要让用户再选一次目标，
-// 但它们和 ForwardSheet 面对的是同一个 TDLib 约束，所以那条约束在这里必须
-// 原样再守一遍——**不能因为"我这儿只有一条消息"就省掉**：相册是一次多条，
-// 而且将来多选也可能接进来。
-//
-// TDLib 原话：「Message identifiers must be in a strictly increasing order」。
-// 多选是按点击顺序攒的，从下往上选就是递减，请求会被直接拒掉。
+export interface ForwardDirectOutcome {
+  status: 'confirmed' | 'submitted' | 'partial' | 'blocked' | 'unsupported_thread' | 'uncertain' | 'failed';
+  requestedCount: number;
+  acceptedCount: number;
+  failedIds: number[];
+  blockedCount: number;
+  errorMessage: string;
+}
+
+export interface ForwardDirectTopicScope {
+  threadRootId?: number;
+  forumTopicId?: number;
+  directMessagesTopicId?: number;
+}
+
+// 逐条严格判读版：
+// 1. 统一先走 getMessageProperties 核验权限（收藏查 can_be_forwarded，复读查 can_be_copied）；
+// 2. 统一走 buildForwardMessagesRequests（TDLib 1.8.72 topic_id + 100 条分批）；
+// 3. 过滤 null / id<=0 / messageSendingStateFailed，杜绝把 [null] 误报成成功！
+export async function forwardDirectDetailed(
+  client: TdClient,
+  fromChatId: number,
+  toChatId: number,
+  messageIds: number[],
+  scope: ForwardDirectTopicScope,
+  asCopy: boolean,
+  active: () => boolean = (): boolean => true
+): Promise<ForwardDirectOutcome> {
+  const ids: number[] = normalizedForwardMessageIds(messageIds);
+  if (ids.length === 0 || toChatId === 0 || fromChatId === 0) {
+    return {
+      status: 'failed', requestedCount: ids.length, acceptedCount: 0,
+      failedIds: ids, blockedCount: 0, errorMessage: 'invalid target'
+    };
+  }
+
+  if (isUnsupportedForwardCommentThread(
+    toChatId, fromChatId, scope.threadRootId ?? 0,
+    scope.forumTopicId ?? 0, scope.directMessagesTopicId ?? 0
+  )) {
+    return {
+      status: 'unsupported_thread', requestedCount: ids.length, acceptedCount: 0,
+      failedIds: ids, blockedCount: 0, errorMessage: 'comment thread unsupported'
+    };
+  }
+
+  const port = (req: TdRequest): Promise<TdObject> => client.send(req, 15000);
+  const verified = await verifyForwardSources(port, fromChatId, ids, active);
+  if (!active()) {
+    return {
+      status: 'failed', requestedCount: ids.length, acceptedCount: 0,
+      failedIds: ids, blockedCount: 0, errorMessage: 'session ended'
+    };
+  }
+  if (verified.status === 'error') {
+    return {
+      status: 'failed', requestedCount: ids.length, acceptedCount: 0,
+      failedIds: ids, blockedCount: 0, errorMessage: verified.errorMessage
+    };
+  }
+  const allowedIds: number[] = asCopy ? verified.copyableIds : verified.forwardableIds;
+  const blockedCount: number = ids.length - allowedIds.length;
+  if (allowedIds.length === 0) {
+    return {
+      status: 'blocked', requestedCount: ids.length, acceptedCount: 0,
+      failedIds: ids, blockedCount, errorMessage: 'protected'
+    };
+  }
+
+  const albumMap: Record<number, string> = {};
+  for (let i: number = 0; i < verified.items.length; i++) {
+    const it = verified.items[i];
+    if (it.mediaAlbumId !== '') { albumMap[it.messageId] = it.mediaAlbumId; }
+  }
+
+  const batches: TdRequest[] = buildForwardMessagesRequests({
+    toChatId,
+    fromChatId,
+    messageIds: allowedIds,
+    threadRootId: scope.threadRootId ?? 0,
+    sourceForumTopicId: scope.forumTopicId ?? 0,
+    sourceDirectMessagesTopicId: scope.directMessagesTopicId ?? 0,
+    sendCopy: asCopy,
+    removeCaption: false,
+    canRemoveCaption: false,
+    albumIdByMessageId: albumMap
+  });
+
+  let acceptedCount: number = 0;
+  let allConfirmed: boolean = true;
+  const failedIds: number[] = ids.filter((id: number): boolean => allowedIds.indexOf(id) < 0);
+
+  for (let i: number = 0; i < batches.length; i++) {
+    if (!active()) {
+      return {
+        status: acceptedCount > 0 ? 'partial' : 'failed',
+        requestedCount: ids.length, acceptedCount, failedIds, blockedCount, errorMessage: 'session ended'
+      };
+    }
+    const batchIds: number[] = (batches[i]['message_ids'] as number[]).slice();
+    try {
+      const result: TdObject = await sendWithChatPermissions(client, batches[i], undefined, active);
+      const parsed = parseForwardMessagesBatchResult(result, batchIds);
+      acceptedCount += parsed.acceptedSourceIds.length;
+      if (!parsed.allConfirmedImmediately) { allConfirmed = false; }
+      for (let j: number = 0; j < parsed.failedSourceIds.length; j++) {
+        failedIds.push(parsed.failedSourceIds[j]);
+      }
+    } catch (e) {
+      const err = e as TdError;
+      const msg: string = err.message ?? 'forward failed';
+      logE(`forwardDirect to=${toChatId} failed: ${msg}`);
+      if (err.code === -1 || requestOutcomeUncertain(msg)) {
+        return {
+          status: 'uncertain', requestedCount: ids.length, acceptedCount,
+          failedIds: failedIds.concat(batchIds), blockedCount, errorMessage: msg
+        };
+      }
+      for (let j: number = i; j < batches.length; j++) {
+        const rem: number[] = batches[j]['message_ids'] as number[];
+        for (let k: number = 0; k < rem.length; k++) { failedIds.push(rem[k]); }
+      }
+      return {
+        status: acceptedCount > 0 ? 'partial' : 'failed',
+        requestedCount: ids.length, acceptedCount, failedIds, blockedCount, errorMessage: msg
+      };
+    }
+  }
+
+  if (acceptedCount === 0) {
+    return {
+      status: 'failed', requestedCount: ids.length, acceptedCount: 0,
+      failedIds, blockedCount, errorMessage: 'none accepted'
+    };
+  }
+  if (failedIds.length > 0 || blockedCount > 0) {
+    return {
+      status: 'partial', requestedCount: ids.length, acceptedCount,
+      failedIds, blockedCount, errorMessage: ''
+    };
+  }
+  return {
+    status: allConfirmed ? 'confirmed' : 'submitted',
+    requestedCount: ids.length, acceptedCount, failedIds: [], blockedCount: 0, errorMessage: ''
+  };
+}
+
+// 兼容旧调用签名：返回实际被 TDLib 接受的条数（绝不把 null 计入成功）。
 export function forwardDirect(
   client: TdClient,
   fromChatId: number,
   toChatId: number,
   messageIds: number[],
   threadRootId: number,
-  // true = 发副本，不带"转发自"抬头（「复读」要的就是这个效果）。
-  // false = 普通转发，保留来源（「保存消息」用这个：进了收藏之后还得认得出
-  // 它是谁在哪儿说的，抬头就是那条线索）。
-  asCopy: boolean
+  asCopy: boolean,
+  forumTopicId: number = 0,
+  directMessagesTopicId: number = 0
 ): Promise<number> {
-  const ids: number[] = [...messageIds]
-    .sort((a: number, b: number): number => a - b)
-    .filter((id: number, i: number, arr: number[]): boolean => i === 0 || id !== arr[i - 1]);
-  if (ids.length === 0 || toChatId === 0) {
-    return Promise.resolve(0);
-  }
-  const req: TdRequest = { '@type': 'forwardMessages' };
-  req['chat_id'] = toChatId;
-  // 只有转回**同一个会话**时才带话题：跨会话带过去的话题号在目标会话里没有意义。
-  // 这一条与 ForwardSheet 的判断保持一致。
-  req['message_thread_id'] = toChatId === fromChatId ? threadRootId : 0;
-  req['from_chat_id'] = fromChatId;
-  req['message_ids'] = ids;
-  // send_copy=true 让 TDLib 发一份**副本**而不是转发：没有"转发自"抬头，
-  // 看上去就是你自己说的——这正是群里"复读"要的效果。
-  //
-  // 两个已知限制，都由服务端裁决，这里只负责把失败如实报出去：
-  //   · 源会话开了"禁止保存内容"时，send_copy 会被拒（普通转发也一样）；
-  //   · 投票之类的消息类型副本语义不同（会创建一个新投票），TDLib 自己处理。
-  // remove_caption 保持 false：复读一张带说明的图，说明也该跟着。
-  req['send_copy'] = asCopy;
-  req['remove_caption'] = false;
-  return sendWithChatPermissions(client, req).then((result: TdObject): number => {
-    const sent = (result['messages'] as TdObject[] | undefined) ?? [];
-    return sent.length;
-  }).catch((e: TdError): number => {
-    logE(`forwardDirect to=${toChatId} failed: ${e.message}`);
-    return 0;
-  });
+  return forwardDirectDetailed(
+    client, fromChatId, toChatId, messageIds,
+    { threadRootId, forumTopicId, directMessagesTopicId }, asCopy
+  ).then((outcome: ForwardDirectOutcome): number => outcome.acceptedCount);
 }

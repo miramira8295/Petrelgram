@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { insightIntent } from '@kit.IntentsKit';
 import { BusinessError } from '@kit.BasicServicesKit';
 import { ShareTarget } from '../util/shareTargets';
+import { getActiveTdAccountSlot } from '../tdkit/Globals';
 import { logI, logW } from '../util/log';
 
 // 把常聊的会话捐献给意图框架，让它们直接出现在**系统分享面板的头像那一排**
@@ -56,12 +57,13 @@ interface DonationTimeSlot {
   executedEndTime: number;
 }
 
-function intentOf(target: ShareTarget, now: number): insightIntent.InsightIntent {
+function intentOf(target: ShareTarget, now: number, accountSlot: string): insightIntent.InsightIntent {
+  const encodedId: string = accountSlot !== '' ? `${accountSlot}:${target.chatId}` : `${target.chatId}`;
   const entity: insightIntent.IntentEntityInfo = {
     entityName: entityNameOf(target),
-    // entityId 就是 chatId：用户点头像时系统把它原样放进 want，
-    // 我们据此直接进那个会话（见 ShareInbox.contactChatIdOf）。
-    entityId: `${target.chatId}`
+    // entityId 携带「账号槽位:chatId」，用户点头像时系统原样放进 want，
+    // ShareInbox.contactTargetOf 据此核验账号归属，防止切号后误发到另一账号。
+    entityId: encodedId
   };
   entity['displayName'] = target.title;
   // 名单已经是"我主动聊得最多"的顺序，名次直接映射成权重。
@@ -76,15 +78,17 @@ function intentOf(target: ShareTarget, now: number): insightIntent.InsightIntent
   return {
     intentName: INTENT_NAME,
     intentVersion: INTENT_VERSION,
-    // 标识符按会话固定，这样重复捐献是**更新**同一条而不是堆出一堆重复项。
-    identifier: `pg-chat-${target.chatId}`,
+    // 标识符按账号+会话固定，避免多账号捐献互相覆盖。
+    identifier: accountSlot !== '' ? `pg-chat-${accountSlot}-${target.chatId}` : `pg-chat-${target.chatId}`,
     intentActionInfo: action,
     intentEntityInfo: entity
   };
 }
 
 // 捐献一次。失败绝不向外抛——这是锦上添花的能力。
-export function donateShareTargets(context: common.BaseContext, targets: ShareTarget[]): void {
+export function donateShareTargets(
+  context: common.BaseContext, targets: ShareTarget[], accountSlot?: string
+): void {
   if (disabled || targets.length === 0) {
     return;
   }
@@ -93,10 +97,11 @@ export function donateShareTargets(context: common.BaseContext, targets: ShareTa
     return;
   }
   lastDonatedAt = now;
+  const resolvedSlot: string = accountSlot !== undefined ? accountSlot : getActiveTdAccountSlot();
   const intents: insightIntent.InsightIntent[] = [];
   const limit: number = Math.min(targets.length, MAX_DONATED);
   for (let i = 0; i < limit; i++) {
-    intents.push(intentOf(targets[i], now));
+    intents.push(intentOf(targets[i], now, resolvedSlot));
   }
   try {
     insightIntent.shareIntent(context, intents).then((): void => {

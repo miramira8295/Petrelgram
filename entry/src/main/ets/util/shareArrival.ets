@@ -1,13 +1,16 @@
 import { showToast } from '../util/toast';
-import { directShareSteps } from './directSharePlan';
+import { SendPermissionError } from '../store/SendPermissionApi';
+import { DirectShareStep, directShareSteps } from './directSharePlan';
 import { SendProgress } from './sendProgress';
 import { SharedItem } from './sharedContent';
 import { logE } from './log';
-import { promptAction } from '@kit.ArkUI';
 import { MediaSendItem } from '../store/MessageStore';
 import { SharedPayload } from './sharedContent';
 import { ShareMediaGeometry } from './shareLivePhoto';
-import { SharePlan, captionForDirectSend, hasDirectSend, planShare } from './shareStaging';
+import { ImmediateShareItem, SharePlan, captionForDirectSend, hasDirectSend, planShare } from './shareStaging';
+import { PENDING_MEDIA_MAX } from './pendingMedia';
+import { str } from './strings';
+import { TdError } from '../tdkit/TdTypes';
 
 // 分享的内容落到会话页之后的执行侧。
 //
@@ -22,6 +25,8 @@ export interface ShareArrivalHost {
   appendMedia: (items: MediaSendItem[]) => number;
   // 写草稿（说明文字）。
   setDraft: (text: string) => void;
+  // 保留既有草稿实体/提及与解析模式并在末尾追加说明文字（优先于 setDraft）。
+  appendDraft?: (incoming: string) => void;
   // 当前草稿。分享的说明要接在用户已有的草稿后面，不能覆盖。
   draftText: () => string;
   sendDocument: (path: string, caption: string) => Promise<void>;
@@ -31,6 +36,8 @@ export interface ShareArrivalHost {
   sendText: (text: string) => Promise<void>;
   // 发完/放好之后滚到底，让用户看见结果。
   scrollToBottom: () => void;
+  // 单选即时发送在某一项超时或明确失败时中止后续项并交给调用方恢复/提示。
+  onImmediateFailure?: (remaining: SharedPayload, uncertain: boolean, error: Object) => void;
 }
 
 // 两段文字接起来。都非空时中间空一行——用户自己打的那半和分享带来的那半
@@ -49,8 +56,9 @@ function joinDraft(existing: string, incoming: string): string {
 // 提示用户）。
 export function applyShareArrival(payload: SharedPayload, host: ShareArrivalHost,
   alreadyStaged: number,
-  geometry: Map<string, ShareMediaGeometry> = new Map<string, ShareMediaGeometry>()): boolean {
-  const plan: SharePlan = planShare(payload, alreadyStaged);
+  geometry: Map<string, ShareMediaGeometry> = new Map<string, ShareMediaGeometry>(),
+  active: () => boolean = (): boolean => true): boolean {
+  const plan: SharePlan = planShare(payload, alreadyStaged, false);
   const caption: string = captionForDirectSend(payload, plan);
 
   if (plan.staged.length > 0) {
@@ -71,26 +79,69 @@ export function applyShareArrival(payload: SharedPayload, host: ShareArrivalHost
     plan.dropped += host.appendMedia(items);
   }
 
-  // 直接发的那些：配文只跟第一条走，否则每个文件底下都挂一遍同样的说明。
-  let usedCaption: boolean = false;
-  for (let i = 0; i < plan.documents.length; i++) {
-    host.sendDocument(plan.documents[i], usedCaption ? '' : caption).catch(reportShareError);
-    usedCaption = true;
-  }
-  for (let i = 0; i < plan.audios.length; i++) {
-    host.sendAudio(plan.audios[i], usedCaption ? '' : caption).catch(reportShareError);
-    usedCaption = true;
+  // 直接发的那些：严格按原始附件顺序串行发送，配文只跟真实第一项走；
+  // 遇到超时或明确失败立即中止后续项，避免超时后继续发下一条或重复发已完成项。
+  const immediateList: ImmediateShareItem[] = plan.immediate;
+  if (immediateList.length > 0) {
+    const progress = new SendProgress();
+    const sendDocsChain = async (): Promise<void> => {
+      for (let i: number = 0; i < immediateList.length; i++) {
+        if (!active()) { return; }
+        const item: ImmediateShareItem = immediateList[i];
+        const itemCap: string = i === 0 ? caption : '';
+        try {
+          await progress.run(i, async (): Promise<void> => {
+            if (item.kind === 'audio') {
+              await host.sendAudio(item.uri, itemCap);
+            } else {
+              await host.sendDocument(item.uri, itemCap);
+            }
+          });
+        } catch (error) {
+          if (!active()) { return; }
+          const tdErr = error as TdError;
+          const uncertain: boolean = progress.hasUncertain() || tdErr.code === -1;
+          const remainingMedia: SharedItem[] = [];
+          for (let j: number = i; j < immediateList.length; j++) {
+            const rem: ImmediateShareItem = immediateList[j];
+            remainingMedia.push({
+              kind: rem.kind,
+              uri: rem.uri,
+              text: '',
+              title: rem.title,
+              sourceUri: rem.uri
+            });
+          }
+          const remainingPayload: SharedPayload = {
+            caption: i === 0 ? caption : '',
+            media: remainingMedia
+          };
+          if (host.onImmediateFailure !== undefined) {
+            host.onImmediateFailure(remainingPayload, uncertain, error as Object);
+          } else {
+            reportShareError(error as Object, uncertain);
+          }
+          return;
+        }
+      }
+    };
+    let chain: Promise<void> = Promise.resolve();
+    chain = chain.then(sendDocsChain);
   }
 
   if (plan.draft !== '') {
-    host.setDraft(joinDraft(host.draftText(), plan.draft));
+    if (host.appendDraft !== undefined) {
+      host.appendDraft(plan.draft);
+    } else {
+      host.setDraft(joinDraft(host.draftText(), plan.draft));
+    }
   }
   if (plan.staged.length > 0 || hasDirectSend(plan)) {
     host.scrollToBottom();
   }
 
   if (plan.dropped > 0) {
-    showToast($r('app.string.cp_pending_media_full'), 2000);
+    showToast(str('cp_pending_media_full', PENDING_MEDIA_MAX, plan.dropped), 2200);
   } else if (plan.staged.length > 0) {
     showToast($r('app.string.share_staged'), 2000);
   }
@@ -118,8 +169,14 @@ export async function sendShareDirectly(payload: SharedPayload, host: ShareArriv
   active: () => boolean = (): boolean => true
 ): Promise<void> {
   if (!active()) { throw new Error('share session ended'); }
-  await host.checkPermissions?.(payload);
-  const steps = directShareSteps(payload);
+  // 仅计算一次 steps；重试时只复核剩余未完成步骤所需的权限，避免已完成类型被撤权挡住剩余项，同时保持大批量 O(n) 线性开销。
+  const steps: DirectShareStep[] = directShareSteps(payload);
+  const remaining: SharedPayload = remainingFromSteps(steps, progress);
+  if (remaining.media.length === 0 && remaining.caption === '') {
+    if (active()) { host.scrollToBottom(); }
+    return;
+  }
+  await host.checkPermissions?.(remaining);
   for (let i = 0; i < steps.length; i++) {
     if (!active()) { throw new Error('share session ended'); }
     const step = steps[i];
@@ -145,14 +202,19 @@ export async function sendShareDirectly(payload: SharedPayload, host: ShareArriv
   if (active()) { host.scrollToBottom(); }
 }
 
-function reportShareError(error: Object): void {
+function reportShareError(error: Object, uncertain: boolean = false): void {
   logE(`Share arrival failed: ${error}`);
-  showToast($r('app.string.fw_failed'), 2000);
+  if (uncertain) {
+    showToast($r('app.string.share_result_unknown'), 3000);
+    return;
+  }
+  if (error instanceof SendPermissionError) {
+    return;
+  }
+  showToast($r('app.string.ss_send_failed'), 2200);
 }
 
-// 已确认成功的步骤不再交给用户重试；说明文字也不能再跟第二批重复发送。
-export function remainingDirectShare(payload: SharedPayload, progress: SendProgress): SharedPayload {
-  const steps = directShareSteps(payload);
+function remainingFromSteps(steps: DirectShareStep[], progress: SendProgress): SharedPayload {
   const media: SharedItem[] = [];
   let caption: string = '';
   for (let i = 0; i < steps.length; i++) {
@@ -161,4 +223,9 @@ export function remainingDirectShare(payload: SharedPayload, progress: SendProgr
     if (steps[i].caption !== '') { caption = steps[i].caption; }
   }
   return { caption, media };
+}
+
+// 已确认成功的步骤不再交给用户重试；说明文字也不能再跟第二批重复发送。
+export function remainingDirectShare(payload: SharedPayload, progress: SendProgress): SharedPayload {
+  return remainingFromSteps(directShareSteps(payload), progress);
 }

@@ -16463,6 +16463,1826 @@
     {
       "name": "miniapp_exit",
       "value": "ミニアプリを終了"
+    },
+    {
+      "name": "ct_new_channel",
+      "value": "新規チャンネル"
+    },
+    {
+      "name": "ng_channel_name_required",
+      "value": "チャンネル名を入力してください"
+    },
+    {
+      "name": "ng_channel_name_too_long",
+      "value": "チャンネル名は 128 文字以内で入力してください"
+    },
+    {
+      "name": "ng_channel_bio_too_long",
+      "value": "チャンネルの説明は 255 文字以内で入力してください"
+    },
+    {
+      "name": "ng_channel_error_limit",
+      "value": "このアカウントで作成できるチャンネル数の上限に達しました"
+    },
+    {
+      "name": "ng_channel_error_too_many",
+      "value": "選択した登録者数がチャンネルの上限を超えています"
+    },
+    {
+      "name": "ng_channel_error_privacy",
+      "value": "一部のユーザーはプライバシー設定によりチャンネルに直接追加できません"
+    },
+    {
+      "name": "ng_channel_error_bad_name",
+      "value": "チャンネル名が無効です。修正してやり直してください"
+    },
+    {
+      "name": "ng_channel_error_generic",
+      "value": "チャンネルの作成に失敗しました。後ほど再試行してください"
+    },
+    {
+      "name": "ng_at_least_one_member",
+      "value": "1 人以上選択してください"
+    },
+    {
+      "name": "ng_channel_picker_optional_sub",
+      "value": "任意・最大 %1$d 人まで招待可能"
+    },
+    {
+      "name": "ng_channel_selected_sub",
+      "value": "初期登録者 %1$d 人を選択中"
+    },
+    {
+      "name": "ng_channel_empty_sub",
+      "value": "作成後に登録者を招待できます"
+    },
+    {
+      "name": "ng_channel_overflow_sub",
+      "value": "%1$d 人超過"
+    },
+    {
+      "name": "ng_adjust_group_members",
+      "value": "グループメンバーを調整"
+    },
+    {
+      "name": "ng_adjust_subscribers",
+      "value": "登録者を調整"
+    },
+    {
+      "name": "ng_adjust",
+      "value": "調整"
+    },
+    {
+      "name": "ng_invite_subscribers",
+      "value": "登録者を招待"
+    },
+    {
+      "name": "ng_invite_subscribers_hint",
+      "value": "スキップ可能・作成後いつでもチャンネル管理から招待できます"
+    },
+    {
+      "name": "ng_channel_overflow_title",
+      "value": "%1$d 人選択中、%2$d 人外してください"
+    },
+    {
+      "name": "ng_channel_overflow_detail",
+      "value": "1 回の招待上限は %1$d 人です。選択はすべて保持されています"
+    },
+    {
+      "name": "ng_adjust_list",
+      "value": "リストを調整"
+    },
+    {
+      "name": "ng_group_need_member_hint",
+      "value": "グループを作成するには 1 人以上のメンバーを選択してください"
+    },
+    {
+      "name": "ng_go_pick_members",
+      "value": "メンバーを選ぶ"
+    },
+    {
+      "name": "ng_unknown_title",
+      "value": "作成結果を確認できません"
+    },
+    {
+      "name": "ng_view_chat_list",
+      "value": "チャット一覧を見る"
+    },
+    {
+      "name": "ng_group_created_title",
+      "value": "グループを作成しました"
+    },
+    {
+      "name": "ng_channel_created_title",
+      "value": "チャンネルを作成しました"
+    },
+    {
+      "name": "ng_channel_created_cannot_open",
+      "value": "チャンネルは作成されましたがまだ開けません。「開く」で再試行してください"
+    },
+    {
+      "name": "ng_subscribers",
+      "value": "初期登録者"
+    },
+    {
+      "name": "ng_switch_type_a11y",
+      "value": "作成タイプを切り替え"
+    },
+    {
+      "name": "ng_channel_max_reached",
+      "value": "チャンネルには一度に最大 %1$d 人まで招待できます"
+    },
+    {
+      "name": "ng_existing_subtitle_count",
+      "value": "%1$s · %2$d / %3$d 人"
+    },
+    {
+      "name": "ng_use_invite_link_title",
+      "value": "招待リンクを使用してください"
+    },
+    {
+      "name": "ng_view_invite_links",
+      "value": "招待リンクを見る"
+    },
+    {
+      "name": "ng_notice_group_partial_title",
+      "value": "グループを作成しましたが、%1$d 人を追加できませんでした"
+    },
+    {
+      "name": "ng_notice_channel_partial_title",
+      "value": "チャンネルを作成しましたが、%1$d 人を追加できませんでした"
+    },
+    {
+      "name": "ng_notice_channel_pending_title",
+      "value": "チャンネルを作成しました。登録者を招待中です"
+    },
+    {
+      "name": "ng_notice_channel_pending_detail",
+      "value": "%1$d 人の初期登録者に招待を送信しています。結果は自動で更新されます"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_title",
+      "value": "チャンネルを作成しましたが、招待結果を確認できません"
+    },
+    {
+      "name": "ng_notice_channel_uncertain_detail",
+      "value": "招待処理に時間がかかっています。チャンネル管理でメンバー一覧を確認してください"
+    },
+    {
+      "name": "ng_notice_failed_names_detail",
+      "value": "%1$s は権限またはプライバシー設定により追加できませんでした"
+    },
+    {
+      "name": "ng_notice_group_partial_fallback",
+      "value": "一部のメンバーは権限またはプライバシー設定によりグループに追加できませんでした"
+    },
+    {
+      "name": "ng_notice_channel_partial_fallback",
+      "value": "一部のユーザーは権限またはプライバシー設定によりチャンネルに追加できませんでした"
+    },
+    {
+      "name": "ng_view_group_admin",
+      "value": "グループ管理を開く"
+    },
+    {
+      "name": "ng_view_channel_admin",
+      "value": "チャンネル管理を開く"
+    },
+    {
+      "name": "ng_channel_bio_label",
+      "value": "チャンネルの説明"
+    },
+    {
+      "name": "ng_inviting",
+      "value": "招待中"
+    },
+    {
+      "name": "ng_add_subscribers",
+      "value": "登録者を追加"
+    },
+    {
+      "name": "ng_section_contacts",
+      "value": "連絡先"
+    },
+    {
+      "name": "ng_section_public_users",
+      "value": "公開ユーザー"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_title",
+      "value": "チャンネルを作成しましたが、招待が一時制限されています"
+    },
+    {
+      "name": "ng_notice_channel_rate_limited_detail",
+      "value": "招待操作が制限に達しました。後ほどチャンネル管理で登録者を確認してください"
+    },
+    {
+      "name": "ng_notice_channel_failed_title",
+      "value": "チャンネルを作成しましたが、初回招待を送信できませんでした"
+    },
+    {
+      "name": "ng_notice_channel_failed_detail",
+      "value": "チャンネル管理から再招待するか、招待リンクをご利用ください"
+    },
+    {
+      "name": "mi_preflight_timeout",
+      "value": "メンバー状態を確認できませんでした。招待は未送信です。再試行してください"
+    },
+    {
+      "name": "mi_batch_timeout_summary",
+      "value": "%1$d 人を追加済み、%2$d 人は確認待ち、%3$d 人は未送信"
+    },
+    {
+      "name": "mi_batch_timeout_all_uncertain",
+      "value": "%1$d 人を追加済み、%2$d 人は結果確認待ち"
+    },
+    {
+      "name": "mi_batch_partial_error",
+      "value": "%1$d 人を追加済み、残り %2$d 人は未処理：%3$s"
+    },
+    {
+      "name": "ng_existing_count_badge",
+      "value": "%1$d / %2$d 人"
+    },
+    {
+      "name": "fw_back_to_original",
+      "value": "元のメッセージに戻る"
+    },
+    {
+      "name": "fw_back_to_sheet",
+      "value": "転送画面に戻る"
+    },
+    {
+      "name": "fw_cancel_schedule",
+      "value": "予約を解除"
+    },
+    {
+      "name": "fw_cannot_copy_hint",
+      "value": "選択したメッセージはコピーとして送信できません"
+    },
+    {
+      "name": "fw_cannot_forward_desc_body",
+      "value": "元のチャットではコンテンツの転送が制限されています。"
+    },
+    {
+      "name": "fw_cannot_forward_desc_title",
+      "value": "このメッセージは転送できません"
+    },
+    {
+      "name": "fw_cannot_forward_title",
+      "value": "転送できません"
+    },
+    {
+      "name": "fw_check_and_add",
+      "value": "確認して追加"
+    },
+    {
+      "name": "fw_checking_available_body",
+      "value": "このコンテンツを受信できるチャットのみ表示されます。"
+    },
+    {
+      "name": "fw_checking_available_title",
+      "value": "利用可能なチャットを確認中"
+    },
+    {
+      "name": "fw_checking_short",
+      "value": "確認中…"
+    },
+    {
+      "name": "fw_clear_comment",
+      "value": "コメントを削除"
+    },
+    {
+      "name": "fw_clear_selection",
+      "value": "選択を解除"
+    },
+    {
+      "name": "fw_comment_failed_banner_body",
+      "value": "元のメッセージは送信されました。失敗したコメントのみ再送できます。"
+    },
+    {
+      "name": "fw_comment_failed_banner_title",
+      "value": "%1$d件のコメント送信に失敗しました"
+    },
+    {
+      "name": "fw_comment_placeholder",
+      "value": "コメントを追加…"
+    },
+    {
+      "name": "fw_confirm_select",
+      "value": "決定"
+    },
+    {
+      "name": "fw_contact_added_to_list",
+      "value": "「%1$s」を宛先に追加しました"
+    },
+    {
+      "name": "fw_contact_unchatted",
+      "value": "チャット履歴なし"
+    },
+    {
+      "name": "fw_contact_unchatted_with_user",
+      "value": "@%1$s · チャット履歴なし"
+    },
+    {
+      "name": "fw_contact_verify_body",
+      "value": "まだチャットしたことがありません。確認すると送信可否をチェックし、宛先に追加します。"
+    },
+    {
+      "name": "fw_contact_verify_failed",
+      "value": "この連絡先を確認できなかったため、追加されませんでした"
+    },
+    {
+      "name": "fw_contact_verify_subtitle",
+      "value": "連絡先"
+    },
+    {
+      "name": "fw_contact_verify_subtitle_user",
+      "value": "@%1$s · 連絡先"
+    },
+    {
+      "name": "fw_continue_search",
+      "value": "さらに検索"
+    },
+    {
+      "name": "fw_copy_link_confirm",
+      "value": "リンクをコピー"
+    },
+    {
+      "name": "fw_copy_link_failed",
+      "value": "リンクのコピーに失敗しました。もう一度お試しください"
+    },
+    {
+      "name": "fw_copy_link_scope_hint",
+      "value": "「%1$s」にアクセスできる人のみがこのメッセージを開けます。リンクによって元のチャットが公開されることはありません。"
+    },
+    {
+      "name": "fw_copy_message_link",
+      "value": "メッセージリンクをコピー"
+    },
+    {
+      "name": "fw_cost_authorize_note",
+      "value": "1件あたり%1$dスター（今回の送信のみ承認）。キャンセルした場合、メッセージは送信されません。"
+    },
+    {
+      "name": "fw_cost_breakdown",
+      "value": "費用の内訳"
+    },
+    {
+      "name": "fw_cost_comment_line",
+      "value": "コメント 1件"
+    },
+    {
+      "name": "fw_cost_confirm_title",
+      "value": "転送費用を確認"
+    },
+    {
+      "name": "fw_cost_free",
+      "value": "無料"
+    },
+    {
+      "name": "fw_cost_messages_line",
+      "value": "%1$d件のメッセージを転送"
+    },
+    {
+      "name": "fw_cost_other_free_targets",
+      "value": "その他 %1$d件の宛先"
+    },
+    {
+      "name": "fw_cost_paid_targets_n",
+      "value": "%1$d件の有料宛先"
+    },
+    {
+      "name": "fw_current_comment_label",
+      "value": "コメント"
+    },
+    {
+      "name": "fw_detail_failed_and_not_started",
+      "value": "%1$d件失敗、%2$d件未送信"
+    },
+    {
+      "name": "fw_detail_msgs_and_comment_sent",
+      "value": "メッセージとコメントを送信しました"
+    },
+    {
+      "name": "fw_detail_msgs_sent_comment_failed",
+      "value": "メッセージは送信されましたが、コメントに失敗しました"
+    },
+    {
+      "name": "fw_detail_n_confirmed",
+      "value": "%1$d件送信済み"
+    },
+    {
+      "name": "fw_detail_n_failed",
+      "value": "%1$d件失敗"
+    },
+    {
+      "name": "fw_detail_not_started",
+      "value": "未開始"
+    },
+    {
+      "name": "fw_detail_scheduled_done",
+      "value": "予約送信を設定しました"
+    },
+    {
+      "name": "fw_detail_submitting",
+      "value": "送信リクエスト中"
+    },
+    {
+      "name": "fw_detail_timeout_check",
+      "value": "タイムアウトしました。先にチャットで確認してください"
+    },
+    {
+      "name": "fw_detail_waiting_confirm",
+      "value": "送信結果を確認中"
+    },
+    {
+      "name": "fw_dm_replaceable",
+      "value": "チャンネルDM · タップして変更"
+    },
+    {
+      "name": "fw_dm_tag",
+      "value": "チャンネルDM"
+    },
+    {
+      "name": "fw_exclude_this_item",
+      "value": "除外"
+    },
+    {
+      "name": "fw_folder_only_hint",
+      "value": "現在のフォルダ内のみ検索しています。"
+    },
+    {
+      "name": "fw_forum_tag",
+      "value": "トピック"
+    },
+    {
+      "name": "fw_forward_available_n",
+      "value": "転送可能な%1$d件のみ転送"
+    },
+    {
+      "name": "fw_forward_original",
+      "value": "元のメッセージを転送"
+    },
+    {
+      "name": "fw_forwarded_from_header",
+      "value": "%1$s からの転送"
+    },
+    {
+      "name": "fw_go_check_chat",
+      "value": "チャットを開いて確認"
+    },
+    {
+      "name": "fw_hide_source_off_hint",
+      "value": "デフォルトでは送信元が表示されます。"
+    },
+    {
+      "name": "fw_hide_source_on_hint",
+      "value": "送信元を表示せずコピーとして送信します。"
+    },
+    {
+      "name": "fw_issue_comment_denied_body",
+      "value": "このチャットではテキストコメントの送信が許可されていません。宛先から外すか、コメントを削除してください。"
+    },
+    {
+      "name": "fw_issue_comment_denied_title",
+      "value": "%1$s はコメントを受信できません"
+    },
+    {
+      "name": "fw_issue_comment_schedule_body",
+      "value": "予約転送では個別のコメントを添付できません。予約を解除するか、コメントを削除してください。"
+    },
+    {
+      "name": "fw_issue_permission_revoked_body",
+      "value": "%1$s は選択したメッセージを受信できなくなりました。続行するには削除してください。"
+    },
+    {
+      "name": "fw_issue_permission_revoked_title",
+      "value": "権限が変更されました"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_body",
+      "value": "非対応の宛先を削除するか、予約を解除してから続行してください。"
+    },
+    {
+      "name": "fw_issue_schedule_conflict_title",
+      "value": "一部の宛先は予約送信に対応していません"
+    },
+    {
+      "name": "fw_issue_slow_mode_body",
+      "value": "あと約%1$d秒お待ちください。他の宛先はまだ送信されていません。"
+    },
+    {
+      "name": "fw_issue_slow_mode_title",
+      "value": "%1$s では低速モードが有効です"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_body",
+      "value": "このトピックまたはDMスレッドは現在利用できません。変更または削除してください。"
+    },
+    {
+      "name": "fw_issue_topic_unavailable_title",
+      "value": "%1$s は利用できません"
+    },
+    {
+      "name": "fw_media_only",
+      "value": "メディアのみ"
+    },
+    {
+      "name": "fw_more_actions",
+      "value": "その他"
+    },
+    {
+      "name": "fw_no_match_yet_body",
+      "value": "一部のチャットのみ確認されました。さらに検索するか、より完全な名前を入力してください。"
+    },
+    {
+      "name": "fw_no_match_yet_title",
+      "value": "一致するチャットが見つかりません"
+    },
+    {
+      "name": "fw_options_scope_n",
+      "value": "%1$d件のメッセージに適用"
+    },
+    {
+      "name": "fw_options_short",
+      "value": "オプション"
+    },
+    {
+      "name": "fw_options_title",
+      "value": "転送オプション"
+    },
+    {
+      "name": "fw_partial_blocked_body",
+      "value": "確認後、残りの%1$d件のメッセージのみ転送されます。"
+    },
+    {
+      "name": "fw_partial_blocked_title",
+      "value": "%1$d件のメッセージは転送できません"
+    },
+    {
+      "name": "fw_partial_check_banner",
+      "value": "一部のチャットの権限を確認できませんでした。利用可能なチャットを表示しています"
+    },
+    {
+      "name": "fw_pay_and_send",
+      "value": "%1$dスターを支払って送信"
+    },
+    {
+      "name": "fw_pay_stars_short",
+      "value": "%1$d ★ を支払う"
+    },
+    {
+      "name": "fw_photo_only",
+      "value": "写真のみ"
+    },
+    {
+      "name": "fw_pick_dm_sender",
+      "value": "送信者を選択"
+    },
+    {
+      "name": "fw_pick_targets_short",
+      "value": "チャットを選択"
+    },
+    {
+      "name": "fw_pick_topic",
+      "value": "トピックを選択"
+    },
+    {
+      "name": "fw_price_changed_body",
+      "value": "1件あたりの料金が%1$dスターから%2$dスターに変更されました。もう一度確認してください。"
+    },
+    {
+      "name": "fw_price_changed_title",
+      "value": "料金が変更されました"
+    },
+    {
+      "name": "fw_recheck_permissions",
+      "value": "再確認"
+    },
+    {
+      "name": "fw_remove_caption_hint",
+      "value": "メディアのキャプションのみを削除し、単独のテキストとコメントは保持します。"
+    },
+    {
+      "name": "fw_remove_this_target",
+      "value": "この宛先を削除"
+    },
+    {
+      "name": "fw_repeat_partial",
+      "value": "%1$d件中%2$d件のメッセージを繰り返せませんでした"
+    },
+    {
+      "name": "fw_restricted_message_label",
+      "value": "制限付きメッセージ"
+    },
+    {
+      "name": "fw_results_subtitle",
+      "value": "%1$d件のメッセージ · %2$d件の宛先"
+    },
+    {
+      "name": "fw_results_title",
+      "value": "転送結果"
+    },
+    {
+      "name": "fw_retry_comment_only",
+      "value": "コメントのみ再送"
+    },
+    {
+      "name": "fw_retry_remaining_n",
+      "value": "残りの%1$d件を再試行"
+    },
+    {
+      "name": "fw_retry_search",
+      "value": "再検索"
+    },
+    {
+      "name": "fw_review_content_title",
+      "value": "転送内容を確認"
+    },
+    {
+      "name": "fw_save_to_device",
+      "value": "端末に保存"
+    },
+    {
+      "name": "fw_saved_only_self",
+      "value": "自分のみ閲覧可能"
+    },
+    {
+      "name": "fw_saved_partial",
+      "value": "%1$d件中%2$d件のメッセージを保存できませんでした"
+    },
+    {
+      "name": "fw_schedule_custom",
+      "value": "日時を指定"
+    },
+    {
+      "name": "fw_schedule_custom_placeholder",
+      "value": "YYYY/MM/DD --:--"
+    },
+    {
+      "name": "fw_schedule_in_1h",
+      "value": "1時間後"
+    },
+    {
+      "name": "fw_schedule_local_time_hint",
+      "value": "端末のローカル時刻を使用します。戻って「送信」をタップすると予約されます。"
+    },
+    {
+      "name": "fw_schedule_must_be_future",
+      "value": "予約時刻は現在時刻より後にしてください"
+    },
+    {
+      "name": "fw_schedule_now",
+      "value": "今すぐ送信"
+    },
+    {
+      "name": "fw_schedule_picker_unavailable",
+      "value": "日時選択画面を開けません"
+    },
+    {
+      "name": "fw_schedule_send_btn",
+      "value": "予約送信"
+    },
+    {
+      "name": "fw_schedule_tomorrow_9am",
+      "value": "明日 09:00"
+    },
+    {
+      "name": "fw_scheduled_toast",
+      "value": "%1$d件の宛先に予約送信を設定しました"
+    },
+    {
+      "name": "fw_search_action",
+      "value": "検索"
+    },
+    {
+      "name": "fw_search_all_chats",
+      "value": "すべてのチャットを検索"
+    },
+    {
+      "name": "fw_search_dm_sender",
+      "value": "送信者を検索"
+    },
+    {
+      "name": "fw_search_partial_body",
+      "value": "ローカルで一致したチャットを表示しています。"
+    },
+    {
+      "name": "fw_search_partial_title",
+      "value": "一部の結果を読み込めませんでした"
+    },
+    {
+      "name": "fw_search_topic",
+      "value": "トピックを検索"
+    },
+    {
+      "name": "fw_secret_confirm_body",
+      "value": "%1$s には送信元なしのコピーが送信されます。他の宛先は現在の設定のまま送信されます。"
+    },
+    {
+      "name": "fw_secret_confirm_title",
+      "value": "シークレットチャットに送信"
+    },
+    {
+      "name": "fw_secret_copy_forbidden",
+      "value": "このメッセージはシークレットチャットに転送できません"
+    },
+    {
+      "name": "fw_section_chats",
+      "value": "チャット"
+    },
+    {
+      "name": "fw_section_contacts",
+      "value": "連絡先"
+    },
+    {
+      "name": "fw_selected_messages_n",
+      "value": "%1$d件のメッセージを選択中"
+    },
+    {
+      "name": "fw_selected_targets_count",
+      "value": "%1$d件選択済み"
+    },
+    {
+      "name": "fw_selected_targets_header",
+      "value": "選択済み · %1$d"
+    },
+    {
+      "name": "fw_send_btn",
+      "value": "送信"
+    },
+    {
+      "name": "fw_send_mode_title",
+      "value": "送信オプション"
+    },
+    {
+      "name": "fw_send_time_section",
+      "value": "送信時刻"
+    },
+    {
+      "name": "fw_sending_step",
+      "value": "%1$d件目の宛先に送信中"
+    },
+    {
+      "name": "fw_sending_title",
+      "value": "転送中"
+    },
+    {
+      "name": "fw_sent_cannot_recall_hint",
+      "value": "閉じても送信済みのメッセージは取り消されません。"
+    },
+    {
+      "name": "fw_silent_send",
+      "value": "サイレント送信"
+    },
+    {
+      "name": "fw_silent_send_hint",
+      "value": "通知音なしで相手に届きます。"
+    },
+    {
+      "name": "fw_silent_short",
+      "value": "サイレント"
+    },
+    {
+      "name": "fw_source_hidden_label",
+      "value": "送信元を非表示"
+    },
+    {
+      "name": "fw_source_reason_deleted",
+      "value": "メッセージは削除されたか利用できません"
+    },
+    {
+      "name": "fw_source_reason_restricted",
+      "value": "転送が制限されています"
+    },
+    {
+      "name": "fw_source_reason_scheduled",
+      "value": "予約メッセージは送信前に転送できません"
+    },
+    {
+      "name": "fw_source_unknown",
+      "value": "元のチャット"
+    },
+    {
+      "name": "fw_stars_per_msg",
+      "value": "%1$d ★ / 件"
+    },
+    {
+      "name": "fw_stars_total",
+      "value": "%1$d ★"
+    },
+    {
+      "name": "fw_status_comment_failed",
+      "value": "コメント失敗"
+    },
+    {
+      "name": "fw_status_confirmed",
+      "value": "送信済み"
+    },
+    {
+      "name": "fw_status_failed",
+      "value": "失敗"
+    },
+    {
+      "name": "fw_status_pending",
+      "value": "待機中"
+    },
+    {
+      "name": "fw_status_remaining_n",
+      "value": "残り %1$d件"
+    },
+    {
+      "name": "fw_status_scheduled",
+      "value": "予約済み"
+    },
+    {
+      "name": "fw_status_sending",
+      "value": "送信中"
+    },
+    {
+      "name": "fw_status_stopped",
+      "value": "停止済み"
+    },
+    {
+      "name": "fw_status_submitted",
+      "value": "送信要求済み"
+    },
+    {
+      "name": "fw_status_uncertain",
+      "value": "要確認"
+    },
+    {
+      "name": "fw_stop_confirm_body",
+      "value": "停止しても送信済みのメッセージは取り消されません。処理中のリクエストは完了する場合があり、残りの宛先はスキップされます。"
+    },
+    {
+      "name": "fw_stop_confirm_title",
+      "value": "残りの転送を停止しますか？"
+    },
+    {
+      "name": "fw_stop_remaining",
+      "value": "残りを停止"
+    },
+    {
+      "name": "fw_summary_others_n",
+      "value": "その他 %1$d件"
+    },
+    {
+      "name": "fw_summary_photos_n",
+      "value": "写真 %1$d枚"
+    },
+    {
+      "name": "fw_summary_texts_n",
+      "value": "テキスト %1$d件"
+    },
+    {
+      "name": "fw_summary_videos_n",
+      "value": "動画 %1$d本"
+    },
+    {
+      "name": "fw_tap_preview_options",
+      "value": "タップしてプレビューとオプションを変更"
+    },
+    {
+      "name": "fw_target_temporarily_unavailable",
+      "value": "利用不可"
+    },
+    {
+      "name": "fw_topic_closed",
+      "value": "クローズ済み"
+    },
+    {
+      "name": "fw_topic_closed_cannot_send",
+      "value": "このトピックはクローズされています"
+    },
+    {
+      "name": "fw_topic_load_failed",
+      "value": "トピックを読み込めませんでした"
+    },
+    {
+      "name": "fw_topic_replaceable",
+      "value": "グループトピック · タップして変更"
+    },
+    {
+      "name": "fw_try_fuller_name",
+      "value": "より完全な名前を入力してみてください。"
+    },
+    {
+      "name": "fw_type_text",
+      "value": "テキスト"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_body",
+      "value": "先に「%1$s」のチャットを開いて、メッセージが送信されたか確認してください。"
+    },
+    {
+      "name": "fw_uncertain_no_auto_retry_title",
+      "value": "要確認のメッセージは自動再送されません"
+    },
+    {
+      "name": "fw_verify_failed_body",
+      "value": "選択したメッセージを転送できるか確認できませんでした。しばらくしてからお試しください。"
+    },
+    {
+      "name": "fw_verify_failed_title",
+      "value": "権限の確認に失敗しました"
+    },
+    {
+      "name": "fw_video_only",
+      "value": "動画のみ"
+    },
+    {
+      "name": "ss_adjust_selection",
+      "value": "選択を調整"
+    },
+    {
+      "name": "ss_back_to_pick",
+      "value": "チャット選択に戻る"
+    },
+    {
+      "name": "ss_btn_confirm_photos",
+      "value": "追加する写真を確認"
+    },
+    {
+      "name": "ss_btn_continue",
+      "value": "続行"
+    },
+    {
+      "name": "ss_btn_direct_send",
+      "value": "そのまま送信"
+    },
+    {
+      "name": "ss_btn_enter_chat_edit",
+      "value": "チャットで編集"
+    },
+    {
+      "name": "ss_btn_open_chat_check",
+      "value": "チャットを開いて確認"
+    },
+    {
+      "name": "ss_btn_retry_send",
+      "value": "再送信"
+    },
+    {
+      "name": "ss_btn_send_audio",
+      "value": "音声を送信"
+    },
+    {
+      "name": "ss_btn_send_file",
+      "value": "ファイルを送信"
+    },
+    {
+      "name": "ss_btn_send_files_and_continue",
+      "value": "ファイルを送信して続行"
+    },
+    {
+      "name": "ss_can_pick_multiple",
+      "value": "複数のチャットを選択可能"
+    },
+    {
+      "name": "ss_capacity_confirm_add",
+      "value": "最初の %1$d 件を追加して開く"
+    },
+    {
+      "name": "ss_capacity_confirm_mixed",
+      "value": "ファイルを送信し最初の %1$d 件を追加"
+    },
+    {
+      "name": "ss_capacity_known_detail",
+      "value": "入力欄には最大 %1$d 件まで保持でき、このチャットにはすでに %2$d 件あります。続行すると、残りの %3$d 件は追加されません。"
+    },
+    {
+      "name": "ss_capacity_n_items",
+      "value": "%1$d 件"
+    },
+    {
+      "name": "ss_capacity_partial_headline",
+      "value": "今回は %1$d 件の写真・動画のみ追加されます"
+    },
+    {
+      "name": "ss_capacity_ratio_suffix",
+      "value": "/ %1$d"
+    },
+    {
+      "name": "ss_capacity_send_files_only_no_caption",
+      "value": "ファイルのみ送信（テキストなし）"
+    },
+    {
+      "name": "ss_capacity_title",
+      "value": "追加数を確認"
+    },
+    {
+      "name": "ss_capacity_unknown_detail",
+      "value": "入力欄には一度に最大 %1$d 件まで保持できます。続行すると、超過分の %2$d 件は追加されません。"
+    },
+    {
+      "name": "ss_capacity_will_add",
+      "value": "追加対象"
+    },
+    {
+      "name": "ss_capacity_will_drop",
+      "value": "追加しない"
+    },
+    {
+      "name": "ss_capacity_zero_detail",
+      "value": "このチャットの入力欄にはすでに %1$d 件の写真・動画が入っています。チャット内で送信または削除してからやり直すか、複数のチャットを選んでそのまま送信してください。"
+    },
+    {
+      "name": "ss_capacity_zero_headline",
+      "value": "このチャットの入力欄がいっぱいです"
+    },
+    {
+      "name": "ss_capacity_zero_mixed_caption_detail",
+      "value": "このチャットの入力欄はすでに %1$d 件で満杯のため、写真や動画を追加できません。ファイルのみ送信する（テキストは送信されません）か、戻って選択を調整してください。"
+    },
+    {
+      "name": "ss_checking_available",
+      "value": "送信可能なチャットを確認中…"
+    },
+    {
+      "name": "ss_clear_search",
+      "value": "検索をクリア"
+    },
+    {
+      "name": "ss_count_attachments",
+      "value": "添付 %1$d 件"
+    },
+    {
+      "name": "ss_count_audios",
+      "value": "音声 %1$d 件"
+    },
+    {
+      "name": "ss_count_files",
+      "value": "ファイル %1$d 件"
+    },
+    {
+      "name": "ss_count_items",
+      "value": "%1$d 件"
+    },
+    {
+      "name": "ss_count_media_mixed",
+      "value": "写真 %1$d 枚、動画 %2$d 本"
+    },
+    {
+      "name": "ss_count_photos",
+      "value": "写真 %1$d 枚"
+    },
+    {
+      "name": "ss_count_videos",
+      "value": "動画 %1$d 本"
+    },
+    {
+      "name": "ss_group_edit_in_chat",
+      "value": "チャットで編集"
+    },
+    {
+      "name": "ss_group_immediate",
+      "value": "今すぐ送信"
+    },
+    {
+      "name": "ss_hint_capacity_confirm",
+      "value": "1つのチャット入力欄には最大 %1$d 件まで保持できます。次の画面で追加する写真を確認します。"
+    },
+    {
+      "name": "ss_hint_immediate_and_open",
+      "value": "タップするとすぐに送信し、チャットを開きます"
+    },
+    {
+      "name": "ss_hint_mixed_files_and_media",
+      "value": "ファイルはすぐに送信され、写真・動画・テキストはチャットの入力欄に入ります"
+    },
+    {
+      "name": "ss_hint_mixed_files_audio_and_media",
+      "value": "ファイルと音声はすぐに送信され、写真・動画・テキストはチャットの入力欄に入ります"
+    },
+    {
+      "name": "ss_hint_multi_batch_direct",
+      "value": "複数チャット選択時はそのまま送信されます（計 %1$d 件を自動で分割送信）"
+    },
+    {
+      "name": "ss_hint_multi_direct",
+      "value": "複数チャット選択時は入力欄を開かずそのまま送信されます"
+    },
+    {
+      "name": "ss_hint_retry_only_remaining",
+      "value": "未完了のチャットのみ再試行します。送信済みは重複しません。"
+    },
+    {
+      "name": "ss_kind_archive",
+      "value": "アーカイブ"
+    },
+    {
+      "name": "ss_kind_audio",
+      "value": "音声"
+    },
+    {
+      "name": "ss_kind_file",
+      "value": "ファイル"
+    },
+    {
+      "name": "ss_kind_photo",
+      "value": "写真"
+    },
+    {
+      "name": "ss_kind_video",
+      "value": "動画"
+    },
+    {
+      "name": "ss_load_failed_keep_selected_hint",
+      "value": "選択したチャットは保持されます。再読み込みして続行できます。"
+    },
+    {
+      "name": "ss_members_count",
+      "value": "%1$d 人のメンバー"
+    },
+    {
+      "name": "ss_mixed_headline",
+      "value": "ファイル %1$d 件とメディア %2$d 件"
+    },
+    {
+      "name": "ss_no_available_chats_body",
+      "value": "現在、この種類のコンテンツを送信できるチャットはありません。"
+    },
+    {
+      "name": "ss_no_available_chats_title",
+      "value": "送信可能なチャットがありません"
+    },
+    {
+      "name": "ss_no_match_hint",
+      "value": "別のキーワードを試すか、検索をクリアしてすべて表示してください"
+    },
+    {
+      "name": "ss_partial_failed_body",
+      "value": "未完了のチャットを再試行するか、戻って選択を調整できます。"
+    },
+    {
+      "name": "ss_partial_failed_headline",
+      "value": "%1$d 件のチャットで送信が完了しませんでした"
+    },
+    {
+      "name": "ss_preview_caption",
+      "value": "キャプション"
+    },
+    {
+      "name": "ss_preview_file_caption_note",
+      "value": "テキストはファイル送信時のキャプションとして一緒に送信されます。"
+    },
+    {
+      "name": "ss_preview_mixed_caption_note",
+      "value": "テキストはチャットの入力欄に入り、写真や動画と一緒に編集して送信できます。"
+    },
+    {
+      "name": "ss_preview_raw_text",
+      "value": "元のテキスト"
+    },
+    {
+      "name": "ss_preview_stage_limit_note",
+      "value": "1つのチャットで編集する場合、入力欄には一度に最大9枚の写真・動画を保持できます。"
+    },
+    {
+      "name": "ss_preview_text_note",
+      "value": "1つのチャットを選ぶと入力欄に入って編集でき、複数選ぶとそのまま送信されます。"
+    },
+    {
+      "name": "ss_preview_title",
+      "value": "共有するコンテンツ"
+    },
+    {
+      "name": "ss_progress_fraction",
+      "value": "%1$d / %2$d"
+    },
+    {
+      "name": "ss_progress_title",
+      "value": "送信状況"
+    },
+    {
+      "name": "ss_quick_share_incomplete_body",
+      "value": "システムシートからのクイック共有がすべて完了しませんでした。未送信の内容は保持されています。送信先を選び直して続行してください。"
+    },
+    {
+      "name": "ss_quick_share_incomplete_title",
+      "value": "前回のクイック共有が未完了です"
+    },
+    {
+      "name": "ss_read_failed_recovery_body",
+      "value": "元のアプリからのコンテンツを読み込めませんでした。ファイルが移動されたか、非対応の形式の可能性があります。元のアプリに戻ってやり直してください。"
+    },
+    {
+      "name": "ss_recovery_remaining_sub",
+      "value": "残り %1$d 件未送信"
+    },
+    {
+      "name": "ss_reload",
+      "value": "再読み込み"
+    },
+    {
+      "name": "ss_retry_n_chats",
+      "value": "%1$d 件を再試行"
+    },
+    {
+      "name": "ss_search_scope_all",
+      "value": "すべてのチャットを検索中"
+    },
+    {
+      "name": "ss_search_scope_folder",
+      "value": "現在のフォルダ内のみ検索中"
+    },
+    {
+      "name": "ss_selected_chats_sub",
+      "value": "選択順・計 %1$d 件のチャット"
+    },
+    {
+      "name": "ss_selected_chats_title",
+      "value": "選択済みのチャット"
+    },
+    {
+      "name": "ss_selected_n_chats",
+      "value": "%1$d 件のチャットを選択中"
+    },
+    {
+      "name": "ss_status_incomplete",
+      "value": "未完了"
+    },
+    {
+      "name": "ss_status_submitted",
+      "value": "送信済み"
+    },
+    {
+      "name": "ss_status_submitting",
+      "value": "送信中…"
+    },
+    {
+      "name": "ss_status_uncertain",
+      "value": "要確認"
+    },
+    {
+      "name": "ss_status_waiting",
+      "value": "待機中"
+    },
+    {
+      "name": "ss_sub_text",
+      "value": "テキストのみ"
+    },
+    {
+      "name": "ss_sub_text_and_link",
+      "value": "テキストとリンク"
+    },
+    {
+      "name": "ss_submitted_cannot_undo",
+      "value": "送信済みの内容はここでは取り消せません"
+    },
+    {
+      "name": "ss_submitted_to_n",
+      "value": "%1$d 件のチャットへ送信しました"
+    },
+    {
+      "name": "ss_submitting_headline",
+      "value": "送信中…"
+    },
+    {
+      "name": "ss_submitting_target_body",
+      "value": "「%1$s」を処理中"
+    },
+    {
+      "name": "ss_tap_to_preview",
+      "value": "タップして全文を表示"
+    },
+    {
+      "name": "ss_uncertain_body",
+      "value": "「%1$s」の送信状態が未確認です。重複送信を防ぐため、チャットを開いて確認してください。"
+    },
+    {
+      "name": "ss_uncertain_headline",
+      "value": "%1$d 件のチャットで確認が必要です"
+    },
+    {
+      "name": "fw_cannot_forward_deleted_body",
+      "value": "元のメッセージは削除されたか存在しないため転送できません。"
+    },
+    {
+      "name": "fw_cannot_forward_scheduled_body",
+      "value": "予約メッセージは送信されるまで転送できません。"
+    },
+    {
+      "name": "fw_comment_thread_unsupported",
+      "value": "通常のコメントスレッド内での直接リピート転送には対応していません"
+    },
+    {
+      "name": "fw_contact_restricts_new_chats",
+      "value": "相手が新規チャットを制限しているため、このアカウントからは送信できません。"
+    },
+    {
+      "name": "fw_contact_user_deleted",
+      "value": "このユーザーは削除されているため送信できません。"
+    },
+    {
+      "name": "fw_continue_with_source",
+      "value": "転送元とキャプションを残して続行"
+    },
+    {
+      "name": "fw_copy_restricted_body",
+      "value": "選択した内容はコピー送信できないため、転送元の非表示やキャプション削除ができません。元の情報を残して転送するかキャンセルしてください。"
+    },
+    {
+      "name": "fw_copy_restricted_title",
+      "value": "転送元・キャプションを非表示にできません"
+    },
+    {
+      "name": "fw_cost_authorize_multi_note",
+      "value": "有料送信先 %1$d 件、今回合計最大 %2$d スターを承認します。キャンセルすると送信されません。"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_body",
+      "value": "相手のプライバシー設定によりチャットを開始できません。"
+    },
+    {
+      "name": "fw_issue_cannot_initiate_title",
+      "value": "「%1$s」とチャットを開始できません"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_body",
+      "value": "最新の権限やチャット情報を確認できませんでした。除外するか後ほどお試しください。"
+    },
+    {
+      "name": "fw_issue_missing_snapshot_title",
+      "value": "「%1$s」の送信状態を確認できませんでした"
+    },
+    {
+      "name": "fw_issue_needs_topic_body",
+      "value": "送信前にトピックまたは送信者を選択する必要があります。"
+    },
+    {
+      "name": "fw_issue_needs_topic_title",
+      "value": "「%1$s」のトピックを選択してください"
+    },
+    {
+      "name": "fw_load_more_topics",
+      "value": "さらに読み込む"
+    },
+    {
+      "name": "fw_return_to_results",
+      "value": "転送結果に戻る"
+    },
+    {
+      "name": "fw_saved_submitted",
+      "value": "保存済みメッセージに送信リクエスト済み（確認待ち）"
+    },
+    {
+      "name": "fw_target_caps_unknown_retry",
+      "value": "チャット情報を取得できませんでした。再試行してください"
+    },
+    {
+      "name": "fw_verifying_source_wait",
+      "value": "メッセージ権限を確認しています…"
+    },
+    {
+      "name": "ss_target_editing_message",
+      "value": "メッセージ編集中です。先に編集を完了またはキャンセルしてください"
+    },
+    {
+      "name": "ss_return_to_results",
+      "value": "共有結果に戻る"
+    },
+    {
+      "name": "ss_send_failed",
+      "value": "共有の送信に失敗しました。再試行してください"
+    },
+    {
+      "name": "ss_submitted_to_chat",
+      "value": "%s に送信しました"
+    },
+    {
+      "name": "ss_preview_retry_note",
+      "value": "再試行モード：未完了の送信先と残りの項目のみ送信します。完了済みの項目は再送されません。"
+    },
+    {
+      "name": "ss_preview_multi_text_note",
+      "value": "複数のチャットを選択した場合、テキストは各チャットへ直接送信されます。"
+    },
+    {
+      "name": "ss_preview_multi_direct_note",
+      "value": "元の順序で各チャットへ直接送信され、キャプションは最初の項目またはバッチにのみ付きます。"
+    },
+    {
+      "name": "ss_group_multi_direct_order",
+      "value": "元の順序で直接送信"
+    },
+    {
+      "name": "ss_group_content_list",
+      "value": "共有する内容"
+    },
+    {
+      "name": "ss_adjust_added_full_content_hint",
+      "value": "追加されたチャットには全項目が送信され、失敗したチャットは残り項目のみ再送されます"
+    },
+    {
+      "name": "ss_capacity_send_audios_only_no_caption",
+      "value": "音声のみ送信（テキストなし）"
+    },
+    {
+      "name": "ss_capacity_partial_headline_max",
+      "value": "最大 %d 件追加できます"
+    },
+    {
+      "name": "ss_all_submitted_headline",
+      "value": "%d 件のチャットに送信しました"
+    },
+    {
+      "name": "ss_all_submitted_body",
+      "value": "バックグラウンドでアップロードが続く場合があります。チャットをタップして確認できます。"
+    },
+    {
+      "name": "ss_close_during_send_note",
+      "value": "閉じても送信済み項目は取り消されず、未開始項目は停止します"
+    },
+    {
+      "name": "ss_remove_target_a11y",
+      "value": "%s を削除"
+    },
+    {
+      "name": "ss_target_already_locked",
+      "value": "このチャットは送信済みまたは確認待ちです"
+    },
+    {
+      "name": "ss_search_more_candidates_title",
+      "value": "確認済みの結果に送信可能なチャットがありません"
+    },
+    {
+      "name": "ss_search_more_candidates_hint",
+      "value": "権限未確認の一致チャットがまだ残っています"
+    },
+    {
+      "name": "ss_search_continue",
+      "value": "さらに検索"
+    },
+    {
+      "name": "ss_search_failed_title",
+      "value": "検索インデックスを利用できません"
+    },
+    {
+      "name": "ss_search_failed_hint",
+      "value": "すべてのチャットの検索を完了できませんでした。再試行してください。"
+    },
+    {
+      "name": "ss_retry",
+      "value": "再試行"
+    },
+    {
+      "name": "ss_search_partial_failed_inline",
+      "value": "一部の検索結果を取得できませんでした。利用可能な結果を表示しています"
+    },
+    {
+      "name": "ss_preview_card_a11y",
+      "value": "共有内容をプレビュー：%s"
+    },
+    {
+      "name": "ss_btn_confirm_media",
+      "value": "追加するメディアを確認"
+    },
+    {
+      "name": "ss_row_selected_a11y",
+      "value": "%s、選択済み"
+    },
+    {
+      "name": "ss_row_unselected_a11y",
+      "value": "%s、未選択"
+    },
+    {
+      "name": "dc_action_more",
+      "value": "その他の操作"
+    },
+    {
+      "name": "dc_app_cache_label",
+      "value": "アプリキャッシュ"
+    },
+    {
+      "name": "dc_batch_confirm_active",
+      "value": "進行中のダウンロード %d 件をキャンセル"
+    },
+    {
+      "name": "dc_batch_confirm_done",
+      "value": "完了済みのキャッシュ %d 件を削除（保存済みのコピーは残ります）"
+    },
+    {
+      "name": "dc_batch_confirm_skip_protected",
+      "value": "保護されたグループのキャッシュ %d 件をスキップしました"
+    },
+    {
+      "name": "dc_batch_confirm_title",
+      "value": "%d 件を削除しますか？"
+    },
+    {
+      "name": "dc_batch_delete_n",
+      "value": "%d 件を削除"
+    },
+    {
+      "name": "dc_batch_save_n",
+      "value": "%d 件を保存"
+    },
+    {
+      "name": "dc_batch_skip_protected_bar",
+      "value": "削除時に保護されたキャッシュ %d 件がスキップされます"
+    },
+    {
+      "name": "dc_cannot_delete_protected",
+      "value": "キャッシュを削除できません"
+    },
+    {
+      "name": "dc_cannot_delete_protected_sub",
+      "value": "このグループは「削除しない」設定で保護されています。削除するには例外から外してください。"
+    },
+    {
+      "name": "dc_cellular_once_confirm",
+      "value": "ダウンロードを続行"
+    },
+    {
+      "name": "dc_cellular_once_desc",
+      "value": "このタスクのみモバイルデータ通信でダウンロードします。「バックグラウンドのキャッシュは Wi‑Fi のみ」の設定は変更されません。"
+    },
+    {
+      "name": "dc_cellular_once_title",
+      "value": "今回はモバイルデータ通信を使いますか？"
+    },
+    {
+      "name": "dc_clear_done_freed",
+      "value": "%s の空き容量を確保しました"
+    },
+    {
+      "name": "dc_clear_done_kept_local",
+      "value": "端末に保存済みのファイルは保持されました"
+    },
+    {
+      "name": "dc_clear_done_kept_protected",
+      "value": "保護されたグループ %d 件のキャッシュと保存済みファイルは保持されました"
+    },
+    {
+      "name": "dc_clear_done_recounting",
+      "value": "キャッシュを消去しました。ストレージ使用量を再計算しています…"
+    },
+    {
+      "name": "dc_clear_done_title",
+      "value": "キャッシュを消去しました"
+    },
+    {
+      "name": "dc_clear_group_keep",
+      "value": "常に保持"
+    },
+    {
+      "name": "dc_clear_group_remove",
+      "value": "今回消去"
+    },
+    {
+      "name": "dc_clear_keep_local",
+      "value": "端末に保存済みのファイル"
+    },
+    {
+      "name": "dc_clear_ordinary_desc",
+      "value": "例外グループ以外のすべてのキャッシュファイル"
+    },
+    {
+      "name": "dc_clear_reverify",
+      "value": "もう一度確認"
+    },
+    {
+      "name": "dc_clear_scope_changed_sub",
+      "value": "例外グループのリストが変更されました。続行する前に消去対象をもう一度ご確認ください。"
+    },
+    {
+      "name": "dc_clear_scope_changed_title",
+      "value": "消去対象が更新されました"
+    },
+    {
+      "name": "dc_clear_search",
+      "value": "検索をクリア"
+    },
+    {
+      "name": "dc_clear_skip_active",
+      "value": "進行中のダウンロードは自動的にスキップされます"
+    },
+    {
+      "name": "dc_conflict_desc",
+      "value": "このファイルは保護されたグループ「%s」にも属しているため、誤削除を防ぐため直接キャッシュを削除できません。"
+    },
+    {
+      "name": "dc_conflict_manage",
+      "value": "例外グループを管理"
+    },
+    {
+      "name": "dc_conflict_title",
+      "value": "このファイルは他の保護グループにもあります"
+    },
+    {
+      "name": "dc_got_it",
+      "value": "わかりました"
+    },
+    {
+      "name": "dc_manage_protected_group",
+      "value": "例外グループを管理"
+    },
+    {
+      "name": "dc_offline_banner",
+      "value": "インターネットに接続されていません。接続が回復するとダウンロードを再開します"
+    },
+    {
+      "name": "dc_options_title",
+      "value": "ダウンロードオプション"
+    },
+    {
+      "name": "dc_over_limit_note",
+      "value": "通常キャッシュの上限は %s です。例外グループは別枠で保持されるため、合計使用量が上限を超える場合があります。"
+    },
+    {
+      "name": "dc_quick_protect_group",
+      "value": "元のグループを「削除しない」に設定"
+    },
+    {
+      "name": "dc_selected_suffix",
+      "value": "件選択中"
+    },
+    {
+      "name": "dc_status_downloading_unknown",
+      "value": "ダウンロード中…"
+    },
+    {
+      "name": "dc_status_paused_unknown",
+      "value": "一時停止中"
+    },
+    {
+      "name": "dc_status_waiting_network_unknown",
+      "value": "ネットワーク接続を待機中"
+    },
+    {
+      "name": "dc_status_waiting_wifi_unknown",
+      "value": "Wi-Fi を待機中"
+    },
+    {
+      "name": "dc_view_all_types",
+      "value": "すべての種類を表示"
+    },
+    {
+      "name": "pg_add_btn",
+      "value": "例外グループを追加"
+    },
+    {
+      "name": "pg_add_n_prefix",
+      "value": "選択した"
+    },
+    {
+      "name": "pg_add_n_suffix",
+      "value": "グループを追加"
+    },
+    {
+      "name": "pg_add_pick_hint",
+      "value": "グループを選択"
+    },
+    {
+      "name": "pg_add_title",
+      "value": "例外グループを追加"
+    },
+    {
+      "name": "pg_added_n_toast",
+      "value": "%d 件の例外グループを追加しました"
+    },
+    {
+      "name": "pg_already_added",
+      "value": "追加済み"
+    },
+    {
+      "name": "pg_archived_tag",
+      "value": "アーカイブ済み"
+    },
+    {
+      "name": "pg_card_error_banner",
+      "value": "例外グループを読み込めないため、キャッシュの消去と削除を一時停止しています"
+    },
+    {
+      "name": "pg_count_short",
+      "value": "%d 件"
+    },
+    {
+      "name": "pg_count_suffix",
+      "value": "件の例外グループ"
+    },
+    {
+      "name": "pg_detail_empty_sub",
+      "value": "今後このグループでキャッシュされたファイルは自動的に保護されます。"
+    },
+    {
+      "name": "pg_detail_empty_title",
+      "value": "表示できるダウンロード履歴はまだありません"
+    },
+    {
+      "name": "pg_detail_title",
+      "value": "グループキャッシュの詳細"
+    },
+    {
+      "name": "pg_empty_sub",
+      "value": "ファイルをオフラインで長期保存したいグループを追加すると、キャッシュ消去時に常にスキップされます。"
+    },
+    {
+      "name": "pg_empty_title",
+      "value": "例外グループはまだありません"
+    },
+    {
+      "name": "pg_enabled_toast",
+      "value": "「削除しない」に設定しました"
+    },
+    {
+      "name": "pg_group_cache_size",
+      "value": "現在のグループキャッシュ"
+    },
+    {
+      "name": "pg_hero_sub",
+      "value": "手動でのキャッシュ消去、一括削除、自動キャッシュ上限のいずれからもこれらのグループは除外されます（個人チャットとチャンネルは対象外）。"
+    },
+    {
+      "name": "pg_hero_title",
+      "value": "削除しないグループキャッシュ"
+    },
+    {
+      "name": "pg_keep_protected",
+      "value": "例外を維持"
+    },
+    {
+      "name": "pg_load_error_desc",
+      "value": "保護されたグループキャッシュの誤削除を防ぐため、キャッシュの消去と削除を一時的に無効にしています。再読み込みをお試しください。"
+    },
+    {
+      "name": "pg_load_error_title",
+      "value": "例外グループのリストを読み込めません"
+    },
+    {
+      "name": "pg_members_count",
+      "value": "メンバー %d 人"
+    },
+    {
+      "name": "pg_never_clear",
+      "value": "削除しない"
+    },
+    {
+      "name": "pg_never_clear_sub",
+      "value": "キャッシュ消去とキャッシュ上限の対象から除外されます"
+    },
+    {
+      "name": "pg_no_groups_available",
+      "value": "追加できるグループはありません"
+    },
+    {
+      "name": "pg_none_short",
+      "value": "未設定"
+    },
+    {
+      "name": "pg_ordinary_limit_short_sub",
+      "value": "例外以外のチャットにのみ適用（例外グループは別枠保持）"
+    },
+    {
+      "name": "pg_ordinary_limit_sub",
+      "value": "通常のキャッシュにのみ適用されます。例外グループは別枠で保持されるため、合計使用量が上限を超える場合があります。"
+    },
+    {
+      "name": "pg_ordinary_limit_title",
+      "value": "通常キャッシュの上限"
+    },
+    {
+      "name": "pg_quick_enabled_toast",
+      "value": "「%s」を「削除しない」に設定しました"
+    },
+    {
+      "name": "pg_reload_btn",
+      "value": "再読み込み"
+    },
+    {
+      "name": "pg_remove_confirm_action",
+      "value": "例外から外す"
+    },
+    {
+      "name": "pg_remove_confirm_desc",
+      "value": "外しても既存のファイルがすぐに削除されることはありませんが、今後は手動消去と通常キャッシュ上限の対象に戻ります。"
+    },
+    {
+      "name": "pg_remove_confirm_title",
+      "value": "「%s」を例外から外しますか？"
+    },
+    {
+      "name": "pg_removed_toast",
+      "value": "例外グループから外しました"
+    },
+    {
+      "name": "pg_retry_add_prefix",
+      "value": "再試行："
+    },
+    {
+      "name": "pg_save_failed_inline",
+      "value": "保存できませんでした。選択内容はそのまま保持されていますので、再試行してください。"
+    },
+    {
+      "name": "pg_search_hint",
+      "value": "グループを検索"
+    },
+    {
+      "name": "pg_title",
+      "value": "例外グループ"
     }
   ]
 }

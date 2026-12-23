@@ -23,6 +23,48 @@ export interface CacheRecord {
   // 用户对这一条点过「用流量继续」：「只在 Wi‑Fi 下后台缓存」对它不生效。只由 withCacheAllowCellular 改。
   allowCellular?: boolean;
   thumbFileId?: number;
+  // 同一 fileId 出现在多个会话时保留全部已知来源群 ID，用于多源例外群保护判定。
+  sourceChatIds?: number[];
+}
+
+function mergeSourceChatIds(
+  prevChatId: number, prevSources: number[] | undefined,
+  nextChatId: number, nextSources: number[] | undefined
+): number[] | undefined {
+  const out: number[] = [];
+  const seen = new Set<number>();
+  const add = (id: number): void => {
+    if (Number.isFinite(id) && id !== 0 && !seen.has(id)) {
+      seen.add(id);
+      out.push(id);
+    }
+  };
+  add(nextChatId);
+  if (nextSources !== undefined) {
+    for (let i: number = 0; i < nextSources.length; i++) { add(nextSources[i]); }
+  }
+  add(prevChatId);
+  if (prevSources !== undefined) {
+    for (let i: number = 0; i < prevSources.length; i++) { add(prevSources[i]); }
+  }
+  return out.length > 0 ? out : undefined;
+}
+
+function recordTouchesProtected(rec: CacheRecord, protectedIds: Set<number> | undefined): boolean {
+  if (protectedIds === undefined || protectedIds.size === 0) {
+    return false;
+  }
+  if (rec.chatId !== 0 && protectedIds.has(rec.chatId)) {
+    return true;
+  }
+  if (rec.sourceChatIds !== undefined) {
+    for (let i: number = 0; i < rec.sourceChatIds.length; i++) {
+      if (protectedIds.has(rec.sourceChatIds[i])) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 function pickText(next: string, prev: string): string {
@@ -33,15 +75,39 @@ function pickNumber(next: number, prev: number): number {
   return next > 0 ? next : prev;
 }
 
-// 同一 fileId 只留一条，最新登记的排最前；新记录缺的字段沿用旧的。超出上限丢最旧的。
-export function upsertCacheRecord(list: CacheRecord[], rec: CacheRecord, cap: number): CacheRecord[] {
+// 同一 fileId 只留一条，最新登记的排最前；新记录缺的字段沿用旧的，同时合并所有已知来源群。
+// 普通记录按 cap 滚动淘汰；属于例外群的记录单独保留，不被普通浏览记录挤出下载中心。
+export function upsertCacheRecord(
+  list: CacheRecord[], rec: CacheRecord, cap: number, protectedIds?: Set<number>
+): CacheRecord[] {
   if (rec.fileId === 0) {
     return list;
   }
   const prev: CacheRecord | undefined = list.find((r: CacheRecord): boolean => r.fileId === rec.fileId);
   const hasSource: boolean = rec.chatId !== 0 && rec.messageId > 0;
   const thumbFileId: number = pickNumber(rec.thumbFileId ?? 0, prev !== undefined ? (prev.thumbFileId ?? 0) : 0);
-  const merged: CacheRecord = prev === undefined ? rec : {
+  const sources: number[] | undefined = mergeSourceChatIds(
+    prev !== undefined ? prev.chatId : 0,
+    prev?.sourceChatIds,
+    rec.chatId,
+    rec.sourceChatIds
+  );
+  const merged: CacheRecord = prev === undefined ? {
+    fileId: rec.fileId,
+    chatId: rec.chatId,
+    messageId: rec.messageId,
+    kind: rec.kind,
+    name: rec.name,
+    size: rec.size,
+    mimeType: rec.mimeType,
+    preview: rec.preview,
+    background: rec.background,
+    addedAt: rec.addedAt,
+    paused: rec.paused,
+    allowCellular: rec.allowCellular,
+    thumbFileId: thumbFileId > 0 ? thumbFileId : undefined,
+    sourceChatIds: sources
+  } : {
     fileId: rec.fileId,
     chatId: hasSource ? rec.chatId : prev.chatId,
     messageId: hasSource ? rec.messageId : prev.messageId,
@@ -54,10 +120,30 @@ export function upsertCacheRecord(list: CacheRecord[], rec: CacheRecord, cap: nu
     addedAt: rec.addedAt,
     paused: prev.paused,
     allowCellular: prev.allowCellular,
-    thumbFileId: thumbFileId > 0 ? thumbFileId : undefined
+    thumbFileId: thumbFileId > 0 ? thumbFileId : undefined,
+    sourceChatIds: sources
   };
   const rest: CacheRecord[] = list.filter((r: CacheRecord): boolean => r.fileId !== rec.fileId);
-  return [merged, ...rest].slice(0, Math.max(1, cap));
+  const combined: CacheRecord[] = [merged, ...rest];
+  const limit: number = Math.max(1, cap);
+  if (protectedIds === undefined || protectedIds.size === 0) {
+    return combined.slice(0, limit);
+  }
+  // 普通记录按上限截断，受保护群记录单独豁免滚动上限（总上限防失控封顶 1500）。
+  const out: CacheRecord[] = [];
+  let normalCount: number = 0;
+  for (let i: number = 0; i < combined.length; i++) {
+    const item: CacheRecord = combined[i];
+    if (recordTouchesProtected(item, protectedIds)) {
+      if (out.length < 1500) {
+        out.push(item);
+      }
+    } else if (normalCount < limit) {
+      normalCount++;
+      out.push(item);
+    }
+  }
+  return out;
 }
 
 export function removeCacheRecord(list: CacheRecord[], fileId: number): CacheRecord[] {
@@ -91,9 +177,17 @@ export function parseCacheRecords(json: string): CacheRecord[] {
         continue;
       }
       const thumbFileId: number = numberField(raw, 'thumbFileId');
+      const rawSources = raw['sourceChatIds'] as Array<number> | undefined;
+      const chatId: number = numberField(raw, 'chatId');
+      const sourceChatIds: number[] | undefined = mergeSourceChatIds(
+        chatId,
+        Array.isArray(rawSources) ? rawSources : undefined,
+        0,
+        undefined
+      );
       out.push({
         fileId: fileId,
-        chatId: numberField(raw, 'chatId'),
+        chatId: chatId,
         messageId: numberField(raw, 'messageId'),
         kind: stringField(raw, 'kind'),
         name: stringField(raw, 'name'),
@@ -104,7 +198,8 @@ export function parseCacheRecords(json: string): CacheRecord[] {
         addedAt: numberField(raw, 'addedAt'),
         paused: (raw['paused'] as boolean | undefined) === true,
         allowCellular: (raw['allowCellular'] as boolean | undefined) === true,
-        thumbFileId: thumbFileId > 0 ? thumbFileId : undefined
+        thumbFileId: thumbFileId > 0 ? thumbFileId : undefined,
+        sourceChatIds: sourceChatIds
       });
     }
     return out;
@@ -121,7 +216,8 @@ export function copyCacheRecord(r: CacheRecord): CacheRecord {
   return {
     fileId: r.fileId, chatId: r.chatId, messageId: r.messageId, kind: r.kind, name: r.name, size: r.size,
     mimeType: r.mimeType, preview: r.preview, background: r.background, addedAt: r.addedAt, paused: r.paused,
-    allowCellular: r.allowCellular, thumbFileId: r.thumbFileId
+    allowCellular: r.allowCellular, thumbFileId: r.thumbFileId,
+    sourceChatIds: r.sourceChatIds !== undefined ? r.sourceChatIds.slice() : undefined
   };
 }
 
@@ -146,5 +242,25 @@ export function withCacheAllowCellular(list: CacheRecord[], fileId: number, allo
     const next: CacheRecord = copyCacheRecord(r);
     next.allowCellular = allow;
     return next;
+  });
+}
+
+export function recordsForChat(list: CacheRecord[], chatId: number): CacheRecord[] {
+  if (chatId === 0) {
+    return [];
+  }
+  return list.filter((r: CacheRecord): boolean =>
+    r.chatId === chatId || (r.sourceChatIds !== undefined && r.sourceChatIds.indexOf(chatId) >= 0)
+  );
+}
+
+export function pruneUnprotectedRecords(
+  list: CacheRecord[], protectedIds: Set<number>, activeFileIds?: Set<number>
+): CacheRecord[] {
+  return list.filter((r: CacheRecord): boolean => {
+    if (activeFileIds !== undefined && activeFileIds.has(r.fileId)) {
+      return true;
+    }
+    return recordTouchesProtected(r, protectedIds);
   });
 }

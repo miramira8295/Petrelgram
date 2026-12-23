@@ -398,6 +398,7 @@ struct LiveStreamViewerPage {
   @StorageProp('cutoutTopSafeHeight') cutoutTopSafe: number = 0;
   @StorageProp('cutoutLeftSafeWidth') cutoutLeftSafe: number = 0;
   @StorageProp('cutoutRightSafeWidth') cutoutRightSafe: number = 0;
+  @StorageProp('appIsForeground') @Watch('onAppIsForegroundChanged') private appIsForeground: boolean = true;
   @StorageProp('appForegroundEpoch') @Watch('onAppForegroundEpoch') appForegroundEpoch: number = 0;
   @State state: LiveStreamState = emptyLiveStreamState();
   @State mediaStatus: string = str('lv_joining');
@@ -411,6 +412,7 @@ struct LiveStreamViewerPage {
   @State videoAreaOpacity: number = 1;
   @State preferredPrimaryEndpointId: string = '';
   @State isFullscreen: boolean = false;
+  @State fullscreenControlsVisible: boolean = true;
   @State fullscreenTransitioning: boolean = false;
   @State fullscreenTransitionLabel: string = '';
   @State fullscreenPanelOpen: boolean = false;
@@ -455,6 +457,10 @@ struct LiveStreamViewerPage {
   private pipActive: boolean = false;
   private pipSurfaceBinding: LiveVideoSurfaceBinding | null = null;
   private pipPrimaryEndpoint: string = '';
+  private boundPageSurfaceKeys: Map<string, string> = new Map<string, string>();
+  private skipInitialPageShowResume: boolean = false;
+  private pausedForBackground: boolean = false;
+  private lastForegroundResumeAt: number = 0;
   private offInteractionError: (() => void) | null = null;
   private tgcallsSession: TgcallsGroupSession | null = null;
   private requestedEndpoints: Set<string> = new Set();
@@ -616,6 +622,17 @@ struct LiveStreamViewerPage {
     this.screenShareDesired = handoff.screenShareDesired;
     this.screenShareBusy = false;
     this.primaryVideoAspectRatio = handoff.videoAspectRatio;
+    this.boundPageSurfaceKeys.clear();
+    this.skipInitialPageShowResume = true;
+    const snap = handoff.uiSnapshot;
+    if (snap !== undefined) {
+      if (snap.participants !== undefined && snap.participants.length > 0) {
+        this.participants = snap.participants.slice();
+      }
+      if (snap.interactionMessages !== undefined && snap.interactionMessages.length > 0) {
+        this.interactionMessages = snap.interactionMessages.slice();
+      }
+    }
     const primarySource = handoff.descriptor.primarySource;
     if (primarySource !== null) {
       this.preferredPrimaryEndpointId = primarySource.endpointId;
@@ -667,12 +684,48 @@ struct LiveStreamViewerPage {
           this.getUIContext().getHostContext() as common.UIAbilityContext, true, this.primaryVideoAspectRatio
         );
       }
+      if (this.skipInitialPageShowResume) {
+        this.skipInitialPageShowResume = false;
+        return;
+      }
       this.resumeAfterForeground();
     }
   }
 
   private onAppForegroundEpoch(): void {
     if (this.pageActive && this.groupCallId > 0) { this.resumeAfterForeground(); }
+  }
+
+  private onAppIsForegroundChanged(): void {
+    if (!this.pageActive || this.groupCallId <= 0) { return; }
+    if (!this.appIsForeground) {
+      this.pauseForBackgroundIfNotPip();
+    }
+  }
+
+  // 用户未主动开启小窗时，上划切后台默认暂停拉流与音频播放，回到页面再自动重连。
+  private pauseForBackgroundIfNotPip(): void {
+    if (this.pausedForBackground || this.pipActive || this.minimizeInProgress ||
+      this.leavingForFloating || this.endingLive) {
+      return;
+    }
+    this.pausedForBackground = true;
+    this.clearRecoveryTimer();
+    this.clearRecoveryUi();
+    this.mediaConnected = false;
+    this.sessionSequence += 1;
+    const oldSession = this.tgcallsSession;
+    this.tgcallsSession = null;
+    this.boundPageSurfaceKeys.clear();
+    this.requestedEndpoints.clear();
+    if (oldSession !== null) {
+      oldSession.setListeners();
+      oldSession.clearVideo();
+      oldSession.stop();
+    }
+    liveStreamBackgroundTask.stop();
+    setLiveStreamKeepScreenOn(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
+    this.setMediaStatus(str('lv_media_recovering'), LIVE_PHASE_RECOVERING);
   }
 
   private onLiveState(value: LiveStreamState): void {
@@ -690,6 +743,7 @@ struct LiveStreamViewerPage {
       this.syncSystemPip();
       return;
     }
+    if (this.pausedForBackground) { return; }
     if (value.needRejoin) {
       this.showRecoveryUi(0);
       this.scheduleRecovery(0, 'TDLib 要求重新加入'); // i18n-exempt: diagnostic trace tag, console only
@@ -866,6 +920,7 @@ struct LiveStreamViewerPage {
       }
     );
     this.tgcallsSession = session;
+    this.boundPageSurfaceKeys.clear();
     logI(`[LiveStreamViewer] session ${sequence} start reason=${reason}`);
     session.join(client, this.groupCallId, this.isMuted).then((result: TgcallsJoinResult): void => {
       if (!this.pageActive || this.tgcallsSession !== session || sequence !== this.sessionSequence) { return; }
@@ -1220,6 +1275,7 @@ struct LiveStreamViewerPage {
   private startHealthMonitor(): void {
     if (this.healthTimer !== -1) { return; }
     this.healthTimer = setInterval((): void => {
+      if (this.pausedForBackground) { return; }
       this.refreshGroupCall('定时健康检查'); // i18n-exempt: diagnostic trace tag, console only
     }, MEDIA_HEALTH_INTERVAL_MS);
   }
@@ -1321,10 +1377,20 @@ struct LiveStreamViewerPage {
   }
 
   private resumeAfterForeground(): void {
-    liveStreamBackgroundTask.start(
-      this.getUIContext().getHostContext() as common.UIAbilityContext,
-      !this.isMuted, false, this.displayTitle()
-    );
+    if (!this.appIsForeground) { return; }
+    const now = Date.now();
+    if (now - this.lastForegroundResumeAt < 400) { return; }
+    this.lastForegroundResumeAt = now;
+    const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
+    if (this.pausedForBackground) {
+      this.pausedForBackground = false;
+      setLiveStreamKeepScreenOn(ctx, true);
+      liveStreamBackgroundTask.start(ctx, !this.isMuted, false, this.displayTitle());
+      this.replaceSession('切回前台重连'); // i18n-exempt: diagnostic trace tag, console only
+      this.refreshGroupCall('切回前台重连'); // i18n-exempt: diagnostic trace tag, console only
+      return;
+    }
+    liveStreamBackgroundTask.start(ctx, !this.isMuted, false, this.displayTitle());
     const session = this.tgcallsSession;
     if (session !== null) {
       session.resumeMedia();
@@ -1434,6 +1500,9 @@ struct LiveStreamViewerPage {
       height: surfaceHeight
     });
     if (shouldBindLivePageSurface(this.pipActive)) {
+      const key = `${surfaceId}:${surfaceWidth}x${surfaceHeight}`;
+      if (this.boundPageSurfaceKeys.get(endpointId) === key) { return; }
+      this.boundPageSurfaceKeys.set(endpointId, key);
       this.tgcallsSession?.setVideoSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight);
     }
   }
@@ -1442,6 +1511,7 @@ struct LiveStreamViewerPage {
     const current = this.surfaceBindings.get(endpointId);
     if (current !== undefined && current.surfaceId !== surfaceId) { return; }
     this.surfaceBindings.delete(endpointId);
+    this.boundPageSurfaceKeys.delete(endpointId);
     if (shouldBindLivePageSurface(this.pipActive)) {
       this.tgcallsSession?.setVideoSurface(endpointId, '0');
     }
@@ -1488,11 +1558,15 @@ struct LiveStreamViewerPage {
     const session = this.tgcallsSession;
     if (session === null) { return; }
     if (!shouldBindLivePageSurface(this.pipActive)) {
+      this.boundPageSurfaceKeys.clear();
       this.bindPipSurface();
       return;
     }
     for (const entry of this.surfaceBindings.entries()) {
       const binding = entry[1];
+      const key = `${binding.surfaceId}:${binding.width}x${binding.height}`;
+      if (this.boundPageSurfaceKeys.get(entry[0]) === key) { continue; }
+      this.boundPageSurfaceKeys.set(entry[0], key);
       session.setVideoSurface(entry[0], binding.surfaceId, binding.width, binding.height);
     }
   }
@@ -1954,7 +2028,11 @@ struct LiveStreamViewerPage {
       localVideoActive: this.localVideoActive,
       desiredLocalVideoMode: this.desiredLocalVideoMode,
       screenShareActive: this.screenShareActive,
-      screenShareDesired: this.screenShareDesired
+      screenShareDesired: this.screenShareDesired,
+      uiSnapshot: {
+        participants: this.participants.slice(),
+        interactionMessages: this.interactionMessages.slice()
+      }
     };
     const abilityContext = this.getUIContext().getHostContext() as common.UIAbilityContext;
     await systemPipManager.unregisterAsync('live_viewer');
@@ -1999,6 +2077,7 @@ struct LiveStreamViewerPage {
     if (this.fullscreenTransitioning) { return; }
     const next = !this.isFullscreen;
     this.fullscreenPanelOpen = false;
+    this.fullscreenControlsVisible = true;
     this.interactionDrawerOpen = false;
     this.fullscreenTransitioning = true;
     this.fullscreenTransitionLabel = next ? str('lv_entering_fullscreen') : str('lv_exiting_fullscreen');
@@ -2155,7 +2234,8 @@ struct LiveStreamViewerPage {
       ],
       contentWidth: hasVideo ? Math.round(720 * Math.max(0.5, ratio)) : 640,
       contentHeight: hasVideo ? 720 : 360,
-      autoStartEnabled: this.hasJoinedOnce,
+      // 未主动点小窗时，上划切后台不自动弹系统小窗，默认暂停并在回前台重连。
+      autoStartEnabled: false,
       audioCard: hasVideo ? undefined : {
         title: this.displayTitle(),
         subtitle: this.headerPresentation().statusText,
@@ -3039,12 +3119,23 @@ struct LiveStreamViewerPage {
     return str('lv_speaking_banner', name);
   }
 
+  private toggleFullscreenControls(): void {
+    if (!this.isFullscreen || this.fullscreenTransitioning) { return; }
+    this.getUIContext().animateTo({
+      duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180),
+      curve: Curve.EaseOut
+    }, (): void => {
+      this.fullscreenControlsVisible = !this.fullscreenControlsVisible;
+    });
+  }
+
   @Builder
   fullscreenVideo() {
     // Split-shrink fullscreen: video shrinks smoothly alongside side member panel.
     Row() {
       Stack({ alignContent: Alignment.Center }) {
-        if (this.videoSources.length > 0 && this.isLocalCameraActive()) {
+        Stack({ alignContent: Alignment.Center }) {
+          if (this.videoSources.length > 0 && this.isLocalCameraActive()) {
           Flex({
             direction: this.primaryVideoAspectRatio > 1.08
               ? FlexDirection.Row : FlexDirection.Column
@@ -3116,10 +3207,14 @@ struct LiveStreamViewerPage {
             Text(this.mediaStatus).fontSize(13).fontColor('#B0BDB8');
           }
         }
+        }
+        .width('100%').height('100%')
+        .onClick((): void => { this.toggleFullscreenControls(); });
 
-        Column() {
-          // Top HWC-safe bar
-          Row({ space: 8 }) {
+        if (this.fullscreenControlsVisible) {
+          Column() {
+            // Top HWC-safe bar
+            Row({ space: 8 }) {
             Button({ type: ButtonType.Circle }) {
               SymbolGlyph($r('sys.symbol.arrow_down_right_and_arrow_up_left'))
                 .fontSize(19).fontColor([Color.White]);
@@ -3247,14 +3342,20 @@ struct LiveStreamViewerPage {
             }
           }
           .width('100%').alignItems(VerticalAlign.Bottom);
+          }
+          .width('100%').height('100%')
+          .padding({
+            left: Math.max(14, this.cutoutLeftSafe + 8),
+            right: this.fullscreenPanelOpen ? 12 : Math.max(14, this.cutoutRightSafe + 8),
+            // 全屏态系统状态栏已隐藏，只避让实际挖孔（cutoutTopSafe），不再叠加残留的竖屏 topSafeHeight。
+            top: Math.max(12, this.cutoutTopSafe + 10),
+            bottom: Math.max(12, this.cutoutTopSafe > 0 ? this.bottomSafe + 8 : 12)
+          })
+          .hitTestBehavior(HitTestMode.Transparent)
+          .transition(TransitionEffect.OPACITY.animation({
+            duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
+          }));
         }
-        .width('100%').height('100%')
-        .padding({
-          left: Math.max(14, this.cutoutLeftSafe + 8),
-          right: this.fullscreenPanelOpen ? 12 : Math.max(14, this.cutoutRightSafe + 8),
-          top: Math.max(this.topSafe, this.cutoutTopSafe) + 10,
-          bottom: this.bottomSafe + 12
-        });
 
         if (this.fullscreenTransitioning) {
           Column({ space: 10 }) {

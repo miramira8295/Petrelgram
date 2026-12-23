@@ -1,172 +1,215 @@
 import { formatBytes } from '../../store/StorageApi';
-import { storageBarWidths } from '../../util/downloadCenterModel';
+import { ProtectedGroupRecord } from '../../util/protectedChatsModel';
+import { computeInitials } from '../../store/ChatEntry';
+import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
+import { AvatarView } from '../chatlist/AvatarView';
 import { str } from '../../util/strings';
-import { accentSoft, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
+import {
+  accentSoft, COLOR_DIVIDER, COLOR_PRIMARY, COLOR_SURFACE,
+  COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY
+} from '../../util/theme';
 
-// 下载中心顶部的「存储占用」卡片（2026-09-15，照 Claude Design 稿）：左侧环形图 + 右侧 2+1 仪表盘小色块，
-// 右上角「清理缓存」；底下是「仅在 Wi‑Fi 下后台缓存」开关。只负责画，清理的确认和执行、开关的落盘在页面里。
+// 下载中心与存储使用情况共用的顶部「应用缓存 + 永不清除」总览卡片（23vp 圆角）。
+// 展示应用缓存占用、一键清理入口、已存本地与设备可用空间、最多 3 个例外群头像预览、
+// 超出普通缓存上限软提醒，以及例外群读取失败时的 fail-safe 警示条。
+
+const CARD_RADIUS: number = 23;
+const MAX_PREVIEW_AVATARS: number = 3;
+
 @Component
 export struct DownloadCenterStorageCard {
   @Prop cacheBytes: number = -1;
   @Prop localBytes: number = 0;
   @Prop freeBytes: number = -1;
+  @Prop ordinaryLimit: number = 0;
   @Prop clearing: boolean = false;
-  @Prop wifiOnly: boolean = true;
+  @Prop protectedCount: number = 0;
+  @Prop protectedPreview: ProtectedGroupRecord[] = [];
+  @Prop protectedLoadError: boolean = false;
+  @Prop showStorageLink: boolean = true;
   onClear: () => void = (): void => {};
-  onWifiOnlyChange: (on: boolean) => void = (_on: boolean): void => {};
   onOpenStorageUsage: () => void = (): void => {};
+  onOpenProtectedGroups: () => void = (): void => {};
+  onRetryProtected: () => void = (): void => {};
 
-  private cacheRingPercent(): number {
-    if (this.cacheBytes <= 0) {
-      return 0;
-    }
-    if (this.localBytes <= 0) {
-      return 100;
-    }
-    const w = storageBarWidths(this.cacheBytes, this.localBytes);
-    return Math.min(94, Math.max(6, Math.round(w.cache)));
-  }
+  private readonly countFlip: NumericTextTransition =
+    new NumericTextTransition({ flipDirection: FlipDirection.UP, enableBlur: false });
 
-  private totalUsedText(): string {
-    return this.cacheBytes < 0 ? '--' : formatBytes(this.cacheBytes + Math.max(0, this.localBytes));
-  }
-
-  // 缓存总占用要等 getStorageStatistics 回来（可能几秒），没回来之前显示占位。
   private cacheText(): string {
     return this.cacheBytes < 0 ? '--' : formatBytes(this.cacheBytes);
   }
 
-  private cacheLabel(): string {
-    return str('dc_legend_cache', '').trim();
+  private sublineText(): string {
+    const parts: string[] = [];
+    parts.push(`${str('dc_badge_saved_local')} ${formatBytes(Math.max(0, this.localBytes))}`);
+    if (this.freeBytes >= 0) {
+      parts.push(`${str('dc_device_free', '').trim()} ${formatBytes(this.freeBytes)}`);
+    }
+    return parts.join(' · ');
   }
 
-  private freeLabel(): string {
-    return str('dc_device_free', '').trim();
+  private overOrdinaryLimit(): boolean {
+    return this.ordinaryLimit > 0 && this.cacheBytes > this.ordinaryLimit;
+  }
+
+  private previewList(): ProtectedGroupRecord[] {
+    return this.protectedPreview.slice(0, MAX_PREVIEW_AVATARS);
+  }
+
+  private animateCount(): boolean {
+    return powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 180) > 0;
   }
 
   build() {
-    Column() {
-      Row() {
-        Text($r('app.string.dc_storage_title'))
-          .fontSize(13.5).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY)
-          .layoutWeight(1);
-        if (this.clearing) {
-          LoadingProgress().width(18).height(18).color(COLOR_PRIMARY);
-        } else {
-          Text($r('app.string.dc_clear_cache'))
-            .fontSize(13).fontWeight(600).fontColor(COLOR_PRIMARY)
-            .onClick((): void => { this.onClear(); });
-        }
-      }
-      .width('100%');
-      Row({ space: 14 }) {
-        Stack({ alignContent: Alignment.Center }) {
-          Progress({ value: this.cacheRingPercent(), total: 100, type: ProgressType.Ring })
-            .width(74)
-            .height(74)
-            .color(COLOR_PRIMARY)
-            .backgroundColor(this.localBytes > 0 ? $r('app.color.dc_ok') : $r('app.color.dc_chip'))
-            .style({ strokeWidth: 7.5 });
-          Text(this.totalUsedText())
-            .fontSize(11)
-            .fontWeight(600)
-            .fontColor(COLOR_TEXT_PRIMARY)
-            .maxLines(1)
-            .constraintSize({ maxWidth: 54 })
-            .textAlign(TextAlign.Center);
-        }
-        .width(74)
-        .height(74);
-        Column({ space: 7 }) {
-          Row({ space: 7 }) {
-            Column({ space: 3 }) {
-              Row({ space: 5 }) {
-                Row().width(7).height(7).borderRadius(3.5).backgroundColor(COLOR_PRIMARY);
-                Text(this.cacheLabel())
-                  .fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY).maxLines(1)
-                  .layoutWeight(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis });
-                SymbolGlyph($r('sys.symbol.chevron_right'))
-                  .fontSize(11).fontColor([COLOR_PRIMARY]).opacity(0.75);
-              }
-              .width('100%')
-              .alignItems(VerticalAlign.Center);
-              Text(this.cacheText())
-                .fontSize(13.5).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY).maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis });
+    Column({ space: 10 }) {
+      // 顶部主数 + 清理缓存按钮
+      Row({ space: 12 }) {
+        Column({ space: 3 }) {
+          Row({ space: 4 }) {
+            Text($r('app.string.dc_app_cache_label'))
+              .fontSize(12.5).fontWeight(500).fontColor(COLOR_TEXT_SECONDARY);
+            if (this.showStorageLink) {
+              SymbolGlyph($r('sys.symbol.chevron_right'))
+                .fontSize(11).fontColor([COLOR_TEXT_SECONDARY]).opacity(0.75);
             }
-            .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start)
-            .padding({ left: 10, right: 10, top: 7, bottom: 7 })
-            .backgroundColor(accentSoft())
-            .borderRadius(10)
-            .hoverEffect(HoverEffect.Highlight)
-            .onClick((): void => {
-              if (!this.clearing) {
-                this.onOpenStorageUsage();
-              }
-            });
-
-            Column({ space: 3 }) {
-              Row({ space: 5 }) {
-                Row().width(7).height(7).borderRadius(3.5).backgroundColor($r('app.color.dc_ok'));
-                Text($r('app.string.dc_badge_saved_local'))
-                  .fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY).maxLines(1)
-                  .textOverflow({ overflow: TextOverflow.Ellipsis });
-              }
-              Text(formatBytes(this.localBytes))
-                .fontSize(13.5).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY).maxLines(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis });
-            }
-            .layoutWeight(1)
-            .alignItems(HorizontalAlign.Start)
-            .padding({ left: 10, right: 10, top: 7, bottom: 7 })
-            .backgroundColor($r('app.color.dc_ok_soft'))
-            .borderRadius(10);
           }
-          .width('100%');
+          .alignItems(VerticalAlign.Center);
 
-          if (this.freeBytes >= 0) {
-            Row({ space: 6 }) {
-              Row().width(7).height(7).borderRadius(3.5).backgroundColor($r('app.color.dc_chip'));
-              Text(this.freeLabel())
-                .fontSize(11.5).fontColor(COLOR_TEXT_SECONDARY).maxLines(1)
-                .layoutWeight(1)
-                .textOverflow({ overflow: TextOverflow.Ellipsis });
-              Text(formatBytes(this.freeBytes))
-                .fontSize(12.5).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY).maxLines(1);
-            }
-            .width('100%')
-            .padding({ left: 10, right: 10, top: 6, bottom: 6 })
-            .backgroundColor($r('app.color.surface_alt'))
-            .borderRadius(9);
-          }
-        }
-        .layoutWeight(1);
-      }
-      .width('100%')
-      .alignItems(VerticalAlign.Center)
-      .margin({ top: 10, bottom: 2 });
-      Divider().strokeWidth('1px').color($r('app.color.dc_line')).margin({ top: 12, bottom: 10 });
-      Row({ space: 10 }) {
-        Column({ space: 2 }) {
-          Text($r('app.string.dc_wifi_only_title')).fontSize(13.5).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY);
-          Text($r('app.string.dc_wifi_only_sub')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
-            .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis });
+          Text(this.cacheText())
+            .fontSize(28).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
         }
         .layoutWeight(1)
-        .alignItems(HorizontalAlign.Start);
-        Toggle({ type: ToggleType.Switch, isOn: this.wifiOnly })
-          .selectedColor(COLOR_PRIMARY)
-          .onChange((on: boolean): void => { this.onWifiOnlyChange(on); });
+        .alignItems(HorizontalAlign.Start)
+        .onClick((): void => {
+          if (this.showStorageLink && !this.clearing) {
+            this.onOpenStorageUsage();
+          }
+        });
+
+        Button() {
+          Row({ space: 5 }) {
+            if (this.clearing) {
+              LoadingProgress().width(15).height(15).color(COLOR_PRIMARY);
+            }
+            Text($r('app.string.dc_clear_cache'))
+              .fontSize(13.5).fontWeight(600).fontColor(COLOR_PRIMARY);
+          }
+        }
+        .height(36)
+        .padding({ left: 15, right: 15 })
+        .borderRadius(18)
+        .backgroundColor(accentSoft())
+        .enabled(!this.clearing && !this.protectedLoadError)
+        .opacity(this.protectedLoadError ? 0.45 : 1)
+        .onClick((): void => { this.onClear(); });
       }
       .width('100%')
       .alignItems(VerticalAlign.Center);
+
+      // 已存本地 · 设备可用
+      Text(this.sublineText())
+        .fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        .width('100%');
+
+      // 超出普通缓存上限软说明（仅在存在例外群或总量超上限时提示）
+      if (this.overOrdinaryLimit()) {
+        Row({ space: 6 }) {
+          SymbolGlyph($r('sys.symbol.info_circle'))
+            .fontSize(14).fontColor([COLOR_PRIMARY]);
+          Text(str('dc_over_limit_note', formatBytes(this.ordinaryLimit)))
+            .fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+            .layoutWeight(1);
+        }
+        .width('100%')
+        .padding({ left: 10, right: 10, top: 7, bottom: 7 })
+        .backgroundColor($r('app.color.surface_alt'))
+        .borderRadius(12)
+        .alignItems(VerticalAlign.Center);
+      }
+
+      Divider().strokeWidth('1px').color(COLOR_DIVIDER);
+
+      // 永不清除例外群入口行
+      Row({ space: 8 }) {
+        Row() {
+          SymbolGlyph($r('sys.symbol.checkmark_shield'))
+            .fontSize(15).fontColor([$r('app.color.dc_ok')]);
+        }
+        .width(26).height(26).borderRadius(13)
+        .backgroundColor($r('app.color.dc_ok_soft'))
+        .justifyContent(FlexAlign.Center);
+
+        Text($r('app.string.pg_never_clear'))
+          .fontSize(14).fontWeight(600).fontColor(COLOR_TEXT_PRIMARY)
+          .layoutWeight(1);
+
+        if (this.protectedCount > 0 && this.previewList().length > 0) {
+          Row() {
+            ForEach(this.previewList(), (grp: ProtectedGroupRecord, idx: number) => {
+              Row() {
+                AvatarView({
+                  avatarPath: grp.avatarPath,
+                  initials: computeInitials(grp.title),
+                  colorSeed: grp.chatId,
+                  avatarSize: 22
+                });
+              }
+              .borderRadius(12)
+              .borderWidth(1.5)
+              .borderColor(COLOR_SURFACE)
+              .margin({ left: idx === 0 ? 0 : -7 });
+            }, (grp: ProtectedGroupRecord): string => `${grp.chatId}|${grp.avatarPath}`);
+          }
+          .alignItems(VerticalAlign.Center);
+        }
+
+        if (this.protectedCount > 0) {
+          Row({ space: 2 }) {
+            Text(`${this.protectedCount}`)
+              .fontSize(13).fontWeight(600).fontColor(COLOR_PRIMARY)
+              .contentTransition(this.animateCount() ? this.countFlip : undefined);
+            Text($r('app.string.pg_count_suffix'))
+              .fontSize(13).fontWeight(500).fontColor(COLOR_TEXT_SECONDARY);
+          }
+          .alignItems(VerticalAlign.Center);
+        } else {
+          Text($r('app.string.pg_add_btn'))
+            .fontSize(13).fontWeight(600).fontColor(COLOR_PRIMARY);
+        }
+
+        SymbolGlyph($r('sys.symbol.chevron_right'))
+          .fontSize(13).fontColor([COLOR_TEXT_SECONDARY]);
+      }
+      .width('100%')
+      .padding({ top: 2, bottom: 2 })
+      .alignItems(VerticalAlign.Center)
+      .onClick((): void => { this.onOpenProtectedGroups(); });
+
+      // fail-safe 读取失败提醒条
+      if (this.protectedLoadError) {
+        Row({ space: 8 }) {
+          SymbolGlyph($r('sys.symbol.exclamationmark_triangle_fill'))
+            .fontSize(15).fontColor([$r('app.color.dc_warn')]);
+          Text($r('app.string.pg_card_error_banner'))
+            .fontSize(12).fontColor(COLOR_TEXT_PRIMARY)
+            .layoutWeight(1);
+          Text($r('app.string.dc_action_retry'))
+            .fontSize(12.5).fontWeight(600).fontColor(COLOR_PRIMARY)
+            .onClick((): void => { this.onRetryProtected(); });
+        }
+        .width('100%')
+        .padding({ left: 10, right: 10, top: 8, bottom: 8 })
+        .backgroundColor($r('app.color.dc_warn_soft'))
+        .borderRadius(12)
+        .alignItems(VerticalAlign.Center);
+      }
     }
     .width('100%')
-    .padding({ left: 14, right: 14, top: 13, bottom: 13 })
+    .padding({ left: 16, right: 16, top: 15, bottom: 13 })
     .backgroundColor(COLOR_SURFACE)
-    .borderRadius(14)
+    .borderRadius(CARD_RADIUS)
     .clip(true)
     .borderWidth('1px')
     .borderColor($r('app.color.dc_line'));

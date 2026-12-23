@@ -13,6 +13,7 @@ export const CHAT_TOP_BANNER_BOTTOM_GAP: number = 2;
 // 取 36 与首页文件夹横条的 FOLDER_BAR_HEIGHT 一致——两处是同一种控件，
 // 高度不该各编一个数字。
 export const CHAT_TOPIC_BAR_HEIGHT: number = 36;
+export const CHAT_CREATE_NOTICE_DEFAULT_HEIGHT: number = 84;
 
 export interface ChatChromeGeometryInput {
   topSafe: number;
@@ -24,6 +25,8 @@ export interface ChatChromeGeometryInput {
   actionBarVisible?: boolean;
   // 论坛话题横条（2026-09-16）。同样可选：非论坛会话不传，顶栏高度与以前逐像素一致。
   topicBarVisible?: boolean;
+  // 新建群组/频道完成后的顶部结果提示卡高度（含上下间距）。可选：无卡时为 0。
+  createNoticeHeight?: number;
 }
 
 export function chatTopBannerRows(input: ChatChromeGeometryInput): number {
@@ -55,9 +58,15 @@ export function chatTopicBarHeight(input: ChatChromeGeometryInput): number {
   return (input.topicBarVisible ?? false) ? CHAT_TOPIC_BAR_HEIGHT : 0;
 }
 
+export function chatCreateNoticeHeight(input: ChatChromeGeometryInput): number {
+  const h: number = input.createNoticeHeight ?? 0;
+  return Number.isFinite(h) && h > 0 ? h : 0;
+}
+
 export function chatChromeHeight(input: ChatChromeGeometryInput): number {
   const header: number = input.searchMode
     ? CHAT_SEARCH_HEADER_BASE_HEIGHT : CHAT_HEADER_BASE_HEIGHT;
   return Math.max(0, input.topSafe) + header +
-    chatTopicBarHeight(input) + chatTopBannerHeight(input);
+    chatTopicBarHeight(input) + chatTopBannerHeight(input) +
+    chatCreateNoticeHeight(input);
 }
