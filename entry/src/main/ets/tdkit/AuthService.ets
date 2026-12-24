@@ -18,6 +18,12 @@ export enum AuthStage {
   LoggedOut = 'LoggedOut'
 }
 
+export type UnsupportedAuthStageKind =
+  | 'none'
+  | 'wait_email_address'
+  | 'wait_email_code'
+  | 'wait_premium_purchase';
+
 const QR_CONFIRMATION_STATE: string = 'authorizationStateWaitOtherDeviceConfirmation';
 
 // 鉴权请求撞上 "unexpected"（时机冲突）时的重试上限与间隔——见 sendAuthRequest。
@@ -55,6 +61,7 @@ export class AuthService {
   private currentAuthType: string = '';
   private authenticationPhoneNumber: string = '';
   private authenticationCodeLength: number = 5;
+  private authenticationCodeHasFixedLength: boolean = true;
   private authenticationCodeType: string = '';
   // codeInfo.timeout：还要等多少秒才允许重发。0 表示没有等待限制。
   private authenticationCodeTimeout: number = 0;
@@ -62,7 +69,15 @@ export class AuthService {
   private termsOfServiceText: string = '';
   private termsMinUserAge: number = 0;
   private authenticationCodeDestination: string = '';
+  private authenticationCodeFirstLetter: string = '';
+  private authenticationCodePattern: string = '';
   private nextAuthenticationCodeType: string = '';
+  private codeInfoSeq: number = 0;
+  private passwordHint: string = '';
+  private hasRecoveryEmail: boolean = false;
+  private recoveryEmailPattern: string = '';
+  // 仅在内存中记住当前登录尝试是否已成功发送恢复码，绝不落盘明文。
+  private recoveryCodeSentAttemptSeq: number = -1;
   private qrLoginLink: string = '';
   private qrLinkCallbacks: Array<(link: string) => void> = [];
   // 用户在扫码页选择「改用手机号登录」后置位。TDLib 仍会周期性推送新的
@@ -70,6 +85,13 @@ export class AuthService {
   // 拽回扫码页。setAuthenticationPhoneNumber 在该状态下依然可用，所以本地
   // 直接把阶段回退到 WaitPhone 即可，无需先取消服务端的扫码会话。
   private phoneLoginPreferred: boolean = false;
+  // 用户在验证码页确认「更换手机号」后置位。TDLib 允许在 WaitCode 态直接
+  // 再次调用 setAuthenticationPhoneNumber，无需清库模拟返回；同时递增
+  // authAttemptSeq 隔离旧验证码页的迟到回调。
+  private phoneEditFromCode: boolean = false;
+  // 换号重新提交手机号在途期间，记录目标纯数字号码以拦截迟到的旧号码 WaitCode。
+  private pendingSubmittedPhoneDigits: string = '';
+  private authAttemptSeq: number = 0;
   // 本次进程里用户是否主动点过「扫码登录」。TDLib 会把扫码等待态持久化，
   // 冷启动原样恢复——但登录的默认入口应该是手机号页，扫码只在用户本次主动
   // 选择时展示。没有这个标记，上次点过一次扫码，之后每次冷启动都直接落在
@@ -156,8 +178,10 @@ export class AuthService {
   // 请求扫码登录：TDLib 随后进入 WaitOtherDeviceConfirmation 并给出 tg://login 链接。
   // other_user_ids 仅用于「同一设备上的已登录账号免确认」，本机是新会话故传空。
   async requestQrLogin(): Promise<void> {
+    this.authAttemptSeq += 1;
     this.sessionQrRequested = true;
     this.phoneLoginPreferred = false;
+    this.phoneEditFromCode = false;
     const request: TdRequest = { '@type': 'requestQrCodeAuthentication' };
     request['other_user_ids'] = [];
     await this.sendAuthRequest(request);
@@ -169,17 +193,87 @@ export class AuthService {
     if (this.currentStage !== AuthStage.WaitQrCode) {
       return;
     }
+    this.authAttemptSeq += 1;
     this.phoneLoginPreferred = true;
     this.setQrLoginLink('');
     this.emitStage(AuthStage.WaitPhone);
   }
 
+  // 从验证码页确认「更换手机号」退回手机号输入页。
+  // 不清库：TDLib 原生允许在 WaitCode 状态下重新调用 setAuthenticationPhoneNumber，
+  // 只需本地切回 WaitPhone 并推进 authAttemptSeq 隔离旧请求回调。
+  returnToPhoneFromCode(): void {
+    if (this.currentStage !== AuthStage.WaitCode) {
+      return;
+    }
+    this.authAttemptSeq += 1;
+    this.phoneEditFromCode = true;
+    this.emitStage(AuthStage.WaitPhone);
+  }
+
+  getStage(): AuthStage {
+    return this.currentStage;
+  }
+
+  getAuthAttemptSeq(): number {
+    return this.authAttemptSeq;
+  }
+
+  getCodeInfoSeq(): number {
+    return this.codeInfoSeq;
+  }
+
+  hasFixedCodeLength(): boolean {
+    return this.authenticationCodeHasFixedLength;
+  }
+
+  getCodePattern(): string {
+    return this.authenticationCodePattern;
+  }
+
+  hasRequestedPasswordRecovery(): boolean {
+    return this.currentAuthType === 'authorizationStateWaitPassword' &&
+      this.recoveryCodeSentAttemptSeq === this.authAttemptSeq;
+  }
+
+  getUnsupportedAuthStageKind(): UnsupportedAuthStageKind {
+    switch (this.currentAuthType) {
+      case 'authorizationStateWaitEmailAddress':
+        return 'wait_email_address';
+      case 'authorizationStateWaitEmailCode':
+        return 'wait_email_code';
+      case 'authorizationStateWaitPremiumPurchase':
+        return 'wait_premium_purchase';
+      default:
+        return 'none';
+    }
+  }
+
   async submitPhone(phone: string): Promise<void> {
+    const wasEditingFromCode: boolean = this.phoneEditFromCode;
+    const prevDigits: string = this.authenticationPhoneNumber.replace(/[^0-9]/g, '');
+    const nextDigits: string = phone.replace(/[^0-9]/g, '');
+    this.authAttemptSeq += 1;
+    // 换号重提且号码不同时，在请求在途期间拦截迟到的旧号码 WaitCode。
+    if (wasEditingFromCode && nextDigits !== '' && nextDigits !== prevDigits) {
+      this.pendingSubmittedPhoneDigits = nextDigits;
+    } else {
+      this.pendingSubmittedPhoneDigits = '';
+      this.phoneEditFromCode = false;
+    }
     const request: TdRequest = { '@type': 'setAuthenticationPhoneNumber' };
     request['phone_number'] = phone;
     // 时机冲突与重试规则见 sendAuthRequest 的注释——扫码 token 刷新在途时
     // 这次提交会被拒，等一拍重发即可。
-    await this.sendAuthRequest(request);
+    try {
+      await this.sendAuthRequest(request);
+      this.phoneEditFromCode = false;
+      this.pendingSubmittedPhoneDigits = '';
+    } catch (caught) {
+      this.phoneEditFromCode = wasEditingFromCode;
+      this.pendingSubmittedPhoneDigits = '';
+      throw caught as Error;
+    }
   }
 
   async submitCode(code: string): Promise<void> {
@@ -191,6 +285,38 @@ export class AuthService {
   async submitPassword(pw: string): Promise<void> {
     const request: TdRequest = { '@type': 'checkAuthenticationPassword' };
     request['password'] = pw;
+    await this.client.send(request);
+  }
+
+  // 登录前两步验证密码恢复（仅在 authorizationStateWaitPassword 且已绑定恢复邮箱时可用）。
+  async requestPasswordRecovery(): Promise<string> {
+    const expectedSeq: number = this.authAttemptSeq;
+    const request: TdRequest = { '@type': 'requestAuthenticationPasswordRecovery' };
+    const response: TdObject = await this.client.send(request);
+    const pattern: string = (response['email_address_pattern'] as string | undefined) ?? '';
+    if (pattern !== '') {
+      this.recoveryEmailPattern = pattern;
+    }
+    if (this.authAttemptSeq === expectedSeq &&
+      this.currentAuthType === 'authorizationStateWaitPassword') {
+      this.recoveryCodeSentAttemptSeq = expectedSeq;
+    }
+    return this.recoveryEmailPattern;
+  }
+
+  async checkPasswordRecoveryCode(recoveryCode: string): Promise<void> {
+    const request: TdRequest = { '@type': 'checkAuthenticationPasswordRecoveryCode' };
+    request['recovery_code'] = recoveryCode;
+    await this.client.send(request);
+  }
+
+  async recoverPassword(
+    recoveryCode: string, newPassword: string = '', newHint: string = ''
+  ): Promise<void> {
+    const request: TdRequest = { '@type': 'recoverAuthenticationPassword' };
+    request['recovery_code'] = recoveryCode;
+    request['new_password'] = newPassword;
+    request['new_hint'] = newHint;
     await this.client.send(request);
   }
 
@@ -245,8 +371,24 @@ export class AuthService {
     return this.authenticationCodeDestination;
   }
 
+  getCodeFirstLetter(): string {
+    return this.authenticationCodeFirstLetter;
+  }
+
   getNextCodeType(): string {
     return this.nextAuthenticationCodeType;
+  }
+
+  getPasswordHint(): string {
+    return this.passwordHint;
+  }
+
+  hasPasswordRecoveryEmail(): boolean {
+    return this.hasRecoveryEmail;
+  }
+
+  getRecoveryEmailPattern(): string {
+    return this.recoveryEmailPattern;
   }
 
   getTermsOfServiceText(): string {
@@ -385,28 +527,61 @@ export class AuthService {
     } else if (this.qrLoginLink !== '') {
       this.setQrLoginLink('');
     }
+    if (type !== 'authorizationStateWaitPassword') {
+      this.recoveryCodeSentAttemptSeq = -1;
+    }
     if (type === 'authorizationStateWaitPhoneNumber') {
       // 服务端确实回到了手机号阶段，此前的「改用手机号」偏好已无意义。
       this.phoneLoginPreferred = false;
+      this.phoneEditFromCode = false;
+      this.pendingSubmittedPhoneDigits = '';
     }
     if (type === 'authorizationStateWaitCode') {
       const codeInfo = state['code_info'] as TdObject | undefined;
-      this.authenticationPhoneNumber =
+      const incomingPhone: string =
         (codeInfo?.['phone_number'] as string | undefined) ?? '';
+      const incomingDigits: string = incomingPhone.replace(/[^0-9]/g, '');
+      // 换号重提新号码在途期间，若旧号码的 WaitCode 迟到，直接忽略，避免把界面切回旧号。
+      if (this.pendingSubmittedPhoneDigits !== '' &&
+        incomingDigits !== '' &&
+        incomingDigits !== this.pendingSubmittedPhoneDigits) {
+        hilog.info(
+          0x0000,
+          'TDLib',
+          '[TDLib] ignoring stale WaitCode for previous phone while submitting new phone'
+        );
+        return;
+      }
+      if (this.pendingSubmittedPhoneDigits !== '' &&
+        (incomingDigits === '' || incomingDigits === this.pendingSubmittedPhoneDigits)) {
+        this.phoneEditFromCode = false;
+        this.pendingSubmittedPhoneDigits = '';
+      }
+      this.authenticationPhoneNumber = incomingPhone;
       const codeType = codeInfo?.['type'] as TdObject | undefined;
       this.authenticationCodeType =
         (codeType?.['@type'] as string | undefined) ?? '';
+      this.authenticationCodePattern =
+        (codeType?.['pattern'] as string | undefined) ?? '';
       this.authenticationCodeDestination =
         (codeType?.['email_address_pattern'] as string | undefined) ??
         (codeType?.['phone_number_prefix'] as string | undefined) ??
-        (codeType?.['url'] as string | undefined) ?? '';
+        (codeType?.['url'] as string | undefined) ??
+        this.authenticationCodePattern;
+      this.authenticationCodeFirstLetter =
+        (codeType?.['first_letter'] as string | undefined) ??
+        (codeType?.['first_word'] as string | undefined) ?? '';
       const nextCodeType = codeInfo?.['next_type'] as TdObject | undefined;
       this.nextAuthenticationCodeType =
         (nextCodeType?.['@type'] as string | undefined) ?? '';
       this.authenticationCodeTimeout =
         Math.max(0, (codeInfo?.['timeout'] as number | undefined) ?? 0);
-      const length = (codeType?.['length'] as number | undefined) ?? 5;
+      const rawLength = codeType?.['length'] as number | undefined;
+      this.authenticationCodeHasFixedLength =
+        typeof rawLength === 'number' && rawLength > 0;
+      const length: number = this.authenticationCodeHasFixedLength ? (rawLength as number) : 5;
       this.authenticationCodeLength = Math.max(4, Math.min(8, length));
+      this.codeInfoSeq += 1;
       hilog.info(
         0x0000,
         'TDLib',
@@ -416,7 +591,17 @@ export class AuthService {
         this.authenticationCodeTimeout
       );
     }
+    if (type === 'authorizationStateWaitPassword') {
+      this.phoneEditFromCode = false;
+      this.pendingSubmittedPhoneDigits = '';
+      this.passwordHint = (state['password_hint'] as string | undefined) ?? '';
+      this.hasRecoveryEmail = (state['has_recovery_email_address'] as boolean | undefined) === true;
+      this.recoveryEmailPattern =
+        (state['recovery_email_address_pattern'] as string | undefined) ?? '';
+    }
     if (type === 'authorizationStateWaitRegistration') {
+      this.phoneEditFromCode = false;
+      this.pendingSubmittedPhoneDigits = '';
       const terms = state['terms_of_service'] as TdObject | undefined;
       const formatted = terms !== undefined
         ? (terms['text'] as TdObject | undefined) : undefined;
@@ -431,11 +616,25 @@ export class AuthService {
         this.termsMinUserAge
       );
     }
+    if (type === 'authorizationStateReady' || type === 'authorizationStateClosed' ||
+      type === 'authorizationStateLoggingOut') {
+      this.phoneEditFromCode = false;
+      this.pendingSubmittedPhoneDigits = '';
+    }
     const mapped = STATE_TO_STAGE.get(type);
     if (mapped !== undefined) {
-      const stage: AuthStage =
-        mapped === AuthStage.WaitQrCode && this.phoneLoginPreferred ? AuthStage.WaitPhone : mapped;
+      let stage: AuthStage = mapped;
+      if (mapped === AuthStage.WaitQrCode && this.phoneLoginPreferred) {
+        stage = AuthStage.WaitPhone;
+      } else if (mapped === AuthStage.WaitCode && this.phoneEditFromCode) {
+        stage = AuthStage.WaitPhone;
+      }
       this.emitStage(stage);
+    } else if (type === 'authorizationStateWaitEmailAddress' ||
+      type === 'authorizationStateWaitEmailCode' ||
+      type === 'authorizationStateWaitPremiumPurchase') {
+      // 基线尚未单独立项的独立授权阶段：通知手机号页展示明确受阻说明，避免静默停滞。
+      this.emitStage(AuthStage.WaitPhone);
     }
     if (type === 'authorizationStateClosed') {
       const closed = this.closedCallbacks;

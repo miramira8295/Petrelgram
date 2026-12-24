@@ -1,44 +1,72 @@
-import { router } from '@kit.ArkUI';
-import { logE } from '../../util/log';
+import { curves } from '@kit.ArkUI';
+import { logE, logW } from '../../util/log';
 import {
-  canReturnToPreviousTdAccount, getAuthService, returnToPreviousTdAccount, waitForConnection
+  canReturnToPreviousTdAccount, getAuthService, getTdClient, waitForConnection
 } from '../../tdkit/Globals';
-import { TdError } from '../../tdkit/TdTypes';
+import { AuthStage, UnsupportedAuthStageKind } from '../../tdkit/AuthService';
+import { TdError, TdObject } from '../../tdkit/TdTypes';
 import {
-  accentSoft, COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY
+  accentSoft, COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY
 } from '../../util/theme';
+import { APPEARANCE_EPOCH } from '../../util/appearance';
 import {
   CountryOption, fallbackCountries, filterCountries, loadCountries
 } from './CountryData';
 import { LoginHero } from './LoginHero';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
-import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
-import { logW } from '../../util/log';
+import {
+  containerBlur, overlayBackdropBlur, overlayMaterial, MATERIAL_EPOCH
+} from '../../util/overlayMaterial';
 import { authErrorText } from '../../util/authErrorText';
+import { classifyAuthError } from '../../util/authError';
 import { submitPhoneWithRecovery, AUTH_RESET_NOTICE } from '../../util/loginFlow';
+import {
+  formatLocalPhoneForDisplay, InternationalPhoneParseResult, isValidLocalPhoneLength,
+  parseInternationalPhoneInput
+} from '../../util/loginPhoneFormat';
+import { computeLoginLayout, LoginLayoutMetrics } from '../../util/loginLayoutModel';
+import { KEY_POWER_ACTIVE, KEY_POWER_SMOOTH_TRANSITIONS } from '../../store/AppSettings';
+import { KEY_PROXY_MIRROR, parseProxyMirror } from '../../util/proxyMirror';
+import { ProxyEntry } from '../../store/ProxyApi';
+import {
+  CountryListDataSource, loginMotionEnabled, loginOnAccentColor, LoginStatusBanner
+} from './LoginUiParts';
+
+type PhonePendingAction = 'none' | 'phone' | 'qr';
 
 @Preview
 @Component
 export struct PhoneNumberPage {
-  // 材质档位（厚度/光感）改变时重绘。overlayMaterial 是 util，订阅不了
-  // AppStorage，只能由调用方订阅，同 LANGUAGE_EPOCH 的做法。
   @StorageProp(MATERIAL_EPOCH) private materialEpoch: number = 0;
-  // 窗口是全屏沉浸的（EntryAbility.setWindowLayoutFullScreen），页面自己让出
-  // 状态栏高度，否则标题会压在时钟和信号图标底下。
-  @StorageProp('topSafeHeight') topSafe: number = 0;
-  @StorageProp(LANGUAGE_EPOCH) @Watch('onLanguageChanged') langEpoch: number = 0;
-  @State phoneDigits: string = '';
-  @State errorText: string = '';
-  @State busy: boolean = false;
-  // 请求已排队、正在等 TDLib 把连接建起来。按钮上要有反馈，否则这几秒看起来
-  // 像点了没反应。
-  @State connecting: boolean = false;
-  @State pickerOpen: boolean = false;
-  @State pickerReady: boolean = false;
-  @State countrySearch: string = '';
-  @State countries: CountryOption[] = fallbackCountries();
-  @State selectedCountry: CountryOption = {
+  @StorageProp(APPEARANCE_EPOCH) private appearanceEpoch: number = 0;
+  @StorageProp('topSafeHeight') private topSafe: number = 0;
+  @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp('screenWidthVp') private screenWidthVp: number = 402;
+  @StorageProp('screenHeightVp') private screenHeightVp: number = 844;
+  @StorageProp('keyboardHeightVp') private keyboardHeightVp: number = 0;
+  @StorageProp(LANGUAGE_EPOCH) @Watch('onLanguageChanged') private langEpoch: number = 0;
+  @StorageProp(KEY_POWER_SMOOTH_TRANSITIONS) private smoothTransitions: boolean = true;
+  @StorageProp(KEY_POWER_ACTIVE) private powerActive: boolean = false;
+  @StorageProp(KEY_PROXY_MIRROR) @Watch('refreshProxyMirrorState') private proxyMirror: string = '';
+
+  @State private phoneDigits: string = '';
+  @State private displayPhone: string = '';
+  @State private phoneFocused: boolean = false;
+  @State private errorText: string = '';
+  @State private errorIsConnection: boolean = false;
+  @State private noticeText: string = '';
+  @State private pendingAction: PhonePendingAction = 'none';
+  @State private failedAction: PhonePendingAction = 'none';
+  @State private connecting: boolean = false;
+  @State private proxyActive: boolean = false;
+  @State private unsupportedStageKind: UnsupportedAuthStageKind = 'none';
+  @State private pickerOpen: boolean = false;
+  @State private pickerReady: boolean = false;
+  @State private countrySearch: string = '';
+  @State private countries: CountryOption[] = fallbackCountries();
+  @State private filteredCount: number = 51;
+  @State private selectedCountry: CountryOption = {
     iso2: 'CN',
     name: str('country_cn'),
     englishName: 'China',
@@ -46,35 +74,83 @@ export struct PhoneNumberPage {
     flag: '🇨🇳'
   };
 
+  private countryDataSource: CountryListDataSource = new CountryListDataSource([]);
+  private pickerReadyTimer: number = -1;
+  private unsubscribeStage: (() => void) | null = null;
+  private disposed: boolean = false;
+
   aboutToAppear(): void {
+    this.disposed = false;
+    this.syncFilteredCountries();
     this.reloadCountries();
-    // 授权流刚被重置过（扫码态卡死的自救，见 util/loginFlow.ets）。重置会重建整个
-    // 运行时，本页也跟着重挂——表单被清空、国家回到默认。不说一句话的话，用户看到
-    // 的是"点了继续，什么都没发生，连输入都没了"。读完立刻清零，只提示这一次。
+    this.refreshProxyMirrorState();
+    this.queryLiveProxyState();
+    const auth = getAuthService();
+    this.unsupportedStageKind = auth.getUnsupportedAuthStageKind();
+    this.unsubscribeStage = auth.onStageChange((_stage: AuthStage): void => {
+      if (!this.disposed) {
+        this.unsupportedStageKind = auth.getUnsupportedAuthStageKind();
+      }
+    });
     if (AppStorage.get<boolean>(AUTH_RESET_NOTICE) === true) {
       AppStorage.setOrCreate<boolean>(AUTH_RESET_NOTICE, false);
-      this.errorText = str('lg_auth_reset_notice');
+      this.noticeText = str('lg_auth_reset_notice');
     }
   }
 
-  // 国家名两条来源都跟当前语言走：str() 的兜底表和 TDLib 的 getCountries。
-  // 语言一变整张表都得重取 —— countries/selectedCountry 是构造时求值的
-  // @State，不重取就会停在旧语言上。
+  aboutToDisappear(): void {
+    this.disposed = true;
+    this.clearPickerTimer();
+    if (this.unsubscribeStage !== null) {
+      this.unsubscribeStage();
+      this.unsubscribeStage = null;
+    }
+  }
+
+  private isBusy(): boolean {
+    return this.pendingAction !== 'none';
+  }
+
+  private refreshProxyMirrorState(): void {
+    const entries: ProxyEntry[] = parseProxyMirror(this.proxyMirror);
+    if (entries.some((e: ProxyEntry): boolean => e.isEnabled)) {
+      this.proxyActive = true;
+    }
+  }
+
+  private queryLiveProxyState(): void {
+    getTdClient().send({ '@type': 'getProxies' }).then((resp: TdObject): void => {
+      if (this.disposed) { return; }
+      const list = (resp['proxies'] as TdObject[] | undefined) ?? [];
+      this.proxyActive = list.some((item: TdObject): boolean => item['is_enabled'] === true);
+    }).catch((): void => {});
+  }
+
+  private clearPickerTimer(): void {
+    if (this.pickerReadyTimer !== -1) {
+      clearTimeout(this.pickerReadyTimer);
+      this.pickerReadyTimer = -1;
+    }
+  }
+
   private onLanguageChanged(): void {
     this.countries = fallbackCountries();
     this.adoptSelection();
+    this.syncFilteredCountries();
     this.reloadCountries();
   }
 
   private reloadCountries(): void {
     loadCountries().then((countries: CountryOption[]): void => {
+      if (this.disposed) {
+        return;
+      }
       this.countries = countries;
       this.adoptSelection();
+      this.syncFilteredCountries();
     });
   }
 
-  // 选中项按 iso2+区号 认，在新列表里换成同一条的新语言版本。用户手选过的
-  // 国家因此不会被重取悄悄改掉。
   private adoptSelection(): void {
     const iso2: string = this.selectedCountry.iso2;
     const callingCode: string = this.selectedCountry.callingCode;
@@ -83,290 +159,661 @@ export struct PhoneNumberPage {
     );
     if (match !== undefined) {
       this.selectedCountry = match;
+      this.displayPhone = formatLocalPhoneForDisplay(
+        this.phoneDigits, match.iso2, match.callingCode
+      );
     }
+  }
+
+  private syncFilteredCountries(): void {
+    const next: CountryOption[] = filterCountries(this.countries, this.countrySearch);
+    this.filteredCount = next.length;
+    this.countryDataSource.replaceAll(next);
   }
 
   private onPhoneChange(value: string): void {
-    const digits = value.replace(/[^0-9]/g, '');
-    this.phoneDigits = digits.substring(0, Math.min(15, digits.length));
+    // 等待连接与发码期间锁定表单，避免展示号码与正在提交的号码不一致。
+    if (this.isBusy()) { return; }
+    const callingCodes: string[] = this.countries.map((c: CountryOption): string => c.callingCode);
+    const parsed: InternationalPhoneParseResult = parseInternationalPhoneInput(
+      value, callingCodes, this.selectedCountry.callingCode
+    );
+    let nextNotice: string = '';
+    if (parsed.matchedCallingCode !== '' && parsed.switchedRegion) {
+      const targetCountry = this.countries.find(
+        (item: CountryOption): boolean => item.callingCode === parsed.matchedCallingCode
+      );
+      if (targetCountry !== undefined) {
+        this.selectedCountry = targetCountry;
+        nextNotice = str('lg_region_auto_switched', targetCountry.name);
+      }
+    }
+    this.phoneDigits = parsed.localDigits;
+    const formatted: string = formatLocalPhoneForDisplay(
+      parsed.localDigits, this.selectedCountry.iso2, this.selectedCountry.callingCode
+    );
+    if (this.displayPhone !== formatted) {
+      this.displayPhone = formatted;
+    }
     this.errorText = '';
+    this.errorIsConnection = false;
+    if (this.failedAction === 'phone') {
+      this.failedAction = 'none';
+    }
+    this.noticeText = nextNotice;
+  }
+
+  private onPhoneEditChange(isEditing: boolean): void {
+    this.phoneFocused = isEditing;
+    if (!isEditing && this.phoneDigits.length > 0 && !isValidLocalPhoneLength(this.phoneDigits)) {
+      this.errorText = str('lg_invalid_phone');
+      this.errorIsConnection = false;
+    }
+  }
+
+  private clearPhone(): void {
+    if (this.isBusy()) { return; }
+    this.phoneDigits = '';
+    this.displayPhone = '';
+    this.errorText = '';
+    this.errorIsConnection = false;
+    if (this.failedAction === 'phone') {
+      this.failedAction = 'none';
+    }
   }
 
   private submitPhone(): void {
-    if (this.busy) { return; }
-    if (this.phoneDigits.length < 4) {
+    if (this.isBusy()) { return; }
+    if (!isValidLocalPhoneLength(this.phoneDigits)) {
       this.errorText = str('lg_invalid_phone');
+      this.errorIsConnection = false;
+      this.failedAction = 'phone';
       return;
     }
-    const fullPhone = `+${this.selectedCountry.callingCode}${this.phoneDigits}`;
-    // 走 loginFlow 而不是直接调 AuthService：扫码态卡死时它会清掉本地授权数据
-    // 重建运行时再提交一次（见 util/loginFlow.ets）。
-    this.runWhenConnected((): Promise<void> => submitPhoneWithRecovery(fullPhone));
+    const fullPhone: string = `+${this.selectedCountry.callingCode}${this.phoneDigits}`;
+    this.runWhenConnected('phone', (): Promise<void> => submitPhoneWithRecovery(fullPhone));
   }
 
-  // 状态流转到 WaitQrCode 后 Index 会切到扫码页，这里只需负责发起请求。
   private startQrLogin(): void {
-    this.runWhenConnected((): Promise<void> => getAuthService().requestQrLogin());
+    this.runWhenConnected('qr', (): Promise<void> => getAuthService().requestQrLogin());
   }
 
-  // 两个登录入口共用：先等连接建起来再发请求。冷启动时 TDLib 的 DC 握手还没
-  // 完成，这时候发出去的请求只会挂到 15 秒超时然后报错；用户摸索出的"先选一
-  // 下区域再点就好"，其实就是选区域那几秒把握手等过去了。
-  private runWhenConnected(action: () => Promise<void>): void {
-    if (this.busy) { return; }
-    this.busy = true;
+  private runWhenConnected(kind: PhonePendingAction, action: () => Promise<void>): void {
+    if (this.isBusy() || kind === 'none') { return; }
+    this.pendingAction = kind;
+    this.failedAction = 'none';
     this.connecting = true;
     this.errorText = '';
+    this.errorIsConnection = false;
+    this.noticeText = '';
     waitForConnection().then((connected: boolean): Promise<void> => {
+      if (this.disposed) {
+        return Promise.resolve();
+      }
       this.connecting = false;
       if (!connected) {
-        // 等不到就照发：让 TDLib 给出真实原因，而不是我们编一个。
         logW('PhoneNumberPage: sending login request without a ready connection');
       }
       return action();
     }).catch((caught: TdError): void => {
-      this.errorText = authErrorText(caught.message);
+      if (this.disposed) {
+        return;
+      }
+      const raw: string = caught.message ?? '';
+      this.errorText = authErrorText(raw);
+      this.errorIsConnection = classifyAuthError(raw).kind === 'connection';
+      this.failedAction = kind;
     }).finally((): void => {
-      this.busy = false;
-      this.connecting = false;
+      if (!this.disposed) {
+        this.pendingAction = 'none';
+        this.connecting = false;
+      }
     });
   }
 
   private continueLabel(): ResourceStr {
-    if (this.connecting) { return $r('app.string.proxy_state_connecting'); }
-    return this.busy ? $r('app.string.lg_sending_code') : $r('app.string.lg_continue');
+    if (this.pendingAction === 'phone') {
+      return this.connecting
+        ? $r('app.string.proxy_state_connecting')
+        : $r('app.string.lg_sending_code');
+    }
+    if (this.failedAction === 'phone' && this.errorIsConnection) {
+      return $r('app.string.lg_retry');
+    }
+    return $r('app.string.lg_get_code');
+  }
+
+  private qrActionLabel(): ResourceStr {
+    if (this.pendingAction === 'qr') {
+      return this.connecting
+        ? $r('app.string.proxy_state_connecting')
+        : $r('app.string.lg_preparing_qr');
+    }
+    if (this.failedAction === 'qr') {
+      return $r('app.string.lg_retry_qr');
+    }
+    return $r('app.string.lg_qr_sign_in_other');
+  }
+
+  private unsupportedNoticeMessage(): string {
+    void this.langEpoch;
+    if (this.unsupportedStageKind === 'wait_email_address' ||
+      this.unsupportedStageKind === 'wait_email_code') {
+      return str('lg_unsupported_email_notice');
+    }
+    if (this.unsupportedStageKind === 'wait_premium_purchase') {
+      return str('lg_unsupported_premium_notice');
+    }
+    return '';
   }
 
   private selectCountry(country: CountryOption): void {
-    if (!this.pickerReady) { return; }
+    if (!this.pickerReady || this.isBusy()) { return; }
     this.selectedCountry = country;
+    this.displayPhone = formatLocalPhoneForDisplay(
+      this.phoneDigits, country.iso2, country.callingCode
+    );
     this.countrySearch = '';
-    this.pickerReady = false;
-    this.pickerOpen = false;
+    this.syncFilteredCountries();
+    this.closeCountryPicker();
     this.errorText = '';
   }
 
   private openCountryPicker(): void {
+    if (this.isBusy()) { return; }
+    this.clearPickerTimer();
     this.pickerReady = false;
     this.pickerOpen = true;
-    setTimeout((): void => {
-      if (this.pickerOpen) { this.pickerReady = true; }
-    }, 800);
+    this.syncFilteredCountries();
+    this.pickerReadyTimer = setTimeout((): void => {
+      this.pickerReadyTimer = -1;
+      if (!this.disposed && this.pickerOpen) {
+        this.pickerReady = true;
+      }
+    }, 180);
+  }
+
+  private closeCountryPicker(): void {
+    this.clearPickerTimer();
+    this.pickerReady = false;
+    this.pickerOpen = false;
+  }
+
+  private openProxySettings(): void {
+    if (this.isBusy()) { return; }
+    this.getUIContext().getRouter().pushUrl({ url: 'pages/login/LoginProxyPage' }).catch((e: Error): void => {
+      logE(`PhoneNumberPage.openProxy failed: ${e.message}`);
+    });
+  }
+
+  private compactProxyChrome(): boolean {
+    return canReturnToPreviousTdAccount() || this.layoutMetrics().isNarrow;
+  }
+
+  private layoutMetrics(): LoginLayoutMetrics {
+    return computeLoginLayout({
+      screenWidthVp: this.screenWidthVp,
+      screenHeightVp: this.screenHeightVp,
+      keyboardHeightVp: this.keyboardHeightVp,
+      topSafeVp: this.topSafe,
+      bottomSafeVp: this.bottomSafe,
+      hasTopChrome: true
+    });
+  }
+
+  private accentColor(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
+  }
+
+  private onAccentColor(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.White : loginOnAccentColor(COLOR_PRIMARY);
+  }
+
+  private softAccentColor(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.Transparent : accentSoft();
+  }
+
+  private motionOn(): boolean {
+    void this.smoothTransitions;
+    void this.powerActive;
+    return loginMotionEnabled();
+  }
+
+  private renderFlagOrCode(country: CountryOption): boolean {
+    return country.flag !== '' && country.iso2 !== 'TW';
   }
 
   @Builder
-  countryPickerSheet() {
-    Column() {
-      Row() {
-        Text($r('app.string.lg_pick_country'))
-          .fontSize(24).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
-          .layoutWeight(1);
-      }
-      .padding({ left: 18, right: 58, bottom: 12 })
-      .margin({left: 12, right: 12, bottom: 12, top: 12})
-      .alignItems(VerticalAlign.Center);
+  private countryBadge(country: CountryOption, compact: boolean) {
+    if (this.renderFlagOrCode(country)) {
+      Text(country.flag)
+        .fontSize(compact ? 22 : 25)
+        .width(compact ? 28 : 34)
+        .textAlign(TextAlign.Center);
+    } else {
+      Text(country.iso2)
+        .fontSize(11)
+        .fontWeight(FontWeight.Medium)
+        .fontColor($r('app.color.login_secondary_text'))
+        .width(compact ? 28 : 32)
+        .height(22)
+        .textAlign(TextAlign.Center)
+        .borderRadius(6)
+        .backgroundColor($r('app.color.login_disabled_bg'));
+    }
+  }
 
-      Row({ space: 9 }) {
+  @Builder
+  private countryPickerSheet() {
+    Column() {
+      Stack({ alignContent: Alignment.Center }) {
+        Text($r('app.string.lg_pick_country'))
+          .fontSize(18).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
+          .maxLines(1);
+        Row() {
+          Blank();
+          Button({ type: ButtonType.Normal, stateEffect: true }) {
+            SymbolGlyph($r('sys.symbol.xmark'))
+              .fontSize(17).fontColor([$r('app.color.login_secondary_text')]);
+          }
+          .width(44).height(44)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.close'))
+          .onClick((): void => this.closeCountryPicker());
+        }
+        .width('100%');
+      }
+      .width('100%')
+      .height(48)
+      .padding({ left: 12, right: 6 });
+
+      Row({ space: 8 }) {
         SymbolGlyph($r('sys.symbol.magnifyingglass'))
           .fontSize(17).fontColor([COLOR_ICON_SECONDARY]);
         TextInput({ text: this.countrySearch, placeholder: $r('app.string.lg_search_country') })
           .fontSize(15).fontColor(COLOR_TEXT_PRIMARY)
-          .placeholderColor(COLOR_TEXT_SECONDARY)
+          .placeholderColor($r('app.color.login_secondary_text'))
+          .caretColor(this.accentColor())
           .backgroundColor(Color.Transparent)
           .layoutWeight(1)
-          .height(42)
-          .onChange((value: string): void => { this.countrySearch = value; });
+          .height(44)
+          .onChange((value: string): void => {
+            this.countrySearch = value;
+            this.syncFilteredCountries();
+          });
+        if (this.countrySearch !== '') {
+          Button({ type: ButtonType.Normal, stateEffect: true }) {
+            SymbolGlyph($r('sys.symbol.xmark_circle_fill'))
+              .fontSize(17).fontColor([COLOR_ICON_SECONDARY]);
+          }
+          .width(36).height(36)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.lg_clear_search'))
+          .onClick((): void => {
+            this.countrySearch = '';
+            this.syncFilteredCountries();
+          });
+        }
       }
-      .padding({ left: 13, right: 10 })
-      .margin({ left: 14, right: 14, bottom: 8 })
-      .borderRadius(13)
-      .backgroundColor($r('app.color.page_bg'));
+      .padding({ left: 14, right: 8 })
+      .margin({ left: 16, right: 16, top: 4, bottom: 10 })
+      .borderRadius(14)
+      .backgroundColor($r('app.color.login_card_bg'));
 
-      List() {
-        ForEach(
-          filterCountries(this.countries, this.countrySearch),
-          (country: CountryOption) => {
-            ListItem() {
-              Row({ space: 12 }) {
-                Text(country.flag).fontSize(27).width(36).textAlign(TextAlign.Center);
-                Column({ space: 2 }) {
-                  Text(country.name)
-                    .fontSize(16).fontColor(COLOR_TEXT_PRIMARY)
-                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
-                  if (country.englishName !== '' && country.englishName !== country.name) {
-                    Text(country.englishName)
-                      .fontSize(11).fontColor(COLOR_TEXT_SECONDARY)
+      if (this.filteredCount === 0) {
+        Column({ space: 10 }) {
+          SymbolGlyph($r('sys.symbol.magnifyingglass'))
+            .fontSize(34).fontColor([COLOR_ICON_SECONDARY]);
+          Text($r('app.string.lg_country_empty_title'))
+            .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
+          Text($r('app.string.lg_country_empty_hint'))
+            .fontSize(13).fontColor($r('app.color.login_secondary_text'))
+            .textAlign(TextAlign.Center);
+          Button($r('app.string.lg_clear_search'))
+            .height(40)
+            .padding({ left: 18, right: 18 })
+            .margin({ top: 4 })
+            .fontSize(14).fontWeight(FontWeight.Medium)
+            .fontColor(this.accentColor())
+            .backgroundColor(Color.Transparent)
+            .onClick((): void => {
+              this.countrySearch = '';
+              this.syncFilteredCountries();
+            });
+        }
+        .width('100%')
+        .layoutWeight(1)
+        .justifyContent(FlexAlign.Center)
+        .padding({ left: 24, right: 24, bottom: 40 });
+      } else {
+        List() {
+          LazyForEach(
+            this.countryDataSource,
+            (country: CountryOption) => {
+              ListItem() {
+                Row({ space: 12 }) {
+                  this.countryBadge(country, false);
+                  Column({ space: 2 }) {
+                    Text(country.name)
+                      .fontSize(16)
+                      .fontWeight(
+                        country.iso2 === this.selectedCountry.iso2 &&
+                          country.callingCode === this.selectedCountry.callingCode
+                          ? FontWeight.Medium : FontWeight.Normal
+                      )
+                      .fontColor(COLOR_TEXT_PRIMARY)
                       .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+                    if (country.englishName !== '' && country.englishName !== country.name) {
+                      Text(country.englishName)
+                        .fontSize(12).fontColor($r('app.color.login_secondary_text'))
+                        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis });
+                    }
+                  }
+                  .alignItems(HorizontalAlign.Start)
+                  .layoutWeight(1);
+                  Text(`+${country.callingCode}`)
+                    .fontSize(15).fontColor($r('app.color.login_secondary_text'));
+                  if (country.iso2 === this.selectedCountry.iso2 &&
+                    country.callingCode === this.selectedCountry.callingCode) {
+                    SymbolGlyph($r('sys.symbol.checkmark'))
+                      .fontSize(16).fontColor([this.accentColor()]);
                   }
                 }
-                .alignItems(HorizontalAlign.Start)
-                .layoutWeight(1);
-                Text(`+${country.callingCode}`).fontSize(15).fontColor(COLOR_TEXT_SECONDARY);
-                if (country.iso2 === this.selectedCountry.iso2 &&
-                  country.callingCode === this.selectedCountry.callingCode) {
-                  SymbolGlyph($r('sys.symbol.checkmark'))
-                    .fontSize(16).fontColor([COLOR_PRIMARY]);
-                }
+                .width('100%')
+                .constraintSize({ minHeight: 54 })
+                .padding({ left: 14, right: 14, top: 10, bottom: 10 })
+                .borderRadius(14)
+                .backgroundColor(
+                  country.iso2 === this.selectedCountry.iso2 &&
+                    country.callingCode === this.selectedCountry.callingCode
+                    ? this.softAccentColor() : Color.Transparent
+                )
+                .onClick((): void => this.selectCountry(country));
               }
-              .width('100%')
-              .padding({ left: 16, right: 18, top: 10, bottom: 10 })
-              .onClick((): void => this.selectCountry(country));
-            }
-          },
-          // 键里带上国名：ForEach 对键没变的项直接复用旧节点，切了语言
-          // 名字不会更新。
-          (country: CountryOption): string =>
-            `${country.iso2}_${country.callingCode}_${country.name}`
-        );
+              .padding({ left: 10, right: 10, top: 1, bottom: 1 });
+            },
+            (country: CountryOption): string =>
+              `${country.iso2}_${country.callingCode}_${country.name}`
+          );
+        }
+        .layoutWeight(1)
+        .cachedCount(12)
+        .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring);
       }
-      .layoutWeight(1)
-      .enabled(this.pickerReady)
-      .scrollBar(BarState.Off)
-      .edgeEffect(EdgeEffect.Spring);
     }
     .width('100%').height('100%')
-    .padding({ top: 12, bottom: 12 });
+    .padding({ top: 6, bottom: 12 + this.bottomSafe });
   }
 
   build() {
-    Scroll() {
-      Column({ space: 14 }) {
-        LoginHero();
-
-        Text($r('app.string.lg_your_phone'))
-          .fontSize(27).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
-        Text($r('app.string.lg_phone_hint'))
-          .fontSize(14).fontColor(COLOR_TEXT_SECONDARY)
-          .textAlign(TextAlign.Center)
-          .lineHeight(21)
-          .padding({ left: 20, right: 20 });
-
-        Row({ space: 10 }) {
-          Text(this.selectedCountry.flag).fontSize(24);
-          Text(this.selectedCountry.name)
-            .fontSize(16).fontColor(COLOR_TEXT_PRIMARY)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1);
-          Text(`+${this.selectedCountry.callingCode}`)
-            .fontSize(15).fontColor(COLOR_TEXT_SECONDARY);
-          SymbolGlyph($r('sys.symbol.chevron_down'))
-            .fontSize(15).fontColor([COLOR_ICON_SECONDARY]);
-        }
-        .width('100%').height(54)
-        .padding({ left: 14, right: 14 })
-        .backgroundColor($r('app.color.surface'))
-        .borderRadius(13)
-        .border({ width: 1, color: '#263390EC' })
-        .onClick((): void => this.openCountryPicker());
-
-        Row({ space: 10 }) {
-          Row() {
-            Text(`+${this.selectedCountry.callingCode}`)
-              .fontSize(17).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
-          }
-          .height(54).padding({ left: 14, right: 14 })
-          .backgroundColor($r('app.color.surface'))
-          .borderRadius(13)
-          .border({ width: 1, color: '#263390EC' });
-
-          TextInput({ text: this.phoneDigits, placeholder: $r('app.string.ct_phone') })
-            .type(InputType.PhoneNumber)
-            .fontSize(17).fontColor(COLOR_TEXT_PRIMARY)
-            .placeholderColor(COLOR_TEXT_SECONDARY)
-            .caretColor(COLOR_PRIMARY)
-            .backgroundColor($r('app.color.surface'))
-            .borderRadius(13)
-            .border({ width: 1, color: this.errorText !== '' ? '#FF3B30' : '#263390EC' })
-            .height(54).padding({ left: 14, right: 14 })
-            .layoutWeight(1)
-            .enterKeyType(EnterKeyType.Go)
-            .onChange((value: string): void => this.onPhoneChange(value))
-            .onSubmit((): void => this.submitPhone());
-        }
-        .width('100%');
-
-        if (this.errorText !== '') {
-          Text(this.errorText)
-            .width('100%')
-            .fontSize(13).fontColor('#FF3B30')
-            .padding({ left: 4, right: 4 });
-        }
-
-        // 二维码登录不再是"继续"下面那整行文字入口，而是与它并排的方形按钮：
-        // 同样的 50 高、同样的 14 圆角（就是同一个圆角矩形的形状族），只放一枚
-        // 图标。底色用强调色的淡底 accentSoft()——它不是白底描边的输入框，得看
-        // 得出是个按钮；又比主按钮浅一大截，不跟"继续"抢。
-        // accentSoft() 跟着用户自选的强调色走，写死 #E3F0FB 的话换色后这里会脱节。
-        Row({ space: 10 }) {
-          Button(this.continueLabel())
-            .layoutWeight(1).height(50)
-            .fontSize(16).fontWeight(FontWeight.Medium)
-            .backgroundColor(COLOR_PRIMARY)
-            .borderRadius(14)
-            .enabled(!this.busy && this.phoneDigits.length >= 4)
-            .onClick((): void => this.submitPhone());
-          Button({ type: ButtonType.Normal, stateEffect: true }) {
-            SymbolGlyph($r('sys.symbol.qrcode'))
-              .fontSize(23).fontColor([COLOR_PRIMARY]);
-          }
-          .width(50).height(50)
-          .backgroundColor(accentSoft())
-          .borderRadius(14)
-          .enabled(!this.busy)
-          // 按钮上没有字，读屏得能念出它是什么。
-          .accessibilityText($r('app.string.lg_qr_sign_in'))
-          .onClick((): void => this.startQrLogin());
-        }
-        .width('100%');
-
-        // 代理入口必须在登录**前**就够得着：网络环境需要代理的用户（以及本地
-        // 模拟器调试）连不上 DC 就永远走不到登录后的设置页——先有鸡先有蛋。
-        // TDLib 的代理接口在鉴权前就可用，ProxyPage 不依赖登录态。
-        Row({ space: 8 }) {
-          SymbolGlyph($r('sys.symbol.link'))
-            .fontSize(16).fontColor([COLOR_ICON_SECONDARY]);
-          Text($r('app.string.px_title'))
-            .fontSize(14).fontColor(COLOR_TEXT_SECONDARY);
-        }
-        .width('100%').height(40)
-        .justifyContent(FlexAlign.Center)
-        .enabled(!this.busy)
-        .onClick((): void => {
-          // ProxyPage 已经是 NavDestination，登录阶段没有任何 Navigation 能
-          // 承载它——走 LoginProxyPage 这个外壳（见那个文件的说明）。
-          this.getUIContext().getRouter().pushUrl({ url: 'pages/login/LoginProxyPage' }).catch((e: Error): void => {
-            logE(`PhoneNumberPage.openProxy failed: ${e.message}`);
-          });
-        });
-
-        if (canReturnToPreviousTdAccount()) {
-          Button($r('app.string.lg_back_to_account'))
-            .width('100%').height(46)
-            .fontColor(COLOR_PRIMARY)
-            .backgroundColor(Color.Transparent)
-            .enabled(!this.busy)
-            .onClick((): void => {
-              this.busy = true;
-              returnToPreviousTdAccount().catch((caught: Error): void => {
-                this.errorText = authErrorText(caught.message);
-                this.busy = false;
-              });
+    Stack({ alignContent: Alignment.TopEnd }) {
+      Scroll() {
+        Column({ space: 14 }) {
+          if (this.layoutMetrics().heroVisible) {
+            LoginHero({
+              active: this.phoneDigits.length > 0,
+              boxSize: this.layoutMetrics().heroBoxVp,
+              compact: this.layoutMetrics().keyboardOpen || this.phoneFocused
             });
+          }
+
+          Column({ space: 6 }) {
+            Text(canReturnToPreviousTdAccount()
+              ? $r('app.string.ar_new_account')
+              : $r('app.string.lg_login_title'))
+              .fontSize(this.layoutMetrics().titleFontFp)
+              .fontWeight(FontWeight.Bold)
+              .fontColor(COLOR_TEXT_PRIMARY)
+              .textAlign(TextAlign.Center);
+            Text($r('app.string.lg_phone_hint'))
+              .fontSize(this.layoutMetrics().subtitleFontFp)
+              .fontColor($r('app.color.login_secondary_text'))
+              .textAlign(TextAlign.Center)
+              .lineHeight(22)
+              .padding({ left: 8, right: 8 });
+          }
+          .width('100%')
+          .margin({ bottom: 6 });
+
+          // 分组圆角表单卡片（圆角 19vp，行高 60vp，分割线内收，区号仅在号码行显示一次）
+          Column() {
+            Row({ space: 12 }) {
+              this.countryBadge(this.selectedCountry, true);
+              Text(this.selectedCountry.name)
+                .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+                .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                .layoutWeight(1);
+              SymbolGlyph($r('sys.symbol.chevron_right'))
+                .fontSize(15).fontColor([COLOR_ICON_SECONDARY]);
+            }
+            .width('100%')
+            .height(this.layoutMetrics().inputRowHeightVp)
+            .padding({ left: 16, right: 16 })
+            .alignItems(VerticalAlign.Center)
+            .opacity(this.isBusy() ? 0.6 : 1)
+            .enabled(!this.isBusy())
+            .accessibilityText(`${str('lg_pick_country')}: ${this.selectedCountry.name}`)
+            .onClick((): void => this.openCountryPicker());
+
+            Divider()
+              .strokeWidth(0.7)
+              .color($r('app.color.divider'))
+              .margin({ left: 16, right: 16 });
+
+            Row({ space: 10 }) {
+              Text(`+${this.selectedCountry.callingCode}`)
+                .fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY)
+                .constraintSize({ minWidth: 42 });
+
+              TextInput({ text: this.displayPhone, placeholder: $r('app.string.ct_phone') })
+                .id('telegram_login_phone')
+                .type(InputType.PhoneNumber)
+                .contentType(ContentType.PHONE_NUMBER)
+                .fontSize(17).fontColor(COLOR_TEXT_PRIMARY)
+                .placeholderColor($r('app.color.login_secondary_text'))
+                .caretColor(this.accentColor())
+                .backgroundColor(Color.Transparent)
+                .height(this.layoutMetrics().inputRowHeightVp)
+                .padding({ left: 4, right: 4 })
+                .layoutWeight(1)
+                .enabled(!this.isBusy())
+                .enterKeyType(EnterKeyType.Go)
+                .onEditChange((isEditing: boolean): void => this.onPhoneEditChange(isEditing))
+                .onChange((value: string): void => this.onPhoneChange(value))
+                .onSubmit((): void => this.submitPhone());
+
+              if (this.phoneDigits !== '' && !this.isBusy()) {
+                Button({ type: ButtonType.Normal, stateEffect: true }) {
+                  SymbolGlyph($r('sys.symbol.xmark_circle_fill'))
+                    .fontSize(18).fontColor([COLOR_ICON_SECONDARY]);
+                }
+                .width(40).height(40)
+                .backgroundColor(Color.Transparent)
+                .accessibilityText($r('app.string.clear'))
+                .onClick((): void => this.clearPhone());
+              }
+            }
+            .width('100%')
+            .height(this.layoutMetrics().inputRowHeightVp)
+            .padding({ left: 16, right: 8 })
+            .alignItems(VerticalAlign.Center);
+          }
+          .width('100%')
+          .borderRadius(19)
+          .backgroundColor($r('app.color.login_card_bg'))
+          .border({
+            width: this.errorText !== '' ? 1.2 : 0,
+            color: $r('app.color.login_err')
+          });
+
+          if (this.unsupportedNoticeMessage() !== '') {
+            LoginStatusBanner({ message: this.unsupportedNoticeMessage(), tone: 'error' });
+          } else if (this.errorText !== '') {
+            LoginStatusBanner({ message: this.errorText, tone: 'error' });
+          } else if (this.noticeText !== '') {
+            LoginStatusBanner({ message: this.noticeText, tone: 'success' });
+          }
+
+          Row({ space: 10 }) {
+            Button({ type: ButtonType.Normal, stateEffect: true }) {
+              Row({ space: 8 }) {
+                if (this.pendingAction === 'phone') {
+                  LoadingProgress()
+                    .width(18).height(18)
+                    .color(this.onAccentColor());
+                }
+                Text(this.continueLabel())
+                  .fontSize(17)
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(
+                    (this.pendingAction !== 'phone' && !isValidLocalPhoneLength(this.phoneDigits))
+                      ? $r('app.color.login_disabled_text')
+                      : this.onAccentColor()
+                  );
+              }
+              .justifyContent(FlexAlign.Center);
+            }
+            .layoutWeight(1)
+            .height(this.layoutMetrics().primaryButtonHeightVp)
+            .backgroundColor(
+              (this.pendingAction !== 'phone' && !isValidLocalPhoneLength(this.phoneDigits))
+                ? $r('app.color.login_disabled_bg')
+                : this.accentColor()
+            )
+            .borderRadius(17)
+            .enabled(!this.isBusy() && isValidLocalPhoneLength(this.phoneDigits))
+            .onClick((): void => this.submitPhone());
+
+            if (this.layoutMetrics().keyboardOpen || this.phoneFocused) {
+              Button({ type: ButtonType.Normal, stateEffect: true }) {
+                if (this.pendingAction === 'qr') {
+                  LoadingProgress()
+                    .width(20).height(20)
+                    .color(this.accentColor());
+                } else {
+                  SymbolGlyph($r('sys.symbol.qrcode'))
+                    .fontSize(23).fontColor([this.accentColor()]);
+                }
+              }
+              .width(this.layoutMetrics().primaryButtonHeightVp)
+              .height(this.layoutMetrics().primaryButtonHeightVp)
+              .backgroundColor(this.softAccentColor())
+              .borderRadius(17)
+              .enabled(!this.isBusy())
+              .accessibilityText(this.failedAction === 'qr'
+                ? $r('app.string.lg_retry_qr')
+                : $r('app.string.lg_qr_sign_in'))
+              .transition(this.motionOn()
+                ? TransitionEffect.OPACITY
+                    .combine(TransitionEffect.scale({ x: 0.86, y: 0.86 }))
+                    .animation({ curve: curves.springMotion(0.3, 0.86) })
+                : TransitionEffect.IDENTITY)
+              .onClick((): void => this.startQrLogin());
+            }
+          }
+          .width('100%')
+          .margin({ top: 4 });
+
+          if (!this.layoutMetrics().keyboardOpen && !this.phoneFocused) {
+            Button({ type: ButtonType.Normal, stateEffect: true }) {
+              Row({ space: 7 }) {
+                if (this.pendingAction === 'qr') {
+                  LoadingProgress()
+                    .width(16).height(16)
+                    .color(this.accentColor());
+                } else {
+                  SymbolGlyph($r('sys.symbol.qrcode'))
+                    .fontSize(16).fontColor([this.accentColor()]);
+                }
+                Text(this.qrActionLabel())
+                  .fontSize(15).fontWeight(FontWeight.Medium).fontColor(this.accentColor());
+              }
+              .justifyContent(FlexAlign.Center);
+            }
+            .width('100%')
+            .constraintSize({ minHeight: 44 })
+            .backgroundColor(Color.Transparent)
+            .enabled(!this.isBusy())
+            .transition(this.motionOn()
+              ? TransitionEffect.OPACITY.animation({ duration: 160, curve: Curve.EaseOut })
+              : TransitionEffect.IDENTITY)
+            .onClick((): void => this.startQrLogin());
+          }
+        }
+        .width('100%')
+        .constraintSize({ maxWidth: this.layoutMetrics().maxFormWidthVp })
+        .padding({
+          left: this.layoutMetrics().sidePaddingVp,
+          right: this.layoutMetrics().sidePaddingVp,
+          top: this.layoutMetrics().topContentPaddingVp,
+          bottom: this.layoutMetrics().bottomContentPaddingVp
+        });
+      }
+      .width('100%').height('100%')
+      .align(Alignment.Top)
+      .scrollBar(BarState.Off)
+      .edgeEffect(EdgeEffect.Spring);
+
+      // 右上角轻玻璃代理胶囊：添加账号或窄屏下自动收为图标按钮（含 44vp 点击热区与代理启用态指示点），
+      // 避免与左上角「返回原账号」在长译文语种下碰撞。
+      Row() {
+        Stack({ alignContent: Alignment.TopEnd }) {
+          Row({ space: 6 }) {
+            SymbolGlyph($r('sys.symbol.network_acceleration'))
+              .fontSize(17)
+              .fontColor([this.proxyActive ? this.accentColor() : COLOR_TEXT_PRIMARY]);
+            if (!this.compactProxyChrome()) {
+              Text($r('app.string.px_title'))
+                .fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+                .maxLines(1);
+            }
+          }
+          .height(40)
+          .constraintSize({
+            minWidth: this.compactProxyChrome() ? 40 : 44,
+            minHeight: 40
+          })
+          .justifyContent(FlexAlign.Center)
+          .padding(this.compactProxyChrome()
+            ? { left: 10, right: 10 }
+            : { left: 13, right: 14 })
+          .borderRadius(20)
+          .backgroundColor($r('app.color.login_pill_bg'))
+          .backdropBlur(this.materialEpoch >= 0 && overlayBackdropBlur('bar') > 0 ? 12 : 0)
+          .border({ width: 0.8, color: $r('app.color.login_pill_border') })
+          .shadow({ radius: 10, color: '#10000000', offsetY: 2 });
+
+          if (this.proxyActive) {
+            Row()
+              .width(8)
+              .height(8)
+              .borderRadius(4)
+              .backgroundColor($r('app.color.login_ok'))
+              .border({ width: 1.2, color: $r('app.color.login_bg') })
+              .margin({ top: 3, right: 3 });
+          }
         }
       }
-      .width('100%')
-      .constraintSize({ maxWidth: 430 })
-      .padding({ left: 24, right: 24, top: this.topSafe + 28, bottom: 28 });
+      .constraintSize({ minWidth: 44, minHeight: 44 })
+      .padding({ right: 16, top: 6, bottom: 2 })
+      .alignItems(VerticalAlign.Center)
+      .accessibilityText($r('app.string.px_title'))
+      .enabled(!this.isBusy())
+      .onClick((): void => this.openProxySettings());
     }
     .width('100%').height('100%')
-    .align(Alignment.Top)
-    .scrollBar(BarState.Off)
-    .backgroundColor($r('app.color.page_bg'))
+    .backgroundColor($r('app.color.login_bg'))
     .bindSheet($$this.pickerOpen, this.countryPickerSheet(), {
       height: '82%',
-      backgroundColor: $r('app.color.surface'),
+      backgroundColor: $r('app.color.login_bg'),
       dragBar: true,
-      blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
+      blurStyle: containerBlur('dialog'),
+      systemMaterial: overlayMaterial('dialog'),
+      onDisappear: (): void => {
+        this.clearPickerTimer();
+        this.pickerReady = false;
+      }
     });
   }
 }

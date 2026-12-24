@@ -18,6 +18,7 @@
       { "name": "frost", "icon": "$media:icon_frost" },
       { "name": "neon", "icon": "$media:icon_neon" },
       { "name": "aurora", "icon": "$media:icon_aurora" },
+      { "name": "black_orange", "icon": "$media:icon_black_orange" },
       { "name": "midnight", "icon": "$media:icon_midnight" },
       { "name": "graphite", "icon": "$media:icon_graphite" },
       { "name": "forest", "icon": "$media:icon_forest" },

@@ -974,6 +974,84 @@
           "value": "आज %d मुफ़्त खोजें शेष"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d सेकंड में SMS से भेजें"
+        },
+        {
+          "quantity": "other",
+          "value": "%d सेकंड में SMS से भेजें"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d सेकंड में वॉइस कॉल से भेजें"
+        },
+        {
+          "quantity": "other",
+          "value": "%d सेकंड में वॉइस कॉल से भेजें"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d सेकंड में Telegram से भेजें"
+        },
+        {
+          "quantity": "other",
+          "value": "%d सेकंड में Telegram से भेजें"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "बहुत अधिक अनुरोध। %d सेकंड में फिर से प्रयास करें।"
+        },
+        {
+          "quantity": "other",
+          "value": "बहुत अधिक अनुरोध। %d सेकंड में फिर से प्रयास करें।"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d सेकंड में फ्लैश कॉल से सत्यापित करें"
+        },
+        {
+          "quantity": "other",
+          "value": "%d सेकंड में फ्लैश कॉल से सत्यापित करें"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d सेकंड में मिस्ड कॉल से सत्यापित करें"
+        },
+        {
+          "quantity": "other",
+          "value": "%d सेकंड में मिस्ड कॉल से सत्यापित करें"
+        }
+      ]
     }
   ]
 }

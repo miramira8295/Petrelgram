@@ -674,6 +674,60 @@
           "value": "今日剩余 %d 次免费搜索"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d 秒后可改用短信接收"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d 秒后可改用语音电话接收"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d 秒后可改用应用内消息接收"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "请求过于频繁，请 %d 秒后再试"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d 秒后可改用闪呼验证接收"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d 秒后可改用未接来电接收"
+        }
+      ]
     }
   ]
 }

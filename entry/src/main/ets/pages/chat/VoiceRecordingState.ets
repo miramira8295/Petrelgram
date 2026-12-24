@@ -1,5 +1,6 @@
 import { showToast } from '../../util/toast';
 import { TdError } from '../../tdkit/TdTypes';
+import { acquireBannerQuietReason } from '../../services/InAppBannerContext';
 // 麦克风录音状态机：start/stopTimer/finish/cancel/secondsLabel 五个方法 +
 // isRecording/recordingStarting/recordSeconds 三个显示态。从 ChatPage 整体
 // 搬出（B15 批）。原方法名 startRecording/stopRecordTimer/finishRecording/
@@ -186,6 +187,7 @@ export class VoiceRecordingState {
       }
       if (this.host.canSend?.() === false) { rec.cancel(); this.voiceRec = null; return; }
       this.isRecording = true;
+      this.setRecordingQuiet(true);
       this.recordSeconds = 0;
       this.recordTimer = setInterval(() => { this.recordSeconds += 1; }, 1000);
     }).catch((e: Object): void => {
@@ -206,6 +208,19 @@ export class VoiceRecordingState {
     }
   }
 
+  private releaseRecordingQuiet: (() => void) | null = null;
+
+  private setRecordingQuiet(active: boolean): void {
+    if (active) {
+      if (this.releaseRecordingQuiet === null) {
+        this.releaseRecordingQuiet = acquireBannerQuietReason('recording');
+      }
+    } else if (this.releaseRecordingQuiet !== null) {
+      this.releaseRecordingQuiet();
+      this.releaseRecordingQuiet = null;
+    }
+  }
+
   finish(): void {
     if (this.sendingStopped) { return; }
     if (this.stoppedPath !== '') { this.sendStoppedVoice(this.recordingSeq); return; }
@@ -216,6 +231,7 @@ export class VoiceRecordingState {
     this.recordingStarting = false;
     this.stopTimer();
     this.isRecording = false;
+    this.setRecordingQuiet(false);
     if (rec === null) { return; }
     rec.stop().then((duration: number): void => {
       if (seq !== this.recordingSeq || store !== this.host.store()) { return; }
@@ -241,6 +257,7 @@ export class VoiceRecordingState {
       this.readyToSend = false;
       this.stoppedStore = null;
       this.isRecording = false;
+      this.setRecordingQuiet(false);
       afterSent();
     }).catch((error: Error): void => {
       logE(`VoiceRecordingState.send failed: ${error.message}`);
@@ -268,6 +285,7 @@ export class VoiceRecordingState {
     this.recordingStarting = false;
     this.stopTimer();
     this.isRecording = false;
+    this.setRecordingQuiet(false);
     if (rec !== null) {
       rec.cancel();
     }

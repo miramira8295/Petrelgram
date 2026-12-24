@@ -1,4 +1,13 @@
 import { TdObject } from '../tdkit/TdTypes';
+import { conversationScopeKey } from './messageTopicScope';
+
+export interface MessageTopicScopeInfo {
+  threadRootId: number;
+  rawThreadRootId: number;
+  forumTopicId: number;
+  directMessagesTopicId: number;
+  scopeKey: string;
+}
 
 // TDLib "永久静音" 的哨兵秒数（见 store/ChatActions.MUTE_FOREVER）。
 export const MUTE_FOREVER_SECONDS: number = 2147483647;
@@ -59,6 +68,92 @@ export function forumTopicIdOfMessage(message: TdObject): number {
   return id > 0 ? id : 0;
 }
 
+// 提取消息的完整类型化范围（论坛话题 / 频道私信 / 普通会话）。
+// 注意：TDLib 对关联频道的普通讨论群内回复也会带 messageTopicThread / message_thread_id，
+// 但点击通知/横幅应进入正常会话详情而非「评论」子页，因此 threadRootId 保持 0，
+// 原始评论串 ID 仅记录在 rawThreadRootId 供“当前正在看该评论串”时的阅读抑制使用。
+export function extractMessageTopicScope(message: TdObject): MessageTopicScopeInfo {
+  const threadRootId: number = 0;
+  let rawThreadRootId: number = 0;
+  let forumTopicId: number = 0;
+  let directMessagesTopicId: number = 0;
+  const topic = message['topic_id'] as TdObject | undefined;
+  const topicType: string = topic !== undefined ? ((topic['@type'] as string | undefined) ?? '') : '';
+  if (topicType === 'messageTopicDirectMessages') {
+    const id: number = (topic!['direct_messages_chat_topic_id'] as number | undefined) ?? 0;
+    if (Number.isSafeInteger(id) && id !== 0) { directMessagesTopicId = id; }
+  } else if (topicType === 'messageTopicForum') {
+    const id: number = (topic!['forum_topic_id'] as number | undefined) ?? 0;
+    if (Number.isSafeInteger(id) && id > 0) { forumTopicId = id; }
+  } else if (topicType === 'messageTopicThread') {
+    const id: number = (topic!['message_thread_id'] as number | undefined) ?? 0;
+    if (Number.isSafeInteger(id) && id > 0) { rawThreadRootId = id; }
+  } else {
+    const fallbackThread: number = (message['message_thread_id'] as number | undefined) ?? 0;
+    if (Number.isSafeInteger(fallbackThread) && fallbackThread > 0) {
+      rawThreadRootId = fallbackThread;
+    }
+  }
+  return {
+    threadRootId,
+    rawThreadRootId,
+    forumTopicId,
+    directMessagesTopicId,
+    scopeKey: conversationScopeKey(threadRootId, forumTopicId, directMessagesTopicId)
+  };
+}
+
+export function isPinnedNoticeMessage(message: TdObject): boolean {
+  const content = message['content'] as TdObject | undefined;
+  return content !== undefined && (content['@type'] as string | undefined) === 'messagePinMessage';
+}
+
+function formattedTextHasSpoiler(ft: TdObject | undefined): boolean {
+  if (ft === undefined) { return false; }
+  const entities = ft['entities'] as TdObject[] | undefined;
+  if (entities === undefined || !Array.isArray(entities)) { return false; }
+  for (let i: number = 0; i < entities.length; i++) {
+    const ent = entities[i];
+    const type = ent !== undefined ? (ent['type'] as TdObject | undefined) : undefined;
+    if (type !== undefined && (type['@type'] as string | undefined) === 'textEntityTypeSpoiler') {
+      return true;
+    }
+  }
+  return false;
+}
+
+export function hasSpoilerOrExpiredInContent(content: TdObject | undefined): boolean {
+  if (content === undefined) { return false; }
+  if (content['has_spoiler'] === true) { return true; }
+  const contentType: string = (content['@type'] as string | undefined) ?? '';
+  if (contentType === 'messageExpiredPhoto' || contentType === 'messageExpiredVideo' ||
+    contentType === 'messageExpiredVideoNote' || contentType === 'messageExpiredVoiceNote') {
+    return true;
+  }
+  if (formattedTextHasSpoiler(content['text'] as TdObject | undefined)) {
+    return true;
+  }
+  if (formattedTextHasSpoiler(content['caption'] as TdObject | undefined)) {
+    return true;
+  }
+  return false;
+}
+
+export function isSpoilerOrProtectedMessage(
+  message: TdObject,
+  chatHasProtectedContent: boolean = false
+): boolean {
+  if (chatHasProtectedContent) {
+    return true;
+  }
+  if (message['has_sensitive_content'] === true ||
+    message['self_destruct_type'] !== undefined ||
+    message['can_be_saved'] === false) {
+    return true;
+  }
+  return hasSpoilerOrExpiredInContent(message['content'] as TdObject | undefined);
+}
+
 // 仅从消息本身判断是否根本不该触发通知（定时未发、发送中、非提醒类群服务消息）。
 export function isNotifiableIncomingMessage(message: TdObject, selfUserId: number): boolean {
   if (message['scheduling_state'] !== undefined || message['sending_state'] !== undefined) {
@@ -98,4 +193,18 @@ export function shouldNotifyUnderMute(
     return true;
   }
   return false;
+}
+
+// 完整有效设置判定（静音 + 提及例外 + 置顶服务消息独立开关）。
+// 置顶开关关闭时无论是否静音均过滤；置顶开关开启时仍受静音约束（绝不穿透静音）。
+export function shouldNotifyUnderSettings(
+  message: TdObject,
+  muted: boolean,
+  disableMentions: boolean,
+  disablePinned: boolean
+): boolean {
+  if (isPinnedNoticeMessage(message) && disablePinned) {
+    return false;
+  }
+  return shouldNotifyUnderMute(message, muted, disableMentions);
 }

@@ -243,6 +243,66 @@
     {
       "name": "search_track_bg",
       "value": "#262B2A"
+    },
+    {
+      "name": "login_bg",
+      "value": "#111615"
+    },
+    {
+      "name": "login_card_bg",
+      "value": "#1E2624"
+    },
+    {
+      "name": "login_pill_bg",
+      "value": "#B325302C"
+    },
+    {
+      "name": "login_pill_border",
+      "value": "#24E7FFF4"
+    },
+    {
+      "name": "login_disabled_bg",
+      "value": "#242D2A"
+    },
+    {
+      "name": "login_disabled_text",
+      "value": "#7D8D88"
+    },
+    {
+      "name": "login_err",
+      "value": "#FFAB97"
+    },
+    {
+      "name": "login_ok",
+      "value": "#79DBBB"
+    },
+    {
+      "name": "login_on_primary",
+      "value": "#0A141D"
+    },
+    {
+      "name": "login_secondary_text",
+      "value": "#A6B5B0"
+    },
+    {
+      "name": "home_unread_pill_bg",
+      "value": "#1C3930"
+    },
+    {
+      "name": "home_unread_pill_text",
+      "value": "#79DBBB"
+    },
+    {
+      "name": "home_unread_muted_pill_bg",
+      "value": "#202926"
+    },
+    {
+      "name": "home_unread_muted_pill_text",
+      "value": "#A9B6B3"
+    },
+    {
+      "name": "home_unread_selected_border",
+      "value": "#3D79DBBB"
     }
   ]
 }

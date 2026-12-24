@@ -11,9 +11,13 @@ export interface ChatRowFlags {
   archived: boolean;
   // 这个会话所在的分组 id（仅在开启"分组标签"时计算，否则为空）。
   folderIds: number[];
+  // 置顶区最后一条（下一条为非置顶会话），用于从正文左边缘画一条短分隔线。
+  pinnedBoundary?: boolean;
 }
 
-export const NO_ROW_FLAGS: ChatRowFlags = { pinned: false, archived: false, folderIds: [] };
+export const NO_ROW_FLAGS: ChatRowFlags = {
+  pinned: false, archived: false, folderIds: [], pinnedBoundary: false
+};
 
 export interface ChatListRowSnapshot {
   chat: ChatEntry;
@@ -25,7 +29,9 @@ function sameFlags(a: ChatRowFlags, b: ChatRowFlags): boolean {
   if (a === b) {
     return true;
   }
-  if (a.pinned !== b.pinned || a.archived !== b.archived || a.folderIds.length !== b.folderIds.length) {
+  if (a.pinned !== b.pinned || a.archived !== b.archived ||
+    (a.pinnedBoundary === true) !== (b.pinnedBoundary === true) ||
+    a.folderIds.length !== b.folderIds.length) {
     return false;
   }
   for (let i = 0; i < a.folderIds.length; i++) {

@@ -674,6 +674,60 @@
           "value": "เหลือการค้นหาฟรี %d ครั้งวันนี้"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "ส่งผ่าน SMS ใน %d วินาที"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "ส่งผ่านการโทรด้วยเสียงใน %d วินาที"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "ส่งผ่าน Telegram ใน %d วินาที"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "คำขอมากเกินไป ลองอีกครั้งใน %d วินาที"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "ยืนยันด้วยสายเรียกเข้าสั้นได้ใน %d วินาที"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "ยืนยันด้วยสายที่ไม่ได้รับได้ใน %d วินาที"
+        }
+      ]
     }
   ]
 }

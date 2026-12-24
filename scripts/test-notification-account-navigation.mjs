@@ -14,6 +14,7 @@ function createRouter() {
     AuthStage: { Ready: 1 }, accountRegistry: { all: () => ['A', 'B'].map(slotId => ({ slotId })), activeSlotId: () => active },
     switchAccountWithLiveWindow: slot => new Promise(resolve => { releaseSwitch = () => { active = slot; resolve(); }; }),
     AppStorage: { get: noop, setOrCreate: noop }, logW: noop, logE: noop, refreshNetworkState: noop,
+    triggerBannerHardClear: noop, setBannerActiveAccountSlot: noop, getActiveTdAccountSlot: () => active,
     canPrefetchChat: () => false, isSplitByBreakpoint: () => false, routeScopeKey: () => '', setChatListRenderActive: noop,
     KEY_FORCE_SINGLE_COLUMN: '', KEY_WIDTH_BREAKPOINT: '', KEY_HEIGHT_BREAKPOINT: '', KEY_WINDOW_PORTRAIT: '', WIDTH_BP_SM: 0, HEIGHT_BP_LG: 0
   });

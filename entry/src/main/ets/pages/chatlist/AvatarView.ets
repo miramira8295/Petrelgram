@@ -17,6 +17,9 @@ export struct AvatarView {
   @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
   @Prop isLive: boolean = false;
   @Prop livePulseExpanded: boolean = false;
+  @Prop livePulseActive: boolean = false;
+  // 论坛 72vp 窄栏展开且行有数字未读时，让出右下角给紧凑数字，不叠盖直播/自毁/在线角标。
+  @Prop suppressCornerBadge: boolean = false;
   @Prop isOnline: boolean = false;
   @Prop onlineColor: ResourceColor = COLOR_PRIMARY;
   // Animated profile photo (MPEG4 loop). Only profile pages pass this —
@@ -246,7 +249,8 @@ export struct AvatarView {
   build() {
     Stack({ alignContent: Alignment.BottomEnd }) {
       this.base();
-      if (this.isOnline && !this.isLive && this.autoDeleteTime <= 0 && !this.savedMessages) {
+      if (!this.suppressCornerBadge && this.isOnline && !this.isLive &&
+        this.autoDeleteTime <= 0 && !this.savedMessages) {
         Row()
           .width(this.avatarSize < 42 ? 12 : 14)
           .height(this.avatarSize < 42 ? 12 : 14)
@@ -255,7 +259,7 @@ export struct AvatarView {
           .borderRadius(this.avatarSize < 42 ? 6 : 7)
           .translate({ x: 1, y: 1 });
       }
-      if (this.autoDeleteTime > 0 && !this.isLive) {
+      if (!this.suppressCornerBadge && this.autoDeleteTime > 0 && !this.isLive) {
         Stack({ alignContent: Alignment.Center }) {
           Image($r('app.media.ic_auto_delete_ring'))
             .width(this.ttlRingSize())
@@ -275,33 +279,110 @@ export struct AvatarView {
         .border({ width: 1.5, color: $r('app.color.surface') })
         .translate({ x: 1, y: 1 });
       }
-      if (this.isLive) {
-        Stack({ alignContent: Alignment.Center }) {
-          Circle({ width: 22, height: 22 })
-            .fill('#442AABEE')
-            .opacity(this.livePulseExpanded ? 0.18 : 0.52)
-            .scale({
-              x: this.livePulseExpanded ? 1.12 : 0.92,
-              y: this.livePulseExpanded ? 1.12 : 0.92
-            });
-          Circle({ width: 18, height: 18 })
-            .fill('#F8FCFF')
-            .border({ width: 0.8, color: '#382A88C9' })
-            .scale({
-              x: this.livePulseExpanded ? 1.03 : 0.98,
-              y: this.livePulseExpanded ? 1.03 : 0.98
-            });
-          Row({ space: 1.5 }) {
-            Circle({ width: 2.5, height: 2.5 }).fill('#249FE8');
-            Rect({ width: 2.5, height: 8, radius: 1.25 }).fill('#249FE8');
-            Rect({ width: 2.5, height: 8, radius: 1.25 }).fill('#249FE8');
-            Circle({ width: 2.5, height: 2.5 }).fill('#249FE8');
-          }.alignItems(VerticalAlign.Center);
-        }
-        .width(22).height(22)
-        .translate({ x: 1, y: 1 });
+      if (!this.suppressCornerBadge && this.isLive) {
+        LiveAvatarPulseBadge({
+          animate: this.livePulseActive && !this.powerSaving,
+          externalExpanded: this.livePulseExpanded
+        })
+          .translate({ x: 3, y: 3 });
       }
     }
     .width(this.boxW()).height(this.boxH());
+  }
+}
+
+// 零 JS setInterval 的声明式直播角标：完全由 RenderService 合成线程执行无限交替缩放/透明，
+// 并以 renderGroup(true) 离屏缓存，不再周期性唤醒主线程或驱使 ChatRow 整行 diff。
+// 同步实现 aboutToRecycle / aboutToReuse，确保列表复用时直播呼吸波纹始终正常重启。
+@Component
+struct LiveAvatarPulseBadge {
+  @Prop @Watch('onAnimateChange') animate: boolean = false;
+  @Prop externalExpanded: boolean = false;
+  @State private pulsing: boolean = false;
+  private startTimer: number = -1;
+  private disposed: boolean = false;
+
+  aboutToAppear(): void {
+    this.disposed = false;
+    this.syncPulse();
+  }
+
+  aboutToRecycle(): void {
+    this.clearTimer();
+    this.pulsing = false;
+  }
+
+  aboutToReuse(_params: Record<string, Object>): void {
+    this.disposed = false;
+    this.pulsing = false;
+    this.syncPulse();
+  }
+
+  aboutToDisappear(): void {
+    this.disposed = true;
+    this.clearTimer();
+  }
+
+  private clearTimer(): void {
+    if (this.startTimer !== -1) {
+      clearTimeout(this.startTimer);
+      this.startTimer = -1;
+    }
+  }
+
+  private onAnimateChange(): void {
+    this.syncPulse();
+  }
+
+  private syncPulse(): void {
+    this.clearTimer();
+    if (!this.animate) {
+      this.pulsing = false;
+      return;
+    }
+    this.startTimer = setTimeout((): void => {
+      this.startTimer = -1;
+      if (!this.disposed && this.animate) {
+        this.pulsing = true;
+      }
+    }, 50);
+  }
+
+  private expanded(): boolean {
+    return this.animate ? this.pulsing : this.externalExpanded;
+  }
+
+  build() {
+    Stack({ alignContent: Alignment.Center }) {
+      Circle({ width: 22, height: 22 })
+        .fill('#442AABEE')
+        .opacity(this.expanded() ? 0.18 : 0.52)
+        .scale({
+          x: this.expanded() ? 1.12 : 0.92,
+          y: this.expanded() ? 1.12 : 0.92
+        })
+        .animation(this.animate
+          ? { duration: 900, curve: Curve.EaseInOut, iterations: -1, playMode: PlayMode.Alternate }
+          : { duration: 120, curve: Curve.EaseOut });
+      Circle({ width: 18, height: 18 })
+        .fill('#F8FCFF')
+        .border({ width: 0.8, color: '#382A88C9' })
+        .scale({
+          x: this.expanded() ? 1.03 : 0.98,
+          y: this.expanded() ? 1.03 : 0.98
+        })
+        .animation(this.animate
+          ? { duration: 900, curve: Curve.EaseInOut, iterations: -1, playMode: PlayMode.Alternate }
+          : { duration: 120, curve: Curve.EaseOut });
+      Row({ space: 1.5 }) {
+        Circle({ width: 2.5, height: 2.5 }).fill('#249FE8');
+        Rect({ width: 2.5, height: 8, radius: 1.25 }).fill('#249FE8');
+        Rect({ width: 2.5, height: 8, radius: 1.25 }).fill('#249FE8');
+        Circle({ width: 2.5, height: 2.5 }).fill('#249FE8');
+      }.alignItems(VerticalAlign.Center);
+    }
+    .width(26).height(26)
+    .renderGroup(true)
+    .accessibilityLevel('no');
   }
 }

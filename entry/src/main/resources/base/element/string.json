@@ -3046,7 +3046,7 @@
     },
     {
       "name": "ns_priority_note",
-      "value": "优先级从高到低：单个会话的设置 › 本机开关 › 上面的账号级默认设置。"
+      "value": "本机关闭某类通知后，此类会话不再提醒。本机开启时，优先使用话题或单个会话的设置，再使用账号默认值。"
     },
     {
       "name": "cb_chat_set",
@@ -10198,15 +10198,15 @@
     },
     {
       "name": "lg_code_other_device",
-      "value": "验证码已发送到你另一台设备上。"
+      "value": "请在另一台已登录的设备上查看验证码"
     },
     {
       "name": "lg_code_email",
-      "value": "验证码已发送至你的登录邮箱"
+      "value": "请查看登录邮箱"
     },
     {
       "name": "lg_code_fragment",
-      "value": "验证码已发送到 Fragment"
+      "value": "请在 Fragment 查看验证码"
     },
     {
       "name": "lg_code_telegram_or_sms",
@@ -10214,27 +10214,27 @@
     },
     {
       "name": "lg_no_resend",
-      "value": "该验证方式不支持重发"
+      "value": "此方式暂不支持重发"
     },
     {
       "name": "lg_use_telegram",
-      "value": "改用应用内消息接收验证码"
+      "value": "改用应用内消息接收"
     },
     {
       "name": "lg_use_sms",
-      "value": "改用短信接收验证码"
+      "value": "改用短信接收"
     },
     {
       "name": "lg_use_call",
-      "value": "改用电话接收验证码"
+      "value": "改用语音电话接收"
     },
     {
       "name": "lg_resend",
-      "value": "没有收到验证码？重新发送"
+      "value": "重新发送"
     },
     {
       "name": "lg_code_resent",
-      "value": "新的验证码已发送"
+      "value": "新验证码已发送"
     },
     {
       "name": "lg_enter_code",
@@ -10250,7 +10250,7 @@
     },
     {
       "name": "lg_use_other_device",
-      "value": "这台设备收不到的话，请在能收到验证码的设备上完成登录"
+      "value": "请查看其他已登录设备上的服务消息"
     },
     {
       "name": "lg_back_to_account",
@@ -10258,7 +10258,7 @@
     },
     {
       "name": "lg_invalid_phone",
-      "value": "请输入正确的手机号码"
+      "value": "请输入 4 至 15 位本地号码"
     },
     {
       "name": "lg_auth_retry_later",
@@ -10314,19 +10314,19 @@
     },
     {
       "name": "lg_qr_step1",
-      "value": "在手机上打开本应用"
+      "value": "在另一台设备上打开 Petrel"
     },
     {
       "name": "lg_qr_step2",
-      "value": "进入 设置 → 设备 → 关联桌面设备"
+      "value": "在「设置」中打开「设备」，选择「连接桌面设备」"
     },
     {
       "name": "lg_qr_step3",
-      "value": "扫描此二维码并确认登录"
+      "value": "扫描此二维码，确认登录"
     },
     {
       "name": "lg_qr_failed",
-      "value": "二维码生成失败，请改用手机号登录"
+      "value": "二维码生成失败"
     },
     {
       "name": "lg_qr_title",
@@ -10342,7 +10342,7 @@
     },
     {
       "name": "lg_password_hint",
-      "value": "此账号启用了额外密码保护，请输入两步验证密码。"
+      "value": "此账号已开启两步验证，请输入你设置的密码"
     },
     {
       "name": "lg_password",
@@ -11947,6 +11947,10 @@
     {
       "name": "app_icon_aurora",
       "value": "极光"
+    },
+    {
+      "name": "app_icon_black_orange",
+      "value": "黑橙"
     },
     {
       "name": "meow_secret_lost_reset",
@@ -19095,6 +19099,398 @@
     {
       "name": "pg_title",
       "value": "例外群"
+    },
+    {
+      "name": "banner_mention_badge",
+      "value": "提及你"
+    },
+    {
+      "name": "banner_dm_suffix",
+      "value": "私信"
+    },
+    {
+      "name": "banner_discussion_suffix",
+      "value": "讨论"
+    },
+    {
+      "name": "banner_count_n",
+      "value": "%d 条"
+    },
+    {
+      "name": "banner_dismiss_a11y",
+      "value": "收起提醒"
+    },
+    {
+      "name": "banner_msg_unavailable",
+      "value": "这条消息已不可用"
+    },
+    {
+      "name": "banner_cannot_open",
+      "value": "暂时无法打开这条消息"
+    },
+    {
+      "name": "ns_in_app_section",
+      "value": "应用内"
+    },
+    {
+      "name": "ns_in_app_banner",
+      "value": "应用内横幅"
+    },
+    {
+      "name": "ns_in_app_banner_device_sub",
+      "value": "仅在这台设备上生效"
+    },
+    {
+      "name": "ns_in_app_banner_desc",
+      "value": "打开应用时，在会话列表以外的页面显示其他会话的新消息。沿用下方通知和预览设置。"
+    },
+    {
+      "name": "lg_login_title",
+      "value": "登录 Petrel"
+    },
+    {
+      "name": "lg_get_code",
+      "value": "获取验证码"
+    },
+    {
+      "name": "lg_retry",
+      "value": "重试"
+    },
+    {
+      "name": "lg_qr_sign_in_other",
+      "value": "使用其他设备扫码登录"
+    },
+    {
+      "name": "lg_clear_search",
+      "value": "清空搜索"
+    },
+    {
+      "name": "lg_country_empty_title",
+      "value": "没有匹配的国家或地区"
+    },
+    {
+      "name": "lg_country_empty_hint",
+      "value": "试试英文名称或国际区号"
+    },
+    {
+      "name": "lg_qr_generating",
+      "value": "正在生成二维码..."
+    },
+    {
+      "name": "lg_qr_auto_refresh",
+      "value": "二维码会自动更新"
+    },
+    {
+      "name": "lg_qr_use_phone_hint",
+      "value": "请使用手机号登录"
+    },
+    {
+      "name": "lg_qr_please_wait",
+      "value": "请稍候"
+    },
+    {
+      "name": "lg_code_title_sms",
+      "value": "输入短信验证码"
+    },
+    {
+      "name": "lg_code_title_sms_text",
+      "value": "输入短信中的文字"
+    },
+    {
+      "name": "lg_code_title_email",
+      "value": "输入邮箱验证码"
+    },
+    {
+      "name": "lg_code_title_call",
+      "value": "接听验证电话"
+    },
+    {
+      "name": "lg_code_title_flash_call",
+      "value": "留意验证来电"
+    },
+    {
+      "name": "lg_code_title_missed_call",
+      "value": "查看未接来电"
+    },
+    {
+      "name": "lg_code_sms_sent_label",
+      "value": "短信已发送至"
+    },
+    {
+      "name": "lg_code_sms_text_hint",
+      "value": "请按短信原文输入单词或短语"
+    },
+    {
+      "name": "lg_code_sms_text_hint_letter",
+      "value": "请按短信原文输入以「%1$s」开头的单词或短语"
+    },
+    {
+      "name": "lg_code_sms_text_placeholder",
+      "value": "输入短信中的单词或短语"
+    },
+    {
+      "name": "lg_code_email_sent_label",
+      "value": "验证码已发送至"
+    },
+    {
+      "name": "lg_code_call_hint",
+      "value": "请接听来电，输入语音播报的验证码"
+    },
+    {
+      "name": "lg_code_flash_call_hint",
+      "value": "请留意闪呼，按来电提示完成验证"
+    },
+    {
+      "name": "lg_code_missed_call_digits",
+      "value": "请输入未接来电号码的末 %1$s 位"
+    },
+    {
+      "name": "lg_code_missed_call_hint",
+      "value": "请查看未接来电并输入提示的数字"
+    },
+    {
+      "name": "lg_code_sent_generic",
+      "value": "请查看发送到此号码的验证码"
+    },
+    {
+      "name": "lg_code_a11y_progress",
+      "value": "验证码输入框，共 %1$d 位，已输入 %2$d 位"
+    },
+    {
+      "name": "lg_change_phone",
+      "value": "更换手机号"
+    },
+    {
+      "name": "lg_change_phone_title",
+      "value": "更换手机号？"
+    },
+    {
+      "name": "lg_change_phone_body",
+      "value": "将结束本次验证，返回手机号页面。重新获取后，请使用新的验证码。"
+    },
+    {
+      "name": "lg_change_phone_confirm",
+      "value": "返回修改手机号"
+    },
+    {
+      "name": "lg_change_phone_cancel",
+      "value": "继续验证"
+    },
+    {
+      "name": "lg_sign_in",
+      "value": "登录"
+    },
+    {
+      "name": "lg_password_hint_value",
+      "value": "密码提示：%1$s"
+    },
+    {
+      "name": "lg_forgot_password",
+      "value": "忘记密码？"
+    },
+    {
+      "name": "lg_recovery_title",
+      "value": "找回密码"
+    },
+    {
+      "name": "lg_recovery_body_email",
+      "value": "若账号已绑定恢复邮箱，可向 %1$s 发送恢复码。"
+    },
+    {
+      "name": "lg_recovery_body_generic",
+      "value": "可向已绑定的恢复邮箱发送恢复码。"
+    },
+    {
+      "name": "lg_recovery_send",
+      "value": "发送恢复码"
+    },
+    {
+      "name": "lg_recovery_continue_password",
+      "value": "继续输入密码"
+    },
+    {
+      "name": "lg_recovery_code_sent",
+      "value": "恢复码已发送至恢复邮箱"
+    },
+    {
+      "name": "lg_recovery_code_placeholder",
+      "value": "输入邮箱收到的恢复码"
+    },
+    {
+      "name": "lg_recovery_new_password_placeholder",
+      "value": "新密码（留空则移除两步验证）"
+    },
+    {
+      "name": "lg_recovery_submit",
+      "value": "验证并重置登录"
+    },
+    {
+      "name": "lg_register_subtitle",
+      "value": "填写你的姓名，方便联系人认出你"
+    },
+    {
+      "name": "lg_first_name_label",
+      "value": "名"
+    },
+    {
+      "name": "lg_last_name_label",
+      "value": "姓"
+    },
+    {
+      "name": "lg_required",
+      "value": "必填"
+    },
+    {
+      "name": "lg_optional",
+      "value": "选填"
+    },
+    {
+      "name": "lg_read_terms",
+      "value": "阅读服务条款"
+    },
+    {
+      "name": "lg_terms_sheet_title",
+      "value": "服务条款"
+    },
+    {
+      "name": "lg_terms_back_to_form",
+      "value": "返回填写"
+    },
+    {
+      "name": "lg_err_phone_invalid",
+      "value": "手机号格式不正确，请核对后重试"
+    },
+    {
+      "name": "lg_err_phone_banned",
+      "value": "该手机号已被停用，无法登录"
+    },
+    {
+      "name": "lg_err_phone_flood",
+      "value": "该手机号尝试次数过多，请稍后再试"
+    },
+    {
+      "name": "lg_err_code_invalid",
+      "value": "验证码有误，请重新输入"
+    },
+    {
+      "name": "lg_err_code_expired",
+      "value": "验证码已过期，请获取新验证码"
+    },
+    {
+      "name": "lg_err_password_invalid",
+      "value": "密码不正确，请重新输入"
+    },
+    {
+      "name": "lg_err_recovery_invalid",
+      "value": "恢复码无效，请核对后重试"
+    },
+    {
+      "name": "lg_err_recovery_expired",
+      "value": "恢复码已过期，请重新发送"
+    },
+    {
+      "name": "lg_err_flood_wait",
+      "value": "请求过于频繁，请稍后再试"
+    },
+    {
+      "name": "lg_err_connection_failed",
+      "value": "暂时无法连接，请检查网络或代理设置"
+    },
+    {
+      "name": "lg_recovery_sent_email",
+      "value": "恢复码已发送至 %s，请查收邮箱并设置新密码。"
+    },
+    {
+      "name": "lg_recovery_sent_generic",
+      "value": "恢复码已发送至您的恢复邮箱，请输入恢复码并设置新密码。"
+    },
+    {
+      "name": "lg_recovery_new_pw_label",
+      "value": "新密码"
+    },
+    {
+      "name": "lg_recovery_confirm_pw_label",
+      "value": "确认新密码"
+    },
+    {
+      "name": "lg_recovery_pw_rule",
+      "value": "默认需要设置新的两步验证密码；如确需关闭两步验证，请使用下方独立入口。"
+    },
+    {
+      "name": "lg_recovery_set_and_sign_in",
+      "value": "设置新密码并登录"
+    },
+    {
+      "name": "lg_recovery_err_pw_empty",
+      "value": "请输入新的两步验证密码"
+    },
+    {
+      "name": "lg_recovery_err_pw_mismatch",
+      "value": "两次输入的新密码不一致"
+    },
+    {
+      "name": "lg_recovery_remove_2fa",
+      "value": "移除两步验证"
+    },
+    {
+      "name": "lg_recovery_remove_title",
+      "value": "移除两步验证？"
+    },
+    {
+      "name": "lg_recovery_remove_body",
+      "value": "移除后，此账号将不再受两步验证密码保护，仅凭验证码即可登录。确定要移除并登录吗？"
+    },
+    {
+      "name": "lg_recovery_remove_confirm",
+      "value": "确认移除并登录"
+    },
+    {
+      "name": "lg_err_recovery_na",
+      "value": "此账号未设置恢复邮箱，无法通过邮箱找回密码，请继续输入原密码。"
+    },
+    {
+      "name": "lg_preparing_qr",
+      "value": "正在准备二维码…"
+    },
+    {
+      "name": "lg_retry_qr",
+      "value": "重试扫码"
+    },
+    {
+      "name": "lg_region_auto_switched",
+      "value": "已按号码自动切换地区至 %s"
+    },
+    {
+      "name": "lg_unsupported_email_notice",
+      "value": "此账号当前需要完成独立邮箱登录验证，本版本暂未提供该页面。请使用已登录设备或官方客户端完成，或切换其他账号。"
+    },
+    {
+      "name": "lg_unsupported_premium_notice",
+      "value": "Telegram 要求此账号先完成 Premium 验证后才能继续登录，本版本暂未提供该页面。请使用官方客户端完成或切换其他账号。"
+    },
+    {
+      "name": "lg_resending",
+      "value": "正在重新发送…"
+    },
+    {
+      "name": "lg_code_sms_text_hint_word",
+      "value": "请输入短信中以「%s」开头的短语"
+    },
+    {
+      "name": "lg_code_flash_call_placeholder",
+      "value": "输入来电号码"
+    },
+    {
+      "name": "lg_use_flash_call",
+      "value": "改用闪呼验证接收"
+    },
+    {
+      "name": "lg_use_missed_call",
+      "value": "改用未接来电接收"
+    },
+    {
+      "name": "lg_qr_step2_fmt",
+      "value": "进入「设置」→「设备」→「%s」"
     }
   ]
 }

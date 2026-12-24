@@ -786,9 +786,11 @@ export class VideoStreamSession {
     const done: boolean = (local['is_downloading_completed'] as boolean | undefined) ?? false;
     if (done && this.totalSize > 0) {
       this.addRange(0, this.totalSize);
-    } else if (downloaded > 0 && prefix <= 0 && downloadOffset === 0 && this.ranges.length === 0) {
-      this.addRange(0, downloaded);
     }
+    // 注意：绝不能在 downloaded_prefix_size === 0 时用 downloaded_size 伪造 [0, downloaded)！
+    // TDLib 的 downloaded_size 是文件内所有离散分片的总和（可能来自尾块或并行乱序分片），
+    // 并非从偏移 0 开始的连续有效前缀；伪造该段会让 MP4 探测与 FFmpeg 直接读到稀疏全零洞，
+    // 立即报 AVERROR_INVALIDDATA (-1094995529) 并错误切去拉尾块。
 
     const totalNow: number = this.totalBufferedBytes();
     const now: number = Date.now();

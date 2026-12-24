@@ -674,6 +674,60 @@
           "value": "오늘 남은 무료 검색 %d회"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d초 후 문자(SMS)로 받을 수 있습니다"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d초 후 음성 통화로 받을 수 있습니다"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d초 후 앱 내 메시지로 받을 수 있습니다"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "요청이 너무 많습니다. %d초 후 다시 시도해 주세요"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d초 후 플래시 콜로 인증 가능"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "%d초 후 부재중 전화로 인증 가능"
+        }
+      ]
     }
   ]
 }

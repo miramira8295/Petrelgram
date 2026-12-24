@@ -85,7 +85,9 @@ function load(name) {
 load('util/notifyRate');
 load('util/notificationText');
 load('util/notificationPresence');
+load('util/messageTopicScope');
 load('util/notificationFilter');
+load('util/inAppBannerSink');
 load('store/ChatEntry');
 load('store/ListKey');
 const { NotificationService, AccountMessageNotices } = load('services/NotificationService');

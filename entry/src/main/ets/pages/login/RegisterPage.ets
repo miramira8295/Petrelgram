@@ -1,37 +1,49 @@
-import {
-  canReturnToPreviousTdAccount, getAuthService, returnToPreviousTdAccount
-} from '../../tdkit/Globals';
+import { canReturnToPreviousTdAccount, getAuthService } from '../../tdkit/Globals';
 import { TdError } from '../../tdkit/TdTypes';
-import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
-import { LoginHero } from './LoginHero';
+import {
+  COLOR_PRIMARY, COLOR_TEXT_PRIMARY
+} from '../../util/theme';
+import { APPEARANCE_EPOCH } from '../../util/appearance';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { authErrorText } from '../../util/authErrorText';
+import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
+import { computeLoginLayout, LoginLayoutMetrics } from '../../util/loginLayoutModel';
+import { LoginArtwork } from './LoginArtwork';
+import { loginOnAccentColor, LoginStatusBanner } from './LoginUiParts';
 
-// 号码尚未注册 Telegram 时走到这里（authorizationStateWaitRegistration）。
-// 此前没有这个页面，该状态映射不到任何 stage，界面会停在验证码页毫无反应 ——
-// 用户只会觉得"验证码输对了但没下文"。
-//
-// 服务条款必须展示并显式同意：它是 Telegram 注册流程的一部分，不是可选的礼貌。
 @Preview
 @Component
 export struct RegisterPage {
-  // 窗口是全屏沉浸的（EntryAbility.setWindowLayoutFullScreen），页面自己让出
-  // 状态栏高度，否则标题会压在时钟和信号图标底下。
-  @StorageProp('topSafeHeight') topSafe: number = 0;
-  @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
-  @State firstName: string = '';
-  @State lastName: string = '';
-  @State termsText: string = '';
-  @State minUserAge: number = 0;
-  @State agreed: boolean = false;
-  @State errorText: string = '';
-  @State busy: boolean = false;
+  @StorageProp(MATERIAL_EPOCH) private materialEpoch: number = 0;
+  @StorageProp(APPEARANCE_EPOCH) private appearanceEpoch: number = 0;
+  @StorageProp('topSafeHeight') private topSafe: number = 0;
+  @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp('screenWidthVp') private screenWidthVp: number = 402;
+  @StorageProp('screenHeightVp') private screenHeightVp: number = 844;
+  @StorageProp('keyboardHeightVp') private keyboardHeightVp: number = 0;
+  @StorageProp(LANGUAGE_EPOCH) private langEpoch: number = 0;
+
+  @State private firstName: string = '';
+  @State private lastName: string = '';
+  @State private termsText: string = '';
+  @State private minUserAge: number = 0;
+  @State private agreed: boolean = false;
+  @State private termsSheetOpen: boolean = false;
+  @State private errorText: string = '';
+  @State private busy: boolean = false;
+
+  private disposed: boolean = false;
 
   aboutToAppear(): void {
+    this.disposed = false;
     const auth = getAuthService();
     this.termsText = auth.getTermsOfServiceText();
     this.minUserAge = auth.getTermsMinUserAge();
+  }
+
+  aboutToDisappear(): void {
+    this.disposed = true;
   }
 
   private canSubmit(): boolean {
@@ -44,10 +56,14 @@ export struct RegisterPage {
     this.errorText = '';
     getAuthService().registerUser(this.firstName.trim(), this.lastName.trim())
       .catch((caught: TdError): void => {
-        this.errorText = authErrorText(caught.message);
+        if (!this.disposed) {
+          this.errorText = authErrorText(caught.message);
+        }
       })
       .finally((): void => {
-        this.busy = false;
+        if (!this.disposed) {
+          this.busy = false;
+        }
       });
   }
 
@@ -58,113 +74,256 @@ export struct RegisterPage {
       : str('lg_terms');
   }
 
-  // str() 出来的是普通字符串，节点只有在构建时读过某个状态才会随它重建。
-  // langEpoch 光声明不读，切语言时这些文案纹丝不动 —— 经这里显式读一次。
-  private label(key: string): string {
-    void this.langEpoch;
-    return str(key);
+  private layoutMetrics(): LoginLayoutMetrics {
+    return computeLoginLayout({
+      screenWidthVp: this.screenWidthVp,
+      screenHeightVp: this.screenHeightVp,
+      keyboardHeightVp: this.keyboardHeightVp,
+      topSafeVp: this.topSafe,
+      bottomSafeVp: this.bottomSafe,
+      hasTopChrome: canReturnToPreviousTdAccount()
+    });
+  }
+
+  private accentColor(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
+  }
+
+  private onAccentColor(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.White : loginOnAccentColor(COLOR_PRIMARY);
   }
 
   @Builder
-  private nameField(placeholder: string, value: string, required: boolean,
-    onInput: (v: string) => void) {
-    TextInput({ text: value, placeholder: placeholder })
-      .fontSize(17).fontColor(COLOR_TEXT_PRIMARY)
-      .placeholderColor(COLOR_TEXT_SECONDARY)
-      .caretColor(COLOR_PRIMARY)
-      .backgroundColor($r('app.color.surface'))
-      .borderRadius(13)
-      .border({
-        width: 1,
-        color: required && this.errorText !== '' ? '#FF3B30' : '#263390EC'
-      })
-      .width('100%').height(54)
-      .padding({ left: 14, right: 12 })
-      .enterKeyType(EnterKeyType.Next)
-      .onChange((v: string): void => {
-        onInput(v);
-        this.errorText = '';
-      });
+  private termsSheet() {
+    Column({ space: 14 }) {
+      Stack({ alignContent: Alignment.Center }) {
+        Text($r('app.string.lg_terms_sheet_title'))
+          .fontSize(18).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
+        Row() {
+          Blank();
+          Button({ type: ButtonType.Normal, stateEffect: true }) {
+            SymbolGlyph($r('sys.symbol.xmark'))
+              .fontSize(17).fontColor([$r('app.color.login_secondary_text')]);
+          }
+          .width(44).height(44)
+          .backgroundColor(Color.Transparent)
+          .accessibilityText($r('app.string.close'))
+          .onClick((): void => { this.termsSheetOpen = false; });
+        }
+        .width('100%');
+      }
+      .width('100%')
+      .height(44);
+
+      Scroll() {
+        Text(this.termsText)
+          .fontSize(14)
+          .fontColor(COLOR_TEXT_PRIMARY)
+          .lineHeight(22)
+          .width('100%');
+      }
+      .width('100%')
+      .layoutWeight(1)
+      .padding(16)
+      .borderRadius(16)
+      .backgroundColor($r('app.color.login_card_bg'))
+      .scrollBar(BarState.Auto)
+      .align(Alignment.Top);
+
+      // 仅关闭阅读抽屉返回表单，保留姓名，严禁自动勾选同意（见 UED §05）。
+      Button($r('app.string.lg_terms_back_to_form'))
+        .width('100%')
+        .height(this.layoutMetrics().primaryButtonHeightVp)
+        .fontSize(16).fontWeight(FontWeight.Medium)
+        .fontColor(this.onAccentColor())
+        .backgroundColor(this.accentColor())
+        .borderRadius(17)
+        .onClick((): void => { this.termsSheetOpen = false; });
+    }
+    .width('100%').height('100%')
+    .padding({ left: 20, right: 20, top: 8, bottom: 18 + this.bottomSafe });
   }
 
   build() {
     Scroll() {
       Column({ space: 14 }) {
-        LoginHero({ active: this.firstName !== '' });
+        if (this.layoutMetrics().heroVisible) {
+          LoginArtwork({
+            kind: 'user',
+            artWidth: this.layoutMetrics().artworkWidthVp,
+            artHeight: this.layoutMetrics().artworkHeightVp
+          });
+        }
 
-        Text($r('app.string.lg_create_account'))
-          .fontSize(27).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
-        Text($r('app.string.lg_no_account_yet'))
-          .fontSize(14).fontColor(COLOR_TEXT_SECONDARY)
-          .textAlign(TextAlign.Center).lineHeight(21)
-          .padding({ left: 18, right: 18 });
+        Column({ space: 6 }) {
+          Text($r('app.string.lg_create_account'))
+            .fontSize(this.layoutMetrics().titleFontFp)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .textAlign(TextAlign.Center);
+          Text($r('app.string.lg_register_subtitle'))
+            .fontSize(this.layoutMetrics().subtitleFontFp)
+            .fontColor($r('app.color.login_secondary_text'))
+            .textAlign(TextAlign.Center)
+            .lineHeight(22)
+            .padding({ left: 8, right: 8 });
+        }
+        .width('100%')
+        .margin({ bottom: 6 });
 
-        this.nameField(this.label('ct_first_name'), this.firstName, true,
-          (v: string): void => { this.firstName = v; });
-        this.nameField(this.label('lg_last_name_optional'), this.lastName, false,
-          (v: string): void => { this.lastName = v; });
-
-        if (this.termsText !== '') {
-          Scroll() {
-            Text(this.termsText)
-              .fontSize(12.5).fontColor(COLOR_TEXT_SECONDARY).lineHeight(19)
-              .width('100%');
+        // 分组圆角姓名卡片（名必填 / 姓选填）
+        Column() {
+          Row({ space: 12 }) {
+            Text($r('app.string.lg_first_name_label'))
+              .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+              .constraintSize({ minWidth: 36 });
+            TextInput({ text: this.firstName, placeholder: $r('app.string.lg_required') })
+              .id('telegram_login_first_name')
+              .contentType(ContentType.PERSON_FIRST_NAME)
+              .fontSize(16).fontColor(COLOR_TEXT_PRIMARY)
+              .placeholderColor($r('app.color.login_secondary_text'))
+              .caretColor(this.accentColor())
+              .backgroundColor(Color.Transparent)
+              .height(this.layoutMetrics().inputRowHeightVp)
+              .layoutWeight(1)
+              .enterKeyType(EnterKeyType.Next)
+              .onChange((v: string): void => {
+                this.firstName = v;
+                this.errorText = '';
+              })
+              .onSubmit((): void => {
+                focusControl.requestFocus('telegram_login_last_name');
+              });
           }
-          .width('100%').height(160)
-          .padding(12)
-          .backgroundColor($r('app.color.surface'))
-          .borderRadius(13)
-          .scrollBar(BarState.Auto)
-          .align(Alignment.Top);
+          .width('100%')
+          .height(this.layoutMetrics().inputRowHeightVp)
+          .padding({ left: 16, right: 14 })
+          .alignItems(VerticalAlign.Center);
+
+          Divider()
+            .strokeWidth(0.7)
+            .color($r('app.color.divider'))
+            .margin({ left: 16, right: 16 });
+
+          Row({ space: 12 }) {
+            Text($r('app.string.lg_last_name_label'))
+              .fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+              .constraintSize({ minWidth: 36 });
+            TextInput({ text: this.lastName, placeholder: $r('app.string.lg_optional') })
+              .id('telegram_login_last_name')
+              .contentType(ContentType.PERSON_LAST_NAME)
+              .fontSize(16).fontColor(COLOR_TEXT_PRIMARY)
+              .placeholderColor($r('app.color.login_secondary_text'))
+              .caretColor(this.accentColor())
+              .backgroundColor(Color.Transparent)
+              .height(this.layoutMetrics().inputRowHeightVp)
+              .layoutWeight(1)
+              .enterKeyType(EnterKeyType.Done)
+              .onChange((v: string): void => {
+                this.lastName = v;
+                this.errorText = '';
+              })
+              .onSubmit((): void => this.submit());
+          }
+          .width('100%')
+          .height(this.layoutMetrics().inputRowHeightVp)
+          .padding({ left: 16, right: 14 })
+          .alignItems(VerticalAlign.Center);
+        }
+        .width('100%')
+        .borderRadius(19)
+        .backgroundColor($r('app.color.login_card_bg'))
+        .border({
+          width: this.errorText !== '' ? 1.2 : 0,
+          color: $r('app.color.login_err')
+        });
+
+        // 有服务条款正文时才展示完整阅读入口（无正文时不渲染空入口）。
+        if (this.termsText !== '') {
+          Row() {
+            Blank();
+            Row({ space: 2 }) {
+              Text($r('app.string.lg_read_terms'))
+                .fontSize(14).fontWeight(FontWeight.Medium).fontColor(this.accentColor());
+              SymbolGlyph($r('sys.symbol.chevron_right'))
+                .fontSize(13).fontColor([this.accentColor()]);
+            }
+            .constraintSize({ minHeight: 44 })
+            .padding({ left: 8, right: 4 })
+            .alignItems(VerticalAlign.Center)
+            .onClick((): void => { this.termsSheetOpen = true; });
+          }
+          .width('100%');
         }
 
         Row({ space: 10 }) {
           Checkbox()
             .select(this.agreed)
-            .selectedColor(COLOR_PRIMARY)
+            .selectedColor(this.accentColor())
+            .shape(CheckBoxShape.ROUNDED_SQUARE)
             .onChange((checked: boolean): void => { this.agreed = checked; });
           Text(this.agreementLabel())
-            .fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+            .fontSize(14).fontColor($r('app.color.login_secondary_text'))
+            .lineHeight(20)
             .layoutWeight(1);
         }
         .width('100%')
-        .alignItems(VerticalAlign.Center);
+        .constraintSize({ minHeight: 44 })
+        .alignItems(VerticalAlign.Center)
+        .onClick((): void => { this.agreed = !this.agreed; });
 
         if (this.errorText !== '') {
-          Text(this.errorText)
-            .width('100%').fontSize(13).fontColor('#FF3B30')
-            .padding({ left: 4, right: 4 });
+          LoginStatusBanner({ message: this.errorText, tone: 'error' });
         }
 
-        Button(this.busy ? $r('app.string.lg_creating') : $r('app.string.lg_create_account'))
-          .width('100%').height(50)
-          .fontSize(16).fontWeight(FontWeight.Medium)
-          .backgroundColor(COLOR_PRIMARY).borderRadius(14)
-          .enabled(this.canSubmit())
-          .onClick((): void => this.submit());
-
-        if (canReturnToPreviousTdAccount()) {
-          Button($r('app.string.lg_back_to_account'))
-            .width('100%').height(45)
-            .fontColor(COLOR_TEXT_SECONDARY)
-            .backgroundColor(Color.Transparent)
-            .enabled(!this.busy)
-            .onClick((): void => {
-              this.busy = true;
-              returnToPreviousTdAccount().catch((caught: Error): void => {
-                this.errorText = authErrorText(caught.message);
-                this.busy = false;
-              });
-            });
+        Button({ type: ButtonType.Normal, stateEffect: true }) {
+          Row({ space: 8 }) {
+            if (this.busy) {
+              LoadingProgress().width(18).height(18).color(this.onAccentColor());
+            }
+            Text(this.busy ? $r('app.string.lg_creating') : $r('app.string.lg_create_account'))
+              .fontSize(17)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(
+                (!this.busy && !this.canSubmit())
+                  ? $r('app.color.login_disabled_text')
+                  : this.onAccentColor()
+              );
+          }
+          .justifyContent(FlexAlign.Center);
         }
+        .width('100%')
+        .height(this.layoutMetrics().primaryButtonHeightVp)
+        .backgroundColor(
+          (!this.busy && !this.canSubmit())
+            ? $r('app.color.login_disabled_bg')
+            : this.accentColor()
+        )
+        .borderRadius(17)
+        .margin({ top: 4 })
+        .enabled(this.canSubmit())
+        .onClick((): void => this.submit());
       }
       .width('100%')
-      .constraintSize({ maxWidth: 430 })
-      .padding({ left: 24, right: 24, top: this.topSafe + 28, bottom: 28 });
+      .constraintSize({ maxWidth: this.layoutMetrics().maxFormWidthVp })
+      .padding({
+        left: this.layoutMetrics().sidePaddingVp,
+        right: this.layoutMetrics().sidePaddingVp,
+        top: this.layoutMetrics().topContentPaddingVp,
+        bottom: this.layoutMetrics().bottomContentPaddingVp
+      });
     }
     .width('100%').height('100%')
     .align(Alignment.Top)
     .scrollBar(BarState.Off)
-    .backgroundColor($r('app.color.page_bg'));
+    .edgeEffect(EdgeEffect.Spring)
+    .backgroundColor($r('app.color.login_bg'))
+    .bindSheet($$this.termsSheetOpen, this.termsSheet(), {
+      height: '72%',
+      backgroundColor: $r('app.color.login_bg'),
+      dragBar: true,
+      blurStyle: containerBlur('dialog'),
+      systemMaterial: overlayMaterial('dialog')
+    });
   }
 }

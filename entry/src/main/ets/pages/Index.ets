@@ -2,6 +2,10 @@ import { showToast } from '../util/toast';
 import { collapseFloatingVideo } from '../util/floatingVideoRuntime';
 import { installPipFallbackViewer } from './chat/VideoPipRestoreOverlay';
 import { installMiniAppOverlayHost } from './web/MiniAppOverlayHost';
+import { installInAppBannerHost } from './common/InAppBannerHost';
+import {
+  acquireBannerQuietReason, setAppAuthReady, setBannerActiveAccountSlot, triggerBannerHardClear
+} from '../services/InAppBannerContext';
 import { installTelegramTargetPicker } from './common/TelegramTargetPickerSheet';
 import { accountRegistry, TdAccountSummary } from '../tdkit/AccountRegistry';
 import { notifySlotAction, NOTIFY_DROP, NOTIFY_SWITCH } from '../util/notifySlot';
@@ -17,6 +21,8 @@ import { PhoneNumberPage } from './login/PhoneNumberPage';
 import { CodePage } from './login/CodePage';
 import { PasswordPage } from './login/PasswordPage';
 import { RegisterPage } from './login/RegisterPage';
+import { loginStageTransition } from './login/LoginUiParts';
+import { overlayBackdropBlur } from '../util/overlayMaterial';
 import { QrLoginPage } from './login/QrLoginPage';
 import { MainScreen } from './main/MainScreen';
 import { MainScreenPoolHost } from './main/MainScreenPoolHost';
@@ -86,6 +92,7 @@ struct Index {
   @State private shareInitialCapacityChatId: number = 0;
   @State private shareCapacityNonce: number = 0;
   private shareSheetOff: (() => void) | null = null;
+  private releaseShareBannerQuiet: (() => void) | null = null;
   private shareSheetBackHandler: (() => boolean) | null = null;
   private shareSheetPayload: SharedPayload | null = null;
   private shareSheetBatchId: number = 0;
@@ -101,6 +108,7 @@ struct Index {
   aboutToAppear(): void {
     installPipFallbackViewer();
     installMiniAppOverlayHost();
+    installInAppBannerHost();
     installTelegramTargetPicker();
     this.bindAuthService();
     this.offConn = getTdClient().onUpdate('updateConnectionState', (u: TdObject): void => {
@@ -131,9 +139,13 @@ struct Index {
       this.offAuth();
       this.offAuth = null;
     }
+    this.releaseShareBannerQuiet?.();
+    this.releaseShareBannerQuiet = null;
   }
 
   private onTdSessionEpoch(): void {
+    triggerBannerHardClear();
+    setBannerActiveAccountSlot(getActiveTdAccountSlot());
     forgetAccountStacks();
     this.bindAuthService();
     // Account switching replaces the TDLib client while the Ability can stay in
@@ -176,11 +188,14 @@ struct Index {
       this.consumeDownloadCenter();
       if (s === AuthStage.Ready) {
         this.hadReadySession = true;
+        setBannerActiveAccountSlot(getActiveTdAccountSlot());
+        setAppAuthReady(true);
         // 续上上次没缓存完的后台缓存（services/BackgroundCache，每个进程只跑一次），并绑定活跃上传后台保活。
         const hostCtx = this.getUIContext().getHostContext() as common.UIAbilityContext;
         resumeBackgroundCachesOnce(hostCtx);
         uploadKeepAlive.bind(hostCtx, getTdClient());
       } else if (s === AuthStage.LoggedOut) {
+        setAppAuthReady(false);
         // 真退登：无条件抹掉磁盘上的名单并收起系统分享抽屉，避免浮在登录页之上。
         this.hadReadySession = false;
         this.dismissShareSheet();
@@ -284,9 +299,14 @@ struct Index {
 
   private onShareSheetChanged(): void {
     if (this.showShareSheet && !this.shareSheetSuspended) {
+      if (this.releaseShareBannerQuiet === null) {
+        this.releaseShareBannerQuiet = acquireBannerQuietReason('share');
+      }
       this.registerShareSheetDismiss();
       return;
     }
+    this.releaseShareBannerQuiet?.();
+    this.releaseShareBannerQuiet = null;
     this.detachShareSheetDismiss();
     if (!this.showShareSheet) {
       this.shareSheetBackHandler = null;
@@ -599,14 +619,19 @@ struct Index {
           LoadingProgress().width(48).height(48)
         } else if (this.stage === AuthStage.WaitPhone) {
           PhoneNumberPage()
+            .transition(loginStageTransition(false))
         } else if (this.stage === AuthStage.WaitQrCode) {
           QrLoginPage()
+            .transition(loginStageTransition(true))
         } else if (this.stage === AuthStage.WaitCode) {
           CodePage()
+            .transition(loginStageTransition(true))
         } else if (this.stage === AuthStage.WaitPassword) {
           PasswordPage()
+            .transition(loginStageTransition(true))
         } else if (this.stage === AuthStage.WaitRegistration) {
           RegisterPage()
+            .transition(loginStageTransition(true))
         } else if (this.stage === AuthStage.Ready) {
           if (globalReusePoolAvailable()) {
             MainScreenPoolHost()
@@ -617,6 +642,7 @@ struct Index {
           // LoggedOut 与其余情况都回到手机号登录页。上面那条 isStartupStage
           // 已经把"还没有界面可画"的阶段挑走了，走到这里的一定是有界面的。
           PhoneNumberPage()
+            .transition(loginStageTransition(false))
         }
       }
       .width('100%')
@@ -684,16 +710,29 @@ struct Index {
       }
 
       if (this.isAddingAccount() && !this.tdAccountSwitching) {
-        Row({ space: 5 }) {
-          SymbolGlyph($r('sys.symbol.chevron_left'))
-            .fontSize(23).fontColor([COLOR_TEXT_PRIMARY]);
-          Text($r('app.string.ar_back_to_account'))
-            .fontSize(15).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY);
+        Row() {
+          Row({ space: 4 }) {
+            SymbolGlyph($r('sys.symbol.chevron_left'))
+              .fontSize(17).fontColor([COLOR_TEXT_PRIMARY]);
+            Text($r('app.string.ar_back_to_account'))
+              .fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+              .maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis })
+              .constraintSize({ maxWidth: '100%' });
+          }
+          .height(40)
+          .constraintSize({ minWidth: 44, minHeight: 40, maxWidth: 'calc(100% - 88vp)' })
+          .padding({ left: 10, right: 14 })
+          .borderRadius(20)
+          .backgroundColor($r('app.color.login_pill_bg'))
+          .backdropBlur(overlayBackdropBlur('bar') > 0 ? 12 : 0)
+          .border({ width: 0.8, color: $r('app.color.login_pill_border') })
+          .shadow({ radius: 10, color: '#10000000', offsetY: 2 });
         }
-        .height(42)
-        .padding({ left: 8, right: 12 })
-        .margin({ left: 8, top: 4 })
-        .borderRadius(21)
+        .constraintSize({ minWidth: 44, minHeight: 44 })
+        .padding({ left: 16, top: 6, bottom: 2 })
+        .alignItems(VerticalAlign.Center)
+        .accessibilityText($r('app.string.ar_back_to_account'))
         .onClick((): void => this.returnToOriginalAccount());
       }
 

@@ -266,6 +266,8 @@ export const POWER_BOOLEAN_TRUE_EFFECT_DEFAULTS: string[] = [
 export const KEY_NOTIFY_PRIVATE: string = 'notifyPrivate';
 export const KEY_NOTIFY_GROUP: string = 'notifyGroup';
 export const KEY_NOTIFY_CHANNEL: string = 'notifyChannel';
+// 本机应用内横幅总开关（默认开启，作用于本机所有账号，不受账号通知重置影响）。
+export const KEY_IN_APP_BANNER_ENABLED: string = 'inAppBannerEnabled';
 
 // 自定义 Web Push 中转通道。默认关闭，且必须先接受风险说明才能打开 ——
 // 这条链路会把消息预览明文交给用户自建的服务器，不能默默生效。
@@ -466,6 +468,7 @@ const DATA_BOOLEAN_TRUE_DEFAULTS: string[] = [
   KEY_NOTIFY_PRIVATE,
   KEY_NOTIFY_GROUP,
   KEY_NOTIFY_CHANNEL,
+  KEY_IN_APP_BANNER_ENABLED,
   // 音乐/语音/直播默认续播（符合平台惯例）；视频默认不续播。
   KEY_BG_PLAY_MUSIC,
   KEY_BG_PLAY_VOICE,

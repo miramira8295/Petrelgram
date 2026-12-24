@@ -1,4 +1,5 @@
 import { ChatListRowState, ChatRowFlags } from './ChatListRowState';
+import { computePinnedBoundaries, isNarrowChatListWidth } from '../../util/chatRowPresentation';
 import { FOLDER_TAGS_ENABLED, FolderInfo } from '../../store/FolderStore';
 import { ChatListSubscription } from '../../store/ChatListSubscription';
 import { homeCardMarginVp } from '../../util/pageMargin';
@@ -472,13 +473,17 @@ export struct ChatListView {
     const chatIds: number[] = items.map((item: ChatEntry): number => item.id);
     const memberships: Map<number, number[]> = store.folderIdsForChats(folderIds, chatIds);
     const archived: Set<number> = store.listMembership('archive', chatIds);
+    const pinnedList: boolean[] = items.map((item: ChatEntry): boolean => store.isPinned(listKey, item.id));
+    const boundaries: boolean[] = computePinnedBoundaries(pinnedList);
     const flags: ChatRowFlags[] = [];
-    for (const item of items) {
+    for (let i = 0; i < items.length; i++) {
+      const item: ChatEntry = items[i];
       const inFolders: number[] = memberships.get(item.id) ?? EMPTY_FOLDER_IDS;
       flags.push({
-        pinned: store.isPinned(listKey, item.id),
+        pinned: pinnedList[i],
         archived: archived.has(item.id),
-        folderIds: inFolders
+        folderIds: inFolders,
+        pinnedBoundary: boundaries[i]
       });
     }
     return flags;
@@ -768,6 +773,7 @@ export struct ChatListView {
       ChatRow({
         openInDetail: this.openChatId !== 0 && this.openChatId === item.snapshot.chat.id,
         compact: !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait),
+        narrow: isNarrowChatListWidth(this.screenW),
         continuousPanel: this.continuousPanel,
         row: item,
         listKey: this.listKey,

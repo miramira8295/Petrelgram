@@ -57,6 +57,7 @@ function setup() {
     KEY_POWER_SMOOTH_TRANSITIONS: 'smooth', Curve: { EaseOut: 'easeOut' },
     powerAnimationDuration: (_, duration) => duration,
     closeLeftPane: () => false,
+    notifyBannerContextChanged: () => {},
     getCallSession: () => ({ current: () => ({ phase: 'idle' }) }),
     chatListInForeground: () => true,
     requestChatListFlush: () => {},

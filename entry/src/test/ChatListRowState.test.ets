@@ -73,5 +73,15 @@ export default function chatListRowStateTest() {
       }
       expect(threw).assertTrue();
     });
+
+    it('置顶末行边界变化也会换快照', 0, (): void => {
+      const row = new ChatListRowState(entryOf(1, 3), 'k1',
+        { pinned: true, archived: false, folderIds: [], pinnedBoundary: false });
+      const before = row.snapshot;
+      row.update(entryOf(1, 3), 'k1',
+        { pinned: true, archived: false, folderIds: [], pinnedBoundary: true });
+      expect(row.snapshot === before).assertFalse();
+      expect(row.snapshot.flags.pinnedBoundary).assertTrue();
+    });
   });
 }

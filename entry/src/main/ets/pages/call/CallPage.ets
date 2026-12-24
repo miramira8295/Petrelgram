@@ -10,6 +10,7 @@ import {
 import { CALL_VIDEO_OFF, CALL_VIDEO_FRONT } from '../../services/CallMediaBridge';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
+import { acquireBannerQuietReason } from '../../services/InAppBannerContext';
 import { logE, logI } from '../../util/log';
 
 const BG_COLOR: string = '#FF17212B';
@@ -36,8 +37,10 @@ struct CallPage {
   // onLoad 触发，无条件清零会抹掉新绑定（帧照刷、屏幕不显示）。
   private boundRemoteSurface: string = '0';
   private boundLocalSurface: string = '0';
+  private releaseBannerQuiet: (() => void) | null = null;
 
   aboutToAppear(): void {
+    this.releaseBannerQuiet = acquireBannerQuietReason('call');
     const session: CallSession = getCallSession();
     this.unsub = session.subscribe((s: CallSnapshot): void => {
       this.snap = s;
@@ -76,6 +79,8 @@ struct CallPage {
   }
 
   aboutToDisappear(): void {
+    this.releaseBannerQuiet?.();
+    this.releaseBannerQuiet = null;
     systemPipManager.unregister('call_page');
     if (this.unsub !== null) {
       this.unsub();

@@ -58,6 +58,7 @@ function environment(seedMain = [main, overlap], seedArchive = [overlap, archive
   const api = vm.runInNewContext(compiled, {getChatStore:()=>store, getFolderStore:()=>({subscribe:()=>()=>{}}),
     getTdClient:()=>client, getActiveTdUserId:()=>options.selfId || 0,
     KeyedListDataSource: FakeDataSource, computeInitials:()=>'', str:s=>s, logE:()=>{}, showToast:()=>{},
+    acquireBannerQuietReason:()=>()=>{},
     isAnimationPath:()=>false, setTimeout, clearTimeout, console });
   return {api,lists,entries,exhausted,listeners,loads,flushes,gets,gridUpdates,
     setOnEnsureLoaded: fn => { onEnsureLoaded = fn; },

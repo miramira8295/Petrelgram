@@ -668,6 +668,19 @@ export struct StreamingVideoPlayer {
       this.onStatsSource(null);
     }
     if (player !== null || rangeServer !== null || tdSource !== null || session !== null) {
+      // 必须在 player.release() 之前关闭 tdSource：
+      // 1. IjkMediaPlayer.release() 会把 this.ijkplayer_napi 清成 null，若排在 release 之后，
+      //    tdStreamClose() 因判空永远不会真正调到 native ijk_td_stream_close，导致 64 个原生流槽位
+      //    永久泄漏，第 65 个视频起全部报「视频加载失败，请检查网络后重试」；
+      // 2. 原生 TdStream 带独立引用计数（登记表 1 份 + TdAvio 1 份），先 close 只释放槽位并唤醒
+      //    正在阻塞等数据的 td_read_packet（立即返回 AVERROR_EXIT），不会悬空解码器引用。
+      if (tdSource !== null) {
+        try {
+          tdSource.close();
+        } catch (e) {
+          logE(`StreamingVideoPlayer.tdSource.close failed: ${e}`);
+        }
+      }
       const closeSources: (() => void)[] = [];
       if (rangeServer !== null) { closeSources.push((): void => { rangeServer.close(); }); }
       if (tdSource !== null) { closeSources.push((): void => { tdSource.close(); }); }
@@ -794,7 +807,10 @@ export struct StreamingVideoPlayer {
       if (this.embedded && context !== null) {
         player.setContext(context, componentId);
       } else if (surfaceId !== '') {
-        player.setSurfaceId(componentId, surfaceId);
+        const bound: boolean = player.setSurfaceId(componentId, surfaceId);
+        if (!bound) {
+          logW(`StreamingVideoPlayer.setSurfaceId returned false sid=${surfaceId}`);
+        }
         try {
           const rect = this.surfaceNodeController?.xComponentController.getXComponentSurfaceRect();
           if (rect !== undefined && rect.surfaceWidth > 0 && rect.surfaceHeight > 0) {
@@ -806,12 +822,21 @@ export struct StreamingVideoPlayer {
       }
       if (session !== null && sourceUrl === '') {
         // 直读：播放器在原生层读 TDLib 的文件，不再经本机 HTTP（见 services/VideoTdSource）。
+        // 若原生 tdStream 不可用，自动回退本机 HTTP（VideoRangeServer），避免直接报加载失败。
         const tdSource = new VideoTdSource(player, session, this.fileSize);
         sourceUrl = tdSource.start();
         if (sourceUrl === '') {
-          throw new Error('td stream source unavailable');
+          logW('StreamingVideoPlayer: tdfile unavailable, falling back to VideoRangeServer');
+          const rangeServer = new VideoRangeServer(session, this.fileId, this.fileSize, this.mimeType);
+          this.rangeServer = rangeServer;
+          sourceUrl = await rangeServer.start();
+          if (!this.active || this.session !== session || generation !== this.playbackGeneration) {
+            rangeServer.close();
+            return;
+          }
+        } else {
+          this.tdSource = tdSource;
         }
-        this.tdSource = tdSource;
       }
       // SURFACE：把窗口同时交给硬解码器（2026-10-10）。不传时默认 BUFFER，系统硬解只能把帧
       // 拷回 CPU 再由 EGL 画（真机日志：Configure pixel_format=2、没有 SetSurface），零拷贝和

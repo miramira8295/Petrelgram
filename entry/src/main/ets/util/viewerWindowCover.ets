@@ -11,9 +11,19 @@
 // ChatListPage 在消费端按当前断点决定是否 hideNavBar；查看器关闭/页面销毁撤回。
 export const KEY_CHAT_VIEWER_COVERS_WINDOW: string = 'chatViewerCoversWindow';
 
+const viewerCoverListeners: Set<() => void> = new Set<() => void>();
+
+export function subscribeViewerCoverChange(cb: () => void): () => void {
+  viewerCoverListeners.add(cb);
+  return (): void => { viewerCoverListeners.delete(cb); };
+}
+
 // 同值 setOrCreate 也会惊动订阅方（见 CHAT_NAV_BAR_VISIBLE_KEY 的说明），先比一次。
 export function publishViewerCoversWindow(covers: boolean): void {
   if (AppStorage.get<boolean>(KEY_CHAT_VIEWER_COVERS_WINDOW) !== covers) {
     AppStorage.setOrCreate<boolean>(KEY_CHAT_VIEWER_COVERS_WINDOW, covers);
+    viewerCoverListeners.forEach((cb: () => void): void => {
+      try { cb(); } catch (_e) {}
+    });
   }
 }

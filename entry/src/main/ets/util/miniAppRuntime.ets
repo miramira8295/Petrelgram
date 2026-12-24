@@ -13,6 +13,18 @@ export interface MiniAppHostHooks {
 }
 
 let activeHost: MiniAppHostHooks | null = null;
+const miniAppListeners: Set<() => void> = new Set<() => void>();
+
+function notifyMiniAppOverlayChange(): void {
+  miniAppListeners.forEach((cb: () => void): void => {
+    try { cb(); } catch (_e) {}
+  });
+}
+
+export function subscribeMiniAppOverlayChange(cb: () => void): () => void {
+  miniAppListeners.add(cb);
+  return (): void => { miniAppListeners.delete(cb); };
+}
 
 export function registerMiniAppHost(hooks: MiniAppHostHooks): () => void {
   activeHost = hooks;
@@ -24,19 +36,24 @@ export function registerMiniAppHost(hooks: MiniAppHostHooks): () => void {
 }
 
 export function openMiniAppOverlay(launch: MiniAppLaunch): boolean {
-  return activeHost?.open(launch) ?? false;
+  const ok: boolean = activeHost?.open(launch) ?? false;
+  if (ok) { notifyMiniAppOverlayChange(); }
+  return ok;
 }
 
 export function minimizeMiniAppOverlay(): void {
   activeHost?.minimize();
+  notifyMiniAppOverlayChange();
 }
 
 export function restoreMiniAppOverlay(): void {
   activeHost?.restore();
+  notifyMiniAppOverlayChange();
 }
 
 export function closeMiniAppOverlay(): void {
   activeHost?.close();
+  notifyMiniAppOverlayChange();
 }
 
 export function handleMiniAppBackPress(): boolean {

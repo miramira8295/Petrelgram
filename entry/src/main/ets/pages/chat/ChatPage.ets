@@ -60,6 +60,8 @@ import { MessageDeleteSession } from './MessageDeleteSession';
 import { pasteboard } from '@kit.BasicServicesKit';
 import { setScrollActive } from '../../util/scrollEffects';
 import { showNoticeChat, hideNoticeChat } from '../../util/notificationPresence';
+import { consumePendingBannerReturnTab } from '../../services/InAppBannerContext';
+import { KEY_MAIN_TAB } from '../../util/chatNav';
 import { rememberRecentSticker } from '../../store/StickerApi';
 import { openMiniAppPage, openMessageMiniApp } from '../../util/miniAppNav';
 import { isTelegramInternalUrl } from '../../util/linkNav';
@@ -3246,6 +3248,14 @@ export struct ChatPage {
             this.navParams['forumTopicId'] = created.threadId;
             this.navParams['topicName'] = created.name;
           }
+          if (this.surfaceActive && this.chatId !== 0) {
+            showNoticeChat(
+              this.chatDestToken,
+              getActiveTdAccountSlot(),
+              this.chatId,
+              conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId)
+            );
+          }
           this.header.refresh();
           this.topicsStore.reload();
           return created.threadId;
@@ -4382,7 +4392,12 @@ export struct ChatPage {
     // 只有真正显示出来、且 chatId 已经由 applyRouteParams 赋好值时才登记；
     // 通知层会再叠加「屏幕亮」才抑制，见 NotificationService.shouldSuppress。
     if (this.chatId !== 0) {
-      showNoticeChat(this.chatDestToken, getActiveTdAccountSlot(), this.chatId);
+      showNoticeChat(
+        this.chatDestToken,
+        getActiveTdAccountSlot(),
+        this.chatId,
+        conversationScopeKey(this.threadRootId, this.forumTopicId, this.directMessagesTopicId)
+      );
     }
 
     // 回到这一页（或者退场被取消了）：放开停车闸，头像该动的继续动。
@@ -4469,6 +4484,10 @@ export struct ChatPage {
     }
     this.disposeRichEditor(this.richEditorSession);
     hideNoticeChat(this.chatDestToken);
+    const returnTab: number = consumePendingBannerReturnTab(this.chatId);
+    if (returnTab >= 0) {
+      AppStorage.setOrCreate<number>(KEY_MAIN_TAB, returnTab);
+    }
     scheduleClearChatDetailHiding(CHAT_DETAIL_HIDING_SETTLE_MS, true);
     markChatDestHidden(this.chatDestToken, true);
     this.shatterStage.dispose();

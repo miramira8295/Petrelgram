@@ -6,7 +6,8 @@ import {
 import { DirectMessagesTopicRowView } from './DirectMessagesTopicRowView';
 import { NativeGlassHost } from './NativeGlassHost';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
-import { getChatStore, getDirectMessagesTopicStore } from '../../tdkit/Globals';
+import { getActiveTdAccountSlot, getChatStore, getDirectMessagesTopicStore } from '../../tdkit/Globals';
+import { hideNoticeListScope, showNoticeListScope } from '../../util/notificationPresence';
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
@@ -122,6 +123,7 @@ export struct DirectMessagesTopicsPage {
     this.destroyed = true;
     this.pageVisible = false;
     markChatDestHidden(this.chatDestToken, true);
+    hideNoticeListScope(this.chatDestToken);
     this.stopClock();
     this.stopSkeletonPulse();
     this.clearTimers();
@@ -154,6 +156,9 @@ export struct DirectMessagesTopicsPage {
     const params = this.navParams;
     this.chatId = params !== undefined ? ((params['chatId'] as number | undefined) ?? 0) : 0;
     this.title = params !== undefined ? ((params['title'] as string | undefined) ?? '') : '';
+    if (this.pageVisible && this.chatId !== 0) {
+      showNoticeListScope(this.chatDestToken, getActiveTdAccountSlot(), this.chatId, 'directInbox');
+    }
     const store = getDirectMessagesTopicStore(this.chatId, getChatStore().supergroupIdOf(this.chatId));
     this.store = store;
     this.bindStore();
@@ -1352,6 +1357,9 @@ export struct DirectMessagesTopicsPage {
     .onShown((): void => {
       markChatDestShown(this.chatDestToken);
       this.pageVisible = true;
+      if (this.chatId !== 0) {
+        showNoticeListScope(this.chatDestToken, getActiveTdAccountSlot(), this.chatId, 'directInbox');
+      }
       this.nowSec = Math.floor(Date.now() / 1000);
       this.armClock();
       this.bindStore();
@@ -1378,6 +1386,7 @@ export struct DirectMessagesTopicsPage {
     })
     .onHidden((): void => {
       this.pageVisible = false;
+      hideNoticeListScope(this.chatDestToken);
       this.stopClock();
       this.stopSkeletonPulse();
       markChatDestHidden(this.chatDestToken, false);

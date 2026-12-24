@@ -9,8 +9,10 @@ import {
   COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY
 } from '../../util/theme';
 import {
-  KEY_NOTIFY_PRIVATE, KEY_NOTIFY_GROUP, KEY_NOTIFY_CHANNEL, KEY_WEBPUSH_ENABLED, setBoolean
+  KEY_NOTIFY_PRIVATE, KEY_NOTIFY_GROUP, KEY_NOTIFY_CHANNEL, KEY_IN_APP_BANNER_ENABLED,
+  KEY_WEBPUSH_ENABLED, setBoolean
 } from '../../store/AppSettings';
+import { inAppBannerController } from '../../services/InAppBannerController';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { logE } from '../../util/log';
@@ -54,6 +56,7 @@ export struct NotificationSettingsPage {
   @StorageProp(KEY_NOTIFY_PRIVATE) notifyPrivate: boolean = true;
   @StorageProp(KEY_NOTIFY_GROUP) notifyGroup: boolean = true;
   @StorageProp(KEY_NOTIFY_CHANNEL) notifyChannel: boolean = true;
+  @StorageProp(KEY_IN_APP_BANNER_ENABLED) inAppBannerEnabled: boolean = true;
   @StorageProp(KEY_WEBPUSH_ENABLED) webPushEnabled: boolean = false;
   private active: boolean = false;
 
@@ -169,21 +172,55 @@ export struct NotificationSettingsPage {
   // 这三个 xxxCard 是无参 @Builder：@StorageProp 的读取必须发生在无参 builder
   // 里，值参数不会随数据变化重新求值（本页 muteButton 一类的坑仓库里已有记录）。
   @Builder
+  inAppBannerCard() {
+    Column({ space: 6 }) {
+      Column() {
+        Text($r('app.string.ns_in_app_section')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+          .width('100%').padding({ left: 14, top: 12, bottom: 4 });
+        this.switchRowWithHint(
+          str('ns_in_app_banner'),
+          str('ns_in_app_banner_device_sub'),
+          this.inAppBannerEnabled,
+          (next: boolean): void => {
+            setBoolean(KEY_IN_APP_BANNER_ENABLED, next);
+            inAppBannerController.onSettingChanged(next);
+          }
+        );
+      }
+      .width('100%').padding({ bottom: 6 })
+      .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
+      Text($r('app.string.ns_in_app_banner_desc'))
+        .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).lineHeight(18)
+        .width('100%').padding({ left: 10, right: 10 });
+    }
+    .width('100%');
+  }
+
+  @Builder
   privateCard() {
     this.scopeCard($r('app.string.ns_private'), SCOPE_PRIVATE, this.privateSettings, false,
-      this.notifyPrivate, (next: boolean): void => setBoolean(KEY_NOTIFY_PRIVATE, next));
+      this.notifyPrivate, (next: boolean): void => {
+        setBoolean(KEY_NOTIFY_PRIVATE, next);
+        inAppBannerController.reconcileNow(false);
+      });
   }
 
   @Builder
   groupCard() {
     this.scopeCard($r('app.string.gn_group'), SCOPE_GROUP, this.groupSettings, true,
-      this.notifyGroup, (next: boolean): void => setBoolean(KEY_NOTIFY_GROUP, next));
+      this.notifyGroup, (next: boolean): void => {
+        setBoolean(KEY_NOTIFY_GROUP, next);
+        inAppBannerController.reconcileNow(false);
+      });
   }
 
   @Builder
   channelCard() {
     this.scopeCard($r('app.string.gn_channel'), SCOPE_CHANNEL, this.channelSettings, true,
-      this.notifyChannel, (next: boolean): void => setBoolean(KEY_NOTIFY_CHANNEL, next));
+      this.notifyChannel, (next: boolean): void => {
+        setBoolean(KEY_NOTIFY_CHANNEL, next);
+        inAppBannerController.reconcileNow(false);
+      });
   }
 
   @Builder
@@ -234,6 +271,7 @@ export struct NotificationSettingsPage {
       } else {
         Scroll(this.hdsScroller) {
           Column({ space: 12 }) {
+            this.inAppBannerCard();
             this.privateCard();
             this.groupCard();
             this.channelCard();

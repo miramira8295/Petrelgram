@@ -2906,7 +2906,7 @@
     },
     {
       "name": "ns_priority_note",
-      "value": "Prioritas dari tinggi ke rendah: pengaturan obrolan › sakelar perangkat ini › default level akun di atas."
+      "value": "Mematikan kategori di perangkat ini akan membisukan obrolan tersebut di sini. Saat aktif, pengaturan topik atau obrolan tertentu diprioritaskan di atas default akun."
     },
     {
       "name": "cb_chat_set",
@@ -9938,15 +9938,15 @@
     },
     {
       "name": "lg_code_other_device",
-      "value": "Kode dikirim ke perangkat lain Anda"
+      "value": "Periksa kode verifikasi di perangkat lain yang sudah masuk"
     },
     {
       "name": "lg_code_email",
-      "value": "Kode dikirim ke email masuk Anda"
+      "value": "Periksa email masuk Anda"
     },
     {
       "name": "lg_code_fragment",
-      "value": "Kode dikirim ke Fragment"
+      "value": "Periksa kode verifikasi Anda di Fragment"
     },
     {
       "name": "lg_code_telegram_or_sms",
@@ -9954,27 +9954,27 @@
     },
     {
       "name": "lg_no_resend",
-      "value": "Metode verifikasi ini tidak mendukung pengiriman ulang"
+      "value": "Kirim ulang tidak tersedia untuk metode ini"
     },
     {
       "name": "lg_use_telegram",
-      "value": "Ganti untuk menerima kode di aplikasi"
+      "value": "Kirim lewat Telegram"
     },
     {
       "name": "lg_use_sms",
-      "value": "Ganti untuk menerima kode via SMS"
+      "value": "Kirim lewat SMS"
     },
     {
       "name": "lg_use_call",
-      "value": "Ganti untuk menerima kode via telepon"
+      "value": "Kirim lewat panggilan suara"
     },
     {
       "name": "lg_resend",
-      "value": "Tidak menerima kode? Kirim ulang"
+      "value": "Kirim ulang kode"
     },
     {
       "name": "lg_code_resent",
-      "value": "Kode baru dikirim"
+      "value": "Kode verifikasi baru telah dikirim"
     },
     {
       "name": "lg_enter_code",
@@ -9990,7 +9990,7 @@
     },
     {
       "name": "lg_use_other_device",
-      "value": "Jika perangkat ini tidak menerima, selesaikan proses masuk di perangkat yang dapat menerima kode"
+      "value": "Periksa pesan layanan di perangkat lain yang sudah masuk"
     },
     {
       "name": "lg_back_to_account",
@@ -9998,7 +9998,7 @@
     },
     {
       "name": "lg_invalid_phone",
-      "value": "Masukkan nomor telepon yang benar"
+      "value": "Masukkan nomor telepon lokal 4 hingga 15 digit"
     },
     {
       "name": "lg_auth_retry_later",
@@ -10054,19 +10054,19 @@
     },
     {
       "name": "lg_qr_step1",
-      "value": "Buka aplikasi di ponsel Anda"
+      "value": "Buka Petrel di perangkat lain yang sudah masuk"
     },
     {
       "name": "lg_qr_step2",
-      "value": "Masuk ke Pengaturan → Perangkat → Hubungkan Perangkat Desktop"
+      "value": "Buka Pengaturan → Perangkat → Hubungkan Perangkat Desktop"
     },
     {
       "name": "lg_qr_step3",
-      "value": "Pindai kode QR ini dan konfirmasi masuk"
+      "value": "Pindai kode QR ini untuk mengonfirmasi masuk"
     },
     {
       "name": "lg_qr_failed",
-      "value": "Gagal membuat kode QR, gunakan nomor telepon untuk masuk"
+      "value": "Gagal membuat kode QR"
     },
     {
       "name": "lg_qr_title",
@@ -10082,7 +10082,7 @@
     },
     {
       "name": "lg_password_hint",
-      "value": "Akun ini memiliki proteksi kata sandi tambahan, masukkan kata sandi verifikasi dua langkah."
+      "value": "Verifikasi dua langkah diaktifkan. Masukkan kata sandi Anda."
     },
     {
       "name": "lg_password",
@@ -11687,6 +11687,10 @@
     {
       "name": "app_icon_aurora",
       "value": "Aurora"
+    },
+    {
+      "name": "app_icon_black_orange",
+      "value": "Hitam & Oranye"
     },
     {
       "name": "meow_secret_lost_reset",
@@ -18283,6 +18287,398 @@
     {
       "name": "pg_title",
       "value": "Grup Dilindungi"
+    },
+    {
+      "name": "banner_mention_badge",
+      "value": "Sebutan"
+    },
+    {
+      "name": "banner_dm_suffix",
+      "value": "Langsung"
+    },
+    {
+      "name": "banner_discussion_suffix",
+      "value": "Diskusi"
+    },
+    {
+      "name": "banner_count_n",
+      "value": "%d"
+    },
+    {
+      "name": "banner_dismiss_a11y",
+      "value": "Tutup notifikasi"
+    },
+    {
+      "name": "banner_msg_unavailable",
+      "value": "Pesan ini tidak lagi tersedia"
+    },
+    {
+      "name": "banner_cannot_open",
+      "value": "Tidak dapat membuka pesan ini sekarang"
+    },
+    {
+      "name": "ns_in_app_section",
+      "value": "Dalam Aplikasi"
+    },
+    {
+      "name": "ns_in_app_banner",
+      "value": "Spanduk dalam aplikasi"
+    },
+    {
+      "name": "ns_in_app_banner_device_sub",
+      "value": "Hanya berlaku di perangkat ini"
+    },
+    {
+      "name": "ns_in_app_banner_desc",
+      "value": "Tampilkan pesan baru dari obrolan lain saat di luar daftar obrolan. Mengikuti pengaturan notifikasi dan pratinjau di bawah."
+    },
+    {
+      "name": "lg_login_title",
+      "value": "Masuk ke Petrel"
+    },
+    {
+      "name": "lg_get_code",
+      "value": "Dapatkan Kode"
+    },
+    {
+      "name": "lg_retry",
+      "value": "Coba Lagi"
+    },
+    {
+      "name": "lg_qr_sign_in_other",
+      "value": "Masuk dengan kode QR di perangkat lain"
+    },
+    {
+      "name": "lg_clear_search",
+      "value": "Hapus pencarian"
+    },
+    {
+      "name": "lg_country_empty_title",
+      "value": "Tidak ada negara atau wilayah yang cocok"
+    },
+    {
+      "name": "lg_country_empty_hint",
+      "value": "Coba nama bahasa Inggris atau kode telepon"
+    },
+    {
+      "name": "lg_qr_generating",
+      "value": "Membuat kode QR..."
+    },
+    {
+      "name": "lg_qr_auto_refresh",
+      "value": "Kode QR diperbarui otomatis"
+    },
+    {
+      "name": "lg_qr_use_phone_hint",
+      "value": "Silakan masuk dengan nomor telepon Anda"
+    },
+    {
+      "name": "lg_qr_please_wait",
+      "value": "Mohon tunggu"
+    },
+    {
+      "name": "lg_code_title_sms",
+      "value": "Masukkan Kode SMS"
+    },
+    {
+      "name": "lg_code_title_sms_text",
+      "value": "Masukkan Teks dari SMS"
+    },
+    {
+      "name": "lg_code_title_email",
+      "value": "Masukkan Kode Email"
+    },
+    {
+      "name": "lg_code_title_call",
+      "value": "Jawab Panggilan Verifikasi"
+    },
+    {
+      "name": "lg_code_title_flash_call",
+      "value": "Perhatikan Panggilan Verifikasi"
+    },
+    {
+      "name": "lg_code_title_missed_call",
+      "value": "Periksa Panggilan Tak Terjawab"
+    },
+    {
+      "name": "lg_code_sms_sent_label",
+      "value": "SMS dikirim ke"
+    },
+    {
+      "name": "lg_code_sms_text_hint",
+      "value": "Masukkan kata atau frasa persis seperti di SMS"
+    },
+    {
+      "name": "lg_code_sms_text_hint_letter",
+      "value": "Masukkan kata atau frasa dari SMS yang diawali \"%1$s\""
+    },
+    {
+      "name": "lg_code_sms_text_placeholder",
+      "value": "Kata atau frasa dari SMS"
+    },
+    {
+      "name": "lg_code_email_sent_label",
+      "value": "Kode dikirim ke"
+    },
+    {
+      "name": "lg_code_call_hint",
+      "value": "Jawab panggilan dan masukkan kode verifikasi yang diucapkan"
+    },
+    {
+      "name": "lg_code_flash_call_hint",
+      "value": "Perhatikan panggilan kilat masuk untuk verifikasi"
+    },
+    {
+      "name": "lg_code_missed_call_digits",
+      "value": "Masukkan %1$s digit terakhir dari nomor panggilan tak terjawab"
+    },
+    {
+      "name": "lg_code_missed_call_hint",
+      "value": "Periksa panggilan tak terjawab dan masukkan digit yang diminta"
+    },
+    {
+      "name": "lg_code_sent_generic",
+      "value": "Periksa kode verifikasi yang dikirim ke nomor ini"
+    },
+    {
+      "name": "lg_code_a11y_progress",
+      "value": "Kolom kode verifikasi, total %1$d digit, %2$d telah diisi"
+    },
+    {
+      "name": "lg_change_phone",
+      "value": "Ganti nomor telepon"
+    },
+    {
+      "name": "lg_change_phone_title",
+      "value": "Ganti nomor telepon?"
+    },
+    {
+      "name": "lg_change_phone_body",
+      "value": "Ini akan mengakhiri verifikasi saat ini dan kembali ke layar nomor telepon. Minta kode baru setelahnya."
+    },
+    {
+      "name": "lg_change_phone_confirm",
+      "value": "Kembali ke nomor telepon"
+    },
+    {
+      "name": "lg_change_phone_cancel",
+      "value": "Lanjut verifikasi"
+    },
+    {
+      "name": "lg_sign_in",
+      "value": "Masuk"
+    },
+    {
+      "name": "lg_password_hint_value",
+      "value": "Petunjuk: %1$s"
+    },
+    {
+      "name": "lg_forgot_password",
+      "value": "Lupa kata sandi?"
+    },
+    {
+      "name": "lg_recovery_title",
+      "value": "Pulihkan Kata Sandi"
+    },
+    {
+      "name": "lg_recovery_body_email",
+      "value": "Jika email pemulihan terhubung, kode pemulihan dapat dikirim ke %1$s."
+    },
+    {
+      "name": "lg_recovery_body_generic",
+      "value": "Kode pemulihan dapat dikirim ke email pemulihan yang terhubung."
+    },
+    {
+      "name": "lg_recovery_send",
+      "value": "Kirim kode pemulihan"
+    },
+    {
+      "name": "lg_recovery_continue_password",
+      "value": "Lanjut masukkan kata sandi"
+    },
+    {
+      "name": "lg_recovery_code_sent",
+      "value": "Kode pemulihan dikirim ke email pemulihan Anda"
+    },
+    {
+      "name": "lg_recovery_code_placeholder",
+      "value": "Kode pemulihan dari email"
+    },
+    {
+      "name": "lg_recovery_new_password_placeholder",
+      "value": "Kata sandi baru (kosongkan untuk menonaktifkan 2FA)"
+    },
+    {
+      "name": "lg_recovery_submit",
+      "value": "Verifikasi & atur ulang masuk"
+    },
+    {
+      "name": "lg_register_subtitle",
+      "value": "Masukkan nama Anda agar kontak dapat mengenali Anda"
+    },
+    {
+      "name": "lg_first_name_label",
+      "value": "Nama Depan"
+    },
+    {
+      "name": "lg_last_name_label",
+      "value": "Nama Belakang"
+    },
+    {
+      "name": "lg_required",
+      "value": "Wajib"
+    },
+    {
+      "name": "lg_optional",
+      "value": "Opsional"
+    },
+    {
+      "name": "lg_read_terms",
+      "value": "Baca Ketentuan Layanan"
+    },
+    {
+      "name": "lg_terms_sheet_title",
+      "value": "Ketentuan Layanan"
+    },
+    {
+      "name": "lg_terms_back_to_form",
+      "value": "Kembali ke formulir"
+    },
+    {
+      "name": "lg_err_phone_invalid",
+      "value": "Nomor telepon tidak valid. Periksa dan coba lagi."
+    },
+    {
+      "name": "lg_err_phone_banned",
+      "value": "Nomor telepon ini diblokir dan tidak dapat masuk."
+    },
+    {
+      "name": "lg_err_phone_flood",
+      "value": "Terlalu banyak percobaan untuk nomor ini. Silakan coba lagi nanti."
+    },
+    {
+      "name": "lg_err_code_invalid",
+      "value": "Kode salah. Silakan coba lagi."
+    },
+    {
+      "name": "lg_err_code_expired",
+      "value": "Kode verifikasi kedaluwarsa. Silakan minta kode baru."
+    },
+    {
+      "name": "lg_err_password_invalid",
+      "value": "Kata sandi salah. Silakan coba lagi."
+    },
+    {
+      "name": "lg_err_recovery_invalid",
+      "value": "Kode pemulihan tidak valid. Periksa dan coba lagi."
+    },
+    {
+      "name": "lg_err_recovery_expired",
+      "value": "Kode pemulihan kedaluwarsa. Silakan minta kode baru."
+    },
+    {
+      "name": "lg_err_flood_wait",
+      "value": "Terlalu banyak permintaan. Silakan coba lagi nanti."
+    },
+    {
+      "name": "lg_err_connection_failed",
+      "value": "Tidak dapat terhubung. Periksa jaringan atau pengaturan proxy Anda."
+    },
+    {
+      "name": "lg_recovery_sent_email",
+      "value": "Kode pemulihan dikirim ke %s. Masukkan kode lalu buat kata sandi baru."
+    },
+    {
+      "name": "lg_recovery_sent_generic",
+      "value": "Kode pemulihan dikirim ke email pemulihan Anda. Masukkan kode lalu buat kata sandi baru."
+    },
+    {
+      "name": "lg_recovery_new_pw_label",
+      "value": "Kata sandi baru"
+    },
+    {
+      "name": "lg_recovery_confirm_pw_label",
+      "value": "Konfirmasi kata sandi baru"
+    },
+    {
+      "name": "lg_recovery_pw_rule",
+      "value": "Atur kata sandi verifikasi dua langkah baru untuk melanjutkan. Untuk menonaktifkannya, gunakan opsi terpisah di bawah."
+    },
+    {
+      "name": "lg_recovery_set_and_sign_in",
+      "value": "Atur Kata Sandi & Masuk"
+    },
+    {
+      "name": "lg_recovery_err_pw_empty",
+      "value": "Masukkan kata sandi verifikasi dua langkah baru"
+    },
+    {
+      "name": "lg_recovery_err_pw_mismatch",
+      "value": "Kedua kata sandi baru tidak cocok"
+    },
+    {
+      "name": "lg_recovery_remove_2fa",
+      "value": "Hapus Verifikasi Dua Langkah"
+    },
+    {
+      "name": "lg_recovery_remove_title",
+      "value": "Hapus Verifikasi Dua Langkah?"
+    },
+    {
+      "name": "lg_recovery_remove_body",
+      "value": "Akun Anda tidak lagi dilindungi kata sandi cloud dan bisa masuk hanya dengan kode login. Hapus dan masuk?"
+    },
+    {
+      "name": "lg_recovery_remove_confirm",
+      "value": "Hapus & Masuk"
+    },
+    {
+      "name": "lg_err_recovery_na",
+      "value": "Email pemulihan belum diatur untuk akun ini. Silakan masukkan kata sandi asli Anda."
+    },
+    {
+      "name": "lg_preparing_qr",
+      "value": "Menyiapkan kode QR…"
+    },
+    {
+      "name": "lg_retry_qr",
+      "value": "Coba Lagi Login QR"
+    },
+    {
+      "name": "lg_region_auto_switched",
+      "value": "Wilayah otomatis dialihkan ke %s sesuai nomor"
+    },
+    {
+      "name": "lg_unsupported_email_notice",
+      "value": "Akun ini memerlukan verifikasi email terpisah yang belum didukung di versi ini. Silakan gunakan aplikasi resmi atau ganti akun."
+    },
+    {
+      "name": "lg_unsupported_premium_notice",
+      "value": "Telegram memerlukan verifikasi Premium sebelum masuk, yang belum didukung di versi ini. Silakan gunakan aplikasi resmi atau ganti akun."
+    },
+    {
+      "name": "lg_resending",
+      "value": "Mengirim ulang…"
+    },
+    {
+      "name": "lg_code_sms_text_hint_word",
+      "value": "Masukkan frasa SMS yang diawali dengan \"%s\""
+    },
+    {
+      "name": "lg_code_flash_call_placeholder",
+      "value": "Nomor panggilan masuk"
+    },
+    {
+      "name": "lg_use_flash_call",
+      "value": "Verifikasi lewat flash call"
+    },
+    {
+      "name": "lg_use_missed_call",
+      "value": "Verifikasi lewat panggilan tak terjawab"
+    },
+    {
+      "name": "lg_qr_step2_fmt",
+      "value": "Buka Pengaturan → Perangkat → %s"
     }
   ]
 }

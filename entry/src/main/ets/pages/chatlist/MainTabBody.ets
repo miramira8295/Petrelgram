@@ -1,6 +1,7 @@
 import { navigationHaptics } from '../../services/NavigationHaptics';
 import { OneShotFrameCallback } from '../../util/oneShotFrameCallback';
 import { ChatListRowState, ChatRowFlags } from './ChatListRowState';
+import { computePinnedBoundaries, isNarrowChatListWidth } from '../../util/chatRowPresentation';
 import { FOLDER_TAGS_ENABLED, FolderInfo } from '../../store/FolderStore';
 import { EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
@@ -477,13 +478,17 @@ export struct MainTabBody {
     const chatIds: number[] = items.map((item: ChatEntry): number => item.id);
     const memberships: Map<number, number[]> = store.folderIdsForChats(folderIds, chatIds);
     const archived: Set<number> = store.listMembership('archive', chatIds);
+    const pinnedList: boolean[] = items.map((item: ChatEntry): boolean => store.isPinned('main', item.id));
+    const boundaries: boolean[] = computePinnedBoundaries(pinnedList);
     const flags: ChatRowFlags[] = [];
-    for (const item of items) {
+    for (let i = 0; i < items.length; i++) {
+      const item: ChatEntry = items[i];
       const inFolders: number[] = memberships.get(item.id) ?? EMPTY_FOLDER_IDS;
       flags.push({
-        pinned: store.isPinned('main', item.id),
+        pinned: pinnedList[i],
         archived: archived.has(item.id),
-        folderIds: inFolders
+        folderIds: inFolders,
+        pinnedBoundary: boundaries[i]
       });
     }
     return flags;
@@ -867,6 +872,7 @@ export struct MainTabBody {
       ChatRow({
         openInDetail: this.openChatId !== 0 && this.openChatId === item.snapshot.chat.id,
         compact: !isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait),
+        narrow: isNarrowChatListWidth(this.screenW),
         continuousPanel: this.continuousPanel,
         row: item,
         listKey: 'main',

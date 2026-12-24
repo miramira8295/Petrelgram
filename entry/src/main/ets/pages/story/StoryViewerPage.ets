@@ -4,6 +4,7 @@ import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import { StoryRingEntry } from '../../store/StoryStore';
 import { AvatarView } from '../chatlist/AvatarView';
 import { StoryVideoView } from './StoryVideoView';
+import { acquireBannerQuietReason } from '../../services/InAppBannerContext';
 import { logE } from '../../util/log';
 
 const PHOTO_DISPLAY_MS: number = 5000;
@@ -34,8 +35,10 @@ struct StoryViewerPage {
   private segmentStartMs: number = 0;
   private segmentDurationMs: number = PHOTO_DISPLAY_MS;
   private pausedElapsedMs: number = 0;
+  private releaseBannerQuiet: (() => void) | null = null;
 
   aboutToAppear(): void {
+    this.releaseBannerQuiet = acquireBannerQuietReason('story');
     this.active = true;
     const params = this.getUIContext().getRouter().getParams() as Record<string, Object> | undefined;
     const chatId: number = params !== undefined
@@ -58,6 +61,8 @@ struct StoryViewerPage {
   }
 
   aboutToDisappear(): void {
+    this.releaseBannerQuiet?.();
+    this.releaseBannerQuiet = null;
     this.active = false;
     this.stopProgress();
     this.reportClose();

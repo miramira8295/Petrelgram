@@ -1,9 +1,9 @@
 import { TdClient } from '../tdkit/TdClient';
 import { power } from '@kit.BasicServicesKit';
-import { isVisibleNoticeChat } from '../util/notificationPresence';
+import { isVisibleNoticeChat, isVisibleNoticeScope } from '../util/notificationPresence';
 import { TdObject, TdRequest, TdError } from '../tdkit/TdTypes';
 import { ChatStore } from '../store/ChatStore';
-import { ChatKind, chatKindOf } from '../store/ChatEntry';
+import { ChatKind, chatKindOf, computeInitials } from '../store/ChatEntry';
 import { listKeyOf } from '../store/ListKey';
 import { UserStore } from '../store/UserStore';
 import { FileService } from './FileService';
@@ -19,8 +19,14 @@ import { scopeMuted, scopeOfTdType, setScopeMuted } from '../store/ScopeMuteStor
 import { scopePreviewForKind, setScopePreview } from '../store/ScopePreviewStore';
 import { NotificationBody, notificationBody } from '../util/notificationText';
 import {
-  forumTopicIdOfMessage, isNotifiableIncomingMessage, muteUntilMsFrom, shouldNotifyUnderMute
+  MessageTopicScopeInfo, extractMessageTopicScope, forumTopicIdOfMessage,
+  hasSpoilerOrExpiredInContent, isMentionNoticeMessage, isNotifiableIncomingMessage,
+  isSpoilerOrProtectedMessage, muteUntilMsFrom, shouldNotifyUnderSettings
 } from '../util/notificationFilter';
+import { InAppBannerIncoming, InAppBannerKind, InAppBannerRoute } from '../util/inAppBannerModel';
+import {
+  currentInAppBannerSink, registerBannerEligibilityChecker, registerBannerPreviewChecker
+} from '../util/inAppBannerSink';
 
 // 来电通知固定 id（TDLib notification id 为正整数，取远离区间的常量）。
 export const CALL_NOTIFICATION_ID: number = 999001;
@@ -63,6 +69,14 @@ interface TrackedChatMeta {
   kind: ChatKind;
   listKeys: Set<string>;
   positionsKnown: boolean;
+  hasProtectedContent: boolean;
+}
+
+interface TrackedBannerMessageMeta {
+  protectedContent: boolean;
+  mediaKindLabel: string;
+  senderPrefix: string;
+  isMention: boolean;
 }
 
 // 会话级与论坛话题级通知设置（与 TDLib chatNotificationSettings 字段对齐）。
@@ -73,6 +87,8 @@ interface TrackedNotificationSettings {
   showPreview: boolean;
   usesDefaultDisableMentions: boolean;
   disableMentions: boolean;
+  usesDefaultDisablePinned: boolean;
+  disablePinned: boolean;
 }
 
 // A TDLib runtime is replaced on account switches. Its notification rows remain
@@ -175,6 +191,7 @@ export class NotificationService {
   private scopeSettingsPending: Array<() => void> | null = null;
   private scopeSettingsTimer: number = -1;
   private scopeSettingsSeq: number = 0;
+  private scopeSettingsGateArmed: boolean = false;
 
   constructor(client: TdClient, chats: ChatStore, publisher: NotificationPublisher,
     isForeground: () => boolean, slotId: string, inbox: AccountMessageNotices,
@@ -188,15 +205,39 @@ export class NotificationService {
     this.chats = chats;
     this.publisher = publisher;
     this.isForeground = isForeground;
+    registerBannerEligibilityChecker(this.slotId, (route: InAppBannerRoute): boolean => {
+      if (this.closed || this.loggedOut) { return false; }
+      if (!this.inMyChatList(route.chatId) || !this.typeAllowed(route.chatId)) { return false; }
+      const topicId: number = route.forumTopicId;
+      if (this.isChatMuted(route.chatId, topicId)) {
+        const meta = this.bannerMsgMeta.get(this.msgMetaKey(route.chatId, route.messageId));
+        if (meta === undefined || !meta.isMention || this.disableMentionsFor(route.chatId, topicId)) {
+          return false;
+        }
+      }
+      return true;
+    });
+    registerBannerPreviewChecker(this.slotId, (route: InAppBannerRoute): boolean => {
+      if (this.chatKindOfId(route.chatId) === 'secret') { return false; }
+      return this.previewAllowed(route.chatId, route.forumTopicId);
+    });
     // TDLib 的通知组 ID 与本地发布的 ID 无法对应，使用消息、已读和删除更新。
-    this.unsubs.push(client.onUpdate('updateNewMessage', (u: TdObject): void => this.whenNoticeReady((): void => {
-      const message = u['message'] as TdObject | undefined;
-      const chatId: number = message !== undefined
-        ? ((message['chat_id'] as number | undefined) ?? 0) : 0;
-      const outgoing: boolean = message !== undefined
-        ? ((message['is_outgoing'] as boolean | undefined) ?? false) : false;
-      this.considerFallbackNotice(message, chatId, outgoing);
-    })));
+    // 在进入 whenNoticeReady 等待队列前即固化入站时间、前台周期与通道，避免等待超时后误当新一轮实时来信。
+    this.unsubs.push(client.onUpdate('updateNewMessage', (u: TdObject): void => {
+      const inboundReceivedAtMs: number = this.now();
+      const inboundFgEpoch: number = AppStorage.get<number>('appForegroundEpoch') ?? 0;
+      const inboundWasFg: boolean = this.isForeground();
+      this.whenNoticeReady((): void => {
+        const message = u['message'] as TdObject | undefined;
+        const chatId: number = message !== undefined
+          ? ((message['chat_id'] as number | undefined) ?? 0) : 0;
+        const outgoing: boolean = message !== undefined
+          ? ((message['is_outgoing'] as boolean | undefined) ?? false) : false;
+        this.considerFallbackNotice(
+          message, chatId, outgoing, inboundReceivedAtMs, inboundFgEpoch, inboundWasFg
+        );
+      });
+    }));
     // 消息被编辑（含媒体 caption 改写）→ 如果改的正是通知上那条，就地更新正文。
     // 官方 NotificationsController 同样把编辑视为通知生命周期的更新，不另起一条。
     this.unsubs.push(client.onUpdate('updateMessageContent', (u: TdObject): void => this.whenNoticeReady((): void => {
@@ -239,6 +280,45 @@ export class NotificationService {
           (u['chat_id'] as number | undefined) ?? 0,
           u['notification_settings'] as TdObject | undefined);
       }));
+    // 论坛话题元信息（实际名称来自 updateForumTopicInfo.info.name）。
+    this.unsubs.push(client.onUpdate('updateForumTopicInfo', (u: TdObject): void => {
+      const info = u['info'] as TdObject | undefined;
+      if (info === undefined) { return; }
+      const chatId: number = (info['chat_id'] as number | undefined) ?? 0;
+      const topicId: number = (info['forum_topic_id'] as number | undefined) ?? 0;
+      const name: string = (info['name'] as string | undefined) ?? '';
+      if (chatId !== 0 && topicId > 0 && name !== '') {
+        this.topicNames.set(this.topicKey(chatId, topicId), name);
+      }
+    }));
+    // 频道私信话题已读水位（及时撤销已读的频道私信横幅）。
+    this.unsubs.push(client.onUpdate('updateDirectMessagesChatTopic', (u: TdObject): void => {
+      const topic = u['topic'] as TdObject | undefined;
+      if (topic === undefined) { return; }
+      const chatId: number = (topic['chat_id'] as number | undefined) ?? 0;
+      const dmId: number = (topic['id'] as number | undefined) ?? 0;
+      const readId: number = (topic['last_read_inbox_message_id'] as number | undefined) ?? 0;
+      const unread: number = (topic['unread_count'] as number | undefined) ?? 0;
+      if (chatId !== 0 && dmId !== 0) {
+        if (readId > 0) {
+          this.noteDmTopicReadInbox(this.topicKey(chatId, dmId), readId);
+        }
+        currentInAppBannerSink()?.onReadWatermark(
+          this.slotId, chatId, `direct:${dmId}`, readId, unread
+        );
+      }
+    }));
+    // 受保护群/频道内容保护开关变更。
+    this.unsubs.push(client.onUpdate('updateChatHasProtectedContent', (u: TdObject): void => {
+      const chatId: number = (u['chat_id'] as number | undefined) ?? 0;
+      if (chatId === 0) { return; }
+      const isProtected: boolean = u['has_protected_content'] === true;
+      this.chatProtectedContent.set(chatId, isProtected);
+      const tracked = this.trackedChats.get(chatId);
+      if (tracked !== undefined) {
+        tracked.hasProtectedContent = isProtected;
+      }
+    }));
     // 论坛话题级通知设置与已读水位：话题独立静音/覆盖优先于会话默认。
     this.unsubs.push(client.onUpdate('updateForumTopic', (u: TdObject): void => {
       const chatId: number = (u['chat_id'] as number | undefined) ?? 0;
@@ -248,12 +328,26 @@ export class NotificationService {
       }
       const key: string = this.topicKey(chatId, topicId);
       const readId: number = (u['last_read_inbox_message_id'] as number | undefined) ?? 0;
+      const unread: number = (u['unread_count'] as number | undefined) ?? 0;
+      const info = u['info'] as TdObject | undefined;
+      const topicName: string = info !== undefined ? ((info['name'] as string | undefined) ?? '') : '';
+      if (topicName !== '') {
+        this.topicNames.set(key, topicName);
+      }
       if (readId > 0) {
         this.noteTopicReadInbox(key, readId);
+        currentInAppBannerSink()?.onReadWatermark(this.slotId, chatId, `forum:${topicId}`, readId, unread);
       }
       const settings = u['notification_settings'] as TdObject | undefined;
       if (settings !== undefined) {
-        this.topicSettings.set(key, this.parseNotificationSettings(settings));
+        const beforeAllowed: boolean = this.previewAllowed(chatId, topicId);
+        const parsed: TrackedNotificationSettings = this.parseNotificationSettings(settings);
+        this.topicSettings.set(key, parsed);
+        const afterAllowed: boolean = this.previewAllowed(chatId, topicId);
+        if (beforeAllowed && !afterAllowed) {
+          currentInAppBannerSink()?.onPreviewDisabled(this.slotId, chatId, '');
+        }
+        currentInAppBannerSink()?.onEligibilityChanged?.();
       }
     }));
     this.unsubs.push(client.onUpdate('updateNewChat', (u: TdObject): void => {
@@ -311,8 +405,21 @@ export class NotificationService {
         this.noteChatReadInbox(chatId, readId);
       }
       this.whenNoticeReady((): void => {
+        currentInAppBannerSink()?.onReadWatermark(this.slotId, chatId, 'chat', readId, unread);
         this.inbox.removeLegacy(chatId, this.publisher, (id: number): boolean => unread === 0 || id <= readId);
-        const shownId = this.inbox.rows.get(chatId)?.messageId ?? 0;
+        const shown = this.inbox.rows.get(chatId);
+        if (shown === undefined) {
+          return;
+        }
+        const shownId: number = shown.messageId ?? 0;
+        const shownTopicId: number = shown.forumTopicId ?? 0;
+        // 跨论坛话题保护：群内仍有未读且已展示通知属于特定话题时，优先对照该话题已读水位，避免误撤其他话题通知。
+        if (unread > 0 && shownTopicId > 0) {
+          const topicRead: number = this.topicReadInboxId.get(this.topicKey(chatId, shownTopicId)) ?? 0;
+          if (shownId > 0 && (topicRead === 0 || shownId > topicRead)) {
+            return;
+          }
+        }
         if (unread > 0 && (shownId === 0 || shownId > readId)) {
           return;
         }
@@ -342,6 +449,8 @@ export class NotificationService {
 
   close(): void {
     this.closed = true;
+    registerBannerEligibilityChecker(this.slotId, null);
+    registerBannerPreviewChecker(this.slotId, null);
     this.clearScopeSettingsGate();
     for (const un of this.unsubs) {
       un();
@@ -421,14 +530,67 @@ export class NotificationService {
   // 铃铛）。这里同时保留定时静音到期时间与提及策略，配合会话/话题覆盖使用。
   private scopeMutedUntilMs: Map<string, number> = new Map();
   private scopeDisableMentions: Map<string, boolean> = new Map();
+  private scopeDisablePinned: Map<string, boolean> = new Map();
+  private scopeSettingsLoaded: Set<string> = new Set();
   private chatSettings: Map<number, TrackedNotificationSettings> = new Map();
   private topicSettings: Map<string, TrackedNotificationSettings> = new Map();
+  private topicNames: Map<string, string> = new Map();
   private chatReadInboxId: Map<number, number> = new Map();
   private topicReadInboxId: Map<string, number> = new Map();
+  private dmTopicReadInboxId: Map<string, number> = new Map();
   private trackedChats: Map<number, TrackedChatMeta> = new Map();
+  private chatProtectedContent: Map<number, boolean> = new Map();
+  private bannerMsgMeta: Map<string, TrackedBannerMessageMeta> = new Map();
+  private bannerMsgMetaOrder: string[] = [];
+  private deliveredNoticeKeys: Set<string> = new Set();
+  private deliveredNoticeOrder: string[] = [];
 
   private topicKey(chatId: number, topicId: number): string {
     return `${chatId}:${topicId}`;
+  }
+
+  private msgMetaKey(chatId: number, messageId: number): string {
+    return `${chatId}:${messageId}`;
+  }
+
+  private localNoticeDedupKey(chatId: number, messageId: number): string {
+    return `${this.slotId}|${chatId}|${messageId}`;
+  }
+
+  private rememberDeliveredNotice(key: string): void {
+    if (this.deliveredNoticeKeys.has(key)) { return; }
+    this.deliveredNoticeKeys.add(key);
+    this.deliveredNoticeOrder.push(key);
+    if (this.deliveredNoticeOrder.length > 512) {
+      const oldest: string | undefined = this.deliveredNoticeOrder.shift();
+      if (oldest !== undefined) { this.deliveredNoticeKeys.delete(oldest); }
+    }
+  }
+
+  private rememberBannerMsgMeta(chatId: number, messageId: number, meta: TrackedBannerMessageMeta): void {
+    if (chatId === 0 || messageId <= 0) { return; }
+    const key: string = this.msgMetaKey(chatId, messageId);
+    if (!this.bannerMsgMeta.has(key)) {
+      this.bannerMsgMetaOrder.push(key);
+      if (this.bannerMsgMetaOrder.length > 256) {
+        const oldest: string | undefined = this.bannerMsgMetaOrder.shift();
+        if (oldest !== undefined) { this.bannerMsgMeta.delete(oldest); }
+      }
+    }
+    this.bannerMsgMeta.set(key, meta);
+  }
+
+  private noteDmTopicReadInbox(key: string, readId: number): void {
+    const prev: number = this.dmTopicReadInboxId.get(key) ?? 0;
+    if (readId > prev) {
+      this.dmTopicReadInboxId.set(key, readId);
+    }
+  }
+
+  private isChatProtected(chatId: number): boolean {
+    if (this.chatProtectedContent.get(chatId) === true) { return true; }
+    const tracked = this.trackedChats.get(chatId);
+    return tracked !== undefined && tracked.hasProtectedContent;
   }
 
   private noteChatReadInbox(chatId: number, readId: number): void {
@@ -469,7 +631,10 @@ export class NotificationService {
       showPreview: (settings['show_preview'] as boolean | undefined) ?? true,
       usesDefaultDisableMentions:
         (settings['use_default_disable_mention_notifications'] as boolean | undefined) ?? true,
-      disableMentions: (settings['disable_mention_notifications'] as boolean | undefined) ?? false
+      disableMentions: (settings['disable_mention_notifications'] as boolean | undefined) ?? false,
+      usesDefaultDisablePinned:
+        (settings['use_default_disable_pinned_message_notifications'] as boolean | undefined) ?? true,
+      disablePinned: (settings['disable_pinned_message_notifications'] as boolean | undefined) ?? false
     };
   }
 
@@ -477,15 +642,25 @@ export class NotificationService {
     const muteFor: number = settings !== undefined ? ((settings['mute_for'] as number | undefined) ?? 0) : 0;
     const untilMs: number = muteUntilMsFrom(muteFor, this.now());
     this.scopeMutedUntilMs.set(scopeKey, untilMs);
+    this.scopeSettingsLoaded.add(scopeKey);
     // 写进共享缓存，会话列表和资料页读的是同一份——本服务自己判断"要不要
     // 弹通知"用的也是它，两边不会再各算各的（issue #110）。
     setScopeMuted(scopeKey, untilMs > this.now());
     // 「消息预览」开关。以前这里只取 mute_for，show_preview 拿到手就扔了，
     // 于是本地通知从来不遵守它（见 store/ScopePreviewStore 的说明）。
-    setScopePreview(scopeKey, settings !== undefined
-      ? ((settings['show_preview'] as boolean | undefined) ?? true) : true);
+    const showPreview: boolean = settings !== undefined
+      ? ((settings['show_preview'] as boolean | undefined) ?? true) : true;
+    setScopePreview(scopeKey, showPreview);
     this.scopeDisableMentions.set(scopeKey, settings !== undefined
       ? ((settings['disable_mention_notifications'] as boolean | undefined) ?? false) : false);
+    this.scopeDisablePinned.set(scopeKey, settings !== undefined
+      ? ((settings['disable_pinned_message_notifications'] as boolean | undefined) ?? false) : false);
+    if (!showPreview) {
+      const sk: 'private' | 'group' | 'channel' | '' =
+        scopeKey === 'group' ? 'group' : (scopeKey === 'channel' ? 'channel' : (scopeKey === 'private' ? 'private' : ''));
+      currentInAppBannerSink()?.onPreviewDisabled(this.slotId, 0, sk);
+    }
+    currentInAppBannerSink()?.onEligibilityChanged?.();
   }
 
   private applyTrackedPosition(meta: TrackedChatMeta, position: TdObject): void {
@@ -511,11 +686,16 @@ export class NotificationService {
     }
     const positions = chat['positions'] as TdObject[] | undefined;
     const positionsKnown: boolean = positions !== undefined && Array.isArray(positions);
+    const hasProtected: boolean = chat['has_protected_content'] === true;
+    if (chat['has_protected_content'] !== undefined) {
+      this.chatProtectedContent.set(chatId, hasProtected);
+    }
     const meta: TrackedChatMeta = {
       title: (chat['title'] as string | undefined) ?? '',
       kind: chatKindOf(chat['type'] as TdObject | undefined),
       listKeys: new Set<string>(),
-      positionsKnown: positionsKnown
+      positionsKnown: positionsKnown,
+      hasProtectedContent: hasProtected
     };
     if (positionsKnown && positions !== undefined) {
       for (const p of positions) {
@@ -625,14 +805,36 @@ export class NotificationService {
     return this.scopeDisableMentions.get(this.scopeKeyOf(chatId)) ?? false;
   }
 
+  private disablePinnedFor(chatId: number, topicId: number = 0): boolean {
+    if (topicId > 0) {
+      const topic = this.topicSettings.get(this.topicKey(chatId, topicId));
+      if (topic !== undefined && !topic.usesDefaultDisablePinned) {
+        return topic.disablePinned;
+      }
+    }
+    const chat = this.chatSettings.get(chatId);
+    if (chat !== undefined && !chat.usesDefaultDisablePinned) {
+      return chat.disablePinned;
+    }
+    return this.scopeDisablePinned.get(this.scopeKeyOf(chatId)) ?? false;
+  }
+
   private trackChatNotificationSettings(chatId: number, settings: TdObject | undefined): void {
     if (settings === undefined || chatId === 0) {
       return;
     }
-    this.chatSettings.set(chatId, this.parseNotificationSettings(settings));
+    const beforeAllowed: boolean = this.previewAllowed(chatId);
+    const parsed: TrackedNotificationSettings = this.parseNotificationSettings(settings);
+    this.chatSettings.set(chatId, parsed);
+    const afterAllowed: boolean = this.previewAllowed(chatId);
+    if (beforeAllowed && !afterAllowed) {
+      currentInAppBannerSink()?.onPreviewDisabled(this.slotId, chatId, '');
+    }
+    currentInAppBannerSink()?.onEligibilityChanged?.();
   }
 
   private refreshScopeMute(): void {
+    this.scopeSettingsGateArmed = true;
     const scopes: string[] = ['private', 'group', 'channel'];
     const typeNames: string[] = [
       'notificationSettingsScopePrivateChats',
@@ -695,18 +897,63 @@ export class NotificationService {
     return 1000 + (hash % 898000);
   }
 
-  // 官方语义：只有「屏幕亮着 + 应用在前台 + 当前打开的正是这个会话」才不打扰。
-  // 应用在前台但停在设置页/别的会话时照常通知。power.isActive() 失败时按亮屏处理
-  // （前台且正停在该会话，漏一条通知的代价小于打扰）。
-  private shouldSuppress(chatId: number): boolean {
-    if (!this.isForeground() || !isVisibleNoticeChat(this.slotId, chatId)) {
-      return false;
+  private previewPermissionKnown(chatId: number, topicId: number = 0): boolean {
+    if (topicId > 0) {
+      const topic = this.topicSettings.get(this.topicKey(chatId, topicId));
+      if (topic !== undefined && !topic.usesDefaultPreview) {
+        return true;
+      }
     }
-    try {
-      return this.isScreenActive();
-    } catch (e) {
+    const chat = this.chatSettings.get(chatId);
+    if (chat !== undefined && !chat.usesDefaultPreview) {
       return true;
     }
+    if (!this.scopeSettingsGateArmed) {
+      return true;
+    }
+    return this.scopeSettingsLoaded.has(this.scopeKeyOf(chatId));
+  }
+
+  private isScreenLit(): boolean {
+    try {
+      return this.isScreenActive();
+    } catch (_e) {
+      return true;
+    }
+  }
+
+  private isInteractiveForeground(): boolean {
+    const fg: boolean = this.isForeground();
+    const lit: boolean = this.isScreenLit();
+    const sink = currentInAppBannerSink();
+    if (sink !== null) {
+      return sink.isInteractiveForeground(this.slotId, fg, lit);
+    }
+    return fg && lit;
+  }
+
+  private isForegroundUnfocused(): boolean {
+    const fg: boolean = this.isForeground();
+    const lit: boolean = this.isScreenLit();
+    const sink = currentInAppBannerSink();
+    if (sink !== null && sink.isForegroundUnfocused !== undefined) {
+      return sink.isForegroundUnfocused(this.slotId, fg, lit);
+    }
+    return false;
+  }
+
+  // 兼容旧单测：按类型化范围检查是否已被当前阅读页覆盖。
+  private shouldSuppress(chatId: number, scopeKey: string = 'chat', rawThreadRootId: number = 0): boolean {
+    if (!this.isForeground() || !this.isScreenLit()) {
+      return false;
+    }
+    if (isVisibleNoticeScope(this.slotId, chatId, scopeKey)) {
+      return true;
+    }
+    if (rawThreadRootId > 0 && isVisibleNoticeScope(this.slotId, chatId, `thread:${rawThreadRootId}`)) {
+      return true;
+    }
+    return isVisibleNoticeChat(this.slotId, chatId) && scopeKey === 'chat';
   }
 
   private groupName(): string {
@@ -735,21 +982,41 @@ export class NotificationService {
     if (chatId === 0 || messageId === 0 || newContent === undefined) {
       return;
     }
+    const draft: TdObject = { '@type': 'message', 'content': newContent };
+    const editedPreview: string = formatPreview(draft);
+    const metaKey: string = this.msgMetaKey(chatId, messageId);
+    const meta = this.bannerMsgMeta.get(metaKey);
+    const contentProtected: boolean = hasSpoilerOrExpiredInContent(newContent) || this.isChatProtected(chatId);
+    // 复用原消息安全判定：原消息有剧透/自毁/群保护或新内容含剧透，均仅显示类型词；
+    // 若找不到原安全元数据（无法确认原始保护态），对横幅编辑采取保守类型词回退，杜绝明文泄露。
+    const effectiveBannerProtected: boolean = meta !== undefined ? (meta.protectedContent || contentProtected) : true;
+    const effectiveMediaKind: string = meta !== undefined && meta.mediaKindLabel !== ''
+      ? meta.mediaKindLabel : this.mediaKindLabelOf(draft);
+    if (meta !== undefined) {
+      meta.protectedContent = effectiveBannerProtected;
+      meta.mediaKindLabel = effectiveMediaKind;
+    }
+    currentInAppBannerSink()?.onMessageEdited(
+      this.slotId, chatId, messageId, editedPreview, effectiveBannerProtected, effectiveMediaKind
+    );
     const shown = this.inbox.rows.get(chatId);
     if (shown === undefined || (shown.messageId ?? 0) !== messageId) {
       return;
     }
-    const draft: TdObject = { '@type': 'message', 'content': newContent };
     const chatTitle: string = this.chatTitleOf(chatId);
     const title: string = chatTitle !== '' ? chatTitle : str('ns_new_message');
     const topicId: number = shown.forumTopicId ?? 0;
-    const body = notificationBody(title, shown.senderPrefix ?? '', formatPreview(draft),
-      this.previewAllowed(chatId, topicId), str('ns_new_message'), str('ns_new_message_body'));
+    const allowPreview: boolean = this.previewAllowed(chatId, topicId) && this.chatKindOfId(chatId) !== 'secret';
+    const effectiveOsProtected: boolean = meta !== undefined ? (meta.protectedContent || contentProtected) : contentProtected;
+    const osPreview: string = effectiveOsProtected ? effectiveMediaKind : editedPreview;
+    const body = notificationBody(title, allowPreview ? (shown.senderPrefix ?? '') : '', osPreview,
+      allowPreview, str('ns_new_message'), str('ns_new_message_body'));
     if (shown.title === body.title && shown.text === body.text) { return; }
     const edited: LocalNotice = {
       id: shown.id, label: shown.label, slotId: shown.slotId, chatId: chatId, messageId: messageId,
-      title: body.title, text: body.text, isCall: false, avatarPath: shown.avatarPath,
-      groupName: shown.groupName, senderPrefix: shown.senderPrefix, forumTopicId: shown.forumTopicId
+      title: body.title, text: body.text, isCall: false, avatarPath: allowPreview ? shown.avatarPath : '',
+      groupName: shown.groupName, senderPrefix: allowPreview ? shown.senderPrefix : '',
+      forumTopicId: shown.forumTopicId
     };
     this.inbox.rows.set(chatId, edited);
     this.publisher.publish(edited, true);
@@ -759,6 +1026,7 @@ export class NotificationService {
     if (chatId === 0 || messageIds === undefined) {
       return;
     }
+    currentInAppBannerSink()?.onMessagesDeleted(this.slotId, chatId, messageIds);
     this.inbox.removeLegacy(chatId, this.publisher, (id: number): boolean => messageIds.indexOf(id) >= 0);
     const shown = this.inbox.rows.get(chatId);
     if (shown === undefined) {
@@ -771,8 +1039,48 @@ export class NotificationService {
     }
   }
 
-  private considerFallbackNotice(message: TdObject | undefined, chatId: number,
-    outgoing: boolean): void {
+  private mediaKindLabelOf(message: TdObject): string {
+    const content = message['content'] as TdObject | undefined;
+    const contentType: string = content !== undefined ? ((content['@type'] as string | undefined) ?? '') : '';
+    if (contentType === 'messagePhoto' || contentType === 'messageExpiredPhoto') { return str('storage_photo'); }
+    if (contentType === 'messageVideo' || contentType === 'messageVideoNote' ||
+      contentType === 'messageExpiredVideo' || contentType === 'messageExpiredVideoNote') {
+      return str('storage_video');
+    }
+    if (contentType === 'messageVoiceNote' || contentType === 'messageExpiredVoiceNote') { return str('storage_voice'); }
+    if (contentType === 'messageAudio') { return str('storage_audio'); }
+    if (contentType === 'messageDocument') { return str('storage_file'); }
+    if (contentType === 'messageSticker') { return str('storage_sticker'); }
+    if (contentType === 'messageAnimation') { return 'GIF'; }
+    return str('ns_new_message');
+  }
+
+  private bannerKindOf(chatId: number, scope: MessageTopicScopeInfo): InAppBannerKind {
+    const chatKind: ChatKind = this.chatKindOfId(chatId) ?? 'private';
+    if (chatKind === 'secret') { return 'secret'; }
+    if (scope.directMessagesTopicId !== 0) { return 'directMessages'; }
+    if (scope.forumTopicId > 0) { return 'forum'; }
+    if (scope.threadRootId > 0) { return 'thread'; }
+    if (chatKind === 'channel') { return 'channel'; }
+    if (chatKind === 'basicGroup' || chatKind === 'supergroup') { return 'group'; }
+    return 'private';
+  }
+
+  private isAnonymousSenderMessage(message: TdObject, chatId: number): boolean {
+    const sender = message['sender_id'] as TdObject | undefined;
+    if (sender === undefined || (sender['@type'] as string | undefined) !== 'messageSenderChat') {
+      return false;
+    }
+    const senderChatId: number = (sender['chat_id'] as number | undefined) ?? 0;
+    return senderChatId === chatId;
+  }
+
+  private considerFallbackNotice(
+    message: TdObject | undefined, chatId: number, outgoing: boolean,
+    inboundReceivedAtMs: number = this.now(),
+    inboundFgEpoch: number = AppStorage.get<number>('appForegroundEpoch') ?? 0,
+    inboundWasFg: boolean = this.isForeground()
+  ): void {
     if (this.loggedOut || message === undefined || outgoing || chatId === 0) {
       return;
     }
@@ -783,32 +1091,142 @@ export class NotificationService {
     if (typeof this.chats.isMessageFiltered === 'function' && this.chats.isMessageFiltered(chatId, message)) {
       return;
     }
-    if (this.shouldSuppress(chatId)) {
-      return;
-    }
-    const topicId: number = forumTopicIdOfMessage(message);
-    // 判定顺序：会话在不在我的列表里 → 本机类型开关 → 服务端（话题/会话/分类）静音与提及/置顶例外。
+    const scope: MessageTopicScopeInfo = extractMessageTopicScope(message);
+    const topicId: number = scope.forumTopicId;
+    // 判定顺序：会话在不在我的列表里 → 本机类型开关 → 服务端（话题/会话/分类）静音、提及与置顶规则。
     if (!this.inMyChatList(chatId) || !this.typeAllowed(chatId)) {
       return;
     }
-    if (!shouldNotifyUnderMute(message, this.isChatMuted(chatId, topicId),
-      this.disableMentionsFor(chatId, topicId))) {
+    if (!shouldNotifyUnderSettings(
+      message,
+      this.isChatMuted(chatId, topicId),
+      this.disableMentionsFor(chatId, topicId),
+      this.disablePinnedFor(chatId, topicId)
+    )) {
       return;
     }
     const messageId: number = (message['id'] as number | undefined) ?? 0;
-    if (messageId <= (this.inbox.rows.get(chatId)?.messageId ?? 0)) {
-      return;
+    let readId: number = this.lastReadInboxIdOf(chatId, topicId);
+    if (scope.directMessagesTopicId !== 0) {
+      const dmRead: number = this.dmTopicReadInboxId.get(
+        this.topicKey(chatId, scope.directMessagesTopicId)
+      ) ?? 0;
+      if (dmRead > readId) { readId = dmRead; }
     }
-    const readId: number = this.lastReadInboxIdOf(chatId, topicId);
     if (messageId > 0 && readId > 0 && messageId <= readId) {
       return;
     }
+    // 共享本地通道去重：同一账号同一消息在前后台任一通道已提醒过，跨前后台重投不重复弹窗。
+    const dedupKey: string = messageId > 0 ? this.localNoticeDedupKey(chatId, messageId) : '';
+    if (dedupKey !== '' && this.deliveredNoticeKeys.has(dedupKey)) {
+      return;
+    }
+
+    const chatKind: ChatKind = this.chatKindOfId(chatId) ?? 'private';
+    const isSecret: boolean = chatKind === 'secret';
+    const allowPreview: boolean = !isSecret && this.previewAllowed(chatId, topicId);
     const preview: string = formatPreview(message);
     const who: string = this.senderPrefix(message, chatId);
     const chatTitle: string = this.chatTitleOf(chatId);
+    const mediaKind: string = this.mediaKindLabelOf(message);
+    const spoilerOrProtected: boolean = isSpoilerOrProtectedMessage(message, this.isChatProtected(chatId));
+    const isMention: boolean = isMentionNoticeMessage(message);
+
+    // 亮屏且应用在前台、但仅窗口失焦（如拉下控制中心/通知中心）→ 仅更新未读，不弹横幅也不发系统通知。
+    if (this.isForegroundUnfocused()) {
+      return;
+    }
+
+    // 前台与系统通道严格互斥（UED §03）：
+    // 当前账号处于前台亮屏可交互态 → 只交应用内横幅通道判定，绝不写入 inbox.rows 或发本地系统通知。
+    if (this.isInteractiveForeground()) {
+      // 入站已跨前台周期或等待资格超 2 秒边界 → 放弃本次前台展示，不重放积压。
+      const curFgEpoch: number = AppStorage.get<number>('appForegroundEpoch') ?? 0;
+      if (inboundWasFg && inboundFgEpoch > 0 && curFgEpoch > 0 && inboundFgEpoch !== curFgEpoch) {
+        return;
+      }
+      if (this.now() - inboundReceivedAtMs > 2000) {
+        return;
+      }
+      // 补收历史消息边界：若消息时间戳明显早于入站时刻（> 120s），视为历史补收而非实时前台新消息。
+      const msgDateSec: number = (message['date'] as number | undefined) ?? 0;
+      const nowSec: number = Math.floor(inboundReceivedAtMs / 1000);
+      const isRealClock: boolean = inboundReceivedAtMs >= 1000000000000;
+      const dateComparable: boolean = isRealClock ? msgDateSec >= 1000000000 : msgDateSec > 0;
+      if (dateComparable && nowSec - msgDateSec > 120) {
+        return;
+      }
+      if (this.shouldSuppress(chatId, scope.scopeKey, scope.rawThreadRootId)) {
+        return;
+      }
+      const sink = currentInAppBannerSink();
+      if (sink !== null) {
+        if (dedupKey !== '') {
+          this.rememberDeliveredNotice(dedupKey);
+        }
+        this.rememberBannerMsgMeta(chatId, messageId, {
+          protectedContent: spoilerOrProtected,
+          mediaKindLabel: mediaKind,
+          senderPrefix: allowPreview ? who : '',
+          isMention
+        });
+        const entry = this.chats.entryOf(chatId);
+        const chatAvatarPath: string = entry !== undefined ? entry.avatarPath : '';
+        const senderAvatarPath: string = allowPreview ? this.senderAvatarPath(message, chatId) : '';
+        const sk: 'private' | 'group' | 'channel' =
+          this.scopeKeyOf(chatId) === 'group' ? 'group'
+            : (this.scopeKeyOf(chatId) === 'channel' ? 'channel' : 'private');
+        const incoming: InAppBannerIncoming = {
+          route: {
+            slotId: this.slotId,
+            chatId,
+            threadRootId: 0,
+            rawThreadRootId: scope.rawThreadRootId,
+            forumTopicId: scope.forumTopicId,
+            directMessagesTopicId: scope.directMessagesTopicId,
+            messageId
+          },
+          kind: this.bannerKindOf(chatId, scope),
+          scopeKind: sk,
+          chatTitle: chatTitle !== '' ? chatTitle : str('ns_new_message'),
+          topicTitle: topicId > 0 ? (this.topicNames.get(this.topicKey(chatId, topicId)) ?? '') : '',
+          senderName: allowPreview ? who : '',
+          senderAvatarPath,
+          chatAvatarPath: allowPreview ? chatAvatarPath : '',
+          initials: allowPreview ? (entry?.initials ?? computeInitials(chatTitle)) : '',
+          previewText: allowPreview ? preview : '',
+          mediaKindLabel: mediaKind,
+          isMention,
+          allowPreview,
+          previewKnown: this.previewPermissionKnown(chatId, topicId),
+          isSecret,
+          spoilerOrProtected,
+          isAnonymousSender: this.isAnonymousSenderMessage(message, chatId),
+          receivedAtMs: inboundReceivedAtMs,
+          foregroundEpoch: inboundFgEpoch
+        };
+        sink.postIncoming(incoming);
+      }
+      return;
+    }
+
+    // 后台 / 熄屏 / 非当前账号 → 走原有系统通知通道（同步修复隐私关闭与受保护/剧透脱敏）。
+    if (messageId <= (this.inbox.rows.get(chatId)?.messageId ?? 0)) {
+      return;
+    }
+    if (dedupKey !== '') {
+      this.rememberDeliveredNotice(dedupKey);
+    }
+    this.rememberBannerMsgMeta(chatId, messageId, {
+      protectedContent: spoilerOrProtected,
+      mediaKindLabel: mediaKind,
+      senderPrefix: allowPreview ? who : '',
+      isMention
+    });
+    const osPreviewText: string = spoilerOrProtected ? mediaKind : preview;
     const body: NotificationBody = notificationBody(
       chatTitle !== '' ? chatTitle : str('ns_new_message'),
-      who, preview, this.previewAllowed(chatId, topicId),
+      allowPreview ? who : '', osPreviewText, allowPreview,
       str('ns_new_message'), str('ns_new_message_body'));
     const notice: LocalNotice = {
       id: this.noticeIdFor(chatId),
@@ -819,9 +1237,9 @@ export class NotificationService {
       text: body.text,
       isCall: false,
       messageId: messageId,
-      avatarPath: this.senderAvatarPath(message, chatId),
+      avatarPath: allowPreview ? this.senderAvatarPath(message, chatId) : '',
       groupName: this.groupName(),
-      senderPrefix: who,
+      senderPrefix: allowPreview ? who : '',
       forumTopicId: topicId > 0 ? topicId : undefined
     };
     this.inbox.removeLegacy(chatId, this.publisher, (): boolean => true);

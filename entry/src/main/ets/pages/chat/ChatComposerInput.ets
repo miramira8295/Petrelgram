@@ -776,7 +776,7 @@ export struct ChatComposerInput {
               Circle({ width: 8, height: 8 }).fill(this.recording.readyToSend ? COLOR_TEXT_SECONDARY : '#FF3B30');
               Text(this.recording.secondsLabel()).fontSize(15).fontColor(COLOR_TEXT_PRIMARY);
               Text(this.recording.readyToSend ? $r('app.string.mm_voice_messages') : $r('app.string.cp_recording')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY);
-            }.layoutWeight(1).alignItems(VerticalAlign.Center);
+            }.layoutWeight(1).height(40).padding({ left: 4 }).alignItems(VerticalAlign.Center);
             Button($r('app.string.cancel')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
               .stateStyles({
                 normal: this.composerIconNormalStyle,
@@ -1082,7 +1082,7 @@ export struct ChatComposerInput {
         // 【为什么必须 Bottom】(2026-11-19 用户：表情键应固定在最底下一行)
         // 尾部按键靠 trailingInset() 贴内容盒下沿，缺了这条 Row 默认垂直居中，
         // 行数一变按钮就跟着浮到中间。Bottom 是这套「贴最后一行」算法的前提。
-        .alignItems(VerticalAlign.Bottom)
+        .alignItems(this.recording.isRecording ? VerticalAlign.Center : VerticalAlign.Bottom)
         // 【扩展键的落点】(2026-11-19 用户两次纠正)
         // ① 原本是输入行尾部的一颗按钮，后来要求搬到胶囊右上角浮着；
         // ② 浮在「整张卡」右上角会和编辑条/回复条的 ✕ 重叠，所以现在它挂在

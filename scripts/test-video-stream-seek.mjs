@@ -141,6 +141,7 @@ function setup(mockFileBytes = null) {
     advanceMs,
     update: (offset, length, active = true, completed = false) =>
       notifyFile?.({ file: file(offset, length, active, completed) }),
+    emitRawFile: raw => notifyFile?.({ file: raw }),
     connection: type => notifyConn?.({ state: { '@type': type } })
   };
 }
@@ -369,4 +370,40 @@ test('large moov_at_end MP4 fetches exact mdatEnd..EOF range and absorbs urgent 
   assert.equal(requests.length, 3);
   assert.equal(requests[2].offset, 0);
   assert.ok(requests[2].limit >= 16 * MB);
+});
+
+test('non-contiguous downloaded_size with zero prefix never fabricates [0, downloaded) range', () => {
+  const zeroSparseFile = new Uint8Array(256 * 1024);
+  const { session, requests, emitRawFile } = setup(zeroSparseFile);
+  session.start();
+  assert.equal(requests.length, 1);
+  // TDLib reports downloaded_size=2MB from scattered/tail chunks while offset 0 has downloaded_prefix_size=0.
+  emitRawFile({
+    id: 7,
+    size: 512 * MB,
+    local: {
+      path: '/cache/video',
+      download_offset: 0,
+      downloaded_prefix_size: 0,
+      downloaded_size: 2 * MB,
+      is_downloading_active: true,
+      is_downloading_completed: false
+    }
+  });
+  assert.equal(session.bufferedRangesFlat().length, 0,
+    'must not expose sparse zero hole [0, 2MB) to FFmpeg or MP4 probe');
+  assert.equal(requests.length, 1, 'must not falsely probe zeroes as unknown and jump to tail');
+});
+
+test('StreamingVideoPlayer closes tdSource before player.release() and falls back to VideoRangeServer', () => {
+  const playerSrc = fs.readFileSync('entry/src/main/ets/pages/chat/StreamingVideoPlayer.ets', 'utf8');
+  const releaseIdx = playerSrc.indexOf('private release(): void');
+  assert.ok(releaseIdx >= 0);
+  const releaseBody = playerSrc.slice(releaseIdx, releaseIdx + 4000);
+  const tdClosePos = releaseBody.indexOf('tdSource.close()');
+  const enqueuePos = releaseBody.indexOf('enqueueNativeReleaseSync');
+  assert.ok(tdClosePos > 0 && enqueuePos > 0 && tdClosePos < enqueuePos,
+    'tdSource.close() must execute before player.release() clears ijkplayer_napi');
+  assert.ok(playerSrc.includes('tdfile unavailable, falling back to VideoRangeServer'),
+    'StreamingVideoPlayer must fall back to VideoRangeServer if tdStreamCreate returns 0');
 });

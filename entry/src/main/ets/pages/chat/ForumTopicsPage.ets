@@ -1,6 +1,7 @@
 import { showToast } from '../../util/toast';
 import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
-import { getChatStore, getTdClient } from '../../tdkit/Globals';
+import { getActiveTdAccountSlot, getChatStore, getTdClient } from '../../tdkit/Globals';
+import { hideNoticeListScope, showNoticeListScope } from '../../util/notificationPresence';
 import { toggleGeneralForumTopicHidden } from '../../store/ChatAdminApi';
 import { canCreateForumTopic, permissionsFromTd } from '../../util/chatPermissions';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
@@ -135,6 +136,7 @@ export struct ForumTopicsPage {
 
   aboutToDisappear(): void {
     markChatDestHidden(this.chatDestToken, true);
+    hideNoticeListScope(this.chatDestToken);
     this.active = false;
     this.unsubTopics?.();
     this.unsubTopics = null;
@@ -143,6 +145,9 @@ export struct ForumTopicsPage {
 
   // 迁移前是 onPageShow，改由 HdsNavDestination.onShown() 触发。
   private handleShown(): void {
+    if (this.chatId !== 0) {
+      showNoticeListScope(this.chatDestToken, getActiveTdAccountSlot(), this.chatId, 'forumList');
+    }
     // 从话题内返回时刷新未读数/最后消息与创建权限。
     this.refreshTopicRights();
     if (this.loadState === 'ready') {
@@ -454,7 +459,10 @@ export struct ForumTopicsPage {
       markChatDestShown(this.chatDestToken);
       this.handleShown();
     })
-    .onHidden((): void => { markChatDestHidden(this.chatDestToken); })
+    .onHidden((): void => {
+      markChatDestHidden(this.chatDestToken);
+      hideNoticeListScope(this.chatDestToken);
+    })
     .width('100%').height('100%');
   }
 }

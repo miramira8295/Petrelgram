@@ -23,33 +23,33 @@ export interface ChatSwipeActionVisual {
 
 const MARK_READ: ChatSwipeActionVisual = {
   symbol: 'sys.symbol.checkmark_circle',
-  background: '#3390EC'
+  background: '#2672C8'
 };
 
 const MARK_UNREAD: ChatSwipeActionVisual = {
   // circle_badge 不在 API 26 系统 Symbol 资源表里，真机会只剩文字。
   symbol: 'sys.symbol.circle',
-  background: '#3390EC'
+  background: '#2672C8'
 };
 
 const MUTE: ChatSwipeActionVisual = {
   symbol: 'sys.symbol.bell_slash',
-  background: '#8E8E93'
+  background: '#636E73'
 };
 
 const UNMUTE: ChatSwipeActionVisual = {
   symbol: 'sys.symbol.bell',
-  background: '#8E8E93'
+  background: '#636E73'
 };
 
 const ARCHIVE: ChatSwipeActionVisual = {
   symbol: 'sys.symbol.archivebox',
-  background: '#F09A37'
+  background: '#C9731A'
 };
 
 const UNARCHIVE: ChatSwipeActionVisual = {
   symbol: 'sys.symbol.archivebox',
-  background: '#F09A37'
+  background: '#C9731A'
 };
 
 export function readSwipeVisual(unread: boolean): ChatSwipeActionVisual {

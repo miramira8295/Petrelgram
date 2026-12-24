@@ -1574,6 +1574,132 @@
           "value": "بقي %d بحثًا مجانيًا اليوم"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "الإرسال عبر رسالة نصية خلال %d ثانية"
+        },
+        {
+          "quantity": "few",
+          "value": "الإرسال عبر رسالة نصية خلال %d ثوانٍ"
+        },
+        {
+          "quantity": "many",
+          "value": "الإرسال عبر رسالة نصية خلال %d ثانية"
+        },
+        {
+          "quantity": "other",
+          "value": "الإرسال عبر رسالة نصية خلال %d ثانية"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "الإرسال عبر مكالمة صوتية خلال %d ثانية"
+        },
+        {
+          "quantity": "few",
+          "value": "الإرسال عبر مكالمة صوتية خلال %d ثوانٍ"
+        },
+        {
+          "quantity": "many",
+          "value": "الإرسال عبر مكالمة صوتية خلال %d ثانية"
+        },
+        {
+          "quantity": "other",
+          "value": "الإرسال عبر مكالمة صوتية خلال %d ثانية"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "الإرسال عبر Telegram خلال %d ثانية"
+        },
+        {
+          "quantity": "few",
+          "value": "الإرسال عبر Telegram خلال %d ثوانٍ"
+        },
+        {
+          "quantity": "many",
+          "value": "الإرسال عبر Telegram خلال %d ثانية"
+        },
+        {
+          "quantity": "other",
+          "value": "الإرسال عبر Telegram خلال %d ثانية"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "طلبات كثيرة جدًا. حاول مجددًا خلال %d ثانية."
+        },
+        {
+          "quantity": "few",
+          "value": "طلبات كثيرة جدًا. حاول مجددًا خلال %d ثوانٍ."
+        },
+        {
+          "quantity": "many",
+          "value": "طلبات كثيرة جدًا. حاول مجددًا خلال %d ثانية."
+        },
+        {
+          "quantity": "other",
+          "value": "طلبات كثيرة جدًا. حاول مجددًا خلال %d ثانية."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "التحقق بمكالمة فلاش خلال %d ثانية"
+        },
+        {
+          "quantity": "few",
+          "value": "التحقق بمكالمة فلاش خلال %d ثوانٍ"
+        },
+        {
+          "quantity": "many",
+          "value": "التحقق بمكالمة فلاش خلال %d ثانية"
+        },
+        {
+          "quantity": "other",
+          "value": "التحقق بمكالمة فلاش خلال %d ثانية"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "التحقق بمكالمة فائتة خلال %d ثانية"
+        },
+        {
+          "quantity": "few",
+          "value": "التحقق بمكالمة فائتة خلال %d ثوانٍ"
+        },
+        {
+          "quantity": "many",
+          "value": "التحقق بمكالمة فائتة خلال %d ثانية"
+        },
+        {
+          "quantity": "other",
+          "value": "التحقق بمكالمة فائتة خلال %d ثانية"
+        }
+      ]
     }
   ]
 }

@@ -81,3 +81,86 @@ export function isAuthKeyDuplicatedError(code: number, message: string): boolean
   return normalized === 'AUTH_KEY_DUPLICATED' ||
     (code === 406 && normalized.includes('AUTH_KEY_DUPLICATED'));
 }
+
+export type AuthErrorKind =
+  'internal' |
+  'phone_invalid' |
+  'phone_banned' |
+  'phone_flood' |
+  'code_invalid' |
+  'code_expired' |
+  'password_invalid' |
+  'recovery_invalid' |
+  'recovery_expired' |
+  'recovery_na' |
+  'flood_wait' |
+  'connection' |
+  'passthrough';
+
+export interface ClassifiedAuthError {
+  kind: AuthErrorKind;
+  waitSeconds: number;
+}
+
+function parseFloodWaitSeconds(upper: string): number {
+  const floodMatch: RegExpMatchArray | null = upper.match(/FLOOD_WAIT_(\d+)/);
+  if (floodMatch !== null && floodMatch.length > 1) {
+    const secs: number = parseInt(floodMatch[1], 10);
+    return Number.isFinite(secs) && secs > 0 ? secs : 0;
+  }
+  const retryMatch: RegExpMatchArray | null = upper.match(/RETRY AFTER (\d+)/);
+  if (retryMatch !== null && retryMatch.length > 1) {
+    const secs: number = parseInt(retryMatch[1], 10);
+    return Number.isFinite(secs) && secs > 0 ? secs : 0;
+  }
+  return 0;
+}
+
+// 把常见 Telegram 授权错误归类为多语言友好提示；未命中的服务端错误保持
+// passthrough，不吞掉真实原因。
+export function classifyAuthError(raw: string): ClassifiedAuthError {
+  if (isInternalAuthError(raw)) {
+    return { kind: 'internal', waitSeconds: 0 };
+  }
+  const upper: string = `${raw}`.trim().toUpperCase();
+  if (upper === '') {
+    return { kind: 'passthrough', waitSeconds: 0 };
+  }
+  const waitSeconds: number = parseFloodWaitSeconds(upper);
+  if (waitSeconds > 0 || upper.includes('TOO MANY REQUESTS') || upper.includes('FLOOD_WAIT')) {
+    return { kind: 'flood_wait', waitSeconds };
+  }
+  if (upper.includes('PHONE_NUMBER_INVALID')) {
+    return { kind: 'phone_invalid', waitSeconds: 0 };
+  }
+  if (upper.includes('PHONE_NUMBER_BANNED')) {
+    return { kind: 'phone_banned', waitSeconds: 0 };
+  }
+  if (upper.includes('PHONE_NUMBER_FLOOD')) {
+    return { kind: 'phone_flood', waitSeconds: 0 };
+  }
+  if (upper.includes('PHONE_CODE_EXPIRED')) {
+    return { kind: 'code_expired', waitSeconds: 0 };
+  }
+  if (upper.includes('PHONE_CODE_INVALID') || upper.includes('PHONE_CODE_EMPTY')) {
+    return { kind: 'code_invalid', waitSeconds: 0 };
+  }
+  if (upper.includes('PASSWORD_HASH_INVALID')) {
+    return { kind: 'password_invalid', waitSeconds: 0 };
+  }
+  if (upper.includes('PASSWORD_RECOVERY_EXPIRED')) {
+    return { kind: 'recovery_expired', waitSeconds: 0 };
+  }
+  if (upper.includes('PASSWORD_RECOVERY_NA')) {
+    return { kind: 'recovery_na', waitSeconds: 0 };
+  }
+  if (upper.includes('CODE_INVALID')) {
+    return { kind: 'recovery_invalid', waitSeconds: 0 };
+  }
+  if (upper.includes('TIMED OUT') || upper.includes('TIMEOUT') ||
+    upper.includes('CONNECTION FAILED') || upper.includes('CAN\'T CONNECT') ||
+    upper.includes('NETWORK UNREACHABLE')) {
+    return { kind: 'connection', waitSeconds: 0 };
+  }
+  return { kind: 'passthrough', waitSeconds: 0 };
+}

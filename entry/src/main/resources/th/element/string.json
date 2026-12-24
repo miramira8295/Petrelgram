@@ -2906,7 +2906,7 @@
     },
     {
       "name": "ns_priority_note",
-      "value": "ลำดับความสำคัญจากสูงไปต่ำ: การตั้งค่าเฉพาะแชท › สวิตช์ของเครื่อง › การตั้งค่าเริ่มต้นระดับบัญชีด้านบน"
+      "value": "หากปิดหมวดหมู่บนอุปกรณ์นี้ แชตเหล่านั้นจะไม่แจ้งเตือนที่นี่ เมื่อเปิดอยู่ การตั้งค่ารายหัวข้อหรือรายแชตจะมีลำดับความสำคัญก่อนค่าเริ่มต้นของบัญชี"
     },
     {
       "name": "cb_chat_set",
@@ -9938,15 +9938,15 @@
     },
     {
       "name": "lg_code_other_device",
-      "value": "ส่งรหัสยืนยันไปยังอุปกรณ์อื่นของคุณแล้ว"
+      "value": "ตรวจสอบรหัสยืนยันบนอุปกรณ์อื่นที่เข้าสู่ระบบอยู่"
     },
     {
       "name": "lg_code_email",
-      "value": "ส่งรหัสยืนยันไปยังอีเมลเข้าสู่ระบบของคุณแล้ว"
+      "value": "ตรวจสอบอีเมลเข้าสู่ระบบของคุณ"
     },
     {
       "name": "lg_code_fragment",
-      "value": "ส่งรหัสยืนยันไปยัง Fragment แล้ว"
+      "value": "ตรวจสอบรหัสยืนยันของคุณที่ Fragment"
     },
     {
       "name": "lg_code_telegram_or_sms",
@@ -9954,23 +9954,23 @@
     },
     {
       "name": "lg_no_resend",
-      "value": "วิธีรับรหัสนี้ไม่รองรับการส่งใหม่"
+      "value": "วิธีนี้ไม่รองรับการส่งใหม่"
     },
     {
       "name": "lg_use_telegram",
-      "value": "เปลี่ยนเป็นรับรหัสในแอป"
+      "value": "ส่งผ่าน Telegram แทน"
     },
     {
       "name": "lg_use_sms",
-      "value": "เปลี่ยนเป็นรับรหัสผ่าน SMS"
+      "value": "ส่งผ่าน SMS แทน"
     },
     {
       "name": "lg_use_call",
-      "value": "เปลี่ยนเป็นรับรหัสผ่านโทรศัพท์"
+      "value": "ส่งผ่านการโทรด้วยเสียงแทน"
     },
     {
       "name": "lg_resend",
-      "value": "ยังไม่ได้รับรหัส? ส่งใหม่"
+      "value": "ส่งรหัสใหม่"
     },
     {
       "name": "lg_code_resent",
@@ -9990,7 +9990,7 @@
     },
     {
       "name": "lg_use_other_device",
-      "value": "ถ้าอุปกรณ์นี้รับไม่ได้ โปรดเข้าสู่ระบบให้เสร็จบนอุปกรณ์ที่รับรหัสได้"
+      "value": "ตรวจสอบข้อความบริการบนอุปกรณ์อื่นที่เข้าสู่ระบบอยู่"
     },
     {
       "name": "lg_back_to_account",
@@ -9998,7 +9998,7 @@
     },
     {
       "name": "lg_invalid_phone",
-      "value": "โปรดป้อนหมายเลขโทรศัพท์ที่ถูกต้อง"
+      "value": "ป้อนหมายเลขโทรศัพท์ท้องถิ่น 4 ถึง 15 หลัก"
     },
     {
       "name": "lg_auth_retry_later",
@@ -10054,19 +10054,19 @@
     },
     {
       "name": "lg_qr_step1",
-      "value": "เปิดแอปบนโทรศัพท์"
+      "value": "เปิด Petrel บนอุปกรณ์อื่นที่เข้าสู่ระบบอยู่"
     },
     {
       "name": "lg_qr_step2",
-      "value": "เข้า การตั้งค่า → อุปกรณ์ → เชื่อมต่ออุปกรณ์เดสก์ท็อป"
+      "value": "ไปที่ การตั้งค่า → อุปกรณ์ → เชื่อมต่ออุปกรณ์เดสก์ท็อป"
     },
     {
       "name": "lg_qr_step3",
-      "value": "สแกน QR Code นี้และยืนยันการเข้าสู่ระบบ"
+      "value": "สแกน QR Code นี้เพื่อยืนยันการเข้าสู่ระบบ"
     },
     {
       "name": "lg_qr_failed",
-      "value": "สร้าง QR Code ไม่สำเร็จ โปรดใช้หมายเลขโทรศัพท์เข้าสู่ระบบแทน"
+      "value": "สร้าง QR Code ไม่สำเร็จ"
     },
     {
       "name": "lg_qr_title",
@@ -10082,7 +10082,7 @@
     },
     {
       "name": "lg_password_hint",
-      "value": "บัญชีนี้เปิดใช้การป้องกันรหัสผ่านเพิ่มเติม โปรดป้อนรหัสผ่านการยืนยันสองขั้นตอน"
+      "value": "เปิดใช้งานการยืนยันสองขั้นตอนอยู่ โปรดป้อนรหัสผ่านของคุณ"
     },
     {
       "name": "lg_password",
@@ -11687,6 +11687,10 @@
     {
       "name": "app_icon_aurora",
       "value": "แสงเหนือ"
+    },
+    {
+      "name": "app_icon_black_orange",
+      "value": "ดำ-ส้ม"
     },
     {
       "name": "meow_secret_lost_reset",
@@ -18283,6 +18287,398 @@
     {
       "name": "pg_title",
       "value": "กลุ่มที่ได้รับการปกป้อง"
+    },
+    {
+      "name": "banner_mention_badge",
+      "value": "กล่าวถึงคุณ"
+    },
+    {
+      "name": "banner_dm_suffix",
+      "value": "ข้อความตรง"
+    },
+    {
+      "name": "banner_discussion_suffix",
+      "value": "การสนทนา"
+    },
+    {
+      "name": "banner_count_n",
+      "value": "%d ข้อความ"
+    },
+    {
+      "name": "banner_dismiss_a11y",
+      "value": "ปิดการแจ้งเตือน"
+    },
+    {
+      "name": "banner_msg_unavailable",
+      "value": "ข้อความนี้ไม่พร้อมใช้งานแล้ว"
+    },
+    {
+      "name": "banner_cannot_open",
+      "value": "ไม่สามารถเปิดข้อความนี้ได้ในขณะนี้"
+    },
+    {
+      "name": "ns_in_app_section",
+      "value": "ในแอป"
+    },
+    {
+      "name": "ns_in_app_banner",
+      "value": "แบนเนอร์ในแอป"
+    },
+    {
+      "name": "ns_in_app_banner_device_sub",
+      "value": "มีผลเฉพาะบนอุปกรณ์นี้เท่านั้น"
+    },
+    {
+      "name": "ns_in_app_banner_desc",
+      "value": "แสดงข้อความใหม่จากแชตอื่นเมื่ออยู่นอกหน้ารายการแชต โดยใช้การตั้งค่าการแจ้งเตือนและตัวอย่างด้านล่าง"
+    },
+    {
+      "name": "lg_login_title",
+      "value": "เข้าสู่ระบบ Petrel"
+    },
+    {
+      "name": "lg_get_code",
+      "value": "รับรหัส"
+    },
+    {
+      "name": "lg_retry",
+      "value": "ลองอีกครั้ง"
+    },
+    {
+      "name": "lg_qr_sign_in_other",
+      "value": "เข้าสู่ระบบด้วย QR Code บนอุปกรณ์อื่น"
+    },
+    {
+      "name": "lg_clear_search",
+      "value": "ล้างการค้นหา"
+    },
+    {
+      "name": "lg_country_empty_title",
+      "value": "ไม่พบประเทศหรือภูมิภาคที่ตรงกัน"
+    },
+    {
+      "name": "lg_country_empty_hint",
+      "value": "ลองใช้ชื่อภาษาอังกฤษหรือรหัสประเทศ"
+    },
+    {
+      "name": "lg_qr_generating",
+      "value": "กำลังสร้าง QR Code..."
+    },
+    {
+      "name": "lg_qr_auto_refresh",
+      "value": "QR Code จะอัปเดตอัตโนมัติ"
+    },
+    {
+      "name": "lg_qr_use_phone_hint",
+      "value": "โปรดเข้าสู่ระบบด้วยหมายเลขโทรศัพท์ของคุณ"
+    },
+    {
+      "name": "lg_qr_please_wait",
+      "value": "โปรดรอสักครู่"
+    },
+    {
+      "name": "lg_code_title_sms",
+      "value": "ป้อนรหัส SMS"
+    },
+    {
+      "name": "lg_code_title_sms_text",
+      "value": "ป้อนข้อความจาก SMS"
+    },
+    {
+      "name": "lg_code_title_email",
+      "value": "ป้อนรหัสอีเมล"
+    },
+    {
+      "name": "lg_code_title_call",
+      "value": "รับสายยืนยัน"
+    },
+    {
+      "name": "lg_code_title_flash_call",
+      "value": "สังเกตสายเรียกเข้าเพื่อยืนยัน"
+    },
+    {
+      "name": "lg_code_title_missed_call",
+      "value": "ตรวจสอบสายที่ไม่ได้รับ"
+    },
+    {
+      "name": "lg_code_sms_sent_label",
+      "value": "ส่ง SMS ไปยัง"
+    },
+    {
+      "name": "lg_code_sms_text_hint",
+      "value": "ป้อนคำหรือวลีให้ตรงตามที่แสดงใน SMS"
+    },
+    {
+      "name": "lg_code_sms_text_hint_letter",
+      "value": "ป้อนคำหรือวลีจาก SMS ที่ขึ้นต้นด้วย \"%1$s\""
+    },
+    {
+      "name": "lg_code_sms_text_placeholder",
+      "value": "คำหรือวลีจาก SMS"
+    },
+    {
+      "name": "lg_code_email_sent_label",
+      "value": "ส่งรหัสไปยัง"
+    },
+    {
+      "name": "lg_code_call_hint",
+      "value": "รับสายและป้อนรหัสยืนยันที่ได้ยิน"
+    },
+    {
+      "name": "lg_code_flash_call_hint",
+      "value": "สังเกตสายเรียกเข้าแบบแฟลชเพื่อยืนยัน"
+    },
+    {
+      "name": "lg_code_missed_call_digits",
+      "value": "ป้อน %1$s หลักสุดท้ายของหมายเลขที่ไม่ได้รับสาย"
+    },
+    {
+      "name": "lg_code_missed_call_hint",
+      "value": "ตรวจสอบสายที่ไม่ได้รับและป้อนตัวเลขที่ระบุ"
+    },
+    {
+      "name": "lg_code_sent_generic",
+      "value": "ตรวจสอบรหัสยืนยันที่ส่งไปยังหมายเลขนี้"
+    },
+    {
+      "name": "lg_code_a11y_progress",
+      "value": "ช่องกรอกรหัสยืนยัน ทั้งหมด %1$d หลัก ป้อนแล้ว %2$d หลัก"
+    },
+    {
+      "name": "lg_change_phone",
+      "value": "เปลี่ยนหมายเลขโทรศัพท์"
+    },
+    {
+      "name": "lg_change_phone_title",
+      "value": "เปลี่ยนหมายเลขโทรศัพท์?"
+    },
+    {
+      "name": "lg_change_phone_body",
+      "value": "การดำเนินการนี้จะสิ้นสุดการยืนยันปัจจุบันและกลับไปยังหน้าหมายเลขโทรศัพท์ โปรดขอรหัสใหม่ภายหลัง"
+    },
+    {
+      "name": "lg_change_phone_confirm",
+      "value": "กลับไปแก้หมายเลข"
+    },
+    {
+      "name": "lg_change_phone_cancel",
+      "value": "ยืนยันต่อ"
+    },
+    {
+      "name": "lg_sign_in",
+      "value": "เข้าสู่ระบบ"
+    },
+    {
+      "name": "lg_password_hint_value",
+      "value": "คำใบ้: %1$s"
+    },
+    {
+      "name": "lg_forgot_password",
+      "value": "ลืมรหัสผ่าน?"
+    },
+    {
+      "name": "lg_recovery_title",
+      "value": "กู้คืนรหัสผ่าน"
+    },
+    {
+      "name": "lg_recovery_body_email",
+      "value": "หากผูกอีเมลกู้คืนไว้ สามารถส่งรหัสกู้คืนไปยัง %1$s ได้"
+    },
+    {
+      "name": "lg_recovery_body_generic",
+      "value": "สามารถส่งรหัสกู้คืนไปยังอีเมลกู้คืนที่ผูกไว้ได้"
+    },
+    {
+      "name": "lg_recovery_send",
+      "value": "ส่งรหัสกู้คืน"
+    },
+    {
+      "name": "lg_recovery_continue_password",
+      "value": "ป้อนรหัสผ่านต่อ"
+    },
+    {
+      "name": "lg_recovery_code_sent",
+      "value": "ส่งรหัสกู้คืนไปยังอีเมลกู้คืนของคุณแล้ว"
+    },
+    {
+      "name": "lg_recovery_code_placeholder",
+      "value": "รหัสกู้คืนจากอีเมล"
+    },
+    {
+      "name": "lg_recovery_new_password_placeholder",
+      "value": "รหัสผ่านใหม่ (เว้นว่างเพื่อปิด 2FA)"
+    },
+    {
+      "name": "lg_recovery_submit",
+      "value": "ยืนยันและรีเซ็ตการเข้าสู่ระบบ"
+    },
+    {
+      "name": "lg_register_subtitle",
+      "value": "ป้อนชื่อของคุณเพื่อให้ผู้ติดต่อจำคุณได้"
+    },
+    {
+      "name": "lg_first_name_label",
+      "value": "ชื่อ"
+    },
+    {
+      "name": "lg_last_name_label",
+      "value": "นามสกุล"
+    },
+    {
+      "name": "lg_required",
+      "value": "จำเป็น"
+    },
+    {
+      "name": "lg_optional",
+      "value": "ไม่บังคับ"
+    },
+    {
+      "name": "lg_read_terms",
+      "value": "อ่านข้อกำหนดการให้บริการ"
+    },
+    {
+      "name": "lg_terms_sheet_title",
+      "value": "ข้อกำหนดการให้บริการ"
+    },
+    {
+      "name": "lg_terms_back_to_form",
+      "value": "กลับไปที่แบบฟอร์ม"
+    },
+    {
+      "name": "lg_err_phone_invalid",
+      "value": "หมายเลขโทรศัพท์ไม่ถูกต้อง โปรดตรวจสอบแล้วลองอีกครั้ง"
+    },
+    {
+      "name": "lg_err_phone_banned",
+      "value": "หมายเลขโทรศัพท์นี้ถูกระงับและไม่สามารถเข้าสู่ระบบได้"
+    },
+    {
+      "name": "lg_err_phone_flood",
+      "value": "พยายามสำหรับหมายเลขนี้มากเกินไป โปรดลองใหม่ภายหลัง"
+    },
+    {
+      "name": "lg_err_code_invalid",
+      "value": "รหัสไม่ถูกต้อง โปรดลองอีกครั้ง"
+    },
+    {
+      "name": "lg_err_code_expired",
+      "value": "รหัสยืนยันหมดอายุแล้ว โปรดขอรหัสใหม่"
+    },
+    {
+      "name": "lg_err_password_invalid",
+      "value": "รหัสผ่านไม่ถูกต้อง โปรดลองอีกครั้ง"
+    },
+    {
+      "name": "lg_err_recovery_invalid",
+      "value": "รหัสกู้คืนไม่ถูกต้อง โปรดตรวจสอบแล้วลองอีกครั้ง"
+    },
+    {
+      "name": "lg_err_recovery_expired",
+      "value": "รหัสกู้คืนหมดอายุแล้ว โปรดขอรหัสใหม่"
+    },
+    {
+      "name": "lg_err_flood_wait",
+      "value": "คำขอมากเกินไป โปรดลองใหม่ภายหลัง"
+    },
+    {
+      "name": "lg_err_connection_failed",
+      "value": "ไม่สามารถเชื่อมต่อได้ โปรดตรวจสอบเครือข่ายหรือการตั้งค่าพร็อกซี"
+    },
+    {
+      "name": "lg_recovery_sent_email",
+      "value": "ส่งรหัสกู้คืนไปที่ %s แล้ว กรอกรหัสและตั้งรหัสผ่านใหม่"
+    },
+    {
+      "name": "lg_recovery_sent_generic",
+      "value": "ส่งรหัสกู้คืนไปยังอีเมลกู้คืนของคุณแล้ว กรอกรหัสและตั้งรหัสผ่านใหม่"
+    },
+    {
+      "name": "lg_recovery_new_pw_label",
+      "value": "รหัสผ่านใหม่"
+    },
+    {
+      "name": "lg_recovery_confirm_pw_label",
+      "value": "ยืนยันรหัสผ่านใหม่"
+    },
+    {
+      "name": "lg_recovery_pw_rule",
+      "value": "ตั้งรหัสผ่านยืนยันสองขั้นตอนใหม่เพื่อดำเนินการต่อ หากต้องการปิดใช้งานให้ใช้ตัวเลือกแยกด้านล่าง"
+    },
+    {
+      "name": "lg_recovery_set_and_sign_in",
+      "value": "ตั้งรหัสผ่านใหม่และเข้าสู่ระบบ"
+    },
+    {
+      "name": "lg_recovery_err_pw_empty",
+      "value": "กรุณากรอกรหัสผ่านยืนยันสองขั้นตอนใหม่"
+    },
+    {
+      "name": "lg_recovery_err_pw_mismatch",
+      "value": "รหัสผ่านใหม่ทั้งสองช่องไม่ตรงกัน"
+    },
+    {
+      "name": "lg_recovery_remove_2fa",
+      "value": "ลบการยืนยันสองขั้นตอน"
+    },
+    {
+      "name": "lg_recovery_remove_title",
+      "value": "ลบการยืนยันสองขั้นตอนหรือไม่?"
+    },
+    {
+      "name": "lg_recovery_remove_body",
+      "value": "บัญชีของคุณจะไม่ได้รับการปกป้องด้วยรหัสผ่านคลาวด์อีกต่อไป ต้องการลบและเข้าสู่ระบบหรือไม่?"
+    },
+    {
+      "name": "lg_recovery_remove_confirm",
+      "value": "ลบและเข้าสู่ระบบ"
+    },
+    {
+      "name": "lg_err_recovery_na",
+      "value": "บัญชีนี้ไม่ได้ตั้งค่าอีเมลกู้คืน กรุณากรอกรหัสผ่านเดิมของคุณ"
+    },
+    {
+      "name": "lg_preparing_qr",
+      "value": "กำลังเตรียมคิวอาร์โค้ด…"
+    },
+    {
+      "name": "lg_retry_qr",
+      "value": "ลองเข้าสู่ระบบด้วย QR อีกครั้ง"
+    },
+    {
+      "name": "lg_region_auto_switched",
+      "value": "เปลี่ยนภูมิภาคเป็น %s ตามหมายเลขโดยอัตโนมัติ"
+    },
+    {
+      "name": "lg_unsupported_email_notice",
+      "value": "บัญชีนี้ต้องยืนยันอีเมลแยกต่างหาก ซึ่งเวอร์ชันนี้ยังไม่รองรับ กรุณาใช้แอปทางการหรือสลับบัญชี"
+    },
+    {
+      "name": "lg_unsupported_premium_notice",
+      "value": "Telegram กำหนดให้ยืนยัน Premium ก่อนเข้าสู่ระบบ ซึ่งเวอร์ชันนี้ยังไม่รองรับ กรุณาใช้แอปทางการหรือสลับบัญชี"
+    },
+    {
+      "name": "lg_resending",
+      "value": "กำลังส่งอีกครั้ง…"
+    },
+    {
+      "name": "lg_code_sms_text_hint_word",
+      "value": "กรอกวลีใน SMS ที่ขึ้นต้นด้วย \"%s\""
+    },
+    {
+      "name": "lg_code_flash_call_placeholder",
+      "value": "หมายเลขสายเรียกเข้า"
+    },
+    {
+      "name": "lg_use_flash_call",
+      "value": "ยืนยันด้วยสายเรียกเข้าสั้นแทน"
+    },
+    {
+      "name": "lg_use_missed_call",
+      "value": "ยืนยันด้วยสายที่ไม่ได้รับแทน"
+    },
+    {
+      "name": "lg_qr_step2_fmt",
+      "value": "ไปที่ การตั้งค่า → อุปกรณ์ → %s"
     }
   ]
 }

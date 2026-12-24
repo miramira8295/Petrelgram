@@ -974,6 +974,84 @@
           "value": "%d free searches left today"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Send via SMS in %d second"
+        },
+        {
+          "quantity": "other",
+          "value": "Send via SMS in %d seconds"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Send via voice call in %d second"
+        },
+        {
+          "quantity": "other",
+          "value": "Send via voice call in %d seconds"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Send via Telegram in %d second"
+        },
+        {
+          "quantity": "other",
+          "value": "Send via Telegram in %d seconds"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Too many requests. Try again in %d second."
+        },
+        {
+          "quantity": "other",
+          "value": "Too many requests. Try again in %d seconds."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Verify via flash call in %d second"
+        },
+        {
+          "quantity": "other",
+          "value": "Verify via flash call in %d seconds"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Verify via missed call in %d second"
+        },
+        {
+          "quantity": "other",
+          "value": "Verify via missed call in %d seconds"
+        }
+      ]
     }
   ]
 }

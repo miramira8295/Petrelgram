@@ -674,6 +674,60 @@
           "value": "%d carian percuma lagi hari ini"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Hantar melalui SMS dalam %d saat"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Hantar melalui panggilan suara dalam %d saat"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Hantar melalui Telegram dalam %d saat"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Terlalu banyak permintaan. Cuba lagi dalam %d saat."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Panggilan kilat dalam %d saat"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Panggilan tidak dijawab dalam %d saat"
+        }
+      ]
     }
   ]
 }

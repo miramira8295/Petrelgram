@@ -1,3 +1,4 @@
+import { acquireBannerQuietReason } from '../../services/InAppBannerContext';
 import { CreateResultNotice } from '../../util/createResultNoticeChannel';
 import { formatPartialFailureNames } from '../../util/newGroupLogic';
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
@@ -15,6 +16,16 @@ export struct CreateResultNoticeBanner {
   @Event onManage: () => void = (): void => {};
   @Event onDismiss: () => void = (): void => {};
   @Event onMeasuredHeight: (heightVp: number) => void = (_h: number): void => {};
+  private releaseQuiet: (() => void) | null = null;
+
+  aboutToAppear(): void {
+    this.releaseQuiet = acquireBannerQuietReason('createNotice');
+  }
+
+  aboutToDisappear(): void {
+    this.releaseQuiet?.();
+    this.releaseQuiet = null;
+  }
 
   private titleText(): string {
     if (this.notice.kind === 'group_partial') {

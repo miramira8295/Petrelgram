@@ -674,6 +674,60 @@
           "value": "Sisa %d pencarian gratis hari ini"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Kirim lewat SMS dalam %d detik"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Kirim lewat panggilan suara dalam %d detik"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Kirim lewat Telegram dalam %d detik"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Terlalu banyak permintaan. Coba lagi dalam %d detik."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Flash call tersedia dalam %d detik"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Panggilan tak terjawab tersedia dalam %d detik"
+        }
+      ]
     }
   ]
 }

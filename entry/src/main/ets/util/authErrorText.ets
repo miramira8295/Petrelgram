@@ -1,12 +1,41 @@
-import { str } from './strings';
-import { isInternalAuthError } from './authError';
+import { plural, str } from './strings';
+import { classifyAuthError, ClassifiedAuthError } from './authError';
 
-// 登录页要显示的错误文案。判定在 authError（纯函数、可单测），取文案在这里
-// （要碰资源管理器，进不了宿主单测），分成两个模块就是为了这条界线。
+// 登录页要显示的错误文案。归类在 authError（纯函数、可单测），文案映射在这里
+// （要碰资源管理器，进不了宿主单测），分成两个模块保持边界清晰。
 //
-// 五个登录页共十处 `this.errorText = caught.message`，全部改走这里。新增登录
-// 相关的 catch 时也用它——把 TDLib 的内部状态抱怨糊到界面上，用户看到的是
-// 一串不随语言变的英文方法名。
+// 常见 Telegram 授权错误映射为友好多语言提示；未命中的服务端错误原样透传，
+// 避免吞掉用户可据此行动的真实原因。
 export function authErrorText(raw: string): string {
-  return isInternalAuthError(raw) ? str('lg_auth_retry_later') : raw;
+  const classified: ClassifiedAuthError = classifyAuthError(raw);
+  switch (classified.kind) {
+    case 'internal':
+      return str('lg_auth_retry_later');
+    case 'phone_invalid':
+      return str('lg_err_phone_invalid');
+    case 'phone_banned':
+      return str('lg_err_phone_banned');
+    case 'phone_flood':
+      return str('lg_err_phone_flood');
+    case 'code_invalid':
+      return str('lg_err_code_invalid');
+    case 'code_expired':
+      return str('lg_err_code_expired');
+    case 'password_invalid':
+      return str('lg_err_password_invalid');
+    case 'recovery_invalid':
+      return str('lg_err_recovery_invalid');
+    case 'recovery_expired':
+      return str('lg_err_recovery_expired');
+    case 'recovery_na':
+      return str('lg_err_recovery_na');
+    case 'flood_wait':
+      return classified.waitSeconds > 0
+        ? plural('lg_err_flood_wait_in', classified.waitSeconds, classified.waitSeconds)
+        : str('lg_err_flood_wait');
+    case 'connection':
+      return str('lg_err_connection_failed');
+    default:
+      return raw;
+  }
 }

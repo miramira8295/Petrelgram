@@ -32,6 +32,7 @@ export function appIconArtNoBackground(name: string): Resource {
   if (name === 'frost' || name === 'frost_clear') { return $r('app.media.fg_frost'); }
   if (name === 'neon' || name === 'neon_clear') { return $r('app.media.fg_neon'); }
   if (name === 'aurora' || name === 'aurora_clear') { return $r('app.media.fg_aurora'); }
+  if (name === 'black_orange') { return $r('app.media.art_black_orange'); }
   // 这几张是同一个海燕前景换底色（classic 是 1.5.0 之前的实色底那版）。底色去掉
   // 之后图案是同一张，所以都落到 foreground。
   if (name === 'midnight' || name === 'graphite' || name === 'forest' ||

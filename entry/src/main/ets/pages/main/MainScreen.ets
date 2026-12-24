@@ -35,6 +35,7 @@ import {
 } from './SettingsPage';
 import { PROFILE_NAV_BAR_VISIBLE_KEY } from './MyProfilePage';
 import { KEY_LEFT_PANE_VIEW, LEFT_PANE_CHATS, LEFT_PANE_CONTACTS, LEFT_PANE_PROFILE, LEFT_PANE_SETTINGS, closeLeftPane, showLeftPane } from '../../util/leftPaneState';
+import { notifyBannerContextChanged } from '../../services/InAppBannerContext';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import {
   COLOR_DIVIDER, COLOR_PRIMARY, COLOR_TAB_UNSELECTED, COLOR_TEXT_PRIMARY, darkResourceMode
@@ -177,7 +178,7 @@ export struct MainScreen {
   @StorageProp(PROFILE_NAV_BAR_VISIBLE_KEY) @Watch('syncDock') private profileNavBarVisible: boolean = false;
   // 分栏时左栏铺的是哪个视图（见 util/leftPaneState）：'chats' 表示没盖。
   // 这三格（资料/联系人/设置）都不再是页签，选中态要跟着它走，而不是只跟 tab。
-  @StorageProp(KEY_LEFT_PANE_VIEW) @Watch('syncDockUnreadMotion') private leftPaneView: string = LEFT_PANE_CHATS;
+  @StorageProp(KEY_LEFT_PANE_VIEW) @Watch('onLeftPaneViewChanged') private leftPaneView: string = LEFT_PANE_CHATS;
 
   @State private dockShown: boolean = false;
   @State private dockMounted: boolean = false;
@@ -597,12 +598,18 @@ export struct MainScreen {
 
   // AppStorage 侧被外部改写（返回键递退）时，把 Tabs 真正切过去。自己内部
   // 的写入先记 appliedTab，这里就不会重复 changeIndex。
+  private onLeftPaneViewChanged(): void {
+    this.syncDockUnreadMotion();
+    notifyBannerContextChanged();
+  }
+
   private onTabExternallyChanged(): void {
     if (this.tab !== this.appliedTab) {
       this.appliedTab = this.tab;
     }
     // dockVisible() 也读 tab，所以切页签同样要重算一次。
     this.syncDock();
+    notifyBannerContextChanged();
     this.syncDockUnreadMotion();
   }
 

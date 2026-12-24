@@ -2,7 +2,8 @@ import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
 import { ChatListView } from './ChatListView';
 import { CHAT_LIST_NOW } from './ChatListFreeze';
 import { ChatEntry } from '../../store/ChatEntry';
-import { getChatStore, getUnreadCountStore } from '../../tdkit/Globals';
+import { getActiveTdAccountSlot, getChatStore, getUnreadCountStore } from '../../tdkit/Globals';
+import { hideNoticeListScope, showNoticeListScope } from '../../util/notificationPresence';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { plural, str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
@@ -89,6 +90,7 @@ export struct ArchivePage {
 
   aboutToDisappear(): void {
     markChatDestHidden(this.chatDestToken, true);
+    hideNoticeListScope(this.chatDestToken);
     if (this.unsubscribeChats !== null) {
       this.unsubscribeChats();
       this.unsubscribeChats = null;
@@ -200,10 +202,12 @@ export struct ArchivePage {
     .onShown((): void => {
       markChatDestShown(this.chatDestToken);
       this.pageVisible = true;
+      showNoticeListScope(this.chatDestToken, getActiveTdAccountSlot(), 0, 'archive');
     })
     .onHidden((): void => {
       markChatDestHidden(this.chatDestToken);
       this.pageVisible = false;
+      hideNoticeListScope(this.chatDestToken);
     })
     .width('100%').height('100%');
   }

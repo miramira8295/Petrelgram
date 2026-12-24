@@ -674,6 +674,60 @@
           "value": "Hôm nay còn %d lần tìm kiếm miễn phí"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Gửi qua SMS sau %d giây"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Gửi qua cuộc gọi thoại sau %d giây"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Gửi qua tin nhắn trong ứng dụng sau %d giây"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Quá nhiều yêu cầu. Thử lại sau %d giây."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Xác minh bằng cuộc gọi nháy sau %d giây"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "other",
+          "value": "Xác minh bằng cuộc gọi nhỡ sau %d giây"
+        }
+      ]
     }
   ]
 }

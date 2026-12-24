@@ -76,6 +76,7 @@ const OPTIONS: AppIconOption[] = [
   { name: 'frost', labelKey: 'app_icon_frost', preview: 'iconprev_frost' },
   { name: 'neon', labelKey: 'app_icon_neon', preview: 'iconprev_neon' },
   { name: 'aurora', labelKey: 'app_icon_aurora', preview: 'iconprev_aurora' },
+  { name: 'black_orange', labelKey: 'app_icon_black_orange', preview: 'iconprev_black_orange' },
   // 以下五张是同一只海燕换底色。
   { name: 'midnight', labelKey: 'app_icon_midnight', preview: 'iconprev_midnight' },
   { name: 'graphite', labelKey: 'app_icon_graphite', preview: 'iconprev_graphite' },

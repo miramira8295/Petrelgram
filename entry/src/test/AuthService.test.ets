@@ -326,5 +326,191 @@ export default function authServiceTest() {
         [AuthStage.Init, AuthStage.WaitPhone].join(','));
       expect(auth.getQrLoginLink()).assertEqual('');
     });
+
+    it('returnToPhoneFromCode_switches_stage_increments_seq_and_resets_on_new_submit', 0, async () => {
+      const bridge = new FakeBridge();
+      const client = new TdClient(bridge);
+      const auth = new AuthService(client, '/data/test/files/tdlib', '/data/test/files');
+      const stages: AuthStage[] = [];
+      auth.onStageChange((s: AuthStage) => { stages.push(s); });
+      client.start();
+      const codeTypeObj: TdObject = {
+        '@type': 'authenticationCodeTypeSmsWord',
+        'first_letter': 'b'
+      };
+      const codeInfoObj: TdObject = {
+        'phone_number': '+8610000000628',
+        'type': codeTypeObj,
+        'timeout': 30
+      };
+      const waitCodeState: TdObject = {
+        '@type': 'authorizationStateWaitCode',
+        'code_info': codeInfoObj
+      };
+      const waitCodeUpdate: TdObject = {
+        '@type': 'updateAuthorizationState',
+        'authorization_state': waitCodeState
+      };
+      bridge.onReceive(JSON.stringify(waitCodeUpdate));
+      expect(auth.getCodeFirstLetter()).assertEqual('b');
+      const seqBefore: number = auth.getAuthAttemptSeq();
+      auth.returnToPhoneFromCode();
+      expect(auth.getAuthAttemptSeq() > seqBefore).assertTrue();
+      // 退回手机号页后，旧的 WaitCode 回显不应把用户拉回验证码页。
+      pushAuthState(bridge, 'authorizationStateWaitCode');
+      expect(stages[stages.length - 1]).assertEqual(AuthStage.WaitPhone);
+    });
+
+    it('wait_password_exposes_hint_and_recovery_methods', 0, async () => {
+      const bridge = new FakeBridge();
+      const client = new TdClient(bridge);
+      const auth = new AuthService(client, '/data/test/files/tdlib', '/data/test/files');
+      client.start();
+      const waitPwState: TdObject = {
+        '@type': 'authorizationStateWaitPassword',
+        'password_hint': 'pet name',
+        'has_recovery_email_address': true,
+        'recovery_email_address_pattern': 'x***@example.com'
+      };
+      const waitPwUpdate: TdObject = {
+        '@type': 'updateAuthorizationState',
+        'authorization_state': waitPwState
+      };
+      bridge.onReceive(JSON.stringify(waitPwUpdate));
+      expect(auth.getPasswordHint()).assertEqual('pet name');
+      expect(auth.hasPasswordRecoveryEmail()).assertTrue();
+      expect(auth.getRecoveryEmailPattern()).assertEqual('x***@example.com');
+
+      const reqP = auth.requestPasswordRecovery();
+      const sentReq: TdObject = lastSent(bridge.sent);
+      expect(sentReq['@type']).assertEqual('requestAuthenticationPasswordRecovery');
+      // 模拟 TDLib 1.8.72 真实顺序：先推更新后的 WaitPassword（携带最新掩码），再返回 ok。
+      const updatedWaitPwState: TdObject = {
+        '@type': 'authorizationStateWaitPassword',
+        'password_hint': 'pet name',
+        'has_recovery_email_address': true,
+        'recovery_email_address_pattern': 'x•••@example.com'
+      };
+      const updatedWaitPwUpdate: TdObject = {
+        '@type': 'updateAuthorizationState',
+        'authorization_state': updatedWaitPwState
+      };
+      bridge.onReceive(JSON.stringify(updatedWaitPwUpdate));
+      const reqOkResp: TdObject = {
+        '@type': 'ok',
+        '@extra': sentReq['@extra'] as string
+      };
+      bridge.onReceive(JSON.stringify(reqOkResp));
+      const pat: string = await reqP;
+      expect(pat).assertEqual('x•••@example.com');
+      expect(auth.hasRequestedPasswordRecovery()).assertTrue();
+
+      const recP = auth.recoverPassword('123456', 'newpass', 'newhint');
+      const sentRec: TdObject = lastSent(bridge.sent);
+      expect(sentRec['@type']).assertEqual('recoverAuthenticationPassword');
+      expect(sentRec['recovery_code']).assertEqual('123456');
+      expect(sentRec['new_password']).assertEqual('newpass');
+      const okResp: TdObject = {
+        '@type': 'ok',
+        '@extra': sentRec['@extra'] as string
+      };
+      bridge.onReceive(JSON.stringify(okResp));
+      await recP;
+      pushAuthState(bridge, 'authorizationStateReady');
+      expect(auth.hasRequestedPasswordRecovery()).assertFalse();
+    });
+
+    it('reads_sms_phrase_first_word_flash_call_pattern_and_isolates_stale_wait_code', 0, async () => {
+      const bridge = new FakeBridge();
+      const client = new TdClient(bridge);
+      const auth = new AuthService(client, '/data/test/files/tdlib', '/data/test/files');
+      const stages: AuthStage[] = [];
+      auth.onStageChange((s: AuthStage) => { stages.push(s); });
+      client.start();
+
+      // 1. SmsPhrase 使用 first_word 字段
+      const phraseType: TdObject = {
+        '@type': 'authenticationCodeTypeSmsPhrase',
+        'first_word': 'morning'
+      };
+      const phraseInfo: TdObject = {
+        'phone_number': '+8610000000628',
+        'type': phraseType,
+        'timeout': 30
+      };
+      const phraseState: TdObject = {
+        '@type': 'authorizationStateWaitCode',
+        'code_info': phraseInfo
+      };
+      const phraseUpdate: TdObject = {
+        '@type': 'updateAuthorizationState',
+        'authorization_state': phraseState
+      };
+      bridge.onReceive(JSON.stringify(phraseUpdate));
+      expect(auth.getCodeFirstLetter()).assertEqual('morning');
+
+      // 2. FlashCall 提供 pattern 且无固定 length
+      const flashType: TdObject = {
+        '@type': 'authenticationCodeTypeFlashCall',
+        'pattern': '+7900*'
+      };
+      const flashInfo: TdObject = {
+        'phone_number': '+8610000000628',
+        'type': flashType,
+        'timeout': 0
+      };
+      const flashState: TdObject = {
+        '@type': 'authorizationStateWaitCode',
+        'code_info': flashInfo
+      };
+      const flashUpdate: TdObject = {
+        '@type': 'updateAuthorizationState',
+        'authorization_state': flashState
+      };
+      bridge.onReceive(JSON.stringify(flashUpdate));
+      expect(auth.getCodePattern()).assertEqual('+7900*');
+      expect(auth.hasFixedCodeLength()).assertFalse();
+
+      // 3. 换号并提交新号码在途期间，旧号码的迟到 WaitCode 必须被忽略
+      auth.returnToPhoneFromCode();
+      expect(auth.getStage()).assertEqual(AuthStage.WaitPhone);
+      const subP = auth.submitPhone('+85228000000');
+      const sentPhoneReq: TdObject = lastSent(bridge.sent);
+      // 旧号码迟到回推
+      bridge.onReceive(JSON.stringify(phraseUpdate));
+      expect(auth.getStage()).assertEqual(AuthStage.WaitPhone);
+      expect(auth.getPhoneNumber()).assertEqual('+8610000000628');
+
+      // 新号码 WaitCode 到达应立即放行
+      const newSmsType: TdObject = { '@type': 'authenticationCodeTypeSms', 'length': 6 };
+      const newSmsInfo: TdObject = {
+        'phone_number': '+85228000000',
+        'type': newSmsType,
+        'timeout': 60
+      };
+      const newSmsState: TdObject = {
+        '@type': 'authorizationStateWaitCode',
+        'code_info': newSmsInfo
+      };
+      const newSmsUpdate: TdObject = {
+        '@type': 'updateAuthorizationState',
+        'authorization_state': newSmsState
+      };
+      bridge.onReceive(JSON.stringify(newSmsUpdate));
+      const phoneOk: TdObject = { '@type': 'ok', '@extra': sentPhoneReq['@extra'] as string };
+      bridge.onReceive(JSON.stringify(phoneOk));
+      await subP;
+      expect(auth.getStage()).assertEqual(AuthStage.WaitCode);
+      expect(auth.getPhoneNumber()).assertEqual('+85228000000');
+      expect(auth.hasFixedCodeLength()).assertTrue();
+      expect(auth.getCodeLength()).assertEqual(6);
+
+      // 4. 独立邮箱与 Premium 阶段暴露明确受阻类型并通知手机号页
+      pushAuthState(bridge, 'authorizationStateWaitEmailAddress');
+      expect(auth.getUnsupportedAuthStageKind()).assertEqual('wait_email_address');
+      expect(auth.getStage()).assertEqual(AuthStage.WaitPhone);
+      pushAuthState(bridge, 'authorizationStateWaitPremiumPurchase');
+      expect(auth.getUnsupportedAuthStageKind()).assertEqual('wait_premium_purchase');
+    });
   });
 }

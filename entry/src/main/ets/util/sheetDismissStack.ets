@@ -16,14 +16,28 @@ interface Entry {
 
 let entries: Entry[] = [];
 let nextId: number = 1;
+const sheetListeners: Set<() => void> = new Set<() => void>();
+
+function notifySheetChange(): void {
+  sheetListeners.forEach((cb: () => void): void => {
+    try { cb(); } catch (_e) {}
+  });
+}
+
+export function subscribeSheetDismissChange(cb: () => void): () => void {
+  sheetListeners.add(cb);
+  return (): void => { sheetListeners.delete(cb); };
+}
 
 // 返回取消登记的函数。**必须在面板关闭时调用**，否则返回键会去关一个已经不在
 // 的面板（表现是"按一次返回没反应"）。
 export function pushSheetDismiss(dismiss: Dismiss): () => void {
   const id: number = nextId++;
   entries = [...entries, { id: id, dismiss: dismiss }];
+  notifySheetChange();
   return (): void => {
     entries = entries.filter((e: Entry): boolean => e.id !== id);
+    notifySheetChange();
   };
 }
 
@@ -34,6 +48,7 @@ export function dismissTopSheet(): boolean {
   }
   const top: Entry = entries[entries.length - 1];
   entries = entries.slice(0, entries.length - 1);
+  notifySheetChange();
   top.dismiss();
   return true;
 }

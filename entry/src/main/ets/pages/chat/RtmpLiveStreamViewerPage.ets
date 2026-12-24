@@ -1,5 +1,6 @@
 import { PiPWindow, router, window } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
+import { acquireBannerQuietReason } from '../../services/InAppBannerContext';
 import { systemPipManager } from '../../services/SystemPipManager';
 import { shouldBindLivePageSurface } from '../../util/systemPipPolicy';
 import { LiveStreamStore } from '../../store/LiveStreamStore';
@@ -552,7 +553,10 @@ struct RtmpLiveStreamViewerPage {
     });
   }
 
+  private releaseBannerQuiet: (() => void) | null = null;
+
   aboutToAppear(): void {
+    this.releaseBannerQuiet = acquireBannerQuietReason('live');
     this.pageActive = true;
     const ctx = this.getUIContext().getHostContext() as common.UIAbilityContext;
     setLiveStreamKeepScreenOn(ctx, true);
@@ -1854,6 +1858,8 @@ struct RtmpLiveStreamViewerPage {
   }
 
   aboutToDisappear(): void {
+    this.releaseBannerQuiet?.();
+    this.releaseBannerQuiet = null;
     this.unbindKeyboardListener();
     systemPipManager.unregister('rtmp_live_viewer');
     this.interactionSnapshotReady = false;

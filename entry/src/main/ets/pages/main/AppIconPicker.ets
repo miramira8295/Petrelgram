@@ -37,6 +37,7 @@ export function iconPreviewResourceOf(name: string): Resource {
   if (name === 'iconprev_frost') { return $r('app.media.iconprev_frost'); }
   if (name === 'iconprev_neon') { return $r('app.media.iconprev_neon'); }
   if (name === 'iconprev_aurora') { return $r('app.media.iconprev_aurora'); }
+  if (name === 'iconprev_black_orange') { return $r('app.media.iconprev_black_orange'); }
   if (name === 'iconprev_midnight') { return $r('app.media.iconprev_midnight'); }
   if (name === 'iconprev_graphite') { return $r('app.media.iconprev_graphite'); }
   if (name === 'iconprev_forest') { return $r('app.media.iconprev_forest'); }

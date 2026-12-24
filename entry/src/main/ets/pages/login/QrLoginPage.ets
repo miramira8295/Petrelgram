@@ -1,52 +1,55 @@
 import { generateBarcode, scanCore } from '@kit.ScanKit';
 import { image } from '@kit.ImageKit';
+import { canReturnToPreviousTdAccount, getAuthService } from '../../tdkit/Globals';
 import {
-  canReturnToPreviousTdAccount, getAuthService, returnToPreviousTdAccount
-} from '../../tdkit/Globals';
-import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY, COLOR_ON_PRIMARY
+  accentSoft, COLOR_ICON_SECONDARY, COLOR_PRIMARY, COLOR_TEXT_PRIMARY
 } from '../../util/theme';
+import { APPEARANCE_EPOCH } from '../../util/appearance';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { logE } from '../../util/log';
-import { authErrorText } from '../../util/authErrorText';
+import { computeLoginLayout, LoginLayoutMetrics } from '../../util/loginLayoutModel';
+import { KEY_POWER_ACTIVE, KEY_POWER_SMOOTH_TRANSITIONS } from '../../store/AppSettings';
+import { loginMotionEnabled, loginOnAccentColor } from './LoginUiParts';
 
 interface QrLoginStep {
   index: string;
   text: string;
 }
 
-// 函数而非 const：文案来自 str()，调用时才解析。模块级数组在首次 import 时
-// 就求值一次，之后语言再怎么变都不会更新（CountryData 里同样的坑）。
 function qrSteps(): QrLoginStep[] {
   return [
     { index: '1', text: str('lg_qr_step1') },
-    { index: '2', text: str('lg_qr_step2') },
+    { index: '2', text: str('lg_qr_step2_fmt', str('as_connect_desktop')) },
     { index: '3', text: str('lg_qr_step3') }
   ];
 }
 
-const QR_PIXEL_SIZE: number = 400;
+const QR_PIXEL_SIZE: number = 480;
 
 @Preview
 @Component
 export struct QrLoginPage {
-  // 窗口是全屏沉浸的（EntryAbility.setWindowLayoutFullScreen），页面自己让出
-  // 状态栏高度，否则标题会压在时钟和信号图标底下。
-  @StorageProp('topSafeHeight') topSafe: number = 0;
-  // 语言变了要把三条步骤说明重新解析一遍；@Watch 的回调和 build 里读没读过
-  // 它无关，所以不需要再 void 一次。
-  @StorageProp(LANGUAGE_EPOCH) @Watch('onLanguageChanged') langEpoch: number = 0;
-  @State steps: QrLoginStep[] = qrSteps();
-  @State link: string = '';
-  @State code: image.PixelMap | null = null;
-  @State failed: boolean = false;
-  @State busy: boolean = false;
-  @State errorText: string = '';
+  @StorageProp(APPEARANCE_EPOCH) private appearanceEpoch: number = 0;
+  @StorageProp('topSafeHeight') private topSafe: number = 0;
+  @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp('screenWidthVp') private screenWidthVp: number = 402;
+  @StorageProp('screenHeightVp') private screenHeightVp: number = 844;
+  @StorageProp('keyboardHeightVp') private keyboardHeightVp: number = 0;
+  @StorageProp(LANGUAGE_EPOCH) @Watch('onLanguageChanged') private langEpoch: number = 0;
+  @StorageProp(KEY_POWER_SMOOTH_TRANSITIONS) private smoothTransitions: boolean = true;
+  @StorageProp(KEY_POWER_ACTIVE) private powerActive: boolean = false;
+
+  @State private steps: QrLoginStep[] = qrSteps();
+  @State private link: string = '';
+  @State private code: image.PixelMap | null = null;
+  @State private failed: boolean = false;
+  @State private qrOpacity: number = 1;
+
   private unsubscribeLink: (() => void) | null = null;
   private disposed: boolean = false;
-  // TDLib 周期性刷新 token，二维码生成是异步的；用序号丢弃过期链接的迟到结果，
-  // 避免旧二维码覆盖新二维码。
   private renderSeq: number = 0;
+  private fallbackTimer: number = -1;
 
   aboutToAppear(): void {
     this.disposed = false;
@@ -59,9 +62,26 @@ export struct QrLoginPage {
 
   aboutToDisappear(): void {
     this.disposed = true;
+    this.clearFallbackTimer();
     if (this.unsubscribeLink !== null) {
       this.unsubscribeLink();
       this.unsubscribeLink = null;
+    }
+    this.releaseCurrentPixelMap();
+  }
+
+  private clearFallbackTimer(): void {
+    if (this.fallbackTimer !== -1) {
+      clearTimeout(this.fallbackTimer);
+      this.fallbackTimer = -1;
+    }
+  }
+
+  private releaseCurrentPixelMap(): void {
+    const old: image.PixelMap | null = this.code;
+    this.code = null;
+    if (old !== null) {
+      old.release().catch((): void => {});
     }
   }
 
@@ -70,17 +90,20 @@ export struct QrLoginPage {
   }
 
   private renderCode(link: string): void {
-    if (link === '') {
-      this.code = null;
-      return;
-    }
+    // 每次链接变化（含清空）均先作废上一轮并立即撤下旧码，
+    // 保证换码失败、挂起超时或清空链接后绝不残留过期二维码。
     this.renderSeq += 1;
     const seq: number = this.renderSeq;
-    // Scan Kit 缺席的环境（模拟器镜像没有 HMS 扫码服务）里 createBarcode 会
-    // 既不成功也不报错地挂死，页面永远转圈。10 秒兜底进失败态，用户至少能
-    // 看到"生成失败"并改走手机号登录。
-    setTimeout((): void => {
-      if (this.disposed || seq !== this.renderSeq || this.code !== null) { return; }
+    this.clearFallbackTimer();
+    this.releaseCurrentPixelMap();
+    this.failed = false;
+    if (link === '') {
+      return;
+    }
+    this.fallbackTimer = setTimeout((): void => {
+      this.fallbackTimer = -1;
+      if (this.disposed || seq !== this.renderSeq) { return; }
+      this.releaseCurrentPixelMap();
       this.failed = true;
     }, 10000);
     const options: generateBarcode.CreateOptions = {
@@ -89,115 +112,202 @@ export struct QrLoginPage {
       width: QR_PIXEL_SIZE
     };
     generateBarcode.createBarcode(link, options).then((pixels: image.PixelMap): void => {
-      if (this.disposed || seq !== this.renderSeq) { return; }
+      if (this.disposed || seq !== this.renderSeq) {
+        pixels.release().catch((): void => {});
+        return;
+      }
+      this.clearFallbackTimer();
+      this.releaseCurrentPixelMap();
       this.code = pixels;
       this.failed = false;
+      if (this.motionOn()) {
+        this.qrOpacity = 0.72;
+        setTimeout((): void => {
+          if (!this.disposed && seq === this.renderSeq) {
+            this.qrOpacity = 1;
+          }
+        }, 16);
+      } else {
+        this.qrOpacity = 1;
+      }
     }).catch((caught: Object): void => {
       logE(`QrLoginPage.createBarcode failed: ${JSON.stringify(caught)}`);
       if (this.disposed || seq !== this.renderSeq) { return; }
+      this.clearFallbackTimer();
+      this.releaseCurrentPixelMap();
       this.failed = true;
     });
   }
 
   private switchToPhoneLogin(): void {
-    if (this.busy) { return; }
     getAuthService().switchToPhoneLogin();
   }
 
-  private returnToOriginalAccount(): void {
-    this.busy = true;
-    returnToPreviousTdAccount().catch((caught: Error): void => {
-      this.errorText = authErrorText(caught.message);
-      this.busy = false;
+  private layoutMetrics(): LoginLayoutMetrics {
+    return computeLoginLayout({
+      screenWidthVp: this.screenWidthVp,
+      screenHeightVp: this.screenHeightVp,
+      keyboardHeightVp: this.keyboardHeightVp,
+      topSafeVp: this.topSafe,
+      bottomSafeVp: this.bottomSafe,
+      hasTopChrome: canReturnToPreviousTdAccount()
     });
   }
 
+  private accentColor(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
+  }
+
+  private onAccentColor(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.White : loginOnAccentColor(COLOR_PRIMARY);
+  }
+
+  private softAccentColor(): ResourceColor {
+    return this.appearanceEpoch < 0 ? Color.Transparent : accentSoft();
+  }
+
+  private motionOn(): boolean {
+    void this.smoothTransitions;
+    void this.powerActive;
+    return loginMotionEnabled();
+  }
+
   @Builder
-  qrSurface() {
-    // 白底保证深色模式下二维码依然可被扫描。
-    Column() {
+  private qrSurface() {
+    // 加载、成功、失败三态共享同一 252vp 占位，零高度跳动；成功态强制纯白底与完整静区。
+    Stack({ alignContent: Alignment.Center }) {
       if (this.code !== null) {
-        Image(this.code).draggable(false).width(212).height(212).interpolation(ImageInterpolation.None);
+        Image(this.code)
+          .draggable(false)
+          .width(this.layoutMetrics().qrSizeVp - 32)
+          .height(this.layoutMetrics().qrSizeVp - 32)
+          .interpolation(ImageInterpolation.None)
+          .opacity(this.qrOpacity)
+          .animation(this.motionOn()
+            ? { duration: 200, curve: Curve.EaseOut }
+            : { duration: 0 });
       } else if (this.failed) {
-        Text($r('app.string.lg_qr_failed'))
-          .fontSize(14).fontColor('#FF3B30')
-          .width(212).height(212).textAlign(TextAlign.Center);
+        Column({ space: 10 }) {
+          SymbolGlyph($r('sys.symbol.qrcode'))
+            .fontSize(32).fontColor([COLOR_ICON_SECONDARY]);
+          Text($r('app.string.lg_qr_failed'))
+            .fontSize(14).fontColor($r('app.color.login_secondary_text'))
+            .textAlign(TextAlign.Center);
+        }
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .padding({ left: 16, right: 16 });
       } else {
-        Column() {
-          LoadingProgress().width(34).height(34).color(COLOR_ICON_SECONDARY);
-        }.width(212).height(212).justifyContent(FlexAlign.Center);
+        Column({ space: 12 }) {
+          LoadingProgress().width(32).height(32).color(COLOR_ICON_SECONDARY);
+          Text($r('app.string.lg_qr_generating'))
+            .fontSize(13.5).fontColor($r('app.color.login_secondary_text'))
+            .textAlign(TextAlign.Center);
+        }
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center);
       }
     }
-    .backgroundColor(Color.White)
-    .padding(14)
-    .borderRadius(18);
+    .width(this.layoutMetrics().qrSizeVp)
+    .height(this.layoutMetrics().qrSizeVp)
+    .backgroundColor(this.code !== null ? Color.White : $r('app.color.login_card_bg'))
+    .borderRadius(24)
+    .shadow(this.code !== null ? { radius: 18, color: '#12000000', offsetY: 6 } : { radius: 0 });
+  }
+
+  @Builder
+  private qrStatusCaption() {
+    Row({ space: 5 }) {
+      if (this.code !== null) {
+        SymbolGlyph($r('sys.symbol.arrow_clockwise'))
+          .fontSize(13).fontColor([COLOR_ICON_SECONDARY]);
+        Text($r('app.string.lg_qr_auto_refresh'))
+          .fontSize(13).fontColor($r('app.color.login_secondary_text'));
+      } else if (this.failed) {
+        Text($r('app.string.lg_qr_use_phone_hint'))
+          .fontSize(13).fontColor($r('app.color.login_secondary_text'));
+      } else {
+        Text($r('app.string.lg_qr_please_wait'))
+          .fontSize(13).fontColor($r('app.color.login_secondary_text'));
+      }
+    }
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center);
   }
 
   build() {
     Scroll() {
       Column({ space: 16 }) {
-        Text($r('app.string.lg_qr_title'))
-          .fontSize(27).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
-        Text($r('app.string.lg_qr_body'))
-          .fontSize(14).fontColor(COLOR_TEXT_SECONDARY)
-          .textAlign(TextAlign.Center).lineHeight(21)
-          .padding({ left: 18, right: 18 });
+        Column({ space: 6 }) {
+          Text($r('app.string.lg_qr_title'))
+            .fontSize(this.layoutMetrics().titleFontFp)
+            .fontWeight(FontWeight.Bold)
+            .fontColor(COLOR_TEXT_PRIMARY)
+            .textAlign(TextAlign.Center);
+          Text($r('app.string.lg_qr_body'))
+            .fontSize(this.layoutMetrics().subtitleFontFp)
+            .fontColor($r('app.color.login_secondary_text'))
+            .textAlign(TextAlign.Center)
+            .lineHeight(22)
+            .padding({ left: 8, right: 8 });
+        }
+        .width('100%');
 
         this.qrSurface();
+        this.qrStatusCaption();
 
-        Column({ space: 12 }) {
+        Column({ space: 13 }) {
           ForEach(this.steps, (step: QrLoginStep) => {
             Row({ space: 12 }) {
               Text(step.index)
-                .fontSize(14).fontWeight(FontWeight.Medium).fontColor(COLOR_ON_PRIMARY)
+                .fontSize(13).fontWeight(FontWeight.Bold).fontColor(this.accentColor())
                 .width(24).height(24).textAlign(TextAlign.Center)
-                .backgroundColor(COLOR_PRIMARY).borderRadius(12);
+                .backgroundColor(this.softAccentColor()).borderRadius(12);
               Text(step.text)
                 .fontSize(15).fontColor(COLOR_TEXT_PRIMARY)
+                .lineHeight(21)
                 .layoutWeight(1);
             }
             .width('100%')
-            .alignItems(VerticalAlign.Center);
-            // 键里带上文案：ForEach 对键没变的项直接复用旧节点，只用序号做键
-            // 的话切了语言文字不会更新。
+            .alignItems(VerticalAlign.Top);
           }, (step: QrLoginStep): string => `${step.index}_${step.text}`);
         }
         .width('100%')
-        .padding(16)
-        .backgroundColor($r('app.color.surface'))
-        .borderRadius(14)
+        .padding({ left: 10, right: 10, top: 8, bottom: 6 })
         .alignItems(HorizontalAlign.Start);
 
-        if (this.errorText !== '') {
-          Text(this.errorText)
-            .width('100%').fontSize(13).fontColor('#FF3B30')
-            .padding({ left: 4, right: 4 });
+        Button({ type: ButtonType.Normal, stateEffect: true }) {
+          Row({ space: 8 }) {
+            SymbolGlyph($r('sys.symbol.phone'))
+              .fontSize(17)
+              .fontColor([this.failed ? this.onAccentColor() : this.accentColor()]);
+            Text($r('app.string.lg_use_phone'))
+              .fontSize(16)
+              .fontWeight(FontWeight.Medium)
+              .fontColor(this.failed ? this.onAccentColor() : this.accentColor());
+          }
+          .justifyContent(FlexAlign.Center);
         }
-
-        Button($r('app.string.lg_use_phone'))
-          .width('100%').height(50)
-          .fontSize(16).fontWeight(FontWeight.Medium)
-          .fontColor(COLOR_PRIMARY)
-          .backgroundColor(Color.Transparent)
-          .enabled(!this.busy)
-          .onClick((): void => this.switchToPhoneLogin());
-
-        if (canReturnToPreviousTdAccount()) {
-          Button($r('app.string.lg_back_to_account'))
-            .width('100%').height(45)
-            .fontColor(COLOR_TEXT_SECONDARY)
-            .backgroundColor(Color.Transparent)
-            .enabled(!this.busy)
-            .onClick((): void => this.returnToOriginalAccount());
-        }
+        .width('100%')
+        .height(this.layoutMetrics().primaryButtonHeightVp)
+        .backgroundColor(this.failed ? this.accentColor() : this.softAccentColor())
+        .borderRadius(17)
+        .margin({ top: 4 })
+        .onClick((): void => this.switchToPhoneLogin());
       }
       .width('100%')
-      .constraintSize({ maxWidth: 430 })
-      .padding({ left: 24, right: 24, top: this.topSafe + 28, bottom: 28 });
+      .constraintSize({ maxWidth: this.layoutMetrics().maxFormWidthVp })
+      .padding({
+        left: this.layoutMetrics().sidePaddingVp,
+        right: this.layoutMetrics().sidePaddingVp,
+        top: this.layoutMetrics().topContentPaddingVp,
+        bottom: this.layoutMetrics().bottomContentPaddingVp
+      });
     }
     .width('100%').height('100%')
     .align(Alignment.Top)
     .scrollBar(BarState.Off)
-    .backgroundColor($r('app.color.page_bg'));
+    .edgeEffect(EdgeEffect.Spring)
+    .backgroundColor($r('app.color.login_bg'));
   }
 }

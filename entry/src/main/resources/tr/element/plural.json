@@ -974,6 +974,84 @@
           "value": "Bugün için %d ücretsiz arama kaldı"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d saniye sonra SMS ile gönder"
+        },
+        {
+          "quantity": "other",
+          "value": "%d saniye sonra SMS ile gönder"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d saniye sonra sesli aramayla gönder"
+        },
+        {
+          "quantity": "other",
+          "value": "%d saniye sonra sesli aramayla gönder"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d saniye sonra Telegram ile gönder"
+        },
+        {
+          "quantity": "other",
+          "value": "%d saniye sonra Telegram ile gönder"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Çok fazla istek. %d saniye sonra tekrar deneyin."
+        },
+        {
+          "quantity": "other",
+          "value": "Çok fazla istek. %d saniye sonra tekrar deneyin."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d saniye sonra flaş arama ile doğrula"
+        },
+        {
+          "quantity": "other",
+          "value": "%d saniye sonra flaş arama ile doğrula"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "%d saniye sonra cevapsız arama ile doğrula"
+        },
+        {
+          "quantity": "other",
+          "value": "%d saniye sonra cevapsız arama ile doğrula"
+        }
+      ]
     }
   ]
 }

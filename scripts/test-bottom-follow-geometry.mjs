@@ -178,6 +178,7 @@ run(`class Voice {${method(read('pages/chat/VoiceRecordingState'),'sendStoppedVo
 for(const cancelled of [false,true]){
  const {t,p,state,store}=setup();let resolve;store.sendVoiceNoteAsync=()=>new Promise(r=>resolve=r);
  const voice=new c.Voice();Object.assign(voice,{stoppedStore:store,stoppedPath:'voice',stoppedDuration:1,recordingSeq:7,
+  setRecordingQuiet(){},
   host:{store:()=>store,canSend:()=>true,captureAfterSent:()=>p.captureSendFollow(),afterSent:()=>{throw new Error('uncaptured callback');}}});
  voice.sendStoppedVoice(7);if(cancelled)t.handleTimelineWillScroll(10,1,3);
  resolve();await Promise.resolve();fire(32);assert.equal(state.scrolls,cancelled?0:1);

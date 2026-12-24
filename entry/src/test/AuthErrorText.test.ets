@@ -1,6 +1,7 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  isAuthKeyDuplicatedError, isInternalAuthError, needsAuthorizationReset, QR_CONFIRMATION_STATE
+  classifyAuthError, isAuthKeyDuplicatedError, isInternalAuthError,
+  needsAuthorizationReset, QR_CONFIRMATION_STATE
 } from '../main/ets/util/authError';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdBridge, TdError } from '../main/ets/tdkit/TdTypes';
@@ -117,6 +118,30 @@ export default function authErrorTextTest() {
       bridge.onRecv?.(JSON.stringify({ '@type': 'error', code: 406, message: 'AUTH_KEY_DUPLICATED' }));
       expect(seen.length).assertEqual(1);
       client.dispose();
+    });
+
+    it('classifies_common_telegram_auth_errors_and_passes_through_unknown', 0, () => {
+      expect(classifyAuthError('PHONE_NUMBER_INVALID').kind).assertEqual('phone_invalid');
+      expect(classifyAuthError('PHONE_NUMBER_BANNED').kind).assertEqual('phone_banned');
+      expect(classifyAuthError('PHONE_NUMBER_FLOOD').kind).assertEqual('phone_flood');
+      expect(classifyAuthError('PHONE_CODE_INVALID').kind).assertEqual('code_invalid');
+      expect(classifyAuthError('PHONE_CODE_EXPIRED').kind).assertEqual('code_expired');
+      expect(classifyAuthError('PASSWORD_HASH_INVALID').kind).assertEqual('password_invalid');
+      expect(classifyAuthError('PASSWORD_RECOVERY_EXPIRED').kind).assertEqual('recovery_expired');
+      expect(classifyAuthError('PASSWORD_RECOVERY_NA').kind).assertEqual('recovery_na');
+      expect(classifyAuthError('CODE_INVALID').kind).assertEqual('recovery_invalid');
+      expect(classifyAuthError('Connection failed').kind).assertEqual('connection');
+      expect(classifyAuthError('Call to setAuthenticationPhoneNumber unexpected').kind).assertEqual('internal');
+
+      const flood1 = classifyAuthError('FLOOD_WAIT_120');
+      expect(flood1.kind).assertEqual('flood_wait');
+      expect(flood1.waitSeconds).assertEqual(120);
+
+      const flood2 = classifyAuthError('Too Many Requests: retry after 45');
+      expect(flood2.kind).assertEqual('flood_wait');
+      expect(flood2.waitSeconds).assertEqual(45);
+
+      expect(classifyAuthError('CUSTOM_UNKNOWN_SERVER_REASON').kind).assertEqual('passthrough');
     });
   });
 }

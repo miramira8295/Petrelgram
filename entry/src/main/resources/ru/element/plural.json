@@ -1574,6 +1574,132 @@
           "value": "Осталось %d бесплатных поисков на сегодня"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Отправить по SMS через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Отправить по SMS через %d секунды"
+        },
+        {
+          "quantity": "many",
+          "value": "Отправить по SMS через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Отправить по SMS через %d сек."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Голосовой звонок через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Голосовой звонок через %d секунды"
+        },
+        {
+          "quantity": "many",
+          "value": "Голосовой звонок через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Голосовой звонок через %d сек."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Отправить в Telegram через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Отправить в Telegram через %d секунды"
+        },
+        {
+          "quantity": "many",
+          "value": "Отправить в Telegram через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Отправить в Telegram через %d сек."
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Слишком много запросов. Повторите через %d секунду."
+        },
+        {
+          "quantity": "few",
+          "value": "Слишком много запросов. Повторите через %d секунды."
+        },
+        {
+          "quantity": "many",
+          "value": "Слишком много запросов. Повторите через %d секунд."
+        },
+        {
+          "quantity": "other",
+          "value": "Слишком много запросов. Повторите через %d сек."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Флеш-звонок через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Флеш-звонок через %d секунды"
+        },
+        {
+          "quantity": "many",
+          "value": "Флеш-звонок через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Флеш-звонок через %d секунды"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Пропущенный звонок через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Пропущенный звонок через %d секунды"
+        },
+        {
+          "quantity": "many",
+          "value": "Пропущенный звонок через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Пропущенный звонок через %d секунды"
+        }
+      ]
     }
   ]
 }

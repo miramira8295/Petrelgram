@@ -38,6 +38,7 @@ import { initSettings, refreshPowerSavingState, KEY_CACHE_LIMIT } from '../store
 import { migrateLegacyAppWallpaperStates } from '../store/ChatBackgroundStore';
 import { CACHE_LIMIT_DEFAULT, shouldTrimNow } from '../store/CacheLimit';
 import { applyCacheLimit } from '../store/StorageApi';
+import { setAppWindowFocused, triggerBannerHardClear } from '../services/InAppBannerContext';
 import { beginNetworkMonitoring, refreshNetworkState, republishNetworkTypeToTd } from '../services/NetworkStateService';
 import { applyPreferIpv6 } from '../services/PreferIpv6Option';
 import { proxyAutoSwitchService } from '../services/ProxyAutoSwitchService';
@@ -170,6 +171,8 @@ export default class EntryAbility extends UIAbility {
     this.stashShare(want);
     AppStorage.setOrCreate('appIsForeground', false);
     mirrorChatEnvKey('appIsForeground', false);
+    setAppWindowFocused(false);
+    triggerBannerHardClear();
     AppStorage.setOrCreate('appForegroundEpoch', 0);
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onCreate');
   }
@@ -819,6 +822,19 @@ export default class EntryAbility extends UIAbility {
         const loadedWin: window.Window = windowStage.getMainWindowSync();
         this.applyWindowBackground(loadedWin, darkResourceMode(this.context));
         this.refreshWindowDecor(loadedWin);
+        setAppWindowFocused(true);
+        try {
+          loadedWin.on('windowEvent', (ev: window.WindowEventType): void => {
+            if (ev === window.WindowEventType.WINDOW_ACTIVE) {
+              setAppWindowFocused(true);
+            } else if (ev === window.WindowEventType.WINDOW_INACTIVE ||
+              ev === window.WindowEventType.WINDOW_HIDDEN) {
+              setAppWindowFocused(false);
+            }
+          });
+        } catch (e) {
+          logE(`subscribe windowEvent failed: ${(e as Error).message}`);
+        }
         try {
           loadedWin.on('windowTitleButtonRectChange', (rect: window.TitleButtonRect): void => {
             if (AppStorage.get<boolean>(KEY_WINDOW_DECOR_IMMERSIVE) === true) {
@@ -930,6 +946,7 @@ export default class EntryAbility extends UIAbility {
     refreshNetworkState(true);
     AppStorage.setOrCreate('appIsForeground', true);
     mirrorChatEnvKey('appIsForeground', true);
+    setAppWindowFocused(true);
     // 代理巡检是 30 秒一轮的常驻定时器，后台整条停掉，回前台再起。
     proxyAutoSwitchService.foregroundChanged(true);
     // 小程序/内置浏览器走自己的网络栈，要把 TDLib 当前启用的代理单独接过去。
@@ -959,6 +976,8 @@ export default class EntryAbility extends UIAbility {
     // Ability has back to background
     AppStorage.setOrCreate('appIsForeground', false);
     mirrorChatEnvKey('appIsForeground', false);
+    setAppWindowFocused(false);
+    triggerBannerHardClear();
     proxyAutoSwitchService.foregroundChanged(false);
     // 申请短时任务：切后台后多存活几分钟，这段时间内新消息仍能实时收到并通知。
     // 保持 TDLib 的 online 选项，代理连接也就能复用；宽限期耗尽、进程即将

@@ -1574,6 +1574,132 @@
           "value": "Сьогодні залишилося %d безкоштовних пошуків"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Надіслати SMS через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Надіслати SMS через %d секунди"
+        },
+        {
+          "quantity": "many",
+          "value": "Надіслати SMS через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Надіслати SMS через %d секунд"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Голосовий дзвінок через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Голосовий дзвінок через %d секунди"
+        },
+        {
+          "quantity": "many",
+          "value": "Голосовий дзвінок через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Голосовий дзвінок через %d секунд"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Надіслати в Telegram через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Надіслати в Telegram через %d секунди"
+        },
+        {
+          "quantity": "many",
+          "value": "Надіслати в Telegram через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Надіслати в Telegram через %d секунд"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Забагато запитів. Спробуйте через %d секунду."
+        },
+        {
+          "quantity": "few",
+          "value": "Забагато запитів. Спробуйте через %d секунди."
+        },
+        {
+          "quantity": "many",
+          "value": "Забагато запитів. Спробуйте через %d секунд."
+        },
+        {
+          "quantity": "other",
+          "value": "Забагато запитів. Спробуйте через %d секунд."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Флеш-дзвінок через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Флеш-дзвінок через %d секунди"
+        },
+        {
+          "quantity": "many",
+          "value": "Флеш-дзвінок через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Флеш-дзвінок через %d секунди"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Пропущений дзвінок через %d секунду"
+        },
+        {
+          "quantity": "few",
+          "value": "Пропущений дзвінок через %d секунди"
+        },
+        {
+          "quantity": "many",
+          "value": "Пропущений дзвінок через %d секунд"
+        },
+        {
+          "quantity": "other",
+          "value": "Пропущений дзвінок через %d секунди"
+        }
+      ]
     }
   ]
 }

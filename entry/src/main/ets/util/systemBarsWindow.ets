@@ -156,8 +156,11 @@ export function refreshWindowTopMargin(): void {
   AppStorage.setOrCreate('topSafeHeight', homeCardBottomMarginVp(widthBp, bottomSafe));
 }
 
+export const KEY_RAW_SYSTEM_TOP_SAFE_VP: string = 'rawSystemTopSafeVp';
+
 export function noteSystemTopAvoidHeight(topVp: number): void {
   systemTopAvoidVp = topVp;
+  AppStorage.setOrCreate<number>(KEY_RAW_SYSTEM_TOP_SAFE_VP, Math.max(0, topVp));
   // 查看器或直播临时藏栏时保留底页位置；窗口自身进入全屏时，0 就是新的安全区。
   if (topVp > 0 || !isSystemBarsHiddenApplied()) {
     expectedTopSafeVp = topVp;

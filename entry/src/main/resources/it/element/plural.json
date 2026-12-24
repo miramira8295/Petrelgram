@@ -974,6 +974,84 @@
           "value": "Rimangono %d ricerche gratuite oggi"
         }
       ]
+    },
+    {
+      "name": "lg_resend_in_sms",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Invia via SMS tra %d secondo"
+        },
+        {
+          "quantity": "other",
+          "value": "Invia via SMS tra %d secondi"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Invia con chiamata vocale tra %d secondo"
+        },
+        {
+          "quantity": "other",
+          "value": "Invia con chiamata vocale tra %d secondi"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_telegram",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Invia tramite Telegram tra %d secondo"
+        },
+        {
+          "quantity": "other",
+          "value": "Invia tramite Telegram tra %d secondi"
+        }
+      ]
+    },
+    {
+      "name": "lg_err_flood_wait_in",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Troppe richieste. Riprova tra %d secondo."
+        },
+        {
+          "quantity": "other",
+          "value": "Troppe richieste. Riprova tra %d secondi."
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_flash_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Chiamata flash tra %d secondo"
+        },
+        {
+          "quantity": "other",
+          "value": "Chiamata flash tra %d secondi"
+        }
+      ]
+    },
+    {
+      "name": "lg_resend_in_missed_call",
+      "value": [
+        {
+          "quantity": "one",
+          "value": "Chiamata persa tra %d secondo"
+        },
+        {
+          "quantity": "other",
+          "value": "Chiamata persa tra %d secondi"
+        }
+      ]
     }
   ]
 }

@@ -2906,7 +2906,7 @@
     },
     {
       "name": "ns_priority_note",
-      "value": "우선순위(높은 순): 개별 대화 설정 › 이 기기 설정 › 위의 계정 기본 설정."
+      "value": "이 기기에서 유형별 알림을 끄면 해당 채팅은 알림이 오지 않습니다. 켜진 경우 토픽 또는 개별 채팅 설정이 계정 기본값보다 우선합니다."
     },
     {
       "name": "cb_chat_set",
@@ -9938,15 +9938,15 @@
     },
     {
       "name": "lg_code_other_device",
-      "value": "인증 코드가 다른 기기로 전송되었습니다"
+      "value": "로그인된 다른 기기에서 인증 코드를 확인해 주세요"
     },
     {
       "name": "lg_code_email",
-      "value": "인증 코드가 로그인 이메일로 전송되었습니다"
+      "value": "로그인 이메일을 확인해 주세요"
     },
     {
       "name": "lg_code_fragment",
-      "value": "인증 코드가 Fragment로 전송되었습니다"
+      "value": "Fragment에서 인증 코드를 확인해 주세요"
     },
     {
       "name": "lg_code_telegram_or_sms",
@@ -9954,27 +9954,27 @@
     },
     {
       "name": "lg_no_resend",
-      "value": "이 인증 방식은 재전송을 지원하지 않습니다"
+      "value": "이 방식에서는 재전송을 지원하지 않습니다"
     },
     {
       "name": "lg_use_telegram",
-      "value": "앱에서 인증 코드 받기"
+      "value": "앱 내 메시지로 받기"
     },
     {
       "name": "lg_use_sms",
-      "value": "문자 메시지로 인증 코드 받기"
+      "value": "문자(SMS)로 받기"
     },
     {
       "name": "lg_use_call",
-      "value": "전화로 인증 코드 받기"
+      "value": "음성 통화로 받기"
     },
     {
       "name": "lg_resend",
-      "value": "인증 코드를 받지 못하셨나요? 다시 보내기"
+      "value": "다시 보내기"
     },
     {
       "name": "lg_code_resent",
-      "value": "새 인증 코드가 전송되었습니다"
+      "value": "새 인증 코드를 보냈습니다"
     },
     {
       "name": "lg_enter_code",
@@ -9990,7 +9990,7 @@
     },
     {
       "name": "lg_use_other_device",
-      "value": "이 기기에서 받지 못한다면 인증 코드를 받을 수 있는 기기에서 로그인을 완료해 주세요"
+      "value": "로그인된 다른 기기의 서비스 메시지를 확인해 주세요"
     },
     {
       "name": "lg_back_to_account",
@@ -9998,7 +9998,7 @@
     },
     {
       "name": "lg_invalid_phone",
-      "value": "올바른 휴대폰 번호를 입력해 주세요"
+      "value": "4~15자리 휴대폰 번호를 입력해 주세요"
     },
     {
       "name": "lg_auth_retry_later",
@@ -10054,19 +10054,19 @@
     },
     {
       "name": "lg_qr_step1",
-      "value": "휴대폰에서 앱을 엽니다"
+      "value": "로그인된 다른 기기에서 Petrel을 여세요"
     },
     {
       "name": "lg_qr_step2",
-      "value": "설정 → 기기 → 데스크톱 기기 연결로 이동합니다"
+      "value": "'설정' → '기기' → '데스크톱 기기 연결'로 이동하세요"
     },
     {
       "name": "lg_qr_step3",
-      "value": "이 QR 코드를 스캔하고 로그인을 확인합니다"
+      "value": "이 QR 코드를 스캔해 로그인을 확인하세요"
     },
     {
       "name": "lg_qr_failed",
-      "value": "QR 코드 생성에 실패했습니다. 휴대폰 번호로 로그인해 주세요"
+      "value": "QR 코드를 생성하지 못했습니다"
     },
     {
       "name": "lg_qr_title",
@@ -10082,7 +10082,7 @@
     },
     {
       "name": "lg_password_hint",
-      "value": "이 계정에는 추가 비밀번호 보호가 설정되어 있습니다. 2단계 인증 비밀번호를 입력해 주세요."
+      "value": "2단계 인증이 설정되어 있습니다. 비밀번호를 입력해 주세요."
     },
     {
       "name": "lg_password",
@@ -11687,6 +11687,10 @@
     {
       "name": "app_icon_aurora",
       "value": "오로라"
+    },
+    {
+      "name": "app_icon_black_orange",
+      "value": "블랙 & 오렌지"
     },
     {
       "name": "meow_secret_lost_reset",
@@ -18283,6 +18287,398 @@
     {
       "name": "pg_title",
       "value": "예외 그룹"
+    },
+    {
+      "name": "banner_mention_badge",
+      "value": "멘션"
+    },
+    {
+      "name": "banner_dm_suffix",
+      "value": "다이렉트"
+    },
+    {
+      "name": "banner_discussion_suffix",
+      "value": "토론"
+    },
+    {
+      "name": "banner_count_n",
+      "value": "%d개"
+    },
+    {
+      "name": "banner_dismiss_a11y",
+      "value": "알림 닫기"
+    },
+    {
+      "name": "banner_msg_unavailable",
+      "value": "이 메시지는 더 이상 사용할 수 없습니다"
+    },
+    {
+      "name": "banner_cannot_open",
+      "value": "지금은 이 메시지를 열 수 없습니다"
+    },
+    {
+      "name": "ns_in_app_section",
+      "value": "앱 내"
+    },
+    {
+      "name": "ns_in_app_banner",
+      "value": "앱 내 배너"
+    },
+    {
+      "name": "ns_in_app_banner_device_sub",
+      "value": "이 기기에서만 적용됩니다"
+    },
+    {
+      "name": "ns_in_app_banner_desc",
+      "value": "앱 사용 중 채팅 목록 외 화면에서 다른 채팅의 새 메시지를 표시합니다. 아래 알림 및 미리보기 설정을 따릅니다."
+    },
+    {
+      "name": "lg_login_title",
+      "value": "Petrel 로그인"
+    },
+    {
+      "name": "lg_get_code",
+      "value": "인증 코드 받기"
+    },
+    {
+      "name": "lg_retry",
+      "value": "다시 시도"
+    },
+    {
+      "name": "lg_qr_sign_in_other",
+      "value": "다른 기기로 QR 코드 스캔하여 로그인"
+    },
+    {
+      "name": "lg_clear_search",
+      "value": "검색 지우기"
+    },
+    {
+      "name": "lg_country_empty_title",
+      "value": "일치하는 국가 또는 지역이 없습니다"
+    },
+    {
+      "name": "lg_country_empty_hint",
+      "value": "영문명 또는 국가 번호로 검색해 보세요"
+    },
+    {
+      "name": "lg_qr_generating",
+      "value": "QR 코드 생성 중..."
+    },
+    {
+      "name": "lg_qr_auto_refresh",
+      "value": "QR 코드는 자동으로 새로고침됩니다"
+    },
+    {
+      "name": "lg_qr_use_phone_hint",
+      "value": "휴대폰 번호로 로그인해 주세요"
+    },
+    {
+      "name": "lg_qr_please_wait",
+      "value": "잠시만 기다려 주세요"
+    },
+    {
+      "name": "lg_code_title_sms",
+      "value": "SMS 인증 코드 입력"
+    },
+    {
+      "name": "lg_code_title_sms_text",
+      "value": "문자 메시지 텍스트 입력"
+    },
+    {
+      "name": "lg_code_title_email",
+      "value": "이메일 인증 코드 입력"
+    },
+    {
+      "name": "lg_code_title_call",
+      "value": "인증 전화 받기"
+    },
+    {
+      "name": "lg_code_title_flash_call",
+      "value": "인증 전화 확인"
+    },
+    {
+      "name": "lg_code_title_missed_call",
+      "value": "부재중 전화 확인"
+    },
+    {
+      "name": "lg_code_sms_sent_label",
+      "value": "문자 발송 대상"
+    },
+    {
+      "name": "lg_code_sms_text_hint",
+      "value": "문자 메시지에 표시된 단어 또는 문구를 그대로 입력해 주세요"
+    },
+    {
+      "name": "lg_code_sms_text_hint_letter",
+      "value": "문자 메시지에서 '%1$s'(으)로 시작하는 단어 또는 문구를 입력해 주세요"
+    },
+    {
+      "name": "lg_code_sms_text_placeholder",
+      "value": "문자 내 단어 또는 문구"
+    },
+    {
+      "name": "lg_code_email_sent_label",
+      "value": "인증 코드 발송 대상"
+    },
+    {
+      "name": "lg_code_call_hint",
+      "value": "전화를 받고 음성으로 안내되는 인증 코드를 입력해 주세요"
+    },
+    {
+      "name": "lg_code_flash_call_hint",
+      "value": "걸려오는 플래시 콜 안내에 따라 인증을 완료해 주세요"
+    },
+    {
+      "name": "lg_code_missed_call_digits",
+      "value": "부재중 전화번호의 마지막 %1$s자리를 입력해 주세요"
+    },
+    {
+      "name": "lg_code_missed_call_hint",
+      "value": "부재중 전화를 확인하고 안내된 숫자를 입력해 주세요"
+    },
+    {
+      "name": "lg_code_sent_generic",
+      "value": "이 번호로 전송된 인증 코드를 확인해 주세요"
+    },
+    {
+      "name": "lg_code_a11y_progress",
+      "value": "인증 코드 입력창, 총 %1$d자리 중 %2$d자리 입력됨"
+    },
+    {
+      "name": "lg_change_phone",
+      "value": "휴대폰 번호 변경"
+    },
+    {
+      "name": "lg_change_phone_title",
+      "value": "휴대폰 번호를 변경할까요?"
+    },
+    {
+      "name": "lg_change_phone_body",
+      "value": "현재 인증을 종료하고 번호 입력 화면으로 돌아갑니다. 다시 요청한 뒤 새 인증 코드를 입력해 주세요."
+    },
+    {
+      "name": "lg_change_phone_confirm",
+      "value": "번호 변경으로 돌아가기"
+    },
+    {
+      "name": "lg_change_phone_cancel",
+      "value": "계속 인증하기"
+    },
+    {
+      "name": "lg_sign_in",
+      "value": "로그인"
+    },
+    {
+      "name": "lg_password_hint_value",
+      "value": "힌트: %1$s"
+    },
+    {
+      "name": "lg_forgot_password",
+      "value": "비밀번호를 잊으셨나요?"
+    },
+    {
+      "name": "lg_recovery_title",
+      "value": "비밀번호 복구"
+    },
+    {
+      "name": "lg_recovery_body_email",
+      "value": "복구 이메일이 연결되어 있으면 %1$s(으)로 복구 코드를 보낼 수 있습니다."
+    },
+    {
+      "name": "lg_recovery_body_generic",
+      "value": "연결된 복구 이메일로 복구 코드를 보낼 수 있습니다."
+    },
+    {
+      "name": "lg_recovery_send",
+      "value": "복구 코드 보내기"
+    },
+    {
+      "name": "lg_recovery_continue_password",
+      "value": "비밀번호 계속 입력"
+    },
+    {
+      "name": "lg_recovery_code_sent",
+      "value": "복구 이메일로 복구 코드를 보냈습니다"
+    },
+    {
+      "name": "lg_recovery_code_placeholder",
+      "value": "이메일로 받은 복구 코드"
+    },
+    {
+      "name": "lg_recovery_new_password_placeholder",
+      "value": "새 비밀번호 (비워 두면 2단계 인증 해제)"
+    },
+    {
+      "name": "lg_recovery_submit",
+      "value": "확인 및 로그인 재설정"
+    },
+    {
+      "name": "lg_register_subtitle",
+      "value": "연락처에 표시될 이름을 입력해 주세요"
+    },
+    {
+      "name": "lg_first_name_label",
+      "value": "이름"
+    },
+    {
+      "name": "lg_last_name_label",
+      "value": "성"
+    },
+    {
+      "name": "lg_required",
+      "value": "필수"
+    },
+    {
+      "name": "lg_optional",
+      "value": "선택"
+    },
+    {
+      "name": "lg_read_terms",
+      "value": "이용약관 읽기"
+    },
+    {
+      "name": "lg_terms_sheet_title",
+      "value": "이용약관"
+    },
+    {
+      "name": "lg_terms_back_to_form",
+      "value": "입력으로 돌아가기"
+    },
+    {
+      "name": "lg_err_phone_invalid",
+      "value": "올바르지 않은 휴대폰 번호입니다. 확인 후 다시 시도해 주세요"
+    },
+    {
+      "name": "lg_err_phone_banned",
+      "value": "이 휴대폰 번호는 정지되어 로그인할 수 없습니다"
+    },
+    {
+      "name": "lg_err_phone_flood",
+      "value": "이 번호로 시도한 횟수가 너무 많습니다. 잠시 후 다시 시도해 주세요"
+    },
+    {
+      "name": "lg_err_code_invalid",
+      "value": "인증 코드가 올바르지 않습니다. 다시 입력해 주세요"
+    },
+    {
+      "name": "lg_err_code_expired",
+      "value": "인증 코드가 만료되었습니다. 새 코드를 요청해 주세요"
+    },
+    {
+      "name": "lg_err_password_invalid",
+      "value": "비밀번호가 올바르지 않습니다. 다시 입력해 주세요"
+    },
+    {
+      "name": "lg_err_recovery_invalid",
+      "value": "복구 코드가 유효하지 않습니다. 확인 후 다시 시도해 주세요"
+    },
+    {
+      "name": "lg_err_recovery_expired",
+      "value": "복구 코드가 만료되었습니다. 다시 보내 주세요"
+    },
+    {
+      "name": "lg_err_flood_wait",
+      "value": "요청이 너무 많습니다. 잠시 후 다시 시도해 주세요"
+    },
+    {
+      "name": "lg_err_connection_failed",
+      "value": "연결할 수 없습니다. 네트워크 또는 프록시 설정을 확인해 주세요"
+    },
+    {
+      "name": "lg_recovery_sent_email",
+      "value": "복구 코드를 %s(으)로 보냈습니다. 코드를 입력하고 새 비밀번호를 설정하세요."
+    },
+    {
+      "name": "lg_recovery_sent_generic",
+      "value": "복구 이메일로 코드를 보냈습니다. 코드를 입력하고 새 비밀번호를 설정하세요."
+    },
+    {
+      "name": "lg_recovery_new_pw_label",
+      "value": "새 비밀번호"
+    },
+    {
+      "name": "lg_recovery_confirm_pw_label",
+      "value": "새 비밀번호 확인"
+    },
+    {
+      "name": "lg_recovery_pw_rule",
+      "value": "계속하려면 새 2단계 인증 비밀번호를 설정해야 합니다. 2단계 인증을 끄려면 아래 별도 옵션을 사용하세요."
+    },
+    {
+      "name": "lg_recovery_set_and_sign_in",
+      "value": "새 비밀번호 설정 후 로그인"
+    },
+    {
+      "name": "lg_recovery_err_pw_empty",
+      "value": "새 2단계 인증 비밀번호를 입력하세요"
+    },
+    {
+      "name": "lg_recovery_err_pw_mismatch",
+      "value": "새 비밀번호가 일치하지 않습니다"
+    },
+    {
+      "name": "lg_recovery_remove_2fa",
+      "value": "2단계 인증 해제"
+    },
+    {
+      "name": "lg_recovery_remove_title",
+      "value": "2단계 인증을 해제할까요?"
+    },
+    {
+      "name": "lg_recovery_remove_body",
+      "value": "해제하면 클라우드 비밀번호 보호가 제거되며 인증 코드만으로 로그인할 수 있습니다. 해제하고 로그인할까요?"
+    },
+    {
+      "name": "lg_recovery_remove_confirm",
+      "value": "해제하고 로그인"
+    },
+    {
+      "name": "lg_err_recovery_na",
+      "value": "이 계정에 복구 이메일이 설정되어 있지 않습니다. 기존 비밀번호를 입력해 주세요."
+    },
+    {
+      "name": "lg_preparing_qr",
+      "value": "QR 코드 준비 중…"
+    },
+    {
+      "name": "lg_retry_qr",
+      "value": "QR 로그인 다시 시도"
+    },
+    {
+      "name": "lg_region_auto_switched",
+      "value": "번호에 맞춰 국가를 %s(으)로 전환했습니다"
+    },
+    {
+      "name": "lg_unsupported_email_notice",
+      "value": "이 계정은 별도의 이메일 로그인 인증이 필요하며 현재 버전에서는 지원되지 않습니다. 공식 앱에서 완료하거나 다른 계정으로 전환하세요."
+    },
+    {
+      "name": "lg_unsupported_premium_notice",
+      "value": "Telegram에서 이 계정의 로그인을 위해 Premium 인증을 요구하며 현재 버전에서는 지원되지 않습니다. 공식 앱을 이용해 주세요."
+    },
+    {
+      "name": "lg_resending",
+      "value": "다시 보내는 중…"
+    },
+    {
+      "name": "lg_code_sms_text_hint_word",
+      "value": "문자에서 \"%s\"(으)로 시작하는 문구를 입력하세요"
+    },
+    {
+      "name": "lg_code_flash_call_placeholder",
+      "value": "발신 전화번호 입력"
+    },
+    {
+      "name": "lg_use_flash_call",
+      "value": "플래시 콜로 인증하기"
+    },
+    {
+      "name": "lg_use_missed_call",
+      "value": "부재중 전화로 인증하기"
+    },
+    {
+      "name": "lg_qr_step2_fmt",
+      "value": "설정 → 기기 → %s 이동"
     }
   ]
 }

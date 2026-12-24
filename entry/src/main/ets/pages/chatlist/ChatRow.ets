@@ -6,7 +6,7 @@ import { unreadBadgeText } from '../../util/unreadBadge';
 import { homeCardMarginVp } from '../../util/pageMargin';
 import { CHATLIST_PREVIEW_THUMB_ENABLED, stripPreviewIcon } from '../../util/formatPreview';
 import { DRAFT_EPOCH, localDraftPreview } from '../../store/DraftStore';
-import { router, promptAction, SymbolGlyphModifier } from '@kit.ArkUI';
+import { curves, router, promptAction, SymbolGlyphModifier } from '@kit.ArkUI';
 import { GLASS_OUTLINE_COLOR } from '../../util/bubbleTail';
 import { HOME_CARD_INSET_VP } from '../../util/listCardGeometry';
 import { CHAT_SWIPE_VERTICAL_GUTTER_VP } from '../../util/chatListSwipe';
@@ -62,6 +62,11 @@ import { firstFinger } from '../../util/firstFinger';
 import { isRightClickContextTrigger } from '../../util/mouseInteraction';
 import { ChatListRowState } from './ChatListRowState';
 import { headerTypingTextOf } from '../../util/typingIndicator';
+import {
+  ChatRowLayoutSizing, ChatRowUnreadBadgeState, resolveChatRowUnreadBadge,
+  resolveContinuousPanelSizing, shouldShowChatPreviewThumb, shouldSuppressAvatarCornerBadge
+} from '../../util/chatRowPresentation';
+import { ChatTypingDots } from './ChatTypingDots';
 
 // 等上下文菜单收起再弹确认框。菜单是独立子窗口，收起过程中弹出的
 // 对话框会挂死（Promise 既不 resolve 也不 reject）。
@@ -119,18 +124,20 @@ export struct ChatRow {
   // 紧凑档（手机，含平板强制单栏）。由 MainTabBody / ChatListView 按
   // layoutBreakpoint.isSplitByBreakpoint 算好传进来，默认紧凑。
   @Prop compact: boolean = true;
+  // 320vp 窄栏标志，由父列表按 screenWidthVp 计算后下发，不在行内新增 @StorageProp。
+  @Prop narrow: boolean = false;
   @StorageProp(KEY_POWER_ACTIVE) powerSaving: boolean = false;
   @StorageProp(KEY_POWER_PARTICLES) particlesEnabled: boolean = true;
   @StorageProp(FOLDER_TAGS_ENABLED) folderTagsEnabled: boolean = false;
   @StorageProp(KEY_ACTIVE_FORUM_OPEN) private forumDrawerOpen: boolean = false;
   @StorageProp(KEY_ACTIVE_FORUM_CHAT_ID) private activeForumChatId: number = 0;
-  @State livePulseExpanded: boolean = false;
-  @State typingDotPhase: number = 0;
   @State contextMenuShown: boolean = false;
   // 长按落点相对行中心的水平偏移，交给 bindContextMenu 的 offset。
   @State menuOffsetX: number = 0;
-  private livePulseTimer: number = -1;
-  private typingPulseTimer: number = -1;
+  @State private unreadPopScale: number = 1;
+  private lastUnreadChatId: number = 0;
+  private lastUnreadCount: number = 0;
+  private unreadPopTimer: number = -1;
   private rowActive: boolean = false;
   private deletion: ConfirmedChatRemoval = new ConfirmedChatRemoval();
   @State private deleteLeaving: number = 0;
@@ -148,14 +155,12 @@ export struct ChatRow {
 
   aboutToAppear(): void {
     this.rowActive = true;
+    this.lastUnreadChatId = this.row.snapshot.chat.id;
+    this.lastUnreadCount = this.row.snapshot.chat.unreadCount;
+    this.unreadPopScale = 1;
     this.attachDeletion(this.row.snapshot.chat.id);
-    this.startLivePulse(this.row.snapshot.chat.isLive);
-    this.syncTypingPulse(this.row.snapshot.chat.typingText ?? '');
   }
 
-  // Recycling is NOT destruction: a reused row goes to the pool and
-  // aboutToDisappear never runs for it. Without this the live pulse interval
-  // would outlive the row and keep ticking for every row the list ever showed.
   aboutToRecycle(): void {
     this.teardown();
   }
@@ -163,19 +168,18 @@ export struct ChatRow {
   aboutToReuse(params: Record<string, Object>): void {
     // ObjectLink is rebound by the framework. Do not assign the parent row.
     this.rowActive = true;
-    this.livePulseExpanded = false;
-    this.typingDotPhase = 0;
     this.contextMenuShown = false;
     this.pressActive = false;
     this.pressRevision = -1;
     this.pressIndex = -1;
     this.pressConsumedByMenu = false;
-    // Params cover the reuse callback; ObjectLink watch covers later rebinding
-    // and subsequent content changes while the component remains mounted.
+    this.clearUnreadPopTimer();
+    this.unreadPopScale = 1;
     const next = params.row as ChatListRowState | undefined;
-    this.attachDeletion(next?.snapshot.chat.id ?? this.row.snapshot.chat.id);
-    this.syncLivePulse(next !== undefined && next.snapshot.chat.isLive);
-    this.syncTypingPulse(next?.snapshot.chat.typingText ?? this.row.snapshot.chat.typingText ?? '');
+    const chat = next !== undefined ? next.snapshot.chat : this.row.snapshot.chat;
+    this.lastUnreadChatId = chat.id;
+    this.lastUnreadCount = chat.unreadCount;
+    this.attachDeletion(chat.id);
   }
 
   aboutToDisappear(): void {
@@ -183,11 +187,37 @@ export struct ChatRow {
   }
 
   private onRowChanged(): void {
-    if (this.rowActive) {
-      this.attachDeletion(this.row.snapshot.chat.id);
-      this.syncLivePulse(this.row.snapshot.chat.isLive);
-      this.syncTypingPulse(this.row.snapshot.chat.typingText ?? '');
+    if (!this.rowActive) {
+      return;
     }
+    const chat = this.row.snapshot.chat;
+    this.attachDeletion(chat.id);
+    // 仅在同一会话实时收到新未读消息时轻弹底标；列表滑动复用不触发。
+    if (chat.id === this.lastUnreadChatId && chat.unreadCount > this.lastUnreadCount &&
+      !this.powerSaving && this.liveEffects &&
+      powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 1) > 0) {
+      this.triggerUnreadPop();
+    }
+    this.lastUnreadChatId = chat.id;
+    this.lastUnreadCount = chat.unreadCount;
+  }
+
+  private clearUnreadPopTimer(): void {
+    if (this.unreadPopTimer !== -1) {
+      clearTimeout(this.unreadPopTimer);
+      this.unreadPopTimer = -1;
+    }
+  }
+
+  private triggerUnreadPop(): void {
+    this.clearUnreadPopTimer();
+    this.unreadPopScale = 0.86;
+    this.unreadPopTimer = setTimeout((): void => {
+      this.unreadPopTimer = -1;
+      if (this.rowActive) {
+        this.unreadPopScale = 1;
+      }
+    }, 16);
   }
 
   private attachDeletion(chatId: number): void {
@@ -206,113 +236,15 @@ export struct ChatRow {
     this.deleteLeaving = 0;
   }
 
-  private syncLivePulse(isLive: boolean): void {
-    if (!isLive) {
-      if (this.livePulseTimer !== -1) { clearInterval(this.livePulseTimer); this.livePulseTimer = -1; }
-      this.livePulseExpanded = false;
-      return;
-    }
-    this.startLivePulse(true);
-  }
-
-  private startLivePulse(isLive: boolean): void {
-    if (this.livePulseTimer !== -1 || !isLive) {
-      return;
-    }
-    this.livePulseTimer = setInterval((): void => {
-      if (!(AppStorage.get<boolean>(CHAT_LIST_RENDER_ACTIVE_KEY) ?? true)) {
-        return;
-      }
-      if (this.powerSaving || !this.particlesEnabled) {
-        this.livePulseExpanded = false;
-        return;
-      }
-      this.livePulseExpanded = !this.livePulseExpanded;
-    }, 760);
-  }
-
-  private syncTypingPulse(typingText: string): void {
-    if (typingText === '') {
-      if (this.typingPulseTimer !== -1) {
-        clearInterval(this.typingPulseTimer);
-        this.typingPulseTimer = -1;
-      }
-      this.typingDotPhase = 0;
-      return;
-    }
-    if (this.typingPulseTimer !== -1) {
-      return;
-    }
-    this.typingPulseTimer = setInterval((): void => {
-      if (!this.rowActive || this.typingText() === '') {
-        if (this.typingPulseTimer !== -1) {
-          clearInterval(this.typingPulseTimer);
-          this.typingPulseTimer = -1;
-        }
-        this.typingDotPhase = 0;
-        return;
-      }
-      if (!(AppStorage.get<boolean>(CHAT_LIST_RENDER_ACTIVE_KEY) ?? true)) {
-        return;
-      }
-      if (this.powerSaving || !this.liveEffects) {
-        this.typingDotPhase = 0;
-        return;
-      }
-      try {
-        this.getUIContext().animateTo({
-          duration: 240,
-          curve: Curve.EaseInOut
-        }, (): void => {
-          this.typingDotPhase = (this.typingDotPhase + 1) % 3;
-        });
-      } catch (_e) {
-        this.typingDotPhase = (this.typingDotPhase + 1) % 3;
-      }
-    }, 280);
-  }
-
-  private typingDotOpacity(index: number): number {
-    if (this.powerSaving || !this.liveEffects) {
-      return 1;
-    }
-    if (this.typingDotPhase === index) {
-      return 1;
-    }
-    if ((this.typingDotPhase + 2) % 3 === index) {
-      return 0.65;
-    }
-    return 0.35;
-  }
-
-  private typingDotScale(index: number): number {
-    if (this.powerSaving || !this.liveEffects) {
-      return 1;
-    }
-    if (this.typingDotPhase === index) {
-      return 1.12;
-    }
-    if ((this.typingDotPhase + 2) % 3 === index) {
-      return 0.92;
-    }
-    return 0.78;
-  }
-
   private typingText(): string {
     return this.row.snapshot.chat.typingText ?? '';
   }
 
   private teardown(): void {
     this.rowActive = false;
+    this.clearUnreadPopTimer();
+    this.unreadPopScale = 1;
     this.detachDeletion();
-    if (this.livePulseTimer !== -1) {
-      clearInterval(this.livePulseTimer);
-      this.livePulseTimer = -1;
-    }
-    if (this.typingPulseTimer !== -1) {
-      clearInterval(this.typingPulseTimer);
-      this.typingPulseTimer = -1;
-    }
     if (this.contextMenuShown) {
       this.contextMenuShown = false;
       AppStorage.setOrCreate(CHAT_MENU_OPEN, false);
@@ -358,7 +290,8 @@ export struct ChatRow {
     return this.row.snapshot.chat.lastMessageSendState ?? 'none';
   }
 
-  // 自己发的消息展示「你」（跟随语言切换即时刷新）；我的收藏与广播频道不挂前缀。
+  // 自己发的消息展示「你」（跟随语言切换即时刷新）；我的收藏与广播频道不挂前缀；
+  // 普通私聊/密聊来信若发送者与会话标题相同，省去重复前缀（UED §03）。
   private senderLabel(): string {
     if (this.row.snapshot.chat.isSavedMessages || this.row.snapshot.chat.kind === 'channel') {
       return '';
@@ -366,7 +299,12 @@ export struct ChatRow {
     if (this.lastSendState() !== 'none') {
       return str('sm_you');
     }
-    return this.row.snapshot.chat.lastSenderName;
+    const name: string = this.row.snapshot.chat.lastSenderName;
+    if ((this.row.snapshot.chat.kind === 'private' || this.row.snapshot.chat.kind === 'secret') &&
+      name !== '' && name === this.row.snapshot.chat.title) {
+      return '';
+    }
+    return name;
   }
 
   // 这一行到底静不静音。**不能直接读 chat.isMuted**：那是 TDLib 的
@@ -387,7 +325,11 @@ export struct ChatRow {
     if (this.a11yEpoch >= 0 && !screenReaderOn()) {
       return '';
     }
-    const parts: string[] = [this.row.snapshot.chat.title];
+    const parts: string[] = [this.row.snapshot.chat.isSavedMessages
+      ? str('cl_saved_messages') : this.row.snapshot.chat.title];
+    if (this.row.snapshot.chat.kind === 'secret') {
+      parts.push(str('storage_secret'));
+    }
     if (this.isPinned()) {
       parts.push(str('cl_pinned'));
     }
@@ -398,7 +340,12 @@ export struct ChatRow {
       parts.push(this.row.snapshot.chat.unreadCount > 0 ? plural('cl_unread_n', this.row.snapshot.chat.unreadCount, this.row.snapshot.chat.unreadCount) : str('cl_mark_unread'));
     }
     if (this.row.snapshot.chat.unreadMentionCount > 0) { parts.push(str('cp_unread_mentions')); }
-    if (this.row.snapshot.chat.lastMessageText !== '') {
+    const draft: string = this.draftPreview();
+    if (draft !== '') {
+      parts.push(`${str('cl_draft_prefix')}${draft}`);
+    } else if (this.typingText() !== '') {
+      parts.push(headerTypingTextOf(this.typingText()));
+    } else if (this.row.snapshot.chat.lastMessageText !== '') {
       const sender = this.senderLabel();
       parts.push(sender === '' ? this.row.snapshot.chat.lastMessageText : `${sender}: ${this.row.snapshot.chat.lastMessageText}`);
     }
@@ -427,6 +374,10 @@ export struct ChatRow {
     return chatRowSpec(!this.compact);
   }
 
+  private continuousSizing(): ChatRowLayoutSizing {
+    return resolveContinuousPanelSizing(this.compact, this.narrow, this.rowAvatarSize());
+  }
+
   private rowAvatarSize(): number {
     return this.continuousPanel && this.compact ? 48 : this.spec().avatar;
   }
@@ -440,7 +391,83 @@ export struct ChatRow {
   }
 
   private rowPreviewFont(): number {
-    return this.continuousPanel && this.compact ? 13.5 : this.spec().previewFont;
+    return this.continuousPanel ? this.continuousSizing().previewFontFp : this.spec().previewFont;
+  }
+
+  private rowTitleFont(): number {
+    return this.continuousPanel ? this.continuousSizing().titleFontFp : 16.5;
+  }
+
+  private rowAvatarGap(): number {
+    return this.continuousPanel ? this.continuousSizing().avatarGapVp : 12;
+  }
+
+  private rowSidePadding(): number {
+    return this.continuousPanel ? this.continuousSizing().sidePadVp : ROW_PAD_H;
+  }
+
+  private hasCustomAccent(): boolean {
+    void this.appearanceEpoch;
+    return typeof COLOR_PRIMARY === 'string';
+  }
+
+  // B 方案未读底标配色：默认浅深色精确采用 UED 青绿配比，用户自定义强调色时自动跟随强调色；
+  // 平板分栏选中行额外衬底区分，防止同色底标融进选中底色。
+  private unreadPillBgColor(isMuted: boolean): ResourceColor {
+    if (isMuted) {
+      return $r('app.color.home_unread_muted_pill_bg');
+    }
+    if (this.splitRowSelected()) {
+      return $r('app.color.surface');
+    }
+    return this.hasCustomAccent() ? accentSoftOf(this.accent()) : $r('app.color.home_unread_pill_bg');
+  }
+
+  private unreadPillTextColor(isMuted: boolean): ResourceColor {
+    if (isMuted) {
+      return $r('app.color.home_unread_muted_pill_text');
+    }
+    return this.hasCustomAccent() ? this.accent() : $r('app.color.home_unread_pill_text');
+  }
+
+  private unreadPillSelectedBorderColor(): ResourceColor {
+    return this.hasCustomAccent() ? this.accent() : $r('app.color.home_unread_selected_border');
+  }
+
+  private unreadBadgeState(): ChatRowUnreadBadgeState {
+    return resolveChatRowUnreadBadge(
+      this.row.snapshot.chat.unreadCount,
+      this.row.snapshot.chat.unreadMentionCount,
+      this.row.snapshot.chat.isMarkedUnread,
+      this.muted(),
+      this.narrow
+    );
+  }
+
+  private showPinnedBoundaryDivider(): boolean {
+    return this.continuousPanel &&
+      this.row.snapshot.flags.pinnedBoundary === true &&
+      !this.splitRowSelected() &&
+      !this.forumRailActive();
+  }
+
+  private livePulseEnabled(): boolean {
+    return this.liveEffects && !this.powerSaving && this.particlesEnabled;
+  }
+
+  private typingMotionEnabled(): boolean {
+    return this.liveEffects && !this.powerSaving &&
+      powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 1) > 0;
+  }
+
+  private previewBodyText(showThumb: boolean): string {
+    const draft: string = this.draftPreview();
+    if (draft !== '') {
+      return draft;
+    }
+    return showThumb
+      ? stripPreviewIcon(this.row.snapshot.chat.lastMessageText)
+      : this.row.snapshot.chat.lastMessageText;
   }
 
   // 上一次按压的旧偏移。
@@ -753,7 +780,7 @@ export struct ChatRow {
     }
     const targetX: number = (FORUM_LEFT_RAIL_WIDTH - this.rowAvatarSize()) / 2;
     if (this.continuousPanel) {
-      return targetX - 17;
+      return targetX - this.rowSidePadding();
     }
     const baseX: number = this.cardGutter() + HOME_CARD_INSET_VP;
     return Math.max(-HOME_CARD_INSET_VP, targetX - baseX);
@@ -764,59 +791,20 @@ export struct ChatRow {
       instanceKey: 'chat-list-' + this.listKey,
       rowId: this.row.snapshot.chat.id, leaving: this.deleteLeaving, channel: this.deletion.channel
     }) {
-      Row({ space: this.continuousPanel ? 14 : 12 }) {
-        Stack({ alignContent: Alignment.Center }) {
-          if (this.activeForumChatId === this.row.snapshot.chat.id && this.listKey !== 'archive') {
-            Row()
-              .width(this.rowAvatarSize() + 10)
-              .height(this.rowAvatarSize() + 10)
-              .borderRadius(Math.round((this.rowAvatarSize() + 10) / 3))
-              .backgroundColor('#1F007AFF')
-              .margin({ left: -5, right: -5, top: -5, bottom: -5 })
-              .opacity(this.forumDrawerOpen ? 1 : 0)
-              .scale({
-                x: this.forumDrawerOpen ? 1 : 0.85,
-                y: this.forumDrawerOpen ? 1 : 0.85
-              })
-              .animation({
-                duration: powerAnimationDuration(
-                  KEY_POWER_SMOOTH_TRANSITIONS,
-                  this.forumDrawerOpen ? FORUM_DRAWER_OPEN_MS : FORUM_DRAWER_CLOSE_MS
-                ),
-                curve: Curve.FastOutSlowIn
-              });
-          }
-          Stack({ alignContent: Alignment.BottomEnd }) {
-            AvatarView({
-              avatarSize: this.rowAvatarSize(),
-              avatarPath: this.row.snapshot.chat.avatarPath,
-              initials: this.row.snapshot.chat.initials,
-              colorSeed: this.row.snapshot.chat.id,
-              autoDeleteTime: this.row.snapshot.chat.autoDeleteTime,
-              isLive: this.row.snapshot.chat.isLive,
-              livePulseExpanded: this.livePulseExpanded,
-              isOnline: this.row.snapshot.chat.isOnline === true,
-              onlineColor: $r('app.color.home_online_dot'),
-              savedMessages: this.row.snapshot.chat.isSavedMessages,
-              loadImage: this.loadImages
-            });
-            if (this.listKey !== 'archive' && this.row.snapshot.chat.unreadCount > 0) {
-              Text(this.unreadLabel())
-                .fontSize(10)
-                .fontWeight(FontWeight.Medium)
-                .fontColor(Color.White)
-                .constraintSize({ minWidth: 18, maxWidth: 46 })
-                .height(18)
-                .padding({ left: 5, right: 5 })
-                .textAlign(TextAlign.Center)
-                .backgroundColor(this.muted() ? COLOR_MUTED_BADGE : this.accent())
-                .borderRadius(9)
-                .border({ width: 1.5, color: $r('app.color.surface') })
-                .margin({ right: -3, bottom: -2 })
+      Column() {
+        Row({ space: this.rowAvatarGap() }) {
+          Stack({ alignContent: Alignment.Center }) {
+            if (this.activeForumChatId === this.row.snapshot.chat.id && this.listKey !== 'archive') {
+              Row()
+                .width(this.rowAvatarSize() + 10)
+                .height(this.rowAvatarSize() + 10)
+                .borderRadius(Math.round((this.rowAvatarSize() + 10) / 3))
+                .backgroundColor('#1F007AFF')
+                .margin({ left: -5, right: -5, top: -5, bottom: -5 })
                 .opacity(this.forumDrawerOpen ? 1 : 0)
                 .scale({
-                  x: this.forumDrawerOpen ? 1 : 0.7,
-                  y: this.forumDrawerOpen ? 1 : 0.7
+                  x: this.forumDrawerOpen ? 1 : 0.85,
+                  y: this.forumDrawerOpen ? 1 : 0.85
                 })
                 .animation({
                   duration: powerAnimationDuration(
@@ -826,179 +814,58 @@ export struct ChatRow {
                   curve: Curve.FastOutSlowIn
                 });
             }
+            Stack({ alignContent: Alignment.BottomEnd }) {
+              AvatarView({
+                avatarSize: this.rowAvatarSize(),
+                avatarPath: this.row.snapshot.chat.avatarPath,
+                initials: this.row.snapshot.chat.initials,
+                colorSeed: this.row.snapshot.chat.id,
+                autoDeleteTime: this.row.snapshot.chat.autoDeleteTime,
+                isLive: this.row.snapshot.chat.isLive,
+                livePulseActive: this.livePulseEnabled(),
+                suppressCornerBadge: shouldSuppressAvatarCornerBadge(
+                  this.forumDrawerOpen, this.listKey, this.row.snapshot.chat.unreadCount
+                ),
+                isOnline: this.row.snapshot.chat.isOnline === true,
+                onlineColor: $r('app.color.home_online_dot'),
+                savedMessages: this.row.snapshot.chat.isSavedMessages,
+                loadImage: this.loadImages
+              });
+              if (this.listKey !== 'archive' && this.row.snapshot.chat.unreadCount > 0) {
+                Text(this.unreadLabel())
+                  .fontSize(10.5)
+                  .fontFeature('"tnum" 1')
+                  .fontWeight(this.muted() ? FontWeight.Normal : FontWeight.Bold)
+                  .fontColor(this.unreadPillTextColor(this.muted()))
+                  .constraintSize({ minWidth: 18, maxWidth: 46 })
+                  .height(18)
+                  .padding({ left: 5, right: 5 })
+                  .textAlign(TextAlign.Center)
+                  .backgroundColor(this.unreadPillBgColor(this.muted()))
+                  .borderRadius(9)
+                  .border({ width: 0.5, color: $r('app.color.login_pill_border') })
+                  .shadow({ radius: 4, color: '#1C000000', offsetY: 1 })
+                  .margin({ right: -3, bottom: -2 })
+                  .opacity(this.forumDrawerOpen ? 1 : 0)
+                  .scale({
+                    x: this.forumDrawerOpen ? 1 : 0.7,
+                    y: this.forumDrawerOpen ? 1 : 0.7
+                  })
+                  .animation({
+                    duration: powerAnimationDuration(
+                      KEY_POWER_SMOOTH_TRANSITIONS,
+                      this.forumDrawerOpen ? FORUM_DRAWER_OPEN_MS : FORUM_DRAWER_CLOSE_MS
+                    ),
+                    curve: Curve.FastOutSlowIn
+                  });
+              }
+            }
+            .width(this.rowAvatarSize())
+            .height(this.rowAvatarSize());
           }
           .width(this.rowAvatarSize())
-          .height(this.rowAvatarSize());
-        }
-        .width(this.rowAvatarSize())
-        .height(this.rowAvatarSize())
-        .translate({ x: this.forumAvatarOffsetX() })
-        .animation({
-          duration: powerAnimationDuration(
-            KEY_POWER_SMOOTH_TRANSITIONS,
-            this.forumDrawerOpen ? FORUM_DRAWER_OPEN_MS : FORUM_DRAWER_CLOSE_MS
-          ),
-          curve: Curve.FastOutSlowIn
-        });
-
-        // 头像右侧内容区：左边界裁剪，打开超级群时向左滑入头像列后方，退出时从头像列后方向右滑出原位还原
-        Row() {
-          Row({ space: 8 }) {
-            // 标题与预览之间。这个数和行高、头像、预览字号是一组的，见 CHAT_ROW_MIN_HEIGHT。
-            Column({ space: this.rowTitleGap() }) {
-              Row() {
-                // 密聊在名字前挂一把锁：这是行里唯一能把它和普通私聊区分开的标记，
-                // 而两者的行为差别很大（端到端、不同步到别的设备、可能已关闭）。
-                // 颜色用绿色而不是强调色——和 Telegram 各端一致，也不会随主题变淡。
-                if (this.row.snapshot.chat.kind === 'secret') {
-                  SymbolGlyph($r('sys.symbol.lock_fill'))
-                    .fontSize(13).fontColor(['#31C48D'])
-                    .margin({ right: 3 }).flexShrink(0);
-                }
-                Text(this.row.snapshot.chat.isSavedMessages
-                  ? $r('app.string.cl_saved_messages') : this.row.snapshot.chat.title)
-                  .fontSize(this.continuousPanel && this.compact ? 15.5 : 16.5)
-                  .fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
-                  .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
-                if (this.muted()) {
-                  SymbolGlyph($r('sys.symbol.bell_slash'))
-                    .fontSize(12.5).fontColor([$r('app.color.home_meta_text')]).opacity(0.75)
-                    .margin({ left: 4 }).flexShrink(0);
-                }
-                if (this.matchingFolders().length > 0) {
-                  Text(this.matchingFolders()[0].title)
-                    .fontSize(9).fontWeight(FontWeight.Medium)
-                    .fontColor(folderColor(this.matchingFolders()[0].colorId))
-                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .constraintSize({ maxWidth: 58 })
-                    .padding({ left: 5, right: 5, top: 2, bottom: 2 })
-                    .margin({ left: 5 })
-                    .backgroundColor(`${folderColor(this.matchingFolders()[0].colorId)}18`)
-                    .borderRadius(7).flexShrink(0);
-                  if (this.matchingFolders().length > 1) {
-                    Text(`+${this.matchingFolders().length - 1}`).fontSize(9)
-                      .fontColor(COLOR_TEXT_SECONDARY).margin({ left: 3 }).flexShrink(0);
-                  }
-                }
-              }.width('100%');
-              Row() {
-                if (this.draftPreview() === '' && this.typingText() !== '') {
-                  Row({ space: 2.5 }) {
-                    Circle({ width: 4.5, height: 4.5 })
-                      .fill(this.accent())
-                      .opacity(this.typingDotOpacity(0))
-                      .scale({ x: this.typingDotScale(0), y: this.typingDotScale(0) });
-                    Circle({ width: 4.5, height: 4.5 })
-                      .fill(this.accent())
-                      .opacity(this.typingDotOpacity(1))
-                      .scale({ x: this.typingDotScale(1), y: this.typingDotScale(1) });
-                    Circle({ width: 4.5, height: 4.5 })
-                      .fill(this.accent())
-                      .opacity(this.typingDotOpacity(2))
-                      .scale({ x: this.typingDotScale(2), y: this.typingDotScale(2) });
-                  }
-                  .alignItems(VerticalAlign.Center)
-                  .margin({ right: 5 })
-                  .flexShrink(0);
-                  Text(headerTypingTextOf(this.typingText()))
-                    .fontSize(this.rowPreviewFont())
-                    .fontColor(this.accent())
-                    .maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
-                    .flexShrink(1);
-                  Row({ space: 1.5 }) {
-                    Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
-                    Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
-                    Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
-                  }
-                  .alignItems(VerticalAlign.Center)
-                  .margin({ left: 2, top: 3 })
-                  .flexShrink(0);
-                } else {
-                  // 有草稿就顶掉"谁说了什么"（Telegram 各端都是这样）。
-                  if (this.draftPreview() !== '') {
-                    Text($r('app.string.cl_draft_prefix'))
-                      .fontSize(this.rowPreviewFont()).fontWeight(FontWeight.Medium).fontColor($r('app.color.home_draft_text'))
-                      .maxLines(1).flexShrink(0);
-                  } else if (this.senderLabel() !== '') {
-                    Text(`${this.senderLabel()}: `)
-                      .fontSize(this.rowPreviewFont())
-                      .fontColor(this.continuousPanel ? $r('app.color.home_preview_text') : this.accent())
-                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-                      .constraintSize({ maxWidth: 112 });
-                  }
-                  // 预览小图（issue #202）：minithumbnail 的 data URL，18vp，只在有媒体时多这一个节点。
-                  if (CHATLIST_PREVIEW_THUMB_ENABLED && this.row.snapshot.chat.lastMessageThumb !== '') {
-                    Image(this.row.snapshot.chat.lastMessageThumb).draggable(false)
-                      .width(18).height(18).borderRadius(3).objectFit(ImageFit.Cover)
-                      .sourceSize({ width: 54, height: 54 }).autoResize(true)
-                      .margin({ right: 5, top: 1 }).flexShrink(0);
-                  }
-                  Text(this.draftPreview() !== '' ? this.draftPreview()
-                    : (CHATLIST_PREVIEW_THUMB_ENABLED && this.row.snapshot.chat.lastMessageThumb !== ''
-                      ? stripPreviewIcon(this.row.snapshot.chat.lastMessageText) : this.row.snapshot.chat.lastMessageText))
-                    .fontSize(this.rowPreviewFont()).fontColor($r('app.color.home_preview_text'))
-                    .maxLines(this.threeLines ? 2 : 1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1);
-                }
-              }.width('100%').alignItems(this.draftPreview() === '' && this.typingText() !== ''
-                ? VerticalAlign.Center : VerticalAlign.Top);
-            }.layoutWeight(1).alignItems(HorizontalAlign.Start);
-            Column({ space: 5 }) {
-              Row({ space: 3 }) {
-                if (this.isPinned()) {
-                  SymbolGlyph($r('sys.symbol.pin')).fontSize(11.5).fontColor([$r('app.color.home_meta_text')]);
-                }
-                if (this.lastSendState() !== 'none') {
-                  Row() {
-                    SymbolGlyph($r(this.lastSendState() === 'sending'
-                      ? 'sys.symbol.clock'
-                      : (this.lastSendState() === 'failed'
-                        ? 'sys.symbol.exclamationmark_circle' : 'sys.symbol.checkmark')))
-                      .fontSize(12)
-                      .fontColor([this.lastSendState() === 'failed' ? Color.Red
-                        : (this.lastSendState() === 'read' ? this.accent() : COLOR_ICON_SECONDARY)]);
-                    if (this.lastSendState() === 'read') {
-                      SymbolGlyph($r('sys.symbol.checkmark'))
-                        .fontSize(12)
-                        .fontColor([this.accent()])
-                        .margin({ left: -8 });
-                    }
-                  }.alignItems(VerticalAlign.Center);
-                }
-                Text(formatTime(this.row.snapshot.chat.lastMessageDate, this.nowSec))
-                  .fontSize(12).fontColor($r('app.color.home_meta_text'));
-              }.alignItems(VerticalAlign.Center);
-              Row({ space: 5 }) {
-                if (this.row.snapshot.chat.unreadMentionCount > 0) {
-                  Text('@').fontSize(13.5).fontWeight(FontWeight.Bold).fontColor($r('app.color.home_unread_dot'))
-                    .height(20).align(Alignment.Center).accessibilityText($r('app.string.cp_unread_mentions'));
-                }
-                if (this.row.snapshot.chat.unreadCount > 0) {
-                  // V8 轻量数字 + 状态圆点，静音降低文字与圆点饱和度。
-                  Text(this.unreadLabel())
-                    .fontSize(12.5)
-                    .fontWeight(this.muted() ? FontWeight.Normal : FontWeight.Bold)
-                    .fontColor(this.muted() ? $r('app.color.home_meta_text') : COLOR_TEXT_PRIMARY);
-                  Row()
-                    .width(6)
-                    .height(6)
-                    .borderRadius(3)
-                    .backgroundColor(this.muted() ? $r('app.color.home_meta_text') : $r('app.color.home_unread_dot'));
-                } else if (this.row.snapshot.chat.isMarkedUnread) {
-                  // Manually flagged unread — a plain dot, like the official clients.
-                  Row()
-                    .width(7)
-                    .height(7)
-                    .borderRadius(3.5)
-                    .backgroundColor(this.muted() ? $r('app.color.home_meta_text') : $r('app.color.home_unread_dot'));
-                }
-              }.alignItems(VerticalAlign.Center)
-            }.alignItems(HorizontalAlign.End);
-          }
-          .width('100%')
-          .alignItems(VerticalAlign.Center)
-          .translate({ x: (this.forumDrawerOpen && this.listKey !== 'archive') ? -320 : 0 })
+          .height(this.rowAvatarSize())
+          .translate({ x: this.forumAvatarOffsetX() })
           .animation({
             duration: powerAnimationDuration(
               KEY_POWER_SMOOTH_TRANSITIONS,
@@ -1006,14 +873,242 @@ export struct ChatRow {
             ),
             curve: Curve.FastOutSlowIn
           });
+
+          // 头像右侧内容区：拍平为 1 个 Column 下挂 2 个独立 Row（消除原右侧独立列，
+          // 已读无提及时摘要直抵右边缘；未读底标向左扩展不影响标题行；减少一层嵌套）。
+          Row() {
+            Column({ space: this.rowTitleGap() }) {
+              // 第一行：左侧[密聊锁 + 标题 + 静音 + 文件夹标签]，右侧[置顶图钉 + 发出状态 + 时间]
+              Row({ space: 8 }) {
+                Row() {
+                  if (this.row.snapshot.chat.kind === 'secret') {
+                    SymbolGlyph($r('sys.symbol.lock_fill'))
+                      .fontSize(13).fontColor(['#31C48D'])
+                      .margin({ right: 3 }).flexShrink(0);
+                  }
+                  Text(this.row.snapshot.chat.isSavedMessages
+                    ? $r('app.string.cl_saved_messages') : this.row.snapshot.chat.title)
+                    .fontSize(this.rowTitleFont())
+                    .fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
+                  if (this.muted()) {
+                    SymbolGlyph($r('sys.symbol.bell_slash'))
+                      .fontSize(12.5).fontColor([$r('app.color.home_meta_text')]).opacity(0.75)
+                      .margin({ left: 4 }).flexShrink(0);
+                  }
+                  if (this.matchingFolders().length > 0) {
+                    Text(this.matchingFolders()[0].title)
+                      .fontSize(9.5).fontWeight(FontWeight.Medium)
+                      .fontColor(folderColor(this.matchingFolders()[0].colorId))
+                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .constraintSize({ maxWidth: this.continuousPanel
+                        ? this.continuousSizing().folderTagMaxWidthVp : 58 })
+                      .padding({ left: 5, right: 5, top: 2, bottom: 2 })
+                      .margin({ left: 5 })
+                      .backgroundColor(`${folderColor(this.matchingFolders()[0].colorId)}18`)
+                      .borderRadius(7).flexShrink(0);
+                    if (this.matchingFolders().length > 1) {
+                      Text(`+${this.matchingFolders().length - 1}`).fontSize(9.5)
+                        .fontColor(COLOR_TEXT_SECONDARY).margin({ left: 3 }).flexShrink(0);
+                    }
+                  }
+                }
+                .layoutWeight(1)
+                .alignItems(VerticalAlign.Center);
+
+                Row({ space: 3 }) {
+                  if (this.isPinned()) {
+                    SymbolGlyph($r('sys.symbol.pin')).fontSize(11.5).fontColor([$r('app.color.home_meta_text')]);
+                  }
+                  if (this.lastSendState() !== 'none') {
+                    Row() {
+                      SymbolGlyph($r(this.lastSendState() === 'sending'
+                        ? 'sys.symbol.clock'
+                        : (this.lastSendState() === 'failed'
+                          ? 'sys.symbol.exclamationmark_circle' : 'sys.symbol.checkmark')))
+                        .fontSize(12)
+                        .fontColor([this.lastSendState() === 'failed' ? Color.Red
+                          : (this.lastSendState() === 'read' ? this.accent() : COLOR_ICON_SECONDARY)]);
+                      if (this.lastSendState() === 'read') {
+                        SymbolGlyph($r('sys.symbol.checkmark'))
+                          .fontSize(12)
+                          .fontColor([this.accent()])
+                          .margin({ left: -8 });
+                      }
+                    }
+                    .alignItems(VerticalAlign.Center)
+                    .animation({
+                      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 150),
+                      curve: Curve.EaseOut
+                    });
+                  }
+                  Text(formatTime(this.row.snapshot.chat.lastMessageDate, this.nowSec))
+                    .fontSize(12)
+                    .fontFeature('"tnum" 1')
+                    .fontColor($r('app.color.home_meta_text'));
+                }
+                .alignItems(VerticalAlign.Center)
+                .flexShrink(0);
+              }
+              .width('100%')
+              .alignItems(VerticalAlign.Center);
+
+              // 第二行：左侧[草稿 / 输入动态 / (发送者 + 18vp缩略图 + 摘要)]，右侧[独立@ + B方案浅色底标 / 7vp点]
+              Row({ space: 8 }) {
+                Row() {
+                  if (this.draftPreview() === '' && this.typingText() !== '') {
+                    ChatTypingDots({
+                      dotColor: this.accent(),
+                      animate: this.typingMotionEnabled()
+                    })
+                      .margin({ right: 5 })
+                      .flexShrink(0);
+                    Text(headerTypingTextOf(this.typingText()))
+                      .fontSize(this.rowPreviewFont())
+                      .fontColor(this.accent())
+                      .maxLines(1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .layoutWeight(1);
+                  } else if (shouldShowChatPreviewThumb(
+                    CHATLIST_PREVIEW_THUMB_ENABLED, this.draftPreview(), this.typingText(),
+                    this.row.snapshot.chat.lastMessageThumb
+                  )) {
+                    if (this.senderLabel() !== '') {
+                      Text(`${this.senderLabel()}: `)
+                        .fontSize(this.rowPreviewFont())
+                        .fontColor(this.continuousPanel ? $r('app.color.home_preview_text') : this.accent())
+                        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .constraintSize({ maxWidth: 112 })
+                        .flexShrink(0);
+                    }
+                    Image(this.row.snapshot.chat.lastMessageThumb).draggable(false)
+                      .width(18).height(18).borderRadius(4).objectFit(ImageFit.Cover)
+                      .sourceSize({ width: 54, height: 54 }).autoResize(true)
+                      .margin({ right: 5, top: 1 }).flexShrink(0);
+                    Text(this.previewBodyText(true))
+                      .fontSize(this.rowPreviewFont())
+                      .fontColor($r('app.color.home_preview_text'))
+                      .maxLines(this.threeLines ? 2 : 1)
+                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                      .layoutWeight(1);
+                  } else {
+                    Text() {
+                      if (this.draftPreview() !== '') {
+                        Span($r('app.string.cl_draft_prefix'))
+                          .fontWeight(FontWeight.Medium)
+                          .fontColor($r('app.color.home_draft_text'));
+                      } else if (this.senderLabel() !== '') {
+                        Span(`${this.senderLabel()}: `)
+                          .fontColor(this.continuousPanel ? $r('app.color.home_preview_text') : this.accent());
+                      }
+                      Span(this.previewBodyText(false))
+                        .fontColor($r('app.color.home_preview_text'));
+                    }
+                    .fontSize(this.rowPreviewFont())
+                    .maxLines(this.threeLines ? 2 : 1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .layoutWeight(1);
+                  }
+                }
+                .layoutWeight(1)
+                .alignItems(this.draftPreview() === '' && this.typingText() !== ''
+                  ? VerticalAlign.Center : VerticalAlign.Top);
+
+                if (this.unreadBadgeState().showMention || this.unreadBadgeState().kind !== 'none') {
+                  Row({ space: this.unreadBadgeState().mentionGapVp }) {
+                    if (this.unreadBadgeState().showMention) {
+                      Text('@')
+                        .fontSize(13.5).fontWeight(FontWeight.Bold)
+                        .fontColor($r('app.color.home_unread_dot'))
+                        .constraintSize({ minHeight: 20 })
+                        .align(Alignment.Center)
+                        .accessibilityText($r('app.string.cp_unread_mentions'));
+                    }
+                    if (this.unreadBadgeState().kind === 'pill') {
+                      Text(this.unreadBadgeState().label)
+                        .fontSize(12)
+                        .fontFeature('"tnum" 1')
+                        .fontWeight(this.unreadBadgeState().muted ? FontWeight.Normal : FontWeight.Bold)
+                        .fontColor(this.unreadPillTextColor(this.unreadBadgeState().muted))
+                        .constraintSize({
+                          minWidth: this.unreadBadgeState().pillMinWidthVp,
+                          minHeight: this.unreadBadgeState().pillMinHeightVp,
+                          maxWidth: 64
+                        })
+                        .padding({
+                          left: this.unreadBadgeState().pillPadHVp,
+                          right: this.unreadBadgeState().pillPadHVp,
+                          top: 2,
+                          bottom: 2
+                        })
+                        .maxLines(1)
+                        .textAlign(TextAlign.Center)
+                        .backgroundColor(this.unreadPillBgColor(this.unreadBadgeState().muted))
+                        .borderRadius(this.unreadBadgeState().pillRadiusVp)
+                        .border(!this.unreadBadgeState().muted && this.splitRowSelected()
+                          ? { width: 0.5, color: this.unreadPillSelectedBorderColor() }
+                          : { width: 0 })
+                        .scale({ x: this.unreadPopScale, y: this.unreadPopScale })
+                        .animation(this.typingMotionEnabled()
+                          ? { curve: curves.springMotion(0.28, 0.84) }
+                          : { duration: 0 });
+                    } else if (this.unreadBadgeState().kind === 'dot') {
+                      Row()
+                        .width(7)
+                        .height(7)
+                        .borderRadius(3.5)
+                        .backgroundColor(this.unreadBadgeState().muted
+                          ? $r('app.color.home_meta_text')
+                          : $r('app.color.home_unread_dot'));
+                    }
+                    if (this.unreadBadgeState().showRightAlertDot) {
+                      Row()
+                        .width(6)
+                        .height(6)
+                        .borderRadius(3)
+                        .backgroundColor($r('app.color.home_unread_dot'));
+                    }
+                  }
+                  .alignItems(VerticalAlign.Center)
+                  .flexShrink(0);
+                }
+              }
+              .width('100%')
+              .alignItems(this.threeLines ? VerticalAlign.Top : VerticalAlign.Center);
+            }
+            .width('100%')
+            .alignItems(HorizontalAlign.Start)
+            .translate({ x: (this.forumDrawerOpen && this.listKey !== 'archive') ? -320 : 0 })
+            .animation({
+              duration: powerAnimationDuration(
+                KEY_POWER_SMOOTH_TRANSITIONS,
+                this.forumDrawerOpen ? FORUM_DRAWER_OPEN_MS : FORUM_DRAWER_CLOSE_MS
+              ),
+              curve: Curve.FastOutSlowIn
+            });
+          }
+          .layoutWeight(1)
+          .clip(true);
         }
-        .layoutWeight(1)
-        .clip(true);
+        .width('100%')
+        .constraintSize({ minHeight: this.rowMinHeight() })
+        .padding(this.continuousPanel
+          ? {
+              left: this.splitPillInset() ? 9 : this.rowSidePadding(),
+              right: this.splitPillInset() ? 9 : this.rowSidePadding(),
+              top: 10,
+              bottom: 10
+            }
+          : { left: HOME_CARD_INSET_VP, right: ROW_PAD_H, top: ROW_PAD_V, bottom: ROW_PAD_V })
+        .alignItems(VerticalAlign.Center);
+
+        if (this.showPinnedBoundaryDivider()) {
+          Divider()
+            .strokeWidth(0.5)
+            .color($r('app.color.home_row_divider'))
+            .margin({ left: this.continuousSizing().dividerStartVp, right: 0 });
+        }
       }
-      // 真卡片外沿 4vp、上下 2vp（相邻两张之间 2+2 = 4vp），头像内缩 8vp
-      // ——外边距不折叠，两张卡片之间就是两条 margin 相加。2026-09-18 用户把
-      // 四周收到 4vp；头像因此落在 4+8=12vp，与顶部大标题 16vp 的对齐有意放弃
-      // （见 util/listCardGeometry）。卡片与气泡共享颜色透明度档位，关闭时回到实底。
       .width(this.continuousPanel
         ? (this.splitPillInset() ? 'calc(100% - 16vp)' : '100%')
         : `calc(100% - ${this.cardGutter() * 2}vp)`)
@@ -1025,37 +1120,11 @@ export struct ChatRow {
             bottom: CHAT_ROW_VERTICAL_GUTTER
           })
       .borderRadius(this.continuousPanel ? (this.splitPillInset() ? 14 : 0) : 16)
-      // 描边跟着玻璃走，**颜色也要跟着换**。
-      //
-      // 原来是 `COLOR_DIVIDER`：行是不透明白卡片时它就是一条正常的灰细线；换成
-      // 半透玻璃之后，它在壁纸上成了一圈发暗的框，圆角处两条边的抗锯齿叠在一起
-      // 四角最明显（用户实测"四角黑边"）。而 divider 在**深色模式下是 #101921**，
-      // 几乎全黑，那一档更糟。
-      // GLASS_OUTLINE_COLOR（#4DFFFFFF，30% 白）是玻璃气泡描边用的同一个色，
-      // 专门为"玻璃边缘"配的，深浅两种模式下都是提亮而不是压暗。
-      //
-      // 【不走玻璃就**完全不描边**】原来还有一档 `appWallpaperOn ? 0.5 : 0`，
-      // 意思是"卡片浮在壁纸照片上要有一圈边"。问题在 `appWallpaperOn`，它对
-      // **纯色背景也成立**（只判背景串非空，见 util/localWallpaper.appWallpaperActive），
-      // 而行底色在没有玻璃时又退回不透明的 surface。于是背景设成白色的用户
-      // 拿到的是"白卡片 + 白背景 + 一圈灰线"，这圈线成了整页唯一看得见的卡片
-      // 轮廓（2026-10-30 用户："白色背景下 item 带有了个细边框"）。
-      // 不透明卡片本来也不需要边——它旁边没有照片要分隔。只留玻璃那一档。
       .border({
         width: !this.continuousPanel && this.rowGlassEnabled() ? 0.5 : 0,
         color: GLASS_OUTLINE_COLOR
       })
       .clip(true)
-      .constraintSize({ minHeight: this.rowMinHeight() })
-      .padding(this.continuousPanel
-        ? {
-            left: this.splitPillInset() ? 9 : 17,
-            right: this.splitPillInset() ? 9 : 17,
-            top: 10,
-            bottom: 10
-          }
-        : { left: HOME_CARD_INSET_VP, right: ROW_PAD_H, top: ROW_PAD_V, bottom: ROW_PAD_V })
-      .alignItems(VerticalAlign.Center)
       .stateStyles({
         normal: this.rowNormalStyle,
         pressed: this.rowPressedStyle

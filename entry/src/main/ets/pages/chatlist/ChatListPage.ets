@@ -1,4 +1,5 @@
 import { navigationHaptics } from '../../services/NavigationHaptics';
+import { notifyBannerContextChanged } from '../../services/InAppBannerContext';
 import { transferCoordinator } from '../../services/TransferCoordinator';
 import { SplitPanePlaceholder } from '../common/SplitPanePlaceholder';
 import { navigateToSetting } from '../../util/settingsNav';
@@ -504,6 +505,7 @@ export struct ChatListPage {
     }
     if (AppStorage.get<boolean>(CHAT_NAV_BAR_VISIBLE_KEY) !== isVisible) {
       AppStorage.setOrCreate<boolean>(CHAT_NAV_BAR_VISIBLE_KEY, isVisible);
+      notifyBannerContextChanged();
     }
   }
 

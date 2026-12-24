@@ -1,4 +1,6 @@
 import { showNoticeChat, hideNoticeChat } from '../main/ets/util/notificationPresence';
+import { InAppBannerIncoming } from '../main/ets/util/inAppBannerModel';
+import { registerInAppBannerSink } from '../main/ets/util/inAppBannerSink';
 import { describe, it, expect } from '@ohos/hypium';
 import { TdClient } from '../main/ets/tdkit/TdClient';
 import { TdObject, TdBridge } from '../main/ets/tdkit/TdTypes';
@@ -293,19 +295,36 @@ export default function notificationServiceTest() {
       feedNewMessage(env.bridge, 5, 4194304, '我发的', true);
       expect(env.publisher.published.length).assertEqual(0);
     });
-    it('foreground_suppresses_only_visible_chat_on_lit_screen', 0, () => {
-      const env = setup('primary');
-      env.foreground = true;
-      showNoticeChat(1, 'primary', 5);
-      feedNewMessage(env.bridge, 5, 4194304, 'visible', false);
-      expect(env.publisher.published.length).assertEqual(0);
-      showNoticeChat(2, 'primary', 6);
-      hideNoticeChat(1);
-      feedNewMessage(env.bridge, 5, 8388608, 'other chat', false);
-      expect(env.publisher.published.length).assertEqual(1);
-      hideNoticeChat(2);
-      feedNewMessage(env.bridge, 5, 12582912, 'settings', false);
-      expect(env.publisher.published.length).assertEqual(2);
+    it('foreground_routes_to_in_app_banner_never_local_os_notice', 0, () => {
+      const received: InAppBannerIncoming[] = [];
+      registerInAppBannerSink({
+        isInteractiveForeground: (_slot: string, fg: boolean, lit: boolean): boolean => fg && lit,
+        postIncoming: (inc: InAppBannerIncoming): void => { received.push(inc); },
+        onMessageEdited: (): void => {},
+        onMessagesDeleted: (): void => {},
+        onReadWatermark: (): void => {},
+        onPreviewDisabled: (): void => {}
+      });
+      try {
+        const env = setup('primary');
+        env.foreground = true;
+        showNoticeChat(1, 'primary', 5);
+        feedNewMessage(env.bridge, 5, 4194304, 'visible', false);
+        expect(env.publisher.published.length).assertEqual(0);
+        expect(received.length).assertEqual(0);
+        showNoticeChat(2, 'primary', 6);
+        hideNoticeChat(1);
+        feedNewMessage(env.bridge, 5, 8388608, 'other chat', false);
+        expect(env.publisher.published.length).assertEqual(0);
+        expect(received.length).assertEqual(1);
+        expect(received[0].route.chatId).assertEqual(5);
+        hideNoticeChat(2);
+        feedNewMessage(env.bridge, 5, 12582912, 'settings', false);
+        expect(env.publisher.published.length).assertEqual(0);
+        expect(received.length).assertEqual(2);
+      } finally {
+        registerInAppBannerSink(null);
+      }
     });
     it('screen_off_or_other_account_allows_same_chat_notification', 0, () => {
       showNoticeChat(1, 'primary', 5);
@@ -313,12 +332,32 @@ export default function notificationServiceTest() {
       locked.foreground = true;
       feedNewMessage(locked.bridge, 5, 4194304, 'locked', false);
       const other = setup('other');
-      other.foreground = true;
+      other.foreground = false;
       feedNewMessage(other.bridge, 5, 4194304, 'other', false);
       expect(locked.publisher.published.length).assertEqual(1);
       expect(other.publisher.published.length).assertEqual(1);
       expect(locked.publisher.published[0].label === other.publisher.published[0].label).assertFalse();
       hideNoticeChat(1);
+    });
+    it('hidden_preview_strips_avatar_and_sender_on_local_notice', 0, () => {
+      const env = setup('primary');
+      env.foreground = false;
+      const notifSettings: TdObject = {
+        'use_default_mute_for': false, 'mute_for': 0,
+        'use_default_show_preview': false, 'show_preview': false,
+        'use_default_disable_mention_notifications': true, 'disable_mention_notifications': false,
+        'use_default_disable_pinned_message_notifications': true, 'disable_pinned_message_notifications': false
+      };
+      const settings: TdObject = {
+        '@type': 'updateChatNotificationSettings',
+        'chat_id': 5,
+        'notification_settings': notifSettings
+      };
+      env.bridge.onReceive(JSON.stringify(settings));
+      feedNewMessage(env.bridge, 5, 4194304, 'top secret', false);
+      expect(env.publisher.published.length).assertEqual(1);
+      expect(env.publisher.published[0].avatarPath).assertEqual('');
+      expect(env.publisher.published[0].senderPrefix).assertEqual('');
     });
     it('cache_eviction_keeps_unread_notice_until_permanent_delete', 0, () => {
       const env = setup();

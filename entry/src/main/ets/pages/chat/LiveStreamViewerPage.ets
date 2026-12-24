@@ -1,5 +1,6 @@
 import { display, PiPWindow, router, window } from '@kit.ArkUI';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
+import { acquireBannerQuietReason } from '../../services/InAppBannerContext';
 import { systemPipManager } from '../../services/SystemPipManager';
 import { shouldBindLivePageSurface } from '../../util/systemPipPolicy';
 import { LiveStreamStore } from '../../store/LiveStreamStore';
@@ -514,7 +515,10 @@ struct LiveStreamViewerPage {
     .scale({ x: 0.92, y: 0.92 })
   }
 
+  private releaseBannerQuiet: (() => void) | null = null;
+
   aboutToAppear(): void {
+    this.releaseBannerQuiet = acquireBannerQuietReason('live');
     this.pageActive = true;
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     setLiveStreamKeepScreenOn(context, true);
@@ -2359,6 +2363,8 @@ struct LiveStreamViewerPage {
   }
 
   aboutToDisappear(): void {
+    this.releaseBannerQuiet?.();
+    this.releaseBannerQuiet = null;
     this.detachKeyboardListener();
     syncLiveStatusBar(this.getUIContext().getHostContext() as common.UIAbilityContext | null, this.isDark);
     systemPipManager.unregister('live_viewer');

@@ -1,5 +1,6 @@
 import { curves } from '@kit.ArkUI';
 import { showToast } from '../../util/toast';
+import { acquireBannerQuietReason } from '../../services/InAppBannerContext';
 import { copyPlainText } from '../../util/clipboard';
 import { TargetSendFilter } from '../../services/TargetSendFilter';
 import { TargetFolderTabs } from '../common/TargetFolderTabs';
@@ -341,7 +342,12 @@ export struct ForwardSheet {
     }
   }
 
+  private releaseForwardQuiet: (() => void) | null = null;
+
   aboutToAppear(): void {
+    if (this.releaseForwardQuiet === null) {
+      this.releaseForwardQuiet = acquireBannerQuietReason('forward');
+    }
     this.activeMessageIds = this.messageIds.slice();
     this.resolvedCanRemoveCaption = this.canRemoveCaption;
     this.removeCaption = this.defaultRemoveCaption && this.canRemoveCaption;
@@ -358,6 +364,10 @@ export struct ForwardSheet {
   }
 
   aboutToDisappear(): void {
+    if (this.releaseForwardQuiet !== null) {
+      this.releaseForwardQuiet();
+      this.releaseForwardQuiet = null;
+    }
     this.sheetClosed = true;
     this.preflightBusy = false;
     this.submitSeq++;

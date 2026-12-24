@@ -2906,7 +2906,7 @@
     },
     {
       "name": "ns_priority_note",
-      "value": "Priorität von hoch nach niedrig: Einstellungen für einzelne Chats › Geräteschalter › Standardeinstellungen des Kontos oben."
+      "value": "Ist eine Kategorie auf diesem Gerät deaktiviert, werden diese Chats nicht gemeldet. Bei Aktivierung haben Themen- oder Einzelchat-Regeln Vorrang vor den Kontostandards."
     },
     {
       "name": "cb_chat_set",
@@ -9938,15 +9938,15 @@
     },
     {
       "name": "lg_code_other_device",
-      "value": "Der Code wurde an dein anderes Gerät gesendet"
+      "value": "Sieh auf einem anderen angemeldeten Gerät nach dem Bestätigungscode"
     },
     {
       "name": "lg_code_email",
-      "value": "Der Code wurde an deine Anmelde-E-Mail gesendet"
+      "value": "Prüfe deine Anmelde-E-Mail"
     },
     {
       "name": "lg_code_fragment",
-      "value": "Der Code wurde an Fragment gesendet"
+      "value": "Sieh auf Fragment nach dem Bestätigungscode"
     },
     {
       "name": "lg_code_telegram_or_sms",
@@ -9954,27 +9954,27 @@
     },
     {
       "name": "lg_no_resend",
-      "value": "Diese Verifizierungsmethode unterstützt kein erneutes Senden"
+      "value": "Erneutes Senden ist für diese Methode nicht verfügbar"
     },
     {
       "name": "lg_use_telegram",
-      "value": "Code stattdessen in der App empfangen"
+      "value": "Stattdessen über Telegram senden"
     },
     {
       "name": "lg_use_sms",
-      "value": "Code stattdessen per SMS empfangen"
+      "value": "Stattdessen per SMS senden"
     },
     {
       "name": "lg_use_call",
-      "value": "Code stattdessen per Anruf empfangen"
+      "value": "Stattdessen per Sprachanruf senden"
     },
     {
       "name": "lg_resend",
-      "value": "Kein Code erhalten? Erneut senden"
+      "value": "Code erneut senden"
     },
     {
       "name": "lg_code_resent",
-      "value": "Ein neuer Code wurde gesendet"
+      "value": "Neuer Bestätigungscode gesendet"
     },
     {
       "name": "lg_enter_code",
@@ -9990,7 +9990,7 @@
     },
     {
       "name": "lg_use_other_device",
-      "value": "Falls dieses Gerät keine Codes empfangen kann, melde dich auf einem Gerät an, auf dem du den Code empfangen kannst"
+      "value": "Sieh in den Servicenachrichten auf einem anderen angemeldeten Gerät nach"
     },
     {
       "name": "lg_back_to_account",
@@ -9998,7 +9998,7 @@
     },
     {
       "name": "lg_invalid_phone",
-      "value": "Bitte gib eine gültige Telefonnummer ein"
+      "value": "Gib eine 4- bis 15-stellige lokale Rufnummer ein"
     },
     {
       "name": "lg_auth_retry_later",
@@ -10054,19 +10054,19 @@
     },
     {
       "name": "lg_qr_step1",
-      "value": "Öffne die App auf deinem Telefon"
+      "value": "Öffne Petrel auf einem anderen angemeldeten Gerät"
     },
     {
       "name": "lg_qr_step2",
-      "value": "Gehe zu Einstellungen → Geräte → Desktop-Gerät verbinden"
+      "value": "Gehe zu Einstellungen → Geräte → Desktop-Gerät verknüpfen"
     },
     {
       "name": "lg_qr_step3",
-      "value": "Scanne diesen QR-Code und bestätige die Anmeldung"
+      "value": "Scanne diesen QR-Code, um die Anmeldung zu bestätigen"
     },
     {
       "name": "lg_qr_failed",
-      "value": "QR-Code konnte nicht erstellt werden. Bitte melde dich mit deiner Telefonnummer an"
+      "value": "QR-Code konnte nicht erstellt werden"
     },
     {
       "name": "lg_qr_title",
@@ -10082,7 +10082,7 @@
     },
     {
       "name": "lg_password_hint",
-      "value": "Für dieses Konto ist ein zusätzlicher Passwortschutz aktiviert. Bitte gib dein Zwei-Schritt-Passwort ein."
+      "value": "Zweistufige Verifizierung ist aktiviert. Gib dein Passwort ein."
     },
     {
       "name": "lg_password",
@@ -11687,6 +11687,10 @@
     {
       "name": "app_icon_aurora",
       "value": "Aurora"
+    },
+    {
+      "name": "app_icon_black_orange",
+      "value": "Schwarz-Orange"
     },
     {
       "name": "meow_secret_lost_reset",
@@ -18283,6 +18287,398 @@
     {
       "name": "pg_title",
       "value": "Geschützte Gruppen"
+    },
+    {
+      "name": "banner_mention_badge",
+      "value": "Erwähnung"
+    },
+    {
+      "name": "banner_dm_suffix",
+      "value": "Direkt"
+    },
+    {
+      "name": "banner_discussion_suffix",
+      "value": "Diskussion"
+    },
+    {
+      "name": "banner_count_n",
+      "value": "%d"
+    },
+    {
+      "name": "banner_dismiss_a11y",
+      "value": "Benachrichtigung schließen"
+    },
+    {
+      "name": "banner_msg_unavailable",
+      "value": "Diese Nachricht ist nicht mehr verfügbar"
+    },
+    {
+      "name": "banner_cannot_open",
+      "value": "Diese Nachricht kann derzeit nicht geöffnet werden"
+    },
+    {
+      "name": "ns_in_app_section",
+      "value": "In-App"
+    },
+    {
+      "name": "ns_in_app_banner",
+      "value": "In-App-Banner"
+    },
+    {
+      "name": "ns_in_app_banner_device_sub",
+      "value": "Gilt nur auf diesem Gerät"
+    },
+    {
+      "name": "ns_in_app_banner_desc",
+      "value": "Zeigt außerhalb der Chatliste Banner für neue Nachrichten aus anderen Chats an. Übernimmt die Benachrichtigungs- und Vorschau-Einstellungen unten."
+    },
+    {
+      "name": "lg_login_title",
+      "value": "Bei Petrel anmelden"
+    },
+    {
+      "name": "lg_get_code",
+      "value": "Code anfordern"
+    },
+    {
+      "name": "lg_retry",
+      "value": "Erneut versuchen"
+    },
+    {
+      "name": "lg_qr_sign_in_other",
+      "value": "Per QR-Code auf einem anderen Gerät anmelden"
+    },
+    {
+      "name": "lg_clear_search",
+      "value": "Suche leeren"
+    },
+    {
+      "name": "lg_country_empty_title",
+      "value": "Kein passendes Land bzw. keine passende Region"
+    },
+    {
+      "name": "lg_country_empty_hint",
+      "value": "Versuche es mit dem englischen Namen oder der Vorwahl"
+    },
+    {
+      "name": "lg_qr_generating",
+      "value": "QR-Code wird erstellt..."
+    },
+    {
+      "name": "lg_qr_auto_refresh",
+      "value": "QR-Code wird automatisch aktualisiert"
+    },
+    {
+      "name": "lg_qr_use_phone_hint",
+      "value": "Bitte melde dich mit deiner Telefonnummer an"
+    },
+    {
+      "name": "lg_qr_please_wait",
+      "value": "Bitte warten"
+    },
+    {
+      "name": "lg_code_title_sms",
+      "value": "SMS-Code eingeben"
+    },
+    {
+      "name": "lg_code_title_sms_text",
+      "value": "Text aus SMS eingeben"
+    },
+    {
+      "name": "lg_code_title_email",
+      "value": "E-Mail-Code eingeben"
+    },
+    {
+      "name": "lg_code_title_call",
+      "value": "Bestätigungsanruf annehmen"
+    },
+    {
+      "name": "lg_code_title_flash_call",
+      "value": "Auf Bestätigungsanruf achten"
+    },
+    {
+      "name": "lg_code_title_missed_call",
+      "value": "Verpassten Anruf prüfen"
+    },
+    {
+      "name": "lg_code_sms_sent_label",
+      "value": "SMS gesendet an"
+    },
+    {
+      "name": "lg_code_sms_text_hint",
+      "value": "Gib das Wort oder die Phrase genau wie in der SMS ein"
+    },
+    {
+      "name": "lg_code_sms_text_hint_letter",
+      "value": "Gib das Wort oder die Phrase aus der SMS ein, das/die mit „%1$s“ beginnt"
+    },
+    {
+      "name": "lg_code_sms_text_placeholder",
+      "value": "Wort oder Phrase aus SMS"
+    },
+    {
+      "name": "lg_code_email_sent_label",
+      "value": "Code gesendet an"
+    },
+    {
+      "name": "lg_code_call_hint",
+      "value": "Nimm den Anruf an und gib den angesagten Code ein"
+    },
+    {
+      "name": "lg_code_flash_call_hint",
+      "value": "Achte auf den eingehenden Flash-Anruf zur Bestätigung"
+    },
+    {
+      "name": "lg_code_missed_call_digits",
+      "value": "Gib die letzten %1$s Ziffern der Nummer des verpassten Anrufs ein"
+    },
+    {
+      "name": "lg_code_missed_call_hint",
+      "value": "Prüfe den verpassten Anruf und gib die gewünschten Ziffern ein"
+    },
+    {
+      "name": "lg_code_sent_generic",
+      "value": "Prüfe den an diese Nummer gesendeten Bestätigungscode"
+    },
+    {
+      "name": "lg_code_a11y_progress",
+      "value": "Code-Eingabefeld, %1$d Ziffern insgesamt, %2$d eingegeben"
+    },
+    {
+      "name": "lg_change_phone",
+      "value": "Telefonnummer ändern"
+    },
+    {
+      "name": "lg_change_phone_title",
+      "value": "Telefonnummer ändern?"
+    },
+    {
+      "name": "lg_change_phone_body",
+      "value": "Die aktuelle Verifizierung wird beendet und du kehrst zur Nummern-Eingabe zurück. Fordere danach einen neuen Code an."
+    },
+    {
+      "name": "lg_change_phone_confirm",
+      "value": "Zur Nummern-Eingabe"
+    },
+    {
+      "name": "lg_change_phone_cancel",
+      "value": "Weiter verifizieren"
+    },
+    {
+      "name": "lg_sign_in",
+      "value": "Anmelden"
+    },
+    {
+      "name": "lg_password_hint_value",
+      "value": "Hinweis: %1$s"
+    },
+    {
+      "name": "lg_forgot_password",
+      "value": "Passwort vergessen?"
+    },
+    {
+      "name": "lg_recovery_title",
+      "value": "Passwort wiederherstellen"
+    },
+    {
+      "name": "lg_recovery_body_email",
+      "value": "Falls eine Wiederherstellungs-E-Mail verknüpft ist, kann ein Code an %1$s gesendet werden."
+    },
+    {
+      "name": "lg_recovery_body_generic",
+      "value": "Ein Wiederherstellungscode kann an deine verknüpfte E-Mail gesendet werden."
+    },
+    {
+      "name": "lg_recovery_send",
+      "value": "Wiederherstellungscode senden"
+    },
+    {
+      "name": "lg_recovery_continue_password",
+      "value": "Passwort weiter eingeben"
+    },
+    {
+      "name": "lg_recovery_code_sent",
+      "value": "Wiederherstellungscode an deine E-Mail gesendet"
+    },
+    {
+      "name": "lg_recovery_code_placeholder",
+      "value": "Wiederherstellungscode aus E-Mail"
+    },
+    {
+      "name": "lg_recovery_new_password_placeholder",
+      "value": "Neues Passwort (leer lassen, um 2FA zu deaktivieren)"
+    },
+    {
+      "name": "lg_recovery_submit",
+      "value": "Bestätigen & Anmeldung zurücksetzen"
+    },
+    {
+      "name": "lg_register_subtitle",
+      "value": "Gib deinen Namen ein, damit Kontakte dich erkennen"
+    },
+    {
+      "name": "lg_first_name_label",
+      "value": "Vorname"
+    },
+    {
+      "name": "lg_last_name_label",
+      "value": "Nachname"
+    },
+    {
+      "name": "lg_required",
+      "value": "Erforderlich"
+    },
+    {
+      "name": "lg_optional",
+      "value": "Optional"
+    },
+    {
+      "name": "lg_read_terms",
+      "value": "Nutzungsbedingungen lesen"
+    },
+    {
+      "name": "lg_terms_sheet_title",
+      "value": "Nutzungsbedingungen"
+    },
+    {
+      "name": "lg_terms_back_to_form",
+      "value": "Zurück zum Formular"
+    },
+    {
+      "name": "lg_err_phone_invalid",
+      "value": "Ungültige Telefonnummer. Bitte prüfen und erneut versuchen."
+    },
+    {
+      "name": "lg_err_phone_banned",
+      "value": "Diese Telefonnummer ist gesperrt und kann nicht angemeldet werden."
+    },
+    {
+      "name": "lg_err_phone_flood",
+      "value": "Zu viele Versuche für diese Nummer. Bitte versuche es später erneut."
+    },
+    {
+      "name": "lg_err_code_invalid",
+      "value": "Falscher Code. Bitte versuche es erneut."
+    },
+    {
+      "name": "lg_err_code_expired",
+      "value": "Bestätigungscode abgelaufen. Bitte fordere einen neuen an."
+    },
+    {
+      "name": "lg_err_password_invalid",
+      "value": "Falsches Passwort. Bitte versuche es erneut."
+    },
+    {
+      "name": "lg_err_recovery_invalid",
+      "value": "Ungültiger Wiederherstellungscode. Bitte prüfen und erneut versuchen."
+    },
+    {
+      "name": "lg_err_recovery_expired",
+      "value": "Wiederherstellungscode abgelaufen. Bitte fordere einen neuen an."
+    },
+    {
+      "name": "lg_err_flood_wait",
+      "value": "Zu viele Anfragen. Bitte versuche es später erneut."
+    },
+    {
+      "name": "lg_err_connection_failed",
+      "value": "Verbindung nicht möglich. Bitte prüfe deine Netzwerk- oder Proxy-Einstellungen."
+    },
+    {
+      "name": "lg_recovery_sent_email",
+      "value": "Wiederherstellungscode an %s gesendet. Code eingeben und neues Passwort festlegen."
+    },
+    {
+      "name": "lg_recovery_sent_generic",
+      "value": "Wiederherstellungscode an Ihre E-Mail gesendet. Code eingeben und neues Passwort festlegen."
+    },
+    {
+      "name": "lg_recovery_new_pw_label",
+      "value": "Neues Passwort"
+    },
+    {
+      "name": "lg_recovery_confirm_pw_label",
+      "value": "Neues Passwort bestätigen"
+    },
+    {
+      "name": "lg_recovery_pw_rule",
+      "value": "Legen Sie ein neues Passwort für die zweistufige Bestätigung fest. Zum Entfernen nutzen Sie die separate Option unten."
+    },
+    {
+      "name": "lg_recovery_set_and_sign_in",
+      "value": "Neues Passwort setzen & anmelden"
+    },
+    {
+      "name": "lg_recovery_err_pw_empty",
+      "value": "Bitte ein neues Passwort eingeben"
+    },
+    {
+      "name": "lg_recovery_err_pw_mismatch",
+      "value": "Die neuen Passwörter stimmen nicht überein"
+    },
+    {
+      "name": "lg_recovery_remove_2fa",
+      "value": "Zweistufige Bestätigung entfernen"
+    },
+    {
+      "name": "lg_recovery_remove_title",
+      "value": "Zweistufige Bestätigung entfernen?"
+    },
+    {
+      "name": "lg_recovery_remove_body",
+      "value": "Ihr Konto ist dann nicht mehr durch ein Cloud-Passwort geschützt. Wirklich entfernen und anmelden?"
+    },
+    {
+      "name": "lg_recovery_remove_confirm",
+      "value": "Entfernen & anmelden"
+    },
+    {
+      "name": "lg_err_recovery_na",
+      "value": "Für dieses Konto ist keine Wiederherstellungs-E-Mail hinterlegt. Bitte geben Sie Ihr Passwort ein."
+    },
+    {
+      "name": "lg_preparing_qr",
+      "value": "QR-Code wird vorbereitet…"
+    },
+    {
+      "name": "lg_retry_qr",
+      "value": "QR-Anmeldung erneut versuchen"
+    },
+    {
+      "name": "lg_region_auto_switched",
+      "value": "Region anhand der Nummer auf %s umgestellt"
+    },
+    {
+      "name": "lg_unsupported_email_notice",
+      "value": "Dieses Konto erfordert eine separate E-Mail-Anmeldung, die in dieser Version noch nicht unterstützt wird. Bitte nutzen Sie einen offiziellen Client oder wechseln Sie das Konto."
+    },
+    {
+      "name": "lg_unsupported_premium_notice",
+      "value": "Telegram erfordert vor der Anmeldung einen Premium-Abschluss, der hier noch nicht unterstützt wird. Bitte nutzen Sie einen offiziellen Client oder wechseln Sie das Konto."
+    },
+    {
+      "name": "lg_resending",
+      "value": "Wird erneut gesendet…"
+    },
+    {
+      "name": "lg_code_sms_text_hint_word",
+      "value": "SMS-Phrase eingeben, die mit „%s“ beginnt"
+    },
+    {
+      "name": "lg_code_flash_call_placeholder",
+      "value": "Eingehende Rufnummer"
+    },
+    {
+      "name": "lg_use_flash_call",
+      "value": "Stattdessen per Flash-Anruf prüfen"
+    },
+    {
+      "name": "lg_use_missed_call",
+      "value": "Stattdessen per verpasstem Anruf prüfen"
+    },
+    {
+      "name": "lg_qr_step2_fmt",
+      "value": "Gehe zu Einstellungen → Geräte → %s"
     }
   ]
 }

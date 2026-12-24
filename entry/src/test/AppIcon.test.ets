@@ -118,5 +118,16 @@ export default function appIconTest() {
       expect(isKnownIconName('classic')).assertTrue();
     });
 
+    it('black_orange 在目录里且预览名与文案键匹配', 0, (): void => {
+      const options: AppIconOption[] = appIconOptions();
+      const hit: AppIconOption | undefined = options.find((opt: AppIconOption): boolean => opt.name === 'black_orange');
+      expect(hit !== undefined).assertTrue();
+      if (hit !== undefined) {
+        expect(hit.preview).assertEqual('iconprev_black_orange');
+        expect(hit.labelKey).assertEqual('app_icon_black_orange');
+      }
+      expect(isKnownIconName('black_orange')).assertTrue();
+    });
+
   });
 }
