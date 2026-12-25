@@ -163,6 +163,8 @@ export interface MessageEntry {
   stickerProgress: number;      // 0-100 source download progress
   stickerFailed: boolean;       // source download failed; tap retries
   stickerDownloadActive: boolean;
+  premiumAnimationFileId?: number;
+  premiumAnimationPath?: string;
   contactPhone: string;
   contactFirstName: string;
   contactLastName: string;
@@ -366,6 +368,8 @@ export function cloneMessage(m: MessageEntry): MessageEntry {
     isEmojiSticker: m.isEmojiSticker, stickerPath: m.stickerPath,
     stickerProgress: m.stickerProgress, stickerFailed: m.stickerFailed,
     stickerDownloadActive: m.stickerDownloadActive,
+    premiumAnimationFileId: m.premiumAnimationFileId ?? 0,
+    premiumAnimationPath: m.premiumAnimationPath ?? '',
     contactPhone: m.contactPhone, contactFirstName: m.contactFirstName,
     contactLastName: m.contactLastName, contactVcard: m.contactVcard,
     contactUserId: m.contactUserId, contactAvatarPath: m.contactAvatarPath,
@@ -1255,6 +1259,8 @@ export function buildMessageEntry(message: TdObject, users: UserStore, publishVi
       ? 100 : (c.stickerInitialProgress ?? 0),
     stickerFailed: false,
     stickerDownloadActive: c.stickerInitialActive ?? false,
+    premiumAnimationFileId: c.premiumAnimationFileId ?? 0,
+    premiumAnimationPath: c.premiumAnimationLocalPath ?? '',
     contactPhone: c.contactPhone ?? '',
     contactFirstName: c.contactFirstName ?? '',
     contactLastName: c.contactLastName ?? '',

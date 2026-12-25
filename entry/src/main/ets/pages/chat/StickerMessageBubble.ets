@@ -43,6 +43,7 @@ export struct StickerMessageBubble {
   private context: MessageBubbleContext = new MessageBubbleContext();
   private env: ChatEnvMirror = chatEnv;
   @Local private stickerPlaybackFailed: boolean = false;
+  @Local private premiumReplayToken: number = 0;
   private contentRowId: number = 0;
   private contentType: string = '';
   private contentFileId: number = 0;
@@ -82,6 +83,7 @@ export struct StickerMessageBubble {
 
   private attachMessageChannels(message: MessageEntry): void {
     this.detachMessageChannels();
+    this.premiumReplayToken = 0;
     this.seedLiveMedia(message);
     // 身份必须在种子落位后再同步，确保 resolvedStickerPath 与 attachedStickerFileId 对齐。
     this.attachedRowId = message.rowId;
@@ -197,6 +199,7 @@ export struct StickerMessageBubble {
     this.attachedStickerFileId = 0;
     this.livePhotoPath = '';
     this.liveStickerPath = '';
+    this.premiumReplayToken = 0;
   }
 
   @Monitor('msg')
@@ -269,6 +272,14 @@ export struct StickerMessageBubble {
   private stickerImageSpec(path: string): CachedImageSpec {
     return this.imageSpecs.prepare({ path, boxWidth: this.stickerW(), boxHeight: this.stickerH(), fit: ImageFit.Contain,
       drawOnCanvas: true, opaque: false, sourceKey: `${this.data.chatId}:${this.msg.rowId}:${this.msg.stickerFileId || this.msg.photoFileId}` });
+  }
+
+  private stickerNodeId(): string {
+    return `sticker_bubble_${this.data.chatId}_${this.msg.id}`;
+  }
+
+  private mirrorPremiumSticker(): boolean {
+    return !this.msg.isOutgoing && (this.msg.premiumAnimationFileId ?? 0) > 0;
   }
 
   private emojiScale(): number {
@@ -352,15 +363,19 @@ export struct StickerMessageBubble {
         if (this.stickerAnimationSuspended() && this.resolvedPhotoPath() === '') {
           this.stickerPausedFallback();
         } else if (this.stickerPlaybackFailed && this.resolvedPhotoPath() !== '') {
-          CachedImage({ spec: this.stickerImageSpec(this.resolvedPhotoPath()) });
+          CachedImage({ spec: this.stickerImageSpec(this.resolvedPhotoPath()) })
+            .scale({ x: this.mirrorPremiumSticker() ? -1 : 1, y: 1 });
         } else if (this.stickerAnimationSuspended() && this.resolvedPhotoPath() !== '') {
-          CachedImage({ spec: this.stickerImageSpec(this.resolvedPhotoPath()) });
+          CachedImage({ spec: this.stickerImageSpec(this.resolvedPhotoPath()) })
+            .scale({ x: this.mirrorPremiumSticker() ? -1 : 1, y: 1 });
         } else if (!this.stickerPlaybackFailed &&
           this.msg.stickerFormat === 'tgs' && this.resolvedStickerPath() !== '') {
           TgsStickerView({ tgsPath: this.resolvedStickerPath(), thumbPath: this.resolvedPhotoPath(),
             boxWidth: this.stickerW(), boxHeight: this.stickerH(),
             powerCategory: this.msg.isEmojiSticker ? 'emojiChat' : 'sticker',
             chatTimeline: true,
+            mirrorX: this.mirrorPremiumSticker(),
+            replayToken: this.premiumReplayToken,
             onFailed: this.playbackFailure() })
             .hitTestBehavior(HitTestMode.None);
         } else if (!this.stickerPlaybackFailed &&
@@ -377,6 +392,7 @@ export struct StickerMessageBubble {
             .hitTestBehavior(HitTestMode.None);
         } else if (this.resolvedPhotoPath() !== '') {
           CachedImage({ spec: this.stickerImageSpec(this.resolvedPhotoPath()) })
+            .scale({ x: this.mirrorPremiumSticker() ? -1 : 1, y: 1 })
             .transition(TransitionEffect.asymmetric(
               TransitionEffect.OPACITY.animation({
                 duration: this.effectDuration(180), curve: Curve.EaseOut
@@ -417,6 +433,7 @@ export struct StickerMessageBubble {
           .alignItems(HorizontalAlign.End);
         }
       }
+      .id(this.stickerNodeId())
       .width(this.stickerW()).height(this.stickerH())
       .onClick(() => {
         if (!this.claimContent()) { return; }
@@ -426,6 +443,11 @@ export struct StickerMessageBubble {
         }
         if (this.msg.stickerFailed || this.msg.photoFailed) {
           this.actions.onStickerRetry(this.msg.id);
+          return;
+        }
+        if ((this.msg.premiumAnimationFileId ?? 0) > 0 && !this.stickerAnimationSuspended()) {
+          this.premiumReplayToken++;
+          this.actions.onPlayPremiumStickerEffect(this.msg.id, this.stickerNodeId());
           return;
         }
         // 正常状态下点贴纸 = 看它属于哪个合集（官方端的行为）。不属于任何

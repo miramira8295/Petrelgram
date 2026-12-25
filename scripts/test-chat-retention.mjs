@@ -595,7 +595,7 @@ test('ChatTimelineSession.dispose clears rows/caches and post-dispose callbacks 
     'bindings = { langEpoch: () => 3, jumpLandingHolding: () => true, playSlotKey: () => "p1" };\n' +
     'pageVisible = true; scrollActionSeq = 0; initialMessageStageSeq = 0; initialTimelinePresentationSeq = 0;\n' +
     'initialMessageStageActive = true; timelineScrollActive = true; listTouchActive = true; listUserScrollActive = true;\n' +
-    'chatTgsResumeTimer = -1; listRebuildEpoch = 2; preImeStackFromEnd = true; stayAtUnread = false;\n' +
+    'chatTgsResumeTimer = -1; chatStickerEarlyTimer = -1; initialChatTgsDeadlineAt = 0; listRebuildEpoch = 2; preImeStackFromEnd = true; stayAtUnread = false;\n' +
     'groups = []; listViewportHeight = 600;\n' +
     'floatDateState = { cleared: 0, hiddenCb: null, clear() { this.cleared++; }, setOnHidden(cb) { this.hiddenCb = cb; } };\n' +
     'initialMessagePendingGroups = [{}];\n' +

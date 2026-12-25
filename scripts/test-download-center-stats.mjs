@@ -50,8 +50,11 @@ function fixture() {
     },
     onUpdate(type, cb) { handlers.set(type, cb); return () => handlers.delete(type); }
   };
+  let emojiCacheClears = 0;
   const host = vm.createContext({
     getTdClient: () => client, forgetCachedMedia: noOp, stopBackgroundCache: async () => {}, isBackgroundCaching: () => false,
+    clearTopicCustomEmojiCache: () => { emojiCacheClears++; },
+    clearPremiumEffectPathCache: noOp,
     cacheRecordFor: () => undefined, pruneUnprotectedCacheRecords: noOp,
     canDestructiveCacheActionProceed: () => true, ensureProtectedChats: async () => true,
     isCacheFileProtected: () => false, otherProtectedSourceForFile: () => 0,
@@ -68,6 +71,7 @@ function fixture() {
   const publications = [];
   const store = new host.Store(() => publications.push(store.totalCacheBytes));
   return { store, publications, Card: host.Card, Page: host.Page, storage: host.storage, calls,
+    emojiCacheClears: () => emojiCacheClears,
     stats: () => calls.filter(c => c.request['@type'] === 'getStorageStatistics'),
     runTimers() { for (const [id, fn] of [...timers]) { timers.delete(id); fn(); } },
     file(id, done) {
@@ -213,5 +217,22 @@ for (const alreadyReading of [false, true]) {
     await assert.rejects(f.storage.clearCacheSelection(unknown, 0), /Unsupported storage category/);
   }
   assert.equal(f.calls.length, before, 'invalid or protected selections must never fall back to global cleanup');
+
+  // Verify topic custom emoji cache invalidation scope: only full clear,
+  // thumbnail, and sticker clears invalidate the cache.
+  const clearBeforeScope = f.emojiCacheClears();
+  await confirm(() => f.storage.clearCacheSelection({ key: 'profile', label: 'profile', fileTypes: ['fileTypeProfilePhoto'], size: 1, count: 1 }, 0),
+    ['fileTypeProfilePhoto'], [], false);
+  await confirm(() => f.storage.clearCacheSelection({ key: 'video', label: 'video', fileTypes: ['fileTypeVideo'], size: 1, count: 1 }, 0),
+    ['fileTypeVideo'], [], false);
+  assert.equal(f.emojiCacheClears(), clearBeforeScope, 'clearing profile or video must not invalidate topic emoji cache');
+  await confirm(() => f.storage.clearCacheSelection({ key: 'thumbnail', label: 'thumbnail', fileTypes: ['fileTypeThumbnail'], size: 1, count: 1 }, 0),
+    ['fileTypeThumbnail'], [], false);
+  assert.equal(f.emojiCacheClears(), clearBeforeScope + 1, 'clearing thumbnails must invalidate topic emoji cache');
+  await confirm(() => f.storage.clearCacheSelection({ key: 'sticker', label: 'sticker', fileTypes: ['fileTypeSticker'], size: 1, count: 1 }, 0),
+    ['fileTypeSticker'], [], false);
+  assert.equal(f.emojiCacheClears(), clearBeforeScope + 2, 'clearing stickers must invalidate topic emoji cache');
+  await confirm(() => f.storage.clearCacheSelectionAndGetFreed(null, 0, false), [], [], true);
+  assert.equal(f.emojiCacheClears(), clearBeforeScope + 3, 'full cache clear must invalidate topic emoji cache');
 }
 console.log('Download center cache statistics, stale reads, deletion, disposal and scoped storage cleanup passed.');

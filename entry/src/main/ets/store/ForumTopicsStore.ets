@@ -72,6 +72,118 @@ function customEmojiIdFromSticker(sticker: TdObject, fallback: string): string {
   return id !== '' && id !== '0' ? id : fallback;
 }
 
+interface CachedTopicCustomEmoji {
+  path: string;
+  emoji: string;
+}
+
+const MAX_TOPIC_EMOJI_CACHE: number = 512;
+const topicCustomEmojiCache: Map<string, CachedTopicCustomEmoji> = new Map<string, CachedTopicCustomEmoji>();
+let topicEmojiCacheEpoch: number = 0;
+type TopicEmojiCacheClearListener = () => void;
+const topicEmojiCacheClearListeners: Set<TopicEmojiCacheClearListener> = new Set<TopicEmojiCacheClearListener>();
+
+function stripTopicRowEmojiPaths(rows: ForumTopicRow[]): ForumTopicRow[] {
+  let changed: boolean = false;
+  const next: ForumTopicRow[] = rows.map((row: ForumTopicRow): ForumTopicRow => {
+    if ((row.iconCustomEmojiPath ?? '') === '') {
+      return row;
+    }
+    changed = true;
+    return {
+      threadId: row.threadId,
+      name: row.name,
+      iconColor: row.iconColor,
+      iconCustomEmojiId: row.iconCustomEmojiId ?? '',
+      iconCustomEmojiPath: '',
+      iconEmoji: row.iconEmoji ?? '',
+      isGeneral: row.isGeneral,
+      isClosed: row.isClosed,
+      isPinned: row.isPinned,
+      isHidden: row.isHidden ?? false,
+      unreadCount: row.unreadCount,
+      lastMessageText: row.lastMessageText,
+      lastMessageDate: row.lastMessageDate ?? 0,
+      lastMessageId: row.lastMessageId ?? 0,
+      lastReadInboxId: row.lastReadInboxId ?? 0,
+      lastReadOutboxId: row.lastReadOutboxId ?? 0,
+      lastMessageSendState: row.lastMessageSendState ?? 'none',
+      lastSenderName: row.lastSenderName ?? '',
+      lastMessageThumb: row.lastMessageThumb ?? '',
+      isMuted: row.isMuted ?? false
+    };
+  });
+  return changed ? next : rows;
+}
+
+function rememberTopicCustomEmoji(customEmojiId: string, path: string, emoji: string): void {
+  if (customEmojiId === '' || customEmojiId === '0') {
+    return;
+  }
+  const prev: CachedTopicCustomEmoji | undefined = topicCustomEmojiCache.get(customEmojiId);
+  const nextPath: string = path !== '' ? path : (prev !== undefined ? prev.path : '');
+  const nextEmoji: string = emoji !== '' ? emoji : (prev !== undefined ? prev.emoji : '');
+  if (nextPath === '' && nextEmoji === '') {
+    return;
+  }
+  if (prev === undefined && topicCustomEmojiCache.size >= MAX_TOPIC_EMOJI_CACHE) {
+    for (const oldestKey of topicCustomEmojiCache.keys()) {
+      topicCustomEmojiCache.delete(oldestKey);
+      break;
+    }
+  }
+  topicCustomEmojiCache.set(customEmojiId, { path: nextPath, emoji: nextEmoji });
+}
+
+function hydrateTopicCustomEmoji(
+  row: ForumTopicRow, prevByThread?: Map<number, ForumTopicRow>
+): ForumTopicRow {
+  const ceId: string = row.iconCustomEmojiId ?? '';
+  if (ceId === '' || ceId === '0') {
+    return row;
+  }
+  let path: string = row.iconCustomEmojiPath ?? '';
+  let emoji: string = row.iconEmoji ?? '';
+  if (path === '' || emoji === '') {
+    const prevRow: ForumTopicRow | undefined = prevByThread !== undefined
+      ? prevByThread.get(row.threadId) : undefined;
+    if (prevRow !== undefined && (prevRow.iconCustomEmojiId ?? '') === ceId) {
+      if (path === '') {
+        path = prevRow.iconCustomEmojiPath ?? '';
+      }
+      if (emoji === '') {
+        emoji = prevRow.iconEmoji ?? '';
+      }
+    }
+  }
+  if (path === '' || emoji === '') {
+    const cached: CachedTopicCustomEmoji | undefined = topicCustomEmojiCache.get(ceId);
+    if (cached !== undefined) {
+      if (path === '') {
+        path = cached.path;
+      }
+      if (emoji === '') {
+        emoji = cached.emoji;
+      }
+    }
+  }
+  if (path !== '') {
+    row.iconCustomEmojiPath = path;
+  }
+  if (emoji !== '') {
+    row.iconEmoji = emoji;
+  }
+  return row;
+}
+
+export function clearTopicCustomEmojiCache(): void {
+  topicCustomEmojiCache.clear();
+  topicEmojiCacheEpoch++;
+  topicEmojiCacheClearListeners.forEach((listener: TopicEmojiCacheClearListener): void => {
+    listener();
+  });
+}
+
 // 一个论坛群的话题列表（2026-09-16）。
 //
 // 【为什么要有它】话题原来只有一个消费者——话题列表页，数据和订阅都长在页面里。
@@ -112,6 +224,7 @@ export class ForumTopicsStore {
   private loadSeq: number = 0;
   private hasMoreTopics: boolean = false;
   private reconcilingReload: boolean = false;
+  private emojiCacheEpoch: number = topicEmojiCacheEpoch;
 
   constructor(client: TdClient) {
     this.client = client;
@@ -163,6 +276,7 @@ export class ForumTopicsStore {
     this.rows = [];
     this.state = 'loading';
     this.hasMoreTopics = false;
+    this.emojiCacheEpoch = topicEmojiCacheEpoch;
     this.topicNormalPreviews.clear();
     this.topicFilterProbeSig.clear();
     this.topicFilterProbing.clear();
@@ -190,11 +304,19 @@ export class ForumTopicsStore {
       }
       const prevEmojiId: string = this.rows.find(
         (row: ForumTopicRow): boolean => row.threadId === topicId)?.iconCustomEmojiId ?? '';
-      const nextRows: ForumTopicRow[] = applyTopicInfoUpdate(this.rows, this.chatId, u);
+      let nextRows: ForumTopicRow[] = applyTopicInfoUpdate(this.rows, this.chatId, u);
       const nextEmojiId: string = nextRows.find(
         (row: ForumTopicRow): boolean => row.threadId === topicId)?.iconCustomEmojiId ?? '';
-      this.applyUpdate(nextRows);
+      let hasCachedPath: boolean = false;
       if (nextEmojiId !== '' && nextEmojiId !== prevEmojiId) {
+        const cached: CachedTopicCustomEmoji | undefined = topicCustomEmojiCache.get(nextEmojiId);
+        if (cached !== undefined) {
+          hasCachedPath = cached.path !== '';
+          nextRows = applyTopicCustomEmoji(nextRows, nextEmojiId, cached.path, cached.emoji);
+        }
+      }
+      this.applyUpdate(nextRows);
+      if (nextEmojiId !== '' && nextEmojiId !== prevEmojiId && !hasCachedPath) {
         this.resolveTopicCustomEmojis(this.loadSeq, this.chatId);
       }
     }));
@@ -248,6 +370,13 @@ export class ForumTopicsStore {
       }
       this.reconcileParentChatUnread();
     }));
+    const onEmojiCacheCleared: TopicEmojiCacheClearListener = (): void => {
+      this.handleEmojiCacheCleared();
+    };
+    topicEmojiCacheClearListeners.add(onEmojiCacheCleared);
+    this.unsubs.push((): void => {
+      topicEmojiCacheClearListeners.delete(onEmojiCacheCleared);
+    });
     try {
       const chatStore = getChatStore();
       if (typeof chatStore.subscribeFilterChanges === 'function') {
@@ -286,6 +415,21 @@ export class ForumTopicsStore {
       const topics: TdObject[] = (res['topics'] as TdObject[] | undefined) ?? [];
       this.hasMoreTopics = forumTopicsHasMore(res, topics.length);
       const stalePartialTopics: number[] = [];
+      const cacheStale: boolean = this.emojiCacheEpoch !== topicEmojiCacheEpoch;
+      if (cacheStale) {
+        this.emojiCacheEpoch = topicEmojiCacheEpoch;
+      }
+      const prevByThread: Map<number, ForumTopicRow> = new Map<number, ForumTopicRow>();
+      if (!cacheStale) {
+        for (const prev of this.rows) {
+          prevByThread.set(prev.threadId, prev);
+          rememberTopicCustomEmoji(
+            prev.iconCustomEmojiId ?? '',
+            prev.iconCustomEmojiPath ?? '',
+            prev.iconEmoji ?? ''
+          );
+        }
+      }
       this.reconcilingReload = true;
       try {
         this.rows = sortTopicRows(topics
@@ -298,16 +442,16 @@ export class ForumTopicsStore {
             const knownRead: number = knownForumTopicRead(chatId, parsed.threadId);
             if (serverRead > knownRead) {
               noteForumTopicRead(chatId, parsed.threadId, serverRead);
-              return parsed;
+              return hydrateTopicCustomEmoji(parsed, prevByThread);
             }
             if (knownRead > serverRead) {
               const reconciled: ForumTopicRow = reconcileTopicRowWithReadWatermark(parsed, knownRead);
               if ((reconciled.lastMessageId ?? 0) > 0 && knownRead < (reconciled.lastMessageId ?? 0)) {
                 stalePartialTopics.push(parsed.threadId);
               }
-              return reconciled;
+              return hydrateTopicCustomEmoji(reconciled, prevByThread);
             }
-            return parsed;
+            return hydrateTopicCustomEmoji(parsed, prevByThread);
           })
           .filter((row: ForumTopicRow): boolean => row.threadId > 0));
       } finally {
@@ -365,7 +509,14 @@ export class ForumTopicsStore {
       if (serverRead > knownRead) {
         noteForumTopicRead(chatId, parsed.threadId, serverRead);
       }
-      const reconciled: ForumTopicRow = reconcileTopicRowWithReadWatermark(parsed, Math.max(serverRead, knownRead));
+      const cacheStale: boolean = this.emojiCacheEpoch !== topicEmojiCacheEpoch;
+      if (cacheStale) {
+        this.emojiCacheEpoch = topicEmojiCacheEpoch;
+        this.rows = stripTopicRowEmojiPaths(this.rows);
+      }
+      const reconciled: ForumTopicRow = hydrateTopicCustomEmoji(
+        reconcileTopicRowWithReadWatermark(parsed, Math.max(serverRead, knownRead))
+      );
       const exists: boolean = this.rows.some((row: ForumTopicRow): boolean => row.threadId === reconciled.threadId);
       if (!exists && this.query !== '') {
         return;
@@ -381,11 +532,26 @@ export class ForumTopicsStore {
     });
   }
 
+  private handleEmojiCacheCleared(): void {
+    this.emojiCacheEpoch = topicEmojiCacheEpoch;
+    if (this.chatId === 0 || this.rows.length === 0) {
+      return;
+    }
+    const stripped: ForumTopicRow[] = stripTopicRowEmojiPaths(this.rows);
+    if (stripped === this.rows) {
+      return;
+    }
+    this.rows = stripped;
+    this.notify();
+    this.resolveTopicCustomEmojis(this.loadSeq, this.chatId);
+  }
+
   private resolveTopicCustomEmojis(seq: number, chatId: number): void {
     const idSet: Set<string> = new Set();
     for (const row of this.rows) {
       const ceId: string = row.iconCustomEmojiId ?? '';
-      if (ceId !== '' && ceId !== '0') {
+      const hasPath: boolean = (row.iconCustomEmojiPath ?? '') !== '';
+      if (ceId !== '' && ceId !== '0' && !hasPath) {
         idSet.add(ceId);
       }
     }
@@ -400,6 +566,7 @@ export class ForumTopicsStore {
         return;
       }
       const stickers: TdObject[] = (res['stickers'] as TdObject[] | undefined) ?? [];
+      let nextRows: ForumTopicRow[] = this.rows;
       stickers.forEach((sticker: TdObject, index: number): void => {
         const id: string = customEmojiIdFromSticker(sticker, index < ids.length ? ids[index] : '');
         if (id === '') {
@@ -408,8 +575,9 @@ export class ForumTopicsStore {
         const emoji: string = (sticker['emoji'] as string | undefined) ?? '';
         const fileObj: TdObject | undefined = staticEmojiFileOf(sticker);
         const cachedPath: string = completedLocalPath(fileObj);
+        rememberTopicCustomEmoji(id, cachedPath, emoji);
         if (cachedPath !== '' || emoji !== '') {
-          this.applyUpdate(applyTopicCustomEmoji(this.rows, id, cachedPath, emoji));
+          nextRows = applyTopicCustomEmoji(nextRows, id, cachedPath, emoji);
         }
         if (cachedPath !== '') {
           return;
@@ -428,10 +596,12 @@ export class ForumTopicsStore {
           }
           const downloadedPath: string = completedLocalPath(file);
           if (downloadedPath !== '') {
+            rememberTopicCustomEmoji(id, downloadedPath, emoji);
             this.applyUpdate(applyTopicCustomEmoji(this.rows, id, downloadedPath, emoji));
           }
         }).catch((): void => {});
       });
+      this.applyUpdate(nextRows);
     }).catch((): void => {});
   }
 

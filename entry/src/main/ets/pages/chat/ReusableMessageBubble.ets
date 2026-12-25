@@ -119,9 +119,10 @@ export interface MessageBubbleActions {
   onLiveStreamTap: (groupCallId: number) => void;
   // 「添加到 GIF」：动图消息专有，把这条的动图文件存进账号的 saved animations。
   onAddToGifs: (messageId: number) => void;
-  // 贴纸专有：看它属于哪个合集 / 收藏与取消收藏。
+  // 贴纸专有：看它属于哪个合集 / 收藏与取消收藏 / 尊享贴纸屏幕特效重播。
   onViewStickerSet: (messageId: number) => void;
   onToggleFavoriteSticker: (messageId: number) => void;
+  onPlayPremiumStickerEffect: (messageId: number, anchorNodeId: string) => void;
   // 视频专有：后台缓存（services/chatBackgroundCache）。相册传整组成员 id。
   onBackgroundCache: (messageIds: number[]) => void;
 }
@@ -229,6 +230,7 @@ const EMPTY_ACTIONS: MessageBubbleActions = {
   onAddToGifs: (_id: number): void => {},
   onViewStickerSet: (_id: number): void => {},
   onToggleFavoriteSticker: (_id: number): void => {},
+  onPlayPremiumStickerEffect: (_id: number, _anchorNodeId: string): void => {},
   onBackgroundCache: (_ids: number[]): void => {}
 };
 

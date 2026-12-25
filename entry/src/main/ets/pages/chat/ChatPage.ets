@@ -49,6 +49,13 @@ import { deviceInfo } from '@kit.BasicServicesKit';
 import { PROFILE_TAB_MEDIA } from '../../store/ChatProfileStore';
 import { RowLeaveChannel, wholeDeleteRowIds } from '../../util/rowLeaveChannel';
 import { ShatterStageController, ShatterStageOverlay } from '../common/ShatterStageHost';
+import {
+  PremiumStickerEffectController, PremiumStickerEffectOverlay
+} from './PremiumStickerEffectOverlay';
+import {
+  hasAutoPlayedPremiumEffect, markAutoPlayedPremiumEffect
+} from '../../util/premiumStickerEffect';
+import { chatEnv } from '../../util/chatEnvMirror';
 import { RemoteMessageDeleteEffects } from '../../util/remoteMessageDeleteEffects';
 import { saveableEntries, SaveablePlan } from '../../util/selectionSave';
 import { ActionBarContext, dismissActionBar, handleActionBar } from './ChatActionBarActions';
@@ -598,6 +605,13 @@ export struct ChatPage {
     this.typing.setActive(this.timeline.pageVisible && this.appIsForeground);
     const suspended: boolean = chatTimelineSuspended(this.contentAnimationsAllowed,
       this.timeline.initialMessageStageActive, this.timeline.chatTgsScrollActive, this.timeline.chatTgsStageSettling);
+    if (!this.contentAnimationsAllowed) {
+      this.timeline.cancelChatStickerEarlyTimer();
+      this.cancelPremiumAutoPlay();
+      this.premiumStickerEffect.stop();
+    } else if (this.timeline.chatTgsScrollActive) {
+      this.cancelPremiumAutoPlay();
+    }
     const now: number = (suspended ? 1 : 0) | (this.timeline.pageVisible ? 2 : 0) |
       (this.timeline.initialMessageStageActive ? 4 : 0) | (this.timeline.chatTgsScrollActive ? 8 : 0) |
       (this.timeline.chatTgsStageSettling ? 16 : 0) | (this.appIsForeground ? 32 : 0) |
@@ -758,6 +772,9 @@ export struct ChatPage {
         onViewStickerSet: (messageId: number): void => { this.openStickerSet(messageId); },
         onToggleFavoriteSticker: (messageId: number): void => {
           this.toggleFavoriteSticker(messageId);
+        },
+        onPlayPremiumStickerEffect: (messageId: number, anchorNodeId: string): void => {
+          this.playPremiumStickerEffectForMessage(messageId, anchorNodeId);
         },
         onAnimationPlaybackFailed: (messageId: number): void => {
           this.onAnimationPlaybackFailed(messageId);
@@ -1282,6 +1299,10 @@ export struct ChatPage {
   // 同时活着，各自的淡出不能互相影响。
   private rowLeave: RowLeaveChannel = new RowLeaveChannel();
   private shatterStage: ShatterStageController = new ShatterStageController();
+  private premiumStickerEffect: PremiumStickerEffectController = new PremiumStickerEffectController();
+  private premiumAutoPlayHighWaterId: number = 0;
+  private premiumAutoPlayReady: boolean = false;
+  private premiumAutoPlayTimer: number = -1;
   private remoteDelete: RemoteMessageDeleteEffects = new RemoteMessageDeleteEffects(this.rowLeave);
   // 会话操作条（issue #201 第 8 条），从 ChatEntry 镜像过来，空串 = 没有。
   // 音频卡片上「收藏」胶囊的目标消息；0 = 面板不显示。面板本体在
@@ -1631,6 +1652,10 @@ export struct ChatPage {
     this.timeline.initialJumpTargetId = 0;
     this.initialJumpLandedAt = 0;
     this.shatterStage.reset();
+    this.cancelPremiumAutoPlay();
+    this.premiumStickerEffect.reset();
+    this.premiumAutoPlayHighWaterId = 0;
+    this.premiumAutoPlayReady = false;
     // 原 `this.pendingFileOpenId = 0; this.fileOpenInFlightId = 0;` 两行（B15）。
     // 这是本簇六个字段里**只有这一对**会在换会话时单独清空的地方，另外四个在这
     // 条路径上从来不动——所以 MediaSaveState 单开了 resetFileOpenIntent()，
@@ -2006,6 +2031,9 @@ export struct ChatPage {
       translation: this.translation,
       topCard: this.topCard,
       flash: this.flash,
+      onTimelineDidScroll: (offset: number): void => {
+        this.premiumStickerEffect.onTimelineScroll(this.getUIContext(), offset);
+      },
       headerChromeHeight: (): number => this.headerChromeHeight(),
       viewerOpen: (): boolean => this.viewerOpen(),
       jumpLandingHolding: (): boolean => this.jumpLandingHolding(),
@@ -3553,6 +3581,7 @@ export struct ChatPage {
     }
     this.timeline.fillViewportIfNeeded();
     this.musicQueue.settlePending(list);
+    this.maybeAutoPlayPremiumSticker(this.timeline.messageLoadState, list);
   }
 
   private restoreCapturedAnchors(prependAnchor: PrependAnchorSample,
@@ -4513,6 +4542,10 @@ export struct ChatPage {
     this.timeline.initialTimelinePresentationSeq++;
     this.timeline.initialTimelinePresentationScheduledSeq = 0;
     this.timeline.cancelInitialMessageTransitionSettle();
+    this.timeline.cancelChatStickerEarlyTimer();
+    this.timeline.initialChatTgsDeadlineAt = 0;
+    this.cancelPremiumAutoPlay();
+    this.premiumStickerEffect.reset();
     if (this.timeline.chatTgsResumeTimer !== -1) {
       clearTimeout(this.timeline.chatTgsResumeTimer);
       this.timeline.chatTgsResumeTimer = -1;
@@ -5145,6 +5178,93 @@ export struct ChatPage {
   }
 
   private stickerSheetOff: (() => void) | null = null;
+
+  private cancelPremiumAutoPlay(): void {
+    if (this.premiumAutoPlayTimer !== -1) {
+      clearTimeout(this.premiumAutoPlayTimer);
+      this.premiumAutoPlayTimer = -1;
+    }
+  }
+
+  private playPremiumStickerEffectForMessage(messageId: number, anchorNodeId: string): void {
+    const entry: MessageEntry | null = this.entryById(messageId);
+    if (entry === null || entry.contentType !== 'sticker') {
+      return;
+    }
+    const fileId: number = entry.premiumAnimationFileId ?? 0;
+    if (fileId <= 0) {
+      return;
+    }
+    this.premiumStickerEffect.play(
+      this.getUIContext(),
+      anchorNodeId,
+      fileId,
+      entry.premiumAnimationPath ?? '',
+      entry.isOutgoing,
+      chatEnv
+    );
+  }
+
+  private maybeAutoPlayPremiumSticker(historyState: string, list: MessageEntry[]): void {
+    if (historyState !== 'ready' || list.length === 0) {
+      return;
+    }
+    let maxId: number = this.premiumAutoPlayHighWaterId;
+    for (let i: number = 0; i < list.length; i++) {
+      const mid: number = list[i].id;
+      if (mid > maxId) {
+        maxId = mid;
+      }
+    }
+    if (!this.premiumAutoPlayReady) {
+      this.premiumAutoPlayReady = true;
+      this.premiumAutoPlayHighWaterId = maxId;
+      return;
+    }
+    const prevHighWater: number = this.premiumAutoPlayHighWaterId;
+    this.premiumAutoPlayHighWaterId = maxId;
+    if (!this.timeline.pageVisible || !this.appIsForeground ||
+      !this.timeline.atBottom || this.timeline.timelineScrollActive || this.viewerOpen()) {
+      return;
+    }
+    let target: MessageEntry | null = null;
+    for (let i: number = list.length - 1; i >= 0; i--) {
+      const item: MessageEntry = list[i];
+      if (item.id <= prevHighWater) {
+        break;
+      }
+      if (item.contentType === 'sticker' && (item.premiumAnimationFileId ?? 0) > 0 &&
+        !hasAutoPlayedPremiumEffect(this.chatId, item.id)) {
+        target = item;
+        break;
+      }
+    }
+    if (target === null) {
+      return;
+    }
+    const targetChatId: number = this.chatId;
+    const targetId: number = target.id;
+    const targetFileId: number = target.premiumAnimationFileId ?? 0;
+    const targetPath: string = target.premiumAnimationPath ?? '';
+    const targetOutgoing: boolean = target.isOutgoing;
+    markAutoPlayedPremiumEffect(targetChatId, targetId);
+    this.cancelPremiumAutoPlay();
+    this.premiumAutoPlayTimer = setTimeout((): void => {
+      this.premiumAutoPlayTimer = -1;
+      if (this.chatId !== targetChatId || !this.timeline.pageVisible ||
+        !this.appIsForeground || this.timeline.timelineScrollActive || this.viewerOpen()) {
+        return;
+      }
+      this.premiumStickerEffect.play(
+        this.getUIContext(),
+        `sticker_bubble_${targetChatId}_${targetId}`,
+        targetFileId,
+        targetPath,
+        targetOutgoing,
+        chatEnv
+      );
+    }, 90);
+  }
 
   // ② 收藏/取消收藏这张贴纸。
   private toggleFavoriteSticker(messageId: number): void {
@@ -8977,6 +9097,7 @@ export struct ChatPage {
       }
     });
     ShatterStageOverlay({ stage: this.shatterStage });
+    PremiumStickerEffectOverlay({ controller: this.premiumStickerEffect });
   }
 
   @Builder
