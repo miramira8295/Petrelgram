@@ -820,6 +820,7 @@ export struct ForumSplitTopicRow {
         .width(20)
         .height(20)
         .objectFit(ImageFit.Contain)
+        .syncLoad(true)
         .draggable(false)
         .flexShrink(0);
     } else if (this.iconEmoji !== '') {

@@ -172,8 +172,9 @@ assert.deepEqual(badge,[999]); assert.equal(timers.size,0);
   ctx.formatPreview = m => (m && m.text) || '';
   ctx.previewThumbOf = () => '';
   ctx.str = k => k;
-  load('store/ForumTopicsStore.ets', ['ForumTopicsStore']);
+  load('store/ForumTopicsStore.ets', ['ForumTopicsStore', 'clearTopicCustomEmojiCache']);
   ctx.clearForumReadWatermarks();
+  ctx.clearTopicCustomEmojiCache();
 
   const reqs = [];
   const ev = new Map();
@@ -390,6 +391,128 @@ assert.deepEqual(badge,[999]); assert.equal(timers.size,0);
 
     s1.close();
     ctx.clearForumReadWatermarks();
+  }
+
+  // 3c. Custom emoji icon cache: batched resolve, no flash-to-empty on reload,
+  //     and cross-chat cache hydration when switching away and back.
+  {
+    ctx.clearTopicCustomEmojiCache();
+    const emojiReqs = [];
+    const emojiClient = {
+      send: req => new Promise((resolve, reject) => emojiReqs.push({ req, resolve, reject })),
+      onUpdate: () => () => {}
+    };
+    const makeEmojiTopic = (chatId, topicId, customEmojiId) => ({
+      info: {
+        chat_id: chatId, forum_topic_id: topicId, name: `Topic ${topicId}`,
+        icon: { color: 0x6FB9F0, custom_emoji_id: customEmojiId },
+        is_general: false, is_closed: false
+      },
+      is_pinned: false, unread_count: 0,
+      last_read_inbox_message_id: 0, last_read_outbox_message_id: 0,
+      last_message: { id: topicId * 10, date: 1700000000, text: 'hi' }
+    });
+    const makeSticker = (customEmojiId, path, emoji) => ({
+      full_type: { custom_emoji_id: customEmojiId },
+      emoji,
+      thumbnail: {
+        format: { '@type': 'thumbnailFormatWebp' },
+        file: { id: 1, local: { is_downloading_completed: true, path } }
+      }
+    });
+
+    const emojiStore = new ctx.ForumTopicsStore(emojiClient);
+    let notifyCount = 0;
+    emojiStore.subscribe(() => { notifyCount++; });
+
+    emojiStore.open(-501);
+    assert.equal(emojiReqs.length, 1);
+    assert.equal(emojiReqs[0].req['@type'], 'getForumTopics');
+    emojiReqs.shift().resolve({
+      topics: [makeEmojiTopic(-501, 1, '1001'), makeEmojiTopic(-501, 2, '1002')]
+    });
+    await flush();
+    assert.equal(emojiReqs.length, 1);
+    assert.equal(emojiReqs[0].req['@type'], 'getCustomEmojiStickers');
+    const notifiesBeforeStickers = notifyCount;
+    emojiReqs.shift().resolve({
+      stickers: [
+        makeSticker('1001', '/cache/ce_1001.webp', '📣'),
+        makeSticker('1002', '/cache/ce_1002.webp', '🤖')
+      ]
+    });
+    await flush();
+    assert.equal(notifyCount - notifiesBeforeStickers, 1,
+      'batched getCustomEmojiStickers resolution notifies listeners only once');
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 1).iconCustomEmojiPath, '/cache/ce_1001.webp');
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 1).iconEmoji, '📣');
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 2).iconCustomEmojiPath, '/cache/ce_1002.webp');
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 2).iconEmoji, '🤖');
+
+    // Reload same chat (drawer close -> reopen): icons must never clear and must not refetch
+    let sawEmptyOnReload = false;
+    const unsubCheck = emojiStore.subscribe(() => {
+      if (emojiStore.getState() === 'ready') {
+        for (const r of emojiStore.getRows()) {
+          if (r.iconCustomEmojiPath === '') { sawEmptyOnReload = true; }
+        }
+      }
+    });
+    emojiStore.reload();
+    assert.equal(emojiReqs.length, 1);
+    assert.equal(emojiReqs[0].req['@type'], 'getForumTopics');
+    emojiReqs.shift().resolve({
+      topics: [makeEmojiTopic(-501, 1, '1001'), makeEmojiTopic(-501, 2, '1002')]
+    });
+    await flush();
+    unsubCheck();
+    assert.equal(sawEmptyOnReload, false, 'reload must keep cached custom emoji paths synchronously');
+    assert.equal(emojiReqs.length, 0, 'reload with all cached paths must not refetch getCustomEmojiStickers');
+
+    // Switch to another chat and back: module-level cache hydrates synchronously without refetch
+    emojiStore.open(-502);
+    emojiReqs.shift().resolve({ topics: [] });
+    await flush();
+    emojiStore.open(-501);
+    let sawEmptyOnSwitchBack = false;
+    const unsubSwitch = emojiStore.subscribe(() => {
+      if (emojiStore.getState() === 'ready') {
+        for (const r of emojiStore.getRows()) {
+          if (r.iconCustomEmojiPath === '') { sawEmptyOnSwitchBack = true; }
+        }
+      }
+    });
+    emojiReqs.shift().resolve({
+      topics: [makeEmojiTopic(-501, 1, '1001'), makeEmojiTopic(-501, 2, '1002')]
+    });
+    await flush();
+    unsubSwitch();
+    assert.equal(sawEmptyOnSwitchBack, false, 'switch back must hydrate custom emoji paths from module cache');
+    assert.equal(emojiReqs.length, 0, 'switch back with cached paths must not refetch getCustomEmojiStickers');
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 1).iconCustomEmojiPath, '/cache/ce_1001.webp');
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 2).iconCustomEmojiPath, '/cache/ce_1002.webp');
+
+    // Runtime cache clear while drawer stays open: immediately strips stale
+    // paths and refetches getCustomEmojiStickers even without calling reload().
+    ctx.clearTopicCustomEmojiCache();
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 1).iconCustomEmojiPath, '',
+      'live store must immediately strip stale icon path on cache clear');
+    assert.equal(emojiReqs.length, 1, 'live store must immediately refetch getCustomEmojiStickers on cache clear');
+    assert.equal(emojiReqs[0].req['@type'], 'getCustomEmojiStickers');
+    emojiReqs.shift().resolve({
+      stickers: [
+        makeSticker('1001', '/cache/ce_1001_v2.webp', '📣'),
+        makeSticker('1002', '/cache/ce_1002_v2.webp', '🤖')
+      ]
+    });
+    await flush();
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 1).iconCustomEmojiPath, '/cache/ce_1001_v2.webp');
+    assert.equal(emojiStore.getRows().find(r => r.threadId === 2).iconCustomEmojiPath, '/cache/ce_1002_v2.webp');
+
+    // After close(), clearing cache again must not trigger any requests on closed store.
+    emojiStore.close();
+    ctx.clearTopicCustomEmojiCache();
+    assert.equal(emojiReqs.length, 0, 'closed store must unregister emoji cache clear listener');
   }
 }
 
