@@ -1919,5 +1919,93 @@ export default function messageStoreTest() {
         transferCoordinator.reset();
       }
     });
+
+    it('同会话多实例共用 openChat 租约：一个挂起或关闭不会提前发 closeChat', 0, () => {
+      const b = new FakeBridge();
+      const c = new TdClient(b);
+      const u = new UserStore(c);
+      c.start();
+      const primary = new MessageStore(c, u, 88, 0, 30);
+      const liveFollower = new MessageStore(c, u, 88, 0, 30);
+      openedStores.push(primary, liveFollower);
+
+      primary.open();
+      expect(requestCount(b, 'openChat')).assertEqual(1);
+      expect(requestCount(b, 'closeChat')).assertEqual(0);
+
+      // 直播互动以 passive + alwaysLatest 打开同一会话：共享引用计数，不重复发 openChat
+      liveFollower.open(undefined, true, false, true);
+      expect(requestCount(b, 'openChat')).assertEqual(1);
+      expect(requestCount(b, 'closeChat')).assertEqual(0);
+
+      // 主会话退到后台挂起 openChat：直播互动仍持有租约，不应向 TDLib 发送 closeChat
+      primary.suspendOpenChat();
+      expect(requestCount(b, 'closeChat')).assertEqual(0);
+
+      // 主会话彻底关闭后，租约仍为 1
+      primary.close();
+      expect(requestCount(b, 'closeChat')).assertEqual(0);
+
+      // 最后一个持有者挂起后，引用计数归零，发出 closeChat；恢复后再发 openChat
+      liveFollower.suspendOpenChat();
+      expect(requestCount(b, 'closeChat')).assertEqual(1);
+      liveFollower.resumeOpenChat();
+      expect(requestCount(b, 'openChat')).assertEqual(2);
+
+      liveFollower.close();
+      expect(requestCount(b, 'closeChat')).assertEqual(2);
+    });
+
+    it('alwaysLatest 模式跳过未读旧锚点，持续接收实时新消息且支持 refreshLatest 追新', 0, async () => {
+      const arr = setup(99, 30);
+      const b = arr[0] as FakeBridge;
+      const store = arr[1] as MessageStore;
+      let latest: MessageEntry[] = [];
+      store.subscribe((list: MessageEntry[]): void => { latest = list; });
+
+      store.open(undefined, true, false, true);
+      expect(requestCount(b, 'openChat')).assertEqual(1);
+
+      // 模拟大量未读历史（正常会话页会定位到 last_read_inbox_message_id 导致 hasMoreNewer=true）
+      let getChatExtra = '';
+      for (const s of b.sent) {
+        const o = JSON.parse(s) as TdObject;
+        if (o['@type'] === 'getChat') { getChatExtra = extraOf(s); }
+      }
+      const chat: TdObject = { '@type': 'chat' };
+      chat['id'] = 99;
+      chat['unread_count'] = 250;
+      chat['last_read_inbox_message_id'] = 1000;
+      chat['@extra'] = getChatExtra;
+      b.onReceive(JSON.stringify(chat));
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+
+      const historyReqs = b.sent.map((j: string): TdObject => JSON.parse(j) as TdObject)
+        .filter((req: TdObject): boolean => req['@type'] === 'getChatHistory');
+      expect(historyReqs.length).assertEqual(1);
+      expect(historyReqs[0]['from_message_id']).assertEqual(0);
+
+      feedHistory(b, [textMessage(5002, 99, false, 'm2'), textMessage(5001, 99, false, 'm1')]);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(ids(latest).join(',')).assertEqual('5001,5002');
+
+      // 实时新消息必须直接追加，不能被 hasMoreNewer 丢弃
+      pushNewMessage(b, textMessage(5003, 99, false, 'live'));
+      expect(ids(store.getMessages()).join(',')).assertEqual('5001,5002,5003');
+
+      // 重连后 refreshLatest 补拉最新一页并立刻通知订阅者
+      const beforeRefresh: number = requestCount(b, 'getChatHistory');
+      store.refreshLatest();
+      expect(requestCount(b, 'getChatHistory')).assertEqual(beforeRefresh + 1);
+      const latestReq = b.sent.map((j: string): TdObject => JSON.parse(j) as TdObject)
+        .filter((req: TdObject): boolean => req['@type'] === 'getChatHistory').pop();
+      expect(latestReq !== undefined && latestReq!['from_message_id'] === 0).assertTrue();
+      feedHistory(b, [
+        textMessage(5004, 99, false, 'after-reconnect'),
+        textMessage(5003, 99, false, 'live')
+      ]);
+      await new Promise<void>((r: (v: undefined) => void) => setTimeout(() => r(undefined), 0));
+      expect(ids(latest).join(',')).assertEqual('5001,5002,5003,5004');
+    });
   });
 }

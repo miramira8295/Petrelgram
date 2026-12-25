@@ -10,6 +10,7 @@ import { pollVoteIds, pollVoteOptions } from '../util/pollVoteOptions';
 import { DrawnStage, drawnStageMetrics } from '../util/drawnStageMetrics';
 import { customEmojiNeedsRepainting, inlineEmojiUpdate, InlineEmojiUpdate } from '../util/inlineCustomEmojiPaint';
 import { rememberOpenedChat } from '../services/RecentChatHistoryService';
+import { acquireOpenChatLease } from '../util/openChatLease';
 import { SharedPayload } from '../util/sharedContent';
 import { sharedSendPermissions } from '../util/sendPermissions';
 import { sendWithChatPermissions, requireSendPermissions, showSendPermissionError } from './SendPermissionApi';
@@ -513,6 +514,9 @@ export class MessageStore {
   private kbHistoryProbeSeq: number = 0;
   private kbHistoryProbeRunning: boolean = false;
   private chatOpened: boolean = false;
+  private releaseOpenChatLease: (() => void) | null = null;
+  private alwaysLatest: boolean = false;
+  private passiveMode: boolean = false;
 
   // >0: this store is scoped to one message thread (channel-post comments) —
   // history comes from getMessageThreadHistory and sends target the thread.
@@ -645,12 +649,15 @@ export class MessageStore {
   }
 
   // 应用切后台：TDLib 对"打开中"的会话不生成通知（认为用户正在看）。
-  // 暂时 closeChat，回前台再 openChat，否则停留在会话页时永远收不到通知。
+  // 暂时释放 openChat 租约，回前台再重新持有，否则停留在会话页时永远收不到通知。
   suspendOpenChat(): void {
     if (!this.chatOpened) {
       return;
     }
-    this.sendSimple('closeChat');
+    if (this.releaseOpenChatLease !== null) {
+      this.releaseOpenChatLease();
+      this.releaseOpenChatLease = null;
+    }
     this.chatOpened = false;
     this.chatSuspended = true;
   }
@@ -660,9 +667,11 @@ export class MessageStore {
       return;
     }
     this.chatSuspended = false;
-    this.sendSimple('openChat');
+    this.releaseOpenChatLease = acquireOpenChatLease(this.client, this.chatId);
     this.chatOpened = true;
-    this.readAllReactions();
+    if (!this.passiveMode) {
+      this.readAllReactions();
+    }
     // The suspended stretch is a blind spot: the OS freezes the process, the
     // connection drops, and messages delivered meanwhile are synced by TDLib
     // without ever passing through updateNewMessage. The window then holds
@@ -673,6 +682,20 @@ export class MessageStore {
     logI(`[StoreDiag] resume rows=${this.messages.length}` +
       ` oldest=${this.oldestId} state=${this.initialHistoryState}` +
       ` hasMoreNewer=${this.hasMoreNewer} olderPending=${this.olderPending}`);
+    if (this.initialHistoryState === 'ready' && (this.alwaysLatest || !this.hasMoreNewer)) {
+      this.loadHistory(0);
+    }
+  }
+
+  // 供直播互动等实时尾部消费者在重连或回到前台后主动拉齐最新一页消息。
+  refreshLatest(): void {
+    if (this.closed || this.latestPending || this.pendingAround !== null) {
+      return;
+    }
+    if (this.alwaysLatest) {
+      this.hasMoreNewer = false;
+      this.newerLoadState = 'end';
+    }
     if (this.initialHistoryState === 'ready' && !this.hasMoreNewer) {
       this.loadHistory(0);
     }
@@ -693,16 +716,19 @@ export class MessageStore {
   private chatSuspended: boolean = false;
 
   open(aroundMessageId?: number, passive: boolean = false,
-    aroundIsResume: boolean = false): void {
+    aroundIsResume: boolean = false, alwaysLatest: boolean = false): void {
     this.closed = false;
     this.checklistClosed = false;
-    // Embedded consumers such as the livestream interaction panel need chat
-    // history and updates without changing TDLib's open-chat lifecycle for the
-    // full ChatPage underneath them.
-    if (!passive) {
-      this.sendSimple('openChat');
-      rememberOpenedChat(this.client, this.chatId);
+    this.passiveMode = passive;
+    this.alwaysLatest = alwaysLatest;
+    // 通过引用计数租约持有 openChat：普通聊天页与直播互动页共存时不会互相提前 closeChat，
+    // 且直播页独立打开（无底层 ChatPage）也能保持 TDLib 频道高频实时增量推送。
+    if (!passive || alwaysLatest) {
+      this.releaseOpenChatLease = acquireOpenChatLease(this.client, this.chatId);
       this.chatOpened = true;
+    }
+    if (!passive) {
+      rememberOpenedChat(this.client, this.chatId);
       // Reactions retain their existing behavior; mentions are read per visible message.
       this.readAllReactions();
     }
@@ -887,9 +913,15 @@ export class MessageStore {
     this.kbHistoryProbeSeq++;
     this.kbHistoryProbeRunning = false;
     if (this.chatOpened) {
-      this.sendSimple('closeChat');
+      if (this.releaseOpenChatLease !== null) {
+        this.releaseOpenChatLease();
+        this.releaseOpenChatLease = null;
+      }
       this.chatOpened = false;
     }
+    this.chatSuspended = false;
+    this.alwaysLatest = false;
+    this.passiveMode = false;
     for (const un of this.unsubs) {
       un();
     }
@@ -4129,7 +4161,7 @@ export class MessageStore {
     // 不收也不会丢：用户往下翻时由分页把它连同中间那段一起取回来。
     // injectLastMessageAtTail 早就有同样的门槛（见那边的注释），这里一直漏着。
     //
-    if (this.hasMoreNewer && !entry.isOutgoing) {
+    if (!this.alwaysLatest && this.hasMoreNewer && !entry.isOutgoing) {
       const windowNewest: number =
         this.messages.length > 0 ? this.messages[this.messages.length - 1].id : 0;
       if (liveArrivalContiguous(windowNewest, entry.id, NEWER_GAP_TOLERANCE)) {
@@ -7954,6 +7986,14 @@ export class MessageStore {
     // always just load the newest page instead.
     // 预取命中就直接吃在途的那一发，连 getChat 那程带历史那程一起省掉
     // （见 util/chatPrefetch）。路由必须逐字段一致，否则宁可重发。
+    // 直播互动等实时尾部模式始终只拉取最新一页，绝不被历史未读水位锚定在旧消息处。
+    if (this.alwaysLatest) {
+      this.hasMoreNewer = false;
+      this.newerLoadState = 'end';
+      logW('[InitialPage] route=always-latest');
+      this.loadHistory(0);
+      return;
+    }
     if (this.consumePrefetchedPage()) {
       return;
     }

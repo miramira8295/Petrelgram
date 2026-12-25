@@ -1,4 +1,6 @@
-import { keyTableReload, newKeyTableId, releaseKeyTable } from '../../util/keyGuard';
+import {
+  keyTableAdd, keyTableDelete, keyTableReload, newKeyTableId, releaseKeyTable
+} from '../../util/keyGuard';
 
 // 新出现的身份在这段时间内算「新到」（见 isFresh）。
 const FRESH_WINDOW_MS: number = 600;
@@ -122,6 +124,54 @@ export class KeyedListDataSource<T> implements IDataSource {
       this.notifySurvivorChanges(prevKeys, nextKeys, p, s);
       return;
     }
+    // 滑动窗口（头部裁剪 + 尾部追加，如直播互动满 60/100 条后的滚动淘汰）：
+    // 拆成 DELETE(0, dropHead) + ADD(overlap, addTail) + 幸存行 CHANGE，
+    // 避免每到一条新消息就触发整表 RELOAD 冲坏 List 尾部跟随。
+    if (p === 0 && s === 0 && prevIds.length > 0 && nextIds.length > 0) {
+      const dropHead: number = prevIds.indexOf(nextIds[0]);
+      const overlap: number = dropHead > 0 ? prevIds.length - dropHead : 0;
+      if (dropHead > 0 && overlap > 0 && overlap <= nextIds.length) {
+        let contiguous: boolean = true;
+        for (let i = 0; i < overlap; i++) {
+          if (prevIds[dropHead + i] !== nextIds[i]) {
+            contiguous = false;
+            break;
+          }
+        }
+        if (contiguous) {
+          const prevSet: Set<string> = new Set<string>(prevIds);
+          let pureNewTail: boolean = true;
+          for (let i = overlap; i < nextIds.length; i++) {
+            if (prevSet.has(nextIds[i])) {
+              pureNewTail = false;
+              break;
+            }
+          }
+          if (pureNewTail) {
+            this.notify([{
+              type: DataOperationType.DELETE, index: 0, count: dropHead
+            } as DataDeleteOperation]);
+            const addCount: number = nextIds.length - overlap;
+            if (addCount > 0) {
+              this.notify([{
+                type: DataOperationType.ADD,
+                index: overlap,
+                count: addCount,
+                key: nextKeys.slice(overlap)
+              } as DataAddOperation]);
+            }
+            const changeOps: DataOperation[] = [];
+            for (let i = 0; i < overlap; i++) {
+              if (prevKeys[dropHead + i] !== nextKeys[i]) {
+                changeOps.push({ type: DataOperationType.CHANGE, index: i } as DataChangeOperation);
+              }
+            }
+            this.notify(changeOps);
+            return;
+          }
+        }
+      }
+    }
     this.notify([{ type: DataOperationType.RELOAD } as DataReloadOperation]);
   }
 
@@ -164,6 +214,12 @@ export class KeyedListDataSource<T> implements IDataSource {
     for (const op of ops) {
       if (op.type === DataOperationType.RELOAD) {
         keyTableReload(this.keyTableId);
+      } else if (op.type === DataOperationType.ADD) {
+        const addOp = op as DataAddOperation;
+        keyTableAdd(this.keyTableId, addOp.index, addOp.count ?? 1);
+      } else if (op.type === DataOperationType.DELETE) {
+        const delOp = op as DataDeleteOperation;
+        keyTableDelete(this.keyTableId, delOp.index, delOp.count ?? 1);
       }
     }
     for (const l of this.listeners) {

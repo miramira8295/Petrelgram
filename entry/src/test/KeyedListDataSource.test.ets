@@ -174,5 +174,34 @@ export default function keyedListDataSourceTest() {
       expect(ds.isFresh('1')).assertFalse();
       expect(ds.isFresh('3')).assertFalse();
     });
+
+    it('滑动窗口（头部裁剪+尾部追加）：发增量 DELETE+ADD 而非整表 RELOAD', 0, () => {
+      let clock: number = 1000;
+      const ds = new KeyedListDataSource<Row>('test', (): number => clock);
+      ds.update(rows([1, 2, 3, 4]), idsOf([1, 2, 3, 4]), keysOf([1, 2, 3, 4]));
+      const rec = new Recording();
+      ds.registerDataChangeListener(rec);
+      clock += 1000;
+      ds.update(rows([2, 3, 4, 5]), idsOf([2, 3, 4, 5]), keysOf([2, 3, 4, 5]));
+      expect(rec.batches.join('|')).assertEqual('delete|add');
+      expect(rec.deleted.join(',')).assertEqual('1');
+      expect(rec.addedKeys.join(',')).assertEqual('k5');
+      expect(ds.totalCount()).assertEqual(4);
+      expect(ds.getData(0).id).assertEqual(2);
+      expect(ds.getData(3).id).assertEqual(5);
+      expect(ds.isFresh('5')).assertTrue();
+      expect(ds.isFresh('2')).assertFalse();
+    });
+
+    it('滑动窗口伴随幸存行内容变更：按新下标发 DELETE+ADD+CHANGE', 0, () => {
+      const ds = seeded([1, 2, 3, 4]);
+      const rec = new Recording();
+      ds.registerDataChangeListener(rec);
+      ds.update(rows([3, 4, 5, 6]), idsOf([3, 4, 5, 6]), keysOf([3, 4, 5, 6], 4));
+      expect(rec.batches.join('|')).assertEqual('delete|add|change');
+      expect(rec.deleted.join(',')).assertEqual('2');
+      expect(rec.addedKeys.join(',')).assertEqual('k5,k6');
+      expect(rec.changedIndexes.join(',')).assertEqual('1');
+    });
   });
 }

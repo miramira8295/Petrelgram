@@ -82,6 +82,14 @@ export class GroupCallMessageStore {
     };
   }
 
+  // 小窗无缝恢复时先注入已知消息，避免新建 store 首次空订阅把恢复快照冲白。
+  seedMessages(initial: GroupCallMessageEntry[]): void {
+    if (initial.length === 0 || this.messages.length > 0) {
+      return;
+    }
+    this.messages = initial.slice(-MAX_VISIBLE_MESSAGES);
+  }
+
   subscribeError(listener: GroupCallMessageErrorListener): () => void {
     this.errorListeners = [...this.errorListeners, listener];
     return (): void => {
@@ -162,7 +170,9 @@ export class GroupCallMessageStore {
       (entry: GroupCallMessageEntry): boolean => entry.id === id
     );
     if (existing >= 0) {
-      this.messages[existing] = next;
+      const updated = this.messages.slice();
+      updated[existing] = next;
+      this.messages = updated;
     } else {
       this.messages = [...this.messages, next];
       this.messages.sort((a: GroupCallMessageEntry, b: GroupCallMessageEntry): number =>

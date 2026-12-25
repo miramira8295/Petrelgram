@@ -66,7 +66,7 @@ import { unreadBadgeText } from '../../util/unreadBadge';
 const MICROPHONE_PERMISSION: Permissions = 'ohos.permission.MICROPHONE';
 const CAMERA_PERMISSION: Permissions = 'ohos.permission.CAMERA';
 const MEDIA_RECONNECT_GRACE_MS: number = 8000;
-const MEDIA_HEALTH_INTERVAL_MS: number = 5000;
+const MEDIA_HEALTH_INTERVAL_MS: number = 15000;
 const LOCAL_VIDEO_START_TIMEOUT_MS: number = 20000;
 const CALL_INTERACTION_LIMIT: number = 60;
 const PARTICIPANT_ROW_HEIGHT: number = 60;
@@ -452,6 +452,7 @@ struct LiveStreamViewerPage {
   private store: LiveStreamStore | null = null;
   private participantStore: GroupCallParticipantsStore | null = null;
   private interactionStore: GroupCallMessageStore | null = null;
+  private restoredInteractionMessages: LiveInteractionEntry[] = [];
   private off: (() => void) | null = null;
   private offParticipants: (() => void) | null = null;
   private offInteractionMessages: (() => void) | null = null;
@@ -498,6 +499,9 @@ struct LiveStreamViewerPage {
     new KeyedListDataSource<GroupCallParticipantInfo>('live-participants-fullscreen');
   private interactionData: KeyedListDataSource<LiveInteractionEntry> =
     new KeyedListDataSource<LiveInteractionEntry>('live-interactions');
+  private interactionScrollTimer: number = -1;
+  private interactionScrollSettleTimer: number = -1;
+  private programmaticScrollUntil: number = 0;
   private lastFailedInteractionText: string = '';
   private fullscreenTransitionTimer: number = -1;
   private kbWindow: window.Window | null = null;
@@ -634,6 +638,7 @@ struct LiveStreamViewerPage {
         this.participants = snap.participants.slice();
       }
       if (snap.interactionMessages !== undefined && snap.interactionMessages.length > 0) {
+        this.restoredInteractionMessages = snap.interactionMessages.slice();
         this.interactionMessages = snap.interactionMessages.slice();
       }
     }
@@ -775,9 +780,17 @@ struct LiveStreamViewerPage {
   private onInteractionMessages(messages: GroupCallMessageEntry[]): void {
     const previous = this.interactionMessages;
     const entries: LiveInteractionEntry[] = [];
+    const seenKeys: Set<string> = new Set();
     for (const message of messages) {
       const key = `call:${message.id}`;
+      seenKeys.add(key);
       entries.push(groupMessageInteraction(message, this.interactionArrival(key)));
+    }
+    for (const restored of this.restoredInteractionMessages) {
+      if (!seenKeys.has(restored.key)) {
+        seenKeys.add(restored.key);
+        entries.push(restored);
+      }
     }
     const next = mergeLiveInteractions(entries, CALL_INTERACTION_LIMIT);
     const newCount = this.interactionSnapshotReady
@@ -788,9 +801,47 @@ struct LiveStreamViewerPage {
     this.interactionSnapshotReady = true;
     if (newCount <= 0) { return; }
     if (this.interactionDrawerOpen && this.interactionAtBottom && !this.interactionTouchActive) {
-      setTimeout((): void => this.interactionScroller.scrollEdge(Edge.Bottom), 40);
+      this.scheduleInteractionScrollToBottom(false);
     } else {
       this.interactionUnreadCount += newCount;
+    }
+  }
+
+  private clearInteractionScrollTimers(): void {
+    if (this.interactionScrollTimer !== -1) {
+      clearTimeout(this.interactionScrollTimer);
+      this.interactionScrollTimer = -1;
+    }
+    if (this.interactionScrollSettleTimer !== -1) {
+      clearTimeout(this.interactionScrollSettleTimer);
+      this.interactionScrollSettleTimer = -1;
+    }
+  }
+
+  private scrollInteractionListToTail(): void {
+    if (!this.pageActive || this.interactionMessages.length === 0) { return; }
+    try {
+      this.interactionScroller.scrollToIndex(
+        this.interactionMessages.length - 1, false, ScrollAlign.END
+      );
+    } catch (_) {}
+    this.interactionScroller.scrollEdge(Edge.Bottom);
+  }
+
+  private scheduleInteractionScrollToBottom(doublePass: boolean = false): void {
+    this.programmaticScrollUntil = Date.now() + 420;
+    this.clearInteractionScrollTimers();
+    this.interactionScrollTimer = setTimeout((): void => {
+      this.interactionScrollTimer = -1;
+      if (!this.pageActive || this.interactionTouchActive || !this.interactionAtBottom) { return; }
+      this.scrollInteractionListToTail();
+    }, 32);
+    if (doublePass) {
+      this.interactionScrollSettleTimer = setTimeout((): void => {
+        this.interactionScrollSettleTimer = -1;
+        if (!this.pageActive || this.interactionTouchActive || !this.interactionAtBottom) { return; }
+        this.scrollInteractionListToTail();
+      }, 120);
     }
   }
 
@@ -800,7 +851,7 @@ struct LiveStreamViewerPage {
     this.getUIContext().animateTo({
       duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 220), curve: Curve.EaseOut
     }, (): void => { this.interactionDrawerOpen = true; });
-    setTimeout((): void => this.interactionScroller.scrollEdge(Edge.Bottom), 60);
+    this.scheduleInteractionScrollToBottom(true);
   }
 
   private closeInteractionDrawer(): void {
@@ -813,16 +864,25 @@ struct LiveStreamViewerPage {
     if (offsetY > 54) { this.closeInteractionDrawer(); }
   }
 
-  private refreshInteractionAtBottom(): void {
-    const next = this.interactionMessages.length === 0 || this.interactionScroller.isAtEnd();
-    if (this.interactionAtBottom !== next) { this.interactionAtBottom = next; }
-    if (next && this.interactionUnreadCount !== 0) { this.interactionUnreadCount = 0; }
+  private refreshInteractionAtBottom(scrollDeltaY: number = 0, userDragging: boolean = false): void {
+    if (userDragging && scrollDeltaY < -2) {
+      this.programmaticScrollUntil = 0;
+      if (this.interactionAtBottom) { this.interactionAtBottom = false; }
+      return;
+    }
+    const atEnd: boolean = this.interactionMessages.length === 0 || this.interactionScroller.isAtEnd();
+    if (!atEnd && !this.interactionTouchActive && Date.now() < this.programmaticScrollUntil) {
+      return;
+    }
+    if (this.interactionAtBottom !== atEnd) { this.interactionAtBottom = atEnd; }
+    if (atEnd && this.interactionUnreadCount !== 0) { this.interactionUnreadCount = 0; }
   }
 
   private scrollToInteractionTail(): void {
     this.interactionAtBottom = true;
     this.interactionUnreadCount = 0;
-    this.interactionScroller.scrollEdge(Edge.Bottom);
+    this.programmaticScrollUntil = Date.now() + 420;
+    this.scrollInteractionListToTail();
   }
 
   private callInteractionPresentation(): LiveInteractionPresentation {
@@ -2388,6 +2448,7 @@ struct LiveStreamViewerPage {
     this.recoveryInFlight = false;
     this.clearRecoveryTimer();
     this.clearRecoveryUi();
+    this.clearInteractionScrollTimers();
     if (this.healthTimer !== -1) { clearInterval(this.healthTimer); this.healthTimer = -1; }
     if (!this.leavingForFloating) { liveStreamBackgroundTask.stop(); }
     this.videoSwitchSequence += 1;
@@ -2401,6 +2462,7 @@ struct LiveStreamViewerPage {
     }
     this.interactionStore?.close();
     this.interactionStore = null;
+    this.restoredInteractionMessages = [];
     this.interactionMessages = [];
     if (this.offParticipants !== null) { this.offParticipants(); this.offParticipants = null; }
     if (this.participantStore !== null) { this.participantStore.dispose(); this.participantStore = null; }
@@ -2760,18 +2822,20 @@ struct LiveStreamViewerPage {
         }
         .width('100%').height('100%').cachedCount(4)
         .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-        .maintainVisibleContentPosition(true)
         .edgeEffect(EdgeEffect.Spring).scrollBar(BarState.Off)
         .onTouch((event: TouchEvent): void => {
           if (event.type === TouchType.Down) {
             this.interactionTouchActive = true;
+            this.programmaticScrollUntil = 0;
           } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
             this.interactionTouchActive = false;
             this.refreshInteractionAtBottom();
           }
         })
         .onScrollIndex((): void => this.refreshInteractionAtBottom())
-        .onDidScroll((): void => this.refreshInteractionAtBottom());
+        .onDidScroll((scrollOffset: number, scrollState: ScrollState): void => {
+          this.refreshInteractionAtBottom(scrollOffset, scrollState === ScrollState.Scroll);
+        });
       }
       if (this.interactionUnreadCount > 0) {
         Row({ space: 6 }) {

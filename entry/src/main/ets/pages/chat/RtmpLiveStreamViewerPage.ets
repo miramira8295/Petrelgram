@@ -62,6 +62,7 @@ import { logE, logI } from '../../util/log';
 const STREAM_RECONNECT_GRACE_MS: number = 8000;
 const STREAM_STALL_MS: number = 15000;
 const HEALTH_INTERVAL_MS: number = 4000;
+const GROUP_CALL_POLL_MS: number = 15000;
 const MAX_INTERACTIONS: number = 100;
 
 function interactionKey(message: LiveInteractionEntry): string {
@@ -411,6 +412,11 @@ struct RtmpLiveStreamViewerPage {
   private interactionArrivalOrders: Map<string, number> = new Map();
   private lastFailedInteractionText: string = '';
   private fullscreenTransitionTimer: number = -1;
+  private lastGroupCallPollAt: number = 0;
+  private interactionScrollTimer: number = -1;
+  private interactionScrollSettleTimer: number = -1;
+  private programmaticScrollUntil: number = 0;
+  private restoredGroupCallHydrated: boolean = false;
 
   @Styles
   topActionNormalStyle() {
@@ -593,6 +599,10 @@ struct RtmpLiveStreamViewerPage {
       (state: LiveStreamState): void => this.onLiveState(state)
     );
     this.messageStore = new GroupCallMessageStore(client, getUserStore(), this.groupCallId);
+    if (this.groupCallMessages.length > 0) {
+      this.messageStore.seedMessages(this.groupCallMessages);
+      this.restoredGroupCallHydrated = true;
+    }
     this.offMessages = this.messageStore.subscribe(
       (messages: GroupCallMessageEntry[]): void => this.onMessages(messages)
     );
@@ -610,7 +620,9 @@ struct RtmpLiveStreamViewerPage {
       this.offChannelMessages = this.channelMessageStore.subscribe(
         (messages: MessageEntry[]): void => this.onChannelMessages(messages)
       );
-      this.channelMessageStore.open(undefined, true);
+      // alwaysLatest = true：持有引用计数 openChat 租约确保持续接收频道实时更新，
+      // 且始终只跟最新尾部，绝不被历史未读水位锚定在旧消息处导致新互动被丢弃。
+      this.channelMessageStore.open(undefined, true, false, true);
       this.resolveChannelSendPermission();
     }
     this.startHealthMonitor();
@@ -740,6 +752,7 @@ struct RtmpLiveStreamViewerPage {
       oldSession.clearVideo();
       oldSession.stop();
     }
+    this.channelMessageStore?.suspendOpenChat();
     liveStreamBackgroundTask.stop();
     setLiveStreamKeepScreenOn(this.getUIContext().getHostContext() as common.UIAbilityContext, false);
     this.setMediaStatus(str('lv_resuming'), LIVE_PHASE_RECOVERING);
@@ -770,6 +783,10 @@ struct RtmpLiveStreamViewerPage {
   }
 
   private onMessages(next: GroupCallMessageEntry[]): void {
+    if (this.restoredGroupCallHydrated && next.length === 0) {
+      return;
+    }
+    this.restoredGroupCallHydrated = false;
     this.groupCallMessages = next;
     this.rebuildInteractions();
   }
@@ -833,16 +850,13 @@ struct RtmpLiveStreamViewerPage {
       (!this.isFullscreen || this.fullscreenPanelOpen)) {
       this.interactionAtBottom = true;
       this.interactionUnreadCount = 0;
-      // The List is laid out after the state assignment. A second pass covers
-      // history arriving in the same frame as the live-message snapshot.
-      setTimeout((): void => this.commentScroller.scrollEdge(Edge.Bottom), 20);
-      setTimeout((): void => this.commentScroller.scrollEdge(Edge.Bottom), 90);
+      this.scheduleInteractionScrollToBottom(true);
     }
     if (newEntries.length > 0) {
       const interactionVisible = !this.isFullscreen || this.fullscreenPanelOpen;
       if (interactionVisible && wasAtBottom && !this.interactionTouchActive) {
         this.interactionAtBottom = true;
-        setTimeout((): void => this.commentScroller.scrollEdge(Edge.Bottom), 40);
+        this.scheduleInteractionScrollToBottom(false);
       } else {
         this.interactionAtBottom = false;
         this.interactionUnreadCount += newEntries.length;
@@ -859,16 +873,62 @@ struct RtmpLiveStreamViewerPage {
     }
   }
 
-  private refreshInteractionAtBottom(): void {
-    const next = this.messages.length === 0 || this.commentScroller.isAtEnd();
-    if (this.interactionAtBottom !== next) { this.interactionAtBottom = next; }
-    if (next && this.interactionUnreadCount !== 0) { this.interactionUnreadCount = 0; }
+  private clearInteractionScrollTimers(): void {
+    if (this.interactionScrollTimer !== -1) {
+      clearTimeout(this.interactionScrollTimer);
+      this.interactionScrollTimer = -1;
+    }
+    if (this.interactionScrollSettleTimer !== -1) {
+      clearTimeout(this.interactionScrollSettleTimer);
+      this.interactionScrollSettleTimer = -1;
+    }
+  }
+
+  private scrollCommentListToTail(): void {
+    if (!this.pageActive || this.messages.length === 0) { return; }
+    try {
+      this.commentScroller.scrollToIndex(this.messages.length - 1, false, ScrollAlign.END);
+    } catch (_) {}
+    this.commentScroller.scrollEdge(Edge.Bottom);
+  }
+
+  private scheduleInteractionScrollToBottom(doublePass: boolean = false): void {
+    this.programmaticScrollUntil = Date.now() + 420;
+    this.clearInteractionScrollTimers();
+    this.interactionScrollTimer = setTimeout((): void => {
+      this.interactionScrollTimer = -1;
+      if (!this.pageActive || this.interactionTouchActive || !this.interactionAtBottom) { return; }
+      this.scrollCommentListToTail();
+    }, 32);
+    if (doublePass) {
+      this.interactionScrollSettleTimer = setTimeout((): void => {
+        this.interactionScrollSettleTimer = -1;
+        if (!this.pageActive || this.interactionTouchActive || !this.interactionAtBottom) { return; }
+        this.scrollCommentListToTail();
+      }, 120);
+    }
+  }
+
+  private refreshInteractionAtBottom(scrollDeltaY: number = 0, userDragging: boolean = false): void {
+    if (userDragging && scrollDeltaY < -2) {
+      this.programmaticScrollUntil = 0;
+      if (this.interactionAtBottom) { this.interactionAtBottom = false; }
+      return;
+    }
+    const atEnd: boolean = this.messages.length === 0 || this.commentScroller.isAtEnd();
+    // 程序化跟底动画/尾部插入布局期间，忽略暂时性的 isAtEnd=false 抖动，避免误切断自动跟底。
+    if (!atEnd && !this.interactionTouchActive && Date.now() < this.programmaticScrollUntil) {
+      return;
+    }
+    if (this.interactionAtBottom !== atEnd) { this.interactionAtBottom = atEnd; }
+    if (atEnd && this.interactionUnreadCount !== 0) { this.interactionUnreadCount = 0; }
   }
 
   private scrollToInteractionTail(): void {
     this.interactionAtBottom = true;
     this.interactionUnreadCount = 0;
-    this.commentScroller.scrollEdge(Edge.Bottom);
+    this.programmaticScrollUntil = Date.now() + 420;
+    this.scrollCommentListToTail();
   }
 
   private retryChannelHistory(): void {
@@ -1057,6 +1117,7 @@ struct RtmpLiveStreamViewerPage {
         this.setMediaStatus(str('lv_waiting_host_stream'), LIVE_PHASE_WAITING);
       }
       this.refreshGroupCall('加入完成'); // i18n-exempt: diagnostic trace tag, console only
+      this.channelMessageStore?.refreshLatest();
       this.syncSystemPip();
     }).catch((caught: Error): void => {
       if (!this.isCurrent(session, sequence)) { return; }
@@ -1313,9 +1374,14 @@ struct RtmpLiveStreamViewerPage {
 
   private startHealthMonitor(): void {
     if (this.healthTimer !== -1) { return; }
+    this.lastGroupCallPollAt = Date.now();
     this.healthTimer = setInterval((): void => {
       if (this.pausedForBackground) { return; }
-      this.refreshGroupCall('定时健康检查'); // i18n-exempt: diagnostic trace tag, console only
+      const now: number = Date.now();
+      if (now - this.lastGroupCallPollAt >= GROUP_CALL_POLL_MS) {
+        this.lastGroupCallPollAt = now;
+        this.refreshGroupCall('定时健康检查'); // i18n-exempt: diagnostic trace tag, console only
+      }
       if (!this.hasJoinedOnce || this.state.streams.length === 0) { return; }
       const reference = this.lastPartAt > 0 ? this.lastPartAt : this.joinedAt;
       if (reference > 0 && Date.now() - reference >= STREAM_STALL_MS) {
@@ -1417,11 +1483,15 @@ struct RtmpLiveStreamViewerPage {
       this.pausedForBackground = false;
       setLiveStreamKeepScreenOn(ctx, true);
       liveStreamBackgroundTask.start(ctx, false, false, this.displayTitle());
+      this.channelMessageStore?.resumeOpenChat();
+      this.channelMessageStore?.refreshLatest();
       this.replaceSession('切回前台重连'); // i18n-exempt: diagnostic trace tag, console only
       this.refreshGroupCall('切回前台重连'); // i18n-exempt: diagnostic trace tag, console only
       return;
     }
     liveStreamBackgroundTask.start(ctx, false, false, this.displayTitle());
+    this.channelMessageStore?.resumeOpenChat();
+    this.channelMessageStore?.refreshLatest();
     this.session?.resumeMedia();
     this.restoreSurface();
     this.applyCurrentVideoChannel(true);
@@ -1882,6 +1952,7 @@ struct RtmpLiveStreamViewerPage {
     this.sessionSequence += 1;
     this.clearRecoveryTimer();
     this.clearRecoveryUi();
+    this.clearInteractionScrollTimers();
     if (this.healthTimer !== -1) { clearInterval(this.healthTimer); this.healthTimer = -1; }
     if (this.fullscreenPreviewTimer !== -1) {
       clearTimeout(this.fullscreenPreviewTimer);
@@ -2034,19 +2105,21 @@ struct RtmpLiveStreamViewerPage {
       }
       .width('100%').height('100%').cachedCount(6)
       .padding({ left: 18, right: 18, top: 4, bottom: 8 })
-      .maintainVisibleContentPosition(true)
       .edgeEffect(EdgeEffect.Spring)
       .scrollBar(BarState.Off)
       .onTouch((event: TouchEvent): void => {
         if (event.type === TouchType.Down) {
           this.interactionTouchActive = true;
+          this.programmaticScrollUntil = 0;
         } else if (event.type === TouchType.Up || event.type === TouchType.Cancel) {
           this.interactionTouchActive = false;
           this.refreshInteractionAtBottom();
         }
       })
       .onScrollIndex((): void => this.refreshInteractionAtBottom())
-      .onDidScroll((): void => this.refreshInteractionAtBottom());
+      .onDidScroll((scrollOffset: number, scrollState: ScrollState): void => {
+        this.refreshInteractionAtBottom(scrollOffset, scrollState === ScrollState.Scroll);
+      });
 
       if (this.interactionUnreadCount > 0) {
         Row({ space: 6 }) {
@@ -2436,7 +2509,7 @@ struct RtmpLiveStreamViewerPage {
                     this.fullscreenPanelOpen = true;
                   });
                   if (this.interactionAtBottom) {
-                    setTimeout((): void => this.commentScroller.scrollEdge(Edge.Bottom), 120);
+                    this.scheduleInteractionScrollToBottom(true);
                   }
                 });
               }
