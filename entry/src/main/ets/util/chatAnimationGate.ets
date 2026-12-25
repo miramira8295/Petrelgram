@@ -25,13 +25,26 @@ import {
 export const CHAT_GATE_RELEASE_STAGGER_MS: number = 48;
 
 const chatGate: AnimationGate = new AnimationGate(CHAT_GATE_RELEASE_STAGGER_MS);
+// Staggered sub-gate for visible in-chat TGS stickers so they can start once
+// the push transition visually lands (~260ms) while heavy video/avatar layers
+// stay behind the main 520ms gate. Closing/opening the main gate keeps both in sync.
+const chatStickerGate: AnimationGate = new AnimationGate(CHAT_GATE_RELEASE_STAGGER_MS);
 
 export function setChatAnimationSuspended(next: boolean): void {
   chatGate.setSuspended(next);
+  chatStickerGate.setSuspended(next);
 }
 
 export function chatAnimationSuspended(): boolean {
   return chatGate.isSuspended();
+}
+
+export function setChatStickerAnimationSuspended(next: boolean): void {
+  chatStickerGate.setSuspended(next);
+}
+
+export function chatStickerAnimationSuspended(): boolean {
+  return chatStickerGate.isSuspended();
 }
 
 // 订阅时立刻回调一次当前值：挂载在滑动中途的行不能默认"门是开的"。
@@ -40,17 +53,25 @@ export function subscribeChatAnimationGate(listener: AnimationGateListener,
   return chatGate.subscribe(listener, onScreen);
 }
 
+export function subscribeChatStickerAnimationGate(listener: AnimationGateListener,
+  onScreen?: AnimationGateOnScreen): () => void {
+  return chatStickerGate.subscribe(listener, onScreen);
+}
+
 // 名额腾出来了：叫醒因为超预算被推迟的视图（只有 lottie 那条路有名额的概念）。
 export function wakeChatAnimationListeners(): void {
   chatGate.wake();
+  chatStickerGate.wake();
 }
 
 // ---- 仅供单测 ----
 export function setChatGateTimersForTest(nextSchedule: AnimationGateSchedule,
   nextCancel: AnimationGateCancel): void {
   chatGate.setTimersForTest(nextSchedule, nextCancel);
+  chatStickerGate.setTimersForTest(nextSchedule, nextCancel);
 }
 
 export function resetChatAnimationGateForTest(): void {
   chatGate.resetForTest();
+  chatStickerGate.resetForTest();
 }

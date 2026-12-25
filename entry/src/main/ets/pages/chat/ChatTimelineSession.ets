@@ -6,6 +6,7 @@ import { animateToUI } from '../../util/uiContext';
 import { PreparedMessageKeyCache } from '../../util/preparedMessageKeyCache';
 import { OneShotFrameCallback as ChatPageFrameCallback } from '../../util/oneShotFrameCallback';
 import { setStickerDecodePaused } from '../../services/AlphaStickerStore';
+import { setChatStickerAnimationSuspended } from '../../util/chatAnimationGate';
 import { initialMessageViewportRows, nextInitialMessageRevealCount, stageInitialMessageGroups, initialTailRevealTarget } from '../../util/initialMessageStage';
 import { ANCHOR_UNREAD, InitialAnchor, initialAnchorOf } from '../../util/initialAnchor';
 import { ScrollAnchorController } from './ScrollAnchorController';
@@ -121,6 +122,7 @@ export interface ChatTimelineBindings {
   cancelImeFollow: () => void;
   onListViewportHeightChange: (oldHeight: number, height: number) => void;
   onComposerListScroll: (stopped: boolean) => void;
+  onTimelineDidScroll?: (offset: number) => void;
 }
 
 export interface PreparedMessageBubble {
@@ -1335,6 +1337,7 @@ export class ChatTimelineSession {
         bindings.syncReturnState?.();
       }
       bindings.flash.syncFlashRect();
+      bindings.onTimelineDidScroll?.(offset);
       if (state === ScrollState.Scroll) {
         this.accumulateNewerDrag(offset);
       }
@@ -2002,6 +2005,10 @@ export class ChatTimelineSession {
 
   chatTgsResumeTimer: number = -1;
 
+  chatStickerEarlyTimer: number = -1;
+
+  initialChatTgsDeadlineAt: number = 0;
+
   // 隐藏那一刻"屏幕最上面那条消息是哪条、它在哪个高度"。
   //
   // 必须在隐藏时就记：恢复时再拿 curStartIdx 去索引数据集，隐藏期间若发生过
@@ -2041,12 +2048,25 @@ export class ChatTimelineSession {
   // 守卫是它的内部机件，页面只经 invalidate() 作废，见该文件文件头。
   anchor: ScrollAnchorController = new ScrollAnchorController();
 
+  cancelChatStickerEarlyTimer(): void {
+    if (this.chatStickerEarlyTimer !== -1) {
+      clearTimeout(this.chatStickerEarlyTimer);
+      this.chatStickerEarlyTimer = -1;
+    }
+  }
+
   pauseChatTgsForScroll(): void {
+    if (this.chatStickerEarlyTimer !== -1) {
+      clearTimeout(this.chatStickerEarlyTimer);
+      this.chatStickerEarlyTimer = -1;
+    }
+    this.initialChatTgsDeadlineAt = 0;
     this.chatTgsScrollActive = true;
     this.bindings?.syncChatTgsGate();
   }
 
   scheduleChatTgsResume(delayMs: number = 140): void {
+    this.cancelChatStickerEarlyTimer();
     if (this.chatTgsResumeTimer !== -1) {
       clearTimeout(this.chatTgsResumeTimer);
     }
@@ -2054,6 +2074,7 @@ export class ChatTimelineSession {
     this.bindings?.syncChatTgsGate();
     this.chatTgsResumeTimer = setTimeout((): void => {
       this.chatTgsResumeTimer = -1;
+      this.initialChatTgsDeadlineAt = 0;
       this.chatTgsStageSettling = false;
       this.bindings?.syncChatTgsGate();
       if (!shatterWarmRequested) {
@@ -2180,10 +2201,28 @@ export class ChatTimelineSession {
     );
   }
 
-  // 首次进页时等 HdsNavDestination ~600ms 推入转场彻底落定后再放开动态头像/TGS 贴纸解码与播放，
-  // 避免在推页转场后半程与尾帧集中起播造成 GPU 冲顶与收尾掉帧。
+  // 首次进页时保持动态头像/视频在 520ms 保护闸之后放行；同时不再被
+  // onShown + finishInitialMessageStage 二次重置拉长，并让轻量的可见 TGS 贴纸在
+  // ~260ms 视觉滑入落定后错峰先开，避免 520ms 那一刻所有重负载同帧撞车。
   scheduleInitialChatTgsResume(): void {
-    this.scheduleChatTgsResume(520);
+    const now: number = Date.now();
+    const keepExisting: boolean =
+      this.chatTgsResumeTimer !== -1 && this.initialChatTgsDeadlineAt > now;
+    if (!keepExisting) {
+      this.initialChatTgsDeadlineAt = now + 520;
+      this.scheduleChatTgsResume(520);
+    }
+    if (this.chatStickerEarlyTimer === -1) {
+      const earlyAt: number = this.initialChatTgsDeadlineAt - 520 + 260;
+      const earlyDelayMs: number = Math.max(0, earlyAt - now);
+      this.chatStickerEarlyTimer = setTimeout((): void => {
+        this.chatStickerEarlyTimer = -1;
+        if (this.pageVisible && !this.initialMessageStageActive && !this.chatTgsScrollActive &&
+          !(this.bindings?.viewerOpen() ?? false)) {
+          setChatStickerAnimationSuspended(false);
+        }
+      }, earlyDelayMs);
+    }
   }
 
   finishInitialMessageStage(groups: AlbumGroup[]): void {
@@ -3146,6 +3185,11 @@ export class ChatTimelineSession {
     setStickerDecodePaused(false);
     this.invalidateScrollWork();
     this.cancelInitialMessageTransitionSettle();
+    if (this.chatStickerEarlyTimer !== -1) {
+      clearTimeout(this.chatStickerEarlyTimer);
+      this.chatStickerEarlyTimer = -1;
+    }
+    this.initialChatTgsDeadlineAt = 0;
     if (this.chatTgsResumeTimer !== -1) {
       clearTimeout(this.chatTgsResumeTimer);
       this.chatTgsResumeTimer = -1;

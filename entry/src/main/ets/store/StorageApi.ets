@@ -6,6 +6,7 @@ import {
   canDestructiveCacheActionProceed, ensureProtectedChats, protectedChatIds
 } from './ProtectedChatsStore';
 import { clearTopicCustomEmojiCache } from './ForumTopicsStore';
+import { clearPremiumEffectPathCache } from '../util/premiumStickerEffect';
 import { common } from '@kit.AbilityKit';
 import { logE } from '../util/log';
 
@@ -264,6 +265,7 @@ export async function clearCacheAndGetFreedBytes(explicitExclude?: number[]): Pr
   const exclude: number[] = resolveExcludeIds(explicitExclude);
   const result = await getTdClient().send(buildCacheCleanupRequest([], 0, true, exclude), 60000);
   clearTopicCustomEmojiCache();
+  clearPremiumEffectPathCache();
   return safeNumber(result['size']);
 }
 
@@ -279,6 +281,7 @@ export async function clearCacheSelection(
   );
   if (affectsTopicCustomEmojiCache(category)) {
     clearTopicCustomEmojiCache();
+    clearPremiumEffectPathCache();
   }
   return { remainingSize: safeNumber(result['size']), remainingCount: safeNumber(result['count']) };
 }
@@ -299,6 +302,7 @@ export async function clearCacheSelectionAndGetFreed(
   );
   if (affectsTopicCustomEmojiCache(category)) {
     clearTopicCustomEmojiCache();
+    clearPremiumEffectPathCache();
   }
   const rawSize = result['size'] as number | undefined;
   const freedKnown: boolean = rawSize !== undefined && Number.isFinite(rawSize) && rawSize >= 0;
@@ -419,6 +423,7 @@ export async function applyCacheLimit(limitBytes: number, context?: common.Conte
     }
     await getTdClient().send(buildCacheTrimRequest(limitBytes, protectedChatIds()) as TdRequest, 60000);
     clearTopicCustomEmojiCache();
+    clearPremiumEffectPathCache();
   } catch (e) {
     const error = e as TdError;
     logE(`StorageApi.applyCacheLimit failed: ${error.message}`);

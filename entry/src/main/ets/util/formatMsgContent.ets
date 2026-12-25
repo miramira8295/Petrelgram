@@ -93,6 +93,8 @@ export interface MsgContent {
   stickerLocalPath?: string; // already downloaded TGS/WEBM sticker source
   stickerInitialProgress?: number;
   stickerInitialActive?: boolean;
+  premiumAnimationFileId?: number;
+  premiumAnimationLocalPath?: string;
   contactPhone?: string;
   contactFirstName?: string;
   contactLastName?: string;
@@ -1576,6 +1578,13 @@ function stickerMsgContent(sticker: TdObject | undefined): MsgContent | null {
     const knownAnimated = isTgs || isWebm;
     const sourceState: LocalFileState = localFileState(stickerFile);
     const thumbState: LocalFileState = localFileState(thumbFile);
+    const fullType = sticker !== undefined ? (sticker['full_type'] as TdObject | undefined) : undefined;
+    const fullTypeName = fullType !== undefined ? ((fullType['@type'] as string | undefined) ?? '') : '';
+    const premAnimFile = fullType !== undefined && fullTypeName === 'stickerFullTypeRegular'
+      ? (fullType['premium_animation'] as TdObject | undefined) : undefined;
+    const premAnimFileId: number = premAnimFile !== undefined
+      ? ((premAnimFile['id'] as number | undefined) ?? 0) : 0;
+    const premAnimState: LocalFileState = localFileState(premAnimFile);
     // Unknown future formats must not be handed to the WEBM decoder. A raster
     // thumbnail is still a valid, stable fallback.
     const fileId = isWebp ? stickerFileId : thumbFileId;
@@ -1597,7 +1606,9 @@ function stickerMsgContent(sticker: TdObject | undefined): MsgContent | null {
         photoInitialActive: isWebp ? sourceState.active : thumbState.active,
         stickerLocalPath: knownAnimated ? sourceState.path : '',
         stickerInitialProgress: knownAnimated ? sourceState.progress : 0,
-        stickerInitialActive: knownAnimated ? sourceState.active : false
+        stickerInitialActive: knownAnimated ? sourceState.active : false,
+        premiumAnimationFileId: premAnimFileId,
+        premiumAnimationLocalPath: premAnimFileId !== 0 ? premAnimState.path : ''
       };
     }
     // No renderable file at all → the sticker's emoji, big and bare.

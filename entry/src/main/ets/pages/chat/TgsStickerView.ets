@@ -56,6 +56,7 @@ export struct TgsStickerView {
   @Param panelGated: boolean = false;
   // 播一次并定格在最后一帧（骰子/老虎机结果动画的官方语义），不循环。
   @Param playOnce: boolean = false;
+  @Param mirrorX: boolean = false;
   @Param onFailed: () => void = (): void => {};
   private env: ChatEnvMirror = chatEnv;
   @Local failed: boolean = false;
@@ -80,6 +81,9 @@ export struct TgsStickerView {
 
   @Monitor('tgsPath', 'replayToken')
   onTgsPathChanged(): void {
+    if (this.useNative()) {
+      return;
+    }
     this.loadSeq++;
     this.stopAnim();
     this.disposed = false;
@@ -370,6 +374,7 @@ export struct TgsStickerView {
           chatTimeline: this.chatTimeline,
           panelGated: this.panelGated,
           playOnce: this.playOnce,
+          mirrorX: this.mirrorX,
           loop: this.playOnce ? false : (this.powerCategory === 'sticker' ? this.env.stickerLoop : true),
           onFailed: (): void => {
             logW('TgsStickerView: native render failed, falling back to lottie');
@@ -378,13 +383,14 @@ export struct TgsStickerView {
         });
       } else if (this.powerSuspended()) {
         if (this.thumbPath !== '') {
-          StickerPoster({ path: this.thumbPath, boxWidth: this.boxWidth, boxHeight: this.boxHeight });
+          StickerPoster({ path: this.thumbPath, boxWidth: this.boxWidth, boxHeight: this.boxHeight, mirrorX: this.mirrorX });
         }
       } else if ((this.failed || this.budgetDeferred) && this.thumbPath !== '') {
-        StickerPoster({ path: this.thumbPath, boxWidth: this.boxWidth, boxHeight: this.boxHeight });
+        StickerPoster({ path: this.thumbPath, boxWidth: this.boxWidth, boxHeight: this.boxHeight, mirrorX: this.mirrorX });
       } else {
         Canvas(this.ctx)
           .width(this.boxWidth).height(this.boxHeight)
+          .scale({ x: this.mirrorX ? -1 : 1, y: 1 })
           .onReady(() => {
             this.canvasReady = true;
             if (this.visible && !this.animationSuspended()) {

@@ -66,6 +66,7 @@ export struct DrawnMenuSticker {
     DrawnMenuMedia({ path: this.path(), mini: this.msg.photoMini,
       sourceKey: `menu-sticker:${this.msg.rowId}:${this.msg.stickerFileId}:${this.msg.photoFileId}`,
       boxWidth: this.boxWidth, boxHeight: this.boxHeight, contain: true,
-      alternative: this.msg.text || '◇' });
+      alternative: this.msg.text || '◇' })
+      .scale({ x: (!this.msg.isOutgoing && (this.msg.premiumAnimationFileId ?? 0) > 0) ? -1 : 1, y: 1 });
   }
 }

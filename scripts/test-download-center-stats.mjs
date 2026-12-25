@@ -54,6 +54,7 @@ function fixture() {
   const host = vm.createContext({
     getTdClient: () => client, forgetCachedMedia: noOp, stopBackgroundCache: async () => {}, isBackgroundCaching: () => false,
     clearTopicCustomEmojiCache: () => { emojiCacheClears++; },
+    clearPremiumEffectPathCache: noOp,
     cacheRecordFor: () => undefined, pruneUnprotectedCacheRecords: noOp,
     canDestructiveCacheActionProceed: () => true, ensureProtectedChats: async () => true,
     isCacheFileProtected: () => false, otherProtectedSourceForFile: () => 0,

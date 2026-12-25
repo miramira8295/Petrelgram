@@ -15,6 +15,7 @@ export struct StickerPoster {
   @Param boxWidth: number = 0;
   @Param boxHeight: number = 0;
   @Param fit: ImageFit = ImageFit.Contain;
+  @Param mirrorX: boolean = false;
   // 同一个贴纸在重渲染时会重造 spec 对象 → 子组件 @Param 换引用 → 整棵图片子树重设。
   private imageCache: CachedImageSpecCache = new CachedImageSpecCache();
 
@@ -22,10 +23,12 @@ export struct StickerPoster {
     if (this.path.startsWith('/')) {
       CachedImage({ spec: this.imageCache.prepare({
         path: this.path, boxWidth: this.boxWidth, boxHeight: this.boxHeight, fit: this.fit
-      }) });
+      }) })
+        .scale({ x: this.mirrorX ? -1 : 1, y: 1 });
     } else if (this.path !== '') {
       Image(this.path).draggable(false)
-        .width(this.boxWidth).height(this.boxHeight).objectFit(this.fit);
+        .width(this.boxWidth).height(this.boxHeight).objectFit(this.fit)
+        .scale({ x: this.mirrorX ? -1 : 1, y: 1 });
     }
   }
 }

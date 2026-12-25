@@ -141,6 +141,7 @@ function fixture() {
     newerGate:{armed:true},maybeTrimWindow:noop,updateFloatDate:noop,pauseChatTgsForScroll:noop,resumeChatTgsAfterScroll:noop,
     finishInitialMessageStageForInteraction:noop,clearSelfSendFollow:noop});
   Object.assign(t.bindings,{topCard:{onPinnedUserScroll:noop},flash:{cancelFlash:noop,syncFlashRect:noop},
+    onTimelineDidScroll:noop,
     playSlot:{setViewportCenter:noop,setScrolling:noop,armSettle:noop},translation:{onListSettled:noop}});
   const surface = p.surfaceBindingsForTest();
   function viewport(height) {

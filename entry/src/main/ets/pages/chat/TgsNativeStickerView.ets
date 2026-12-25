@@ -15,6 +15,7 @@ import {
 } from '../../util/tgsPlayback';
 import { stickerFrameClock } from '../../util/stickerFrameClock';
 import { subscribeAnimationGateFor } from '../../util/stickerPanelGate';
+import { subscribeChatStickerAnimationGate } from '../../util/chatAnimationGate';
 import { subscribeSenderAnimationPark } from '../../util/senderAnimationPark';
 import { logE, logW } from '../../util/log';
 import { forgetPlayedOnce, markPlayedOnce, playedOnce } from '../../util/stickerPlayedOnce';
@@ -101,8 +102,12 @@ export struct TgsNativeStickerView {
   @Param panelGated: boolean = false;
   @Param playOnce: boolean = false;
   @Param loop: boolean = true;
+  @Param bypassChatGate: boolean = false;
+  @Param mirrorX: boolean = false;
+  @Param passthroughTouch: boolean = false;
   // 原生这条路走不通（没编进来 / 文件解析失败）时通知调用方退回 lottie。
   @Param onFailed: () => void = (): void => {};
+  @Param onFinished: () => void = (): void => {};
   // Notify only after the first successful Canvas draw of this source/replay.
   @Param onWorking: () => void = (): void => {};
 
@@ -139,18 +144,28 @@ export struct TgsNativeStickerView {
   private seq: number = 0;
   private readonly nodeId: string = `tgs_sticker_${++nextTgsStickerNodeSeq}`;
   private frameCache: Map<number, image.PixelMap> = new Map<number, image.PixelMap>();
+  private finishedNotified: boolean = false;
+  private lastHandledReplayToken: number = 0;
 
   private attachGates(): void {
+    if (this.bypassChatGate) {
+      return;
+    }
     if ((this.chatTimeline || this.panelGated) && this.unsubGate === null) {
       // 第二个参数让闸门排开闸先后：屏幕上的先放（见 util/chatAnimationGate）。
-      this.unsubGate = subscribeAnimationGateFor(this.panelGated, (suspended: boolean): void => {
+      const useStickerSubGate: boolean = this.chatTimeline && !this.panelGated &&
+        (this.powerCategory === 'sticker' || this.powerCategory === 'emojiChat');
+      const gateCb = (suspended: boolean): void => {
         this.chatGateSuspended = suspended;
         if (suspended) {
           this.stopPump();     // 定格在当前帧，不清画布
         } else {
           this.maybeStart();
         }
-      }, (): boolean => this.visible);
+      };
+      this.unsubGate = useStickerSubGate
+        ? subscribeChatStickerAnimationGate(gateCb, (): boolean => this.visible)
+        : subscribeAnimationGateFor(this.panelGated, gateCb, (): boolean => this.visible);
     }
     if (this.chatTimeline && this.unsubPark === null) {
       this.unsubPark = subscribeSenderAnimationPark((parked: boolean): void => {
@@ -198,6 +213,11 @@ export struct TgsNativeStickerView {
 
   aboutToAppear(): void {
     this.disposed = false;
+    this.finishedNotified = false;
+    this.lastHandledReplayToken = this.replayToken;
+    if (this.bypassChatGate) {
+      this.visible = true;
+    }
     this.attachGates();
     this.open();
   }
@@ -222,8 +242,25 @@ export struct TgsNativeStickerView {
   // 一个新数组，按引用判会让老虎机每隔几秒重摇一遍（2026-10-10）。
   @Monitor('replayToken')
   onReplayRequested(): void {
-    if (this.replayToken <= 0 || !this.playOnce) { return; }
-    forgetPlayedOnce(this.playKey);
+    if (this.replayToken <= 0 || this.replayToken === this.lastHandledReplayToken) {
+      return;
+    }
+    this.lastHandledReplayToken = this.replayToken;
+    if (this.playOnce) {
+      if (this.playKey !== '') {
+        forgetPlayedOnce(this.playKey);
+      }
+      this.resetForNewSource();
+      return;
+    }
+    if (this.loop && this.handle !== 0 && !this.failed) {
+      this.startedAt = 0;
+      this.lastRequestMs = -1;
+      this.lastIndex = -1;
+      this.finishedNotified = false;
+      this.maybeStart();
+      return;
+    }
     this.resetForNewSource();
   }
 
@@ -270,6 +307,7 @@ export struct TgsNativeStickerView {
 
   aboutToReuse(): void {
     this.disposed = false;
+    this.finishedNotified = false;
     this.attachGates();
     this.resetForNewSource();
   }
@@ -288,6 +326,11 @@ export struct TgsNativeStickerView {
     this.lastIndex = -1;
     this.painted = false;
     this.failed = false;
+    this.finishedNotified = false;
+    this.lastHandledReplayToken = this.replayToken;
+    if (this.bypassChatGate) {
+      this.visible = true;
+    }
     this.open();
   }
 
@@ -371,7 +414,7 @@ export struct TgsNativeStickerView {
   private suspended(): boolean {
     return tgsPowerSuspended(this.env, this.powerCategory)
       || (this.chatTimeline && this.pageParked)
-      || ((this.chatTimeline || this.panelGated) && this.chatGateSuspended);
+      || (!this.bypassChatGate && (this.chatTimeline || this.panelGated) && this.chatGateSuspended);
   }
 
   private effectiveFps(): number {
@@ -413,6 +456,11 @@ export struct TgsNativeStickerView {
       this.totalFrames = info.totalFrames;
       this.sourceFps = info.frameRate > 0 ? info.frameRate : 60;
       this.maybeStart();
+      if (this.chatTimeline && this.chatGateSuspended && !this.pageParked &&
+        this.loop && !this.playOnce && !this.disposed && !this.rendering &&
+        !tgsPowerSuspended(this.env, this.powerCategory) && !this.frameCache.has(0)) {
+        this.warmFirstFrame(token);
+      }
     }).catch((e: Error): void => {
       this.openTicket = null;
       if (this.disposed || token !== this.seq) {
@@ -422,6 +470,44 @@ export struct TgsNativeStickerView {
       this.failed = true;
       this.onFailed();
     });
+  }
+
+  private warmFirstFrame(token: number): void {
+    if (this.handle === 0 || this.rendering || this.frameCache.has(0)) {
+      return;
+    }
+    this.rendering = true;
+    queueTgsRenderTicketed(this.handle, 0, this.currentRenderTicket()).then((result: TgsRenderResult): void => {
+      this.rendering = false;
+      const frame: image.PixelMap | null = result.frame;
+      if (this.disposed || token !== this.seq || this.pageParked || !this.loop || this.playOnce) {
+        if (frame !== null) {
+          frame.release();
+        }
+        return;
+      }
+      if (!result.skipped && frame !== null && !this.frameCache.has(0) &&
+        this.frameCache.size < TGS_FRAME_CACHE_MAX) {
+        this.frameCache.set(0, frame);
+      } else if (frame !== null) {
+        frame.release();
+      }
+      if (!this.suspended() && this.visible) {
+        this.maybeStart();
+      }
+    }).catch((): void => {
+      this.rendering = false;
+      if (!this.disposed && !this.suspended() && this.visible) {
+        this.maybeStart();
+      }
+    });
+  }
+
+  private notifyFinishedOnce(): void {
+    if (!this.finishedNotified) {
+      this.finishedNotified = true;
+      this.onFinished();
+    }
   }
 
   private close(): void {
@@ -542,6 +628,7 @@ export struct TgsNativeStickerView {
       }
       this.stopPump();
       this.releaseSlot();
+      this.notifyFinishedOnce();
       return;   // 定格在最后一帧
     }
     const index: number = tgsFrameIndexAt(elapsed, this.sourceFps, this.totalFrames, looping, step);
@@ -588,6 +675,7 @@ export struct TgsNativeStickerView {
     const step: number = tgsFrameStep(this.sourceFps, fps);
     if (!looping && tgsFinished(elapsed, this.sourceFps, this.totalFrames)) {
       this.releaseSlot();
+      this.notifyFinishedOnce();
       return;   // 定格在最后一帧
     }
     const index: number = tgsFrameIndexAt(elapsed, this.sourceFps, this.totalFrames, looping, step);
@@ -671,7 +759,15 @@ export struct TgsNativeStickerView {
     const first: boolean = !this.painted;
     try {
       this.ctx.clearRect(0, 0, this.boxWidth, this.boxHeight);
-      this.ctx.drawImage(frame, 0, 0, this.boxWidth, this.boxHeight);
+      if (this.mirrorX) {
+        this.ctx.save();
+        this.ctx.translate(this.boxWidth, 0);
+        this.ctx.scale(-1, 1);
+        this.ctx.drawImage(frame, 0, 0, this.boxWidth, this.boxHeight);
+        this.ctx.restore();
+      } else {
+        this.ctx.drawImage(frame, 0, 0, this.boxWidth, this.boxHeight);
+      }
       this.painted = true;
     } catch (e) {
       logE(`TgsNativeStickerView draw failed: ${e}`);
@@ -695,10 +791,12 @@ export struct TgsNativeStickerView {
     Stack() {
       // 第一帧画出来之前先顶着缩略图，避免一块空白。
       if (!this.painted && this.thumbPath !== '') {
-        StickerPoster({ path: this.thumbPath, boxWidth: this.boxWidth, boxHeight: this.boxHeight });
+        StickerPoster({ path: this.thumbPath, boxWidth: this.boxWidth, boxHeight: this.boxHeight, mirrorX: this.mirrorX });
       }
       Canvas(this.ctx)
         .width(this.boxWidth).height(this.boxHeight)
+        .enabled(!this.passthroughTouch)
+        .hitTestBehavior(this.passthroughTouch ? HitTestMode.None : HitTestMode.Default)
         .onReady((): void => {
           this.canvasReady = true;
           this.maybeStart();
@@ -706,7 +804,12 @@ export struct TgsNativeStickerView {
     }
     .id(this.nodeId)
     .width(this.boxWidth).height(this.boxHeight)
+    .enabled(!this.passthroughTouch)
+    .hitTestBehavior(this.passthroughTouch ? HitTestMode.None : HitTestMode.Default)
     .onVisibleAreaChange([0.01], (isVisible: boolean, ratio: number): void => {
+      if (this.bypassChatGate) {
+        return;
+      }
       const next: boolean = isVisible && ratio > 0;
       if (this.visible === next) {
         return;
