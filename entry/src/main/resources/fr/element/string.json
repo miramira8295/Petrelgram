@@ -18679,6 +18679,42 @@
     {
       "name": "lg_qr_step2_fmt",
       "value": "Ouvrez Paramètres → Appareils → %s"
+    },
+    {
+      "name": "hms_push_title",
+      "value": "Push système Huawei"
+    },
+    {
+      "name": "hms_push_subtitle",
+      "value": "Transfère les notifications via le relais vers Huawei Push Kit pour les recevoir même lorsque l’application est fermée."
+    },
+    {
+      "name": "hms_push_enable",
+      "value": "Activer le push système Huawei"
+    },
+    {
+      "name": "hms_consent_title",
+      "value": "Activer le push système Huawei"
+    },
+    {
+      "name": "hms_consent_body",
+      "value": "Cette version peut transférer les notifications Telegram via le relais vers Huawei Push Kit afin qu’elles arrivent même lorsque l’application est fermée.\n\n• Pour afficher les notifications système, le relais déchiffre les aperçus uniquement pour une livraison immédiate et ne conserve aucun message.\n• Ce canal est facultatif et modifiable à tout moment dans Paramètres › Notifications › Paramètres push."
+    },
+    {
+      "name": "hms_consent_accept",
+      "value": "Accepter et activer"
+    },
+    {
+      "name": "hms_consent_later",
+      "value": "Plus tard"
+    },
+    {
+      "name": "hms_push_enabled_toast",
+      "value": "Push système Huawei activé"
+    },
+    {
+      "name": "hms_push_enable_failed",
+      "value": "Échec de l’activation. Réessayez dans les paramètres push."
     }
   ]
 }

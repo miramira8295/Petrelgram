@@ -7,8 +7,8 @@ import { newSubKey } from './MeowPushRegistration';
 import { hmsSubKeyToAdopt } from '../util/pushSubKeyMigration';
 import { registerWebPush, setWebPushChannel, WebPushConfig } from './WebPushRegistration';
 import {
-  KEY_HMS_PUSH_TOKEN, KEY_HMS_SUBKEY, KEY_MEOW_SUBKEY,
-  KEY_WEBPUSH_ACCEPTED, KEY_WEBPUSH_AUTH, KEY_WEBPUSH_ENABLED,
+  KEY_HMS_CONSENT_DISMISSED, KEY_HMS_PUSH_TOKEN, KEY_HMS_SUBKEY, KEY_MEOW_SUBKEY,
+  KEY_WEBPUSH_ACCEPTED, KEY_WEBPUSH_AUTH, KEY_WEBPUSH_CHANNEL, KEY_WEBPUSH_ENABLED,
   KEY_WEBPUSH_ENDPOINT, KEY_WEBPUSH_MODE, KEY_WEBPUSH_P256DH, setBoolean, setString
 } from '../store/AppSettings';
 import { logE, logI, logW } from '../util/log';
@@ -110,6 +110,44 @@ export function needsHmsRegistration(storedToken: string, freshToken: string, en
   return storedToken !== freshToken;
 }
 
+export interface HmsConsentPromptInput {
+  relayConfigured: boolean;
+  accepted: boolean;
+  dismissed: boolean;
+  tokenAvailable: boolean;
+}
+
+// 首页一次性华为推送同意弹窗的显示判据（纯函数，便于单测）：
+// 仅在配置了中转、设备能拿到 HMS Push Token（官方签名包 + 有效 client_id）、
+// 且用户既没同意过也没处理过引导时弹出一次；点过一次后永不再弹。
+export function shouldPromptHmsConsent(input: HmsConsentPromptInput): boolean {
+  return input.relayConfigured && !input.accepted && !input.dismissed && input.tokenAvailable;
+}
+
+export function hmsRelayConfigured(): boolean {
+  return pushRelayBase.trim() !== '';
+}
+
+export async function checkHmsConsentPromptEligible(): Promise<boolean> {
+  const relayConfigured: boolean = hmsRelayConfigured();
+  const accepted: boolean = (AppStorage.get<boolean>(KEY_WEBPUSH_ACCEPTED) ?? false) === true;
+  const dismissed: boolean = (AppStorage.get<boolean>(KEY_HMS_CONSENT_DISMISSED) ?? false) === true;
+  if (!relayConfigured || accepted || dismissed) {
+    logI(`[HMS] consent prompt skipped: relay=${relayConfigured} accepted=${accepted} dismissed=${dismissed}`);
+    return false;
+  }
+  const tokenResult: HmsTokenResult = await fetchHmsToken();
+  const eligible: boolean = shouldPromptHmsConsent({
+    relayConfigured,
+    accepted,
+    dismissed,
+    tokenAvailable: tokenResult.available
+  });
+  logI(`[HMS] consent prompt check: eligible=${eligible} tokenAvailable=${tokenResult.available}`
+    + (tokenResult.available ? '' : ` err=${tokenResult.errorCode}:${tokenResult.errorMessage}`));
+  return eligible;
+}
+
 function authHeader(): Record<string, string> {
   const header: Record<string, string> = { 'Content-Type': 'application/json' };
   if (pushRelayToken !== '') {
@@ -187,13 +225,15 @@ async function postHmsRegistration(subKey: string, pushToken: string): Promise<H
 // **整个流程静默失败**：它跑在登录就绪的回调里，任何一步出问题都只记日志。
 // 用户没配中转、中转没开华为通道、设备取不到 token——三种都是正常状态，不该
 // 弹任何东西。真正需要用户知道的场景在设置页里显示。
-export async function ensureHmsPushRegistered(client: TdClient): Promise<boolean> {
+export async function ensureHmsPushRegistered(
+  client: TdClient, forceSwitch: boolean = false
+): Promise<boolean> {
   // **进门先记一笔。**
   //
   // 原来这里的早退没有任何日志，结果排查时分不清"根本没被调用"和"调用了但中转
   // 没配"——两者的下一步完全不同（前者查登录回调有没有触发，后者查
   // ApiCredentials），而现象都是"日志里什么都没有"。一条 info 就把这个岔口消掉。
-  logI(`[HMS] ensure start, relay configured=${pushRelayBase !== ''}`);
+  logI(`[HMS] ensure start, relay configured=${pushRelayBase !== ''}, forceSwitch=${forceSwitch}`);
   if (pushRelayBase === '') {
     return false;
   }
@@ -201,12 +241,21 @@ export async function ensureHmsPushRegistered(client: TdClient): Promise<boolean
   //
   // 这条通道会把设备推送 token 交给中转，而它原来是"登录就绪就自动注册"——用户
   // 从没在推送设置页点过同意，却已经有一台第三方服务器拿到了他的设备推送标识
-  // （2026-11-05 隐私扫描的第一号问题）。现在统一以推送设置页那个同意标记为准：
-  // 没点过就不注册，点了以后由 WebPushPage.acceptConsent 立刻补一次。
+  // （2026-11-05 隐私扫描的第一号问题）。现在统一以同意标记为准：没点过就不注册，
+  // 点了以后由首页引导弹窗或 WebPushPage 立刻补一次。
   if ((AppStorage.get<boolean>(KEY_WEBPUSH_ACCEPTED) ?? false) !== true) {
     logI('[HMS] skipped: push consent not given');
     return false;
   }
+  const storedToken: string = AppStorage.get<string>(KEY_HMS_PUSH_TOKEN) ?? '';
+  const storedEnabled: boolean = (AppStorage.get<boolean>(KEY_WEBPUSH_ENABLED) ?? false) === true;
+  const storedChannel: string = AppStorage.get<string>(KEY_WEBPUSH_CHANNEL) ?? '';
+  // 用户曾经开启过 HMS 后在推送设置页手动关闭或切换到其它通道时，下次冷启动不再强行切回。
+  if (!forceSwitch && storedToken !== '' && (!storedEnabled || (storedChannel !== '' && storedChannel !== WEBPUSH_MODE_HMS))) {
+    logI(`[HMS] skipped: user switched away (enabled=${storedEnabled}, channel=${storedChannel})`);
+    return false;
+  }
+
   const tokenResult: HmsTokenResult = await fetchHmsToken();
   if (!tokenResult.available) {
     // 未签名包必然走到这里，不是故障，用 info 而不是 error。
@@ -214,11 +263,28 @@ export async function ensureHmsPushRegistered(client: TdClient): Promise<boolean
     return false;
   }
 
-  const storedToken: string = AppStorage.get<string>(KEY_HMS_PUSH_TOKEN) ?? '';
   const endpoint: string = AppStorage.get<string>(KEY_WEBPUSH_ENDPOINT) ?? '';
-  if (!needsHmsRegistration(storedToken, tokenResult.token, endpoint)) {
-    logI('[HMS] device token unchanged, skipping re-registration');
-    return true;
+  const storedP256dh: string = AppStorage.get<string>(KEY_WEBPUSH_P256DH) ?? '';
+  const storedAuth: string = AppStorage.get<string>(KEY_WEBPUSH_AUTH) ?? '';
+  const reuseStoredRelay: boolean = !forceSwitch
+    && storedChannel === WEBPUSH_MODE_HMS
+    && !needsHmsRegistration(storedToken, tokenResult.token, endpoint)
+    && storedP256dh !== ''
+    && storedAuth !== '';
+  if (reuseStoredRelay) {
+    // Token 没变，不需要重复请求中转（避免打满中转注册限流桶）；但仍需向当前
+    // Telegram 账号补调一次 registerDevice，确保切账号/重登/重启后服务端绑定有效。
+    const existingConfig: WebPushConfig = {
+      endpoint: endpoint, p256dh: storedP256dh, auth: storedAuth
+    };
+    try {
+      const receiverId: string = await registerWebPush(client, existingConfig);
+      logI(`[HMS] device token unchanged, Telegram registerDevice refreshed, receiver id ${receiverId}`);
+      return true;
+    } catch (e) {
+      logE(`[HMS] Telegram registerDevice refresh failed: ${JSON.stringify(e)}`);
+      return false;
+    }
   }
 
   let parsed: HmsRegisterResponse;
@@ -254,6 +320,7 @@ export async function ensureHmsPushRegistered(client: TdClient): Promise<boolean
     setString(KEY_WEBPUSH_MODE, WEBPUSH_MODE_HMS);
     setWebPushChannel(WEBPUSH_MODE_HMS);
     setBoolean(KEY_WEBPUSH_ENABLED, true);
+    setBoolean(KEY_HMS_CONSENT_DISMISSED, true);
     logI(`[HMS] push registered, receiver id ${receiverId}`);
     return true;
   } catch (e) {

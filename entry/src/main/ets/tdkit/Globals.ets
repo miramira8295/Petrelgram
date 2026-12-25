@@ -47,7 +47,7 @@ import { resetChatPositions } from '../util/chatResume';
 import { resetChatViewportGeometry } from '../util/chatViewportGeometry';
 import {
   KEY_MEOW_AUTH, KEY_MEOW_ENDPOINT, KEY_MEOW_NICKNAME, KEY_MEOW_P256DH, KEY_WEBPUSH_AUTH, KEY_WEBPUSH_CHANNEL,
-  KEY_WEBPUSH_ENABLED, KEY_WEBPUSH_ENDPOINT, KEY_WEBPUSH_MODE, KEY_WEBPUSH_P256DH
+  KEY_WEBPUSH_ENABLED, KEY_WEBPUSH_ENDPOINT, KEY_WEBPUSH_MODE, KEY_WEBPUSH_P256DH, settingsReady
 } from '../store/AppSettings';
 import { StoryStore } from '../store/StoryStore';
 import { DirectMessagesTopicHub, DirectMessagesTopicStore } from '../store/DirectMessagesTopicStore';
@@ -458,27 +458,40 @@ export function waitForConnection(timeoutMs: number = 20000): Promise<boolean> {
 
 // device token 是按账号注册的：切账号或重启后都要对当前账号重新注册一次，
 // 否则新账号根本没订阅，用户却看到开关是开着的。
-function reregisterWebPush(client: TdClient): void {
-  // **先试华为通道，再回到已保存的配置。**
-  //
-  // 顺序是有意的：能取到设备 token 就说明这台机器装的是我们自己签的包，华为
-  // 通道对它可用，那条路由系统弹通知、应用被杀也能到，体验优于 MeoW。取不到就
-  // 什么都不做（未签名包必然如此），照旧走下面已保存的那份配置。
-  //
-  // 不 await：这里在 AuthStage.Ready 的回调里，登录流程不该等一次网络往返。
-  // ensureHmsPushRegistered 内部全程静默失败，不会把异常漏出来。
-  // 上次注销时中转没删掉的 MeoW 映射顺手再删一次（issue #196），与注册互不相干。
-  retryPendingMeowRelayDelete().catch((e: Object): void => {
-    logE(`MeoW pending relay delete threw: ${JSON.stringify(e)}`);
-  });
-  ensureHmsPushRegistered(client).then((ok: boolean): void => {
-    if (ok) {
+function reregisterWebPush(targetClient: TdClient): void {
+  // **必须先等 initSettings() 把磁盘首选项灌进 AppStorage**。
+  // 冷启动时 TDLib 的 AuthStage.Ready 经常早于异步 preferences 加载到达，
+  // 不等的话 KEY_WEBPUSH_ACCEPTED / KEY_WEBPUSH_ENABLED 全是默认值 false，
+  // 会把已同意的 HMS 和已配置的 WebPush 全部跳过。
+  settingsReady().then((): void => {
+    if (client !== targetClient || !runtimeReady) {
       return;
     }
-    reregisterStoredWebPush(client);
+    // **先试华为通道，再回到已保存的配置。**
+    //
+    // 顺序是有意的：能取到设备 token 就说明这台机器装的是我们自己签的包，华为
+    // 通道对它可用，那条路由系统弹通知、应用被杀也能到，体验优于 MeoW。取不到就
+    // 什么都不做（未签名包必然如此），照旧走下面已保存的那份配置。
+    //
+    // 不 await：这里在 AuthStage.Ready 的回调里，登录流程不该等一次网络往返。
+    // ensureHmsPushRegistered 内部全程静默失败，不会把异常漏出来。
+    // 上次注销时中转没删掉的 MeoW 映射顺手再删一次（issue #196），与注册互不相干。
+    retryPendingMeowRelayDelete().catch((e: Object): void => {
+      logE(`MeoW pending relay delete threw: ${JSON.stringify(e)}`);
+    });
+    ensureHmsPushRegistered(targetClient).then((ok: boolean): void => {
+      if (ok || client !== targetClient) {
+        return;
+      }
+      reregisterStoredWebPush(targetClient);
+    }).catch((e: Object): void => {
+      logE(`HMS push registration threw: ${JSON.stringify(e)}`);
+      if (client === targetClient) {
+        reregisterStoredWebPush(targetClient);
+      }
+    });
   }).catch((e: Object): void => {
-    logE(`HMS push registration threw: ${JSON.stringify(e)}`);
-    reregisterStoredWebPush(client);
+    logE(`reregisterWebPush settingsReady failed: ${JSON.stringify(e)}`);
   });
 }
 

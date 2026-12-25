@@ -1,6 +1,6 @@
 import { describe, expect, it } from '@ohos/hypium';
 import {
-  buildHmsRegisterBody, needsHmsRegistration, parseHmsRegisterResponse
+  buildHmsRegisterBody, needsHmsRegistration, parseHmsRegisterResponse, shouldPromptHmsConsent
 } from '../main/ets/services/HmsRelayRegistration';
 
 export default function hmsRelayRegistrationTest() {
@@ -66,6 +66,26 @@ export default function hmsRelayRegistrationTest() {
       // 清过数据、或者上一次落盘只成功了一半。endpoint 是真正起作用的那个，
       // 它空着就等于没注册。
       expect(needsHmsRegistration('SAME', 'SAME', '')).assertTrue();
+    });
+
+    it('首页一次性华为推送同意弹窗：仅在支持 HMS 且未表态时弹一次', 0, () => {
+      expect(shouldPromptHmsConsent({
+        relayConfigured: true, accepted: false, dismissed: false, tokenAvailable: true
+      })).assertTrue();
+      // 点过同意或暂不开启后永不再弹
+      expect(shouldPromptHmsConsent({
+        relayConfigured: true, accepted: true, dismissed: false, tokenAvailable: true
+      })).assertFalse();
+      expect(shouldPromptHmsConsent({
+        relayConfigured: true, accepted: false, dismissed: true, tokenAvailable: true
+      })).assertFalse();
+      // 未签名包取不到 token 或未配中转时不弹
+      expect(shouldPromptHmsConsent({
+        relayConfigured: true, accepted: false, dismissed: false, tokenAvailable: false
+      })).assertFalse();
+      expect(shouldPromptHmsConsent({
+        relayConfigured: false, accepted: false, dismissed: false, tokenAvailable: true
+      })).assertFalse();
     });
   });
 }

@@ -49,6 +49,30 @@ function checkPushRelayCredentials(modulePath: string, strict: boolean): void {
   }
 }
 
+function extractModuleClientId(moduleJsonSource: string): string {
+  const match = /"name"\s*:\s*"client_id"\s*,\s*"value"\s*:\s*"([^"]*)"/.exec(moduleJsonSource);
+  return match ? match[1].trim() : '';
+}
+
+function checkHmsClientId(modulePath: string, strict: boolean): void {
+  const moduleJsonPath = path.join(modulePath, 'src/main/module.json5');
+  if (!fs.existsSync(moduleJsonPath)) {
+    return;
+  }
+  const source = fs.readFileSync(moduleJsonPath, 'utf8');
+  const clientId = extractModuleClientId(source);
+  if (clientId === '') {
+    const msg =
+      '[Petrelgram] client_id metadata is empty in entry/src/main/module.json5; ' +
+      'Huawei Push Kit (HMS) token registration will fail in this build. ' +
+      'Fill in the AGC client_id locally (git clean filter keeps it out of commits) before publishing.';
+    if (strict) {
+      throw new Error(msg);
+    }
+    console.warn(`WARNING: ${msg}`);
+  }
+}
+
 // A phone rejects the entire HAP if it requests this permission without the
 // signing profile's ACL. Enable it only for builds signed with that entitlement.
 hvigor.afterNodeEvaluate(node => {
@@ -65,8 +89,12 @@ hvigor.afterNodeEvaluate(node => {
 
   const buildMode = hvigor.getParameter().getExtParam('buildMode');
   const requirePushRelay = hvigor.getParameter().getExtParam('petrelRequirePushRelay') === 'true';
+  const requireHmsClientId = hvigor.getParameter().getExtParam('petrelRequireHmsClientId') === 'true';
   if (buildMode === 'release' || requirePushRelay) {
     checkPushRelayCredentials(node.getNodePath(), requirePushRelay);
+  }
+  if (buildMode === 'release' || requireHmsClientId) {
+    checkHmsClientId(node.getNodePath(), requireHmsClientId);
   }
 });
 

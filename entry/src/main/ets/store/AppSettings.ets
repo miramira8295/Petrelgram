@@ -273,6 +273,8 @@ export const KEY_IN_APP_BANNER_ENABLED: string = 'inAppBannerEnabled';
 // 这条链路会把消息预览明文交给用户自建的服务器，不能默默生效。
 export const KEY_WEBPUSH_ENABLED: string = 'webPushEnabled';
 export const KEY_WEBPUSH_ACCEPTED: string = 'webPushAccepted';
+// 首页华为推送一次性的同意引导是否已处理（点过「同意并开启」「暂不开启」或关掉弹窗后置真，永不重复弹）。
+export const KEY_HMS_CONSENT_DISMISSED: string = 'hmsConsentDismissed';
 export const KEY_WEBPUSH_ENDPOINT: string = 'webPushEndpoint';
 export const KEY_WEBPUSH_P256DH: string = 'webPushP256dh';
 export const KEY_WEBPUSH_AUTH: string = 'webPushAuth';
@@ -485,6 +487,7 @@ const DATA_BOOLEAN_FALSE_DEFAULTS: string[] = [
   KEY_ROW_SWIPE_ACTIONS,
   KEY_WEBPUSH_ENABLED,
   KEY_WEBPUSH_ACCEPTED,
+  KEY_HMS_CONSENT_DISMISSED,
   KEY_BG_PLAY_VIDEO,
   KEY_AUTOSAVE_PRIVATE,
   KEY_AUTOSAVE_GROUP,

@@ -18679,6 +18679,42 @@
     {
       "name": "lg_qr_step2_fmt",
       "value": "Ayarlar → Cihazlar → %s yoluna gidin"
+    },
+    {
+      "name": "hms_push_title",
+      "value": "Huawei Sistem Bildirimi"
+    },
+    {
+      "name": "hms_push_subtitle",
+      "value": "Uygulama kapalıyken bile anında bildirim almak için bildirimleri aktarıcı üzerinden Huawei Push Kit’e iletir."
+    },
+    {
+      "name": "hms_push_enable",
+      "value": "Huawei Sistem Bildirimini Etkinleştir"
+    },
+    {
+      "name": "hms_consent_title",
+      "value": "Huawei Sistem Bildirimini Etkinleştir"
+    },
+    {
+      "name": "hms_consent_body",
+      "value": "Bu sürüm, uygulama kapalıyken bile uyarı alabilmeniz için Telegram bildirimlerini aktarıcı üzerinden Huawei Push Kit’e iletebilir.\n\n• Sistem bildirimi göstermek için aktarıcı yalnızca anlık iletim amacıyla mesaj önizlemesini çözer ve sohbetleri saklamaz.\n• İsteğe bağlıdır; Ayarlar › Bildirimler › Push ayarları bölümünden istediğiniz zaman değiştirebilirsiniz."
+    },
+    {
+      "name": "hms_consent_accept",
+      "value": "Kabul Et ve Etkinleştir"
+    },
+    {
+      "name": "hms_consent_later",
+      "value": "Şimdi Değil"
+    },
+    {
+      "name": "hms_push_enabled_toast",
+      "value": "Huawei Sistem Bildirimi etkinleştirildi"
+    },
+    {
+      "name": "hms_push_enable_failed",
+      "value": "Etkinleştirilemedi. Push ayarlarından tekrar deneyin."
     }
   ]
 }

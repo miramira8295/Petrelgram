@@ -22,13 +22,17 @@ import { CodePage } from './login/CodePage';
 import { PasswordPage } from './login/PasswordPage';
 import { RegisterPage } from './login/RegisterPage';
 import { loginStageTransition } from './login/LoginUiParts';
-import { overlayBackdropBlur } from '../util/overlayMaterial';
+import { containerBlur, overlayBackdropBlur, overlayMaterial } from '../util/overlayMaterial';
 import { QrLoginPage } from './login/QrLoginPage';
 import { MainScreen } from './main/MainScreen';
 import { MainScreenPoolHost } from './main/MainScreenPoolHost';
 import { globalReusePoolAvailable } from '../util/messageReusePool';
 import { handleIncomingLink, normalizeTgScheme, parseOpenMessageLink } from '../util/deepLink';
-import { COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../util/theme';
+import {
+  COLOR_ON_PRIMARY, COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY
+} from '../util/theme';
+import { checkHmsConsentPromptEligible, ensureHmsPushRegistered } from '../services/HmsRelayRegistration';
+import { KEY_HMS_CONSENT_DISMISSED, KEY_WEBPUSH_ACCEPTED, setBoolean, settingsReady } from '../store/AppSettings';
 import { refreshNetworkState } from '../services/NetworkStateService';
 import { logChatNavFailure, navigateToChat } from '../util/chatNav';
 import { getTdClient } from '../tdkit/Globals';
@@ -104,6 +108,10 @@ struct Index {
   private offConn: (() => void) | null = null;
   private connReady: boolean = false;
   private deepLinkTimer: number = -1;
+  @State private hmsConsentShown: boolean = false;
+  @State private hmsConsentBusy: boolean = false;
+  private hmsPromptChecked: boolean = false;
+  private hmsConsentTimer: number = -1;
 
   aboutToAppear(): void {
     installPipFallbackViewer();
@@ -134,6 +142,10 @@ struct Index {
     if (this.shareReadFailureTimer !== -1) {
       clearTimeout(this.shareReadFailureTimer);
       this.shareReadFailureTimer = -1;
+    }
+    if (this.hmsConsentTimer !== -1) {
+      clearTimeout(this.hmsConsentTimer);
+      this.hmsConsentTimer = -1;
     }
     if (this.offAuth !== null) {
       this.offAuth();
@@ -194,6 +206,7 @@ struct Index {
         const hostCtx = this.getUIContext().getHostContext() as common.UIAbilityContext;
         resumeBackgroundCachesOnce(hostCtx);
         uploadKeepAlive.bind(hostCtx, getTdClient());
+        this.scheduleHmsConsentCheck();
       } else if (s === AuthStage.LoggedOut) {
         setAppAuthReady(false);
         // 真退登：无条件抹掉磁盘上的名单并收起系统分享抽屉，避免浮在登录页之上。
@@ -505,6 +518,10 @@ struct Index {
       clearTimeout(this.shareReadFailureTimer);
       this.shareReadFailureTimer = -1;
     }
+    if (this.hmsConsentTimer !== -1) {
+      clearTimeout(this.hmsConsentTimer);
+      this.hmsConsentTimer = -1;
+    }
     const uri = this.pendingDeepLink;
     this.pendingDeepLink = '';
     handleIncomingLink(this.getUIContext().getHostContext() as common.UIAbilityContext, uri);
@@ -748,5 +765,93 @@ struct Index {
       top: (this.stage === AuthStage.Ready || isStartupStage(this.stage, this.tdAccountSwitching))
         ? 0 : this.topSafe
     })
+    .bindSheet($$this.hmsConsentShown, this.hmsConsentSheet(), {
+      height: SheetSize.FIT_CONTENT,
+      backgroundColor: COLOR_SURFACE,
+      blurStyle: containerBlur('dialog'),
+      systemMaterial: overlayMaterial('dialog'),
+      onWillDismiss: (action: DismissSheetAction): void => {
+        if (this.hmsConsentBusy) { return; }
+        setBoolean(KEY_HMS_CONSENT_DISMISSED, true);
+        action.dismiss();
+      }
+    })
+  }
+
+  private scheduleHmsConsentCheck(): void {
+    if (this.hmsPromptChecked) {
+      return;
+    }
+    this.hmsPromptChecked = true;
+    if (this.hmsConsentTimer !== -1) {
+      clearTimeout(this.hmsConsentTimer);
+    }
+    // 延后 900ms 等待首屏启动转场落定，避免在登录/启动画面上抢弹。
+    this.hmsConsentTimer = setTimeout((): void => {
+      this.hmsConsentTimer = -1;
+      if (this.stage !== AuthStage.Ready || this.showShareSheet) {
+        return;
+      }
+      settingsReady().then((): Promise<boolean> => checkHmsConsentPromptEligible())
+        .then((eligible: boolean): void => {
+          if (!eligible || this.stage !== AuthStage.Ready || this.showShareSheet) {
+            return;
+          }
+          this.hmsConsentShown = true;
+        }).catch((e: Object): void => {
+          logW(`[HMS] consent prompt check threw: ${JSON.stringify(e)}`);
+        });
+    }, 900);
+  }
+
+  private dismissHmsConsent(): void {
+    if (this.hmsConsentBusy) {
+      return;
+    }
+    setBoolean(KEY_HMS_CONSENT_DISMISSED, true);
+    this.hmsConsentShown = false;
+  }
+
+  private acceptHmsConsent(): void {
+    if (this.hmsConsentBusy) {
+      return;
+    }
+    this.hmsConsentBusy = true;
+    setBoolean(KEY_WEBPUSH_ACCEPTED, true);
+    setBoolean(KEY_HMS_CONSENT_DISMISSED, true);
+    ensureHmsPushRegistered(getTdClient(), true).then((ok: boolean): void => {
+      this.hmsConsentBusy = false;
+      this.hmsConsentShown = false;
+      showToast(ok ? str('hms_push_enabled_toast') : str('hms_push_enable_failed'), 2400);
+    }).catch((): void => {
+      this.hmsConsentBusy = false;
+      this.hmsConsentShown = false;
+      showToast(str('hms_push_enable_failed'), 2400);
+    });
+  }
+
+  @Builder
+  private hmsConsentSheet() {
+    Column({ space: 14 }) {
+      Text($r('app.string.hms_consent_title'))
+        .fontSize(18).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
+      Text($r('app.string.hms_consent_body'))
+        .fontSize(13).fontColor(COLOR_TEXT_SECONDARY).lineHeight(20);
+      Row({ space: 10 }) {
+        Button($r('app.string.hms_consent_later'))
+          .fontSize(15).layoutWeight(1).height(44)
+          .backgroundColor(COLOR_PAGE_BG).fontColor(COLOR_TEXT_PRIMARY)
+          .enabled(!this.hmsConsentBusy)
+          .onClick((): void => { this.dismissHmsConsent(); });
+        Button(this.hmsConsentBusy ? $r('app.string.processing') : $r('app.string.hms_consent_accept'))
+          .fontSize(15).layoutWeight(1).height(44)
+          .backgroundColor(COLOR_PRIMARY).fontColor(COLOR_ON_PRIMARY)
+          .enabled(!this.hmsConsentBusy)
+          .onClick((): void => { this.acceptHmsConsent(); });
+      }.width('100%').margin({ top: 4 });
+    }
+    .width('100%')
+    .padding({ left: 20, right: 20, top: 20, bottom: 24 })
+    .alignItems(HorizontalAlign.Start);
   }
 }

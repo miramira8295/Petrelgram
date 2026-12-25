@@ -18679,6 +18679,42 @@
     {
       "name": "lg_qr_step2_fmt",
       "value": "सेटिंग्स → डिवाइस → %s पर जाएं"
+    },
+    {
+      "name": "hms_push_title",
+      "value": "Huawei सिस्टम पुश"
+    },
+    {
+      "name": "hms_push_subtitle",
+      "value": "ऐप बंद होने पर भी तुरंत सूचना पाने के लिए पुश रिले के माध्यम से Huawei Push Kit पर अलर्ट भेजता है।"
+    },
+    {
+      "name": "hms_push_enable",
+      "value": "Huawei सिस्टम पुश चालू करें"
+    },
+    {
+      "name": "hms_consent_title",
+      "value": "Huawei सिस्टम पुश चालू करें"
+    },
+    {
+      "name": "hms_consent_body",
+      "value": "यह बिल्ड Telegram सूचनाओं को पुश रिले के जरिए Huawei Push Kit तक भेज सकता है ताकि ऐप बंद होने पर भी अलर्ट मिलें।\n\n• सिस्टम सूचना दिखाने के लिए रिले केवल तुरंत डिलीवरी हेतु संदेश पूर्वावलोकन को डिक्रिप्ट करता है और चैट सहेजता नहीं है।\n• यह वैकल्पिक चैनल है जिसे आप सेटिंग्स › सूचनाएं › पुश सेटिंग्स में कभी भी बदल सकते हैं।"
+    },
+    {
+      "name": "hms_consent_accept",
+      "value": "सहमत हों और चालू करें"
+    },
+    {
+      "name": "hms_consent_later",
+      "value": "अभी नहीं"
+    },
+    {
+      "name": "hms_push_enabled_toast",
+      "value": "Huawei सिस्टम पुश चालू हो गया"
+    },
+    {
+      "name": "hms_push_enable_failed",
+      "value": "चालू नहीं हो सका। कृपया पुश सेटिंग्स में फिर से प्रयास करें।"
     }
   ]
 }

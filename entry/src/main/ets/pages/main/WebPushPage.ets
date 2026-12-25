@@ -6,9 +6,9 @@ import {
   COLOR_PAGE_BG, COLOR_PRIMARY, COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_ON_PRIMARY
 } from '../../util/theme';
 import {
-  KEY_MEOW_NICKNAME, KEY_MEOW_SECRET, KEY_WEBPUSH_ACCEPTED, KEY_WEBPUSH_AUTH, KEY_WEBPUSH_CHANNEL,
-  KEY_WEBPUSH_ENABLED, KEY_WEBPUSH_ENDPOINT, KEY_WEBPUSH_MODE, KEY_WEBPUSH_P256DH, WEBPUSH_MODE_CUSTOM,
-  WEBPUSH_MODE_MEOW, setBoolean, setString
+  KEY_HMS_CONSENT_DISMISSED, KEY_MEOW_NICKNAME, KEY_MEOW_SECRET, KEY_WEBPUSH_ACCEPTED, KEY_WEBPUSH_AUTH,
+  KEY_WEBPUSH_CHANNEL, KEY_WEBPUSH_ENABLED, KEY_WEBPUSH_ENDPOINT, KEY_WEBPUSH_MODE, KEY_WEBPUSH_P256DH,
+  WEBPUSH_MODE_CUSTOM, WEBPUSH_MODE_MEOW, setBoolean, setString
 } from '../../store/AppSettings';
 import {
   ParsedSubscription, SUBSCRIPTION_JSON_HINT, WebPushConfig, WebPushValidation,
@@ -20,7 +20,9 @@ import {
   getMeowSubKey, meowRelayEnabled, resolveWebPushMode, startMeowRegistration
 } from '../../services/MeowPushRegistration';
 import { HuaweiPushResult, registerHuaweiPush } from '../../services/HuaweiPushRegistration';
-import { ensureHmsPushRegistered } from '../../services/HmsRelayRegistration';
+import {
+  HmsTokenResult, WEBPUSH_MODE_HMS, ensureHmsPushRegistered, fetchHmsToken, hmsRelayConfigured
+} from '../../services/HmsRelayRegistration';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
@@ -103,6 +105,11 @@ struct WebPushPage {
   @State hwTokenLine: string = '';
   @State hwResultLine: string = '';
   @State hwErrorLine: string = '';
+  @State hmsAvailable: boolean = false;
+  @State hmsBusy: boolean = false;
+  @State hmsStatusText: string = '';
+  @State hmsStatusOk: boolean = false;
+  private consentTarget: string = WEBPUSH_MODE_CUSTOM;
 
   aboutToAppear(): void {
     this.endpoint = this.storedEndpoint;
@@ -111,6 +118,15 @@ struct WebPushPage {
     if (this.registeredChannel() === WEBPUSH_MODE_CUSTOM && this.storedEndpoint !== '') {
       this.statusOk = true;
       this.statusText = str('wp_enabled');
+    }
+    if (this.hmsRegistered()) {
+      this.hmsStatusOk = true;
+      this.hmsStatusText = str('wp_enabled');
+    }
+    if (hmsRelayConfigured()) {
+      fetchHmsToken().then((res: HmsTokenResult): void => {
+        this.hmsAvailable = res.available;
+      }).catch((): void => {});
     }
     // 停留在用户上次用的模式；从没选过时默认落到 MeoW，但 MeoW 未配置中转
     // 地址时永远回落到手工模式（见 resolveWebPushMode 注释）。
@@ -135,6 +151,53 @@ struct WebPushPage {
     return this.registeredChannel() === WEBPUSH_MODE_CUSTOM;
   }
 
+  private hmsRegistered(): boolean {
+    return this.registeredChannel() === WEBPUSH_MODE_HMS;
+  }
+
+  private onHmsEnableClick(): void {
+    if (this.hmsBusy) {
+      return;
+    }
+    if (!this.accepted) {
+      this.consentTarget = WEBPUSH_MODE_HMS;
+      this.consentShown = true;
+      return;
+    }
+    this.enableHmsPush();
+  }
+
+  private enableHmsPush(): void {
+    if (this.hmsBusy) {
+      return;
+    }
+    this.hmsBusy = true;
+    this.hmsStatusText = str('wp_registering');
+    ensureHmsPushRegistered(getTdClient(), true).then((ok: boolean): void => {
+      this.hmsBusy = false;
+      this.hmsStatusOk = ok;
+      this.hmsStatusText = ok ? str('wp_enabled') : str('hms_push_enable_failed');
+    }).catch((): void => {
+      this.hmsBusy = false;
+      this.hmsStatusOk = false;
+      this.hmsStatusText = str('hms_push_enable_failed');
+    });
+  }
+
+  private disableHmsPush(): void {
+    if (this.hmsBusy) {
+      return;
+    }
+    this.hmsBusy = true;
+    setBoolean(KEY_WEBPUSH_ENABLED, false);
+    setWebPushChannel('');
+    deregisterWebPush(getTdClient()).then((error: string): void => {
+      this.hmsStatusOk = false;
+      this.hmsStatusText = error !== '' ? str('wp_deregister_failed', error) : str('wp_deregistered');
+      this.hmsBusy = false;
+    });
+  }
+
   private setMode(next: string): void {
     if (this.mode === next) {
       return;
@@ -154,6 +217,7 @@ struct WebPushPage {
     }
     if (!this.accepted) {
       // 未读过说明：先弹说明，开关保持关闭，接受后由 acceptConsent 打开。
+      this.consentTarget = WEBPUSH_MODE_CUSTOM;
       this.consentShown = true;
       return;
     }
@@ -163,10 +227,18 @@ struct WebPushPage {
   private acceptConsent(): void {
     this.consentShown = false;
     setBoolean(KEY_WEBPUSH_ACCEPTED, true);
+    setBoolean(KEY_HMS_CONSENT_DISMISSED, true);
+    if (this.consentTarget === WEBPUSH_MODE_HMS) {
+      this.enableHmsPush();
+      return;
+    }
     // 同意之后先试华为通道：它走系统推送，应用被杀了也能到，比手动配置那条好。
     // 拿不到（未签名包、中转没开华为通道）再回到原来的手动流程。
-    ensureHmsPushRegistered(getTdClient()).then((ok: boolean): void => {
-      if (!ok) {
+    ensureHmsPushRegistered(getTdClient(), true).then((ok: boolean): void => {
+      if (ok) {
+        this.hmsStatusOk = true;
+        this.hmsStatusText = str('wp_enabled');
+      } else {
         this.saveAndRegister();
       }
     }).catch((): void => { this.saveAndRegister(); });
@@ -513,6 +585,38 @@ struct WebPushPage {
     Stack({ alignContent: Alignment.Top }) {
       Scroll() {
         Column({ space: 12 }) {
+          if (this.hmsAvailable) {
+            Column({ space: 8 }) {
+              Text($r('app.string.hms_push_title'))
+                .fontSize(15).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+                .width('100%');
+              Text($r('app.string.hms_push_subtitle'))
+                .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).lineHeight(18)
+                .width('100%');
+              if (this.hmsRegistered()) {
+                Button(this.hmsBusy ? $r('app.string.processing') : $r('app.string.wp_deregister'))
+                  .fontSize(15).width('100%').height(44)
+                  .backgroundColor(COLOR_PAGE_BG).fontColor('#FF3B30')
+                  .enabled(!this.hmsBusy)
+                  .onClick((): void => this.disableHmsPush());
+              } else {
+                Button(this.hmsBusy ? $r('app.string.processing') : $r('app.string.hms_push_enable'))
+                  .fontSize(15).width('100%').height(44)
+                  .backgroundColor(COLOR_PRIMARY).fontColor(COLOR_ON_PRIMARY)
+                  .enabled(!this.hmsBusy)
+                  .onClick((): void => this.onHmsEnableClick());
+              }
+              if (this.hmsStatusText !== '') {
+                Text(this.hmsStatusText)
+                  .fontSize(12).lineHeight(17)
+                  .fontColor(this.hmsStatusOk ? COLOR_PRIMARY : '#FF3B30')
+                  .width('100%');
+              }
+            }
+            .width('100%').padding(16)
+            .backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS);
+          }
+
           // MeoW 入口只在这台构建配置了中转地址时出现；未配置的构建（比如 clone
           // 仓库、用模板生成 ApiCredentials.ets 的人）永远只看到手工模式，
           // 不出现任何切换控件。

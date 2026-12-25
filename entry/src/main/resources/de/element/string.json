@@ -18679,6 +18679,42 @@
     {
       "name": "lg_qr_step2_fmt",
       "value": "Gehe zu Einstellungen → Geräte → %s"
+    },
+    {
+      "name": "hms_push_title",
+      "value": "Huawei System-Push"
+    },
+    {
+      "name": "hms_push_subtitle",
+      "value": "Leitet Benachrichtigungen über das Relay an Huawei Push Kit weiter, damit Hinweise auch bei geschlossener App ankommen."
+    },
+    {
+      "name": "hms_push_enable",
+      "value": "Huawei System-Push aktivieren"
+    },
+    {
+      "name": "hms_consent_title",
+      "value": "Huawei System-Push aktivieren"
+    },
+    {
+      "name": "hms_consent_body",
+      "value": "Dieser Build kann Telegram-Benachrichtigungen über das Push-Relay an Huawei Push Kit weiterleiten, sodass Hinweise auch bei geschlossener App ankommen.\n\n• Für Systembenachrichtigungen entschlüsselt das Relay Nachrichtenvorschauen ausschließlich zur sofortigen Zustellung und speichert keine Chats.\n• Dies ist ein optionaler Kanal, der jederzeit unter Einstellungen › Benachrichtigungen › Push-Einstellungen geändert werden kann."
+    },
+    {
+      "name": "hms_consent_accept",
+      "value": "Zustimmen & aktivieren"
+    },
+    {
+      "name": "hms_consent_later",
+      "value": "Nicht jetzt"
+    },
+    {
+      "name": "hms_push_enabled_toast",
+      "value": "Huawei System-Push aktiviert"
+    },
+    {
+      "name": "hms_push_enable_failed",
+      "value": "Aktivierung fehlgeschlagen. Bitte in den Push-Einstellungen erneut versuchen."
     }
   ]
 }

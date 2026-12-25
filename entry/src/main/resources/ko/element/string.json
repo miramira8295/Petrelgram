@@ -18679,6 +18679,42 @@
     {
       "name": "lg_qr_step2_fmt",
       "value": "설정 → 기기 → %s 이동"
+    },
+    {
+      "name": "hms_push_title",
+      "value": "Huawei 시스템 푸시"
+    },
+    {
+      "name": "hms_push_subtitle",
+      "value": "푸시 릴레이를 통해 Huawei Push Kit으로 전달하여 앱이 종료되어도 알림을 즉시 수신합니다."
+    },
+    {
+      "name": "hms_push_enable",
+      "value": "Huawei 시스템 푸시 켜기"
+    },
+    {
+      "name": "hms_consent_title",
+      "value": "Huawei 시스템 푸시 알림 켜기"
+    },
+    {
+      "name": "hms_consent_body",
+      "value": "푸시 릴레이를 통해 Telegram 알림을 Huawei Push Kit으로 전달하여 앱이 닫혀 있어도 즉시 알림을 받을 수 있습니다.\n\n• 시스템 알림을 표시하기 위해 릴레이 서버는 즉시 전달 용도로만 메시지 미리보기를 복호화하며 대화 내용은 저장하지 않습니다.\n• 선택 기능으로, 설정 › 알림 및 소리 › 푸시 설정에서 언제든 변경할 수 있습니다."
+    },
+    {
+      "name": "hms_consent_accept",
+      "value": "동의 및 켜기"
+    },
+    {
+      "name": "hms_consent_later",
+      "value": "나중에"
+    },
+    {
+      "name": "hms_push_enabled_toast",
+      "value": "Huawei 시스템 푸시가 켜졌습니다"
+    },
+    {
+      "name": "hms_push_enable_failed",
+      "value": "Huawei 시스템 푸시 활성화에 실패했습니다. 푸시 설정에서 다시 시도해 주세요"
     }
   ]
 }
