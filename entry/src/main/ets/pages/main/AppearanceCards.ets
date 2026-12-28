@@ -26,6 +26,8 @@ import { ColorPickerSheet } from '../common/ColorPickerSheet';
 import { str } from '../../util/strings';
 import { logE } from '../../util/log';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
+import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 
 const CARD_RADIUS: number = 14;
 const ROW_H: number = 48;
@@ -66,6 +68,7 @@ export struct BubbleColorsCard {
   @StorageProp(KEY_BUBBLE_OUT_HEX_DARK) outDark: string = '';
   @StorageProp(KEY_BUBBLE_IN_HEX) inLight: string = '';
   @StorageProp(KEY_BUBBLE_IN_HEX_DARK) inDark: string = '';
+  @StorageProp(KEY_WIDTH_BREAKPOINT) private widthBp: number = WIDTH_BP_SM;
   @State pickerOpen: boolean = false;
   @State pickerKey: string = '';
 
@@ -167,7 +170,8 @@ export struct BubbleColorsCard {
     }
     .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
     .bindSheet($$this.pickerOpen, this.sheet(), {
-      height: SheetSize.FIT_CONTENT, showClose: false, dragBar: true,
+      height: SheetSize.FIT_CONTENT, preferType: adaptiveSheetPreferType(this.widthBp), enableHoverMode: true,
+      showClose: false, dragBar: true,
       backgroundColor: COLOR_SURFACE,
       // 滑掉面板视同取消。确定/取消按钮先置 pickerCommitted，避免重复覆盖。
       onDisappear: (): void => {
@@ -194,6 +198,7 @@ export struct AccentColorCard {
   @StorageProp(KEY_STATUS_FOLLOW_TITLE) statusFollowTitle: boolean = false;
   @StorageProp(KEY_ACCENT_HEX) hexLight: string = '';
   @StorageProp(KEY_ACCENT_HEX_DARK) hexDark: string = '';
+  @StorageProp(KEY_WIDTH_BREAKPOINT) private widthBp: number = WIDTH_BP_SM;
   @State pickerOpen: boolean = false;
   @State pickerKey: string = '';
 
@@ -300,7 +305,8 @@ export struct AccentColorCard {
     }
     .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
     .bindSheet($$this.pickerOpen, this.sheet(), {
-      height: SheetSize.FIT_CONTENT, showClose: false, dragBar: true,
+      height: SheetSize.FIT_CONTENT, preferType: adaptiveSheetPreferType(this.widthBp), enableHoverMode: true,
+      showClose: false, dragBar: true,
       backgroundColor: COLOR_SURFACE,
       // 滑掉面板视同取消。确定/取消按钮先置 pickerCommitted，避免重复覆盖。
       onDisappear: (): void => {

@@ -18719,6 +18719,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "華為系統推播開啟失敗，請稍後在推播設定中重試"
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Emoji 風格"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "樣式選擇"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "本機表情包"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "系統預設"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "系統預設"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "使用裝置內建的 HarmonyOS Emoji 字體"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Telegram 官方 (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "TG 官方"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "約 4.5 MB，按需下載至本機，不佔安裝包空間"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "下載"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "重試"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "正在下載表情包… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "正在最佳化本機快取… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "下載失敗：%s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Telegram 官方表情包已啟用"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "已佔用空間"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "共 %d 個表情，已分塊快取以保障滑動流暢"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "刪除本機表情包"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "刪除本機表情包？"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "將清理本機快取並恢復為系統預設 Emoji，之後可隨時重新下載。"
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "已刪除本機表情包並切回系統預設"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "新的官方表情效果怎麼樣？😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "清晰又順滑！❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "表情資源僅儲存在本機沙箱，涵蓋聊天訊息、回覆引用、表情面板與會話列表，可隨時切換或刪除。"
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "智感握持"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "識別單手握持方向，自動調整聊天回到底部按鈕與懸浮底欄位置"
     }
   ]
 }

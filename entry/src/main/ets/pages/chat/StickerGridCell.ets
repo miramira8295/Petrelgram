@@ -1,6 +1,7 @@
 import { TgsStickerView } from './TgsStickerView';
 import { SmartLoopVideo } from '../common/SmartLoopVideo';
 import { StickerPoster } from '../common/StickerPoster';
+import { EmojiGlyphView } from '../common/EmojiGlyphView';
 import { stickerFramesCached } from '../../services/stickerFrameIndex';
 import { alphaStickerHighBudget } from '../../util/webm/AlphaStickerBudget';
 
@@ -57,10 +58,11 @@ export struct StickerGridCell {
       } else if (this.thumbPath !== '') {
         StickerPoster({ path: this.thumbPath, boxWidth: this.cellPx, boxHeight: this.cellPx });
       } else {
-        Text(this.emoji)
-          .fontSize(this.emojiFontSize)
-          .textAlign(TextAlign.Center)
-          .width('100%').height('100%');
+        EmojiGlyphView({
+          emoji: this.emoji,
+          glyphSize: this.emojiFontSize,
+          boxSize: this.emojiFontSize + 6
+        });
       }
     }
     .width('100%').height('100%');

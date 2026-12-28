@@ -19467,6 +19467,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Failed to enable Huawei System Push. Try again in Push settings."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Emoji Style"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Style"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Local Emoji Pack"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "System Default"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "System"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Use the device's built-in HarmonyOS emoji font"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Telegram Official (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Official"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "~4.5 MB, downloaded on demand without increasing app size"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "Download"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Retry"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Downloading emoji pack… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Optimizing local cache… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "Download failed: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Telegram Official emoji pack enabled"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Storage Used"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d emojis, tile-cached for smooth scrolling"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Delete Local Pack"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "Delete Local Emoji Pack?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Local cache will be cleared and emoji style will reset to System Default. You can re-download it anytime."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Local emoji pack deleted; switched to System Default"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "How do the official emojis look? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "Crisp and super smooth! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Emoji assets are stored locally on this device for messages, quotes, picker, and chat list, and can be switched or removed anytime."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Smart Grip"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Detect holding hand to automatically adjust chat jump buttons and the floating tab bar side"
     }
   ]
 }

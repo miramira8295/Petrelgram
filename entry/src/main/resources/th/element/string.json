@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "เปิดใช้ไม่สำเร็จ โปรดลองใหม่ในการตั้งค่าพุช"
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "สไตล์อีโมจิ"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "เลือกสไตล์"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "แพ็กในเครื่อง"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "ค่าเริ่มต้นระบบ"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "ระบบ"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "ใช้ฟอนต์อีโมจิ HarmonyOS ที่มากับอุปกรณ์"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "ทางการของ Telegram (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "ทางการ"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "ประมาณ 4.5 MB ดาวน์โหลดเมื่อใช้งานโดยไม่เพิ่มขนาดแอป"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "ดาวน์โหลด"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "ลองอีกครั้ง"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "กำลังดาวน์โหลดแพ็กอีโมจิ… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "กำลังปรับแต่งแคชในเครื่อง… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "ดาวน์โหลดล้มเหลว: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "เปิดใช้งานแพ็กอีโมจิทางการของ Telegram แล้ว"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "พื้นที่ที่ใช้"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d อีโมจิ แคชแบบแบ่งบล็อกเพื่อการเลื่อนที่ลื่นไหล"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "ลบแพ็กในเครื่อง"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "ลบแพ็กอีโมจิในเครื่องหรือไม่?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "ระบบจะล้างแคชในเครื่องและกลับไปใช้อีโมจิเริ่มต้นของระบบ คุณสามารถดาวน์โหลดใหม่ได้ทุกเมื่อ"
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "ลบแพ็กอีโมจิในเครื่องและสลับกลับเป็นค่าเริ่มต้นระบบแล้ว"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "อีโมจิทางการแบบใหม่ดูเป็นอย่างไรบ้าง? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "คมชัดและลื่นไหลมาก! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "ทรัพยากรอีโมจิจัดเก็บไว้ในเครื่องนี้สำหรับข้อความ การอ้างอิง แผงอีโมจิ และรายการแชท สามารถสลับหรือลบได้ทุกเมื่อ"
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "การจับถืออัจฉริยะ"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "ตรวจจับมือที่ถือเครื่องเพื่อปรับตำแหน่งปุ่มเลื่อนในแชทและแถบด้านล่างแบบลอยอัตโนมัติ"
     }
   ]
 }

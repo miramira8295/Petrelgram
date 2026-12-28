@@ -1,17 +1,23 @@
 import { DrawContext, UIContext } from '@kit.ArkUI';
-import { text } from '@kit.ArkGraphics2D';
+import { common2D, text } from '@kit.ArkGraphics2D';
 import { DrawnTextUnits } from '../../util/drawnTextUnits';
 import { drawnFirstStrongRtl } from '../../util/drawnTextDirection';
 import { drawnColor } from './DrawnTextLine';
+import {
+  DrawnEmojiGlyph, EmojiPaintCallback, PendingEmojiSlot, addEmojiSegmentedText, emojiBoxSizePx,
+  emojiPackEnvKey, makeEmojiPaintCallback, resolveEmojiGlyphs
+} from './DrawnEmojiText';
 
 class DrawnMediaParagraph {
   paragraph: text.Paragraph;
   height: number;
   width: number;
+  paintEmoji?: EmojiPaintCallback;
   private color: ResourceColor;
-  constructor(paragraph: text.Paragraph, color: ResourceColor, maxWidth: number) {
+  constructor(paragraph: text.Paragraph, color: ResourceColor, maxWidth: number, paintEmoji?: EmojiPaintCallback) {
     this.paragraph = paragraph; this.height = paragraph.getHeight(); this.color = color;
     this.width = Math.max(1, Math.min(maxWidth, Math.ceil(paragraph.getLongestLine())));
+    this.paintEmoji = paintEmoji;
   }
   recolor(color: ResourceColor): boolean {
     if (this.color === color) { return false; }
@@ -28,22 +34,28 @@ class DrawnMediaParagraphCache {
   private bold: boolean = false;
   private environment: string = '';
   private centered: boolean = false;
+  private emojiEnv: string = '';
   prepare(content: string, width: number, font: number, lines: number, bold: boolean,
     color: ResourceColor, environment: string, centered: boolean = false): DrawnMediaParagraph {
+    const curEmojiEnv: string = emojiPackEnvKey();
     if (this.current !== null && this.content === content && this.width === width && this.font === font &&
-      this.lines === lines && this.bold === bold && this.environment === environment && this.centered === centered) { return this.current; }
-    const style: text.ParagraphStyle = { textStyle: { fontSize: font, color: drawnColor(color),
+      this.lines === lines && this.bold === bold && this.environment === environment &&
+      this.centered === centered && this.emojiEnv === curEmojiEnv) { return this.current; }
+    const resolvedColor: common2D.Color = drawnColor(color);
+    const style: text.ParagraphStyle = { textStyle: { fontSize: font, color: resolvedColor,
       fontWeight: bold ? text.FontWeight.W500 : text.FontWeight.W400, ellipsis: '\u2026' },
       textDirection: drawnFirstStrongRtl(content) ? text.TextDirection.RTL : text.TextDirection.LTR,
       align: centered ? text.TextAlign.CENTER : text.TextAlign.LEFT, wordBreak: text.WordBreak.BREAK_WORD };
     if (lines > 0) { style.maxLines = lines; }
     const builder = new text.ParagraphBuilder(style, text.FontCollection.getGlobalInstance());
-    builder.addText(content);
+    const emojiPx: number = emojiBoxSizePx(font, 0, width);
+    const slots: PendingEmojiSlot[] | null = addEmojiSegmentedText(builder, content, emojiPx, resolvedColor, false);
     const paragraph = builder.build(); paragraph.layoutSync(width);
     if (!Number.isFinite(paragraph.getHeight()) || paragraph.getHeight() < 0) { throw new Error('invalid media label height'); }
+    const glyphs: DrawnEmojiGlyph[] | null = resolveEmojiGlyphs(paragraph, slots, font, paragraph.getHeight(), 0);
     this.content = content; this.width = width; this.font = font; this.lines = lines;
-    this.bold = bold; this.environment = environment; this.centered = centered;
-    this.current = new DrawnMediaParagraph(paragraph, color, width); return this.current;
+    this.bold = bold; this.environment = environment; this.centered = centered; this.emojiEnv = curEmojiEnv;
+    this.current = new DrawnMediaParagraph(paragraph, color, width, makeEmojiPaintCallback(glyphs)); return this.current;
   }
 }
 
@@ -92,6 +104,7 @@ export class DrawnMediaTexts {
 export class DrawnMediaTextPainter extends DrawModifier {
   private plan: DrawnMediaTextPlan | null = null;
   private fitHeight: number = 0;
+  private repaintEmoji = (): void => { if (this.plan !== null) { this.invalidate(); } };
   bind(plan: DrawnMediaTextPlan, fitHeight: number = 0): DrawnMediaTextPainter {
     if (this.plan !== plan || this.fitHeight !== fitHeight) { this.plan = plan; this.fitHeight = fitHeight; this.invalidate(); }
     return this;
@@ -104,7 +117,16 @@ export class DrawnMediaTextPainter extends DrawModifier {
     if (fit < 1) { canvas.save(); canvas.translate(p.width * p.density * (1 - fit) / 2, 0); canvas.scale(fit, fit); }
     const y = p.top * p.density;
     p.primary.paragraph.paint(context.canvas, 0, y);
-    p.secondary?.paragraph.paint(context.canvas, 0, y + p.primary.height + p.gap * p.density);
+    if (p.primary.paintEmoji !== undefined) {
+      p.primary.paintEmoji(context.canvas, 0, y, this.repaintEmoji);
+    }
+    if (p.secondary !== null) {
+      const sy: number = y + p.primary.height + p.gap * p.density;
+      p.secondary.paragraph.paint(context.canvas, 0, sy);
+      if (p.secondary.paintEmoji !== undefined) {
+        p.secondary.paintEmoji(context.canvas, 0, sy, this.repaintEmoji);
+      }
+    }
     if (fit < 1) { canvas.restore(); }
   }
 }

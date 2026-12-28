@@ -24,6 +24,7 @@ import {
 import {
   HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, WIDTH_BP_MD, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 import { ReportTarget, runReportFlow } from '../../util/reportFlow';
 import { reportFlowUiFor } from '../common/ReportPrompts';
 import { PromptAction, router, promptAction, curves, RectShape } from '@kit.ArkUI';
@@ -103,7 +104,8 @@ import { openLocalFile } from '../../util/openLocalFile';
 import { fileOpenMimeType } from '../../util/fileMessage';
 import { navigateToProfile } from '../../util/profileNav';
 import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
-import { MEDIA_GRID_COLS, mediaCellSize as mediaGridCellSize, mediaFallbackContentWidth, mediaRowHeight } from '../../util/mediaGrid';
+import { mediaCellSize as mediaGridCellSize, mediaFallbackContentWidth, mediaRowHeight } from '../../util/mediaGrid';
+import { adaptiveMediaGridColumns } from '../../util/wideFoldableAdapt';
 import { HdsNavDestination } from '@kit.UIDesignKit';
 
 // 等上下文菜单收起再弹确认框。菜单是独立子窗口，收起过程中弹出的
@@ -1028,9 +1030,11 @@ export struct ChatProfilePage {
     if (this.currentTabKey() === PROFILE_TAB_MEMBERS) {
       estBodyH = this.members.length > 0 ? this.members.length * 64 : 176;
     } else if (this.contentState === 'ready' && this.contentItems.length > 0) {
-      const rowH: number = mediaRowHeight(this.mediaRowW > 0 ? this.mediaRowW : mediaFallbackContentWidth(this.screenW));
+      const cols: number = this.mediaGridCols();
+      const rowH: number = mediaRowHeight(
+        this.mediaRowW > 0 ? this.mediaRowW : mediaFallbackContentWidth(this.screenW), cols);
       estBodyH = (this.currentTabKey() === PROFILE_TAB_MEDIA || this.currentTabKey() === PROFILE_TAB_GIFS)
-        ? Math.ceil(this.contentItems.length / 3) * rowH
+        ? Math.ceil(this.contentItems.length / cols) * rowH
         : this.contentItems.length * 68;
     }
     const needed: number = this.listViewH - (this.topSafe + 4) - this.pinnedHeaderH;
@@ -2105,10 +2109,19 @@ export struct ChatProfilePage {
     }
   }
 
+  private mediaGridCols(): number {
+    const w: number = this.mediaRowW > 0 ? this.mediaRowW : mediaFallbackContentWidth(this.screenW);
+    return adaptiveMediaGridColumns(w);
+  }
+
   // 媒体网格的行宽（= 玻璃卡内容宽），格子边长按它算。没真的变就不写回状态。
   private noteMediaRowWidth(width: number): void {
     if (width > 0 && Math.abs(width - this.mediaRowW) > 0.5) {
+      const prevCols: number = this.mediaGridCols();
       this.mediaRowW = width;
+      if (this.mediaGridCols() !== prevCols && this.contentItems.length > 0) {
+        this.syncContentData();
+      }
     }
   }
 
@@ -2137,7 +2150,7 @@ export struct ChatProfilePage {
     this.contentData.update(items,
       items.map((it: ProfileContentItem): string => `${it.messageId}`),
       items.map((it: ProfileContentItem): string => profileContentKey(it)));
-    const rows: ProfileContentItem[][] = chunkRows(items, MEDIA_GRID_COLS);
+    const rows: ProfileContentItem[][] = chunkRows(items, this.mediaGridCols());
     this.mediaRowsData.update(rows,
       rows.map((_row: ProfileContentItem[], index: number): string => `row_${index}`),
       rows.map((row: ProfileContentItem[], index: number): string => this.mediaRowKey(row, index)));
@@ -2819,8 +2832,9 @@ export struct ChatProfilePage {
   private mediaCellSize(): number {
     // 按量到的内容宽算，不是按窗口宽——描边不算在父容器内容区里，按
     // screenW 算出来的三格会比内容区宽 1.4vp，第三格永远掉行。见 util/mediaGrid。
-    return mediaGridCellSize(this.mediaRowW > 0
-      ? this.mediaRowW : mediaFallbackContentWidth(this.screenW));
+    return mediaGridCellSize(
+      this.mediaRowW > 0 ? this.mediaRowW : mediaFallbackContentWidth(this.screenW),
+      this.mediaGridCols());
   }
 
   private contentIcon(item: ProfileContentItem): string {
@@ -2888,6 +2902,7 @@ export struct ChatProfilePage {
         ListItem() {
           ProfileMediaRow({
             items: row,
+            columns: this.mediaGridCols(),
             cellSize: this.mediaCellSize(),
             pressedOpacity: 0.58,
             onOpen: (messageId: number): void => { this.openContentMessage(messageId); }
@@ -3192,6 +3207,8 @@ export struct ChatProfilePage {
         detents: [SheetSize.FIT_CONTENT],
         showClose: false,
         dragBar: true,
+        preferType: adaptiveSheetPreferType(this.widthBp),
+        enableHoverMode: true,
         backgroundColor: gaPageBg(this.appDark),
         onDisappear: (): void => {
           this.memberSheetOpen = false;
@@ -3206,6 +3223,8 @@ export struct ChatProfilePage {
         detents: [SheetSize.FIT_CONTENT],
         showClose: false,
         dragBar: true,
+        preferType: adaptiveSheetPreferType(this.widthBp),
+        enableHoverMode: true,
         backgroundColor: lvSheetBg(this.appDark),
         onDisappear: (): void => {
           this.liveSheetOpen = false;

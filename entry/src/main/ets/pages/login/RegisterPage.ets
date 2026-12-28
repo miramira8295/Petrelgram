@@ -9,6 +9,7 @@ import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { authErrorText } from '../../util/authErrorText';
 import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { computeLoginLayout, LoginLayoutMetrics } from '../../util/loginLayoutModel';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { LoginArtwork } from './LoginArtwork';
 import { loginOnAccentColor, LoginStatusBanner } from './LoginUiParts';
 
@@ -320,6 +321,8 @@ export struct RegisterPage {
     .backgroundColor($r('app.color.login_bg'))
     .bindSheet($$this.termsSheetOpen, this.termsSheet(), {
       height: '72%',
+      preferType: adaptiveSheetPreferTypeByWidth(this.screenWidthVp),
+      enableHoverMode: true,
       backgroundColor: $r('app.color.login_bg'),
       dragBar: true,
       blurStyle: containerBlur('dialog'),

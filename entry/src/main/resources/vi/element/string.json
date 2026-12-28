@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Không thể bật. Vui lòng thử lại trong Cài đặt đẩy."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Kiểu Emoji"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Chọn kiểu"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Gói cục bộ"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "Mặc định hệ thống"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "Hệ thống"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Sử dụng phông emoji HarmonyOS tích hợp sẵn trên thiết bị"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Chính thức Telegram (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Chính thức"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "Khoảng 4,5 MB, tải xuống theo nhu cầu mà không làm tăng dung lượng ứng dụng"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "Tải xuống"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Thử lại"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Đang tải gói emoji… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Đang tối ưu bộ nhớ đệm cục bộ… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "Tải xuống thất bại: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Đã bật gói emoji chính thức của Telegram"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Dung lượng đã dùng"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d emoji, đã lưu đệm theo ô để cuộn mượt mà"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Xóa gói cục bộ"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "Xóa gói emoji cục bộ?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Bộ nhớ đệm cục bộ sẽ bị xóa và kiểu emoji sẽ trở về mặc định hệ thống. Bạn có thể tải lại bất cứ lúc nào."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Đã xóa gói emoji cục bộ và chuyển về mặc định hệ thống"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "Bộ emoji chính thức trông thế nào? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "Sắc nét và cực kỳ mượt mà! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Tài nguyên emoji được lưu cục bộ trên thiết bị cho tin nhắn, trích dẫn, bảng chọn và danh sách trò chuyện, có thể chuyển đổi hoặc xóa bất cứ lúc nào."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Cầm nắm thông minh"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Nhận diện tay cầm để tự động điều chỉnh vị trí nút cuộn xuống trong trò chuyện và thanh điều hướng nổi"
     }
   ]
 }

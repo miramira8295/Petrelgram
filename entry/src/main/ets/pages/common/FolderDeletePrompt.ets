@@ -10,6 +10,8 @@ import { COLOR_SURFACE, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../u
 import { plural, str } from '../../util/strings';
 import { logE, logW } from '../../util/log';
 import { showToast } from '../../util/toast';
+import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 
 const DANGER: string = '#E64646';
 
@@ -20,6 +22,7 @@ export struct FolderDeletePrompt {
   folderSlot: string = '';
   onDone: () => void = (): void => {};
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) private widthBp: number = WIDTH_BP_SM;
   @State private sheetOpen: boolean = false;
   @State private busy: boolean = false;
   @State private leaveChoices: FolderChatSummary[] = [];
@@ -127,7 +130,8 @@ export struct FolderDeletePrompt {
 
   build() {
     Blank().width(0).height(0).bindSheet($$this.sheetOpen, this.leaveSheet(), {
-      height: '72%', backgroundColor: COLOR_SURFACE, dragBar: true,
+      height: '72%', preferType: adaptiveSheetPreferType(this.widthBp), enableHoverMode: true,
+      backgroundColor: COLOR_SURFACE, dragBar: true,
       blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog'),
       onDisappear: (): void => this.finish()
     });

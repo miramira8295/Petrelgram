@@ -72,7 +72,8 @@ import { logChatNavFailure, navigateToChat } from '../../util/chatNav';
 import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
 import { stackOf } from '../../util/navStacks';
 import { logE } from '../../util/log';
-import { MEDIA_GRID_COLS, mediaCellSize as mediaGridCellSize, mediaFallbackContentWidth, mediaRowHeight } from '../../util/mediaGrid';
+import { mediaCellSize as mediaGridCellSize, mediaFallbackContentWidth, mediaRowHeight } from '../../util/mediaGrid';
+import { adaptiveMediaGridColumns } from '../../util/wideFoldableAdapt';
 import { HdsNavDestination } from '@kit.UIDesignKit';
 import { emojiStatusVisible } from '../../util/emojiStatus';
 
@@ -822,16 +823,19 @@ export struct ProfilePage {
     const key: string = this.currentProfileTabKey();
     let estBodyH: number = 168;
     if (key === PROFILE_TAB_STORIES) {
-      estBodyH = this.stories.length > 0 ? Math.ceil(this.stories.length / 3) * (this.storyCell() * 1.33 + 4) : 100;
+      const sCols: number = this.storyCols();
+      estBodyH = this.stories.length > 0 ? Math.ceil(this.stories.length / sCols) * (this.storyCell() * 1.33 + 4) : 100;
     } else if (key === PROFILE_TAB_RECEIVED_GIFTS) {
       const rowH: number = mediaRowHeight(this.sharedRowW > 0 ? this.sharedRowW : mediaFallbackContentWidth(this.screenW));
       estBodyH = this.gifts.length > 0 ? Math.ceil(this.gifts.length / 3) * rowH : 100;
     } else if (key === PROFILE_TAB_GROUPS) {
       estBodyH = this.groups.length > 0 ? this.groups.length * 58 : 100;
     } else if (this.sharedState === 'ready' && this.sharedItems.length > 0) {
-      const rowH: number = mediaRowHeight(this.sharedRowW > 0 ? this.sharedRowW : mediaFallbackContentWidth(this.screenW));
+      const cols: number = this.sharedMediaCols();
+      const rowH: number = mediaRowHeight(
+        this.sharedRowW > 0 ? this.sharedRowW : mediaFallbackContentWidth(this.screenW), cols);
       estBodyH = (key === PROFILE_TAB_MEDIA || key === PROFILE_TAB_GIFS)
-        ? Math.ceil(this.sharedItems.length / 3) * rowH
+        ? Math.ceil(this.sharedItems.length / cols) * rowH
         : this.sharedItems.length * 68;
     }
     const needed: number = this.listViewH - (this.topSafe + 8) - PROFILE_TAB_BAR_HEIGHT;
@@ -978,24 +982,41 @@ export struct ProfilePage {
     this.sharedData.update(items,
       items.map((it: ProfileContentItem): string => `${it.messageId}`),
       items.map((it: ProfileContentItem): string => profileContentKey(it)));
-    const rows: ProfileContentItem[][] = chunkRows(items, MEDIA_GRID_COLS);
+    const rows: ProfileContentItem[][] = chunkRows(items, this.sharedMediaCols());
     this.sharedRowsData.update(rows,
       rows.map((_row: ProfileContentItem[], index: number): string => `row_${index}`),
       rows.map((row: ProfileContentItem[], index: number): string => this.sharedRowKey(row, index)));
   }
 
+  private sharedMediaCols(): number {
+    const w: number = this.sharedRowW > 0 ? this.sharedRowW : mediaFallbackContentWidth(this.screenW);
+    return adaptiveMediaGridColumns(w);
+  }
+
   // 共享媒体网格的行宽（= 玻璃卡内容宽），格子边长按它算。没真的变就不写回状态。
   private noteSharedRowWidth(width: number): void {
     if (width > 0 && Math.abs(width - this.sharedRowW) > 0.5) {
+      const prevCols: number = this.sharedMediaCols();
       this.sharedRowW = width;
+      if (this.sharedMediaCols() !== prevCols && this.sharedItems.length > 0) {
+        this.syncSharedData();
+      }
     }
+  }
+
+  private storyCols(): number {
+    const innerW: number = this.sharedRowW > 0
+      ? this.sharedRowW
+      : Math.max(120, this.screenW - this.pageMargin() * 2 - 2);
+    return adaptiveMediaGridColumns(innerW);
   }
 
   private storyCell(): number {
     const innerW: number = this.sharedRowW > 0
       ? this.sharedRowW
       : Math.max(120, this.screenW - this.pageMargin() * 2 - 2);
-    return Math.floor((innerW - 28) / 3);
+    const cols: number = adaptiveMediaGridColumns(innerW);
+    return Math.floor((innerW - 18 - (cols - 1) * 4 - 2) / cols);
   }
 
   private formatDuration(totalSeconds: number): string {
@@ -1678,7 +1699,7 @@ export struct ProfilePage {
           .width(this.storyCell()).height(this.storyCell() * 1.33)
           .borderRadius(9)
           .clip(true)
-          .margin({ right: index % 3 === 2 ? 0 : 4, bottom: 4 });
+          .margin({ right: index % this.storyCols() === this.storyCols() - 1 ? 0 : 4, bottom: 4 });
         }, (it: StoryItem) => `story_${it.id}_${it.thumbPath}`);
       }
       .width('100%')
@@ -1789,8 +1810,9 @@ export struct ProfilePage {
   private sharedMediaCell(): number {
     // 按量到的内容宽算，不是按窗口宽——描边不算在父容器内容区里，按
     // screenW 算出来的三格会比内容区宽 1.4vp，第三格永远掉行。见 util/mediaGrid。
-    return mediaGridCellSize(this.sharedRowW > 0
-      ? this.sharedRowW : mediaFallbackContentWidth(this.screenW));
+    return mediaGridCellSize(
+      this.sharedRowW > 0 ? this.sharedRowW : mediaFallbackContentWidth(this.screenW),
+      this.sharedMediaCols());
   }
 
   private sharedContentIcon(item: ProfileContentItem): string {
@@ -1850,6 +1872,7 @@ export struct ProfilePage {
       ListItem() {
         ProfileMediaRow({
           items: row,
+          columns: this.sharedMediaCols(),
           cellSize: this.sharedMediaCell(),
           pressedOpacity: 0.62,
           onOpen: (messageId: number): void => { this.openSharedMessage(messageId); }

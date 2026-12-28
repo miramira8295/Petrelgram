@@ -834,3 +834,158 @@ test('dragging timeline while keyboard or drawer is open dismisses immediately o
     assert.equal(f.state.edgeCalls, callsBefore, kind + ' drag retains finger ownership without snapping back');
   }
 });
+
+test('retained-focus keyboard open where List shrinks before onKeyboardHeightChanged still pushes live tail above composer', () => {
+  const m = multiRowReadingFixture();
+  const rowH = 120;
+  const count = m.f.t.groups.length;
+  // Scroll to exact live tail with keyboard closed and verify steady-state refresh records tail ownership.
+  const restMaxScroll = count * rowH + m.f.state.chrome + 2 - m.f.state.height;
+  m.f.t.scroller.scrollBy(0, restMaxScroll - m.scrollOffset());
+  let atEnd = true;
+  const origIsAtEnd = m.f.t.scroller.isAtEnd;
+  m.f.t.scroller.isAtEnd = () => atEnd;
+  m.f.t.scroller.scrollEdge = () => {
+    m.f.state.edgeCalls++;
+    const maxScroll = Math.max(0, count * rowH + m.f.state.chrome + 2 - m.f.state.height);
+    m.f.t.scroller.scrollBy(0, maxScroll - m.scrollOffset());
+    atEnd = true;
+  };
+  m.f.t.scroller.scrollToIndex = (index) => {
+    m.f.state.edgeCalls++;
+    const desired = Math.max(0, (index + 1) * rowH + m.f.state.chrome + 2 - m.f.state.height);
+    m.f.t.scroller.scrollBy(0, desired - m.scrollOffset());
+    atEnd = true;
+  };
+  m.f.t.refreshAtBottom();
+  assert.equal(m.f.t.atBottom, true);
+  assert.equal(m.f.t.composerAtTail, true, 'steady-state tail settlement records composerAtTail');
+
+  // Re-open keyboard WITHOUT onFocus / beginComposerResizeIntent (TextArea retained focus).
+  // ArkUI RESIZE shrinks the top-anchored List FIRST, pushing bottom rows off-screen and flipping atBottom=false.
+  const newH = 898 - 366;
+  m.f.state.height = newH;
+  atEnd = false;
+  m.syncVisibleRange();
+  assert.ok(m.f.t.curEndIdx < count - 1, 'top-anchored shrink pushes newest rows off-screen');
+  m.f.t.refreshAtBottom();
+  assert.equal(m.f.t.atBottom, false, 'onScrollIndex during shrink flipped atBottom before onAreaChange');
+
+  // List.onAreaChange fires BEFORE onKeyboardHeightChanged.
+  m.f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: newH });
+  m.f.p.keyboardH = 366;
+  m.f.p.onKeyboardHeightChanged();
+  m.f.p.handleResizeAreaChange(898, newH);
+  m.f.advance(600);
+
+  const lastRect = m.f.t.scroller.getItemRect(count - 1);
+  const expectedBottom = newH - m.f.state.chrome - 2;
+  assert.ok(lastRect.height > 0, 'last bubble must be back inside the resized viewport');
+  assert.ok(Math.abs((lastRect.y + lastRect.height) - expectedBottom) <= 2,
+    'last bubble settles flush above composer (got ' + (lastRect.y + lastRect.height) + ', want ' + expectedBottom + ')');
+  assert.equal(m.f.t.atBottom, true);
+  m.f.t.scroller.isAtEnd = origIsAtEnd;
+});
+
+test('retained-focus mid-history keyboard open where List shrinks first recovers reading anchor against oldH', () => {
+  const m = multiRowReadingFixture();
+  const initialOffset = m.scrollOffset();
+  const newH = 898 - 366;
+  // Shrink happens BEFORE onKeyboardHeightChanged and WITHOUT beginComposerResizeIntent.
+  m.f.state.height = newH;
+  m.syncVisibleRange();
+  m.f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: newH });
+  m.f.p.keyboardH = 366;
+  m.f.p.onKeyboardHeightChanged();
+  m.f.p.handleResizeAreaChange(898, newH);
+  m.f.advance(600);
+  assert.equal(m.scrollOffset(), initialOffset + 342, 'mid-history rows lift by exact net keyboard height');
+  assert.equal(m.f.state.edgeCalls, 0);
+});
+
+test('scrollEdge virtual-scroll undershoot (~65vp behind composer) and async contentEndOffset lag snap flush via scrollToIndex', () => {
+  const f = fixture();
+  let snapIndexCalls = 0;
+  let committedChrome = f.state.chrome;
+  // Simulate ArkUI List whose scrollEdge stops 65vp short on unmeasured tail / stale contentEndOffset,
+  // while scrollToIndex(last, false, END) measures the final row and aligns to committed contentEndOffset.
+  f.t.scroller.scrollEdge = () => {
+    f.state.edgeCalls++;
+    if (f.state.bottom > f.state.height - committedChrome - 2 + 2) {
+      f.state.bottom = f.state.height - committedChrome - 2 + 65;
+      f.state.end = false;
+    }
+  };
+  f.t.scroller.scrollToIndex = (_idx, _smooth, align) => {
+    assert.equal(align, 2, 'snap must use ScrollAlign.END');
+    snapIndexCalls++;
+    f.state.edgeCalls++;
+    f.state.bottom = f.state.height - committedChrome - 2;
+    f.state.end = true;
+  };
+  // Keyboard opens and composer chrome height grows on the next render frame (e.g. reply/multiline bar).
+  f.p.keyboardH = 310;
+  f.p.onKeyboardHeightChanged();
+  f.p.handleResizeAreaChange(800, 490);
+  f.state.height = 490;
+  f.state.bottom = 490 - 76 - 2 + 65; // buried behind composer after initial shrink
+  f.state.end = false;
+  f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: 490 });
+  // Simulate bottomChromeH growing to 108vp where native contentEndOffset commits one VSync later.
+  f.state.chrome = 108;
+  f.p.updateBottomChromeHeight(108);
+  committedChrome = 108;
+  f.advance(16); // next VSync postFrameCallback runs after contentEndOffset committed
+  assert.ok(snapIndexCalls >= 1, 'buried tail triggers ScrollAlign.END snap instead of relying only on scrollEdge');
+  assert.equal(f.state.bottom, f.target(), 'post-frame sync lands flush above updated composer chrome');
+  f.advance(600);
+  assert.equal(f.state.bottom, f.target());
+});
+
+test('late native layout shift after keyboard open (>500ms, e.g. IME toolbar) restores flush tail', () => {
+  const f = fixture();
+  f.keyboard(310);
+  f.advance(700); // onViewportResizeFrame already settled and cleared imeTailPinned
+  assert.equal(f.p.imeTailPinned, false);
+  const callsBefore = f.state.edgeCalls;
+  // Native relayout pushes last bubble 64vp behind composer without another height change.
+  f.state.bottom = f.target() + 64;
+  f.state.end = false;
+  f.t.handleTimelineWillScroll(-64, 1, 6);
+  f.t.handleTimelineDidScroll(-64, 1);
+  f.advance(600);
+  assert.ok(f.state.edgeCalls > callsBefore, 'late post-open layout drift re-triggers tail correction');
+  assert.equal(f.state.bottom, f.target(), 'last bubble is restored flush above composer');
+});
+
+test('in-flight smoothFollowBottom guard survives keyboard-open glueBottom so pending onScrollStart cannot freeze resize', () => {
+  const f = fixture();
+  f.t.groups = Array.from({ length: 20 }, (_, i) => ({ head: { id: i + 1, rowId: i + 1 } }));
+  f.t.curStartIdx = 12;
+  f.t.curEndIdx = 19;
+  f.t.indexGroupsLen = 20;
+  f.t.smoothFollowBottom('liveArrival');
+  assert.equal(f.t.programmaticTailScrollActive, true);
+  // Keyboard opens while the smooth scroll animation has not delivered onScrollStart yet.
+  f.p.beginComposerResizeIntent();
+  f.p.keyboardH = 310;
+  f.p.onKeyboardHeightChanged();
+  // Pending onScrollStart from the smooth tail scroll arrives now.
+  f.t.handleTimelineScrollStart();
+  assert.equal(f.t.timelineScrollActive, false, 'glueBottom must not drop active programmatic tail guard');
+  f.p.handleResizeAreaChange(800, 490);
+  f.viewport(490);
+  f.advance(600);
+  assert.equal(f.state.bottom, f.target(), 'keyboard resize completes cleanly without being blocked by timelineScrollActive');
+});
+
+test('ChatComposerInput wires TextArea Touch.Down to onEditorTouch so retained-focus re-taps pre-arm composer resize', () => {
+  const inputSrc = fs.readFileSync('entry/src/main/ets/pages/chat/ChatComposerInput.ets', 'utf8');
+  const hostSrc = fs.readFileSync('entry/src/main/ets/pages/chat/ChatComposerHost.ets', 'utf8');
+  const pageSrc = fs.readFileSync('entry/src/main/ets/pages/chat/ChatPage.ets', 'utf8');
+  assert.ok(inputSrc.includes('@Event onEditorTouch'), 'ChatComposerInput exposes onEditorTouch');
+  assert.ok(inputSrc.includes('this.onEditorTouch()'), 'TextArea onTouch(Down) invokes onEditorTouch');
+  assert.ok(hostSrc.includes('onEditorTouch: this.onEditorTouch'), 'ChatComposerHost forwards onEditorTouch');
+  assert.ok(/onEditorTouch:\s*\(\):\s*void\s*=>\s*\{[\s\S]{0,160}this\.beginComposerResizeIntent\(\)/.test(pageSrc),
+    'ChatPage arms beginComposerResizeIntent on TextArea touch down');
+});

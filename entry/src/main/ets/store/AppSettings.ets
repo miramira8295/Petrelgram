@@ -1,3 +1,9 @@
+import {
+  HOLDING_HAND_DEFAULT, KEY_HOLDING_HAND, setHoldingHandEnabled
+} from '../util/holdingHandSetting';
+import {
+  EMOJI_PACK_SYSTEM, normalizeEmojiPackId
+} from '../util/emojiSpriteIndex';
 import { SYSTEM_MATERIAL_DEFAULT, KEY_SYSTEM_MATERIAL, applySystemMaterial, normalizeSystemMaterial } from '../util/systemMaterialSetting';
 import { KEY_FOLDER_HAPTIC_ON, KEY_DOCK_HAPTIC_ON, KEY_FOLDER_HAPTIC_STRENGTH, KEY_DOCK_HAPTIC_STRENGTH,
   NAVIGATION_HAPTIC_DEFAULT, normalizeNavigationHapticStrength } from '../util/navigationHapticSettings';
@@ -49,6 +55,7 @@ import {
 } from '../util/surfaceGlass';
 
 export { KEY_HIDE_PINNED_DEFAULT } from '../util/pinnedVisibilityState';
+export { KEY_HOLDING_HAND, HOLDING_HAND_DEFAULT } from '../util/holdingHandSetting';
 export { KEY_VIDEO_AUTO_PRELOAD } from '../util/videoPreloadSetting';
 export { KEY_VIDEO_DEFAULT_QUALITY } from '../util/videoDefaultQualitySetting';
 
@@ -67,6 +74,8 @@ export const KEY_TEXT_SIZE: string = 'msgTextSize';        // message font size,
 export const KEY_SPLIT_NAV_WIDTH: string = 'splitNavWidthVp';
 export const KEY_BUBBLE_RADIUS: string = 'bubbleRadius';   // message corner radius, vp
 export const KEY_THREE_LINES: string = 'chatListThreeLines'; // chat list row shows 2 or 3 lines
+export const KEY_EMOJI_PACK: string = 'emojiStylePack';      // 'system' | 'apple'
+export const EMOJI_PACK_EPOCH: string = 'emojiPackEpoch';    // bumps whenever active emoji pack or install state changes
 export const KEY_NIGHT_MODE: string = 'nightMode';         // 'system' | 'dark' | 'light'
 export const KEY_REDUCE_ANIM: string = 'reduceAnimations'; // stop autoplaying animated stickers
 // 强制让 TDLib 优先使用 IPv6（issue #133）。**关掉不等于禁用 IPv6**：本机没有
@@ -394,6 +403,11 @@ export function bumpLocalWallpaperEpoch(): void {
     (AppStorage.get<number>(KEY_LOCAL_BG_EPOCH) ?? 0) + 1);
 }
 
+export function bumpEmojiPackEpoch(): void {
+  AppStorage.setOrCreate(EMOJI_PACK_EPOCH,
+    (AppStorage.get<number>(EMOJI_PACK_EPOCH) ?? 0) + 1);
+}
+
 // 本地草稿缓存（util/draftCache 序列化后的 JSON）。服务端那份 setChatDraftMessage
 // 照发，本地这份只为"返回再进来"这条最快的往返兜底。
 export const KEY_DRAFT_CACHE: string = 'draftCache';
@@ -475,7 +489,8 @@ const DATA_BOOLEAN_TRUE_DEFAULTS: string[] = [
   KEY_BG_PLAY_MUSIC,
   KEY_BG_PLAY_VOICE,
   KEY_BG_PLAY_LIVE,
-  KEY_HIDE_PINNED_DEFAULT
+  KEY_HIDE_PINNED_DEFAULT,
+  KEY_HOLDING_HAND
 ];
 
 // 平板/宽屏强制单栏（用户要求）：分栏那条路上的媒体查看器走全模态、标题栏不收，
@@ -591,6 +606,9 @@ export async function initSettings(context: common.Context): Promise<void> {
     AppStorage.setOrCreate(KEY_SPLIT_NAV_WIDTH, await s.get(KEY_SPLIT_NAV_WIDTH, 0) as number);
     AppStorage.setOrCreate(KEY_BUBBLE_RADIUS, await s.get(KEY_BUBBLE_RADIUS, RADIUS_DEFAULT) as number);
     AppStorage.setOrCreate(KEY_THREE_LINES, await s.get(KEY_THREE_LINES, false) as boolean);
+    AppStorage.setOrCreate(KEY_EMOJI_PACK,
+      normalizeEmojiPackId(await s.get(KEY_EMOJI_PACK, EMOJI_PACK_SYSTEM) as string));
+    AppStorage.setOrCreate(EMOJI_PACK_EPOCH, AppStorage.get<number>(EMOJI_PACK_EPOCH) ?? 0);
     AppStorage.setOrCreate(KEY_REDUCE_ANIM, await s.get(KEY_REDUCE_ANIM, false) as boolean);
     AppStorage.setOrCreate(KEY_PREFER_IPV6, await s.get(KEY_PREFER_IPV6, false) as boolean);
     AppStorage.setOrCreate(KEY_SEND_BY_ENTER,
@@ -728,6 +746,8 @@ export async function initSettings(context: common.Context): Promise<void> {
       EDGE_BLUR_FOLLOW, EDGE_BLUR_FOLLOW);
     AppStorage.setOrCreate(KEY_BUBBLE_RADIUS, RADIUS_DEFAULT);
     AppStorage.setOrCreate(KEY_THREE_LINES, false);
+    AppStorage.setOrCreate(KEY_EMOJI_PACK, EMOJI_PACK_SYSTEM);
+    AppStorage.setOrCreate(EMOJI_PACK_EPOCH, AppStorage.get<number>(EMOJI_PACK_EPOCH) ?? 0);
     AppStorage.setOrCreate(KEY_NIGHT_MODE, NIGHT_SYSTEM);
     AppStorage.setOrCreate(KEY_REDUCE_ANIM, false);
     AppStorage.setOrCreate(KEY_PREFER_IPV6, false);
@@ -788,6 +808,7 @@ export async function initSettings(context: common.Context): Promise<void> {
   }
   // P4 批 0：启动期上面那批 setOrCreate 先于双写接线，收尾整体播种一次镜像。
   pinnedVisibilityDefaults.hidden = AppStorage.get<boolean>(KEY_HIDE_PINNED_DEFAULT) ?? true;
+  setHoldingHandEnabled(AppStorage.get<boolean>(KEY_HOLDING_HAND) ?? HOLDING_HAND_DEFAULT);
   seedChatEnvFromStorage();
   const finishRestore: (() => void) | null = settingsReadyResolve;
   if (finishRestore !== null) {
@@ -873,6 +894,9 @@ export function setBoolean(key: string, value: boolean): void {
   if (key === KEY_DEBUG_DRAWN_TRACE) { drawnStageMetrics.setEnabled(value); }
   if (key === KEY_HIDE_PINNED_DEFAULT) {
     pinnedVisibilityDefaults.hidden = value;
+  }
+  if (key === KEY_HOLDING_HAND) {
+    setHoldingHandEnabled(value);
   }
   // 边缘虚化的三个布尔键各自只改自己那一个字段：写总开关时不能连带把顶部/底部
   // 重置成默认值（用户可能刚单独关掉顶部），而 V2 消费方只读 @Trace 单例，

@@ -101,8 +101,12 @@ export class DrawnSenderHeader {
     this.starPath = this.badgeKind === 'star' ? cachedPremiumStarPath(this.badgeSizePx) : null;
   }
 
-  paint(canvas: drawing.Canvas, brush: drawing.Brush): void {
-    this.name.paragraph.paint(canvas, 0, (this.heightPx - this.name.heightPx) / 2);
+  paint(canvas: drawing.Canvas, brush: drawing.Brush, onPending?: () => void): void {
+    const nameY: number = (this.heightPx - this.name.heightPx) / 2;
+    this.name.paragraph.paint(canvas, 0, nameY);
+    if (this.name.paintEmoji !== undefined) {
+      this.name.paintEmoji(canvas, 0, nameY, onPending);
+    }
     if (this.badgeKind === 'star' && this.starPath !== null) {
       canvas.save();
       canvas.translate(this.badgeX, this.badgeY);
@@ -115,7 +119,12 @@ export class DrawnSenderHeader {
     if (this.role !== null && this.pill !== null) {
       brush.setColor(this.background);
       canvas.attachBrush(brush); canvas.drawRoundRect(this.pill); canvas.detachBrush();
-      this.role.paragraph.paint(canvas, this.roleX + 6 * this.density, this.roleY + this.density);
+      const roleTextX: number = this.roleX + 6 * this.density;
+      const roleTextY: number = this.roleY + this.density;
+      this.role.paragraph.paint(canvas, roleTextX, roleTextY);
+      if (this.role.paintEmoji !== undefined) {
+        this.role.paintEmoji(canvas, roleTextX, roleTextY, onPending);
+      }
     }
   }
 }

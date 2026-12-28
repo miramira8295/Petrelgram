@@ -9,6 +9,7 @@ import { str } from '../../util/strings';
 import { authErrorText } from '../../util/authErrorText';
 import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { computeLoginLayout, LoginLayoutMetrics } from '../../util/loginLayoutModel';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { LoginArtwork } from './LoginArtwork';
 import {
   loginOnAccentColor, LoginStatusBanner, runLoginShakeKeyframe
@@ -594,6 +595,8 @@ export struct PasswordPage {
     .backgroundColor($r('app.color.login_bg'))
     .bindSheet($$this.recoverySheetOpen, this.recoverySheet(), {
       height: SheetSize.FIT_CONTENT,
+      preferType: adaptiveSheetPreferTypeByWidth(this.screenWidthVp),
+      enableHoverMode: true,
       backgroundColor: $r('app.color.login_bg'),
       dragBar: true,
       blurStyle: containerBlur('dialog'),

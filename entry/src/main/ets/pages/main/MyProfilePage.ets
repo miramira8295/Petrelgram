@@ -14,6 +14,7 @@ import {
   HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_MD, WIDTH_BP_SM,
   isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
+import { compactStickerAvatarSheetHeight } from '../../util/wideFoldableAdapt';
 import { KEY_WINDOW_TITLE_AVOID_RIGHT_VP, rightCornerAvoidForPane } from '../../util/windowDecorPolicy';
 import { curves, promptAction, router } from '@kit.ArkUI';
 import { flushPendingNavs } from '../../util/pendingNavFlush';
@@ -2432,6 +2433,7 @@ struct StickerAvatarDialog {
   // 材质档位（厚度/光感）改变时重绘。overlayMaterial 是 util，订阅不了
   // AppStorage，只能由调用方订阅，同 LANGUAGE_EPOCH 的做法。
   @StorageProp(MATERIAL_EPOCH) private materialEpoch: number = 0;
+  @StorageProp('screenHeightVp') private screenH: number = 844;
   controller?: CustomDialogController;
   onPick: (s: StickerItem) => void = (): void => {};
 
@@ -2450,7 +2452,9 @@ struct StickerAvatarDialog {
         .width('100%').height('100%');
       }
     }
-    .width('100%').height(400)
+    .width('100%')
+    .height(compactStickerAvatarSheetHeight(this.screenH))
+    .constraintSize({ maxHeight: '90%' })
     .borderRadius({ topLeft: 16, topRight: 16 })
     .clip(true);
   }

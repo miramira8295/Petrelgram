@@ -1,5 +1,6 @@
 import { BusinessError } from '@kit.BasicServicesKit';
 import { motion } from '@kit.MultimodalAwarenessKit';
+import { holdingHandEnabled, holdingHandPreference } from '../../util/holdingHandSetting';
 
 const SIDE_STABLE_MS: number = 180;
 const IDLE_UNSUBSCRIBE_MS: number = 5000;
@@ -22,17 +23,46 @@ class HoldingHandHub {
     this.dispatch(status);
   };
 
+  constructor() {
+    holdingHandPreference.subscribe((enabled: boolean): void => {
+      this.onPreferenceChanged(enabled);
+    });
+  }
+
   attach(target: ChatHoldingHand): boolean {
     this.subscribers.add(target);
     this.cancelIdleTimer();
+    if (!holdingHandEnabled()) {
+      return false;
+    }
     if (this.subscribed) {
       if (this.lastStatus !== undefined) {
         this.deliverTo([target], this.lastStatus);
       }
       return true;
     }
+    return this.subscribeSensor([target]);
+  }
+
+  private onPreferenceChanged(enabled: boolean): void {
+    if (!enabled) {
+      this.cancelIdleTimer();
+      this.unsubscribeNow();
+      const targets: ChatHoldingHand[] = Array.from(this.subscribers);
+      for (const t of targets) {
+        if (this.subscribers.has(t)) {
+          t.resetToDefaultSide();
+        }
+      }
+      return;
+    }
+    if (this.subscribers.size > 0 && !this.subscribed) {
+      this.subscribeSensor(Array.from(this.subscribers));
+    }
+  }
+
+  private subscribeSensor(initialTargets: ChatHoldingHand[]): boolean {
     if (this.unsupported || Date.now() < this.retryBlockedUntil) {
-      this.subscribers.delete(target);
       return false;
     }
     this.registering = true;
@@ -56,15 +86,17 @@ class HoldingHandHub {
       this.registering = false;
     }
     if (!this.subscribed) {
-      this.subscribers.delete(target);
       return false;
     }
     const initial: motion.HoldingHandStatus | undefined = this.syncInitial;
     this.syncInitial = undefined;
     if (initial !== undefined) {
       this.lastStatus = initial;
-      if (this.subscribers.has(target)) {
-        this.deliverTo([target], initial);
+      const liveTargets: ChatHoldingHand[] = initialTargets.filter(
+        (t: ChatHoldingHand): boolean => this.subscribers.has(t)
+      );
+      if (liveTargets.length > 0) {
+        this.deliverTo(liveTargets, initial);
       }
     }
     return true;
@@ -192,6 +224,14 @@ export class ChatHoldingHand {
   onHubStatus(status: motion.HoldingHandStatus): void {
     if (this.active) {
       this.receive(status);
+    }
+  }
+
+  resetToDefaultSide(): void {
+    this.cancelTimer();
+    this.firstHand = true;
+    if (this.active) {
+      this.publish(false);
     }
   }
 

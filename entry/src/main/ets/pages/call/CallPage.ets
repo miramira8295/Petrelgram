@@ -28,6 +28,7 @@ struct CallPage {
   @State snap: CallSnapshot | null = null;
   @State nowMs: number = 0;
   @State pipActive: boolean = false;
+  @State hoverMode: boolean = false;
   private unsub: (() => void) | null = null;
   private tickTimer: number = -1;
   private closeTimer: number = -1;
@@ -335,92 +336,115 @@ struct CallPage {
   }
 
   build() {
-    Stack({ alignContent: Alignment.TopStart }) {
-      Column().width('100%').height('100%').backgroundColor(BG_COLOR)
-        .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
-      // 远端视频全屏（TEXTURE 参与 ArkUI 合成，覆盖层才能正常显示）。
-      if (this.videoActive()) {
-        XComponent({
-          id: 'call_remote_video',
-          type: XComponentType.TEXTURE,
-          controller: this.remoteController
-        })
-          .onLoad((): void => {
-            const surfaceId: string = this.remoteController.getXComponentSurfaceId();
-            this.boundRemoteSurface = surfaceId;
-            logI(`CallPage remote surface bind ${surfaceId}`);
-            if (!this.pipActive) {
-              getCallSession().setRemoteSurface(surfaceId);
+    Column() {
+      FolderStack({ upperItems: ['call_upper_stage'] }) {
+        // 悬停态自动移至上半屏：远端视频 + 本地画中画 + 通话对象信息 + 系统小窗入口。
+        Stack({ alignContent: Alignment.TopStart }) {
+          // 远端视频全屏（TEXTURE 参与 ArkUI 合成，覆盖层才能正常显示）。
+          if (this.videoActive()) {
+            XComponent({
+              id: 'call_remote_video',
+              type: XComponentType.TEXTURE,
+              controller: this.remoteController
+            })
+              .onLoad((): void => {
+                const surfaceId: string = this.remoteController.getXComponentSurfaceId();
+                this.boundRemoteSurface = surfaceId;
+                logI(`CallPage remote surface bind ${surfaceId}`);
+                if (!this.pipActive) {
+                  getCallSession().setRemoteSurface(surfaceId);
+                }
+              })
+              .onDestroy((): void => {
+                // 仅当仍绑定着本组件的 surface 时才清除，避免抹掉重挂后的新绑定。
+                const surfaceId: string = this.remoteController.getXComponentSurfaceId();
+                if (this.boundRemoteSurface === surfaceId) {
+                  this.boundRemoteSurface = '0';
+                  logI(`CallPage remote surface clear ${surfaceId}`);
+                  getCallSession().setRemoteSurface('0');
+                }
+              })
+              .width('100%').height('100%');
+          }
+          Column() {
+            this.identityHeader();
+          }
+          .width('100%').height('100%')
+          .padding({ top: this.hoverMode ? 12 : this.topSafe + 46 })
+          .justifyContent(this.hoverMode ? FlexAlign.Center : FlexAlign.Start)
+          .alignItems(HorizontalAlign.Center);
+          // 本地预览小窗（右上角）。
+          if (this.snap !== null && this.snap.localVideoMode !== CALL_VIDEO_OFF &&
+            this.snap.phase === 'active') {
+            XComponent({
+              id: 'call_local_preview',
+              type: XComponentType.TEXTURE,
+              controller: this.localController
+            })
+              .onLoad((): void => {
+                const surfaceId: string = this.localController.getXComponentSurfaceId();
+                this.boundLocalSurface = surfaceId;
+                logI(`CallPage local surface bind ${surfaceId}`);
+                getCallSession().setLocalSurface(surfaceId);
+              })
+              .onDestroy((): void => {
+                const surfaceId: string = this.localController.getXComponentSurfaceId();
+                if (this.boundLocalSurface === surfaceId) {
+                  this.boundLocalSurface = '0';
+                  logI(`CallPage local surface clear ${surfaceId}`);
+                  getCallSession().setLocalSurface('0');
+                }
+              })
+              .width(104).height(150)
+              .borderRadius(10)
+              .clip(true)
+              .position({ x: '68%', y: this.hoverMode ? 12 : this.topSafe + 12 });
+          }
+          if (systemPipManager.isSupported() && this.snap !== null &&
+            this.snap.phase !== 'ended' && this.snap.phase !== 'idle') {
+            Button() {
+              SymbolGlyph($r('sys.symbol.plus_square_on_square'))
+                .fontSize(20).fontColor([Color.White]);
             }
-          })
-          .onDestroy((): void => {
-            // 仅当仍绑定着本组件的 surface 时才清除，避免抹掉重挂后的新绑定。
-            const surfaceId: string = this.remoteController.getXComponentSurfaceId();
-            if (this.boundRemoteSurface === surfaceId) {
-              this.boundRemoteSurface = '0';
-              logI(`CallPage remote surface clear ${surfaceId}`);
-              getCallSession().setRemoteSurface('0');
-            }
-          })
-          .width('100%').height('100%');
-      }
-      Column() {
-        this.identityHeader();
-        Blank().layoutWeight(1);
-        if (this.snap !== null && this.snap.phase === 'ringing') {
-          this.ringingControls();
-        } else if (this.snap !== null &&
-          (this.snap.phase === 'dialing' || this.snap.phase === 'connecting')) {
-          this.dialingControls();
-        } else if (this.snap !== null && this.snap.phase === 'active') {
-          this.activeControls();
+            .width(40).height(40).borderRadius(20)
+            .backgroundColor(CONTROL_BG)
+            .position({ x: 16, y: this.hoverMode ? 12 : this.topSafe + 12 })
+            .onClick((): void => {
+              this.syncSystemPip();
+              systemPipManager.startManual('call_page');
+            });
+          }
         }
-      }
-      .width('100%').height('100%')
-      .padding({ top: this.topSafe + 46, bottom: this.bottomSafe + 42 })
-      .alignItems(HorizontalAlign.Center);
-      // 本地预览小窗（右上角）。
-      if (this.snap !== null && this.snap.localVideoMode !== CALL_VIDEO_OFF &&
-        this.snap.phase === 'active') {
-        XComponent({
-          id: 'call_local_preview',
-          type: XComponentType.TEXTURE,
-          controller: this.localController
-        })
-          .onLoad((): void => {
-            const surfaceId: string = this.localController.getXComponentSurfaceId();
-            this.boundLocalSurface = surfaceId;
-            logI(`CallPage local surface bind ${surfaceId}`);
-            getCallSession().setLocalSurface(surfaceId);
-          })
-          .onDestroy((): void => {
-            const surfaceId: string = this.localController.getXComponentSurfaceId();
-            if (this.boundLocalSurface === surfaceId) {
-              this.boundLocalSurface = '0';
-              logI(`CallPage local surface clear ${surfaceId}`);
-              getCallSession().setLocalSurface('0');
-            }
-          })
-          .width(104).height(150)
-          .borderRadius(10)
-          .clip(true)
-          .position({ x: '68%', y: this.topSafe + 12 });
-      }
-      if (systemPipManager.isSupported() && this.snap !== null &&
-        this.snap.phase !== 'ended' && this.snap.phase !== 'idle') {
-        Button() {
-          SymbolGlyph($r('sys.symbol.plus_square_on_square'))
-            .fontSize(20).fontColor([Color.White]);
+        .width('100%').height('100%')
+        .id('call_upper_stage');
+
+        // 悬停态自动落入下半屏操作区：接听/挂断/静音/免提/切换摄像头按钮。
+        Column() {
+          if (this.snap !== null && this.snap.phase === 'ringing') {
+            this.ringingControls();
+          } else if (this.snap !== null &&
+            (this.snap.phase === 'dialing' || this.snap.phase === 'connecting')) {
+            this.dialingControls();
+          } else if (this.snap !== null && this.snap.phase === 'active') {
+            this.activeControls();
+          }
         }
-        .width(40).height(40).borderRadius(20)
-        .backgroundColor(CONTROL_BG)
-        .position({ x: 16, y: this.topSafe + 12 })
-        .onClick((): void => {
-          this.syncSystemPip();
-          systemPipManager.startManual('call_page');
-        });
+        .width('100%').height('100%')
+        .justifyContent(this.hoverMode ? FlexAlign.Center : FlexAlign.End)
+        .padding({ bottom: this.hoverMode ? this.bottomSafe + 16 : this.bottomSafe + 42 })
+        .alignItems(HorizontalAlign.Center)
+        .hitTestBehavior(HitTestMode.Transparent);
       }
+      .alignContent(Alignment.TopStart)
+      .enableAnimation(true)
+      .autoHalfFold(true)
+      .onHoverStatusChange((param: HoverEventParam): void => {
+        this.hoverMode = param.isHoverMode;
+      })
+      .width('100%').height('100%');
     }
-    .width('100%').height('100%');
+    .width('100%').height('100%')
+    .backgroundColor(BG_COLOR)
+    .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM]);
   }
 }

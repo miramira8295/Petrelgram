@@ -1802,6 +1802,7 @@ export struct ProxyPage {
       // 这里改成屏幕中间的浮层并给固定宽度；手机上仍是底部 sheet。
       width: this.sheetCentered() ? 520 : '100%',
       preferType: this.sheetCentered() ? SheetType.CENTER : SheetType.BOTTOM,
+      enableHoverMode: true,
       dragBar: !this.saving && !this.sheetCentered(),
       blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog'),
       onDisappear: (): void => { this.setSheetOpen(false); }

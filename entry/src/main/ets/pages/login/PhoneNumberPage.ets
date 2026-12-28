@@ -26,6 +26,7 @@ import {
   parseInternationalPhoneInput
 } from '../../util/loginPhoneFormat';
 import { computeLoginLayout, LoginLayoutMetrics } from '../../util/loginLayoutModel';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { KEY_POWER_ACTIVE, KEY_POWER_SMOOTH_TRANSITIONS } from '../../store/AppSettings';
 import { KEY_PROXY_MIRROR, parseProxyMirror } from '../../util/proxyMirror';
 import { ProxyEntry } from '../../store/ProxyApi';
@@ -806,6 +807,8 @@ export struct PhoneNumberPage {
     .backgroundColor($r('app.color.login_bg'))
     .bindSheet($$this.pickerOpen, this.countryPickerSheet(), {
       height: '82%',
+      preferType: adaptiveSheetPreferTypeByWidth(this.screenWidthVp),
+      enableHoverMode: true,
       backgroundColor: $r('app.color.login_bg'),
       dragBar: true,
       blurStyle: containerBlur('dialog'),

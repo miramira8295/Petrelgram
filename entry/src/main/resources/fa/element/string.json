@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "فعال‌سازی ناموفق بود. در تنظیمات پوش دوباره تلاش کنید."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "سبک ایموجی"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "انتخاب سبک"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "بسته محلی"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "پیش‌فرض سیستم"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "سیستم"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "استفاده از فونت ایموجی داخلی HarmonyOS دستگاه"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "رسمی تلگرام (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "رسمی"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "حدود ۴.۵ مگابایت، دانلود در صورت نیاز بدون افزایش حجم برنامه"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "دانلود"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "تلاش مجدد"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "در حال دانلود بسته ایموجی… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "در حال بهینه‌سازی حافظه پنهان محلی… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "دانلود ناموفق بود: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "بسته ایموجی رسمی تلگرام فعال شد"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "فضای اشغال‌شده"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d ایموجی، کش‌شده به‌صورت کاشی برای اسکرول روان"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "حذف بسته محلی"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "بسته ایموجی محلی حذف شود؟"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "حافظه پنهان محلی پاک شده و سبک به پیش‌فرض سیستم بازمی‌گردد. هر زمان می‌توانید دوباره دانلود کنید."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "بسته محلی حذف شد و به پیش‌فرض سیستم بازگشت"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "ایموجی‌های رسمی چطور به نظر می‌رسند؟ 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "واضح و بسیار روان! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "منابع ایموجی به‌صورت محلی برای پیام‌ها، نقل‌قول‌ها، پنل ایموجی و فهرست گفتگوها ذخیره می‌شوند و هر زمان قابل تغییر یا حذف هستند."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "تشخیص هوشمند دست"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "تشخیص دست نگهدارنده برای جابه‌جایی خودکار دکمه‌های پرش گفتگو و نوار شناور پایین"
     }
   ]
 }

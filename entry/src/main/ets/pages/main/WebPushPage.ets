@@ -27,6 +27,7 @@ import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { contentSideGutter } from '../../util/contentWidth';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -846,6 +847,8 @@ struct WebPushPage {
     .backgroundColor(COLOR_PAGE_BG)
     .bindSheet($$this.consentShown, this.consentSheet(), {
       height: SheetSize.FIT_CONTENT,
+      preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+      enableHoverMode: true,
       backgroundColor: COLOR_SURFACE,
       blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
     });

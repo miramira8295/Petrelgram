@@ -13,6 +13,7 @@ export class DrawnPlainTextPainter extends DrawModifier {
   private pen: drawing.Pen = new drawing.Pen();
 
   private statusWidth: number = 0;
+  private repaintEmoji = (): void => { if (this.layout !== null) { this.invalidate(); } };
   constructor() {
     super(); this.brush.setAntiAlias(true); this.pen.setAntiAlias(true);
     this.pen.setCapStyle(drawing.CapStyle.ROUND_CAP);
@@ -40,16 +41,19 @@ export class DrawnPlainTextPainter extends DrawModifier {
     canvas.detachBrush();
     if (layout.header !== null) {
       canvas.save(); canvas.translate(layout.bodyX, layout.headerY);
-      layout.header.paint(canvas, this.brush);
+      layout.header.paint(canvas, this.brush, this.repaintEmoji);
       canvas.restore();
     }
     if (layout.quote !== null && layout.replyBackground !== null && layout.replyStripe !== null &&
       layout.replyClip !== null) {
       canvas.save(); canvas.translate(layout.bodyX, layout.replyY);
-      layout.quote.paint(canvas, this.brush, layout.replyBackground, layout.replyStripe, layout.replyClip);
+      layout.quote.paint(canvas, this.brush, layout.replyBackground, layout.replyStripe, layout.replyClip, this.repaintEmoji);
       canvas.restore();
     }
     layout.body.paint(canvas, layout.bodyX, layout.bodyY);
+    if (layout.paintBodyEmoji !== undefined) {
+      layout.paintBodyEmoji(canvas, layout.bodyX, layout.bodyY, this.repaintEmoji);
+    }
     layout.footer.paint(canvas, layout.footerX, layout.footerY);
     if (layout.outgoing && this.sendState !== '' && this.sendState !== 'none') {
       this.drawStatus(canvas, layout);

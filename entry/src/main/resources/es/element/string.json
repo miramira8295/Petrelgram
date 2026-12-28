@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "No se pudo activar. Inténtalo de nuevo en los ajustes de push."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Estilo de emojis"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Selección de estilo"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Paquete local"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "Predeterminado del sistema"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "Sistema"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Usar la fuente de emojis de HarmonyOS integrada en el dispositivo"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Oficial de Telegram (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Oficial"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "Aprox. 4,5 MB, se descarga bajo demanda sin aumentar el tamaño de la app"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "Descargar"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Reintentar"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Descargando paquete de emojis… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Optimizando caché local… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "Error de descarga: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Paquete de emojis oficial de Telegram activado"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Almacenamiento usado"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d emojis, en caché por bloques para un desplazamiento fluido"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Eliminar paquete local"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "¿Eliminar paquete de emojis local?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Se borrará la caché local y volverá al estilo predeterminado del sistema. Puedes volver a descargarlo cuando quieras."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Paquete local eliminado; restablecido al sistema"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "¿Qué tal se ven los emojis oficiales? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "¡Nítidos y súper fluidos! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Los recursos de emojis se guardan localmente para mensajes, citas, selector y lista de chats, y pueden cambiarse o borrarse en cualquier momento."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Agarre inteligente"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Detecta la mano con la que sostienes el dispositivo para mover los botones del chat y la barra flotante"
     }
   ]
 }

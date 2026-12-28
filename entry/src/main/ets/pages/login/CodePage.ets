@@ -16,6 +16,7 @@ import {
   noResendSecondaryHintKey, resendActionKey, resendCountdownPluralKey
 } from '../../util/loginCodePresentation';
 import { computeLoginLayout, LoginLayoutMetrics } from '../../util/loginLayoutModel';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { KEY_POWER_ACTIVE, KEY_POWER_SMOOTH_TRANSITIONS } from '../../store/AppSettings';
 import { LoginArtwork } from './LoginArtwork';
 import {
@@ -826,6 +827,8 @@ export struct CodePage {
     .backgroundColor($r('app.color.login_bg'))
     .bindSheet($$this.changePhoneSheetOpen, this.changePhoneSheet(), {
       height: SheetSize.FIT_CONTENT,
+      preferType: adaptiveSheetPreferTypeByWidth(this.screenWidthVp),
+      enableHoverMode: true,
       backgroundColor: $r('app.color.login_bg'),
       dragBar: true,
       blurStyle: containerBlur('dialog'),

@@ -59,6 +59,8 @@ import { parseWebProxyLink } from '../util/webProxyConfig';
 import { closeForumDrawer } from '../util/forumDrawerState';
 import { forgetAccountStacks, stackOf, TabKind } from '../util/navStacks';
 import { SharedPayload, previewOf } from '../util/sharedContent';
+import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../util/adaptiveSheet';
 
 // 冷启动时等连接就绪的上限。超过就照常放行——离线时压着链接不处理更糟。
 const DEEP_LINK_CONNECT_WAIT_MS: number = 8000;
@@ -69,6 +71,7 @@ const DEEP_LINK_CONNECT_WAIT_MS: number = 8000;
 struct Index {
   @State stage: AuthStage = AuthStage.Init;
   @StorageProp('topSafeHeight') topSafe: number = 0;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) private widthBp: number = WIDTH_BP_SM;
   @StorageLink('tdSessionEpoch') @Watch('onTdSessionEpoch') tdSessionEpoch: number = 0;
   @StorageLink('tdAccountRegistryEpoch') tdAccountRegistryEpoch: number = 0;
   @StorageLink('tdAccountSwitching') @Watch('onNotifyChat') tdAccountSwitching: boolean = false;
@@ -767,6 +770,8 @@ struct Index {
     })
     .bindSheet($$this.hmsConsentShown, this.hmsConsentSheet(), {
       height: SheetSize.FIT_CONTENT,
+      preferType: adaptiveSheetPreferType(this.widthBp),
+      enableHoverMode: true,
       backgroundColor: COLOR_SURFACE,
       blurStyle: containerBlur('dialog'),
       systemMaterial: overlayMaterial('dialog'),

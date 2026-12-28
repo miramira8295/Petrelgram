@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Aktivierung fehlgeschlagen. Bitte in den Push-Einstellungen erneut versuchen."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Emoji-Stil"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Stilauswahl"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Lokales Paket"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "Systemstandard"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "System"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Integrierte HarmonyOS-Emoji-Schriftart des Geräts verwenden"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Telegram Offiziell (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Offiziell"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "Ca. 4,5 MB, bei Bedarf geladen, ohne die App-Größe zu erhöhen"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "Laden"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Erneut"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Emoji-Paket wird geladen… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Lokaler Cache wird optimiert… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "Download fehlgeschlagen: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Offizielles Telegram-Emoji-Paket aktiviert"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Belegter Speicher"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d Emojis, gekachelt zwischengespeichert für flüssiges Scrollen"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Lokales Paket löschen"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "Lokales Emoji-Paket löschen?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Der lokale Cache wird geleert und der Emoji-Stil auf den Systemstandard zurückgesetzt. Du kannst das Paket jederzeit erneut laden."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Lokales Emoji-Paket gelöscht; auf Systemstandard umgestellt"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "Wie sehen die offiziellen Emojis aus? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "Gestochen scharf und butterweich! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Emoji-Daten werden lokal für Nachrichten, Zitate, Auswahlpanel und Chatliste gespeichert und können jederzeit gewechselt oder gelöscht werden."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Intelligenter Griff"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Erkennt die haltende Hand und verschiebt Chat-Sprungtasten sowie die schwebende Tableiste automatisch"
     }
   ]
 }

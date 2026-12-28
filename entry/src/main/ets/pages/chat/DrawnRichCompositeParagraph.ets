@@ -10,7 +10,7 @@ export interface DrawnRichLineMetrics {
 // Native paragraphs and block documents expose the same small paint/metrics
 // contract. No layout, source parsing or native allocation occurs in paint().
 export interface DrawnRichParagraph {
-  paint(canvas: drawing.Canvas, x: number, y: number): void;
+  paint(canvas: drawing.Canvas, x: number, y: number, onPending?: () => void): void;
   getLineCount(): number;
   getLineMetrics(index: number): DrawnRichLineMetrics | undefined;
   getHeight(): number;
@@ -20,8 +20,25 @@ export interface DrawnRichParagraph {
 export class DrawnRichNativeParagraph implements DrawnRichParagraph {
   private native: text.Paragraph;
   private shiftX: number;
-  constructor(paragraph: text.Paragraph, shiftX: number = 0) { this.native = paragraph; this.shiftX = shiftX; }
-  paint(canvas: drawing.Canvas, x: number, y: number): void { this.native.paint(canvas, x + this.shiftX, y); }
+  private emojiPaint?: (canvas: drawing.Canvas, x: number, y: number, onPending?: () => void) => void;
+  constructor(
+    paragraph: text.Paragraph,
+    shiftX: number = 0,
+    emojiPaint?: (canvas: drawing.Canvas, x: number, y: number, onPending?: () => void) => void
+  ) {
+    this.native = paragraph;
+    this.shiftX = shiftX;
+    this.emojiPaint = emojiPaint;
+  }
+  setEmojiPaint(paint?: (canvas: drawing.Canvas, x: number, y: number, onPending?: () => void) => void): void {
+    this.emojiPaint = paint;
+  }
+  paint(canvas: drawing.Canvas, x: number, y: number, onPending?: () => void): void {
+    this.native.paint(canvas, x + this.shiftX, y);
+    if (this.emojiPaint !== undefined) {
+      this.emojiPaint(canvas, x, y, onPending);
+    }
+  }
   getHeight(): number { return this.native.getHeight(); }
   getLineCount(): number { return this.native.getLineCount(); }
   getLineMetrics(index: number): DrawnRichLineMetrics | undefined {
@@ -71,7 +88,7 @@ export class DrawnRichCompositeParagraph implements DrawnRichParagraph {
   getHeight(): number { return this.height; }
   getLineCount(): number { return this.lastLine === undefined ? 0 : 1; }
   getLineMetrics(index: number): DrawnRichLineMetrics | undefined { return index === 0 ? this.lastLine : undefined; }
-  paint(canvas: drawing.Canvas, x: number, y: number): void {
+  paint(canvas: drawing.Canvas, x: number, y: number, onPending?: () => void): void {
     canvas.save(); canvas.translate(x, y);
     for (const background of this.backgrounds) { background.paint(canvas); }
     if (this.borderPen !== null) {
@@ -79,7 +96,7 @@ export class DrawnRichCompositeParagraph implements DrawnRichParagraph {
       for (const rect of this.borders) { canvas.drawRect(rect); }
       canvas.detachPen();
     }
-    for (const part of this.parts) { part.paragraph.paint(canvas, part.x, part.y); }
+    for (const part of this.parts) { part.paragraph.paint(canvas, part.x, part.y, onPending); }
     canvas.restore();
   }
 }

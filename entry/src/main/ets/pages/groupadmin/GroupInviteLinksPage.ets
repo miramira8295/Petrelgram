@@ -19,6 +19,7 @@ import { navigateToProfile } from '../../util/profileNav';
 import { str } from '../../util/strings';
 import { showToast } from '../../util/toast';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { AvatarView } from '../chatlist/AvatarView';
 import { QrDialog } from '../common/QrDialog';
 import { TelegramQrScanner } from '../../services/TelegramQrScanner';
@@ -1028,7 +1029,8 @@ export struct GroupInviteLinksPage {
         height: SheetSize.FIT_CONTENT,
         dragBar: true,
         showClose: false,
-        preferType: SheetType.BOTTOM,
+        preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+        enableHoverMode: true,
         backgroundColor: gaPageBg(this.appDark)
       });
     }

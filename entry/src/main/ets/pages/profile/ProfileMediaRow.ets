@@ -9,11 +9,23 @@ import { COLOR_ICON_SECONDARY } from '../../util/theme';
 @Component
 export struct ProfileMediaRow {
   @Prop items: ProfileContentItem[] = [];
+  // 每行格数（默认 3，阔屏/展开态由页面按实测行宽提升至 4~6 列）。
+  @Prop columns: number = 3;
   // 格子边长由页面按量到的内容宽算（util/mediaGrid），每行都一样。
   @Prop cellSize: number = 92;
   // 两个页面的按压透明度原来就不一样（0.58 / 0.62），各自传。
   @Prop pressedOpacity: number = 0.6;
   onOpen: (messageId: number) => void = (_messageId: number): void => {};
+
+  private trailingSpacers(): number[] {
+    const count: number = Math.max(1, Math.floor(this.columns));
+    const missing: number = Math.max(0, count - this.items.length);
+    const slots: number[] = [];
+    for (let i: number = 0; i < missing; i++) {
+      slots.push(i);
+    }
+    return slots;
+  }
 
   @Styles
   cellNormalStyle() {
@@ -68,11 +80,10 @@ export struct ProfileMediaRow {
         .stateStyles({ normal: this.cellNormalStyle, pressed: this.cellPressedStyle })
         .onClick((): void => { this.onOpen(item.messageId); });
       }, (item: ProfileContentItem): string => `${item.messageId}_${item.thumbPath}_${item.cached}`);
-      if (this.items.length < 3) {
-        Blank().layoutWeight(1);
-      }
-      if (this.items.length < 2) {
-        Blank().layoutWeight(1);
+      if (this.items.length < this.columns) {
+        ForEach(this.trailingSpacers(), (slot: number) => {
+          Blank().layoutWeight(1);
+        }, (slot: number): string => `spacer_${slot}`);
       }
     }
     .width('100%')

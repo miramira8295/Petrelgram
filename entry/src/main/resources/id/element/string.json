@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Gagal mengaktifkan. Coba lagi di Pengaturan push."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Gaya Emoji"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Pilihan Gaya"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Paket Lokal"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "Default Sistem"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "Sistem"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Gunakan font emoji HarmonyOS bawaan perangkat"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Resmi Telegram (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Resmi"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "Sekitar 4,5 MB, diunduh sesuai kebutuhan tanpa menambah ukuran aplikasi"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "Unduh"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Coba lagi"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Mengunduh paket emoji… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Mengoptimalkan cache lokal… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "Gagal mengunduh: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Paket emoji resmi Telegram diaktifkan"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Penyimpanan Digunakan"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d emoji, di-cache per ubin agar pengguliran tetap mulus"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Hapus Paket Lokal"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "Hapus Paket Emoji Lokal?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Cache lokal akan dihapus dan gaya emoji kembali ke default sistem. Anda dapat mengunduhnya lagi kapan saja."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Paket emoji lokal dihapus; beralih ke default sistem"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "Bagaimana tampilan emoji resminya? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "Tajam dan sangat mulus! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Aset emoji disimpan secara lokal di perangkat ini untuk pesan, kutipan, panel emoji, dan daftar obrolan, serta dapat diganti atau dihapus kapan saja."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Genggaman Cerdas"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Deteksi tangan yang menggenggam untuk menyesuaikan posisi tombol gulir obrolan dan bilah tab mengambang"
     }
   ]
 }

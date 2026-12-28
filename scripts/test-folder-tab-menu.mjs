@@ -22,8 +22,8 @@ function controller(src, name, env) {
   const start = src.indexOf('export struct ' + name);
   const end = src.indexOf('  @Builder\n', start);
   const body = src.slice(start, end).replace('export struct ', 'class ')
-    .replace(/@\w+(?:\('[^']*'\))? /g, '');
-  return compile(body + '}\nnew ' + name + '()', env);
+    .replace(/@\w+(?:\([^)]*\))? /g, '');
+  return compile(body + '}\nnew ' + name + '()', { WIDTH_BP_SM: 1, ...env });
 }
 
 const TouchType = {Down: 0, Up: 1, Move: 2, Cancel: 3};

@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "有効化に失敗しました。プッシュ設定から再度お試しください"
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "絵文字スタイル"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "スタイル選択"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "ローカルパック"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "システムデフォルト"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "システム"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "端末標準の HarmonyOS 絵文字フォントを使用します"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Telegram 公式 (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "公式"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "約 4.5 MB、必要時にダウンロードするためアプリ容量を増やしません"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "ダウンロード"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "再試行"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "絵文字パックをダウンロード中… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "ローカルキャッシュを最適化中… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "ダウンロード失敗：%s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Telegram 公式絵文字パックを有効にしました"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "使用容量"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d 個の絵文字をタイルキャッシュして滑らかに描画"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "ローカルパックを削除"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "ローカル絵文字パックを削除しますか？"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "ローカルキャッシュを削除してシステム標準の絵文字に戻します。いつでも再ダウンロードできます。"
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "ローカル絵文字パックを削除し、システム標準に切り替えました"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "公式絵文字の見え方はどうですか？😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "くっきりでとても滑らか！❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "絵文字データは端末内にのみ保存され、メッセージ・引用・ピッカー・チャット一覧に適用されます。いつでも切替や削除が可能です。"
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "スマートグリップ"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "片手の持ち方を検知し、チャットの移動ボタンやフローティング下部バーの位置を自動調整します"
     }
   ]
 }

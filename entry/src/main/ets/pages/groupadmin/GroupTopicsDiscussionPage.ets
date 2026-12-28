@@ -17,6 +17,7 @@ import { logE } from '../../util/log';
 import { str } from '../../util/strings';
 import { showToast } from '../../util/toast';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { AvatarView } from '../chatlist/AvatarView';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
@@ -588,6 +589,8 @@ export struct GroupTopicsDiscussionPage {
         detents: [SheetSize.FIT_CONTENT],
         showClose: false,
         dragBar: true,
+        preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+        enableHoverMode: true,
         backgroundColor: gaPageBg(this.appDark),
         onDisappear: (): void => { this.sheetOpen = false; }
       });

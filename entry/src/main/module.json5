@@ -149,6 +149,10 @@
         // 多设备适配规格 SPEC-15（2026-09-23）：全屏 / 分屏 / 悬浮窗都支持。这就是缺省值，
         // 显式写出来是为了表明是有意的，别哪天被当成多余删掉。
         "supportWindowMode": ["fullscreen", "split", "floating"],
+        // 统一旋转策略：跟随桌面支持的方向（直板机、Pura X 内外屏、Pura X Max 外屏、
+        // Mate X 外屏锁竖屏；Pura X Max 内屏、Mate X 内屏、三折叠展开态、平板可自由旋转）。
+        // 消除阔折叠冷/热启动竖屏闪切与后台展开后卡在竖屏的问题。
+        "orientation": "follow_desktop",
         // 视频类应用的官方建议值：多窗布局方向可以动态变为横向。要配合
         // enableLandscapeMultiWindow / disableLandscapeMultiWindow 使用（见
         // util/landscapeMultiWindow），且只在系统识别为横向全屏播放时生效，其余时候等同 default。

@@ -41,6 +41,8 @@ import {
   liveInteractionPresentation, mergeLiveInteractions
 } from '../../util/liveInteractionPresentation';
 import { groupCallGone } from '../../util/liveCallState';
+import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 import { LiveInteractionBubble } from './LiveInteractionBubble';
 import {
   LV_CONTROL_MIC, LV_CONTROL_SIDE, LV_MEDIA_INSET, LV_MEDIA_RADIUS,
@@ -401,6 +403,8 @@ struct LiveStreamViewerPage {
   @StorageProp('cutoutRightSafeWidth') cutoutRightSafe: number = 0;
   @StorageProp('appIsForeground') @Watch('onAppIsForegroundChanged') private appIsForeground: boolean = true;
   @StorageProp('appForegroundEpoch') @Watch('onAppForegroundEpoch') appForegroundEpoch: number = 0;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) private widthBp: number = WIDTH_BP_SM;
+  @State private fullscreenHoverMode: boolean = false;
   @State state: LiveStreamState = emptyLiveStreamState();
   @State mediaStatus: string = str('lv_joining');
   @State mediaPhase: string = LIVE_PHASE_NONE;
@@ -3203,83 +3207,85 @@ struct LiveStreamViewerPage {
   fullscreenVideo() {
     // Split-shrink fullscreen: video shrinks smoothly alongside side member panel.
     Row() {
-      Stack({ alignContent: Alignment.Center }) {
-        Stack({ alignContent: Alignment.Center }) {
-          if (this.videoSources.length > 0 && this.isLocalCameraActive()) {
-          Flex({
-            direction: this.primaryVideoAspectRatio > 1.08
-              ? FlexDirection.Row : FlexDirection.Column
-          }) {
-            Column() {
-              LiveVideoTile({
-                source: this.videoSources[0],
-                tileRadius: 0,
-                fillParent: true,
-                onSurfaceReady: (
-                  endpointId: string, surfaceId: string,
-                  surfaceWidth: number, surfaceHeight: number
-                ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
-                onSurfaceGone: (endpointId: string, surfaceId: string): void =>
-                  this.clearSurface(endpointId, surfaceId)
+      Column() {
+        FolderStack({ upperItems: ['live_fullscreen_stage'] }) {
+          Stack({ alignContent: Alignment.Center }) {
+            if (this.videoSources.length > 0 && this.isLocalCameraActive()) {
+            Flex({
+              direction: this.primaryVideoAspectRatio > 1.08
+                ? FlexDirection.Row : FlexDirection.Column
+            }) {
+              Column() {
+                LiveVideoTile({
+                  source: this.videoSources[0],
+                  tileRadius: 0,
+                  fillParent: true,
+                  onSurfaceReady: (
+                    endpointId: string, surfaceId: string,
+                    surfaceWidth: number, surfaceHeight: number
+                  ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
+                  onSurfaceGone: (endpointId: string, surfaceId: string): void =>
+                    this.clearSurface(endpointId, surfaceId)
+                });
+              }
+              .layoutWeight(1)
+              .margin({
+                right: this.primaryVideoAspectRatio > 1.08 ? 1.5 : 0,
+                bottom: this.primaryVideoAspectRatio > 1.08 ? 0 : 1.5
+              });
+              Column() {
+                LocalVideoPreviewTile({
+                  mode: this.localVideoMode,
+                  tileWidth: '100%',
+                  tileHeight: '100%',
+                  tileRadius: 0,
+                  onSurfaceReady: (
+                    surfaceId: string, surfaceWidth: number, surfaceHeight: number
+                  ): void => this.setLocalPreviewSurface(surfaceId, surfaceWidth, surfaceHeight),
+                  onSurfaceGone: (surfaceId: string): void =>
+                    this.clearLocalPreviewSurface(surfaceId)
+                });
+              }
+              .layoutWeight(1)
+              .margin({
+                left: this.primaryVideoAspectRatio > 1.08 ? 1.5 : 0,
+                top: this.primaryVideoAspectRatio > 1.08 ? 0 : 1.5
               });
             }
-            .layoutWeight(1)
-            .margin({
-              right: this.primaryVideoAspectRatio > 1.08 ? 1.5 : 0,
-              bottom: this.primaryVideoAspectRatio > 1.08 ? 0 : 1.5
+            .width('100%').height('100%');
+          } else if (this.videoSources.length > 0) {
+            LiveVideoTile({
+              source: this.videoSources[0],
+              tileRadius: 0,
+              fillParent: true,
+              onSurfaceReady: (
+                endpointId: string, surfaceId: string, surfaceWidth: number, surfaceHeight: number
+              ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
+              onSurfaceGone: (endpointId: string, surfaceId: string): void =>
+                this.clearSurface(endpointId, surfaceId)
             });
-            Column() {
-              LocalVideoPreviewTile({
-                mode: this.localVideoMode,
-                tileWidth: '100%',
-                tileHeight: '100%',
-                tileRadius: 0,
-                onSurfaceReady: (
-                  surfaceId: string, surfaceWidth: number, surfaceHeight: number
-                ): void => this.setLocalPreviewSurface(surfaceId, surfaceWidth, surfaceHeight),
-                onSurfaceGone: (surfaceId: string): void =>
-                  this.clearLocalPreviewSurface(surfaceId)
-              });
+          } else if (this.isLocalCameraActive()) {
+            LocalVideoPreviewTile({
+              mode: this.localVideoMode,
+              tileWidth: '100%',
+              tileHeight: '100%',
+              tileRadius: 0,
+              onSurfaceReady: (
+                surfaceId: string, surfaceWidth: number, surfaceHeight: number
+              ): void => this.setLocalPreviewSurface(surfaceId, surfaceWidth, surfaceHeight),
+              onSurfaceGone: (surfaceId: string): void =>
+                this.clearLocalPreviewSurface(surfaceId)
+            });
+          } else {
+            Column({ space: 10 }) {
+              SymbolGlyph($r('sys.symbol.camera')).fontSize(38).fontColor(['#B0BDB8']);
+              Text(this.mediaStatus).fontSize(13).fontColor('#B0BDB8');
             }
-            .layoutWeight(1)
-            .margin({
-              left: this.primaryVideoAspectRatio > 1.08 ? 1.5 : 0,
-              top: this.primaryVideoAspectRatio > 1.08 ? 0 : 1.5
-            });
           }
-          .width('100%').height('100%');
-        } else if (this.videoSources.length > 0) {
-          LiveVideoTile({
-            source: this.videoSources[0],
-            tileRadius: 0,
-            fillParent: true,
-            onSurfaceReady: (
-              endpointId: string, surfaceId: string, surfaceWidth: number, surfaceHeight: number
-            ): void => this.setSurface(endpointId, surfaceId, surfaceWidth, surfaceHeight),
-            onSurfaceGone: (endpointId: string, surfaceId: string): void =>
-              this.clearSurface(endpointId, surfaceId)
-          });
-        } else if (this.isLocalCameraActive()) {
-          LocalVideoPreviewTile({
-            mode: this.localVideoMode,
-            tileWidth: '100%',
-            tileHeight: '100%',
-            tileRadius: 0,
-            onSurfaceReady: (
-              surfaceId: string, surfaceWidth: number, surfaceHeight: number
-            ): void => this.setLocalPreviewSurface(surfaceId, surfaceWidth, surfaceHeight),
-            onSurfaceGone: (surfaceId: string): void =>
-              this.clearLocalPreviewSurface(surfaceId)
-          });
-        } else {
-          Column({ space: 10 }) {
-            SymbolGlyph($r('sys.symbol.camera')).fontSize(38).fontColor(['#B0BDB8']);
-            Text(this.mediaStatus).fontSize(13).fontColor('#B0BDB8');
           }
-        }
-        }
-        .width('100%').height('100%')
-        .onClick((): void => { this.toggleFullscreenControls(); });
+          .width('100%').height('100%')
+          .id('live_fullscreen_stage')
+          .onClick((): void => { this.toggleFullscreenControls(); });
 
         if (this.fullscreenControlsVisible) {
           Column() {
@@ -3439,6 +3445,14 @@ struct LiveStreamViewerPage {
             duration: powerAnimationDuration(KEY_POWER_CALL_ANIMATIONS, 180), curve: Curve.EaseOut
           }));
         }
+        }
+        .alignContent(Alignment.Center)
+        .enableAnimation(true)
+        .autoHalfFold(true)
+        .onHoverStatusChange((param: HoverEventParam): void => {
+          this.fullscreenHoverMode = param.isHoverMode;
+        })
+        .width('100%').height('100%');
       }
       .layoutWeight(1).height('100%').backgroundColor(Color.Black);
 
@@ -3723,6 +3737,8 @@ struct LiveStreamViewerPage {
     })
     .bindSheet($$this.activeSheetOpen, this.activeSheetBuilder(), {
       detents: [SheetSize.FIT_CONTENT, SheetSize.MEDIUM],
+      preferType: adaptiveSheetPreferType(this.widthBp),
+      enableHoverMode: true,
       backgroundColor: lvSheetBg(this.isDark),
       dragBar: true,
       showClose: false,

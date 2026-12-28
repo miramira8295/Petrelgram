@@ -17,9 +17,9 @@ import {
   ImmersiveBarsState, KEY_IMMERSIVE_BARS_HIDDEN, nextImmersiveBars
 } from '../../util/immersiveBars';
 import {
-  HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, isSplitByBreakpoint,
-  isSmallSquare
+  HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
+import { isCompactHeightImmersive } from '../../util/wideFoldableAdapt';
 import { curves } from '@kit.ArkUI';
 import {
   ArchiveRevealGesture, archiveLogicalIndex
@@ -996,12 +996,12 @@ export struct MainTabBody {
     .onReachEnd(() => { getChatStore().loadMore('main'); });
   }
 
-  // 小方形屏（SPEC-04）：上滑隐藏标题栏与底部页签，下滑或回到顶部恢复。
-  // 其他形态一律不隐藏；离开小方形屏时若还藏着，立刻放出来。
+  // 小方形屏 / 紧凑高度阔屏（Pura X 折叠 326×326、展开 440×707、Pura X Max 折叠 459×672）：
+  // 上滑隐藏标题栏与底部页签，下滑或回到顶部恢复；离开该形态时立刻放出来。
   private updateImmersiveBars(delta: number, atTop: boolean): void {
     const prev: ImmersiveBarsState = this.immersive;
     const prevHidden: boolean = prev.hidden;
-    if (!isSmallSquare(this.widthBp, this.heightBp)) {
+    if (!isCompactHeightImmersive(this.widthBp, this.heightBp, this.screenH)) {
       // 其他形态一律显示：只在确实藏着（或还有累计量）时才换新对象。
       if (prev.hidden || prev.accumulated !== 0) {
         this.immersive = new ImmersiveBarsState();

@@ -75,6 +75,11 @@ load(root+'util/messageDrag.ets');
 ctx.AppStorage={get:()=>undefined};
 load(root+'util/drawnPlacementKey.ets',['drawnPlacementKey']);
 load(root+'util/systemFontWeight.ets');
+Object.assign(ctx, {
+  emojiPackEnvKey: () => 'sys', emojiPackIsActive: () => false, emojiBoxSizePx: (f) => f * 1.15,
+  scanPackEmoji: () => null, addEmojiSegmentedText: (b, t) => { b.addText(t); return null; },
+  resolveEmojiGlyphs: () => null, buildEmojiGlyphFromRect: () => null, makeEmojiPaintCallback: () => undefined
+});
 ctx.DrawModifier=class { invalidate(){} };
 ctx.COLOR_TEXT_PRIMARY='black';
 load(root+'util/drawnTextUnits.ets');
@@ -97,7 +102,7 @@ load(root+'util/drawnStageMetrics.ets',['drawnStageMetrics','DrawnStage']);
 load(root+'pages/chat/DrawnMediaFrames.ets',['DrawnMediaFrames']);
 load(root+'pages/chat/DrawnNativeAttributes.ets',['DrawnMediaAnchorPool','DrawnCanvasAttributes']);
 load(root+'pages/chat/DrawnLayoutWarmCache.ets',['takeDrawnWarmLayout']);
-ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {};
+ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {}; ctx.adaptiveSheetPreferType ??= () => 0;
 load(root+'pages/chat/DrawnRecycledLayouts.ets',['DrawnLayoutRetention','takeDrawnRecycledLayout','drawnRecycledLayouts']);
 load(root+'util/drawnRowChromePolicy.ets',['drawnRowChromeReason']);
 load(root+'pages/chat/DrawnRowInteraction.ets',['DrawnRowInteraction']);

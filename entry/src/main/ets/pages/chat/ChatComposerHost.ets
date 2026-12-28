@@ -69,6 +69,7 @@ export struct ChatComposerHost {
   @Event onDraftChange: (value: string) => void = (_value: string): void => {};
   @Event onSubmit: () => void = (): void => {};
   @Event onEditorFocus: () => void = (): void => {};
+  @Event onEditorTouch: () => void = (): void => {};
   @Event onEditorBlur: () => void = (): void => {};
   @Event onActivateEditor: () => void = (): void => {};
   @Event onScheduleEditorMount: () => void = (): void => {};
@@ -124,6 +125,7 @@ export struct ChatComposerHost {
         onDraftChange: this.onDraftChange,
         onSubmit: this.onSubmit,
         onEditorFocus: this.onEditorFocus,
+        onEditorTouch: this.onEditorTouch,
         onEditorBlur: this.onEditorBlur,
         onActivateEditor: this.onActivateEditor,
         onScheduleEditorMount: this.onScheduleEditorMount,

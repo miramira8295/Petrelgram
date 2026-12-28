@@ -40,7 +40,7 @@ const compiled = name => fs.readFileSync(root+name+'.ts','utf8')
 const members = ['commandSuggestionsVisible','composerPopupVisible','floatingActionsAllowed','showArrow','showMention',
  'syncFab','aboutToAppear','aboutToDisappear','floatingActions'].map(name=>method('ChatPageSurface',name))
  .join('\n').replace(/^\s*@(Computed|Monitor).*$/gm,'');
-run(`${compiled('../../util/unreadBadge')}\n${compiled('ChatHoldingHand')}\n${compiled('ChatFabPlacement')}\nclass Surface {${members}} globalThis.Surface=Surface; globalThis.Placement=ChatFabPlacement;`);
+run(`${compiled('../../util/unreadBadge')}\n${compiled('../../util/holdingHandSetting')}\n${compiled('ChatHoldingHand')}\n${compiled('ChatFabPlacement')}\nclass Surface {${members}} globalThis.Surface=Surface; globalThis.Placement=ChatFabPlacement; globalThis.setHoldingHandEnabled=setHoldingHandEnabled;`);
 const starts=[];
 const placement=new ctx.Placement(()=>({animateTo(options,change){
  starts.push(placement.shiftX());
@@ -141,7 +141,33 @@ animations.shift()();surface.aboutToDisappear();animations.shift()();
 flushTimers(ms=>ms>=1000);
 assert.equal(sensor,undefined);assert.equal(animations.length,0);
 ctx.powerAnimationDuration=()=>0;
-console.log('PASS: 16 arrow/mention margins at 14vp, badge alignment, handedness, holds, reversal and teardown.');
+// Holding-hand preference toggle: turning OFF immediately unsubscribes motion sensor
+// and snaps FAB back to bottom-right; turning ON restores active sensor & left-hand tracking.
+const prevSubs = subscriptions;
+const prevUnsubs = unsubscriptions;
+surface.hasReturnTarget = true;
+surface.unreadMentions.count = 0;
+surface.chatInteractive = true;
+initialHand = 1;
+const togglePlacement = new ctx.Placement(() => ({ animateTo(options, change) { change(); options.onFinish?.(); } }));
+surface.fab = togglePlacement;
+surface.syncFab();
+assert.equal(subscriptions, prevSubs + 1, 'enabled holding hand subscribes motion sensor');
+assert.equal(render().align, 'BottomStart', 'left hand moves FAB to bottom-left when enabled');
+ctx.setHoldingHandEnabled(false);
+assert.equal(sensor, undefined, 'disabling holding hand immediately unsubscribes motion sensor');
+assert.equal(unsubscriptions, prevUnsubs + 1);
+assert.equal(render().align, 'BottomEnd', 'disabling holding hand resets FAB to default right side');
+surface.chatInteractive = false; surface.syncFab();
+surface.chatInteractive = true; surface.syncFab();
+assert.equal(subscriptions, prevSubs + 1, 'disabled holding hand does not re-subscribe sensor');
+ctx.setHoldingHandEnabled(true);
+assert.equal(subscriptions, prevSubs + 2, 're-enabling holding hand re-subscribes active FAB');
+assert.equal(render().align, 'BottomStart', 're-enabling holding hand restores left-hand side');
+surface.aboutToDisappear();
+flushTimers(ms => ms >= 1000);
+assert.equal(sensor, undefined);
+console.log('PASS: 16 arrow/mention margins at 14vp, badge alignment, handedness, holds, reversal, preference toggle and teardown.');
 const date=method('FloatingDateOverlay','initialRender');
 assert.doesNotMatch(date,/ifElseBranchUpdateFunction/,'date subtree is resident even before first label');
 assert.match(date,/no-hide-descendants/);assert.match(date,/state\.shown/);

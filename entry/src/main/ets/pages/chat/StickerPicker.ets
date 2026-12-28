@@ -11,6 +11,7 @@ import {
   pauseStickerPanelForScroll, resetStickerPanelGate, resumeStickerPanelAfterScroll
 } from '../../util/stickerPanelGate';
 import { StickerPoster } from '../common/StickerPoster';
+import { EmojiGlyphView } from '../common/EmojiGlyphView';
 import { ChangeDrainQueue } from '../../util/changeDrainQueue';
 import { TdObject, TdRequest, TdError } from '../../tdkit/TdTypes';
 import {
@@ -1633,7 +1634,7 @@ export struct StickerPicker {
                       } else if (t.iconPath !== '') {
                         StickerPoster({ path: t.iconPath, boxWidth: 30, boxHeight: 30 });
                       } else if (t.iconText !== '') {
-                        Text(t.iconText).fontSize(22);
+                        EmojiGlyphView({ emoji: t.iconText, glyphSize: 22, boxSize: 28 });
                       } else {
                         Text(t.title.length > 0 ? t.title.substring(0, 1) : '?')
                           .fontSize(15).fontWeight(FontWeight.Medium)

@@ -100,6 +100,7 @@ export interface ChatTimelineBindings {
   translateChatsEnabled: () => boolean;
   listCachedCount: () => number;
   imeTailPinned: () => boolean;
+  imeFollowInterrupted?: () => boolean;
   selection: SelectionSession;
   musicQueue: MusicQueue;
   playSlot: PlaySlotDriver;
@@ -1703,6 +1704,13 @@ export class ChatTimelineSession {
     if (verdict === AT_BOTTOM_YES) {
       // 判定说「在底部」时行数口径也归零，两套口径不能各说各话。
       this.bottomGapRows = 0;
+      // 常态停在实时尾部时持续记住贴底意图：即使 TextArea 保留焦点不触发 onFocus，
+      // 且 List.onAreaChange 先于 onKeyboardHeightChanged 到达、缩窗瞬间把末行裁出
+      // 视口并把 atBottom 翻假，captureImeTail 仍能认出缩窗前本在底部。
+      if (measuredNearBottom === true && !this.stayAtUnread && !hasMoreNewer && !viewerOpen &&
+        !this.listTouchActive && !this.timelineScrollActive && bindings.imeFollowInterrupted?.() !== true) {
+        this.composerAtTail = true;
+      }
     }
     const next: boolean = verdict === AT_BOTTOM_YES;
     if (this.atBottom !== next) {
@@ -2994,12 +3002,38 @@ export class ChatTimelineSession {
   // 诊断：视口明明停在中段却触发了"贴底"。正常贴底不打——那是每次新消息
   // 到达都会走的路，逐次记会把环形缓冲刷满，导出日志时最该看的那段反而被
   // 挤掉。只在自相矛盾时打：说自己在底部，可见的最后一行却离末尾很远。
-  glueBottom(tag: string): void {
-    this.endProgrammaticTailScroll();
+  glueBottom(tag: string, snapIfBuried: boolean = false): void {
+    // 若此刻正有一发 smoothFollowBottom 动画在途，保留它的保护窗口，避免后续到达的
+    // onScrollStart 把 timelineScrollActive 误置为 true 拦截键盘缩放帧。
+    if (!(this.programmaticTailScrollActive && !this.listTouchActive && Date.now() < this.programmaticTailScrollUntil)) {
+      this.endProgrammaticTailScroll();
+    }
     this.bottomGapRows = 0;
     if (this.curEndIdx >= 0 && this.groups.length - this.curEndIdx > 3) {
       logW(`glueBottom ${tag} atBottom=${this.atBottom} endIdx=${this.curEndIdx}` +
         ` rows=${this.groups.length} stayUnread=${this.stayAtUnread}`);
+    }
+    if (snapIfBuried && this.groups.length > 0 && this.bindings !== null) {
+      const last: number = this.groups.length - 1;
+      const target: number = this.listViewportHeight > 0
+        ? this.listViewportHeight - this.bindings.bottomChromeH() - 2
+        : 0;
+      let bottom: number = Number.NaN;
+      try {
+        const rect = this.scroller.getItemRect(last);
+        if (rect.height > 0) {
+          bottom = rect.y + rect.height;
+        }
+      } catch (_e) {}
+      const buriedOrMissing: boolean =
+        (this.indexGroupsLen === this.groups.length && this.curEndIdx < last) ||
+        !Number.isFinite(bottom) ||
+        (target > 0 && bottom > target + 2);
+      if (buriedOrMissing) {
+        try {
+          this.scroller.scrollToIndex(last, false, ScrollAlign.END);
+        } catch (_e) {}
+      }
     }
     this.scroller.scrollEdge(Edge.Bottom);
     this.clearSelfSendFollow();

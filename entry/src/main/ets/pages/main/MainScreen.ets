@@ -6,13 +6,14 @@ import { KEY_DEBUG_DRAWN_HOME_WARMUP } from '../../util/debugDrawnRenderer';
 import { stackOf } from '../../util/navStacks';
 import { chatEnv } from '../../util/chatEnvMirror';
 import {
-  HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, dockModeForBreakpoint, isSmallSquare, isSplitByBreakpoint
+  HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, dockModeForBreakpoint, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
+import { isCompactHeightImmersive } from '../../util/wideFoldableAdapt';
 import { common } from '@kit.AbilityKit';
 import { AppBackdrop } from '../common/AppBackdrop';
 import {
-  KEY_APP_BG_ON, KEY_APP_BG_STATE_DARK, KEY_APP_BG_STATE_LIGHT, KEY_FORCE_SINGLE_COLUMN,
-  KEY_MUSIC_CENTER_ON
+  HOLDING_HAND_DEFAULT, KEY_APP_BG_ON, KEY_APP_BG_STATE_DARK, KEY_APP_BG_STATE_LIGHT,
+  KEY_FORCE_SINGLE_COLUMN, KEY_HOLDING_HAND, KEY_MUSIC_CENTER_ON
 } from '../../store/AppSettings';
 import { KEY_APP_DARK } from '../../util/theme';
 import { navigateToSetting } from '../../util/settingsNav';
@@ -132,6 +133,7 @@ export struct MainScreen {
   @StorageProp(APPEARANCE_EPOCH) private appearanceEpoch: number = 0;
   // 交互设置里可以把「联系人」页签从底栏藏掉；正停在它上面时跳回聊天。
   @StorageProp(KEY_SHOW_CONTACTS_TAB) @Watch('onShowContactsTabChanged') showContactsTab: boolean = true;
+  @StorageProp(KEY_HOLDING_HAND) private holdingHandAdapt: boolean = HOLDING_HAND_DEFAULT;
   @StorageProp(LANGUAGE_EPOCH) langEpoch: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
   // 键盘起来时窗口已被系统缩到键盘之上（RESIZE），底部手势带那份留白就不该再
@@ -837,9 +839,9 @@ export struct MainScreen {
   // 大屏是否把页签挪到侧边（官方 lg 断点 840vp，见 util/splitMetrics）。
   // 平板分栏：HdsTabs 的栏收起，改由自绘 dock() 压在左栏底部居中；其余一律手机模式。
   // 判据见 layoutBreakpoint.dockModeForBreakpoint（2026-09-17 定形态，改读系统断点）。
-  // 小方形屏上滑沉浸：只在这一档收起。只有会话列表的滚动会置位，换页签时 onChange 复位。
+  // 小方形屏与紧凑高度阔屏上滑沉浸：仅在该形态收起底栏；换页签时 onChange 复位。
   private immersiveDockHidden(): boolean {
-    return this.immersiveHidden && isSmallSquare(this.widthBp, this.heightBp);
+    return this.immersiveHidden && isCompactHeightImmersive(this.widthBp, this.heightBp, this.screenH);
   }
 
   private leftFloatingDock(): boolean {
@@ -1285,7 +1287,7 @@ export struct MainScreen {
         // 【查证记录】排查「胶囊只裹住右边两格」时一度怀疑是它，实测把它关掉
         // **没有任何变化**，真凶是组件级的 barWidth（见 sideBarWidth）。官方对
         // 这个字段也没有"仅宽屏"的限制，所以照原样保留。
-        adaptToHandedness: true,
+        adaptToHandedness: this.holdingHandAdapt,
         // 分栏（栏已收起）时整套悬浮样式不应用（见 HdsTabsFloatingOptions.floating）。
         floating: !this.leftFloatingDock(),
         // 关掉 HdsTabs 默认那层浅色渐变遮罩：压在壁纸上是一大片白雾。
@@ -1356,7 +1358,7 @@ export struct MainScreen {
           miniBar: this.miniBarActive()
             ? this.miniBarHolder.content(this.getUIContext(), wrapBuilder(dockMiniBarLayer))
             : null,
-          adaptToHandedness: true,
+          adaptToHandedness: this.holdingHandAdapt,
           floating: true,
           gradientMaskColor: Color.Transparent,
           epoch: this.materialEpoch,

@@ -111,6 +111,11 @@
       "buildFunction": "AppearanceChatListPageBuilder"
     },
     {
+      "name": "AppearanceEmojiPage",
+      "pageSourceFile": "src/main/ets/pages/main/AppearanceEmojiPage.ets",
+      "buildFunction": "AppearanceEmojiPageBuilder"
+    },
+    {
       "name": "AppearanceIconPage",
       "pageSourceFile": "src/main/ets/pages/main/AppearanceIconPage.ets",
       "buildFunction": "AppearanceIconPageBuilder"

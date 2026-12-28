@@ -9,6 +9,7 @@ export class DrawnRichTextPainter extends DrawModifier {
   private pressRect: common2D.Rect | null = null;
   private pressRects: common2D.Rect[] | null = null;
   private pressBrush: drawing.Brush | null = null;
+  private repaintEmoji = (): void => { if (this.plan !== null) { this.invalidate(); } };
 
   bind(plan: DrawnRichTextLayout | null): DrawnRichTextPainter {
     if (this.plan !== plan) {
@@ -56,6 +57,6 @@ export class DrawnRichTextPainter extends DrawModifier {
       }
       context.canvas.detachBrush();
     }
-    this.plan?.paragraph.paint(context.canvas, 0, 0);
+    this.plan?.paragraph.paint(context.canvas, 0, 0, this.repaintEmoji);
   }
 }

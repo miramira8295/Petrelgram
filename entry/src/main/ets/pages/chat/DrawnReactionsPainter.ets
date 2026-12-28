@@ -141,7 +141,13 @@ export class DrawnReactionsPainter extends DrawModifier {
         const icon = this.images.get(chip.key);
         if (this.hiddenIconKey !== chip.key) {
           if (icon !== undefined) { icon.draw(context); }
-          else { chip.emoji?.paragraph.paint(c, 0, (20 * d - chip.emoji.heightPx) / 2); }
+          else if (chip.emoji !== null) {
+            const ey: number = (20 * d - chip.emoji.heightPx) / 2;
+            chip.emoji.paragraph.paint(c, 0, ey);
+            if (chip.emoji.paintEmoji !== undefined) {
+              chip.emoji.paintEmoji(c, 0, ey, (): void => { if (this.active) { this.invalidate(); } });
+            }
+          }
         }
         c.restore();
         this.paintCounter(context, item);

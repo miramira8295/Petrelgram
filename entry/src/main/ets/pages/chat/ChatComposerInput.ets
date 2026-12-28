@@ -156,6 +156,7 @@ export struct ChatComposerInput {
   @Event onDraftChange: (value: string) => void = (): void => {};
   @Event onSubmit: () => void = (): void => {};
   @Event onEditorFocus: () => void = (): void => {};
+  @Event onEditorTouch: () => void = (): void => {};
   @Event onEditorBlur: () => void = (): void => {};
   @Event onActivateEditor: () => void = (): void => {};
   @Event onScheduleEditorMount: () => void = (): void => {};
@@ -922,8 +923,11 @@ export struct ChatComposerInput {
                 })
                 .onFocus((): void => { this.onEditorFocus(); })
                 .onTouch((event: TouchEvent): void => {
-                  if (event.type === TouchType.Down && this.commandSuggestion.commandMenuOpen) {
-                    this.commandSuggestion.dismissPanel();
+                  if (event.type === TouchType.Down) {
+                    if (this.commandSuggestion.commandMenuOpen) {
+                      this.commandSuggestion.dismissPanel();
+                    }
+                    this.onEditorTouch();
                   }
                 })
                 .onBlur((): void => { this.onEditorBlur(); });

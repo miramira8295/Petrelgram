@@ -1,22 +1,22 @@
 import { showToast } from '../../util/toast';
 import { common } from '@kit.AbilityKit';
-import { promptAction } from '@kit.ArkUI';
+import { display } from '@kit.ArkUI';
 import {
   VideoNoteRecorder, VideoNoteOpenResult, VIDEO_NOTE_MAX_SECONDS
 } from '../../services/VideoNoteRecorder';
 import { str } from '../../util/strings';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { logE } from '../../util/log';
+import {
+  VideoNoteRecorderMetrics, computeVideoNoteRecorderMetrics
+} from '../../util/wideFoldableAdapt';
 
 type VideoNotePhase = 'opening' | 'ready' | 'recording' | 'sending' | 'error';
 
-const PREVIEW_SIDE: number = 260;
-const RING_SIDE: number = 276;
-// 上滑取消的触发距离：太短容易被握持抖动误触发，太长够不着。
-const CANCEL_DISTANCE_VP: number = 70;
 const TICK_MS: number = 200;
 // 短于这个时长的多半是误触，直接当取消处理（与 Telegram 的手感一致）。
 const MIN_RECORD_MS: number = 800;
+const FOLD_REOPEN_DEBOUNCE_MS: number = 220;
 
 // 圆形视频消息的录制浮层：圆形取景 + 按住录制 / 松手发送 / 上滑取消。
 // 只负责采集，产出的文件路径交给调用方去发消息。
@@ -29,6 +29,9 @@ export struct VideoNoteRecorderView {
   // 全屏浮层要自己避让状态栏：不加这个 padding，顶部那行会被压在状态栏
   // 底下，点击落到系统层而不是应用。
   @StorageProp('topSafeHeight') topSafe: number = 0;
+  @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
+  @StorageProp('screenWidthVp') @Watch('onViewportChanged') screenW: number = 390;
+  @StorageProp('screenHeightVp') @Watch('onViewportChanged') screenH: number = 844;
   // 前后摄像头。圆形视频默认自拍，所以起手是前置。
   @State private useFront: boolean = true;
   @State private canSwitchCamera: boolean = false;
@@ -42,19 +45,87 @@ export struct VideoNoteRecorderView {
   private controller: XComponentController = new XComponentController();
   private recorder: VideoNoteRecorder | null = null;
   private tickTimer: number = -1;
+  private foldReopenTimer: number = -1;
+  private foldCallback: ((mode: display.FoldDisplayMode) => void) | null = null;
+  private surfaceReady: boolean = false;
   private pressed: boolean = false;
   private touchStartY: number = 0;
   // 文件已经交给调用方发送后，浮层退场时不能再去删它。
   private consumed: boolean = false;
   private opening: boolean = false;
 
+  aboutToAppear(): void {
+    try {
+      if (display.isFoldable()) {
+        const onFold = (_mode: display.FoldDisplayMode): void => {
+          this.scheduleFoldReopen();
+        };
+        this.foldCallback = onFold;
+        display.on('foldDisplayModeChange', onFold);
+      }
+    } catch (e) {
+      logE(`VideoNoteRecorderView foldDisplayModeChange subscribe failed: ${(e as Error).message}`);
+    }
+  }
+
   aboutToDisappear(): void {
+    this.clearFoldReopenTimer();
+    const onFold: ((mode: display.FoldDisplayMode) => void) | null = this.foldCallback;
+    this.foldCallback = null;
+    if (onFold !== null) {
+      try {
+        display.off('foldDisplayModeChange', onFold);
+      } catch (e) {
+        logE(`VideoNoteRecorderView foldDisplayModeChange unsubscribe failed: ${(e as Error).message}`);
+      }
+    }
     this.stopTick();
     const recorder: VideoNoteRecorder | null = this.recorder;
     this.recorder = null;
     if (recorder !== null && !this.consumed) {
       recorder.cancel();
     }
+  }
+
+  private clearFoldReopenTimer(): void {
+    if (this.foldReopenTimer !== -1) {
+      clearTimeout(this.foldReopenTimer);
+      this.foldReopenTimer = -1;
+    }
+  }
+
+  // 折叠态变化（例如 Pura X 内外屏切换导致前后镜头组合与安装角变更）：待机态安全重开会话，
+  // 录制中不中断当前录制。
+  private scheduleFoldReopen(): void {
+    if (!this.surfaceReady || this.phase === 'recording' || this.phase === 'sending') {
+      return;
+    }
+    this.clearFoldReopenTimer();
+    this.foldReopenTimer = setTimeout((): void => {
+      this.foldReopenTimer = -1;
+      if (!this.surfaceReady || this.phase === 'recording' || this.phase === 'sending') {
+        return;
+      }
+      const recorder: VideoNoteRecorder | null = this.recorder;
+      this.recorder = null;
+      this.opening = false;
+      if (recorder !== null) {
+        recorder.cancel();
+      }
+      this.phase = 'opening';
+      this.openCamera();
+    }, FOLD_REOPEN_DEBOUNCE_MS);
+  }
+
+  private onViewportChanged(): void {
+    const recorder: VideoNoteRecorder | null = this.recorder;
+    if (recorder !== null && this.phase === 'ready') {
+      this.previewRotation = recorder.refreshOrientation();
+    }
+  }
+
+  private layoutMetrics(): VideoNoteRecorderMetrics {
+    return computeVideoNoteRecorderMetrics(this.screenW, this.screenH, this.topSafe, this.bottomSafe);
   }
 
   private openCamera(): void {
@@ -80,6 +151,7 @@ export struct VideoNoteRecorderView {
         }
         if (result === 'ok') {
           this.phase = 'ready';
+          this.useFront = recorder.actualFront;
           this.canSwitchCamera = recorder.bothCameras;
           this.previewRotation = recorder.previewRotationDeg;
           return;
@@ -225,7 +297,7 @@ export struct VideoNoteRecorderView {
       return;
     }
     if (event.type === TouchType.Move) {
-      this.willCancel = this.touchStartY - y > CANCEL_DISTANCE_VP;
+      this.willCancel = this.touchStartY - y > this.layoutMetrics().cancelDistanceVp;
       return;
     }
     // Up / Cancel
@@ -270,9 +342,11 @@ export struct VideoNoteRecorderView {
         if (this.canSwitchCamera) {
           Row() {
             SymbolGlyph($r('sys.symbol.arrow_triangle_2_circlepath_camera'))
-              .fontSize(21).fontColor([Color.White]);
+              .fontSize(this.layoutMetrics().compact ? 18 : 21).fontColor([Color.White]);
           }
-          .width(44).height(44).borderRadius(22)
+          .width(this.layoutMetrics().topButtonSize)
+          .height(this.layoutMetrics().topButtonSize)
+          .borderRadius(this.layoutMetrics().topButtonSize / 2)
           .justifyContent(FlexAlign.Center)
           .backgroundColor('#33FFFFFF')
           .margin({ right: 10 })
@@ -283,15 +357,17 @@ export struct VideoNoteRecorderView {
         // 点击热区交给容器：裸图标只有 22vp，在屏幕角落几乎点不中。
         Row() {
           SymbolGlyph($r('sys.symbol.xmark'))
-            .fontSize(22).fontColor([Color.White]);
+            .fontSize(this.layoutMetrics().topIconSize).fontColor([Color.White]);
         }
-        .width(44).height(44).borderRadius(22)
+        .width(this.layoutMetrics().topButtonSize)
+        .height(this.layoutMetrics().topButtonSize)
+        .borderRadius(this.layoutMetrics().topButtonSize / 2)
         .justifyContent(FlexAlign.Center)
         .backgroundColor('#33FFFFFF')
         .accessibilityText($r('app.string.vn_close'))
         .onClick((): void => { this.cancelRecord(); });
       }
-      .width('100%').height(56 + this.topSafe)
+      .width('100%').height(this.layoutMetrics().topBarHeight + this.topSafe)
       .padding({ left: 16, right: 12, top: this.topSafe })
       .alignItems(VerticalAlign.Center);
 
@@ -304,10 +380,10 @@ export struct VideoNoteRecorderView {
           total: VIDEO_NOTE_MAX_SECONDS,
           type: ProgressType.Ring
         })
-          .width(RING_SIDE).height(RING_SIDE)
+          .width(this.layoutMetrics().ringSide).height(this.layoutMetrics().ringSide)
           .color(this.willCancel ? '#FF3B30' : '#3390EC')
           .backgroundColor('#33FFFFFF')
-          .style({ strokeWidth: 4 })
+          .style({ strokeWidth: this.layoutMetrics().compact ? 3 : 4 })
           .visibility(this.phase === 'recording' || this.phase === 'sending'
             ? Visibility.Visible : Visibility.Hidden);
         Stack() {
@@ -318,45 +394,59 @@ export struct VideoNoteRecorderView {
             type: XComponentType.TEXTURE,
             controller: this.controller
           })
-            .width(PREVIEW_SIDE).height(PREVIEW_SIDE)
+            .width(this.layoutMetrics().previewSide).height(this.layoutMetrics().previewSide)
             // 取景框是正方形，旋转不影响构图。
             .rotate({ angle: this.previewRotation })
-            .onLoad((): void => { this.openCamera(); });
+            .onLoad((): void => {
+              this.surfaceReady = true;
+              this.openCamera();
+            })
+            .onDestroy((): void => {
+              this.surfaceReady = false;
+            });
         }
-        .width(PREVIEW_SIDE).height(PREVIEW_SIDE)
-        .borderRadius(PREVIEW_SIDE / 2)
+        .width(this.layoutMetrics().previewSide).height(this.layoutMetrics().previewSide)
+        .borderRadius(this.layoutMetrics().previewSide / 2)
         .clip(true)
         .backgroundColor('#1C1C1E');
       }
-      .width(RING_SIDE).height(RING_SIDE);
+      .width(this.layoutMetrics().ringSide).height(this.layoutMetrics().ringSide);
 
       Text(this.secondsLabel())
-        .fontSize(17).fontColor(Color.White)
-        .margin({ top: 18 })
+        .fontSize(this.layoutMetrics().compact ? 14 : 17).fontColor(Color.White)
+        .margin({ top: this.layoutMetrics().timerTopMargin })
         .visibility(this.phase === 'recording' || this.phase === 'sending'
           ? Visibility.Visible : Visibility.Hidden);
 
       Text(this.hintText())
-        .fontSize(14)
+        .fontSize(this.layoutMetrics().compact ? 12 : 14)
         .fontColor(this.phase === 'error' ? '#FF3B30' : '#B0B3B8')
-        .margin({ top: 8 })
+        .maxLines(this.layoutMetrics().compact ? 1 : 2)
+        .textOverflow({ overflow: TextOverflow.Ellipsis })
+        .margin({ top: this.layoutMetrics().hintTopMargin })
         .textAlign(TextAlign.Center)
-        .padding({ left: 32, right: 32 });
+        .padding({ left: this.layoutMetrics().compact ? 16 : 32, right: this.layoutMetrics().compact ? 16 : 32 });
 
       Blank();
 
       Stack({ alignContent: Alignment.Center }) {
-        Circle({ width: 84, height: 84 })
+        Circle({
+          width: this.layoutMetrics().recordCircleSize,
+          height: this.layoutMetrics().recordCircleSize
+        })
           .fill(this.willCancel ? '#FF3B30' : '#3390EC')
           .opacity(this.phase === 'recording' ? 1 : 0.85);
         if (this.phase === 'sending') {
-          LoadingProgress().width(28).height(28).color(Color.White);
+          LoadingProgress()
+            .width(this.layoutMetrics().compact ? 22 : 28)
+            .height(this.layoutMetrics().compact ? 22 : 28)
+            .color(Color.White);
         } else {
           SymbolGlyph($r('sys.symbol.video_fill'))
-            .fontSize(30).fontColor([Color.White]);
+            .fontSize(this.layoutMetrics().recordIconSize).fontColor([Color.White]);
         }
       }
-      .width(96).height(96)
+      .width(this.layoutMetrics().recordOuterSize).height(this.layoutMetrics().recordOuterSize)
       .scale({
         x: this.phase === 'recording' ? 1.12 : 1,
         y: this.phase === 'recording' ? 1.12 : 1
@@ -365,7 +455,7 @@ export struct VideoNoteRecorderView {
       .enabled(this.phase === 'ready' || this.phase === 'recording')
       .accessibilityText($r('app.string.vn_hold_to_record'))
       .onTouch((event: TouchEvent): void => { this.onRecordTouch(event); })
-      .margin({ bottom: 48 });
+      .margin({ bottom: this.layoutMetrics().bottomMargin });
     }
     .width('100%').height('100%')
     .backgroundColor('#F2000000');

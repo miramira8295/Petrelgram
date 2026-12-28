@@ -2,6 +2,10 @@ import { drawnWeightMedium, drawnWeightNormal, systemFontWeightScale } from '../
 import { drawnFirstStrongRtl } from '../../util/drawnTextDirection';
 import { ColorMetrics } from '@kit.ArkUI';
 import { common2D, text } from '@kit.ArkGraphics2D';
+import {
+  DrawnEmojiGlyph, EmojiPaintCallback, PendingEmojiSlot, addEmojiSegmentedText, emojiBoxSizePx,
+  emojiPackEnvKey, makeEmojiPaintCallback, resolveEmojiGlyphs
+} from './DrawnEmojiText';
 
 export function drawnColor(color: ResourceColor): common2D.Color {
   const resolved = ColorMetrics.resourceColor(color);
@@ -16,13 +20,15 @@ export class DrawnTextLine {
   paragraph: text.Paragraph;
   widthPx: number;
   heightPx: number;
+  paintEmoji?: EmojiPaintCallback;
   private color: common2D.Color;
 
-  constructor(paragraph: text.Paragraph, widthPx: number, color: common2D.Color) {
+  constructor(paragraph: text.Paragraph, widthPx: number, color: common2D.Color, paintEmoji?: EmojiPaintCallback) {
     this.paragraph = paragraph;
     this.widthPx = widthPx;
     this.heightPx = paragraph.getHeight();
     this.color = color;
+    this.paintEmoji = paintEmoji;
   }
 
   recolor(color: common2D.Color): void {
@@ -44,12 +50,14 @@ export class DrawnTextLineCache {
   private linePx: number = 0;
   private medium: boolean = false;
   private weightScale: number = 0;
+  private emojiEnv: string = '';
 
   prepare(content: string, maxPx: number, fontPx: number, color: common2D.Color,
     environment: string, medium: boolean = false, linePx: number = 0): DrawnTextLine {
+    const curEmojiEnv: string = emojiPackEnvKey();
     if (this.current !== null && this.content === content && this.environment === environment &&
       this.maxPx === maxPx && this.fontPx === fontPx && this.medium === medium && this.linePx === linePx &&
-      this.weightScale === systemFontWeightScale()) {
+      this.weightScale === systemFontWeightScale() && this.emojiEnv === curEmojiEnv) {
       this.current.recolor(color);
       return this.current;
     }
@@ -65,7 +73,8 @@ export class DrawnTextLineCache {
     }
     const paragraphBuilder = new text.ParagraphBuilder({ textStyle: style, maxLines: 1,
       textDirection: drawnFirstStrongRtl(content) ? text.TextDirection.RTL : text.TextDirection.LTR, align: text.TextAlign.LEFT }, text.FontCollection.getGlobalInstance());
-    paragraphBuilder.addText(content);
+    const emojiPx: number = emojiBoxSizePx(fontPx, linePx, maxPx);
+    const emojiSlots: PendingEmojiSlot[] | null = addEmojiSegmentedText(paragraphBuilder, content, emojiPx, color, false);
     const paragraph = paragraphBuilder.build();
     paragraph.layoutSync(maxPx);
     // Only visible laid-out glyphs determine width; hidden lines after a newline
@@ -74,10 +83,12 @@ export class DrawnTextLineCache {
     if (!Number.isFinite(width) || !Number.isFinite(paragraph.getHeight())) {
       throw new Error('invalid drawn label metrics');
     }
-    const result = new DrawnTextLine(paragraph, width, color);
+    const emojiGlyphs: DrawnEmojiGlyph[] | null = resolveEmojiGlyphs(paragraph, emojiSlots, fontPx, paragraph.getHeight(), 0);
+    const result = new DrawnTextLine(paragraph, width, color, makeEmojiPaintCallback(emojiGlyphs));
     this.current = result;
     this.content = content; this.environment = environment; this.maxPx = maxPx;
-    this.fontPx = fontPx; this.medium = medium; this.linePx = linePx; this.weightScale = systemFontWeightScale();
+    this.fontPx = fontPx; this.medium = medium; this.linePx = linePx;
+    this.weightScale = systemFontWeightScale(); this.emojiEnv = curEmojiEnv;
     return result;
   }
 }

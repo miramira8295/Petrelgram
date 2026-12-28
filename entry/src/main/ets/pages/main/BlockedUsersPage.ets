@@ -21,6 +21,7 @@ import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { logE, logW } from '../../util/log';
 import { contentSideGutter } from '../../util/contentWidth';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 
 const PAGE_LIMIT: number = 40;
 const CARD_RADIUS: number = 16;
@@ -504,6 +505,8 @@ struct BlockedUsersPage {
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .bindSheet($$this.pickerOpen, this.pickerSheet(), {
       height: SheetSize.LARGE,
+      preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+      enableHoverMode: true,
       backgroundColor: COLOR_SURFACE,
       dragBar: true,
       // 面板自绘的右上角 × 就是关闭入口，系统那个会盖在它上面（issue #124

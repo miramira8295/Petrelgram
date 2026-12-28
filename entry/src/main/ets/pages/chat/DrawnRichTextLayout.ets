@@ -5,6 +5,11 @@ import { buildDrawnDeepBlocks, DrawnDeepLayoutHost } from './DrawnRichDeepBlocks
 import { DrawnTableColumnGeometry, DrawnTableRowGeometry } from '../../util/drawnTableGeometry';
 import { drawnRichFlowSource } from '../../util/drawnRichFlow';
 import { drawnWeightBold, drawnWeightNormal, systemFontWeightScale } from '../../util/systemFontWeight';
+import {
+  DrawnEmojiGlyph, PendingEmojiSlot, buildEmojiGlyphFromRect, emojiBoxSizePx, emojiPackEnvKey,
+  emojiPackIsActive, makeEmojiPaintCallback, scanPackEmoji
+} from './DrawnEmojiText';
+import { EmojiTextSegment } from '../../util/emojiSpriteIndex';
 import { documentEmbedHeight } from '../../util/documentEmbedMetrics';
 import { DrawnDocumentWidget, DrawnDocumentWidgetPlacement } from '../../util/drawnDocumentWidget';
 import { DrawnInlineIconPlacement, appendDrawnIcons } from '../../util/drawnInlineIcon';
@@ -144,7 +149,7 @@ export class DrawnRichTextLayouts {
     const fontPx: number = this.units.fp2px(spec.fontSize);
     const reservePx: number = this.units.fp2px(14);
     const linePx: number = this.units.fp2px(spec.fontSize * 1.34);
-    const environment: string = `${spec.environment}:${density}:${fontPx}:${reservePx}:${linePx}:${systemFontWeightScale()}`;
+    const environment: string = `${spec.environment}:${density}:${fontPx}:${reservePx}:${linePx}:${systemFontWeightScale()}:${emojiPackEnvKey()}`;
     if (this.environment !== environment) { this.failedSpec = null; this.environment = environment; }
     this.cache.prepare(environment);
     const hit = this.cache.get(spec);
@@ -715,9 +720,13 @@ export class DrawnRichTextLayouts {
     const placeholderIcon: number[] = [];
     const placeholderMath: number[] = [];
     const placeholderEmoji: number[] = [];
+    const placeholderStdEmoji: number[] = [];
+    const stdEmojiSlots: PendingEmojiSlot[] = [];
     let paragraphWidth = maxPx;
     let nextLinkIndex: number = 0;
     const emojiPx: number = (spec.fontSize + 3) * density;
+    const stdEmojiPx: number = emojiBoxSizePx(fontPx, linePx, maxPx);
+    const stdEmojiActive: boolean = emojiPackIsActive();
     for (const run of spec.source.runs) {
       if (run.code && run.math === undefined && codeBackground === undefined) {
         codeBackground = { color: richColor($r('app.color.code_surface')),
@@ -745,12 +754,22 @@ export class DrawnRichTextLayouts {
       else if (run.code && run.math === undefined && !hidden && !spec.codeBlock && codeBackground !== undefined) { runStyle.backgroundRect = codeBackground; }
       paragraphBuilder.pushStyle(runStyle);
       const isPlaceholder: boolean = run.customEmojiId !== '' || run.math !== undefined || run.icon !== undefined;
-      const length: number = isPlaceholder ? 1 : run.text.length;
+      const stdSegments: EmojiTextSegment[] | null = !isPlaceholder && stdEmojiActive
+        ? scanPackEmoji(run.text) : null;
+      let length: number = isPlaceholder ? 1 : run.text.length;
+      if (stdSegments !== null) {
+        let segLen: number = 0;
+        for (let s: number = 0; s < stdSegments.length; s++) {
+          segLen += stdSegments[s].isEmoji ? 1 : stdSegments[s].text.length;
+        }
+        length = segLen;
+      }
+      const singleStdEmojiPlaceholder: boolean = stdSegments !== null && stdSegments.length === 1 && stdSegments[0].isEmoji;
       const nextLink: DrawnRichLink | undefined = nextLinkIndex < spec.source.links.length
         ? spec.source.links[nextLinkIndex] : undefined;
       if (nextLink !== undefined && nextLink.start === run.offset && nextLink.end === run.offset + run.text.length) {
         linkRanges.push({ start: paragraphOffset, end: paragraphOffset + length });
-        linkPlaceholderIndex.push(isPlaceholder ? placeholderEmoji.length : -1);
+        linkPlaceholderIndex.push(isPlaceholder || singleStdEmojiPlaceholder ? placeholderEmoji.length : -1);
         hiddenLinks.push(hidden);
         nextLinkIndex++;
       }
@@ -761,7 +780,7 @@ export class DrawnRichTextLayouts {
         const width = run.icon.width * scale, height = run.icon.height * scale;
         paragraphBuilder.addPlaceholder({ width, height, align: text.PlaceholderAlignment.CENTER_OF_ROW_BOX,
           baseline: text.TextBaseline.ALPHABETIC, baselineOffset: 0 });
-        placeholderIcon.push(hidden ? -1 : inlineIcons.length); placeholderMath.push(-1); placeholderEmoji.push(-1);
+        placeholderIcon.push(hidden ? -1 : inlineIcons.length); placeholderMath.push(-1); placeholderEmoji.push(-1); placeholderStdEmoji.push(-1);
         if (!hidden) { inlineIcons.push({ icon: run.icon, x: 0, y: 0, width: width / density, height: height / density }); }
       } else if (run.math !== undefined) {
         const expression = run.math.trim();
@@ -780,11 +799,28 @@ export class DrawnRichTextLayouts {
         paragraphWidth = Math.max(paragraphWidth, width);
         paragraphBuilder.addPlaceholder({ width, height, align: text.PlaceholderAlignment.CENTER_OF_ROW_BOX,
           baseline: text.TextBaseline.ALPHABETIC, baselineOffset: 0 });
-        placeholderIcon.push(-1); placeholderMath.push(mathPlacements.length); placeholderEmoji.push(-1);
+        placeholderIcon.push(-1); placeholderMath.push(mathPlacements.length); placeholderEmoji.push(-1); placeholderStdEmoji.push(-1);
         mathPlacements.push({ key, expression, renderSize, color: argb, ready: bitmap !== undefined,
           rect: { left: 0, top: 0, right: width, bottom: height }, fallback, fallbackY: 0 });
-      } else if (run.customEmojiId === '') { paragraphBuilder.addText(run.text); }
-      else {
+      } else if (run.customEmojiId === '') {
+        if (stdSegments === null) {
+          paragraphBuilder.addText(run.text);
+        } else {
+          for (let s: number = 0; s < stdSegments.length; s++) {
+            const seg: EmojiTextSegment = stdSegments[s];
+            if (seg.isEmoji) {
+              paragraphBuilder.addPlaceholder({ width: stdEmojiPx, height: stdEmojiPx,
+                align: text.PlaceholderAlignment.CENTER_OF_ROW_BOX, baseline: text.TextBaseline.ALPHABETIC,
+                baselineOffset: 0 });
+              placeholderIcon.push(-1); placeholderMath.push(-1); placeholderEmoji.push(-1);
+              placeholderStdEmoji.push(stdEmojiSlots.length);
+              stdEmojiSlots.push({ text: seg.text, sheetIndex: seg.sheetIndex, hidden, color });
+            } else {
+              paragraphBuilder.addText(seg.text);
+            }
+          }
+        }
+      } else {
         paragraphBuilder.addPlaceholder({ width: emojiPx, height: emojiPx,
           align: text.PlaceholderAlignment.CENTER_OF_ROW_BOX, baseline: text.TextBaseline.ALPHABETIC,
           baselineOffset: 0 });
@@ -798,7 +834,7 @@ export class DrawnRichTextLayouts {
           builder.addText(run.text); fallback = builder.build(); fallback.layoutSync(emojiPx);
           fallbacks.set(fallbackKey, fallback);
         }
-        placeholderIcon.push(-1); placeholderMath.push(-1); placeholderEmoji.push(emojiIds.length);
+        placeholderIcon.push(-1); placeholderMath.push(-1); placeholderEmoji.push(emojiIds.length); placeholderStdEmoji.push(-1);
         emojiHidden.push(hidden); emojiIds.push(run.customEmojiId); emojiColors.push(color); emojiFallbacks.push(fallback);
       }
       paragraphBuilder.popStyle();
@@ -868,7 +904,8 @@ export class DrawnRichTextLayouts {
         throw new Error('rich link has no valid hit rectangles');
       }
     }
-    let paint: DrawnRichParagraph = new DrawnRichNativeParagraph(paragraph, shiftX);
+    const nativeParagraph = new DrawnRichNativeParagraph(paragraph, shiftX);
+    let paint: DrawnRichParagraph = nativeParagraph;
     if (spoilerRanges.length > 0) {
       const concealed = new DrawnRichCompositeParagraph();
       concealed.height = heightPx;
@@ -894,8 +931,19 @@ export class DrawnRichTextLayouts {
     if (placeholderEmoji.length > 0) {
       const boxes = placeholderBoxes;
       if (boxes.length !== placeholderEmoji.length && spec.maxLines === undefined) { throw new Error('missing inline emoji rectangles'); }
+      const stdEmojiGlyphs: DrawnEmojiGlyph[] = [];
+      const stdEmojiFallbacks: Map<string, text.Paragraph> = new Map<string, text.Paragraph>();
       for (let index: number = 0; index < Math.min(boxes.length, placeholderEmoji.length); index++) {
         const mathIndex = placeholderMath[index], emojiIndex = placeholderEmoji[index], iconIndex = placeholderIcon[index];
+        const stdIndex = placeholderStdEmoji[index];
+        if (stdIndex >= 0) {
+          const rect = boxes[index].rect;
+          if ((spec.maxLines === undefined || rect.top < heightPx) && rect.right > rect.left) {
+            const glyph = buildEmojiGlyphFromRect(stdEmojiSlots[stdIndex], rect, fontPx, shiftX, stdEmojiFallbacks);
+            if (glyph !== null) { stdEmojiGlyphs.push(glyph); }
+          }
+          continue;
+        }
         if (iconIndex >= 0) {
           const icon = inlineIcons[iconIndex], rect = boxes[index].rect;
           if ((spec.maxLines === undefined || rect.top < heightPx) && rect.right > rect.left) {
@@ -920,6 +968,9 @@ export class DrawnRichTextLayouts {
           fallback: emojiFallbacks[emojiIndex], color: emojiColors[emojiIndex],
           fallbackY: boxes[index].rect.top + (boxes[index].rect.bottom - boxes[index].rect.top -
             emojiFallbacks[emojiIndex].getHeight()) / 2 });
+      }
+      if (stdEmojiGlyphs.length > 0) {
+        nativeParagraph.setEmojiPaint(makeEmojiPaintCallback(stdEmojiGlyphs));
       }
     }
     // Fixed four-entry LRU. Theme/config changes drop mixed-color paragraphs;

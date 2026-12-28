@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Huawei 시스템 푸시 활성화에 실패했습니다. 푸시 설정에서 다시 시도해 주세요"
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "이모지 스타일"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "스타일 선택"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "로컬 팩"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "시스템 기본값"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "시스템"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "기기에 기본 내장된 HarmonyOS 이모지 글꼴을 사용합니다"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Telegram 공식 (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "공식"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "약 4.5MB, 앱 용량을 늘리지 않고 필요할 때 다운로드합니다"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "다운로드"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "다시 시도"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "이모지 팩 다운로드 중… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "로컬 캐시 최적화 중… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "다운로드 실패: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Telegram 공식 이모지 팩이 활성화되었습니다"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "사용된 저장 공간"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "총 %d개 이모지, 부드러운 스크롤을 위해 타일 캐시됨"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "로컬 팩 삭제"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "로컬 이모지 팩을 삭제할까요?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "로컬 캐시가 삭제되고 시스템 기본 이모지로 되돌아갑니다. 언제든 다시 다운로드할 수 있습니다."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "로컬 이모지 팩을 삭제하고 시스템 기본값으로 전환했습니다"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "공식 이모지 느낌이 어떤가요? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "선명하고 아주 부드러워요! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "이모지 리소스는 메시지, 답장 인용, 이모지 패널, 대화 목록에 적용되며 기기 내에만 저장되어 언제든 전환하거나 삭제할 수 있습니다."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "스마트 그립"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "한 손으로 쥔 방향을 감지해 채팅 이동 버튼과 플로팅 하단 바 위치를 자동으로 조정합니다"
     }
   ]
 }

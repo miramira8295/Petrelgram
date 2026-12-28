@@ -882,38 +882,42 @@ struct UsernameDialog {
     // 拿材质淡色当背板，而这台机器组件级材质不渲染，结果是一块透明窟窿。
     Stack() {
       SystemGlassSurface({ radius: 16, fill: true }) {
-    Column({ space: 16 }) {
-      Text($r('app.string.ae_change_username')).fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
-      Row({ space: 4 }) {
-        Text('@').fontSize(17).fontColor(COLOR_TEXT_SECONDARY);
-        TextInput({ text: this.input, placeholder: $r('app.string.ae_username') })
-          .fontSize(17).layoutWeight(1)
-          .backgroundColor(Color.Transparent).padding(0)
-          .onChange((v: string) => { this.input = v; });
-      }
-      .width('100%').padding({ left: 14, right: 14, top: 8, bottom: 8 })
-      .backgroundColor($r('app.color.surface_alt')).borderRadius(10)
-      .alignItems(VerticalAlign.Center);
-      Text($r('app.string.ae_username_rule'))
-        .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).width('100%');
-      Row({ space: 12 }) {
-        Blank().layoutWeight(1);
-        Text($r('app.string.cancel')).fontSize(16).fontColor(COLOR_TEXT_SECONDARY)
-          .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-          .onClick(() => { this.controller?.close(); });
-        Text($r('app.string.save')).fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
-          .padding({ left: 14, right: 14, top: 8, bottom: 8 })
-          .onClick(() => {
-            this.controller?.close();
-            this.onSave(this.input);
-          });
-      }.width('100%');
-    }
-    .padding(22)
-    .width('100%');
+        Scroll() {
+          Column({ space: 16 }) {
+            Text($r('app.string.ae_change_username')).fontSize(17).fontWeight(FontWeight.Bold).fontColor(COLOR_TEXT_PRIMARY);
+            Row({ space: 4 }) {
+              Text('@').fontSize(17).fontColor(COLOR_TEXT_SECONDARY);
+              TextInput({ text: this.input, placeholder: $r('app.string.ae_username') })
+                .fontSize(17).layoutWeight(1)
+                .backgroundColor(Color.Transparent).padding(0)
+                .onChange((v: string) => { this.input = v; });
+            }
+            .width('100%').padding({ left: 14, right: 14, top: 8, bottom: 8 })
+            .backgroundColor($r('app.color.surface_alt')).borderRadius(10)
+            .alignItems(VerticalAlign.Center);
+            Text($r('app.string.ae_username_rule'))
+              .fontSize(12).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+            Row({ space: 12 }) {
+              Blank().layoutWeight(1);
+              Text($r('app.string.cancel')).fontSize(16).fontColor(COLOR_TEXT_SECONDARY)
+                .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+                .onClick(() => { this.controller?.close(); });
+              Text($r('app.string.save')).fontSize(16).fontWeight(FontWeight.Medium).fontColor(COLOR_PRIMARY)
+                .padding({ left: 14, right: 14, top: 8, bottom: 8 })
+                .onClick(() => {
+                  this.controller?.close();
+                  this.onSave(this.input);
+                });
+            }.width('100%');
+          }
+          .padding(22)
+          .width('100%');
+        }
+        .scrollBar(BarState.Off);
       }
     }
     .width('86%')
+    .constraintSize({ maxWidth: 420, maxHeight: '90%' })
     .borderRadius(16);
   }
 }

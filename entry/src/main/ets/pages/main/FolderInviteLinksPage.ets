@@ -28,6 +28,7 @@ import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { logE } from '../../util/log';
 import { contentSideGutter } from '../../util/contentWidth';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { SHEET_CLOSE_RESERVE_VP } from '../../util/sheetChrome';
 
 interface FolderInviteParams {
@@ -445,10 +446,12 @@ struct FolderInviteLinksPage {
     }.width('100%').height('100%').backgroundColor(COLOR_PAGE_BG)
       .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
       .bindSheet($$this.editorOpen, this.linkEditorSheet(), {
-        height: '82%', backgroundColor: COLOR_SURFACE, dragBar: true, blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
+        height: '82%', preferType: adaptiveSheetPreferTypeByWidth(this.screenW), enableHoverMode: true,
+        backgroundColor: COLOR_SURFACE, dragBar: true, blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
       })
       .bindSheet($$this.newChatsOpen, this.newChatsSheet(), {
-        height: '72%', backgroundColor: COLOR_SURFACE, dragBar: true, blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
+        height: '72%', preferType: adaptiveSheetPreferTypeByWidth(this.screenW), enableHoverMode: true,
+        backgroundColor: COLOR_SURFACE, dragBar: true, blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
       });
   }
 }

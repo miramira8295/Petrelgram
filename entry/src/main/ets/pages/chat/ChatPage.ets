@@ -56,6 +56,7 @@ import {
   hasAutoPlayedPremiumEffect, markAutoPlayedPremiumEffect
 } from '../../util/premiumStickerEffect';
 import { chatEnv } from '../../util/chatEnvMirror';
+import { adaptiveSheetPreferType, clampedSheetHeight } from '../../util/adaptiveSheet';
 import { RemoteMessageDeleteEffects } from '../../util/remoteMessageDeleteEffects';
 import { saveableEntries, SaveablePlan } from '../../util/selectionSave';
 import { ActionBarContext, dismissActionBar, handleActionBar } from './ChatActionBarActions';
@@ -1385,6 +1386,7 @@ export struct ChatPage {
   private drawerTargetHeight: number = 0;
   private drawerClosingToIme: boolean = false;
   private viewportResizeSettleTimer: number = -1;
+  private chromeTailSyncSeq: number = 0;
   private composerResizeReading: boolean = false;
   private composerResizeAnchor: ComposerResizeAnchor | null = null;
   private lastComposerBottomGap: number = -1;
@@ -1668,6 +1670,7 @@ export struct ChatPage {
     this.timeline.newerGate = armedPageGate();
     this.freshSinceId = 0;
     this.freshClearSeq++;
+    this.chromeTailSyncSeq++;
     this.imeTailPinned = false;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
@@ -1744,6 +1747,7 @@ export struct ChatPage {
     this.composerMountSeq++;
     this.composerMountScheduled = false;
     this.composerEditorReady = true;
+    this.chromeTailSyncSeq++;
     this.imeTailPinned = false;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
@@ -2025,6 +2029,7 @@ export struct ChatPage {
       translateChatsEnabled: (): boolean => this.translateChatsEnabled,
       listCachedCount: (): number => this.listCachedCount,
       imeTailPinned: (): boolean => this.imeTailPinned,
+      imeFollowInterrupted: (): boolean => this.imeFollowInterrupted(),
       selection: this.selection,
       musicQueue: this.musicQueue,
       playSlot: this.playSlot,
@@ -3625,6 +3630,7 @@ export struct ChatPage {
       } else {
         const resumeIndex: number = groupIndexOf(groups, this.resumeScrollMessageId);
         this.timeline.atBottom = false;
+        this.timeline.composerAtTail = false;
         if (resumeIndex >= 0) {
           this.timeline.anchor.restoreScrollAnchor(resumeIndex, this.resumeScrollItemY);
         } else {
@@ -3699,6 +3705,7 @@ export struct ChatPage {
     if (anchor.kind === ANCHOR_UNREAD) {
       // 两个标志必须一起动，各自挡一个已经发生过的问题，见 util 里的说明。
       this.timeline.atBottom = false;
+      this.timeline.composerAtTail = false;
       this.timeline.stayAtUnread = anchorLatchesBottom(anchor);
       // The initial-message performance path has only just published
       // placeholder rows here. An immediate scroll alone can be swallowed
@@ -3851,6 +3858,7 @@ export struct ChatPage {
   ): void {
     this.beginJumpLanding();
     this.timeline.atBottom = false;
+    this.timeline.composerAtTail = false;
     this.timeline.initialJumpTargetId = resume ? 0 : targetId;
     this.initialJumpLandedAt = resume ? 0 : Date.now();
     const jumpSeq: number = ++this.jumpLayoutSeq;
@@ -4105,6 +4113,7 @@ export struct ChatPage {
   }
 
   private clearViewportResizeSettleTimer(): void {
+    this.chromeTailSyncSeq++;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
     if (this.viewportResizeSettleTimer !== -1) {
@@ -4120,6 +4129,7 @@ export struct ChatPage {
       this.emojiDrawer.shellHeight > 0) {
       this.imeFollowInterruptedUntil = Date.now() + KEYBOARD_SETTLE_MS;
     }
+    this.chromeTailSyncSeq++;
     this.timeline.composerAtTail = false;
     this.pendingClosedTailCheck = false;
     this.imeTailPinned = false;
@@ -4136,6 +4146,7 @@ export struct ChatPage {
     if (!this.composerResizeReading && !this.imeTailPinned) {
       const mayFollow = !this.timeline.stayAtUnread && this.timeline.canFollowTail();
       const expanding = oldH !== undefined && newH !== undefined && newH > oldH;
+      const shrinking = oldH !== undefined && newH !== undefined && newH < oldH;
       const nearAtResize = newH === undefined
         ? this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP)
         : (expanding
@@ -4147,9 +4158,17 @@ export struct ChatPage {
       if (!this.imeTailPinned) {
         // A measured reading position owns this transition, even if the resized
         // last row later happens to cross the coordinates of the old viewport.
+        // When a scrollable top-anchored List shrunk before onKeyboardHeightChanged,
+        // the remaining visible rows kept their pre-shrink y coordinates, so sampling
+        // against oldH recovers the exact pre-shrink distance from the composer.
+        const scrollableShrink = shrinking && oldH !== undefined && (
+          this.timeline.curStartIdx > 0 ||
+          (this.timeline.indexGroupsLen > 0 && this.timeline.curEndIdx < this.timeline.indexGroupsLen - 1)
+        );
         this.composerResizeReading = true;
         this.composerResizeAnchor = newH === undefined
-          ? this.timeline.captureComposerResizeAnchor(this.timeline.listViewportHeight) : null;
+          ? this.timeline.captureComposerResizeAnchor(this.timeline.listViewportHeight)
+          : (scrollableShrink ? this.timeline.captureComposerResizeAnchor(oldH) : null);
       }
     }
     return this.imeTailPinned;
@@ -4250,15 +4269,16 @@ export struct ChatPage {
   private onComposerListScroll(stopped: boolean): void {
     if (this.timeline.composerAtTail) {
       if (!this.pendingClosedTailCheck) { return; }
-    } else if (!stopped || this.imeFollowInterruptedUntil === 0 ||
-      (this.keyboardH <= 0 && !slotIsDrawer(this.bottomSlot))) {
+    } else if (!stopped ||
+      (this.imeFollowInterrupted() && this.keyboardH <= 0 && !slotIsDrawer(this.bottomSlot))) {
       return;
     }
     if (this.imeTailPinned || this.composerResizeReading || !this.canAdjustComposerViewport() ||
       this.timeline.stayAtUnread || !this.timeline.canFollowTail()) { return; }
     if (!this.timeline.composerAtTail) {
-      // A new manual gesture cancelled the old ownership. Returning within the unified
-      // at-bottom tolerance re-establishes ownership before a late keyboard/drawer close.
+      // A new manual gesture cancelled the old ownership (or the user scrolled back to the
+      // live tail with the keyboard closed). Returning within the unified at-bottom tolerance
+      // re-establishes ownership before the next keyboard/drawer open or close.
       if (this.timeline.nearBottomFollow(AT_BOTTOM_TOLERANCE_VP)) {
         this.timeline.composerAtTail = true;
         this.imeFollowInterruptedUntil = 0;
@@ -4268,6 +4288,27 @@ export struct ChatPage {
       this.imeTailPinned = true;
       this.onViewportResizeFrame();
     }
+  }
+
+  private schedulePostFrameComposerTailSync(tag: string): void {
+    const seq: number = ++this.chromeTailSyncSeq;
+    const epoch: number = this.timeline.followIntentEpoch;
+    const action: number = this.timeline.scrollActionSeq;
+    this.getUIContext().postFrameCallback(new ChatPageFrameCallback((): void => {
+      if (seq !== this.chromeTailSyncSeq || epoch !== this.timeline.followIntentEpoch ||
+        action !== this.timeline.scrollActionSeq || this.imeFollowInterrupted() ||
+        !this.canAdjustComposerViewport()) {
+        return;
+      }
+      if (this.imeTailPinned && !this.timeline.stayAtUnread && this.timeline.canFollowTail()) {
+        if (!this.timeline.nearBottomFollow(AT_BOTTOM_FLUSH_VP)) {
+          this.timeline.atBottom = true;
+          this.timeline.glueBottom(tag, true);
+        }
+      } else if (this.composerResizeReading) {
+        this.restoreComposerReading(this.timeline.listViewportHeight, 0.5);
+      }
+    }));
   }
 
   private onViewportResizeFrame(): void {
@@ -4280,7 +4321,9 @@ export struct ChatPage {
       const ownsViewport = epoch === this.timeline.followIntentEpoch && action === this.timeline.scrollActionSeq &&
         !this.imeFollowInterrupted() && this.canAdjustComposerViewport();
       if (ownsViewport && this.imeTailPinned && !this.timeline.stayAtUnread && this.timeline.canFollowTail()) {
-        if (!confirm || !this.timeline.nearBottomFollow(AT_BOTTOM_FLUSH_VP)) { this.timeline.glueBottom('viewportResizeSettled'); }
+        if (!confirm || !this.timeline.nearBottomFollow(AT_BOTTOM_FLUSH_VP)) {
+          this.timeline.glueBottom('viewportResizeSettled', true);
+        }
       } else if (ownsViewport && this.composerResizeReading) {
         this.restoreComposerReading(this.timeline.listViewportHeight, 0.001);
       }
@@ -4606,6 +4649,7 @@ export struct ChatPage {
     this.drawerAnimSeq++;
     this.drawerClosingToIme = false;
     this.emojiDrawer.closingToIme = false;
+    this.chromeTailSyncSeq++;
     this.imeTailPinned = false;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
@@ -4795,7 +4839,7 @@ export struct ChatPage {
   private syncTailOnImeFrame(): void {
     if (this.imeTailPinned && !this.timeline.stayAtUnread && this.timeline.canFollowTail()) {
       this.timeline.atBottom = true;
-      this.timeline.glueBottom('imeResizeFrame');
+      this.timeline.glueBottom('imeResizeFrame', true);
     }
   }
 
@@ -4823,6 +4867,7 @@ export struct ChatPage {
     // dimensions, including when a panel is open during rotation/split resize.
     this.drawerAnimSeq++;
     this.clearImeBridge(true);
+    this.chromeTailSyncSeq++;
     this.timeline.composerAtTail = false;
     this.pendingClosedTailCheck = false;
     this.imeTailPinned = false;
@@ -5111,7 +5156,7 @@ export struct ChatPage {
     this.onViewportResizeFrame();
     if (pinned) {
       this.timeline.atBottom = true;
-      this.timeline.glueBottom(deltaH > 0 ? 'imeResizeOpen' : 'imeResizeClose');
+      this.timeline.glueBottom(deltaH > 0 ? 'imeResizeOpen' : 'imeResizeClose', deltaH > 0);
     } else if (this.composerResizeReading) {
       this.restoreComposerReading(newH, 0.5);
     }
@@ -5133,11 +5178,14 @@ export struct ChatPage {
       holdPlayerJobs(KEYBOARD_SETTLE_MS);
     }
     this.captureImeTail();
-    if (wasVisible !== visible) { this.pendingClosedTailCheck = !visible && this.timeline.composerAtTail; }
+    if (wasVisible !== visible) { this.pendingClosedTailCheck = this.timeline.composerAtTail; }
     this.lastKeyboardH = this.keyboardH;
     this.syncComposerBottomGap();
     if (this.imeTailPinned) { this.syncTailOnImeFrame(); }
-    if (this.imeTailPinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
+    if (this.imeTailPinned || this.composerResizeReading) {
+      this.schedulePostFrameComposerTailSync('imeKeyboardFrame');
+      this.onViewportResizeFrame();
+    }
   }
 
   // 换算规则整条搬到 util/chatEffects.ets 的 chatEffectDurationOf（注释也在那边）；
@@ -6971,7 +7019,10 @@ export struct ChatPage {
     this.lastComposerBottomGap = nextGap;
     const pinned = this.captureImeTail();
     this.bottomChromeH = Math.max(0, this.bottomChromeH + deltaGap);
-    if (pinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
+    if (pinned || this.composerResizeReading) {
+      this.schedulePostFrameComposerTailSync('imeChromeFrame');
+      this.onViewportResizeFrame();
+    }
   }
 
   // 输入框高度的测量整段下沉到了 ChatComposerInput（第二轮第 9 项）：三个几何
@@ -6994,7 +7045,10 @@ export struct ChatPage {
     this.bottomChromeH = height;
     if (pinned) { this.syncTailOnImeFrame(); }
     else if (this.composerResizeReading) { this.restoreComposerReading(this.timeline.listViewportHeight, 0.5); }
-    if (pinned || this.composerResizeReading) { this.onViewportResizeFrame(); }
+    if (pinned || this.composerResizeReading) {
+      this.schedulePostFrameComposerTailSync('imeChromeFrame');
+      this.onViewportResizeFrame();
+    }
   }
 
   private dismissReplyKeyboard(): void {
@@ -8433,7 +8487,9 @@ export struct ChatPage {
     // dismissAllSheets() 收不掉它，Index 那层「分享到…」继续被它盖住，返回键也
     // 关不掉（登记了 handleBackPressed 的第一句就会先收它）。
     .bindSheet($$this.diceSheetOpen, this.diceSheet(), {
-      height: 320,
+      height: clampedSheetHeight(320, chatEnv.screenHeightVp),
+      preferType: adaptiveSheetPreferType(chatEnv.widthBp),
+      enableHoverMode: true,
       // **不能写 Color.Transparent。** 那张表的前提是「材质/模糊一定在」：
       // 材质全关（设置里把厚度调到关闭）时 blurStyle 和 systemMaterial 都退化，
       // 底色又透明 → 整个抽屉没有背景，聊天内容直接透上来
@@ -8638,12 +8694,19 @@ export struct ChatPage {
         this.command.closeMenu();
         if (this.keyboardH > 0) { this.syncTailOnImeFrame(); }
       },
+      onEditorTouch: (): void => {
+        if (this.keyboardH <= 0) {
+          ensureKeyboardAvoidResizeNow(this.getUIContext());
+          this.beginComposerResizeIntent();
+        }
+      },
       onEditorBlur: (): void => {
         if (this.composerFocused) { this.inputSwitch.cancel(); }
         this.composerFocused = false;
       },
       onActivateEditor: (): void => {
         ensureKeyboardAvoidResizeNow(this.getUIContext());
+        this.beginComposerResizeIntent();
         this.inputSwitch.showKeyboard();
       },
       onScheduleEditorMount: (): void => { this.scheduleComposerEditorMount(); },
@@ -8665,7 +8728,8 @@ export struct ChatPage {
       smoothEffectDuration: (duration: number): number =>
         powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, duration)
     }).bindSheet($$this.richEditorOpen, this.richEditorSheet(), {
-      height: SheetSize.LARGE, showClose: false, dragBar: true,
+      height: SheetSize.LARGE, preferType: adaptiveSheetPreferType(chatEnv.widthBp), enableHoverMode: true,
+      showClose: false, dragBar: true,
       keyboardAvoidMode: SheetKeyboardAvoidMode.TRANSLATE_AND_RESIZE,
       backgroundColor: overlayGlassFill('dialog', $r('app.color.surface')),
       blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
@@ -9306,6 +9370,8 @@ export struct ChatPage {
         .hitTestBehavior(HitTestMode.None)
         .bindSheet($$this.memberManageSheetOpen, this.memberManageSheetBuilder(), {
           detents: [SheetSize.FIT_CONTENT],
+          preferType: adaptiveSheetPreferType(chatEnv.widthBp),
+          enableHoverMode: true,
           showClose: false,
           dragBar: true,
           backgroundColor: gaPageBg(this.appDark),
@@ -9321,6 +9387,8 @@ export struct ChatPage {
         .hitTestBehavior(HitTestMode.None)
         .bindSheet($$this.liveJoinSheetOpen, this.liveJoinSheetBuilder(), {
           detents: [SheetSize.FIT_CONTENT],
+          preferType: adaptiveSheetPreferType(chatEnv.widthBp),
+          enableHoverMode: true,
           showClose: false,
           dragBar: true,
           backgroundColor: lvSheetBg(this.appDark),
@@ -9368,7 +9436,9 @@ export struct ChatPage {
     // 贴纸合集面板挂在页面根 Stack 上：这个节点还没有别的 bindSheet（骰子那张
     // 挂 dock），同一节点上串两个只有最后一个生效。
     .bindSheet($$this.stickerSetSheetOpen, this.stickerSetSheet(), {
-      height: 420,
+      height: clampedSheetHeight(420, chatEnv.screenHeightVp),
+      preferType: adaptiveSheetPreferType(chatEnv.widthBp),
+      enableHoverMode: true,
       // **不能写 Color.Transparent。** 那张表的前提是「材质/模糊一定在」：
       // 材质全关（设置里把厚度调到关闭）时 blurStyle 和 systemMaterial 都退化，
       // 底色又透明 → 整个抽屉没有背景，聊天内容直接透上来

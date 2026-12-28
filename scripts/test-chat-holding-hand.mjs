@@ -7,6 +7,10 @@ const source = fs.readFileSync('entry/src/main/ets/pages/chat/ChatHoldingHand.et
 const program = ts.transpileModule(source, { compilerOptions: {
   target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS
 } }).outputText;
+const settingSource = fs.readFileSync('entry/src/main/ets/util/holdingHandSetting.ets', 'utf8');
+const settingProgram = ts.transpileModule(settingSource, { compilerOptions: {
+  target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS
+} }).outputText;
 const manifest = 'entry/src/main/module.json5';
 const { config } = ts.parseConfigFileTextToJson(manifest, fs.readFileSync(manifest, 'utf8'));
 assert.ok(config.module.requestPermissions.some(p => p.name === 'ohos.permission.DETECT_GESTURE'));
@@ -34,11 +38,22 @@ function fixture(options = {}) {
       if (options.offError) throw { code: 31500003 };
     }
   };
+  const settingExports = {};
+  vm.runInNewContext(settingProgram, { exports: settingExports });
+  if (options.enabled === false) {
+    settingExports.setHoldingHandEnabled(false);
+  }
   const exports = {};
   vm.runInNewContext(program, {
     exports,
     Date: { now: () => now },
-    require(name) { assert.equal(name, '@kit.MultimodalAwarenessKit'); return { motion }; },
+    require(name) {
+      if (name === '../../util/holdingHandSetting') {
+        return settingExports;
+      }
+      assert.equal(name, '@kit.MultimodalAwarenessKit');
+      return { motion };
+    },
     canIUse(cap) { caps.push(cap); return options.supported !== false; },
     setTimeout(cb, ms) { jobs.set(++serial, { cb, at: now + ms, ms }); return serial; },
     clearTimeout(id) { jobs.delete(id); }

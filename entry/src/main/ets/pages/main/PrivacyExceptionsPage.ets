@@ -24,6 +24,7 @@ import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overl
 import { logE } from '../../util/log';
 import { readableContentWidth } from '../../util/contentWidth';
 import { SHEET_CLOSE_RESERVE_VP } from '../../util/sheetChrome';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 
 const CARD_RADIUS: number = 16;
 
@@ -433,6 +434,8 @@ struct PrivacyExceptionsPage {
     .expandSafeArea([SafeAreaType.SYSTEM], [SafeAreaEdge.TOP, SafeAreaEdge.BOTTOM])
     .bindSheet($$this.sheetOpen, this.pickerSheet(), {
       height: SheetSize.LARGE,
+      preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+      enableHoverMode: true,
       backgroundColor: COLOR_SURFACE,
       dragBar: true,
       blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')

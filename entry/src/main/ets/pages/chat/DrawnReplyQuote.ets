@@ -23,7 +23,7 @@ export class DrawnReplyQuote {
   }
 
   paint(canvas: drawing.Canvas, brush: drawing.Brush, background: drawing.RoundRect,
-    stripe: common2D.Rect, clip: common2D.Rect): void {
+    stripe: common2D.Rect, clip: common2D.Rect, onPending?: () => void): void {
     brush.setColor(this.fill);
     canvas.attachBrush(brush); canvas.drawRoundRect(background); canvas.detachBrush();
     canvas.save();
@@ -33,8 +33,15 @@ export class DrawnReplyQuote {
     canvas.restore();
     // Fixed native quote rows clip large-font glyphs to the same two-line box.
     canvas.save(); canvas.clipRect(clip);
-    this.sender.paragraph.paint(canvas, 10 * this.density + this.mediaWidthPx, 3 * this.density);
-    this.excerpt.paragraph.paint(canvas, 10 * this.density + this.mediaWidthPx, 19 * this.density);
+    const textX: number = 10 * this.density + this.mediaWidthPx;
+    this.sender.paragraph.paint(canvas, textX, 3 * this.density);
+    if (this.sender.paintEmoji !== undefined) {
+      this.sender.paintEmoji(canvas, textX, 3 * this.density, onPending);
+    }
+    this.excerpt.paragraph.paint(canvas, textX, 19 * this.density);
+    if (this.excerpt.paintEmoji !== undefined) {
+      this.excerpt.paintEmoji(canvas, textX, 19 * this.density, onPending);
+    }
     canvas.restore();
   }
 }

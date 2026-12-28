@@ -49,6 +49,7 @@ import { floatingLiveWindow } from '../pages/chat/LiveFloatingWindow';
 import { suspendHoldingHandSensor } from '../pages/chat/ChatHoldingHand';
 import { setInlinePhotoTargetPx } from '../util/formatMsgContent';
 import { trimPixelCache } from '../util/pixelCache';
+import { emojiPackStore } from '../services/EmojiPackStore';
 import { settleParkedWallpaperPins } from '../util/wallpaperPins';
 import { startShareTargetService } from '../services/ShareTargetService';
 import {
@@ -133,6 +134,7 @@ export default class EntryAbility extends UIAbility {
     const settingsReady = initSettings(this.context);
     this.releaseKeepAlive = backgroundKeepAlive.attach(this.context, settingsReady);
     settingsReady.then((): void => {
+      emojiPackStore.init(this.context);
       migrateLegacyAppWallpaperStates();
       proxyAutoSwitchService.settingsChanged();
       // initTdKit 早于 initSettings 落盘完成，冷启动首次 applyPreferIpv6 可能读到
@@ -947,6 +949,9 @@ export default class EntryAbility extends UIAbility {
     AppStorage.setOrCreate('appIsForeground', true);
     mirrorChatEnvKey('appIsForeground', true);
     setAppWindowFocused(true);
+    if (this.mainWin !== null) {
+      applyDefaultOrientation(this.mainWin);
+    }
     // 代理巡检是 30 秒一轮的常驻定时器，后台整条停掉，回前台再起。
     proxyAutoSwitchService.foregroundChanged(true);
     // 小程序/内置浏览器走自己的网络栈，要把 TDLib 当前启用的代理单独接过去。
@@ -994,6 +999,7 @@ export default class EntryAbility extends UIAbility {
     // 回前台代价只是重新 pin（缓存命中，不重解码）。
     settleParkedWallpaperPins();
     trimPixelCache();
+    emojiPackStore.trimMemory();
     hilog.info(DOMAIN, 'testTag', '%{public}s', 'Ability onBackground');
   }
 }

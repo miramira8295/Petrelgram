@@ -53,7 +53,7 @@ load(root+'util/drawnStageMetrics.ets',['drawnStageMetrics','DrawnStage']);
 load(root+'pages/chat/DrawnMediaFrames.ets',['DrawnMediaFrames']);
 load(root+'pages/chat/DrawnNativeAttributes.ets',['DrawnMediaAnchorPool','DrawnCanvasAttributes']);
 load(root+'pages/chat/DrawnLayoutWarmCache.ets',['takeDrawnWarmLayout']);
-ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {};
+ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {}; ctx.adaptiveSheetPreferType ??= () => 0;
 load(root+'pages/chat/DrawnRecycledLayouts.ets',['DrawnLayoutRetention','takeDrawnRecycledLayout','drawnRecycledLayouts']);
 load(root+'util/drawnRowChromePolicy.ets',['drawnRowChromeReason']);
 load(root+'pages/chat/DrawnRowInteraction.ets',['DrawnRowInteraction']);

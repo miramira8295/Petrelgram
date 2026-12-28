@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "चालू नहीं हो सका। कृपया पुश सेटिंग्स में फिर से प्रयास करें।"
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "इमोजी शैली"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "शैली चुनें"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "लोकल पैक"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "सिस्टम डिफ़ॉल्ट"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "सिस्टम"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "डिवाइस के अंतर्निहित HarmonyOS इमोजी फ़ॉन्ट का उपयोग करें"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Telegram आधिकारिक (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "आधिकारिक"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "लगभग 4.5 MB, ऐप का आकार बढ़ाए बिना आवश्यकतानुसार डाउनलोड किया जाता है"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "डाउनलोड"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "पुनः प्रयास"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "इमोजी पैक डाउनलोड हो रहा है… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "लोकल कैश ऑप्टिमाइज़ हो रहा है… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "डाउनलोड विफल: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Telegram आधिकारिक इमोजी पैक सक्षम किया गया"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "उपयोग किया गया स्टोरेज"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d इमोजी, स्मूथ स्क्रॉलिंग के लिए टाइल-कैश्ड"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "लोकल पैक हटाएं"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "लोकल इमोजी पैक हटाएं?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "लोकल कैश साफ़ हो जाएगा और इमोजी शैली सिस्टम डिफ़ॉल्ट पर रीसेट हो जाएगी। आप इसे कभी भी फिर से डाउनलोड कर सकते हैं।"
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "लोकल इमोजी पैक हटाया गया; सिस्टम डिफ़ॉल्ट पर स्विच किया गया"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "आधिकारिक इमोजी कैसे लग रहे हैं? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "एकदम साफ़ और बेहद स्मूथ! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "इमोजी संसाधन संदेशों, उद्धरणों, पिकर और चैट सूची के लिए डिवाइस में स्थानीय रूप से सहेजे जाते हैं और कभी भी बदले या हटाए जा सकते हैं।"
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "स्मार्ट ग्रिप"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "डिवाइस पकड़ने वाले हाथ को पहचानकर चैट जंप बटन और फ़्लोटिंग टैब बार की दिशा स्वतः समायोजित करें"
     }
   ]
 }

@@ -241,6 +241,10 @@ function createHarness(initialConnState = 'connectionStateReady') {
     requireSendPermissions: async () => {},
     showSendPermissionError: noop,
     TIMEOUT_ERROR_CODE: -98,
+    acquireOpenChatLease: (c, id) => {
+      c.send({ '@type': 'openChat', chat_id: id }).catch(noop);
+      return () => { c.send({ '@type': 'closeChat', chat_id: id }).catch(noop); };
+    },
     KEY_POWER_ACTIVE: 'power',
     KEY_POWER_AUTOPLAY_GIF: 'gif',
     KEY_POWER_AUTOPLAY_VIDEO: 'video',

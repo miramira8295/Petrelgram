@@ -41,6 +41,8 @@ export class VideoNoteRecorder {
   private previewOutput: camera.PreviewOutput | null = null;
   // 设备是否同时具备前后摄像头，决定 UI 上要不要给切换按钮。
   bothCameras: boolean = false;
+  // 实际打开的是否为前置镜头（折叠外屏仅有前置时会回退到实际可用镜头）。
+  actualFront: boolean = true;
   // 取景需要补的旋转角度，由 UI 层套在 XComponent 上。
   previewRotationDeg: number = 0;
   private videoOutput: camera.VideoOutput | null = null;
@@ -165,6 +167,7 @@ export class VideoNoteRecorder {
       if (device === null) {
         return 'failed';
       }
+      this.actualFront = device.cameraPosition === camera.CameraPosition.CAMERA_POSITION_FRONT;
       const capability: camera.CameraOutputCapability =
         manager.getSupportedOutputCapability(device, camera.SceneMode.NORMAL_VIDEO);
       const videoProfile: camera.VideoProfile | null =
@@ -267,6 +270,19 @@ export class VideoNoteRecorder {
     } catch (e) {
       logE(`VideoNoteRecorder.getVideoRotation failed: ${e}`);
     }
+  }
+
+  // 屏幕方向变化（例如 Pura X Max / 折叠屏展开态旋转）时即时刷新预览与编码角度。
+  refreshOrientation(): number {
+    if (this.released) {
+      return this.previewRotationDeg;
+    }
+    this.applyPreviewRotation();
+    const videoOutput: camera.VideoOutput | null = this.videoOutput;
+    if (videoOutput !== null && !this.recording) {
+      this.applyRotation(videoOutput);
+    }
+    return this.previewRotationDeg;
   }
 
   private async prepareRecorder(

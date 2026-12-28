@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Не вдалося увімкнути системні пуші Huawei. Спробуйте в налаштуваннях пушів."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Стиль емодзі"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Вибір стилю"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Локальний набір"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "Системні за замовчуванням"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "Системні"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Використовувати вбудований системний шрифт емодзі HarmonyOS"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Офіційні Telegram (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Офіційні"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "Близько 4,5 МБ, завантажується за запитом і не збільшує розмір застосунку"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "Завантажити"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Повторити"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Завантаження набору емодзі… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Оптимізація локального кешу… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "Помилка завантаження: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Офіційний набір емодзі Telegram увімкнено"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Зайняте місце"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d емодзі, кешовано тайлами для плавного прокручування"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Видалити локальний набір"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "Видалити локальний набір емодзі?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Локальний кеш буде очищено, а стиль повернеться до системного. Набір можна завантажити знову будь-коли."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Локальний набір видалено, увімкнено системні емодзі"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "Як виглядають офіційні емодзі? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "Чітко та дуже плавно! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Ресурси емодзі зберігаються локально на пристрої для повідомлень, цитат, панелі й списку чатів; їх можна перемкнути або видалити будь-коли."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Розумний хват"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Визначати руку утримання та автоматично переміщувати кнопки прокручування в чаті й плаваючу нижню панель"
     }
   ]
 }

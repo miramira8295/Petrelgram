@@ -47,6 +47,11 @@ console.log('PASS: deletion restore/recycle/A-B-A reject late capture, old compl
 
 ctx.AppStorage={get:()=>undefined};
 load(root+'util/systemFontWeight.ets',[]);
+Object.assign(ctx, {
+  emojiPackEnvKey: () => 'sys', emojiPackIsActive: () => false, emojiBoxSizePx: (f) => f * 1.15,
+  scanPackEmoji: () => null, addEmojiSegmentedText: (b, t) => { b.addText(t); return null; },
+  resolveEmojiGlyphs: () => null, buildEmojiGlyphFromRect: () => null, makeEmojiPaintCallback: () => undefined
+});
 load(root+'util/drawnTextDirection.ets',[]);
 load(root+'pages/chat/DrawnTextLine.ets',['DrawnTextLineCache']);
 load(root+'pages/chat/DrawnVideoDecoration.ets',['DrawnVideoDecoration']);
@@ -117,7 +122,7 @@ console.log('PASS: compiled idle video removes four native nodes; playback/uploa
 load(root+'util/drawnRouteMetrics.ets',['DrawnRouteReason','DrawnRouteTracker','drawnRouteMetrics']);
 load(root+'pages/chat/DrawnMediaFrames.ets',['DrawnMediaFrames']);
 load(root+'pages/chat/DrawnLayoutWarmCache.ets',['takeDrawnWarmLayout']);
-ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {};
+ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {}; ctx.adaptiveSheetPreferType ??= () => 0;
 load(root+'pages/chat/DrawnRecycledLayouts.ets',['DrawnLayoutRetention','takeDrawnRecycledLayout','drawnRecycledLayouts']);
 load(root+'util/drawnRowChromePolicy.ets',['drawnRowChromeReason']);
 load(root+'pages/chat/DrawnRowInteraction.ets',['DrawnRowInteraction']);

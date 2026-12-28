@@ -37,6 +37,7 @@ export class ChatEnvMirror {
   @Trace keyboardHeightVp: number = 0;
   @Trace screenWidthVp: number = 360;
   @Trace screenHeightVp: number = 780;
+  @Trace widthBp: number = WIDTH_BP_SM;
   @Trace cutoutLeftSafeWidth: number = 0;
   @Trace cutoutRightSafeWidth: number = 0;
   @Trace msgTextSize: number = 0;
@@ -184,6 +185,7 @@ export function mirrorChatEnvKey(key: string, value: number | boolean | string):
       break;
     case 'currentWidthBreakpoint':
       mirroredWidthBp = value as number;
+      if (chatEnv.widthBp !== mirroredWidthBp) { chatEnv.widthBp = mirroredWidthBp; }
       applyMsgTextSize();
       break;
     case 'bubbleRadius':

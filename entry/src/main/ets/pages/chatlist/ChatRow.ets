@@ -67,6 +67,8 @@ import {
   resolveContinuousPanelSizing, shouldShowChatPreviewThumb, shouldSuppressAvatarCornerBadge
 } from '../../util/chatRowPresentation';
 import { ChatTypingDots } from './ChatTypingDots';
+import { DrawnEmojiInlineText } from '../common/DrawnEmojiInlineText';
+import { emojiPackStore } from '../../services/EmojiPackStore';
 
 // 等上下文菜单收起再弹确认框。菜单是独立子窗口，收起过程中弹出的
 // 对话框会挂死（Promise 既不 resolve 也不 reject）。
@@ -101,6 +103,33 @@ export struct ChatRow {
   // 强调色是 theme 里的活绑定，读一次 epoch 让 ArkUI 记下依赖，用户改色后即时重绘。
   private accent(): ResourceColor {
     return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
+  }
+
+  private useEmojiText(value: string): boolean {
+    return this.appearanceEpoch >= 0 && emojiPackStore.isActive() && emojiPackStore.containsEmoji(value);
+  }
+
+  private useEmojiPreviewNoThumb(): boolean {
+    if (this.appearanceEpoch < 0 || !emojiPackStore.isActive()) { return false; }
+    if (emojiPackStore.containsEmoji(this.previewBodyText(false))) { return true; }
+    return this.draftPreview() === '' && this.senderLabel() !== '' && emojiPackStore.containsEmoji(this.senderLabel());
+  }
+
+  private previewPrefixText(): string {
+    if (this.draftPreview() !== '') {
+      return str('cl_draft_prefix');
+    }
+    if (this.senderLabel() !== '') {
+      return `${this.senderLabel()}: `;
+    }
+    return '';
+  }
+
+  private previewPrefixColor(): ResourceColor {
+    if (this.draftPreview() !== '') {
+      return $r('app.color.home_draft_text');
+    }
+    return this.continuousPanel ? $r('app.color.home_preview_text') : this.accent();
   }
 
   // 材质档位（厚度/光感）改变时重绘。overlayMaterial 是 util，订阅不了
@@ -886,11 +915,24 @@ export struct ChatRow {
                       .fontSize(13).fontColor(['#31C48D'])
                       .margin({ right: 3 }).flexShrink(0);
                   }
-                  Text(this.row.snapshot.chat.isSavedMessages
-                    ? $r('app.string.cl_saved_messages') : this.row.snapshot.chat.title)
-                    .fontSize(this.rowTitleFont())
-                    .fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
-                    .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
+                  if (!this.row.snapshot.chat.isSavedMessages && this.useEmojiText(this.row.snapshot.chat.title)) {
+                    DrawnEmojiInlineText({
+                      content: this.row.snapshot.chat.title,
+                      fontSize: this.rowTitleFont(),
+                      fontColor: COLOR_TEXT_PRIMARY,
+                      fontMedium: true,
+                      maxLines: 1,
+                      shrinkToFit: true,
+                      appearanceEpoch: this.appearanceEpoch
+                    })
+                      .flexShrink(1);
+                  } else {
+                    Text(this.row.snapshot.chat.isSavedMessages
+                      ? $r('app.string.cl_saved_messages') : this.row.snapshot.chat.title)
+                      .fontSize(this.rowTitleFont())
+                      .fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+                      .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1);
+                  }
                   if (this.muted()) {
                     SymbolGlyph($r('sys.symbol.bell_slash'))
                       .fontSize(12.5).fontColor([$r('app.color.home_meta_text')]).opacity(0.75)
@@ -974,22 +1016,58 @@ export struct ChatRow {
                     this.row.snapshot.chat.lastMessageThumb
                   )) {
                     if (this.senderLabel() !== '') {
-                      Text(`${this.senderLabel()}: `)
-                        .fontSize(this.rowPreviewFont())
-                        .fontColor(this.continuousPanel ? $r('app.color.home_preview_text') : this.accent())
-                        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-                        .constraintSize({ maxWidth: 112 })
-                        .flexShrink(0);
+                      if (this.useEmojiText(this.senderLabel())) {
+                        DrawnEmojiInlineText({
+                          content: `${this.senderLabel()}: `,
+                          fontSize: this.rowPreviewFont(),
+                          fontColor: this.continuousPanel ? $r('app.color.home_preview_text') : this.accent(),
+                          maxLines: 1,
+                          shrinkToFit: true,
+                          appearanceEpoch: this.appearanceEpoch
+                        })
+                          .constraintSize({ maxWidth: 112 })
+                          .flexShrink(0);
+                      } else {
+                        Text(`${this.senderLabel()}: `)
+                          .fontSize(this.rowPreviewFont())
+                          .fontColor(this.continuousPanel ? $r('app.color.home_preview_text') : this.accent())
+                          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                          .constraintSize({ maxWidth: 112 })
+                          .flexShrink(0);
+                      }
                     }
                     Image(this.row.snapshot.chat.lastMessageThumb).draggable(false)
                       .width(18).height(18).borderRadius(4).objectFit(ImageFit.Cover)
                       .sourceSize({ width: 54, height: 54 }).autoResize(true)
                       .margin({ right: 5, top: 1 }).flexShrink(0);
-                    Text(this.previewBodyText(true))
-                      .fontSize(this.rowPreviewFont())
-                      .fontColor($r('app.color.home_preview_text'))
-                      .maxLines(this.threeLines ? 2 : 1)
-                      .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    if (this.useEmojiText(this.previewBodyText(true))) {
+                      DrawnEmojiInlineText({
+                        content: this.previewBodyText(true),
+                        fontSize: this.rowPreviewFont(),
+                        fontColor: $r('app.color.home_preview_text'),
+                        maxLines: this.threeLines ? 2 : 1,
+                        appearanceEpoch: this.appearanceEpoch
+                      })
+                        .layoutWeight(1);
+                    } else {
+                      Text(this.previewBodyText(true))
+                        .fontSize(this.rowPreviewFont())
+                        .fontColor($r('app.color.home_preview_text'))
+                        .maxLines(this.threeLines ? 2 : 1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis })
+                        .layoutWeight(1);
+                    }
+                  } else if (this.useEmojiPreviewNoThumb()) {
+                    DrawnEmojiInlineText({
+                      prefix: this.previewPrefixText(),
+                      prefixColor: this.previewPrefixColor(),
+                      prefixMedium: this.draftPreview() !== '',
+                      content: this.previewBodyText(false),
+                      fontSize: this.rowPreviewFont(),
+                      fontColor: $r('app.color.home_preview_text'),
+                      maxLines: this.threeLines ? 2 : 1,
+                      appearanceEpoch: this.appearanceEpoch
+                    })
                       .layoutWeight(1);
                   } else {
                     Text() {

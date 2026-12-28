@@ -38,7 +38,7 @@ function fixture() {
     JUMP_LANDING_GRACE_MS: 900, TRIM_TRIGGER_ROWS: 500, TRIM_MIN_MARGIN_ROWS: 60, MESSAGE_WINDOW_CAP: 200,
     groupIndexOf: (groups, id) => groups.findIndex(g => g.memberIds.includes(id)),
     ID_STEP: step, NEWER_GAP_RETRIES: 2, OLDER_EMPTY_RETRIES: 3, OLDER_PAGE: 15, INITIAL_AROUND_LIMIT: 15,
-    INITIAL_LATEST_LIMIT: 12, TIMEOUT_ERROR_CODE: -98,
+    INITIAL_LATEST_LIMIT: 12, TIMEOUT_ERROR_CODE: -98, acquireOpenChatLease: () => noop,
     buildMessageEntry: value => value, recordMessageContentFileDcs: noop, logI: noop, logW: noop, logE: noop
   });
   vm.runInContext(program, ctx);

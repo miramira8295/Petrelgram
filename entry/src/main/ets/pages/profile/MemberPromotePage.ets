@@ -19,6 +19,7 @@ import { logE } from '../../util/log';
 import { str } from '../../util/strings';
 import { showToast } from '../../util/toast';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, KEY_APP_DARK } from '../../util/theme';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { AvatarView } from '../chatlist/AvatarView';
 import {
   GA_HEADER_H, GaConfirmSheetBody, GaDivider, GaNavRow, GaPageHeader, GaSectionHeader,
@@ -593,6 +594,8 @@ export struct MemberPromotePage {
         detents: [SheetSize.FIT_CONTENT],
         showClose: false,
         dragBar: true,
+        preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+        enableHoverMode: true,
         backgroundColor: gaPageBg(this.appDark),
         onDisappear: (): void => { this.showDemoteSheet = false; }
       });

@@ -14,6 +14,7 @@ import { QrLink, QrSession, QrSnapshot } from '../../util/qrSession';
 import { fetchMyUserLink } from '../../util/userLink';
 import { TAB_PROFILE } from '../../util/mainTabIndex';
 import { isRightClickContextTrigger } from '../../util/mouseInteraction';
+import { compactQrDialogPadding, compactQrSize } from '../../util/wideFoldableAdapt';
 
 // Shared QR dialog: renders a t.me link as a scannable code (ScanKit).
 @CustomDialog
@@ -33,6 +34,8 @@ export struct QrDialog {
   onClosed: () => void = (): void => {};
   @StorageProp('mainTabIndex') @Watch('onMainTabChanged') mainTab: number = TAB_PROFILE;
   @StorageProp('appIsForeground') @Watch('onForegroundChanged') foreground: boolean = true;
+  @StorageProp('screenWidthVp') private screenW: number = 390;
+  @StorageProp('screenHeightVp') private screenH: number = 844;
   @State pix: image.PixelMap | null = null;
   @State displayedLink: string = '';
   @State failed: boolean = false;
@@ -143,70 +146,82 @@ export struct QrDialog {
     }
   }
 
+  private qrSide(): number {
+    return compactQrSize(this.screenW, this.screenH);
+  }
+
+  private dialogPadding(): number {
+    return compactQrDialogPadding(this.screenW, this.screenH);
+  }
+
   build() {
-    Column({ space: 20 }) {
-      Text(this.title)
-        .fontSize(20).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        .constraintSize({ maxWidth: 240 });
-      // White backing keeps the code scannable in dark mode.
-      Column() {
-        if (this.pix !== null) {
-          Image(this.pix).draggable(false).width(220).height(220);
-        } else if (this.failed) {
-          Column({ space: 12 }) {
-            Text(this.failureText !== '' ? this.failureText : $r('app.string.qr_failed'))
-              .fontSize(14).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
-            Button($r('app.string.settings_retry')).onClick((): void => { this.session?.retry(); });
-          }.width(220).height(220).justifyContent(FlexAlign.Center);
-        } else {
-          Column() {
-            LoadingProgress().width(32).height(32).color(COLOR_ICON_SECONDARY);
-          }.width(220).height(220).justifyContent(FlexAlign.Center);
-        }
-      }
-      .backgroundColor(Color.White).padding(12).borderRadius(20)
-      .parallelGesture(
-        LongPressGesture({ fingers: 1, repeat: false, duration: 420 })
-          .onAction((): void => { this.imageMenuShown = true; })
-      )
-      .onMouse((event: MouseEvent): void => {
-        if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
-          event.stopPropagation();
-          this.imageMenuShown = true;
-        }
-      })
-      .bindContextMenu(this.imageMenuShown, this.imageMenu, {
-        onDisappear: (): void => { this.imageMenuShown = false; }
-      });
-      if (this.displayedLink !== '') {
-        Row({ space: 8 }) {
-          Text(this.displayedLink).fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
-            .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
-            .layoutWeight(1);
-          Button({ type: ButtonType.Circle }) {
-            Image($r('sys.media.ohos_ic_public_copy')).width(20).height(20).fillColor(COLOR_PRIMARY);
+    Scroll() {
+      Column({ space: this.qrSide() < 190 ? 12 : 20 }) {
+        Text(this.title)
+          .fontSize(this.qrSide() < 190 ? 17 : 20).fontWeight(FontWeight.Medium).fontColor(COLOR_TEXT_PRIMARY)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .constraintSize({ maxWidth: Math.max(180, this.qrSide() + 20) });
+        // White backing keeps the code scannable in dark mode.
+        Column() {
+          if (this.pix !== null) {
+            Image(this.pix).draggable(false).width(this.qrSide()).height(this.qrSide());
+          } else if (this.failed) {
+            Column({ space: 12 }) {
+              Text(this.failureText !== '' ? this.failureText : $r('app.string.qr_failed'))
+                .fontSize(14).fontColor(COLOR_TEXT_SECONDARY).textAlign(TextAlign.Center);
+              Button($r('app.string.settings_retry')).onClick((): void => { this.session?.retry(); });
+            }.width(this.qrSide()).height(this.qrSide()).justifyContent(FlexAlign.Center);
+          } else {
+            Column() {
+              LoadingProgress().width(32).height(32).color(COLOR_ICON_SECONDARY);
+            }.width(this.qrSide()).height(this.qrSide()).justifyContent(FlexAlign.Center);
           }
-          .width(40).height(40).backgroundColor(Color.Transparent)
-          .accessibilityText(str('copy'))
-          .onClick((): void => { this.copyLink(); });
         }
-        .width(244).padding({ left: 12, right: 4, top: 4, bottom: 4 })
-        .backgroundColor($r('app.color.surface_alt')).borderRadius(14);
+        .backgroundColor(Color.White).padding(this.qrSide() < 190 ? 8 : 12).borderRadius(20)
+        .parallelGesture(
+          LongPressGesture({ fingers: 1, repeat: false, duration: 420 })
+            .onAction((): void => { this.imageMenuShown = true; })
+        )
+        .onMouse((event: MouseEvent): void => {
+          if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
+            event.stopPropagation();
+            this.imageMenuShown = true;
+          }
+        })
+        .bindContextMenu(this.imageMenuShown, this.imageMenu, {
+          onDisappear: (): void => { this.imageMenuShown = false; }
+        });
+        if (this.displayedLink !== '') {
+          Row({ space: 8 }) {
+            Text(this.displayedLink).fontSize(13).fontColor(COLOR_TEXT_SECONDARY)
+              .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+              .layoutWeight(1);
+            Button({ type: ButtonType.Circle }) {
+              Image($r('sys.media.ohos_ic_public_copy')).width(20).height(20).fillColor(COLOR_PRIMARY);
+            }
+            .width(40).height(40).backgroundColor(Color.Transparent)
+            .accessibilityText(str('copy'))
+            .onClick((): void => { this.copyLink(); });
+          }
+          .width(Math.min(244, this.qrSide() + 24)).padding({ left: 12, right: 4, top: 4, bottom: 4 })
+          .backgroundColor($r('app.color.surface_alt')).borderRadius(14);
+        }
+        if (this.temporary) {
+          Text($r('app.string.qr_temporary')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
+            .textAlign(TextAlign.Center);
+        }
       }
-      if (this.temporary) {
-        Text($r('app.string.qr_temporary')).fontSize(12).fontColor(COLOR_TEXT_SECONDARY)
-          .textAlign(TextAlign.Center);
-      }
+      .padding(this.dialogPadding())
+      .alignItems(HorizontalAlign.Center);
     }
-    .padding(24)
+    .scrollBar(BarState.Off)
+    .constraintSize({ maxHeight: '90%' })
     // 不走玻璃/材质，用实底。理由同 DeleteMessagesDialog：设备自报支持沉浸材质
     // 时 overlayGlassFill 给的是 material_tint，那只是叠在**真的渲染出来的**材质
     // 之上的一层淡色；而这台机器实测挂了材质却不渲染（见 overlayMaterial 里
     // 08-29 那段），淡色就成了唯一背板，弹窗压在内容上直接读不清。
     // 弹窗要的是可读，不是通透。
     .backgroundColor($r('app.color.surface'))
-    .borderRadius(28)
-    .alignItems(HorizontalAlign.Center);
+    .borderRadius(28);
   }
 }

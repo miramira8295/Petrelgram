@@ -9,6 +9,8 @@ import { AvatarView } from './AvatarView';
 import { avatarInitialOf } from '../../util/avatarInitial';
 import { TdError } from '../../tdkit/TdTypes';
 import { logE } from '../../util/log';
+import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 
 // 订阅链接文件夹（t.me/addlist/...）新会话提醒横幅与勾选加入 Sheet。
 // 仅在存在待加入的新会话时渲染，对普通文件夹零渲染开销。
@@ -20,6 +22,7 @@ export struct FolderNewChatsBanner {
   @StorageProp(APPEARANCE_EPOCH) private appearanceEpoch: number = 0;
   @StorageProp(LANGUAGE_EPOCH) private langEpoch: number = 0;
   @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) private widthBp: number = WIDTH_BP_SM;
 
   @State private pendingIds: number[] = [];
   @State private sheetOpen: boolean = false;
@@ -213,6 +216,8 @@ export struct FolderNewChatsBanner {
     .width('100%')
     .bindSheet($$this.sheetOpen, this.newChatsSheet(), {
       height: SheetSize.FIT_CONTENT,
+      preferType: adaptiveSheetPreferType(this.widthBp),
+      enableHoverMode: true,
       dragBar: true,
       backgroundColor: $r('app.color.surface'),
       onDisappear: (): void => { this.sheetOpen = false; }

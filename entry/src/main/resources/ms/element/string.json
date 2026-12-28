@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Gagal diaktifkan. Cuba lagi dalam Tetapan tolak."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Gaya Emoji"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Pilihan Gaya"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Pek Setempat"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "Lalai Sistem"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "Sistem"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Gunakan fon emoji HarmonyOS terbina dalam peranti"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Rasmi Telegram (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Rasmi"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "Kira-kira 4.5 MB, dimuat turun atas permintaan tanpa menambah saiz aplikasi"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "Muat turun"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Cuba semula"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Memuat turun pek emoji… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Mengoptimumkan cache setempat… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "Muat turun gagal: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Pek emoji rasmi Telegram diaktifkan"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Storan Digunakan"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d emoji, dicache mengikut jubin untuk tatalan lancar"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Padam Pek Setempat"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "Padam Pek Emoji Setempat?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Cache setempat akan dikosongkan dan gaya emoji akan ditetapkan semula ke lalai sistem. Anda boleh memuat turunnya semula pada bila-bila masa."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Pek emoji setempat dipadam; ditukar ke lalai sistem"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "Bagaimanakah rupa emoji rasmi ini? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "Jelas dan sangat lancar! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Aset emoji disimpan secara setempat pada peranti ini untuk mesej, petikan, panel emoji dan senarai sembang, serta boleh ditukar atau dipadam pada bila-bila masa."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Genggaman Pintar"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Kesan tangan yang memegang untuk melaraskan kedudukan butang lompat sembang dan bar tab terapung secara automatik"
     }
   ]
 }

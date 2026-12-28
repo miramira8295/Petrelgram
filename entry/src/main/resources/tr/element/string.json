@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Etkinleştirilemedi. Push ayarlarından tekrar deneyin."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Emoji Stili"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Stil Seçimi"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Yerel Paket"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "Sistem Varsayılanı"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "Sistem"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Cihazın yerleşik HarmonyOS emoji yazı tipini kullan"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Telegram Resmi (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Resmi"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "Yaklaşık 4,5 MB, uygulama boyutunu artırmadan isteğe bağlı indirilir"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "İndir"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Tekrar dene"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Emoji paketi indiriliyor… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Yerel önbellek optimize ediliyor… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "İndirme başarısız: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Telegram Resmi emoji paketi etkinleştirildi"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Kullanılan Depolama"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d emoji, akıcı kaydırma için karolar halinde önbelleğe alındı"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Yerel Paketi Sil"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "Yerel Emoji Paketi Silinsin mi?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Yerel önbellek temizlenecek ve emoji stili sistem varsayılanına dönecek. İstediğiniz zaman yeniden indirebilirsiniz."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Yerel emoji paketi silindi; sistem varsayılanına geçildi"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "Resmi emojiler nasıl görünüyor? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "Net ve çok akıcı! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Emoji varlıkları mesajlar, alıntılar, seçici ve sohbet listesi için yerel olarak saklanır; istediğiniz zaman değiştirilebilir veya silinebilir."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Akıllı Tutuş"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Tutulan eli algılayarak sohbet kaydırma düğmeleri ile yüzen alt çubuğun konumunu otomatik ayarlar"
     }
   ]
 }

@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "Не удалось включить системные пуши Huawei. Повторите в настройках пушей."
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "Стиль эмодзи"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "Выбор стиля"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "Локальный набор"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "Системные по умолчанию"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "Системные"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "Использовать встроенный системный шрифт эмодзи HarmonyOS"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "Официальные Telegram (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "Официальные"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "Около 4,5 МБ, загружается по запросу и не увеличивает размер приложения"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "Скачать"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "Повторить"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "Загрузка набора эмодзи… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "Оптимизация локального кэша… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "Ошибка загрузки: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "Официальный набор эмодзи Telegram включён"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "Занятое место"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d эмодзи, кэшированы тайлами для плавной прокрутки"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "Удалить локальный набор"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "Удалить локальный набор эмодзи?"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "Локальный кэш будет очищен, а стиль вернётся к системному. Набор можно скачать снова в любой момент."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "Локальный набор удалён, включены системные эмодзи"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "Как выглядят официальные эмодзи? 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "Чётко и очень плавно! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "Ресурсы эмодзи хранятся локально на устройстве для сообщений, цитат, панели и списка чатов; их можно переключить или удалить в любой момент."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "Умный хват"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "Определять руку удержания и автоматически переносить кнопки прокрутки в чате и плавающую нижнюю панель"
     }
   ]
 }

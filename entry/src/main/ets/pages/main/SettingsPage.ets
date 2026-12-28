@@ -145,6 +145,7 @@ function settingGroups(): SettingGroup[] {
           str('app_icon_title'),
           str('ap_bubbles_title'),
           str('ap_chat_list_title'),
+          str('ap_emoji_title'),
           str('ap_app_bg_title'),
           str('ap_chat_bg_title'),
           str('settings_edge_blur_master'),
@@ -158,7 +159,8 @@ function settingGroups(): SettingGroup[] {
           str('chat_settings_hide_pinned'),
           str('chat_settings_send_by_enter'),
           str('chat_settings_in_app_browser'),
-          str('ix_link_group')
+          str('ix_link_group'),
+          str('ix_holding_hand')
         ].join(' ') },
       { icon: 'sys.symbol.face_smiling', tone: 'rose', title: str('settings_stickers'),
         subtitle: str('settings_stickers_sub'), page: 'pages/main/StickerSetsPage',

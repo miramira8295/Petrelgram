@@ -34,6 +34,7 @@ import {
 } from '../../util/chatBackgroundRaster';
 import { inflateTgvIfNeeded } from '../../util/gunzipTgs';
 import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 import {
   appWallpaperFileName, isUploadedWallpaperFile, localWallpaperFileName,
   uploadedThumbPath, wallpaperFileStillUsed
@@ -1684,6 +1685,8 @@ export struct AppearanceBackgroundPage {
       })
       .bindSheet($$this.sheetOpen, this.activeSheetBuilder(), {
         height: SheetSize.FIT_CONTENT,
+        preferType: adaptiveSheetPreferType(this.widthBp),
+        enableHoverMode: true,
         showClose: false,
         dragBar: true,
         backgroundColor: COLOR_SURFACE,

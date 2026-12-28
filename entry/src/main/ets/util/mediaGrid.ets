@@ -40,13 +40,14 @@ export const GLASS_BORDER_W: number = 0.7;
 const MEDIA_GRID_SLACK: number = 1;
 
 // 按容器内容宽算每格边长（正方形）。contentWidth 取自 onAreaChange。
-export function mediaCellSize(contentWidth: number): number {
+export function mediaCellSize(contentWidth: number, cols: number = MEDIA_GRID_COLS): number {
+  const count: number = cols > 0 ? Math.floor(cols) : MEDIA_GRID_COLS;
   // 还没量到（0）、拿到脏值（负数 / NaN）时不要算出 0 或负数把格子塌掉。
   if (!(contentWidth > 0)) {
     return MEDIA_GRID_MIN_CELL;
   }
-  const usable: number = contentWidth - MEDIA_GRID_COLS * MEDIA_GRID_GAP - MEDIA_GRID_SLACK;
-  return Math.max(MEDIA_GRID_MIN_CELL, Math.floor(usable / MEDIA_GRID_COLS));
+  const usable: number = contentWidth - count * MEDIA_GRID_GAP - MEDIA_GRID_SLACK;
+  return Math.max(MEDIA_GRID_MIN_CELL, Math.floor(usable / count));
 }
 
 // 首帧还没量到时的兜底内容宽：窗口宽减掉卡片外边距，再减掉描边。
@@ -54,8 +55,9 @@ export function mediaFallbackContentWidth(screenW: number): number {
   return screenW - MEDIA_CARD_MARGIN * 2 - GLASS_BORDER_W * 2;
 }
 
-// 与 ProfileMediaRow 一致的单行总高（含 4vp 下间距）：左右 9vp 内边距 + 两处 4vp 间距 = 26vp。
-export function mediaRowHeight(contentWidth: number): number {
-  const usable: number = Math.max(120, contentWidth) - 26;
-  return usable / MEDIA_GRID_COLS + 4;
+// 与 ProfileMediaRow 一致的单行总高（含 4vp 下间距）：左右 9vp 内边距 + (cols - 1) 处 4vp 间距。
+export function mediaRowHeight(contentWidth: number, cols: number = MEDIA_GRID_COLS): number {
+  const count: number = cols > 0 ? Math.floor(cols) : MEDIA_GRID_COLS;
+  const usable: number = Math.max(120, contentWidth) - 18 - Math.max(0, count - 1) * 4;
+  return usable / count + 4;
 }

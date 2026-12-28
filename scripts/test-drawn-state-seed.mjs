@@ -62,7 +62,7 @@ for(const name of ['DrawnAlbumLayouts','DrawnSingleMediaLayouts','DrawnTextLayou
  prepare(_ui,_group,_data,style){prepares++;return{style,nativeTiles:[]};}
 };
 load(root+'pages/chat/DrawnLayoutWarmCache.ets',['takeDrawnWarmLayout']);
-ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {};
+ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {}; ctx.adaptiveSheetPreferType ??= () => 0;
 load(root+'pages/chat/DrawnRecycledLayouts.ets',['DrawnLayoutRetention','takeDrawnRecycledLayout','drawnRecycledLayouts']);
 load(root+'util/drawnRowChromePolicy.ets',['drawnRowChromeReason']);
 load(root+'pages/chat/DrawnRowInteraction.ets',['DrawnRowInteraction']);

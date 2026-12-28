@@ -12,6 +12,8 @@ import { str } from '../../util/strings';
 import { HdsSubDestination } from '../common/HdsSubDestination';
 import { EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
+import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 import {
   EDGE_BLUR_BOTTOM_ON_DEFAULT, EDGE_BLUR_FOLLOW, EDGE_BLUR_ON_DEFAULT, EDGE_BLUR_TOP_ON_DEFAULT,
   KEY_EDGE_BLUR_BOTTOM_ON, KEY_EDGE_BLUR_ON, KEY_EDGE_BLUR_OTHER_BOTTOM, KEY_EDGE_BLUR_OTHER_TOP,
@@ -46,6 +48,7 @@ export struct MessageFilterPage {
   @StorageProp(LANGUAGE_EPOCH) private langEpoch: number = 0;
   @StorageProp(APPEARANCE_EPOCH) private appearanceEpoch: number = 0;
   @StorageProp('bottomSafeHeight') private bottomSafe: number = 0;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) private widthBp: number = WIDTH_BP_SM;
   @StorageProp(MESSAGE_FILTER_EPOCH) @Watch('reload') private filterEpoch: number = 0;
 
   @State private scopeChatId: number = 0;
@@ -652,6 +655,8 @@ export struct MessageFilterPage {
         edgeBlurOtherBottomOn(this.edgeBlurOn, this.edgeBlurBottomOn, this.edgeBlurOtherBottom)))
       .bindSheet($$this.ruleSheetOpen, this.ruleEditorSheet(), {
         height: SheetSize.FIT_CONTENT,
+        preferType: adaptiveSheetPreferType(this.widthBp),
+        enableHoverMode: true,
         dragBar: true,
         backgroundColor: CARD_BG,
         onDisappear: (): void => { this.ruleSheetOpen = false; }

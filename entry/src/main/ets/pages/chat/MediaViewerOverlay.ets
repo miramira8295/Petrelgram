@@ -263,6 +263,7 @@ export struct MediaViewerOverlay {
   // 下滑关闭：整层（图片 + 控制层）跟着手指往下走的位移。松手时要么越过阈值
   // 关闭，要么弹回 0。
   @Local private dismissY: number = 0;
+  @Local private hoverMode: boolean = false;
   // 越界切组：方向（+1 下一组 / -1 上一组 / 0 无）、拉拽进度 0..1、目标组下标。
   // 松手时按 gestureHopProgress 是否到 1 决定切还是弹回。
   // 连续翻页模式（continuousHop=true）不画气泡，跟手过程只改非响应式字段，避免每帧触发组件重绘。
@@ -2492,7 +2493,7 @@ export struct MediaViewerOverlay {
     // 横屏模式下全程隐藏系统状态栏，不再留出 topSafe 状态栏高度，改在顶栏右侧
     // 直接展示当前系统时间与手机电量。
     Column() {
-      if (!this.videoLandscape) {
+      if (!this.videoLandscape && !this.hoverMode) {
         // 竖屏状态栏占位。玻璃铺到这里，系统时钟和图标就压在它上面。
         Row().width('100%').height(this.topSafe).hitTestBehavior(HitTestMode.None);
       }
@@ -2637,56 +2638,70 @@ export struct MediaViewerOverlay {
 
   build() {
     Stack() {
-      this.viewerContent();
-      // 连续翻页不弹气泡：轻轻一带松手就切，提示反而是打断。
-      if (this.hopDir !== 0 && !this.continuousHop) {
-        Row() {
-          this.hopBubble();
+      // 悬停态折叠避让：媒体主画布自动移至上半屏，控制栏/胶片条/实况胶囊/统计面板留驻下半屏。
+      // 外层 Stack 保持不变，确保 FolderStack 的直接父节点不是 if/else 条件分支。
+      FolderStack({ upperItems: ['viewer_media_stage'] }) {
+        Stack() {
+          this.viewerContent();
         }
         .width('100%').height('100%')
-        .padding({ left: 16, right: 16 })
-        .justifyContent(this.hopDir > 0 ? FlexAlign.End : FlexAlign.Start)
-        .alignItems(VerticalAlign.Center)
-        .hitTestBehavior(HitTestMode.None);
-      }
-      if (this.chromeVisible) {
-        this.chromeLayer();
-      }
-      // 统计面板不跟控制条一起隐藏（YouTube 也是这样）：看数据时常要把控制条点掉。
-      if (this.statsOpen && this.isVideo()) {
-        Column() {
-          VideoStatsPanel({
-            source: this.statsSource,
-            quality: this.qualityStatsText(),
-            onClose: (): void => { this.statsOpen = false; }
-          });
+        .id('viewer_media_stage');
+        // 连续翻页不弹气泡：轻轻一带松手就切，提示反而是打断。
+        if (this.hopDir !== 0 && !this.continuousHop) {
+          Row() {
+            this.hopBubble();
+          }
+          .width('100%').height('100%')
+          .padding({ left: 16, right: 16 })
+          .justifyContent(this.hopDir > 0 ? FlexAlign.End : FlexAlign.Start)
+          .alignItems(VerticalAlign.Center)
+          .hitTestBehavior(HitTestMode.None);
         }
-        .width('100%').height('100%')
-        .padding({
-          top: (this.videoLandscape ? 44 : this.topSafe + CHROME_BAR_ROW_H) + 8
-        })
-        .alignItems(HorizontalAlign.Center)
-        .hitTestBehavior(HitTestMode.Transparent);
-      }
-      if (this.chromeVisible && this.isLiveNow()) {
-        this.liveCapsule();
-        this.liveSaveButton();
-      }
-      if (this.chromeVisible && !this.videoLandscape && this.siblingIds().length > 1) {
-        Column() {
-          this.viewerFilmstrip();
+        if (this.chromeVisible) {
+          this.chromeLayer();
         }
-        .width('100%').height('100%')
-        .justifyContent(FlexAlign.End)
-        .padding({ bottom: this.isVideo() ? 68 : 30 })
-        .hitTestBehavior(HitTestMode.Transparent)
-        .transition(TransitionEffect.OPACITY
-          .combine(TransitionEffect.translate({ y: 10 }))
-          .animation({
-            duration: this.effectDuration(KEY_POWER_EFFECT_BLUR, 180),
-            curve: Curve.EaseOut
-          }));
+        // 统计面板不跟控制条一起隐藏（YouTube 也是这样）：看数据时常要把控制条点掉。
+        if (this.statsOpen && this.isVideo()) {
+          Column() {
+            VideoStatsPanel({
+              source: this.statsSource,
+              quality: this.qualityStatsText(),
+              onClose: (): void => { this.statsOpen = false; }
+            });
+          }
+          .width('100%').height('100%')
+          .padding({
+            top: (this.videoLandscape || this.hoverMode ? 44 : this.topSafe + CHROME_BAR_ROW_H) + 8
+          })
+          .alignItems(HorizontalAlign.Center)
+          .hitTestBehavior(HitTestMode.Transparent);
+        }
+        if (this.chromeVisible && this.isLiveNow()) {
+          this.liveCapsule();
+          this.liveSaveButton();
+        }
+        if (this.chromeVisible && !this.videoLandscape && this.siblingIds().length > 1) {
+          Column() {
+            this.viewerFilmstrip();
+          }
+          .width('100%').height('100%')
+          .justifyContent(FlexAlign.End)
+          .padding({ bottom: this.isVideo() ? 68 : 30 })
+          .hitTestBehavior(HitTestMode.Transparent)
+          .transition(TransitionEffect.OPACITY
+            .combine(TransitionEffect.translate({ y: 10 }))
+            .animation({
+              duration: this.effectDuration(KEY_POWER_EFFECT_BLUR, 180),
+              curve: Curve.EaseOut
+            }));
+        }
       }
+      .enableAnimation(true)
+      .autoHalfFold(true)
+      .onHoverStatusChange((param: HoverEventParam): void => {
+        this.hoverMode = param.isHoverMode;
+      })
+      .width('100%').height('100%');
       // Above both the viewer chrome and native video surface. Cancelling the
       // picker leaves the same photo/zoom or video position on screen.
       if (this.forwarding.source !== null) {

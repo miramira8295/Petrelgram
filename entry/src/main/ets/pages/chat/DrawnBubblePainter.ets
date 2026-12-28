@@ -126,6 +126,7 @@ export class DrawnBubbleForeground extends DrawModifier {
   private strokeDensity: number = 0;
   private statusWidth: number = 0;
   private selectionRound: boolean = false;
+  private repaintEmoji = (): void => { if (this.plan !== null) { this.invalidate(); } };
 
   constructor() {
     super();
@@ -185,17 +186,17 @@ export class DrawnBubbleForeground extends DrawModifier {
     const traced = drawnStageMetrics.begin(DrawnStage.ForegroundPaint);
     try {
       const c = context.canvas, d = p.density;
-      if (p.chrome !== null) { this.chromePainter.paint(c, p.chrome, d, p.accent, p.secondary, this.pressedReaction); }
+      if (p.chrome !== null) { this.chromePainter.paint(c, p.chrome, d, p.accent, p.secondary, this.pressedReaction, this.repaintEmoji); }
       if (p.header !== null) {
         c.save(); c.translate(p.headerX * d, p.headerY * d);
-        p.header.paint(c, this.brush); c.restore();
+        p.header.paint(c, this.brush, this.repaintEmoji); c.restore();
       }
       if (p.quote !== null && p.quoteBackground !== null) {
         c.save(); c.translate(p.quoteRect.x * d, p.quoteRect.y * d);
-        p.quote.paint(c, this.brush, p.quoteBackground, p.quoteStripe, p.quoteClip); c.restore();
+        p.quote.paint(c, this.brush, p.quoteBackground, p.quoteStripe, p.quoteClip, this.repaintEmoji); c.restore();
       }
       if (p.caption !== null) {
-        p.caption.paragraph.paint(c, p.captionX * d, p.captionY * d);
+        p.caption.paragraph.paint(c, p.captionX * d, p.captionY * d, this.repaintEmoji);
       }
       if (p.footerBackdrop !== null) {
         this.brush.setColor({ alpha: 102, red: 0, green: 0, blue: 0 });

@@ -12,6 +12,11 @@ function load(path,names){const source=fs.readFileSync(path,'utf8').replace(/^im
 ctx.AppStorage={get:()=>undefined};
 ctx.text={FontWeight:Object.fromEntries(Array.from({length:9},(_,i)=>['W'+(i+1)*100,i]))};
 load(root+'util/systemFontWeight.ets',[]);
+Object.assign(ctx, {
+  emojiPackEnvKey: () => 'sys', emojiPackIsActive: () => false, emojiBoxSizePx: (f) => f * 1.15,
+  scanPackEmoji: () => null, addEmojiSegmentedText: (b, t) => { b.addText(t); return null; },
+  resolveEmojiGlyphs: () => null, buildEmojiGlyphFromRect: () => null, makeEmojiPaintCallback: () => undefined
+});
 load(root+'util/drawnTextUnits.ets',['DrawnTextUnits']);
 let conversions=0,density=2,fontScale=1;
 const ui={vp2px:n=>{conversions++;return n*density;},fp2px:n=>{conversions++;return n*density*fontScale+(n>14?3:0);}};
@@ -40,7 +45,7 @@ load(root+'util/drawnStageMetrics.ets',['drawnStageMetrics','DrawnStage']);
 load(root+'pages/chat/DrawnMediaFrames.ets',['DrawnMediaFrames']);
 load(root+'pages/chat/DrawnNativeAttributes.ets',['DrawnMediaAnchorPool','DrawnCanvasAttributes']);
 load(root+'pages/chat/DrawnLayoutWarmCache.ets',['takeDrawnWarmLayout']);
-ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {};
+ctx.getTdClient ??= () => ctx; ctx.setTimeout ??= () => 0; ctx.clearTimeout ??= () => {}; ctx.adaptiveSheetPreferType ??= () => 0;
 load(root+'pages/chat/DrawnRecycledLayouts.ets',['DrawnLayoutRetention','takeDrawnRecycledLayout','drawnRecycledLayouts']);
 load(root+'util/drawnRowChromePolicy.ets',['drawnRowChromeReason']);
 load(root+'pages/chat/DrawnRowInteraction.ets',['DrawnRowInteraction']);

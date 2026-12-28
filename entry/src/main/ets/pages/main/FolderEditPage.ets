@@ -18,6 +18,7 @@ import { AvatarView } from '../chatlist/AvatarView';
 import { FolderChatPickRow } from './FolderChatPickRow';
 import { KeyedListDataSource } from '../common/KeyedListDataSource';
 import { guardKey } from '../../util/keyGuard';
+import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { BLUR_MAX_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -881,7 +882,8 @@ struct FolderEditPage {
       .bindSheet($$this.pickerOpen, this.pickerSheet(), {
         // The sheet's own top-right 完成 button replaces the system close icon,
         // which would otherwise overlap it.
-        height: '82%', backgroundColor: COLOR_SURFACE, dragBar: true, showClose: false,
+        height: '82%', preferType: adaptiveSheetPreferTypeByWidth(this.screenW), enableHoverMode: true,
+        backgroundColor: COLOR_SURFACE, dragBar: true, showClose: false,
         blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
       });
   }

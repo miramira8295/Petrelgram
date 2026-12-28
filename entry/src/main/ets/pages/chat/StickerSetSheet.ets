@@ -14,6 +14,7 @@ import { COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY, COLOR_PRIMARY } from '../../u
 import { str } from '../../util/strings';
 import { promptAction } from '@kit.ArkUI';
 import { logE } from '../../util/log';
+import { mediaPanelColumns, mediaPanelTemplate } from './EmojiDrawerState';
 
 @ComponentV2
 export struct StickerSetSheet {
@@ -25,6 +26,7 @@ export struct StickerSetSheet {
   @Local loading: boolean = true;
   @Local failed: boolean = false;
   @Local busy: boolean = false;
+  @Local private gridWidth: number = 0;
   private disposed: boolean = false;
   private canFavorite: boolean = true;
   private previewController: CustomDialogController | null = null;
@@ -73,6 +75,11 @@ export struct StickerSetSheet {
       autoCancel: false, customStyle: true, isModal: false, alignment: DialogAlignment.Center
     });
     this.previewController.open();
+  }
+
+  private stickerGridColumns(): number {
+    const w: number = this.gridWidth > 0 ? this.gridWidth : 340;
+    return Math.max(4, Math.min(7, mediaPanelColumns(w, 'sticker')));
   }
 
   private load(): void {
@@ -196,11 +203,17 @@ export struct StickerSetSheet {
             // 踩过：字段不进 key 就会被复用丢掉。
           }, (item: StickerSetItem): string => `${item.fileId}_${item.thumbPath !== '' ? 1 : 0}`);
         }
-        .columnsTemplate('1fr 1fr 1fr 1fr')
+        .columnsTemplate(mediaPanelTemplate(this.stickerGridColumns()))
         .rowsGap(6).columnsGap(6)
         .width('100%').layoutWeight(1)
         .padding({ left: 12, right: 12 })
-        .scrollBar(BarState.Off);
+        .scrollBar(BarState.Off)
+        .onAreaChange((_old: Area, area: Area): void => {
+          const w: number = Number(area.width);
+          if (w > 0 && Math.abs(w - this.gridWidth) > 1) {
+            this.gridWidth = w;
+          }
+        });
       }
 
       if (!this.loading && !this.failed) {

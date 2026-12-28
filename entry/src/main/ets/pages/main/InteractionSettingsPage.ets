@@ -1,7 +1,7 @@
 import { NavigationHapticSettings } from './NavigationHapticSettings';
 import {
-  KEY_EXTERNAL_LINK_ACTION, KEY_HIDE_PINNED_DEFAULT, KEY_IN_APP_BROWSER,
-  KEY_MSG_GESTURE, KEY_ROW_SWIPE_ACTIONS, KEY_SEND_BY_ENTER,
+  HOLDING_HAND_DEFAULT, KEY_EXTERNAL_LINK_ACTION, KEY_HIDE_PINNED_DEFAULT, KEY_HOLDING_HAND,
+  KEY_IN_APP_BROWSER, KEY_MSG_GESTURE, KEY_ROW_SWIPE_ACTIONS, KEY_SEND_BY_ENTER,
   KEY_SHOW_CONTACTS_TAB, KEY_VIEWER_CONTINUOUS_HOP, setBoolean, setString
 } from '../../store/AppSettings';
 import {
@@ -92,6 +92,7 @@ export struct InteractionSettingsPage {
   @StorageLink(KEY_SHOW_CONTACTS_TAB) showContactsTab: boolean = true;
   @StorageLink(KEY_ROW_SWIPE_ACTIONS) rowSwipeActions: boolean = false;
   @StorageLink(KEY_VIEWER_CONTINUOUS_HOP) viewerContinuousHop: boolean = true;
+  @StorageLink(KEY_HOLDING_HAND) holdingHandAdapt: boolean = HOLDING_HAND_DEFAULT;
   @StorageLink(KEY_EXTERNAL_LINK_ACTION) externalLinkAction: string = EXT_LINK_DEFAULT;
   @StorageLink(KEY_HIDE_PINNED_DEFAULT) hidePinnedDefault: boolean = true;
   @StorageLink(KEY_SEND_BY_ENTER) sendByEnter: boolean = false;
@@ -289,6 +290,25 @@ export struct InteractionSettingsPage {
         .onChange((v: boolean): void => {
           this.rowSwipeActions = v;
           setBoolean(KEY_ROW_SWIPE_ACTIONS, v);
+        });
+    }
+    .width('100%')
+    .padding({ left: 16, right: 13, top: 12, bottom: 12 })
+    .alignItems(VerticalAlign.Center)
+    .backgroundColor(CARD_BG)
+    .borderRadius(CARD_RADIUS);
+
+    // 智感握持：跟随单手握持方向左右自适应聊天页浮钮与悬浮底栏。
+    Row({ space: 12 }) {
+      Column({ space: 3 }) {
+        Text($r('app.string.ix_holding_hand')).fontSize(16).fontColor(COLOR_TEXT_PRIMARY).width('100%');
+        Text($r('app.string.ix_holding_hand_sub')).fontSize(13).fontColor(COLOR_TEXT_SECONDARY).width('100%');
+      }.layoutWeight(1);
+      Toggle({ type: ToggleType.Switch, isOn: this.holdingHandAdapt })
+        .selectedColor(COLOR_PRIMARY)
+        .onChange((v: boolean): void => {
+          this.holdingHandAdapt = v;
+          setBoolean(KEY_HOLDING_HAND, v);
         });
     }
     .width('100%')

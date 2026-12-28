@@ -18715,6 +18715,114 @@
     {
       "name": "hms_push_enable_failed",
       "value": "تعذر التفعيل، يرجى المحاولة لاحقًا من إعدادات الدفع"
+    },
+    {
+      "name": "ap_emoji_title",
+      "value": "نمط الإيموجي"
+    },
+    {
+      "name": "ap_emoji_section_style",
+      "value": "اختيار النمط"
+    },
+    {
+      "name": "ap_emoji_section_storage",
+      "value": "الحزمة المحلية"
+    },
+    {
+      "name": "ap_emoji_style_system",
+      "value": "الافتراضي للنظام"
+    },
+    {
+      "name": "ap_emoji_style_system_short",
+      "value": "النظام"
+    },
+    {
+      "name": "ap_emoji_style_system_sub",
+      "value": "استخدام خط إيموجي HarmonyOS المدمج في الجهاز"
+    },
+    {
+      "name": "ap_emoji_style_apple",
+      "value": "تليجرام الرسمي (Apple)"
+    },
+    {
+      "name": "ap_emoji_style_apple_short",
+      "value": "رسمي"
+    },
+    {
+      "name": "ap_emoji_apple_not_downloaded",
+      "value": "حوالي 4.5 ميجابايت، يُنزَّل عند الطلب دون زيادة حجم التطبيق"
+    },
+    {
+      "name": "ap_emoji_apple_installed_sub",
+      "value": "Apple Emoji %1$s · %2$s"
+    },
+    {
+      "name": "ap_emoji_download",
+      "value": "تنزيل"
+    },
+    {
+      "name": "ap_emoji_retry",
+      "value": "إعادة المحاولة"
+    },
+    {
+      "name": "ap_emoji_downloading_pct",
+      "value": "جارٍ تنزيل حزمة الإيموجي… %d%%"
+    },
+    {
+      "name": "ap_emoji_processing_pct",
+      "value": "جارٍ تحسين ذاكرة التخزين المؤقت… %d%%"
+    },
+    {
+      "name": "ap_emoji_download_failed",
+      "value": "فشل التنزيل: %s"
+    },
+    {
+      "name": "ap_emoji_download_done",
+      "value": "تم تفعيل حزمة إيموجي تليجرام الرسمية"
+    },
+    {
+      "name": "ap_emoji_storage_title",
+      "value": "المساحة المستخدمة"
+    },
+    {
+      "name": "ap_emoji_storage_sub",
+      "value": "%d إيموجي، مخزنة كمربعات لتمرير سلس"
+    },
+    {
+      "name": "ap_emoji_delete_pack",
+      "value": "حذف الحزمة المحلية"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_title",
+      "value": "حذف حزمة الإيموجي المحلية؟"
+    },
+    {
+      "name": "ap_emoji_delete_confirm_msg",
+      "value": "سيتم مسح الذاكرة المؤقتة المحلية والعودة إلى الإيموجي الافتراضي للنظام. يمكنك إعادة التنزيل في أي وقت."
+    },
+    {
+      "name": "ap_emoji_deleted_toast",
+      "value": "تم حذف الحزمة المحلية والعودة إلى الافتراضي للنظام"
+    },
+    {
+      "name": "ap_emoji_preview_in",
+      "value": "كيف تبدو الإيموجي الرسمية الجديدة؟ 😊🔥🎉"
+    },
+    {
+      "name": "ap_emoji_preview_out",
+      "value": "واضحة وسلسة جداً! ❤️✨👍"
+    },
+    {
+      "name": "ap_emoji_footer_note",
+      "value": "تُحفظ موارد الإيموجي محلياً على هذا الجهاز للرسائل والاقتباسات ولوحة الإيموجي وقائمة المحادثات، ويمكن التبديل أو الحذف في أي وقت."
+    },
+    {
+      "name": "ix_holding_hand",
+      "value": "القبضة الذكية"
+    },
+    {
+      "name": "ix_holding_hand_sub",
+      "value": "اكتشاف اليد التي تمسك بالجهاز لتحريك أزرار الانتقال في المحادثة وشريط التبويبات العائم تلقائياً"
     }
   ]
 }

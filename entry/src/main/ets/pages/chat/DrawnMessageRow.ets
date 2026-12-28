@@ -101,6 +101,7 @@ import { DrawnRichHit } from '../../util/drawnRichTextPolicy';
 import { drawnTailGutter } from '../../util/drawnPlainTextPolicy';
 import { textMeasureEnvironment } from '../../util/textMeasureCache';
 import { chatEnv } from '../../util/chatEnvMirror';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 import { a11yRuntimeState } from '../../util/a11yState';
 import { TranslationStatus, translationStatusFor } from '../../util/translationChannel';
 import { sendStateFor } from '../../util/sendStateChannel';
@@ -1674,7 +1675,13 @@ export struct DrawnMessageRow {
             drawnRight: 4 + (this.rowGroup.head.isOutgoing ? this.keyboardGutter() : 0) });
         }
       }.width('100%')
-        .bindSheet($$this.noteShown, this.documentNote, { height: SheetSize.MEDIUM, dragBar: true, showClose: true })
+        .bindSheet($$this.noteShown, this.documentNote, {
+          height: SheetSize.MEDIUM,
+          preferType: adaptiveSheetPreferType(chatEnv.widthBp),
+          enableHoverMode: true,
+          dragBar: true,
+          showClose: true
+        })
         .onVisibleAreaApproximateChange({ ratios: [0], expectedUpdateInterval: 16 },
           this.kind === 'album' ? this.mediaVisibility() : undefined);
     }

@@ -17,6 +17,7 @@ import {
 import {
   HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 import { getTdClient } from '../../tdkit/Globals';
 import { flushPendingNavs } from '../../util/pendingNavFlush';
 import {
@@ -1802,6 +1803,8 @@ export struct ContactsPage {
     .backgroundColor(mainPageFill(this.appWallpaperOn))
     .bindSheet($$this.addContactSheetOpen, this.addContactSheet(), {
       height: SheetSize.FIT_CONTENT,
+      preferType: adaptiveSheetPreferType(this.widthBp),
+      enableHoverMode: true,
       backgroundColor: CARD_BG,
       dragBar: true,
       // 同 BlockedUsersPage：面板自绘的 × 会被系统的那个盖住。

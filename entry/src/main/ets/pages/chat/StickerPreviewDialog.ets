@@ -6,6 +6,7 @@ import { COLOR_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { TgsStickerView } from './TgsStickerView';
 import { SmartLoopVideo } from '../common/SmartLoopVideo';
 import { StickerPreviewData, StickerPreviewSession, StickerPreviewSnapshot, emptyStickerPreview } from './StickerPreviewSession';
+import { compactStickerPreviewBox } from '../../util/wideFoldableAdapt';
 
 @CustomDialog
 export struct StickerPreviewDialog {
@@ -19,6 +20,8 @@ export struct StickerPreviewDialog {
   @State view: StickerPreviewSnapshot = emptyStickerPreview();
   @StorageProp('appIsForeground') @Watch('onForeground') foreground: boolean = true;
   @StorageProp('tdSessionEpoch') @Watch('close') accountEpoch: number = 0;
+  @StorageProp('screenWidthVp') private screenW: number = 390;
+  @StorageProp('screenHeightVp') private screenH: number = 844;
   private session: StickerPreviewSession | null = null;
   private alive: boolean = false;
 
@@ -42,8 +45,11 @@ export struct StickerPreviewDialog {
   }
   private close(): void { this.hold.cancel(); this.alive = false; this.session?.close(); this.controller?.close(); }
   private onForeground(): void { if (!this.foreground) { this.close(); } }
-  private boxWidth(): number { return 240 * Math.min(1, Math.max(1, this.data.width) / Math.max(1, this.data.height)); }
-  private boxHeight(): number { return 240 * Math.min(1, Math.max(1, this.data.height) / Math.max(1, this.data.width)); }
+  private previewSide(): number {
+    return compactStickerPreviewBox(this.screenW, this.screenH);
+  }
+  private boxWidth(): number { return this.previewSide() * Math.min(1, Math.max(1, this.data.width) / Math.max(1, this.data.height)); }
+  private boxHeight(): number { return this.previewSide() * Math.min(1, Math.max(1, this.data.height) / Math.max(1, this.data.width)); }
 
   build() {
     Column() {
@@ -67,12 +73,12 @@ export struct StickerPreviewDialog {
           }
         } else if (this.data.thumbPath !== '') {
           Image(this.data.thumbPath.startsWith('/') ? `file://${this.data.thumbPath}` : this.data.thumbPath)
-            .width(240).height(240).objectFit(ImageFit.Contain).draggable(false);
+            .width(this.previewSide()).height(this.previewSide()).objectFit(ImageFit.Contain).draggable(false);
         } else {
           Text(this.data.emoji).fontSize(64);
         }
         if (this.view.loading) { LoadingProgress().width(36).height(36).color(COLOR_PRIMARY); }
-      }.width(240).height(240)
+      }.width(this.previewSide()).height(this.previewSide())
       .border({ width: this.selected ? 3 : 0, color: COLOR_PRIMARY })
       .borderRadius(17)
       .clip(true)
@@ -92,12 +98,13 @@ export struct StickerPreviewDialog {
             .textAlign(TextAlign.Center);
         }
       }
-      .width(240)
+      .width(this.previewSide())
       .padding({ top: 11, bottom: 15 })
       .justifyContent(FlexAlign.Center)
       .alignItems(VerticalAlign.Center);
     }
     .padding({ left: 14, right: 14, top: 14, bottom: 0 })
+    .constraintSize({ maxHeight: '90%' })
     .backgroundColor($r('app.color.surface'))
     .borderRadius(25)
     .border({ width: 0.5, color: $r('app.color.home_row_divider') })

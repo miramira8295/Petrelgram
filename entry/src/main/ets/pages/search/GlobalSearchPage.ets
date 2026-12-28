@@ -21,6 +21,8 @@ import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
 import {
   HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
+import { adaptiveMediaGridColumns, mediaGridColumnsTemplate } from '../../util/wideFoldableAdapt';
 import { promptAction, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { getTdClient } from '../../tdkit/Globals';
@@ -211,6 +213,7 @@ export struct GlobalSearchPage {
   @State @Watch('syncTabFilteredData') tab: number = SEARCH_TAB_RECENT;
   // 底部边缘虚化按裁剪后的列表视口归一化。
   @State private listViewH: number = 0;
+  @State private mediaGridW: number = 0;
   @State objectScope: string = 'all';
   @State messageScope: string = 'all';
   @State channelId: number = 0;
@@ -2734,10 +2737,10 @@ export struct GlobalSearchPage {
             this.paginationFooter();
           }
           .columnStart(0)
-          .columnEnd(2);
+          .columnEnd(this.mediaGridColumns() - 1);
         }
       }
-      .columnsTemplate('1fr 1fr 1fr')
+      .columnsTemplate(mediaGridColumnsTemplate(this.mediaGridColumns()))
       .columnsGap(2).rowsGap(2)
       .cachedCount(2)
       .layoutWeight(1)
@@ -2747,12 +2750,22 @@ export struct GlobalSearchPage {
       .borderRadius(0)
       .clip(true)
       .padding({ bottom: this.listBottomOffset(0) })
+      .onAreaChange((_old: Area, area: Area): void => {
+        const w: number = Number(area.width);
+        if (w > 0 && Math.abs(w - this.mediaGridW) > 1) {
+          this.mediaGridW = w;
+        }
+      })
       .onReachEnd(() => {
         if (this.nextOffset !== '' && !this.loading && !this.pagingError) {
           this.searchMessages(this.nextOffset);
         }
       });
     }
+  }
+
+  private mediaGridColumns(): number {
+    return adaptiveMediaGridColumns(this.mediaGridW > 0 ? this.mediaGridW : this.screenW);
   }
 
   // 聊天/频道/应用 with a typed query: matched objects on top, hashtag public
@@ -3183,7 +3196,12 @@ export struct GlobalSearchPage {
       this.body();
     }
     .hideTitleBar(true)
-    .bindSheet($$this.channelPickerOpen, this.channelPicker(), { height: '80%', dragBar: true })
+    .bindSheet($$this.channelPickerOpen, this.channelPicker(), {
+      height: '80%',
+      dragBar: true,
+      preferType: adaptiveSheetPreferType(this.widthBp),
+      enableHoverMode: true
+    })
     .onBackPressed((): boolean => {
       if (this.forwardSheetOpen) {
         if (this.forwardBackHandler !== null && this.forwardBackHandler()) {

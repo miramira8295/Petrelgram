@@ -1,4 +1,8 @@
 import { drawnWeightNormal, systemFontWeightScale } from '../../util/systemFontWeight';
+import {
+  DrawnEmojiGlyph, EmojiPaintCallback, PendingEmojiSlot, addEmojiSegmentedText, emojiBoxSizePx,
+  emojiPackEnvKey, makeEmojiPaintCallback, resolveEmojiGlyphs
+} from './DrawnEmojiText';
 import { DrawnTextUnits } from '../../util/drawnTextUnits';
 import { placeDrawnFooter } from '../../util/drawnFooterPlacement';
 import { DrawnSenderHeader } from './DrawnSenderHeader';
@@ -52,17 +56,19 @@ class DrawnPlainParagraphs {
   lastLineRight: number;
   lastLineTop: number;
   iconPx: number;
+  paintBodyEmoji?: EmojiPaintCallback;
   private foreground: common2D.Color;
   private secondary: common2D.Color;
 
   constructor(body: text.Paragraph, footer: text.Paragraph, widthPx: number, heightPx: number,
     footerWidth: number, footerHeight: number, lastLineRight: number, lastLineTop: number, iconPx: number,
-    foreground: common2D.Color, secondary: common2D.Color) {
+    foreground: common2D.Color, secondary: common2D.Color, paintBodyEmoji?: EmojiPaintCallback) {
     this.body = body; this.footer = footer;
     this.widthPx = widthPx; this.heightPx = heightPx;
     this.footerWidth = footerWidth; this.footerHeight = footerHeight;
     this.lastLineRight = lastLineRight; this.lastLineTop = lastLineTop; this.iconPx = iconPx;
     this.foreground = foreground; this.secondary = secondary;
+    this.paintBodyEmoji = paintBodyEmoji;
   }
 
   recolor(foreground: common2D.Color, secondary: common2D.Color): void {
@@ -93,6 +99,7 @@ export class DrawnPlainTextLayout {
   outgoing: boolean = false;
   body: text.Paragraph;
   footer: text.Paragraph;
+  paintBodyEmoji?: EmojiPaintCallback;
   outline: drawing.Path;
   fill: common2D.Color;
   foreground: common2D.Color;
@@ -112,6 +119,7 @@ export class DrawnPlainTextLayout {
     foreground: common2D.Color, secondary: common2D.Color, accent: common2D.Color) {
     this.paragraphs = paragraphs;
     this.body = paragraphs.body; this.footer = paragraphs.footer;
+    this.paintBodyEmoji = paragraphs.paintBodyEmoji;
     this.outline = outline; this.fill = fill;
     this.foreground = foreground; this.secondary = secondary; this.accent = accent;
   }
@@ -151,7 +159,7 @@ export class DrawnPlainTextLayouts {
     const density: number = this.units.density;
     const fontPx: number = this.units.fp2px(spec.fontSize);
     const smallPx: number = this.units.fp2px(11);
-    const environment: string = `${spec.textEnvironment}:${density}:${fontPx}:${smallPx}:${systemFontWeightScale()}`;
+    const environment: string = `${spec.textEnvironment}:${density}:${fontPx}:${smallPx}:${systemFontWeightScale()}:${emojiPackEnvKey()}`;
     if (this.currentLayout !== null && this.currentSpec !== null &&
       this.currentEnvironment === environment && this.currentLayout.header === header &&
       this.currentLayout.quote === quote && sameDrawnPlainTextSpec(this.currentSpec, spec)) {
@@ -255,7 +263,8 @@ export class DrawnPlainTextLayouts {
         fontWeight: drawnWeightNormal() },
       wordBreak: text.WordBreak.BREAK_WORD, textDirection: text.TextDirection.LTR, align: text.TextAlign.LEFT
     }, fonts);
-    bodyBuilder.addText(spec.content);
+    const emojiPx: number = emojiBoxSizePx(fontPx, fontPx * 1.34, maxPx);
+    const emojiSlots: PendingEmojiSlot[] | null = addEmojiSegmentedText(bodyBuilder, spec.content, emojiPx, foreground, false);
     const body = bodyBuilder.build();
     drawnTextMetrics.layoutCall();
     body.layoutSync(maxPx);
@@ -266,6 +275,8 @@ export class DrawnPlainTextLayouts {
     if (!Number.isFinite(widthPx) || widthPx < 0 || widthPx > maxPx + 1 || !Number.isFinite(bodyHeight) || bodyHeight <= 0) {
       throw new Error('invalid drawn paragraph size');
     }
+    const bodyEmojiGlyphs: DrawnEmojiGlyph[] | null = resolveEmojiGlyphs(body, emojiSlots, fontPx, bodyHeight, 0);
+    const paintBodyEmoji: EmojiPaintCallback | undefined = makeEmojiPaintCallback(bodyEmojiGlyphs);
     const last = body.getLineMetrics(body.getLineCount() - 1);
     // Unknown metrics force a separate footer row rather than guessing an overlap.
     const lastRight: number = last !== undefined ? last.left + last.width : Number.NaN;
@@ -290,6 +301,6 @@ export class DrawnPlainTextLayouts {
     const footerHeight: number = Math.max(footer.getHeight(), spec.outgoing ? iconPx : 0);
     if (footerWidth > maxPx) { throw new Error('drawn footer exceeds content width'); }
     return new DrawnPlainParagraphs(body, footer, widthPx, bodyHeight, footerWidth,
-      footerHeight, lastRight, lastTop, iconPx, foreground, secondary);
+      footerHeight, lastRight, lastTop, iconPx, foreground, secondary, paintBodyEmoji);
   }
 }

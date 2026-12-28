@@ -6,7 +6,10 @@ const shapes=new Map(),paints=[],styles=[];
 let invalidations=0;
 class Units {density=1;prepare(ui){this.density=ui.density??1;return this;}fp2px(size){return size*this.density;} }
 class Builder {constructor(options){this.options=options;styles.push(options);}addText(content){this.content=content;}build(){const content=this.content,font=this.options.textStyle.fontSize;shapes.set(content,(shapes.get(content)||0)+1);return {layoutSync(w){this.width=w;},getHeight(){return font*1.2;},getLongestLine(){return content.length*5;},updateColor(c){this.color=c;},paint(_c,x,y){paints.push({content,x,y});}};} }
-const ctx=vm.createContext({DrawModifier:class{invalidate(){invalidations++;}},DrawnTextUnits:Units,drawnFirstStrongRtl:()=>false,drawnColor:c=>c,text:{ParagraphBuilder:Builder,FontCollection:{getGlobalInstance(){}},TextDirection:{RTL:1,LTR:0},TextAlign:{LEFT:0,CENTER:1},WordBreak:{BREAK_WORD:1},FontWeight:{W400:400,W500:500}}});
+const ctx=vm.createContext({DrawModifier:class{invalidate(){invalidations++;}},DrawnTextUnits:Units,drawnFirstStrongRtl:()=>false,drawnColor:c=>c,
+  emojiPackEnvKey:()=>'sys',emojiPackIsActive:()=>false,emojiBoxSizePx:f=>f*1.15,scanPackEmoji:()=>null,
+  addEmojiSegmentedText:(b,t)=>{b.addText(t);return null;},resolveEmojiGlyphs:()=>null,buildEmojiGlyphFromRect:()=>null,makeEmojiPaintCallback:()=>undefined,
+  text:{ParagraphBuilder:Builder,FontCollection:{getGlobalInstance(){}},TextDirection:{RTL:1,LTR:0},TextAlign:{LEFT:0,CENTER:1},WordBreak:{BREAK_WORD:1},FontWeight:{W400:400,W500:500}}});
 const source=fs.readFileSync('entry/src/main/ets/pages/chat/DrawnMediaText.ets','utf8').replace(/^import\s[\s\S]*?;\r?\n/gm,'').replace(/\bexport /g,'');
 vm.runInContext(ts.transpileModule(source+'\nglobalThis.Layouts=DrawnMediaTexts;globalThis.Painter=DrawnMediaTextPainter;',{compilerOptions:{target:ts.ScriptTarget.ES2020}}).outputText,ctx);
 const layouts=new ctx.Layouts(),painter=new ctx.Painter(),ui={density:1};

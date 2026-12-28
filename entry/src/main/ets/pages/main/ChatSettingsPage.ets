@@ -3,11 +3,13 @@ import { deviceInfo } from '@kit.BasicServicesKit';
 import { getTdClient } from '../../tdkit/Globals';
 import { TdObject } from '../../tdkit/TdTypes';
 import {
-  KEY_APP_BG_STATE_DARK, KEY_APP_BG_STATE_LIGHT, KEY_BUBBLE_RADIUS,
-  KEY_FORCE_SINGLE_COLUMN, KEY_LOCAL_BG_EPOCH, KEY_NIGHT_MODE, KEY_TEXT_SIZE,
+  EMOJI_PACK_EPOCH, KEY_APP_BG_STATE_DARK, KEY_APP_BG_STATE_LIGHT, KEY_BUBBLE_RADIUS,
+  KEY_EMOJI_PACK, KEY_FORCE_SINGLE_COLUMN, KEY_LOCAL_BG_EPOCH, KEY_NIGHT_MODE, KEY_TEXT_SIZE,
   KEY_THREE_LINES, NIGHT_DARK, NIGHT_LIGHT, NIGHT_SYSTEM,
   setBoolean, setNightMode, setSystemMaterialLevel
 } from '../../store/AppSettings';
+import { emojiPackStore } from '../../services/EmojiPackStore';
+import { EMOJI_PACK_APPLE, EMOJI_PACK_SYSTEM } from '../../util/emojiSpriteIndex';
 import {
   APPEARANCE_EPOCH, KEY_ACCENT_CUSTOM_ON, KEY_ACCENT_HEX, KEY_ACCENT_HEX_DARK,
   KEY_BUBBLE_IN_HEX, KEY_BUBBLE_IN_HEX_DARK, KEY_BUBBLE_OUT_HEX, KEY_BUBBLE_OUT_HEX_DARK,
@@ -120,6 +122,8 @@ export struct ChatSettingsPage {
   @StorageProp(KEY_BUBBLE_IN_HEX) private inLightHex: string = '';
   @StorageProp(KEY_BUBBLE_IN_HEX_DARK) private inDarkHex: string = '';
   @StorageProp(KEY_THREE_LINES) private threeLines: boolean = false;
+  @StorageProp(KEY_EMOJI_PACK) private emojiPack: string = EMOJI_PACK_SYSTEM;
+  @StorageProp(EMOJI_PACK_EPOCH) private emojiPackEpoch: number = 0;
   @StorageProp(KEY_FORCE_SINGLE_COLUMN) private forceSingleColumn: boolean = false;
   @StorageProp(KEY_SPLIT_UNIFIED_BG) private splitUnifiedBg: boolean = true;
 
@@ -250,6 +254,13 @@ export struct ChatSettingsPage {
     const hit: AppIconOption | undefined =
       appIconOptions().find((opt: AppIconOption): boolean => opt.preview === this.currentIconPreview);
     return str(hit !== undefined ? hit.labelKey : 'app_icon_default');
+  }
+
+  private emojiPackValueLabel(): string {
+    if (this.emojiPackEpoch >= 0 && this.emojiPack === EMOJI_PACK_APPLE && emojiPackStore.isActive()) {
+      return str('ap_emoji_style_apple_short');
+    }
+    return str('ap_emoji_style_system_short');
   }
 
   private previewBubbleHex(outgoing: boolean, isDarkSide: boolean): string {
@@ -493,6 +504,16 @@ export struct ChatSettingsPage {
             dark: this.appDark,
             v8Overview: true,
             onTap: (): void => { this.openSubPage('AppearanceChatListPage'); }
+          });
+          AppearanceDivider({ insetLeft: 76 });
+          AppearanceNavRow({
+            title: $r('app.string.ap_emoji_title'),
+            valueText: this.emojiPackValueLabel(),
+            iconSymbol: $r('sys.symbol.face_smiling'),
+            iconTone: 'gold',
+            dark: this.appDark,
+            v8Overview: true,
+            onTap: (): void => { this.openSubPage('AppearanceEmojiPage'); }
           });
 
           this.overviewSectionHeader($r('app.string.ap_section_background'), 22);

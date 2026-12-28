@@ -19,9 +19,14 @@ export class DrawnChromePainter {
   }
 
   paint(c: drawing.Canvas, p: DrawnBubbleChrome, d: number, accent: common2D.Color,
-    secondary: common2D.Color, pressed: DrawnReactionChip | null): void {
+    secondary: common2D.Color, pressed: DrawnReactionChip | null, onPending?: () => void): void {
     if (p.content.forward !== null) {
-      p.content.forward.paragraph.paint(c, p.forwardRect.x * d, p.forwardRect.y * d);
+      const fx: number = p.forwardRect.x * d;
+      const fy: number = p.forwardRect.y * d;
+      p.content.forward.paragraph.paint(c, fx, fy);
+      if (p.content.forward.paintEmoji !== undefined) {
+        p.content.forward.paintEmoji(c, fx, fy, onPending);
+      }
     }
     if (p.reactions !== null && !p.reactions.external) {
       c.save(); c.translate(p.reactionsX * d, p.reactionsY * d);
@@ -31,7 +36,12 @@ export class DrawnChromePainter {
           this.brush.setColor(chip.fill); c.attachBrush(this.brush);
           c.drawRoundRect(chip.background); c.detachBrush();
           if (chip.emoji !== null) {
-            chip.emoji.paragraph.paint(c, REACTION_PADDING_VP * d, (chip.height * d - chip.emoji.heightPx) / 2);
+            const ex: number = REACTION_PADDING_VP * d;
+            const ey: number = (chip.height * d - chip.emoji.heightPx) / 2;
+            chip.emoji.paragraph.paint(c, ex, ey);
+            if (chip.emoji.paintEmoji !== undefined) {
+              chip.emoji.paintEmoji(c, ex, ey, onPending);
+            }
           } else if (chip.reaction.customEmojiPath === '') {
             this.placeholder.left = REACTION_PADDING_VP * d; this.placeholder.top = (chip.height - REACTION_ICON_VP) * d / 2;
             this.placeholder.right = (REACTION_PADDING_VP + REACTION_ICON_VP) * d; this.placeholder.bottom = this.placeholder.top + REACTION_ICON_VP * d;
@@ -55,7 +65,12 @@ export class DrawnChromePainter {
       const r = p.commentsRect;
       this.pen.setColor(this.divider); c.attachPen(this.pen);
       c.drawLine(r.x * d, r.y * d, (r.x + r.width) * d, r.y * d); c.detachPen();
-      text.paragraph.paint(c, p.commentsTextX * d, (r.y + 10) * d + ((r.height - 14) * d - text.heightPx) / 2);
+      const tx: number = p.commentsTextX * d;
+      const ty: number = (r.y + 10) * d + ((r.height - 14) * d - text.heightPx) / 2;
+      text.paragraph.paint(c, tx, ty);
+      if (text.paintEmoji !== undefined) {
+        text.paintEmoji(c, tx, ty, onPending);
+      }
       this.chevron(c, (r.x + r.width - 8) * d, (r.y + 10 + (r.height - 14) / 2) * d, d, accent);
     }
   }

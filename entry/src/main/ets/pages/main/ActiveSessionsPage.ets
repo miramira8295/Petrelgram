@@ -19,6 +19,8 @@ import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { containerBlur, overlayMaterial, MATERIAL_EPOCH } from '../../util/overlayMaterial';
 import { logE } from '../../util/log';
 import { HdsSubDestination } from '../common/HdsSubDestination';
+import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
+import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 import { BLUR_MAX_VP, EDGE_OVERLAY_VP, edgeBlurRadiusOf } from '../../util/scrollEdgeBlur';
 import { ScrollEdgeBlurBinder } from '../../util/scrollEdgeBlurModifier';
 import {
@@ -181,6 +183,7 @@ export struct ActiveSessionsPage {
   private active: boolean = false;
   private pageShown: boolean = true;
   @StorageProp('appIsForeground') @Watch('onForegroundChanged') private foreground: boolean = true;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) private widthBp: number = WIDTH_BP_SM;
   private sessionStore: SessionSecurityStore | null = null;
   private sessionEpoch: number = 0;
   private offSessionChange: (() => void) | null = null;
@@ -1287,6 +1290,8 @@ export struct ActiveSessionsPage {
     // bindSheet 留在最外层：它是页面级的浮层，不属于标题栏管辖的内容区。
     .bindSheet($$this.detailOpen, this.sessionDetailSheet(), {
       height: '78%',
+      preferType: adaptiveSheetPreferType(this.widthBp),
+      enableHoverMode: true,
       backgroundColor: $r('app.color.surface'),
       dragBar: true,
       blurStyle: containerBlur('dialog'), systemMaterial: overlayMaterial('dialog')
