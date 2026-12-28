@@ -76,6 +76,12 @@ export interface ComposerResizeAnchor {
   samples: ComposerResizeAnchorEntry[];
 }
 
+export interface ComposerResizeSample {
+  remainder: number;
+  rowId: number;
+  bottom: number;
+}
+
 export interface ChatTimelineBindings {
   scheduleComposerEditorMount: () => void;
   syncChatTgsGate: () => void;
@@ -1904,13 +1910,13 @@ export class ChatTimelineSession {
     };
   }
 
-  composerResizeRemainder(anchor: ComposerResizeAnchor, viewportHeight: number): number {
-    if (!(viewportHeight > 0) || !this.bindings) { return Number.NaN; }
+  composerResizeSample(anchor: ComposerResizeAnchor, viewportHeight: number): ComposerResizeSample | null {
+    if (!(viewportHeight > 0) || !this.bindings) { return null; }
     const end: number = viewportHeight - this.bindings.bottomChromeH() - 2;
     const samples: ComposerResizeAnchorEntry[] = anchor.samples !== undefined && anchor.samples.length > 0
       ? anchor.samples
       : [{ index: anchor.index, rowId: anchor.rowId, distanceFromEnd: anchor.distanceFromEnd, interior: false }];
-    let fallbackRemainder: number = Number.NaN;
+    let fallbackSample: ComposerResizeSample | null = null;
     for (let i = 0; i < samples.length; i++) {
       const sample: ComposerResizeAnchorEntry = samples[i];
       const head = this.groups[sample.index]?.head;
@@ -1927,13 +1933,18 @@ export class ChatTimelineSession {
       const remainder: number = bottom - end - sample.distanceFromEnd;
       if (!Number.isFinite(remainder)) { continue; }
       if (sample.interior && rect.y >= -1 && bottom <= viewportHeight + 1) {
-        return remainder;
+        return { remainder: remainder, rowId: sample.rowId, bottom: bottom };
       }
-      if (!Number.isFinite(fallbackRemainder)) {
-        fallbackRemainder = remainder;
+      if (fallbackSample === null) {
+        fallbackSample = { remainder: remainder, rowId: sample.rowId, bottom: bottom };
       }
     }
-    return fallbackRemainder;
+    return fallbackSample;
+  }
+
+  composerResizeRemainder(anchor: ComposerResizeAnchor, viewportHeight: number): number {
+    const sample: ComposerResizeSample | null = this.composerResizeSample(anchor, viewportHeight);
+    return sample !== null ? sample.remainder : Number.NaN;
   }
 
   // First row whose bottom edge is actually visible below the floating top

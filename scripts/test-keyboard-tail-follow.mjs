@@ -57,12 +57,12 @@ function harnessClass(name, methods) {
   return 'class ' + name + '{' + fields.join('\n') + [...included.values()].join('\n') + extras + '}globalThis.' + name + '=' + name + ';';
 }
 const input = harnessClass('ChatPage', ['onKeyboardHeightChanged','animateDrawerTo','syncDrawerFrameScroll','handleViewportHeightChange',
-  'handleResizeAreaChange','updateBottomChromeHeight','beginComposerResizeIntent','onMessagesSnapshot','onUserTimelineInput','captureDrawerDismissTap','hasViewportResizePopupOpen','bottomPanelOpen','closeBottomPanels','composerBottomGap']);
+  'handleResizeAreaChange','updateBottomChromeHeight','beginComposerResizeIntent','onMessagesSnapshot','onUserTimelineInput','captureDrawerDismissTap','hasViewportResizePopupOpen','bottomPanelOpen','closeBottomPanels','composerBottomGap','clearPendingReadingScroll']);
 const timeline = harnessClass('ChatTimelineSession', ['shouldFollowNewTail','refreshAtBottom','glueBottom',
   'prepareLiveTailEntrance','smoothFollowBottom','canSmoothFollowTail',
   'handleTimelineTouch','handleTimelineWillScroll','handleTimelineDidScroll','handleTimelineScrollStart',
   'handleTimelineScrollStop','handleTimelineAreaChange','invalidateScrollWork',
-  'captureComposerResizeAnchor','composerResizeRemainder']);
+  'captureComposerResizeAnchor','composerResizeSample','composerResizeRemainder']);
 const library = ['util/bottomFollow','util/atBottom','util/bottomSlot','util/chatBottomDismiss','util/drawerMetrics','util/stackFromEnd','util/liveMessageEntrance','pages/chat/ComposerViewportState','pages/chat/EmojiDrawerState']
   .map(rel => read(rel).replace(/^import .*;\s*$/gm,'').replace(/^\s*@(?:Trace|ObservedV2)\s*$/gm,'').replace(/\bexport /g,''))
   .join('\n') + '\nglobalThis.Viewport=ComposerViewportState;globalThis.Drawer=EmojiDrawerState;';
@@ -105,6 +105,7 @@ function fixture() {
   Object.assign(p,{timeline:t,store,screenH:800,screenW:400,fullViewportH:800,curViewportH:800,
     keyboardH:0,lastKeyboardH:0,composerFocused:true,surfaceActive:true,appIsForeground:true,chatId:10,bottomChromeH:76,bottomChromeMeasured:true,
     bottomChromeLayoutSeq:0,lastComposerBottomGap:0,viewportResizeSettleTimer:-1,viewportScrollRemainder:0,
+    pendingReadingScrollBy:0,pendingReadingRowId:0,pendingReadingBottom:0,pendingReadingScrollExpireAt:0,
     imeTailPinned:false,imeLayoutSeq:0,drawerClosingToIme:false,imeClosingToDrawer:false,
     drawerAnimSeq:0,drawerTargetHeight:0,imeBridgeTimer:-1,pendingJumpId:0,freshClearSeq:0,lastMaxId:1,
     rowPresentations:{publish:noop},routeResumeWaiting:false,pendingScrollBottom:false,syncComposerSlot:noop,
@@ -988,4 +989,140 @@ test('ChatComposerInput wires TextArea Touch.Down to onEditorTouch so retained-f
   assert.ok(hostSrc.includes('onEditorTouch: this.onEditorTouch'), 'ChatComposerHost forwards onEditorTouch');
   assert.ok(/onEditorTouch:\s*\(\):\s*void\s*=>\s*\{[\s\S]{0,160}this\.beginComposerResizeIntent\(\)/.test(pageSrc),
     'ChatPage arms beginComposerResizeIntent on TextArea touch down');
+});
+
+function asyncReadingFixture() {
+  const f = fixture();
+  const rowH = 120;
+  const count = 20;
+  let scrollOffset = 360;
+  let queuedScrollBy = 0;
+  const scrollByCalls = [];
+  f.t.groups = Array.from({ length: count }, (_, i) => ({ head: { id: i + 1, rowId: i + 1 } }));
+  f.state.height = 898;
+  f.state.chrome = 88;
+  f.p.bottomChromeH = 88;
+  f.p.screenH = 898;
+  f.p.fullViewportH = 898;
+  f.p.curViewportH = 898;
+  f.p.composerViewport.setWindow(400, 898);
+  f.p.composerViewport.resize(898);
+  f.p.publishComposerViewport();
+  f.t.listViewportHeight = 898;
+  f.t.atBottom = false;
+  f.state.end = false;
+  function syncVisibleRange() {
+    let start = -1, end = -1;
+    for (let i = 0; i < f.t.groups.length; i++) {
+      const y = i * rowH - scrollOffset;
+      const b = y + rowH;
+      if (b > 0 && y < f.state.height) {
+        if (start < 0) start = i;
+        end = i;
+      }
+    }
+    f.t.curStartIdx = start;
+    f.t.curEndIdx = end;
+    f.t.indexGroupsLen = f.t.groups.length;
+    f.t.viewportFirstRowId = start >= 0 ? f.t.groups[start].head.rowId : 0;
+    f.t.viewportLastRowId = end >= 0 ? f.t.groups[end].head.rowId : 0;
+  }
+  f.t.scroller = {
+    isAtEnd: () => false,
+    getItemRect: (index) => {
+      const y = index * rowH - scrollOffset;
+      const b = y + rowH;
+      if (index < 0 || index >= f.t.groups.length || b <= 0 || y >= f.state.height) {
+        return { x: 0, y: 0, width: 0, height: 0 };
+      }
+      return { x: 0, y, width: 400, height: rowH };
+    },
+    scrollEdge: () => { f.state.edgeCalls++; },
+    scrollToIndex: () => { f.state.edgeCalls++; },
+    // Simulate ArkUI asynchronous scrollBy: getItemRect stays unchanged until flushFrame().
+    scrollBy: (_x, dy) => {
+      scrollByCalls.push(dy);
+      queuedScrollBy += dy;
+    }
+  };
+  f.p.syncComposerBottomGap = () => {
+    const nextChrome = f.p.keyboardH > 0 ? 64 : 88;
+    f.state.chrome = nextChrome;
+    f.p.bottomChromeH = nextChrome;
+  };
+  function flushFrame() {
+    if (queuedScrollBy === 0) return;
+    const applied = queuedScrollBy;
+    queuedScrollBy = 0;
+    const maxScroll = Math.max(0, f.t.groups.length * rowH + f.state.chrome + 2 - f.state.height);
+    const prev = scrollOffset;
+    scrollOffset = Math.max(0, Math.min(maxScroll, scrollOffset + applied));
+    syncVisibleRange();
+    if (scrollOffset !== prev) {
+      f.t.handleTimelineDidScroll(scrollOffset - prev, 1);
+    }
+  }
+  syncVisibleRange();
+  return {
+    f,
+    flushFrame,
+    scrollOffset: () => scrollOffset,
+    queuedScrollBy: () => queuedScrollBy,
+    scrollByCalls,
+    clearCalls: () => { scrollByCalls.length = 0; },
+    syncVisibleRange
+  };
+}
+
+test('async scrollBy: closing keyboard in same frame as bottomChromeH update does not double-overshoot', () => {
+  const m = asyncReadingFixture();
+  const initialOffset = m.scrollOffset();
+  // Open keyboard and commit frame
+  m.f.p.beginComposerResizeIntent();
+  m.f.p.keyboardH = 366;
+  m.f.p.onKeyboardHeightChanged();
+  m.f.p.handleResizeAreaChange(898, 532);
+  m.f.state.height = 532;
+  m.syncVisibleRange();
+  m.f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: 532 });
+  m.flushFrame();
+  m.f.advance(600);
+  assert.equal(m.scrollOffset(), initialOffset + 342);
+
+  // Close keyboard: List grows 532->898 and bottomChromeH grows 64->88 in the SAME frame before scrollBy commits.
+  m.clearCalls();
+  m.f.p.keyboardH = 0;
+  m.f.p.onKeyboardHeightChanged();
+  m.f.p.handleResizeAreaChange(532, 898);
+  m.f.state.height = 898;
+  m.syncVisibleRange();
+  m.f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: 898 });
+  m.f.state.chrome = 88;
+  m.f.p.updateBottomChromeHeight(88);
+  assert.equal(m.queuedScrollBy(), -342, 'same-frame calls must total -342 instead of double-overshooting to ~-680');
+  m.flushFrame();
+  m.f.advance(600);
+  assert.equal(m.scrollOffset(), initialOffset, 'returns exactly to initial reading offset');
+  assert.ok(m.scrollByCalls.every(d => d <= 0), 'zero reverse overshoot corrections during keyboard close');
+});
+
+test('async scrollBy: opening keyboard in same frame as bottomChromeH update does not double-overshoot', () => {
+  const m = asyncReadingFixture();
+  const initialOffset = m.scrollOffset();
+  m.f.p.beginComposerResizeIntent();
+  m.f.p.keyboardH = 366;
+  m.f.p.onKeyboardHeightChanged();
+  m.f.p.handleResizeAreaChange(898, 532);
+  m.f.state.height = 532;
+  m.syncVisibleRange();
+  m.f.t.handleTimelineAreaChange({ globalPosition: { y: 0 }, height: 532 });
+  // Simulate same-frame bottomChromeH shrink (88 -> 64) before the first scrollBy commits.
+  m.f.p.bottomChromeH = 88;
+  m.f.state.chrome = 64;
+  m.f.p.updateBottomChromeHeight(64);
+  assert.equal(m.queuedScrollBy(), 342, 'same-frame calls must total +342 instead of double-overshooting to ~+680');
+  m.flushFrame();
+  m.f.advance(600);
+  assert.equal(m.scrollOffset(), initialOffset + 342, 'lands exactly at lifted reading offset');
+  assert.ok(m.scrollByCalls.every(d => d >= 0), 'zero reverse overshoot corrections during keyboard open');
 });
