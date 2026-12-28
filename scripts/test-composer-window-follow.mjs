@@ -13,7 +13,7 @@ for(const name of ['util/drawerMetrics','pages/chat/ComposerViewportState','page
 run('globalThis.Viewport=ComposerViewportState;globalThis.Drawer=EmojiDrawerState;globalThis.Input=ComposerInputSwitch;');
 function method(s,n){const m=new RegExp(`^  (?:private )?${n}\\(`,'m').exec(s);assert.ok(m,n);const ast=ts.createSourceFile('s.ts','class P {\n'+s.slice(m.index),ts.ScriptTarget.Latest,true);return ast.statements[0].members[0].getText(ast);}
 const page=read('pages/chat/ChatPage');
-run(`class Page {${['currentImeOverlap','publishComposerViewport','onComposerWindowChanged','handleResizeAreaChange','targetDrawerTotalHeight','targetDrawerLiftHeight','syncOpenDrawerHeight','composerBottomGap'].map(n=>method(page,n)).join('\n')}}globalThis.Page=Page;`);
+run(`class Page {${['currentImeOverlap','publishComposerViewport','clearPendingReadingScroll','onComposerWindowChanged','handleResizeAreaChange','targetDrawerTotalHeight','targetDrawerLiftHeight','syncOpenDrawerHeight','composerBottomGap'].map(n=>method(page,n)).join('\n')}}globalThis.Page=Page;`);
 let count=0;function check(n,f){try{f();count++;}catch(e){e.message=n+': '+e.message;throw e;}}
 function model(w=390,h=844){const v=new c.Viewport();v.setWindow(w,h);v.resize(h);return v;}
 check('window shrink without IME never creates keyboard height',()=>{

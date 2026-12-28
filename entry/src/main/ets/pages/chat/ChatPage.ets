@@ -16,7 +16,7 @@ import { MessageRowClock } from '../../util/messageRowClock';
 import { closeContextMenu } from '../../util/uiContext';
 import { showToast, showToastOptions } from '../../util/toast';
 import { shareableMessageLink, ShareableMessageLink } from '../../util/deepLink';
-import { ChatTimelineBindings, ChatTimelineSession, ComposerResizeAnchor } from './ChatTimelineSession';
+import { ChatTimelineBindings, ChatTimelineSession, ComposerResizeAnchor, ComposerResizeSample } from './ChatTimelineSession';
 import { timelinePrependRows } from '../../util/timelineCacheBudget';
 import { subscribeVideoPreload } from '../../util/videoPreloadSetting';
 import { initVideoPosterStore } from '../../util/videoPosterStore';
@@ -1389,6 +1389,10 @@ export struct ChatPage {
   private chromeTailSyncSeq: number = 0;
   private composerResizeReading: boolean = false;
   private composerResizeAnchor: ComposerResizeAnchor | null = null;
+  private pendingReadingScrollBy: number = 0;
+  private pendingReadingRowId: number = 0;
+  private pendingReadingBottom: number = 0;
+  private pendingReadingScrollExpireAt: number = 0;
   private lastComposerBottomGap: number = -1;
   // 媒体保存/下载簇（查看器"保存到相册"单槽等待 + 新消息自动保存队列 + 文档
   // 下载后自动打开）整体搬进 MediaSaveState（B15 批），原六个字段
@@ -1674,6 +1678,7 @@ export struct ChatPage {
     this.imeTailPinned = false;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
+    this.clearPendingReadingScroll();
     this.bottomChromeMeasured = false;
     this.lastComposerBottomGap = -1;
     this.imeFollowInterruptedUntil = 0;
@@ -1751,6 +1756,7 @@ export struct ChatPage {
     this.imeTailPinned = false;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
+    this.clearPendingReadingScroll();
     this.bottomChromeMeasured = false;
     this.lastComposerBottomGap = -1;
     this.imeFollowInterruptedUntil = 0;
@@ -2038,6 +2044,9 @@ export struct ChatPage {
       flash: this.flash,
       onTimelineDidScroll: (offset: number): void => {
         this.premiumStickerEffect.onTimelineScroll(this.getUIContext(), offset);
+        if (offset !== 0 && this.pendingReadingScrollBy !== 0) {
+          this.clearPendingReadingScroll();
+        }
       },
       headerChromeHeight: (): number => this.headerChromeHeight(),
       viewerOpen: (): boolean => this.viewerOpen(),
@@ -4112,10 +4121,18 @@ export struct ChatPage {
     }), INITIAL_MESSAGE_RELEASE_DELAY_MS);
   }
 
+  private clearPendingReadingScroll(): void {
+    this.pendingReadingScrollBy = 0;
+    this.pendingReadingRowId = 0;
+    this.pendingReadingBottom = 0;
+    this.pendingReadingScrollExpireAt = 0;
+  }
+
   private clearViewportResizeSettleTimer(): void {
     this.chromeTailSyncSeq++;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
+    this.clearPendingReadingScroll();
     if (this.viewportResizeSettleTimer !== -1) {
       clearTimeout(this.viewportResizeSettleTimer);
       this.viewportResizeSettleTimer = -1;
@@ -4135,6 +4152,7 @@ export struct ChatPage {
     this.imeTailPinned = false;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
+    this.clearPendingReadingScroll();
   }
 
   private imeFollowInterrupted(): boolean {
@@ -4175,12 +4193,36 @@ export struct ChatPage {
   }
 
   private restoreComposerReading(viewportHeight: number, tolerance: number): void {
-    if (this.composerResizeAnchor === null) { return; }
-    const remaining = this.timeline.composerResizeRemainder(this.composerResizeAnchor, viewportHeight);
-    if (!Number.isFinite(remaining)) {
+    if (this.composerResizeAnchor === null) {
+      this.clearPendingReadingScroll();
+      return;
+    }
+    const sample: ComposerResizeSample | null =
+      this.timeline.composerResizeSample(this.composerResizeAnchor, viewportHeight);
+    if (sample === null) {
       this.composerResizeAnchor = null;
-    } else if (Math.abs(remaining) > tolerance) {
-      this.timeline.scroller.scrollBy(0, remaining);
+      this.clearPendingReadingScroll();
+      return;
+    }
+    const now: number = Date.now();
+    if (this.pendingReadingScrollBy !== 0) {
+      const sameSample: boolean = sample.rowId === this.pendingReadingRowId;
+      const observedScroll: number = sameSample ? (this.pendingReadingBottom - sample.bottom) : 0;
+      // Once getItemRect reflects scrolling, the sampled row changes, or two frames (32ms)
+      // have elapsed, the previous scrollBy has been committed (even if clamped at edge).
+      if (!sameSample || Math.abs(observedScroll) > 0.5 || now >= this.pendingReadingScrollExpireAt) {
+        this.clearPendingReadingScroll();
+      }
+    }
+    const delta: number = sample.remainder - this.pendingReadingScrollBy;
+    if (Math.abs(delta) > tolerance) {
+      if (this.pendingReadingScrollBy === 0) {
+        this.pendingReadingRowId = sample.rowId;
+        this.pendingReadingBottom = sample.bottom;
+      }
+      this.pendingReadingScrollBy += delta;
+      this.pendingReadingScrollExpireAt = now + 32;
+      this.timeline.scroller.scrollBy(0, delta);
     }
   }
 
@@ -4340,6 +4382,7 @@ export struct ChatPage {
       this.imeTailPinned = false;
       this.composerResizeReading = false;
       this.composerResizeAnchor = null;
+      this.clearPendingReadingScroll();
       if (wasPinned && this.timeline.pageVisible) { this.timeline.driveVisibleWork(); }
     };
     this.viewportResizeSettleTimer = setTimeout((): void => settle(false), 150);
@@ -4653,6 +4696,7 @@ export struct ChatPage {
     this.imeTailPinned = false;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
+    this.clearPendingReadingScroll();
     this.bottomChromeMeasured = false;
     this.lastComposerBottomGap = -1;
     this.imeFollowInterruptedUntil = 0;
@@ -4873,6 +4917,7 @@ export struct ChatPage {
     this.imeTailPinned = false;
     this.composerResizeReading = false;
     this.composerResizeAnchor = null;
+    this.clearPendingReadingScroll();
     this.imeFollowInterruptedUntil = 0;
     this.emojiDrawer.closingExpanded = false;
     this.emojiDrawer.cardOffsetY = 0;
