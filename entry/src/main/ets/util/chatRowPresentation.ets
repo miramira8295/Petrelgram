@@ -1,7 +1,6 @@
 // 会话列表项未读提醒呈现模型与纯函数：
-// - 摘要行右侧（Row 2 End）：展示独立橙色 @ + B 方案未读数量浅色底标（静音用灰底）；
-//   未静音且有未读计数时在底标右侧附加橙色提醒圆点（静音不显示橙点）；
-//   无计数但手动标记未读时展示单圆点（未静音橙点、静音灰点）；
+// - 摘要行右侧（Row 2 End）：展示独立橙色 @ + 实心未读数量胶囊（未静音主题蓝，静音中性灰），
+//   不再附带右侧橙点；无计数但手动标记未读时展示单圆点（未静音橙点、静音灰点）；
 // - 头像角标：仅在超级群左轨（forumDrawerOpen）时显示紧凑未读底标，并压制右下角状态角标避免重叠。
 
 import { unreadBadgeText } from './unreadBadge';
@@ -12,7 +11,6 @@ export interface ChatRowUnreadBadgeState {
   kind: ChatRowUnreadKind;
   label: string;
   showMention: boolean;
-  showRightAlertDot: boolean;
   muted: boolean;
   pillMinHeightVp: number;
   pillMinWidthVp: number;
@@ -53,14 +51,12 @@ export function resolveChatRowUnreadBadge(
   } else if (isMarkedUnread) {
     kind = 'dot';
   }
-  // 橙色圆点提醒仅对未静音且有未读计数的会话附在数字胶囊右侧；
-  // 静音会话不显示橙点，手动标记未读本身已渲染单个圆点，不重复叠加。
-  const showRightAlertDot: boolean = !muted && kind === 'pill';
+  // 未静音实心蓝胶囊与静音实心灰胶囊已自带清晰层级区分，不再附带右侧橙点；
+  // 手动标记未读（无计数）仍渲染单个圆点。
   return {
     kind,
     label,
     showMention,
-    showRightAlertDot,
     muted,
     pillMinHeightVp: 20,
     pillMinWidthVp: 20,

@@ -26,3 +26,19 @@ export function isStartupStage(stage: AuthStage, accountSwitching: boolean): boo
     && stage !== AuthStage.Ready
     && stage !== AuthStage.LoggedOut;
 }
+
+export function indexRootTopPadding(
+  stage: AuthStage, accountSwitching: boolean, topSafe: number
+): number {
+  if (stage === AuthStage.Ready || isStartupStage(stage, accountSwitching)) {
+    return 0;
+  }
+  return Math.max(0, topSafe);
+}
+
+export function backToAccountTopPadding(
+  stage: AuthStage, accountSwitching: boolean, topSafe: number, baseTop: number = 6
+): number {
+  const extraTop: number = isStartupStage(stage, accountSwitching) ? Math.max(0, topSafe) : 0;
+  return extraTop + baseTop;
+}

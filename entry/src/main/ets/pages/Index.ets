@@ -45,7 +45,7 @@ import { closeLeftPane } from '../util/leftPaneState';
 import { TdObject } from '../tdkit/TdTypes';
 import { logE, logW } from '../util/log';
 import { StartupSplash } from './common/StartupSplash';
-import { isStartupStage } from '../util/startupStage';
+import { backToAccountTopPadding, indexRootTopPadding, isStartupStage } from '../util/startupStage';
 import { ShareTargetSheet } from './share/ShareTargetSheet';
 import { dismissAllSheets, pushSheetDismiss } from '../util/sheetDismissStack';
 import {
@@ -750,7 +750,11 @@ struct Index {
           .shadow({ radius: 10, color: '#10000000', offsetY: 2 });
         }
         .constraintSize({ minWidth: 44, minHeight: 44 })
-        .padding({ left: 16, top: 6, bottom: 2 })
+        .padding({
+          left: 16,
+          top: backToAccountTopPadding(this.stage, this.tdAccountSwitching, this.topSafe),
+          bottom: 2
+        })
         .alignItems(VerticalAlign.Center)
         .accessibilityText($r('app.string.ar_back_to_account'))
         .onClick((): void => this.returnToOriginalAccount());
@@ -765,8 +769,7 @@ struct Index {
     // 启动图也不能留这段：它要顶到屏幕最上沿才能和系统启动窗对齐，下移一个状态栏
     // 高度就会先错位一下再跳回来——正是这一版要消掉的那种割裂。
     .padding({
-      top: (this.stage === AuthStage.Ready || isStartupStage(this.stage, this.tdAccountSwitching))
-        ? 0 : this.topSafe
+      top: indexRootTopPadding(this.stage, this.tdAccountSwitching, this.topSafe)
     })
     .bindSheet($$this.hmsConsentShown, this.hmsConsentSheet(), {
       height: SheetSize.FIT_CONTENT,
