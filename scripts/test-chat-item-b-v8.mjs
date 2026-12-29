@@ -19,7 +19,7 @@ assert.match(rowSrc, /fontFeature\('"tnum" 1'\)/, 'ChatRow must use tabular numb
 assert.match(rowSrc, /home_unread_pill_bg/, 'ChatRow must render B-scheme soft unread pill background');
 assert.match(rowSrc, /home_unread_muted_pill_bg/, 'ChatRow must render muted B-scheme unread pill');
 assert.match(rowSrc, /shouldShowChatPreviewThumb\(/, 'ChatRow must gate preview thumb against draft/typing');
-assert.match(rowSrc, /showRightAlertDot/, 'ChatRow must render right orange alert dot only for unmuted unread chats');
+assert.doesNotMatch(rowSrc, /showRightAlertDot/, 'ChatRow must not render redundant right alert dot next to solid unread pill');
 assert.match(rowSrc, /showPinnedBoundaryDivider\(/, 'ChatRow must support pinned-section short divider');
 
 // 2. Zero blur modifiers on ChatRow surface.

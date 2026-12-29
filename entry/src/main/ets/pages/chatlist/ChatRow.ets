@@ -42,7 +42,7 @@ import { FORUM_LEFT_RAIL_WIDTH } from './ForumSplitView';
 import { formatTime } from '../../util/formatTime';
 import {
   COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_ICON_SECONDARY, COLOR_TEXT_SECONDARY,
-  COLOR_MUTED_BADGE, accentSoftOf, mainCardFill, ROW_PAD_H, ROW_PAD_V
+  COLOR_MUTED_BADGE, accentSoftOf, mainCardFill, onPrimaryOf, ROW_PAD_H, ROW_PAD_V
 } from '../../util/theme';
 import { A11Y_EPOCH, screenReaderOn } from '../../util/a11yState';
 import { KEY_APP_BG_ON } from '../../store/AppSettings';
@@ -440,23 +440,20 @@ export struct ChatRow {
     return typeof COLOR_PRIMARY === 'string';
   }
 
-  // B 方案未读底标配色：默认浅深色精确采用 UED 青绿配比，用户自定义强调色时自动跟随强调色；
-  // 平板分栏选中行额外衬底区分，防止同色底标融进选中底色。
+  // 实心未读角标配色：静音采用中性实心灰胶囊，未静音采用实心主题色（自定义强调色时自动适配反色字）；
+  // 默认浅深色色值由 color.json 统一定义，对标官方高对比度视觉层次。
   private unreadPillBgColor(isMuted: boolean): ResourceColor {
     if (isMuted) {
       return $r('app.color.home_unread_muted_pill_bg');
     }
-    if (this.splitRowSelected()) {
-      return $r('app.color.surface');
-    }
-    return this.hasCustomAccent() ? accentSoftOf(this.accent()) : $r('app.color.home_unread_pill_bg');
+    return this.hasCustomAccent() ? this.accent() : $r('app.color.home_unread_pill_bg');
   }
 
   private unreadPillTextColor(isMuted: boolean): ResourceColor {
     if (isMuted) {
       return $r('app.color.home_unread_muted_pill_text');
     }
-    return this.hasCustomAccent() ? this.accent() : $r('app.color.home_unread_pill_text');
+    return this.hasCustomAccent() ? onPrimaryOf(this.accent()) : $r('app.color.home_unread_pill_text');
   }
 
   private unreadPillSelectedBorderColor(): ResourceColor {
@@ -864,7 +861,7 @@ export struct ChatRow {
                 Text(this.unreadLabel())
                   .fontSize(10.5)
                   .fontFeature('"tnum" 1')
-                  .fontWeight(this.muted() ? FontWeight.Normal : FontWeight.Bold)
+                  .fontWeight(this.muted() ? FontWeight.Medium : FontWeight.Bold)
                   .fontColor(this.unreadPillTextColor(this.muted()))
                   .constraintSize({ minWidth: 18, maxWidth: 46 })
                   .height(18)
@@ -1106,7 +1103,7 @@ export struct ChatRow {
                       Text(this.unreadBadgeState().label)
                         .fontSize(12)
                         .fontFeature('"tnum" 1')
-                        .fontWeight(this.unreadBadgeState().muted ? FontWeight.Normal : FontWeight.Bold)
+                        .fontWeight(this.unreadBadgeState().muted ? FontWeight.Medium : FontWeight.Bold)
                         .fontColor(this.unreadPillTextColor(this.unreadBadgeState().muted))
                         .constraintSize({
                           minWidth: this.unreadBadgeState().pillMinWidthVp,
@@ -1138,13 +1135,6 @@ export struct ChatRow {
                         .backgroundColor(this.unreadBadgeState().muted
                           ? $r('app.color.home_meta_text')
                           : $r('app.color.home_unread_dot'));
-                    }
-                    if (this.unreadBadgeState().showRightAlertDot) {
-                      Row()
-                        .width(6)
-                        .height(6)
-                        .borderRadius(3)
-                        .backgroundColor($r('app.color.home_unread_dot'));
                     }
                   }
                   .alignItems(VerticalAlign.Center)

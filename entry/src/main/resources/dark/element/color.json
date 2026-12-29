@@ -286,23 +286,23 @@
     },
     {
       "name": "home_unread_pill_bg",
-      "value": "#1C3930"
+      "value": "#3390EC"
     },
     {
       "name": "home_unread_pill_text",
-      "value": "#79DBBB"
+      "value": "#FFFFFF"
     },
     {
       "name": "home_unread_muted_pill_bg",
-      "value": "#202926"
+      "value": "#73818F"
     },
     {
       "name": "home_unread_muted_pill_text",
-      "value": "#A9B6B3"
+      "value": "#141D26"
     },
     {
       "name": "home_unread_selected_border",
-      "value": "#3D79DBBB"
+      "value": "#40FFFFFF"
     }
   ]
 }
