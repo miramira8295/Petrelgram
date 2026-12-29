@@ -56,7 +56,8 @@ import {
   hasAutoPlayedPremiumEffect, markAutoPlayedPremiumEffect
 } from '../../util/premiumStickerEffect';
 import { chatEnv } from '../../util/chatEnvMirror';
-import { adaptiveSheetPreferType, clampedSheetHeight } from '../../util/adaptiveSheet';
+import { adaptivePopupSheetPreferType, adaptiveSheetPreferType, clampedSheetHeight } from '../../util/adaptiveSheet';
+import { supportsInAppMultiWindow } from '../../util/chatWindowLaunch';
 import { RemoteMessageDeleteEffects } from '../../util/remoteMessageDeleteEffects';
 import { saveableEntries, SaveablePlan } from '../../util/selectionSave';
 import { ActionBarContext, dismissActionBar, handleActionBar } from './ChatActionBarActions';
@@ -289,7 +290,9 @@ import { hasPrefetchedPage } from '../../util/chatPrefetch';
 import { subscribeChatDraft, subscribeChatJump } from '../../util/chatJumpChannel';
 import { clearNowPlaying, NowPlaying, publishNowPlaying } from '../../util/nowPlayingChannel';
 import { viewerHidesTitleBar } from '../../util/navFullScreen';
-import { allocChatDestToken, markChatDestHidden, markChatDestShown } from '../../util/chatDestTracker';
+import {
+  allocChatDestToken, KEY_CHAT_DETAIL_DOCK_HIDING, markChatDestHidden, markChatDestShown
+} from '../../util/chatDestTracker';
 import { isSystemTopBarReady, restoreViewerSystemBars } from '../../util/systemBarsWindow';
 import { publishViewerCoversWindow } from '../../util/viewerWindowCover';
 import { HdsNavDestination } from '@kit.UIDesignKit';
@@ -458,8 +461,12 @@ interface AppendAnchorSample {
 
 const CHAT_DETAIL_HIDING_SETTLE_MS: number = 36;
 const CHAT_DETAIL_HIDING_FALLBACK_MS: number = 640;
+// 单栏 ChatPage 退场时给底部 Dock 的独立短门控：只避开退场第 0 帧快照尖峰与底部输入栏正面重影，
+// 在页面滑过约半屏（~80ms）即放行 Dock，让 Dock 与聊天列表落地同步出现；aboutToDisappear 时立即归零。
+const CHAT_DETAIL_DOCK_HIDING_MS: number = 80;
 
 let clearDetailHidingTimer: number = -1;
+let clearDetailDockHidingTimer: number = -1;
 
 function cancelClearChatDetailHiding(hiding: boolean): void {
   if (clearDetailHidingTimer !== -1) {
@@ -486,6 +493,31 @@ function scheduleClearChatDetailHiding(
   clearDetailHidingTimer = setTimeout((): void => {
     clearDetailHidingTimer = -1;
     AppStorage.setOrCreate<boolean>('chatDetailHiding', false);
+  }, delayMs);
+}
+
+function cancelClearChatDetailDockHiding(hiding: boolean): void {
+  if (clearDetailDockHidingTimer !== -1) {
+    clearTimeout(clearDetailDockHidingTimer);
+    clearDetailDockHidingTimer = -1;
+  }
+  if ((AppStorage.get<boolean>(KEY_CHAT_DETAIL_DOCK_HIDING) ?? false) !== hiding) {
+    AppStorage.setOrCreate<boolean>(KEY_CHAT_DETAIL_DOCK_HIDING, hiding);
+  }
+}
+
+function scheduleClearChatDetailDockHiding(delayMs: number = CHAT_DETAIL_DOCK_HIDING_MS): void {
+  if (!(AppStorage.get<boolean>(KEY_CHAT_DETAIL_DOCK_HIDING) ?? false)) {
+    return;
+  }
+  if (clearDetailDockHidingTimer !== -1) {
+    return;
+  }
+  clearDetailDockHidingTimer = setTimeout((): void => {
+    clearDetailDockHidingTimer = -1;
+    if (AppStorage.get<boolean>(KEY_CHAT_DETAIL_DOCK_HIDING) === true) {
+      AppStorage.setOrCreate<boolean>(KEY_CHAT_DETAIL_DOCK_HIDING, false);
+    }
   }, delayMs);
 }
 
@@ -981,6 +1013,7 @@ export struct ChatPage {
   @Param widthBp: number = WIDTH_BP_SM;
   @Param heightBp: number = HEIGHT_BP_LG;
   @Param windowPortrait: boolean = true;
+  @Param standaloneWindow: boolean = false;
   @Require @Param powerSaving: boolean = false;
   @Require @Param powerChatEffects: boolean = true;
   @Require @Param powerParticles: boolean = true;
@@ -4443,9 +4476,11 @@ export struct ChatPage {
     }
     this.timeline.invalidateScrollWork();
     this.remoteDelete.flush();
-    // HdsNavDestination.onHidden 在退场起步即触发，此处仅设 640ms 兜底定时器；
-    // 正常退场由 aboutToDisappear 缩短至 36ms 收尾。
+    // HdsNavDestination.onHidden 在退场起步即触发：
+    // 1. chatDetailHiding 设 640ms 兜底（aboutToDisappear 缩至 36ms），继续保护退场期资源分批回收与列表刷帧；
+    // 2. chatDetailDockHiding 仅延迟 80ms 放行底部 Dock，让 Dock 紧跟列表落地实时浮现。
     scheduleClearChatDetailHiding(CHAT_DETAIL_HIDING_FALLBACK_MS);
+    scheduleClearChatDetailDockHiding(CHAT_DETAIL_DOCK_HIDING_MS);
     markChatDestHidden(this.chatDestToken);
     this.surfaceActive = false;
 
@@ -4474,7 +4509,9 @@ export struct ChatPage {
     // 离开会话即撤销「前台免打扰」资格：此后这个会话的新消息照常通知。
     hideNoticeChat(this.chatDestToken);
     this.remoteDelete.flush();
-    cancelClearChatDetailHiding(!this.isSplitChatLayout());
+    const hideSingleCol: boolean = !this.isSplitChatLayout();
+    cancelClearChatDetailHiding(hideSingleCol);
+    cancelClearChatDetailDockHiding(hideSingleCol);
     this.drainMessageReuseBucketsOnHide();
     this.inputSwitch.cancel();
     this.hiddenSinceMs = Date.now();
@@ -4498,6 +4535,7 @@ export struct ChatPage {
 
   private handleShown(): void {
     cancelClearChatDetailHiding(false);
+    cancelClearChatDetailDockHiding(false);
     this.restoreMessageReuseBucketsOnShow();
     this.scrollResumeCapturedOnHide = false;
     markChatDestShown(this.chatDestToken);
@@ -4604,6 +4642,7 @@ export struct ChatPage {
       AppStorage.setOrCreate<number>(KEY_MAIN_TAB, returnTab);
     }
     scheduleClearChatDetailHiding(CHAT_DETAIL_HIDING_SETTLE_MS, true);
+    cancelClearChatDetailDockHiding(false);
     markChatDestHidden(this.chatDestToken, true);
     this.shatterStage.dispose();
     this.messageActionsState.reset();
@@ -5490,9 +5529,13 @@ export struct ChatPage {
     if (dismissTopSheet()) {
       return true;
     }
-    // 录制浮层盖住整页，返回键必须先关它（组件退场时会取消录制并删掉临时文件）。
+    // 录制/手写涂鸦浮层盖住整页，返回键必须先关它。
     if (this.overlayState.showVideoNoteRecorder) {
       this.overlayState.showVideoNoteRecorder = false;
+      return true;
+    }
+    if (this.overlayState.showHandwriteSheet) {
+      this.overlayState.showHandwriteSheet = false;
       return true;
     }
     if (this.viewerOpen() || this.viewer.viewerClosing) {
@@ -8533,7 +8576,7 @@ export struct ChatPage {
     // 关不掉（登记了 handleBackPressed 的第一句就会先收它）。
     .bindSheet($$this.diceSheetOpen, this.diceSheet(), {
       height: clampedSheetHeight(320, chatEnv.screenHeightVp),
-      preferType: adaptiveSheetPreferType(chatEnv.widthBp),
+      preferType: adaptivePopupSheetPreferType(chatEnv.widthBp),
       enableHoverMode: true,
       // **不能写 Color.Transparent。** 那张表的前提是「材质/模糊一定在」：
       // 材质全关（设置里把厚度调到关闭）时 blurStyle 和 systemMaterial 都退化，
@@ -9027,6 +9070,7 @@ export struct ChatPage {
           pinnedBarShown: this.topCard.pinnedVisible(),
           pinnedHasUnread: this.topCard.pinnedHasUnread,
           titleButtonAvoidRightVp: this.titleButtonAvoidRightVp,
+          multiWindowEnabled: supportsInAppMultiWindow(this.widthBp, this.heightBp, this.standaloneWindow),
           onTogglePinned: (): void => { this.togglePinnedSessionBar(); }
         });
       }
@@ -9319,6 +9363,23 @@ export struct ChatPage {
       onVideoClose: (): void => {
         this.overlayState.showVideoNoteRecorder = false;
       },
+      onHandwriteExported: (imagePath: string, width: number, height: number): void => {
+        this.overlayState.showHandwriteSheet = false;
+        if (!this.sendAccess.check('sendPhotos') || imagePath === '') {
+          return;
+        }
+        const merged: PendingMediaAppend = appendPendingMedia(this.pendingMedia, [{
+          path: imagePath,
+          isVideo: false,
+          width: width,
+          height: height
+        }]);
+        this.pendingMedia = merged.items;
+        this.reportRootStagedMediaCount();
+      },
+      onHandwriteClose: (): void => {
+        this.overlayState.showHandwriteSheet = false;
+      },
       onPinnedJump: (messageId: number): void => { this.onReplyTap(messageId, 0, true); },
       effectDuration: (key: string, ms: number): number => this.chatEffectDuration(key, ms)
     });
@@ -9524,6 +9585,7 @@ export struct ChatPage {
     .onWillShow((): void => {
       this.prepareChromeGlassForRoute();
       cancelClearChatDetailHiding(false);
+      cancelClearChatDetailDockHiding(false);
       markChatDestShown(this.chatDestToken);
     })
     .onShown((): void => { this.handleShown(); })

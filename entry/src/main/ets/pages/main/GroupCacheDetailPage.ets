@@ -53,6 +53,9 @@ struct GroupCacheDetailPage {
   @State private avatarPath: string = '';
   @State private memberCount: number = 0;
   @State private isArchived: boolean = false;
+  @State private isChannel: boolean = false;
+  @State private isPrivate: boolean = false;
+  @State private isSavedMessages: boolean = false;
   @State private isProtected: boolean = false;
   @State private cacheBytes: number = -1;
   @State private fileCount: number = 0;
@@ -72,6 +75,9 @@ struct GroupCacheDetailPage {
       this.avatarPath = (raw['avatarPath'] as string | undefined) ?? '';
       this.memberCount = (raw['memberCount'] as number | undefined) ?? 0;
       this.isArchived = (raw['isArchived'] as boolean | undefined) === true;
+      this.isChannel = (raw['isChannel'] as boolean | undefined) === true;
+      this.isPrivate = (raw['isPrivate'] as boolean | undefined) === true;
+      this.isSavedMessages = (raw['isSavedMessages'] as boolean | undefined) === true;
     }
     this.hydrateMeta();
     this.unsubProtected = subscribeProtectedChats((): void => {
@@ -102,25 +108,38 @@ struct GroupCacheDetailPage {
   private hydrateMeta(): void {
     if (this.chatId === 0) { return; }
     const store = getChatStore();
+    const selfId: number = store.selfUserId();
     const entry: ChatEntry | undefined = store.entryOf(this.chatId);
     const saved = protectedGroupById(this.chatId);
+    const isSaved: boolean = this.isSavedMessages || (entry !== undefined && entry.isSavedMessages) ||
+      (saved !== undefined && saved.isSavedMessages === true) || (selfId > 0 && this.chatId === selfId);
+    this.isSavedMessages = isSaved;
     if (entry !== undefined) {
       if (entry.title !== '') { this.title = entry.title; }
       if (entry.avatarPath !== '') { this.avatarPath = entry.avatarPath; }
       const mc: number = store.supergroupMemberCount(this.chatId);
       if (mc > 0) { this.memberCount = mc; }
       this.isArchived = store.isArchived(this.chatId);
+      this.isPrivate = isSaved || entry.kind === 'private';
+      this.isChannel = !this.isPrivate && entry.kind === 'channel';
       this.initials = entry.initials !== '' ? entry.initials : computeInitials(this.title);
     } else if (saved !== undefined) {
       if (this.title === '') { this.title = saved.title; }
       if (this.avatarPath === '') { this.avatarPath = saved.avatarPath; }
       if (this.memberCount <= 0) { this.memberCount = saved.memberCount; }
       this.isArchived = saved.isArchived;
+      this.isPrivate = isSaved || saved.isPrivate === true;
+      this.isChannel = !this.isPrivate && saved.isChannel === true;
       this.initials = computeInitials(this.title);
     } else {
+      if (isSaved) { this.isPrivate = true; }
       this.initials = computeInitials(this.title);
     }
-    if (this.title === '') {
+    if (this.isSavedMessages) {
+      this.title = str('cl_saved_messages');
+      this.avatarPath = '';
+      this.memberCount = 0;
+    } else if (this.title === '') {
       this.title = str('storage_untitled_chat');
     }
     this.isProtected = isGroupProtected(this.chatId);
@@ -176,6 +195,9 @@ struct GroupCacheDetailPage {
       avatarPath: this.avatarPath,
       memberCount: this.memberCount,
       isArchived: this.isArchived,
+      isChannel: this.isChannel,
+      isPrivate: this.isPrivate,
+      isSavedMessages: this.isSavedMessages,
       addedAt: Date.now()
     }]).then((ok: boolean): void => {
       if (!this.active) { return; }
@@ -210,7 +232,14 @@ struct GroupCacheDetailPage {
 
   private subtitle(): string {
     const parts: string[] = [];
-    if (this.memberCount > 0) {
+    if (this.isChannel) {
+      parts.push(str('chat_header_kind_channel'));
+      if (this.memberCount > 0) {
+        parts.push(str('subtitle_subscribers', `${this.memberCount}`));
+      }
+    } else if (this.isPrivate || this.isSavedMessages) {
+      parts.push(str('folder_icon_private'));
+    } else if (this.memberCount > 0) {
       parts.push(str('pg_members_count', this.memberCount));
     }
     if (this.isArchived) {
@@ -263,7 +292,8 @@ struct GroupCacheDetailPage {
                   avatarPath: this.avatarPath,
                   initials: this.initials,
                   colorSeed: this.chatId,
-                  avatarSize: 48
+                  avatarSize: 48,
+                  savedMessages: this.isSavedMessages
                 });
                 Column({ space: 3 }) {
                   Text(this.title)

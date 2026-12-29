@@ -1,3 +1,8 @@
+import { common, Want } from '@kit.AbilityKit';
+import { MultiWindowEntryInAPP, MultiWindowEntryInAPPAttribute } from '@kit.UIDesignKit';
+import {
+  CHAT_WINDOW_ABILITY_NAME, CHAT_WINDOW_MODULE_NAME, buildChatWindowParameters
+} from '../../util/chatWindowLaunch';
 import { systemMaterialState } from '../../util/systemMaterialSetting';
 import { AvatarView } from '../chatlist/AvatarView';
 import { TgsStickerView } from './TgsStickerView';
@@ -16,9 +21,11 @@ import { shouldSuppressTouchFollow } from '../../util/mouseInteraction';
 
 // Each capsule owns its material and press feedback within the page's custom title bar.
 export const CHAT_HEADER_ACTION_SIZE: number = 42;
-export const CHAT_HEADER_RADIUS: number = 22;
 export const CHAT_HEADER_AVATAR_SIZE: number = 38;
-export const CHAT_HEADER_IDENTITY_RADIUS: number = CHAT_HEADER_AVATAR_SIZE / 3;
+// 顶部三颗控件统一圆角矩形：与内嵌 38×38 圆角方形头像保持严格同心（38/3 + 2vp 边框 ≈ 14.67vp）。
+export const CHAT_HEADER_RADIUS: number = CHAT_HEADER_AVATAR_SIZE / 3 + 2;
+export const CHAT_HEADER_AVATAR_FRAME_RADIUS: number = CHAT_HEADER_RADIUS;
+export const CHAT_HEADER_IDENTITY_RADIUS: number = CHAT_HEADER_RADIUS;
 
 // 状态管理 V2（B2 批：六个 V1 宿主迁 @ComponentV2）。迁移本身不为性能——它是
 // **前置**：V1 @Component 既不能声明 @Param，也订阅不了 @ObservedV2 类上的
@@ -91,6 +98,7 @@ export struct ChatHeader {
   @Param pinnedHasUnread: boolean = false;
   @Param titleButtonAvoidRightVp: number = 0;
   @Param chromeGlassReady: boolean = true;
+  @Param multiWindowEnabled: boolean = false;
   // 五个回调一律 @Event：调用点传的是内联箭头函数，页面每重建一次都是新闭包，
   // 若用 @Param，那个 `!==` 恒不相等会让本层跟着页面的每一次重建白刷一遍；
   // @Event 不具备观测能力，正好复现迁移前「普通字段只在构造时赋值一次」的行为。
@@ -111,14 +119,13 @@ export struct ChatHeader {
   //
   // 低于 API 26 自己画玻璃时底色必须半透明，否则 backdropBlur 被盖死；按下时也留在玻璃上（换成不透明的
   // surface_alt 会让玻璃"闪一下变实心"），按压反馈由 opacity + scale 表达。
-  @Local private backPressed: boolean = false;
+  @Local private avatarPressed: boolean = false;
   @Local private menuPressed: boolean = false;
-  @Local private pinnedPressed: boolean = false;
-  // 身份胶囊的按压态：变换必须作用在**带玻璃的那一层**（外层 Stack），
-  // 否则只有文字/头像在缩，系统材质那块玻璃纹丝不动——观感就是「没有按压」。
+  // 标题胶囊的按压态：变换必须作用在**带玻璃的那一层**（外层 Stack），
+  // 否则只有文字在缩，系统材质那块玻璃纹丝不动——观感就是「没有按压」。
   @Local private identityPressed: boolean = false;
   // 「按住拖动时跟着手指走」：三颗胶囊同一时刻只可能按一颗，所以共用一套位移量。
-  // 位移 = 手指相对按下点的偏移 × 0.18，夹在 ±3vp；松手归零。槽位 0=返回 1=身份 2=菜单。
+  // 位移 = 手指相对按下点的偏移 × 0.18，夹在 ±3vp；松手归零。槽位 0=头像 1=标题 2=菜单。
   // 放在 @Local 而不是 AppStorage：本组件很小，重渲染只涉及这几十个节点。
   @Local private grabSlot: number = -1;
   @Local private grabDX: number = 0;
@@ -315,56 +322,71 @@ export struct ChatHeader {
     return this.header.subtitleTextOf();
   }
 
+  private titleInteractive(): boolean {
+    return this.header.state === 'error' || this.pinnedAvailable;
+  }
+
   @Builder
-  backButton() {
-    // 玻璃交给系统沉浸材质（Toggle 承载层）：原来那身自绘玻璃——半透明底 +
-    // backdropBlur + materialModifier + visualEffect + chromeOutline 描边——在
-    // 内容区一件都画不出来，只剩一圈白描边，正是用户说的"白色轮廓线很怪"。
+  avatarButton() {
+    // 独立头像按钮替换左侧返回键：外层 42×42 圆角方形系统沉浸材质边框（与内嵌 38×38 头像
+    // 严格同心：outerRadius = 38/3 + 2vp 边距），AvatarView 沿用全站统一的圆角方形与圆形图自动适配。
     Stack() {
       NativeGlassHost({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled,
         hostWidth: CHAT_HEADER_ACTION_SIZE,
         hostHeight: CHAT_HEADER_ACTION_SIZE,
-        hostRadius: CHAT_HEADER_RADIUS,
+        hostRadius: CHAT_HEADER_AVATAR_FRAME_RADIUS,
         dark: this.appDark,
         surface: 'control'
       });
       Row() {
-        SymbolGlyph($r('sys.symbol.chevron_left')).fontSize(22)
-          .fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)]);
+        AvatarView({
+          avatarPath: this.header.avatarPath,
+          // 顶栏头像外圈承载毛玻璃，内部保持静态避免 30fps 视频纹理反复作废 FilterCache。
+          animPath: '',
+          animationPaused: !this.animationsAllowed,
+          initials: this.header.initials,
+          colorSeed: this.chatId,
+          avatarSize: CHAT_HEADER_AVATAR_SIZE,
+          autoDeleteTime: this.header.autoDeleteTime,
+          savedMessages: this.header.isSavedMessages()
+        });
       }
       .width(CHAT_HEADER_ACTION_SIZE)
       .height(CHAT_HEADER_ACTION_SIZE)
       .justifyContent(FlexAlign.Center)
-      .hitTestBehavior(HitTestMode.None)
-      .accessibilityText($r('app.string.cp_back_to_chat'));
-      // 命中层：材质承载层是 enabled(false) 的 Toggle，收不到触摸，这里用一颗透明
-      // Button 接管点击。它自己的 stateEffect 关掉——真机上那颗系统按压态只让玻璃
-      // 变暗、不改变外框，看着像闪了一下；按压反馈统一交给外层 Stack 做位移，
-      // 和已提交版本（PR #21：按下 0.9 缩放 + 78% 不透明）同一个观感。
-      Button({ type: ButtonType.Circle })
+      .alignItems(VerticalAlign.Center)
+      .hitTestBehavior(HitTestMode.None);
+      Button({ type: ButtonType.Normal })
         .width(CHAT_HEADER_ACTION_SIZE)
         .height(CHAT_HEADER_ACTION_SIZE)
+        .borderRadius(CHAT_HEADER_AVATAR_FRAME_RADIUS)
         .backgroundColor(Color.Transparent)
         .stateEffect(false)
         .hitTestBehavior(HitTestMode.Transparent)
         .onTouch((event: TouchEvent): void => {
           this.trackGrab(event, 0);
           const edge: number = this.pressEdge(event);
-          if (edge >= 0 && (edge === 1) !== this.backPressed) {
+          if (edge >= 0 && (edge === 1) !== this.avatarPressed) {
             this.animatePress((): void => {
-              this.backPressed = edge === 1;
+              this.avatarPressed = edge === 1;
             });
           }
         })
-        .accessibilityText($r('app.string.cp_back_to_chat'))
-        .onClick((): void => { this.onBack(); });
+        .accessibilityText(str('cp_header_a11y', this.header.titleTextOf(), this.activeSubtitleText()))
+        .onClick((): void => {
+          if (this.header.state === 'error') {
+            this.onResolveIdentity();
+          } else {
+            this.onOpenProfile();
+          }
+        });
     }
     .width(CHAT_HEADER_ACTION_SIZE)
     .height(CHAT_HEADER_ACTION_SIZE)
-    .borderRadius(CHAT_HEADER_RADIUS)
+    .borderRadius(CHAT_HEADER_AVATAR_FRAME_RADIUS)
     .hoverEffect(HoverEffect.Highlight)
-    .opacity(this.backPressed ? 0.72 : 1)
-    .scale({ x: this.backPressed ? 0.9 : 1, y: this.backPressed ? 0.9 : 1 })
+    .opacity(this.avatarPressed ? 0.72 : 1)
+    .scale({ x: this.avatarPressed ? 0.9 : 1, y: this.avatarPressed ? 0.9 : 1 })
     // 按住拖动时整颗胶囊轻微跟着手指走（幅度夹在 ±3vp）。写在 .animation() 之外，
     // 位移必须即时跟手，不能带缓动，否则会拖一条尾巴。
     .translate({ x: this.grabSlot === 0 ? this.grabDX : 0, y: this.grabSlot === 0 ? this.grabDY : 0 });
@@ -459,154 +481,152 @@ export struct ChatHeader {
     .id(this.menuAnchorId);
   }
 
+  private buildMultiWindowWant(): Want {
+    let bundleName: string = '';
+    try {
+      const ctx: common.UIAbilityContext =
+        this.getUIContext().getHostContext() as common.UIAbilityContext;
+      bundleName = ctx.abilityInfo.bundleName;
+    } catch (_e) {
+      bundleName = '';
+    }
+    return {
+      bundleName: bundleName,
+      moduleName: CHAT_WINDOW_MODULE_NAME,
+      abilityName: CHAT_WINDOW_ABILITY_NAME,
+      parameters: buildChatWindowParameters(this.chatId, this.header.titleTextOf())
+    };
+  }
+
+  @Builder
+  private multiWindowButton() {
+    if (this.multiWindowEnabled && this.chatId !== 0 &&
+      canIUse('SystemCapability.UIDesign.HDSComponent.Core')) {
+      MultiWindowEntryInAPP({
+        want: this.buildMultiWindowWant(),
+        isShowSubtitle: false,
+        multiWindowEntryInAPPStyle: {
+          iconOptions: {
+            iconSize: 18,
+            iconColor: chromeIconColorOf(this.onLightBg, this.onDarkBg),
+            iconWeight: FontWeight.Normal,
+            backgroundColor: this.appDark ? '#2BFFFFFF' : '#26000000'
+          }
+        }
+      })
+        .size({ width: 38, height: 38 });
+    }
+  }
+
   build() {
     Row({ space: 8 }) {
-      this.backButton();
-      // 身份胶囊：宽度自适应（layoutWeight 1），所以用铺满模式让外壳跟住父容器，
-      // 材质层再由外壳自己量到的像素铺。
+      this.avatarButton();
+      // 标题胶囊：独立出头像后与左右圆形按钮保持一致的 42vp 全圆角胶囊，
+      // 仅承担标题/副标题展示与置顶条显隐控制（无置顶时静态展示，出错时点击重试）。
       Stack() {
         // 三颗胶囊共用 control 基准：厚度随设置变化，材质外投阴影统一关闭。
         SystemGlassSurface({ effectsEnabled: this.chromeGlassReady !== false && systemMaterialState.chatEnabled, radius: CHAT_HEADER_IDENTITY_RADIUS, fill: true, dark: this.appDark, surface: 'control' }) {
-          Row({ space: 10 }) {
-      AvatarView({
-        avatarPath: this.header.avatarPath,
-        // 顶栏身份胶囊自身带 backdropBlur('bar')，内部若挂载 30fps XComponent 视频纹理
-        // 会每帧作废毛玻璃 FilterCache 并迫使整屏退出硬件直接合成（与 ChatRow 同理保持静态，
-        // 点进资料页 ChatProfilePage 才播放大图动态头像）。
-        animPath: '',
-        animationPaused: !this.animationsAllowed,
-        initials: this.header.initials,
-        colorSeed: this.chatId,
-        avatarSize: CHAT_HEADER_AVATAR_SIZE,
-        autoDeleteTime: this.header.autoDeleteTime,
-        // 「我的收藏」判定不读任何 @Trace（现查 ChatStore），本来就该在 build
-        // 期间现取；不再由页面算好经 @Param 传入。
-        savedMessages: this.header.isSavedMessages()
-      });
-      Column() {
-        Row() {
-          Text(this.header.titleTextOf())
-            .fontSize(16)
-            // Medium 与会话列表行的标题同一档（issue #169 第 4 条：从列表点进来群名「变粗了」）。
-            .fontWeight(FontWeight.Medium)
-            .fontColor(chromeTextColorOf(this.onLightBg, this.onDarkBg))
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .flexShrink(1);
-          this.titleAccessory();
-        }
-        .width('100%')
-        .justifyContent(FlexAlign.Center)
-        .alignItems(VerticalAlign.Center);
-        // B8：副标题不再由页面用 headerText().subtitleText 算好传入——那样页面
-        // build 就订阅了 subtitle/secretSubtitle，对方在线/输入中每次翻转都要
-        // 重跑一遍页面的 chatTitleBar 闭包。本组件直接持有控制器引用，这里现读
-        // 它的 @Trace 自己合成，翻转只刷新这一个 Text 节点，页面一个字都不读——
-        // 这是本批性能收益的关键。
-        if (!this.header.deletedPeer && this.typing.label !== '' && this.header.state !== 'error') {
-          Row() {
-            Row({ space: 2.5 }) {
-              Circle({ width: 4.5, height: 4.5 })
-                .fill(this.accent())
-                .opacity(this.typingDotOpacity(0))
-                .scale({ x: this.typingDotScale(0), y: this.typingDotScale(0) });
-              Circle({ width: 4.5, height: 4.5 })
-                .fill(this.accent())
-                .opacity(this.typingDotOpacity(1))
-                .scale({ x: this.typingDotScale(1), y: this.typingDotScale(1) });
-              Circle({ width: 4.5, height: 4.5 })
-                .fill(this.accent())
-                .opacity(this.typingDotOpacity(2))
-                .scale({ x: this.typingDotScale(2), y: this.typingDotScale(2) });
-            }
-            .alignItems(VerticalAlign.Center)
-            .margin({ right: 5 })
-            .flexShrink(0);
-            Text(headerTypingTextOf(this.typing.label))
-              .fontSize(12)
-              .fontColor(this.accent())
-              .maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis })
-              .flexShrink(1);
-            Row({ space: 1.5 }) {
-              Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
-              Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
-              Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
-            }
-            .alignItems(VerticalAlign.Center)
-            .margin({ left: 2, top: 3 })
-            .flexShrink(0);
-          }
-          .width('100%')
-          .justifyContent(FlexAlign.Center)
-          .alignItems(VerticalAlign.Center)
-          .margin({ top: 1 });
-        } else {
-          Text(this.header.subtitleTextOf())
-            .fontSize(12)
-            .fontColor(this.header.state === 'error' ? '#E64646' : this.fgSecondary())
-            .maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis })
-            .textAlign(TextAlign.Center)
-            .margin({ top: 1 });
-        }
-      }
-      .layoutWeight(1)
-      .alignItems(HorizontalAlign.Center);
-            // 置顶条的显隐键（2026-11-18 用户口径）：不单独占一颗胶囊，直接挂在
-            // 身份胶囊内部的最右端——胶囊本身就是「群组名称信息展示的顶栏」，
-            // 箭头属于它的附属操作。方向语义：置顶条正在显示 → 朝上，点一下收起；
-            // 已经收起 → 朝下，点一下展开。
-            //
-            // 点击不会连带触发胶囊的资料页跳转：ArkUI 的 onClick 不向祖先冒泡，
-            // 子节点消费掉就到此为止。
-            if (this.pinnedAvailable) {
+          Row({ space: 6 }) {
+            Column() {
               Row() {
-                Stack({ alignContent: Alignment.TopEnd }) {
-                  SymbolGlyph($r('sys.symbol.chevron_down'))
-                    .fontSize(18)
-                    .fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)])
-                    .rotate({ angle: this.pinnedBarShown ? 180 : 0 })
-                    .animation({
-                      duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 280),
-                      curve: Curve.FastOutSlowIn
-                    });
-                  if (this.pinnedHasUnread) {
-                    Circle({ width: 6, height: 6 })
-                      .fill(this.accent())
-                      .offset({ x: 3, y: -1 });
-                  }
-                }
-                .width(18)
-                .height(18);
+                Text(this.header.titleTextOf())
+                  .fontSize(16)
+                  // Medium 与会话列表行的标题同一档（issue #169 第 4 条：从列表点进来群名「变粗了」）。
+                  .fontWeight(FontWeight.Medium)
+                  .fontColor(chromeTextColorOf(this.onLightBg, this.onDarkBg))
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .flexShrink(1);
+                this.titleAccessory();
               }
-              .width(30)
-              .height('100%')
-              .borderRadius(CHAT_HEADER_IDENTITY_RADIUS)
-              .hoverEffect(HoverEffect.Highlight)
+              .width('100%')
               .justifyContent(FlexAlign.Center)
-              .opacity(this.pinnedPressed ? 0.72 : 1)
-              .accessibilityText(this.pinnedBarShown ? $r('app.string.cp_hide_pinned') : $r('app.string.cp_show_pinned'))
-              .onTouch((event: TouchEvent): void => {
-                const edge: number = this.pressEdge(event);
-                if (edge >= 0 && (edge === 1) !== this.pinnedPressed) {
-                  this.animatePress((): void => {
-                    this.pinnedPressed = edge === 1;
-                  });
+              .alignItems(VerticalAlign.Center);
+              // B8：副标题由本组件直接读控制器 @Trace 现算，翻转只刷新局部节点。
+              if (!this.header.deletedPeer && this.typing.label !== '' && this.header.state !== 'error') {
+                Row() {
+                  Row({ space: 2.5 }) {
+                    Circle({ width: 4.5, height: 4.5 })
+                      .fill(this.accent())
+                      .opacity(this.typingDotOpacity(0))
+                      .scale({ x: this.typingDotScale(0), y: this.typingDotScale(0) });
+                    Circle({ width: 4.5, height: 4.5 })
+                      .fill(this.accent())
+                      .opacity(this.typingDotOpacity(1))
+                      .scale({ x: this.typingDotScale(1), y: this.typingDotScale(1) });
+                    Circle({ width: 4.5, height: 4.5 })
+                      .fill(this.accent())
+                      .opacity(this.typingDotOpacity(2))
+                      .scale({ x: this.typingDotScale(2), y: this.typingDotScale(2) });
+                  }
+                  .alignItems(VerticalAlign.Center)
+                  .margin({ right: 5 })
+                  .flexShrink(0);
+                  Text(headerTypingTextOf(this.typing.label))
+                    .fontSize(12)
+                    .fontColor(this.accent())
+                    .maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                    .flexShrink(1);
+                  Row({ space: 1.5 }) {
+                    Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
+                    Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
+                    Circle({ width: 2.2, height: 2.2 }).fill(this.accent());
+                  }
+                  .alignItems(VerticalAlign.Center)
+                  .margin({ left: 2, top: 3 })
+                  .flexShrink(0);
                 }
-              })
-              .onClick((): void => { this.onTogglePinned(); });
+                .width('100%')
+                .justifyContent(FlexAlign.Center)
+                .alignItems(VerticalAlign.Center)
+                .margin({ top: 1 });
+              } else {
+                Text(this.header.subtitleTextOf())
+                  .fontSize(12)
+                  .fontColor(this.header.state === 'error' ? '#E64646' : this.fgSecondary())
+                  .maxLines(1)
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  .textAlign(TextAlign.Center)
+                  .margin({ top: 1 });
+              }
+            }
+            .layoutWeight(1)
+            .alignItems(HorizontalAlign.Center);
+            // 置顶条的显隐指示箭头：整颗标题胶囊统一响应点击展开/收起置顶条。
+            if (this.pinnedAvailable) {
+              Stack({ alignContent: Alignment.TopEnd }) {
+                SymbolGlyph($r('sys.symbol.chevron_down'))
+                  .fontSize(17)
+                  .fontColor([chromeTextColorOf(this.onLightBg, this.onDarkBg)])
+                  .rotate({ angle: this.pinnedBarShown ? 180 : 0 })
+                  .animation({
+                    duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, 280),
+                    curve: Curve.FastOutSlowIn
+                  });
+                if (this.pinnedHasUnread) {
+                  Circle({ width: 6, height: 6 })
+                    .fill(this.accent())
+                    .offset({ x: 3, y: -1 });
+                }
+              }
+              .width(18)
+              .height(18)
+              .hitTestBehavior(HitTestMode.None);
             }
           }
           .width('100%')
           .height('100%')
           .hitTestBehavior(HitTestMode.Transparent)
-          // 有箭头时右内边距收窄：箭头自己占了 30vp 的命中区，再留 12 会把图标
-          // 顶到离胶囊边缘太远的地方，视觉上像浮在半空。
-          .padding({ left: 2, right: this.pinnedAvailable ? 4 : 12 })
-          // 按压态不再用 stateStyles（那只作用于本 Row，玻璃在外层 Stack 上）。
-          // 改为驱动 identityPressed，由外层 Stack 连同系统材质一起缩放/变暗。
+          .padding({ left: this.pinnedAvailable ? 24 : 14, right: this.pinnedAvailable ? 12 : 14 })
+          // 仅在有置顶条可切换（或出错重试）时响应按压态与点击。
           .onTouch((event: TouchEvent): void => {
+            if (!this.titleInteractive()) {
+              if (this.identityPressed) {
+                this.identityPressed = false;
+              }
+              return;
+            }
             this.trackGrab(event, 1);
             const edge: number = this.pressEdge(event);
             if (edge >= 0 && (edge === 1) !== this.identityPressed) {
@@ -615,12 +635,14 @@ export struct ChatHeader {
               this.identityPressed = edge === 1;
             }
           })
-          .accessibilityText(str('cp_header_a11y', this.header.titleTextOf(), this.activeSubtitleText()))
+          .accessibilityText(this.pinnedAvailable
+            ? str(this.pinnedBarShown ? 'cp_hide_pinned' : 'cp_show_pinned')
+            : str('cp_header_a11y', this.header.titleTextOf(), this.activeSubtitleText()))
           .onClick((): void => {
             if (this.header.state === 'error') {
               this.onResolveIdentity();
-            } else {
-              this.onOpenProfile();
+            } else if (this.pinnedAvailable) {
+              this.onTogglePinned();
             }
           });
         }
@@ -628,7 +650,7 @@ export struct ChatHeader {
       .layoutWeight(1)
       .height(CHAT_HEADER_ACTION_SIZE)
       .borderRadius(CHAT_HEADER_IDENTITY_RADIUS)
-      .hoverEffect(HoverEffect.Highlight)
+      .hoverEffect(this.titleInteractive() ? HoverEffect.Highlight : HoverEffect.None)
       // 玻璃层（SystemGlassSurface 的材质承载）跟着一起缩，才是整颗胶囊的按压反馈。
       .opacity(this.identityPressed ? 0.78 : 1)
       .scale({ x: this.identityPressed ? 0.985 : 1, y: this.identityPressed ? 0.96 : 1 })
@@ -639,6 +661,7 @@ export struct ChatHeader {
       // 位移放在 .animation() 之后：上面的缩放/透明度走 120ms 缓动，
       // 下面的跟手位移必须逐帧直达，不能被隐式动画拖慢。
       .translate({ x: this.grabSlot === 1 ? this.grabDX : 0, y: this.grabSlot === 1 ? this.grabDY : 0 });
+      this.multiWindowButton();
       this.menuButton();
     }
     .width('100%')

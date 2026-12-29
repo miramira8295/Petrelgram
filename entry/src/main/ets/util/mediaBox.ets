@@ -11,11 +11,14 @@
 // never a per-row measurement.
 
 import { MessageEntry } from '../store/MessageEntry';
-import { deviceInfo } from '@kit.BasicServicesKit';
 
-// 设备类型在进程内不变；折叠手机也按系统报告的 phone 处理，不按窗口宽度猜测。
-const MEDIA_DEVICE_TYPE: string = deviceInfo.deviceType;
-const MEDIA_MAX_WIDTH: number = 280;
+// 宽列（折叠屏展开态 / 三折叠 G 态右栏 / 平板 / PC）按内容列宽统一封顶，不再按
+// deviceInfo.deviceType 分支（折叠手机上报 deviceType='phone'，按设备类型豁免会让
+// 711vp 展开态与 665vp 三折叠右栏上的单图撑满整屏）。
+// 窄列（< 540vp：直板机 360~459vp、Pura X 440vp、双折叠分栏右栏 ~427vp）保持铺满
+// 可用气泡宽，与既有手机观感逐像素一致；≥ 540vp 统一收敛至 MEDIA_MAX_WIDTH。
+export const MEDIA_MAX_WIDTH: number = 280;
+export const MEDIA_WIDE_COLUMN_VP: number = 540;
 export const MEDIA_MAX_HEIGHT_RATIO: number = 1.2;
 
 export interface MediaBox {
@@ -111,13 +114,14 @@ export function hitSenderAvatarColumn(localX: number, isGroup: boolean,
   return localX >= left && localX <= right;
 }
 
-// 手机媒体铺满可用气泡宽；其他设备保留原来的 280vp 上限。
-// 展示、预取、估高及源图档位统一走这里，避免同一媒体出现两套目标尺寸。
+// 窄列（< 540vp）铺满可用气泡宽；宽列（≥ 540vp，涵盖折叠屏展开宽列、三折叠 G 态、
+// 平板与 PC）统一封顶 MEDIA_MAX_WIDTH，避免跨设备同宽窗口出现两套尺寸。
+// 保留可选 _deviceType 入参以兼容既有调用点与历史单测签名。
 export function mediaThumbWidth(screenW: number,
   avatarGutter: number = BUBBLE_AVATAR_GUTTER_VP,
-  deviceType: string = MEDIA_DEVICE_TYPE): number {
+  _deviceType?: string): number {
   const available: number = inlineMaxWidth(screenW, avatarGutter);
-  return deviceType === 'phone' ? available : Math.min(MEDIA_MAX_WIDTH, available);
+  return screenW >= MEDIA_WIDE_COLUMN_VP ? Math.min(MEDIA_MAX_WIDTH, available) : available;
 }
 
 // 照片使用消息中已有的 TDLib photoSize 比例，不依赖异步解码回调改变布局。
@@ -138,9 +142,9 @@ export function mediaRatio(photoW: number, photoH: number, isVideo: boolean): nu
 export function mediaBoxFor(
   screenW: number, photoW: number, photoH: number, isVideo: boolean,
   avatarGutter: number = BUBBLE_AVATAR_GUTTER_VP,
-  deviceType: string = MEDIA_DEVICE_TYPE
+  _deviceType?: string
 ): MediaBox {
-  const maxW = mediaThumbWidth(screenW, avatarGutter, deviceType);
+  const maxW = mediaThumbWidth(screenW, avatarGutter);
   const maxH = maxW * MEDIA_MAX_HEIGHT_RATIO;
   const ratio = mediaRatio(photoW, photoH, isVideo);
   // 照片与视频同时适配宽高上限：高度触顶时宽度必须按同一比例缩小。

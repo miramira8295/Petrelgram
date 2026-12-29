@@ -1472,7 +1472,8 @@ export struct ChatListPage {
 
   private navBarMinWidth(): number {
     const min = splitNavMinWidth(this.screenW);
-    return this.folderRailShown() ? Math.max(min, FOLDER_RAIL_NAV_MIN) : min;
+    const max = splitNavMaxWidth(this.screenW);
+    return this.folderRailShown() ? Math.min(Math.max(min, FOLDER_RAIL_NAV_MIN), max) : min;
   }
 
   private navBarMaxWidth(): number {

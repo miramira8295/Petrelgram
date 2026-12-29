@@ -8,6 +8,7 @@ import { OneShotFrameCallback as ChatPageFrameCallback } from '../../util/oneSho
 import { setStickerDecodePaused } from '../../services/AlphaStickerStore';
 import { setChatStickerAnimationSuspended } from '../../util/chatAnimationGate';
 import { initialMessageViewportRows, nextInitialMessageRevealCount, stageInitialMessageGroups, initialTailRevealTarget } from '../../util/initialMessageStage';
+import { shouldRestoreViewportAnchorOnWidthChange } from '../../util/foldContinuity';
 import { ANCHOR_UNREAD, InitialAnchor, initialAnchorOf } from '../../util/initialAnchor';
 import { ScrollAnchorController } from './ScrollAnchorController';
 import { shouldFillViewport } from '../../util/viewportFill';
@@ -1540,17 +1541,65 @@ export class ChatTimelineSession {
     } finally { drawnStageMetrics.end(stop); }
   }
 
+  private listViewportWidth: number = 0;
+  private widthAnchorRestoreTimer: number = -1;
+  private widthAnchorRestoreSeq: number = 0;
+
   handleTimelineAreaChange(area: Area): void {
     const bindings = this.bindings;
     if (bindings === null) { return; }
     const y: number = area.globalPosition.y as number;
+    const width: number = Number(area.width);
     const height: number = Number(area.height);
+    const oldWidth: number = this.listViewportWidth;
+    const nextWidth: number = Number.isFinite(width) && width > 0 ? width : 0;
     const oldHeight = this.listViewportHeight;
     this.listViewportHeight = Number.isFinite(height) && height > 0 ? height : 0;
+    if (nextWidth > 0) {
+      this.listViewportWidth = nextWidth;
+    }
     bindings.playSlot.setViewportCenter(y + height / 2);
     if (this.listViewportHeight > 0 && this.listViewportHeight !== oldHeight) {
       bindings.onListViewportHeightChange?.(oldHeight, this.listViewportHeight);
     }
+    if (shouldRestoreViewportAnchorOnWidthChange(oldWidth, nextWidth)) {
+      this.scheduleWidthChangeAnchorRestore();
+    }
+  }
+
+  // 折叠屏开合 / 单双栏切换导致消息列宽突变、气泡折行高度整体重排时，保持阅读焦点不偏移：
+  // 贴底态保持末条贴底，历史阅读态按当前可视首条消息 ID 重新对齐。
+  private scheduleWidthChangeAnchorRestore(): void {
+    if (!this.didInitialScroll || this.groups.length === 0 || this.timelineScrollActive) {
+      return;
+    }
+    const wasAtBottom: boolean = this.atBottom;
+    const startIdx: number = this.firstVisibleRowIndex();
+    const anchorMsgId: number = (!wasAtBottom && startIdx >= 0 && startIdx < this.groups.length)
+      ? this.groups[startIdx].head.id : 0;
+    if (!wasAtBottom && anchorMsgId <= 0) {
+      return;
+    }
+    if (this.widthAnchorRestoreTimer !== -1) {
+      clearTimeout(this.widthAnchorRestoreTimer);
+      this.widthAnchorRestoreTimer = -1;
+    }
+    const seq: number = ++this.widthAnchorRestoreSeq;
+    this.widthAnchorRestoreTimer = setTimeout((): void => {
+      this.widthAnchorRestoreTimer = -1;
+      if (seq !== this.widthAnchorRestoreSeq || this.bindings === null ||
+        this.timelineScrollActive || this.groups.length === 0) {
+        return;
+      }
+      if (wasAtBottom) {
+        this.scroller.scrollToIndex(this.groups.length - 1, false, ScrollAlign.END);
+        return;
+      }
+      const targetIdx: number = groupIndexOf(this.groups, anchorMsgId);
+      if (targetIdx >= 0 && targetIdx < this.groups.length) {
+        this.scroller.scrollToIndex(targetIdx, false, ScrollAlign.START);
+      }
+    }, 32);
   }
 
   // Refresh the floating date chip from the topmost visible row and (re)arm
@@ -3219,6 +3268,11 @@ export class ChatTimelineSession {
   // severs page bindings so no closure cycle can retain the page graph.
   dispose(): void {
     this.pageVisible = false;
+    this.widthAnchorRestoreSeq++;
+    if (this.widthAnchorRestoreTimer !== -1) {
+      clearTimeout(this.widthAnchorRestoreTimer);
+      this.widthAnchorRestoreTimer = -1;
+    }
     this.scrollActionSeq++;
     this.initialMessageStageSeq++;
     this.initialTimelinePresentationSeq++;

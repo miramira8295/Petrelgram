@@ -4,6 +4,7 @@ import { getActiveTdAccountSlot, getTdClient } from '../../tdkit/Globals';
 import { TdClient } from '../../tdkit/TdClient';
 import { containerBlur, overlayMaterial } from '../../util/overlayMaterial';
 import { isRightClickContextTrigger } from '../../util/mouseInteraction';
+import { isFocusActivateKey, shouldConsumeFocusActivateKeyDown } from '../../util/focusKeyNav';
 
 export type FolderTabAction = 'reorder' | 'edit' | 'mute' | 'markRead' | 'unread' | 'delete';
 
@@ -18,6 +19,7 @@ export struct FolderTabButton {
   onSelect: () => void = (): void => {};
   onAction: (action: FolderTabAction, owner: TdClient) => void = (): void => {};
   @State private shown: boolean = false;
+  @State private focused: boolean = false;
   private pressedSlot: string = '';
   private pressedOwner: TdClient | null = null;
   @StorageProp('appIsForeground') @Watch('visibilityChanged') private foreground: boolean = true;
@@ -137,6 +139,23 @@ export struct FolderTabButton {
     Column() { this.label(); }
       .backgroundColor(this.shown ? $r('app.color.surface') : Color.Transparent)
       .borderRadius(this.rail ? 12 : 14)
+      .border({
+        width: this.focused ? 1.5 : 0,
+        color: $r('app.color.primary')
+      })
+      .focusable(true)
+      .onFocus((): void => { this.focused = true; })
+      .onBlur((): void => { this.focused = false; })
+      .onKeyEvent((event: KeyEvent): boolean => {
+        if (shouldConsumeFocusActivateKeyDown(event.keyCode, Number(event.type))) {
+          return true;
+        }
+        if (isFocusActivateKey(event.keyCode, Number(event.type))) {
+          this.tap();
+          return true;
+        }
+        return false;
+      })
       .onAreaChange((_old: Area, area: Area): void => this.onFrame(area))
       .onTouch((event: TouchEvent): void => this.touch(event))
       .onClick((): void => this.tap())

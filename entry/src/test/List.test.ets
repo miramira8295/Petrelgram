@@ -223,6 +223,7 @@ import jumpAlignTest from './JumpAlign.test';
 import syncStateTest from './SyncState.test';
 import initialLoadingHintTest from './InitialLoadingHint.test';
 import layoutBreakpointTest from './LayoutBreakpoint.test';
+import foldableAdaptTest from './FoldableAdapt.test';
 import immersiveBarsTest from './ImmersiveBars.test';
 import textScaleTest from './TextScale.test';
 import landscapeMultiWindowTest from './LandscapeMultiWindow.test';
@@ -888,4 +889,5 @@ export default function testsuite() {
   inAppBannerTest();
   loginUiModelsTest();
   chatRowPresentationTest();
+  foldableAdaptTest();
 }

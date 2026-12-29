@@ -60,11 +60,14 @@ const SPLIT_NAV_HARD_MIN_VP: number = 200;
 export const FOLDER_RAIL_WIDTH: number = 72;
 export const FOLDER_RAIL_GAP: number = 8;
 export const FOLDER_RAIL_INSET_KEY: string = 'chatFolderRailInset';
+// 三折叠三屏态（Mate XT 2 1061vp、Mate XTs 1107vp）与主流平板横屏均从此档起自动开启三栏。
+export const FOLDER_RAIL_MIN_WINDOW_VP: number = 1040;
 
-// Reserve 300vp for the conversation card and 14vp for each outer margin.
-export const FOLDER_RAIL_NAV_MIN: number = 300 + 28 + FOLDER_RAIL_WIDTH + FOLDER_RAIL_GAP;
+// Reserve 280vp for the conversation card and 14vp for each outer margin.
+// 在 1040vp 窗口下 max=416vp ≥ 388vp，保留 28vp 拖拽行程；1107vp 下可拖 54vp。
+export const FOLDER_RAIL_NAV_MIN: number = 280 + 28 + FOLDER_RAIL_WIDTH + FOLDER_RAIL_GAP;
 export function showSplitFolderRail(windowWidthVp: number, split: boolean, folderCount: number): boolean {
-  return split && windowWidthVp >= 1120 && folderCount > 0;
+  return split && windowWidthVp >= FOLDER_RAIL_MIN_WINDOW_VP && folderCount > 0;
 }
 
 // 右栏（内容区）最小宽度。

@@ -52,6 +52,7 @@ export function attachPermission(key: string): string {
   if (key === 'videoNote') { return 'sendVideoNotes'; }
   if (key === 'poll') { return 'sendPolls'; }
   if (key === 'dice') { return 'sendOtherMessages'; }
+  if (key === 'handwrite') { return 'sendPhotos'; }
   return 'sendMessages';
 }
 

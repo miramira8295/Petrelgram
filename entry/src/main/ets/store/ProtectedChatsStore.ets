@@ -1,20 +1,23 @@
 import { common } from '@kit.AbilityKit';
 import { preferences } from '@kit.ArkData';
 import { accountRegistry } from '../tdkit/AccountRegistry';
+import { getChatStore } from '../tdkit/Globals';
 import {
-  ProtectedGroupRecord, ProtectedLoadState, addProtectedGroups, copyProtectedGroupRecord,
-  isAnySourceChatProtected, isChatIdProtected, otherProtectedSourceChatId, parseProtectedGroups,
-  removeProtectedGroup, serializeProtectedGroups, updateProtectedGroupMeta
+  ProtectedGroupRecord, ProtectedLoadState, addProtectedGroups, buildDefaultSavedMessagesRecord,
+  copyProtectedGroupRecord, isAnySourceChatProtected, isChatIdProtected, otherProtectedSourceChatId,
+  parseProtectedGroups, removeProtectedGroup, serializeProtectedGroups, updateProtectedGroupMeta
 } from '../util/protectedChatsModel';
+import { str } from '../util/strings';
 import { logE, logI, logW } from '../util/log';
 
-// 群缓存「永不清除」例外名单的持久化与账号隔离存储。
+// 会话缓存「永不清除」例外名单的持久化与账号隔离存储。
 //
 // 关键安全不变量：
 //   1. 按本机账号槽位独立存储（键 groups@<slotId>），切号不继承，换回恢复；
 //   2. 读取失败或 JSON 损坏时进入 loadState='error'（fail-safe），暂停一切破坏性清理与删除，
 //      但保留浏览、下载与保存到本地；
-//   3. 增删例外群必须先写入并 flush 成功后才更新内存与版本，写入失败绝不提前展示成功盾牌。
+//   3. 增删例外必须先写入并 flush 成功后才更新内存与版本，写入失败绝不提前展示成功盾牌；
+//   4. 每个账号槽位一次性默认将「我的收藏」纳入例外（saved_seeded@<slotId>），用户手动移出后绝不重复加回。
 
 const STORE_NAME: string = 'petrel_protected_groups';
 
@@ -23,12 +26,29 @@ let loadedSlot: string = '';
 let loadState: ProtectedLoadState = 'loading';
 let records: ProtectedGroupRecord[] = [];
 let idSet: Set<number> = new Set<number>();
+let savedSeeded: boolean = false;
 let version: number = 0;
 let loadingPromise: Promise<boolean> | null = null;
+let seedingPromise: Promise<void> | null = null;
 const listeners: Set<() => void> = new Set<() => void>();
 
 function slotKey(slot: string): string {
   return `groups@${slot}`;
+}
+
+function savedSeedKey(slot: string): string {
+  return `saved_seeded@${slot}`;
+}
+
+function resolveSelfId(): number {
+  try {
+    const id: number = getChatStore().selfUserId();
+    if (Number.isFinite(id) && id > 0) {
+      return Math.trunc(id);
+    }
+  } catch (_e) { /* ChatStore 可能尚未初始化 */ }
+  const mirrored: number = AppStorage.get<number>('homeMeUserId') ?? 0;
+  return Number.isFinite(mirrored) && mirrored > 0 ? Math.trunc(mirrored) : 0;
 }
 
 function activeSlot(): string {
@@ -62,6 +82,7 @@ function loadFromPrefsSync(p: preferences.Preferences, slot: string): boolean {
       records = [];
       rebuildIndex();
       loadedSlot = slot;
+      savedSeeded = false;
       loadState = 'error';
       logE(`[Protect] corrupted protected group list for slot=${slot}`);
       return false;
@@ -69,16 +90,77 @@ function loadFromPrefsSync(p: preferences.Preferences, slot: string): boolean {
     records = parsed;
     rebuildIndex();
     loadedSlot = slot;
+    savedSeeded = (p.getSync(savedSeedKey(slot), false) as boolean) === true;
     loadState = 'ready';
     return true;
   } catch (e) {
     records = [];
     rebuildIndex();
     loadedSlot = slot;
+    savedSeeded = false;
     loadState = 'error';
     logE(`[Protect] read failed for slot=${slot}: ${e}`);
     return false;
   }
+}
+
+// 一次性将「我的收藏」默认加入当前账号槽位的缓存例外；若已初始化过或已被用户移出，则跳过。
+async function maybeSeedDefaultSavedMessages(p: preferences.Preferences, slot: string): Promise<void> {
+  if (loadState !== 'ready' || savedSeeded || slot !== loadedSlot) {
+    return;
+  }
+  if (seedingPromise !== null) {
+    return seedingPromise;
+  }
+  const selfId: number = resolveSelfId();
+  if (selfId <= 0) {
+    return;
+  }
+  const task: Promise<void> = (async (): Promise<void> => {
+    try {
+      if (loadState !== 'ready' || savedSeeded || slot !== loadedSlot) {
+        return;
+      }
+      const alreadyHas: boolean = idSet.has(selfId);
+      let next: ProtectedGroupRecord[] = records;
+      if (!alreadyHas) {
+        const defaultRec: ProtectedGroupRecord | null =
+          buildDefaultSavedMessagesRecord(selfId, str('cl_saved_messages'), Date.now());
+        if (defaultRec === null) {
+          return;
+        }
+        next = addProtectedGroups(records, [defaultRec]);
+        p.putSync(slotKey(slot), serializeProtectedGroups(next));
+      } else {
+        const updated: ProtectedGroupRecord[] = updateProtectedGroupMeta(
+          records, selfId, str('cl_saved_messages'), '', 0, false, false, true, true
+        );
+        if (updated !== records) {
+          next = updated;
+          p.putSync(slotKey(slot), serializeProtectedGroups(next));
+        }
+      }
+      p.putSync(savedSeedKey(slot), true);
+      await p.flush();
+      if (slot !== loadedSlot || loadState !== 'ready') {
+        return;
+      }
+      const changed: boolean = next !== records;
+      records = next;
+      rebuildIndex();
+      savedSeeded = true;
+      if (changed) {
+        notify();
+      }
+      logI(`[Protect] seeded default Saved Messages for slot=${slot} chatId=${selfId} already=${alreadyHas}`);
+    } catch (e) {
+      logW(`[Protect] seed default Saved Messages failed: ${e}`);
+    } finally {
+      seedingPromise = null;
+    }
+  })();
+  seedingPromise = task;
+  return task;
 }
 
 function syncSlotIfNeeded(): void {
@@ -98,6 +180,11 @@ export function ensureProtectedChats(context: common.Context, forceReload: boole
   if (prefs !== null && !forceReload) {
     syncSlotIfNeeded();
     if (loadState === 'ready') {
+      const currentPrefs: preferences.Preferences = prefs;
+      const currentSlot: string = loadedSlot;
+      if (!savedSeeded) {
+        return maybeSeedDefaultSavedMessages(currentPrefs, currentSlot).then((): boolean => true);
+      }
       return Promise.resolve(true);
     }
   }
@@ -110,11 +197,14 @@ export function ensureProtectedChats(context: common.Context, forceReload: boole
     notify();
   }
   const task: Promise<boolean> = preferences.getPreferences(context, STORE_NAME).then(
-    (p: preferences.Preferences): boolean => {
+    async (p: preferences.Preferences): Promise<boolean> => {
       prefs = p;
       const slot: string = activeSlot();
       const ok: boolean = loadFromPrefsSync(p, slot);
       loadingPromise = null;
+      if (ok && !savedSeeded) {
+        await maybeSeedDefaultSavedMessages(p, slot);
+      }
       notify();
       logI(`[Protect] loaded slot=${slot} ok=${ok} count=${records.length}`);
       return ok;
@@ -250,30 +340,39 @@ export async function removeProtectedGroupPersistent(
     if (loadState !== 'ready') { return false; }
   }
   const next: ProtectedGroupRecord[] = removeProtectedGroup(records, chatId);
+  const removedIsSaved: boolean = chatId === resolveSelfId() ||
+    records.some((r: ProtectedGroupRecord): boolean => r.chatId === chatId && r.isSavedMessages === true);
   try {
     prefs.putSync(slotKey(slot), serializeProtectedGroups(next));
+    if (removedIsSaved) {
+      prefs.putSync(savedSeedKey(slot), true);
+    }
     await prefs.flush();
   } catch (e) {
     logE(`[Protect] removeProtectedGroup flush failed: ${e}`);
     return false;
   }
   records = next;
+  if (removedIsSaved) {
+    savedSeeded = true;
+  }
   rebuildIndex();
   notify();
-  logI(`[Protect] removed group=${chatId}, total=${records.length}`);
+  logI(`[Protect] removed chat=${chatId}, total=${records.length}`);
   return true;
 }
 
-// 群改名、成员数变更或归档时静默同步展示字段，绝不解除按 ID 绑定的保护规则。
+// 会话改名、成员数变更或归档时静默同步展示字段，绝不解除按 ID 绑定的保护规则。
 export function syncProtectedGroupMetadata(
-  chatId: number, title: string, avatarPath: string, memberCount: number, isArchived: boolean
+  chatId: number, title: string, avatarPath: string, memberCount: number, isArchived: boolean,
+  isChannel?: boolean, isPrivate?: boolean, isSavedMessages?: boolean
 ): void {
   syncSlotIfNeeded();
   if (loadState !== 'ready' || !idSet.has(chatId) || prefs === null) {
     return;
   }
   const next: ProtectedGroupRecord[] = updateProtectedGroupMeta(
-    records, chatId, title, avatarPath, memberCount, isArchived
+    records, chatId, title, avatarPath, memberCount, isArchived, isChannel, isPrivate, isSavedMessages
   );
   if (next === records) {
     return;

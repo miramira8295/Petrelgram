@@ -3,7 +3,7 @@
 [English](README.md) · [简体中文](README.zh-CN.md) · [Русский](README.ru.md) · **Français**
 
 [![Telegram](https://img.shields.io/badge/Telegram-Rejoindre%20le%20groupe-26A5E4?style=flat&logo=telegram&logoColor=white)](https://t.me/+khkR9mLZyoliODFl)
-[![Release](https://img.shields.io/github/v/release/miramira8295/Petrelgram?style=flat)](https://github.com/miramira8295/Petrelgram/releases)
+[![Release](https://img.shields.io/github/v/release/miramira8295/Petrel?style=flat)](https://github.com/miramira8295/Petrel/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 
 Un **client Telegram non officiel et open source pour HarmonyOS NEXT**, écrit en

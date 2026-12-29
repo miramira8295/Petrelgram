@@ -5,7 +5,7 @@ import {
 import { ChatBackgroundState, emptyChatBackground, parseSnapshot } from '../../store/ChatBackgroundStore';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
-import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
+import { adaptivePopupSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { EDGE_OVERLAY_VP } from '../../util/scrollEdgeBlur';
 import {
   EDGE_BLUR_ON_DEFAULT, KEY_EDGE_BLUR_ON
@@ -338,7 +338,7 @@ export struct AppearanceChatListPage {
       .height('100%')
       .bindSheet($$this.opacitySheetOpen, this.opacitySheetBuilder(), {
         height: SheetSize.FIT_CONTENT,
-        preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+        preferType: adaptivePopupSheetPreferTypeByWidth(this.screenW),
         enableHoverMode: true,
         showClose: false,
         dragBar: true,

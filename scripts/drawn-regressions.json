@@ -218,5 +218,6 @@
   "test-search-review-fixes.mjs",
   "test-appearance-v8.mjs",
   "test-music-v8.mjs",
-  "test-emoji-drawer-v8.mjs"
+  "test-emoji-drawer-v8.mjs",
+  "test-foldable-full-adapt.mjs"
 ]

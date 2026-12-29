@@ -3,6 +3,7 @@ import { musicDurationLabel, MusicTrack, trackKeyOf } from '../../util/musicTrac
 import { musicDividerColor } from '../../util/musicCenterStyle';
 import { SystemGlassSurface } from '../chat/SystemGlassSurface';
 import { MUSIC_ROW_REMOVE, MusicTrackRow, musicRowKey } from './MusicTrackRow';
+import { AdaptiveConfirmPopover } from '../common/AdaptiveConfirmPopover';
 import { COLOR_ON_PRIMARY, COLOR_PRIMARY, COLOR_TEXT_PRIMARY, COLOR_TEXT_SECONDARY } from '../../util/theme';
 import { str } from '../../util/strings';
 import { MusicCollectionMosaic } from './MusicCollectionMosaic';
@@ -156,20 +157,34 @@ export struct MusicCollectionDetailView {
         .width('100%');
       }
 
-      // 底部居中红色删除文字按钮
-      Row({ space: 6 }) {
-        SymbolGlyph($r('sys.symbol.trash')).fontSize(16).fontColor([$r('app.color.dc_err')]);
-        Text($r('app.string.mc_delete_collection'))
-          .fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.dc_err'));
-      }
-      .height(45)
-      .padding({ left: 16, right: 16 })
-      .margin({ top: 20 })
-      .justifyContent(FlexAlign.Center)
-      .alignItems(VerticalAlign.Center)
-      .onClick((): void => { this.onDelete(); });
+      // 底部居中红色删除文字按钮：大屏（md/lg/xl）自动使用跟手 PopoverDialog，窄屏走居中确认弹框。
+      AdaptiveConfirmPopover({
+        title: $r('app.string.mc_delete_collection'),
+        message: this.collection.name,
+        cancelText: $r('app.string.cancel'),
+        confirmText: $r('app.string.delete'),
+        destructive: true,
+        onConfirm: (): void => { this.onDelete(); },
+        trigger: (): void => {
+          this.deleteTriggerButton();
+        }
+      })
+      .margin({ top: 20 });
     }
     .width('100%')
     .alignItems(HorizontalAlign.Center);
+  }
+
+  @Builder
+  private deleteTriggerButton(): void {
+    Row({ space: 6 }) {
+      SymbolGlyph($r('sys.symbol.trash')).fontSize(16).fontColor([$r('app.color.dc_err')]);
+      Text($r('app.string.mc_delete_collection'))
+        .fontSize(15).fontWeight(FontWeight.Medium).fontColor($r('app.color.dc_err'));
+    }
+    .height(45)
+    .padding({ left: 16, right: 16 })
+    .justifyContent(FlexAlign.Center)
+    .alignItems(VerticalAlign.Center);
   }
 }

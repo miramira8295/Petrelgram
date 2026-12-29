@@ -1,4 +1,4 @@
-// 群缓存「永不清除」例外名单的纯函数模型（零 ArkUI / Preferences 依赖，可完整单元测试）。
+// 会话缓存「永不清除」例外名单的纯函数模型（零 ArkUI / Preferences 依赖，可完整单元测试）。
 
 export interface ProtectedGroupRecord {
   chatId: number;
@@ -6,13 +6,36 @@ export interface ProtectedGroupRecord {
   avatarPath: string;
   memberCount: number;
   isArchived: boolean;
+  isChannel?: boolean;
+  isPrivate?: boolean;
+  isSavedMessages?: boolean;
   addedAt: number;
 }
 
 export type ProtectedLoadState = 'loading' | 'ready' | 'error';
 
+// 支持私聊（含「我的收藏」与 Bot）、普通群、超级群与频道；仅排除加密私聊（secret）。
 export function isEligibleProtectedGroupKind(kind: string): boolean {
-  return kind === 'basicGroup' || kind === 'supergroup';
+  return kind === 'basicGroup' || kind === 'supergroup' || kind === 'channel' || kind === 'private';
+}
+
+export function buildDefaultSavedMessagesRecord(
+  selfId: number, title: string, nowMs: number
+): ProtectedGroupRecord | null {
+  if (!Number.isFinite(selfId) || selfId <= 0) {
+    return null;
+  }
+  return {
+    chatId: Math.trunc(selfId),
+    title,
+    avatarPath: '',
+    memberCount: 0,
+    isArchived: false,
+    isChannel: false,
+    isPrivate: true,
+    isSavedMessages: true,
+    addedAt: Number.isFinite(nowMs) && nowMs > 0 ? Math.floor(nowMs) : 0
+  };
 }
 
 function validChatId(id: number): boolean {
@@ -26,6 +49,9 @@ export function copyProtectedGroupRecord(r: ProtectedGroupRecord): ProtectedGrou
     avatarPath: r.avatarPath,
     memberCount: r.memberCount,
     isArchived: r.isArchived,
+    isChannel: r.isChannel === true,
+    isPrivate: r.isPrivate === true,
+    isSavedMessages: r.isSavedMessages === true,
     addedAt: r.addedAt
   };
 }
@@ -69,6 +95,9 @@ export function parseProtectedGroups(json: string): ProtectedGroupRecord[] | nul
         memberCount: membersRaw !== undefined && Number.isFinite(membersRaw) && membersRaw > 0
           ? Math.floor(membersRaw) : 0,
         isArchived: (raw['isArchived'] as boolean | undefined) === true,
+        isChannel: (raw['isChannel'] as boolean | undefined) === true,
+        isPrivate: (raw['isPrivate'] as boolean | undefined) === true,
+        isSavedMessages: (raw['isSavedMessages'] as boolean | undefined) === true,
         addedAt: addedRaw !== undefined && Number.isFinite(addedRaw) && addedRaw > 0
           ? Math.floor(addedRaw) : 0
       });
@@ -106,6 +135,9 @@ export function addProtectedGroups(
         avatarPath: item.avatarPath !== '' ? item.avatarPath : existing.avatarPath,
         memberCount: item.memberCount > 0 ? item.memberCount : existing.memberCount,
         isArchived: item.isArchived,
+        isChannel: item.isChannel !== undefined ? item.isChannel : (existing.isChannel === true),
+        isPrivate: item.isPrivate !== undefined ? item.isPrivate : (existing.isPrivate === true),
+        isSavedMessages: item.isSavedMessages !== undefined ? item.isSavedMessages : (existing.isSavedMessages === true),
         addedAt: existing.addedAt > 0 ? existing.addedAt : item.addedAt
       });
     } else {
@@ -135,7 +167,10 @@ export function updateProtectedGroupMeta(
   title: string,
   avatarPath: string,
   memberCount: number,
-  isArchived: boolean
+  isArchived: boolean,
+  isChannel?: boolean,
+  isPrivate?: boolean,
+  isSavedMessages?: boolean
 ): ProtectedGroupRecord[] {
   let changed: boolean = false;
   const next: ProtectedGroupRecord[] = list.map((r: ProtectedGroupRecord): ProtectedGroupRecord => {
@@ -143,8 +178,14 @@ export function updateProtectedGroupMeta(
     const nextTitle: string = title !== '' ? title : r.title;
     const nextAvatar: string = avatarPath !== '' ? avatarPath : r.avatarPath;
     const nextMembers: number = memberCount > 0 ? memberCount : r.memberCount;
+    const nextChannel: boolean = isChannel !== undefined ? isChannel : (r.isChannel === true);
+    const nextPrivate: boolean = isPrivate !== undefined ? isPrivate : (r.isPrivate === true);
+    const nextSaved: boolean = isSavedMessages !== undefined ? isSavedMessages : (r.isSavedMessages === true);
     if (nextTitle === r.title && nextAvatar === r.avatarPath &&
-      nextMembers === r.memberCount && isArchived === r.isArchived) {
+      nextMembers === r.memberCount && isArchived === r.isArchived &&
+      nextChannel === (r.isChannel === true) &&
+      nextPrivate === (r.isPrivate === true) &&
+      nextSaved === (r.isSavedMessages === true)) {
       return r;
     }
     changed = true;
@@ -154,6 +195,9 @@ export function updateProtectedGroupMeta(
       avatarPath: nextAvatar,
       memberCount: nextMembers,
       isArchived,
+      isChannel: nextChannel,
+      isPrivate: nextPrivate,
+      isSavedMessages: nextSaved,
       addedAt: r.addedAt
     };
   });

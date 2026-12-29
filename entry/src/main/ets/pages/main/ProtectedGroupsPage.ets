@@ -33,6 +33,9 @@ interface ProtectedGroupRow {
   avatarPath: string;
   memberCount: number;
   isArchived: boolean;
+  isChannel: boolean;
+  isPrivate: boolean;
+  isSavedMessages: boolean;
   cacheBytes: number;
 }
 
@@ -92,19 +95,27 @@ struct ProtectedGroupsPage {
 
   private syncMetadataFromChatStore(): void {
     const store = getChatStore();
+    const selfId: number = store.selfUserId();
     const list: ProtectedGroupRecord[] = protectedGroups();
     for (let i: number = 0; i < list.length; i++) {
       const rec = list[i];
       const entry: ChatEntry | undefined = store.entryOf(rec.chatId);
-      if (entry === undefined) { continue; }
-      const members: number = store.supergroupMemberCount(rec.chatId);
-      const archived: boolean = store.isArchived(rec.chatId);
+      const isSaved: boolean = (entry !== undefined && entry.isSavedMessages) ||
+        rec.isSavedMessages === true || (selfId > 0 && rec.chatId === selfId);
+      if (entry === undefined && !isSaved) { continue; }
+      const isPrivate: boolean = isSaved || (entry !== undefined ? entry.kind === 'private' : rec.isPrivate === true);
+      const isChannel: boolean = !isPrivate && (entry !== undefined ? entry.kind === 'channel' : rec.isChannel === true);
+      const members: number = isPrivate ? 0 : store.supergroupMemberCount(rec.chatId);
+      const archived: boolean = entry !== undefined ? store.isArchived(rec.chatId) : rec.isArchived;
       syncProtectedGroupMetadata(
         rec.chatId,
-        entry.title !== '' ? entry.title : rec.title,
-        entry.avatarPath !== '' ? entry.avatarPath : rec.avatarPath,
+        isSaved ? str('cl_saved_messages') : (entry !== undefined && entry.title !== '' ? entry.title : rec.title),
+        isSaved ? '' : (entry !== undefined && entry.avatarPath !== '' ? entry.avatarPath : rec.avatarPath),
         members > 0 ? members : rec.memberCount,
-        archived
+        archived,
+        isChannel,
+        isPrivate,
+        isSaved
       );
     }
   }
@@ -135,18 +146,26 @@ struct ProtectedGroupsPage {
 
   private rebuildRows(): void {
     const store = getChatStore();
+    const selfId: number = store.selfUserId();
     const needle: string = this.query.trim().toLowerCase();
     const rows: ProtectedGroupRow[] = [];
     for (let i: number = 0; i < this.allGroups.length; i++) {
       const rec = this.allGroups[i];
       const entry: ChatEntry | undefined = store.entryOf(rec.chatId);
-      const title: string = entry !== undefined && entry.title !== ''
-        ? entry.title : (rec.title !== '' ? rec.title : str('storage_untitled_chat'));
+      const isSaved: boolean = (entry !== undefined && entry.isSavedMessages) ||
+        rec.isSavedMessages === true || (selfId > 0 && rec.chatId === selfId);
+      const title: string = isSaved
+        ? str('cl_saved_messages')
+        : (entry !== undefined && entry.title !== ''
+          ? entry.title : (rec.title !== '' ? rec.title : str('storage_untitled_chat')));
       if (needle !== '' && title.toLowerCase().indexOf(needle) < 0) {
         continue;
       }
-      const avatarPath: string = entry !== undefined && entry.avatarPath !== '' ? entry.avatarPath : rec.avatarPath;
-      const memberCount: number = store.supergroupMemberCount(rec.chatId) || rec.memberCount;
+      const isPrivate: boolean = isSaved || (entry !== undefined ? entry.kind === 'private' : (rec.isPrivate === true));
+      const isChannel: boolean = !isPrivate && (entry !== undefined ? entry.kind === 'channel' : (rec.isChannel === true));
+      const avatarPath: string = isSaved
+        ? '' : (entry !== undefined && entry.avatarPath !== '' ? entry.avatarPath : rec.avatarPath);
+      const memberCount: number = isPrivate ? 0 : (store.supergroupMemberCount(rec.chatId) || rec.memberCount);
       const isArchived: boolean = entry !== undefined ? store.isArchived(rec.chatId) : rec.isArchived;
       rows.push({
         chatId: rec.chatId,
@@ -155,6 +174,9 @@ struct ProtectedGroupsPage {
         avatarPath,
         memberCount,
         isArchived,
+        isChannel,
+        isPrivate,
+        isSavedMessages: isSaved,
         cacheBytes: this.sizeByChat.get(rec.chatId) ?? -1
       });
     }
@@ -163,7 +185,7 @@ struct ProtectedGroupsPage {
       rows,
       rows.map((r: ProtectedGroupRow): string => `${r.chatId}`),
       rows.map((r: ProtectedGroupRow): string =>
-        `${r.chatId}|${r.title}|${r.avatarPath}|${r.memberCount}|${r.isArchived ? 1 : 0}|${r.cacheBytes}`)
+        `${r.chatId}|${r.title}|${r.avatarPath}|${r.memberCount}|${r.isArchived ? 1 : 0}|${r.isChannel ? 1 : 0}|${r.isPrivate ? 1 : 0}|${r.isSavedMessages ? 1 : 0}|${r.cacheBytes}`)
     );
   }
 
@@ -191,6 +213,9 @@ struct ProtectedGroupsPage {
     params['avatarPath'] = row.avatarPath;
     params['memberCount'] = row.memberCount;
     params['isArchived'] = row.isArchived;
+    params['isChannel'] = row.isChannel;
+    params['isPrivate'] = row.isPrivate;
+    params['isSavedMessages'] = row.isSavedMessages;
     this.getUIContext().getRouter().pushUrl({
       url: 'pages/main/GroupCacheDetailPage',
       params
@@ -201,7 +226,14 @@ struct ProtectedGroupsPage {
 
   private subtitleOf(row: ProtectedGroupRow): string {
     const parts: string[] = [];
-    if (row.memberCount > 0) {
+    if (row.isChannel) {
+      parts.push(str('chat_header_kind_channel'));
+      if (row.memberCount > 0) {
+        parts.push(str('subtitle_subscribers', `${row.memberCount}`));
+      }
+    } else if (row.isPrivate || row.isSavedMessages) {
+      parts.push(str('folder_icon_private'));
+    } else if (row.memberCount > 0) {
       parts.push(str('pg_members_count', row.memberCount));
     }
     if (row.isArchived) {
@@ -406,7 +438,8 @@ struct ProtectedGroupsPage {
                       avatarPath: row.avatarPath,
                       initials: row.initials,
                       colorSeed: row.chatId,
-                      avatarSize: 46
+                      avatarSize: 46,
+                      savedMessages: row.isSavedMessages
                     });
                     Column({ space: 3 }) {
                       Text(row.title)
@@ -435,7 +468,7 @@ struct ProtectedGroupsPage {
                 .onClick((): void => { this.openGroupDetail(row); });
               }, (row: ProtectedGroupRow, index: number): string =>
                 guardKey(this.rowsData.keyTableId, index,
-                  `${row.chatId}|${row.title}|${row.avatarPath}|${row.memberCount}|${row.isArchived ? 1 : 0}|${row.cacheBytes}`));
+                  `${row.chatId}|${row.title}|${row.avatarPath}|${row.memberCount}|${row.isArchived ? 1 : 0}|${row.isChannel ? 1 : 0}|${row.isPrivate ? 1 : 0}|${row.isSavedMessages ? 1 : 0}|${row.cacheBytes}`));
             }
             .divider({ strokeWidth: '1px', color: COLOR_DIVIDER, startMargin: 72 })
             .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() })

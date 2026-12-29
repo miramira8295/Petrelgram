@@ -18782,7 +18782,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "已自动跳过 %d 项受保护的群缓存"
+      "value": "已自动跳过 %d 项受保护的缓存"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -18806,7 +18806,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "所属群已设为永不清除，移出例外后才能删除"
+      "value": "所属会话已设为永不清除，移出例外后才能删除"
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18830,7 +18830,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d 个例外群的缓存与已存本地的文件均已保留"
+      "value": "%d 个例外的缓存与已存本地的文件均已保留"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18854,7 +18854,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "所有非例外群的缓存文件"
+      "value": "所有非例外会话的缓存文件"
     },
     {
       "name": "dc_clear_reverify",
@@ -18862,7 +18862,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "例外群名单已发生变化，请重新核对本次清理范围后再继续。"
+      "value": "例外名单已发生变化，请重新核对本次清理范围后再继续。"
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18878,11 +18878,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "这份文件同时来自受保护的群「%s」，为避免误删，无法直接清除缓存。"
+      "value": "这份文件同时来自受保护的「%s」，为避免误删，无法直接清除缓存。"
     },
     {
       "name": "dc_conflict_manage",
-      "value": "管理例外群"
+      "value": "管理缓存例外"
     },
     {
       "name": "dc_conflict_title",
@@ -18894,7 +18894,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "管理例外群"
+      "value": "管理缓存例外"
     },
     {
       "name": "dc_offline_banner",
@@ -18906,11 +18906,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "普通缓存上限 %s，例外群单独保留，总占用可超过上限"
+      "value": "普通缓存上限 %s，例外单独保留，总占用可超过上限"
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "将来源群设为永不清除"
+      "value": "将来源设为永不清除"
     },
     {
       "name": "dc_selected_suffix",
@@ -18938,7 +18938,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "添加例外群"
+      "value": "添加例外"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18946,19 +18946,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "个群"
+      "value": "个会话"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "请选择群组"
+      "value": "请选择会话"
     },
     {
       "name": "pg_add_title",
-      "value": "添加例外群"
+      "value": "添加例外"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "已添加 %d 个例外群"
+      "value": "已添加 %d 个例外"
     },
     {
       "name": "pg_already_added",
@@ -18970,7 +18970,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "无法读取例外群名单，已暂停清理与删除"
+      "value": "无法读取例外名单，已暂停清理与删除"
     },
     {
       "name": "pg_count_short",
@@ -18978,11 +18978,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "个例外群"
+      "value": "个例外"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "该群后续缓存的文件都会自动受到保护。"
+      "value": "该会话后续缓存的文件都会自动受到保护。"
     },
     {
       "name": "pg_detail_empty_title",
@@ -18990,15 +18990,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "群缓存详情"
+      "value": "缓存详情"
     },
     {
       "name": "pg_empty_sub",
-      "value": "把需要长期离线保留资料的群组加进来，清理缓存时将始终跳过。"
+      "value": "把需要长期离线保留资料的私聊、群组或频道加进来，清理缓存时将始终跳过。"
     },
     {
       "name": "pg_empty_title",
-      "value": "还没有例外群"
+      "value": "还没有缓存例外"
     },
     {
       "name": "pg_enabled_toast",
@@ -19006,15 +19006,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "当前群缓存"
+      "value": "当前缓存"
     },
     {
       "name": "pg_hero_sub",
-      "value": "手动清理缓存、批量删除和自动缓存上限都会跳过这些群组（不含私聊与频道）。"
+      "value": "手动清理缓存、批量删除和自动缓存上限都会跳过这些会话（支持私聊、群组与频道，不含加密私聊；默认包含我的收藏）。"
     },
     {
       "name": "pg_hero_title",
-      "value": "永不清除的群缓存"
+      "value": "永不清除的缓存"
     },
     {
       "name": "pg_keep_protected",
@@ -19022,11 +19022,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "为防止误删受保护的群缓存，已暂时禁用缓存清理和删除操作，请重试读取。"
+      "value": "为防止误删受保护的缓存，已暂时禁用缓存清理和删除操作，请重试读取。"
     },
     {
       "name": "pg_load_error_title",
-      "value": "无法读取例外群名单"
+      "value": "无法读取例外名单"
     },
     {
       "name": "pg_members_count",
@@ -19038,11 +19038,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "清理缓存与缓存上限都会跳过此群"
+      "value": "清理缓存与缓存上限都会跳过此会话"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "暂无可添加的群组"
+      "value": "暂无可添加的会话"
     },
     {
       "name": "pg_none_short",
@@ -19050,11 +19050,11 @@
     },
     {
       "name": "pg_ordinary_limit_short_sub",
-      "value": "仅作用于非例外群，例外群单独保留"
+      "value": "仅作用于非例外会话，例外单独保留"
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "仅作用于非例外群；例外群单独保留，总占用可超过此上限。"
+      "value": "仅作用于非例外会话；例外单独保留，总占用可超过此上限。"
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -19074,7 +19074,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "移出后不会立即删除现有文件，但该群缓存将重新参与手动清理和普通缓存上限管理。"
+      "value": "移出后不会立即删除现有文件，但该会话缓存将重新参与手动清理和普通缓存上限管理。"
     },
     {
       "name": "pg_remove_confirm_title",
@@ -19082,7 +19082,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "已移出例外群"
+      "value": "已移出例外"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -19094,11 +19094,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "搜索群组"
+      "value": "搜索会话"
     },
     {
       "name": "pg_title",
-      "value": "例外群"
+      "value": "缓存例外"
     },
     {
       "name": "banner_mention_badge",
@@ -19635,6 +19635,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "识别单手握持方向，自动调整聊天回到底部按钮与悬浮底栏位置"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "独立聊天窗口"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "未指定会话"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "未读消息"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "在外屏或桌面快速查看未读消息"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "未读消息"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "手写涂鸦"
+    },
+    {
+      "name": "hw_done",
+      "value": "完成"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "画布为空，请先书写或绘制"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "导出涂鸦失败"
     }
   ]
 }

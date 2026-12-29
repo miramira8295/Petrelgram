@@ -3,6 +3,7 @@ import { computePinnedBoundaries, isNarrowChatListWidth } from '../../util/chatR
 import { FOLDER_TAGS_ENABLED, FolderInfo } from '../../store/FolderStore';
 import { ChatListSubscription } from '../../store/ChatListSubscription';
 import { homeCardMarginVp } from '../../util/pageMargin';
+import { computeListRestoreIndex } from '../../util/foldContinuity';
 import {
   HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
@@ -67,9 +68,27 @@ export struct ChatListView {
   @StorageProp('screenWidthVp') private screenW: number = 360;
   @StorageProp('screenHeightVp') private screenH: number = 780;
   // 系统断点（util/layoutBreakpoint）：分栏判据读它，不再按窗口宽高自己算。
-  @StorageProp(KEY_WIDTH_BREAKPOINT) widthBp: number = WIDTH_BP_SM;
-  @StorageProp(KEY_HEIGHT_BREAKPOINT) heightBp: number = HEIGHT_BP_LG;
-  @StorageProp(KEY_WINDOW_PORTRAIT) windowPortrait: boolean = true;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) @Watch('onFoldLayoutChanged') widthBp: number = WIDTH_BP_SM;
+  @StorageProp(KEY_HEIGHT_BREAKPOINT) @Watch('onFoldLayoutChanged') heightBp: number = HEIGHT_BP_LG;
+  @StorageProp(KEY_WINDOW_PORTRAIT) @Watch('onFoldLayoutChanged') windowPortrait: boolean = true;
+  private foldRestoreTimer: number = -1;
+
+  private onFoldLayoutChanged(): void {
+    const target: number = computeListRestoreIndex(this.firstVisibleIndex, this.chats.length, 0);
+    if (target < 0) {
+      return;
+    }
+    if (this.foldRestoreTimer !== -1) {
+      clearTimeout(this.foldRestoreTimer);
+    }
+    this.foldRestoreTimer = setTimeout((): void => {
+      this.foldRestoreTimer = -1;
+      const idx: number = computeListRestoreIndex(this.firstVisibleIndex, this.chats.length, 0);
+      if (idx >= 0) {
+        this.listScroller.scrollToIndex(idx, false, ScrollAlign.START);
+      }
+    }, 48);
+  }
   @StorageProp(KEY_FORCE_SINGLE_COLUMN) private forceSingleColumn: boolean = false;
   // 行滑动操作的开关（交互设置）。关着时不挂 swipeAction，横向手势留给切文件夹。
   @StorageProp(KEY_ROW_SWIPE_ACTIONS) rowSwipeEnabled: boolean = false;
@@ -660,6 +679,10 @@ export struct ChatListView {
   }
 
   aboutToDisappear(): void {
+    if (this.foldRestoreTimer !== -1) {
+      clearTimeout(this.foldRestoreTimer);
+      this.foldRestoreTimer = -1;
+    }
     this.rowKeyCache.clear();
     this.active = false;
     if (this.scrollSettleTimer !== -1) {

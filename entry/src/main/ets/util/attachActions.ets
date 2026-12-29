@@ -8,7 +8,7 @@
 // 就是一个点了没反应的格子。
 export const ATTACH_KEYS: string[] = [
   'media', 'file', 'audio', 'videoNote', 'location', 'contact',
-  'poll', 'dice', 'checklist', 'markdown', 'voiceCall', 'videoCall'
+  'poll', 'dice', 'checklist', 'markdown', 'voiceCall', 'videoCall', 'handwrite'
 ];
 
 export interface AttachAction {
@@ -40,12 +40,14 @@ const ORDER: AttachAction[] = [
   { key: 'markdown', icon: 'sys.symbol.doc', label: $r('app.string.compose_markdown_rich'), tint: '#7BC862' },
   { key: 'dice', icon: 'sys.symbol.gamecontroller', label: $r('app.string.cp_dice'), tint: '#FAA774' },
   { key: 'voiceCall', icon: 'sys.symbol.phone_fill', label: $r('app.string.cp_voice_call'), tint: '#31C48D' },
-  { key: 'videoCall', icon: 'sys.symbol.video_fill', label: $r('app.string.cp_video_call'), tint: '#4E8DF5' }
+  { key: 'videoCall', icon: 'sys.symbol.video_fill', label: $r('app.string.cp_video_call'), tint: '#4E8DF5' },
+  { key: 'handwrite', icon: 'sys.symbol.pencil_line', label: $r('app.string.cp_handwrite'), tint: '#9B7BF7' }
 ];
 
-// TDLib 允许群、频道、机器人私聊及收藏夹发投票；普通私聊仍不允许；通话仅限可呼叫的私聊。
+// TDLib 允许群、频道、机器人私聊及收藏夹发投票；普通私聊仍不允许；通话仅限可呼叫的私聊；
+// 手写涂鸦仅在支持 Pen Kit（三折叠 Mate XTs/XT 2、平板等）的设备上显示。
 function allowed(action: AttachAction, isGroup: boolean, isChannel: boolean, privatePollAllowed: boolean,
-  privateCallAllowed: boolean): boolean {
+  privateCallAllowed: boolean, stylusSupported: boolean): boolean {
   if (action.key === 'checklist') { return !isChannel; }
   if (action.key === 'poll') {
     return isGroup || isChannel || privatePollAllowed;
@@ -53,12 +55,15 @@ function allowed(action: AttachAction, isGroup: boolean, isChannel: boolean, pri
   if (action.key === 'voiceCall' || action.key === 'videoCall') {
     return !isGroup && !isChannel && privateCallAllowed;
   }
+  if (action.key === 'handwrite') {
+    return stylusSupported;
+  }
   return true;
 }
 
 // 这个会话能用的格子，按固定顺序。
 export function attachActions(isGroup: boolean, isChannel: boolean, privatePollAllowed: boolean = false,
-  privateCallAllowed: boolean = false): AttachAction[] {
+  privateCallAllowed: boolean = false, stylusSupported: boolean = false): AttachAction[] {
   return ORDER.filter((a: AttachAction): boolean =>
-    allowed(a, isGroup, isChannel, privatePollAllowed, privateCallAllowed));
+    allowed(a, isGroup, isChannel, privatePollAllowed, privateCallAllowed, stylusSupported));
 }

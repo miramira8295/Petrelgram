@@ -56,10 +56,11 @@ interface StorageChatItem {
   size: number;
   count: number;
   isProtected: boolean;
+  isSavedMessages: boolean;
 }
 
 function storageChatKey(item: StorageChatItem): string {
-  return `${item.chatId}_${item.size}_${item.count}_${item.isProtected ? 1 : 0}_${item.title}_${item.avatarPath}`;
+  return `${item.chatId}_${item.size}_${item.count}_${item.isProtected ? 1 : 0}_${item.isSavedMessages ? 1 : 0}_${item.title}_${item.avatarPath}`;
 }
 
 @Entry
@@ -213,8 +214,17 @@ struct StorageUsagePage {
     });
   }
 
+  private isSavedChat(chatId: number): boolean {
+    if (chatId === 0) { return false; }
+    const store = getChatStore();
+    const entry: ChatEntry | undefined = store.entryOf(chatId);
+    const selfId: number = store.selfUserId();
+    return (entry !== undefined && entry.isSavedMessages) || (selfId > 0 && chatId === selfId);
+  }
+
   private titleOf(chatId: number): string {
     if (chatId === 0) { return str('storage_other_chats'); }
+    if (this.isSavedChat(chatId)) { return str('cl_saved_messages'); }
     const entry: ChatEntry | undefined = getChatStore().entryOf(chatId);
     return entry !== undefined && entry.title !== '' ? entry.title : str('storage_untitled_chat');
   }
@@ -226,7 +236,7 @@ struct StorageUsagePage {
   }
 
   private avatarOf(chatId: number): string {
-    if (chatId === 0) { return ''; }
+    if (chatId === 0 || this.isSavedChat(chatId)) { return ''; }
     return getChatStore().entryOf(chatId)?.avatarPath ?? '';
   }
 
@@ -239,7 +249,8 @@ struct StorageUsagePage {
       avatarPath: this.avatarOf(c.chatId),
       size: c.size,
       count: c.count,
-      isProtected: c.chatId !== 0 && isGroupProtected(c.chatId)
+      isProtected: c.chatId !== 0 && isGroupProtected(c.chatId),
+      isSavedMessages: this.isSavedChat(c.chatId)
     }));
     this.chatsData.update(
       items,
@@ -281,8 +292,12 @@ struct StorageUsagePage {
     params['chatId'] = item.chatId;
     params['title'] = item.title;
     params['avatarPath'] = item.avatarPath;
+    const entry: ChatEntry | undefined = store.entryOf(item.chatId);
     params['memberCount'] = store.supergroupMemberCount(item.chatId);
     params['isArchived'] = store.isArchived(item.chatId);
+    params['isChannel'] = entry?.kind === 'channel';
+    params['isPrivate'] = item.isSavedMessages || entry?.kind === 'private';
+    params['isSavedMessages'] = item.isSavedMessages;
     this.getUIContext().getRouter().pushUrl({
       url: 'pages/main/GroupCacheDetailPage',
       params
@@ -511,6 +526,7 @@ struct StorageUsagePage {
             sizeBytes: item.size,
             fileCount: item.count,
             isProtected: item.isProtected,
+            isSavedMessages: item.isSavedMessages,
             busy: this.actionKey === `chat_${item.chatId}`
           });
         }
@@ -701,6 +717,7 @@ struct StorageChatRow {
   @Prop sizeBytes: number = 0;
   @Prop fileCount: number = 0;
   @Prop isProtected: boolean = false;
+  @Prop isSavedMessages: boolean = false;
   @Prop busy: boolean = false;
 
   build() {
@@ -709,7 +726,8 @@ struct StorageChatRow {
         avatarPath: this.avatarPath,
         initials: this.initials,
         colorSeed: this.chatId,
-        avatarSize: 42
+        avatarSize: 42,
+        savedMessages: this.isSavedMessages
       });
       Column({ space: 3 }) {
         Row({ space: 6 }) {

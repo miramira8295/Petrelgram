@@ -18,6 +18,9 @@ import { router } from '@kit.ArkUI';
 //    onWillShow / onShown，旧页随后触发 onHidden。按活跃目的地 token 集合维护可确保
 //    栈内仍有可见页面时标志保持为 true，直到栈内最后一个可见目的地退场才归为 false。
 export const KEY_CHAT_DETAIL_SHOWN: string = 'chatDetailShown';
+// 单栏从 ChatPage 返回列表时给底部 Dock 的独立短门控：只避开退场起步帧与输入栏正面重影，
+// 与 heavy teardown 用的 chatDetailHiding（~600ms 弹簧拖尾 + 36ms 资源回收）解耦。
+export const KEY_CHAT_DETAIL_DOCK_HIDING: string = 'chatDetailDockHiding';
 
 let nextChatDestToken: number = 1;
 const shownChatDests: Set<number> = new Set<number>();

@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "保護されたグループのキャッシュ %d 件をスキップしました"
+      "value": "保護された %d 件のキャッシュを自動でスキップしました"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "このグループは「削除しない」設定で保護されています。削除するには例外から外してください。"
+      "value": "このチャットは削除しない設定です。例外から外してから削除してください"
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "保護されたグループ %d 件のキャッシュと保存済みファイルは保持されました"
+      "value": "%d 件の例外キャッシュとローカル保存済みファイルを保持しました"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "例外グループ以外のすべてのキャッシュファイル"
+      "value": "例外以外のすべてのチャットのキャッシュ"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "例外グループのリストが変更されました。続行する前に消去対象をもう一度ご確認ください。"
+      "value": "例外リストが変更されました。削除範囲を確認してから続行してください。"
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "このファイルは保護されたグループ「%s」にも属しているため、誤削除を防ぐため直接キャッシュを削除できません。"
+      "value": "このファイルは保護対象の「%s」にも属しているため、誤削除防止のため直接クリアできません。"
     },
     {
       "name": "dc_conflict_manage",
-      "value": "例外グループを管理"
+      "value": "キャッシュ例外を管理"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "例外グループを管理"
+      "value": "キャッシュ例外を管理"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "通常キャッシュの上限は %s です。例外グループは別枠で保持されるため、合計使用量が上限を超える場合があります。"
+      "value": "通常キャッシュ上限 %s（例外は別途保持されるため合計が上限を超える場合があります）"
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "元のグループを「削除しない」に設定"
+      "value": "元のチャットを削除しない設定にする"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "例外グループを追加"
+      "value": "例外を追加"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "グループを追加"
+      "value": "件"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "グループを選択"
+      "value": "チャットを選択"
     },
     {
       "name": "pg_add_title",
-      "value": "例外グループを追加"
+      "value": "例外を追加"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "%d 件の例外グループを追加しました"
+      "value": "%d 件の例外を追加しました"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "例外グループを読み込めないため、キャッシュの消去と削除を一時停止しています"
+      "value": "例外リストを読み込めないため削除を一時停止しました"
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "件の例外グループ"
+      "value": "件の例外"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "今後このグループでキャッシュされたファイルは自動的に保護されます。"
+      "value": "このチャットで今後キャッシュされるファイルは自動的に保護されます。"
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "グループキャッシュの詳細"
+      "value": "キャッシュ詳細"
     },
     {
       "name": "pg_empty_sub",
-      "value": "ファイルをオフラインで長期保存したいグループを追加すると、キャッシュ消去時に常にスキップされます。"
+      "value": "オフラインで長期保存したい個人チャット、グループ、チャンネルを追加すると、キャッシュ削除時に常にスキップされます。"
     },
     {
       "name": "pg_empty_title",
-      "value": "例外グループはまだありません"
+      "value": "キャッシュ例外がありません"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "現在のグループキャッシュ"
+      "value": "現在のキャッシュ"
     },
     {
       "name": "pg_hero_sub",
-      "value": "手動でのキャッシュ消去、一括削除、自動キャッシュ上限のいずれからもこれらのグループは除外されます（個人チャットとチャンネルは対象外）。"
+      "value": "手動削除、一括削除、自動キャッシュ上限のすべてでこれらのチャットがスキップされます（個人・グループ・チャンネル対応、シークレットチャットを除く。保存済みメッセージは初期設定で対象）。"
     },
     {
       "name": "pg_hero_title",
-      "value": "削除しないグループキャッシュ"
+      "value": "削除しないキャッシュ"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "保護されたグループキャッシュの誤削除を防ぐため、キャッシュの消去と削除を一時的に無効にしています。再読み込みをお試しください。"
+      "value": "保護されたキャッシュの誤削除を防ぐため、キャッシュのクリアと削除を一時停止しています。再試行してください。"
     },
     {
       "name": "pg_load_error_title",
-      "value": "例外グループのリストを読み込めません"
+      "value": "例外リストを読み込めません"
     },
     {
       "name": "pg_members_count",
@@ -18226,11 +18226,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "キャッシュ消去とキャッシュ上限の対象から除外されます"
+      "value": "キャッシュ削除と上限管理から除外されます"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "追加できるグループはありません"
+      "value": "追加できるチャットがありません"
     },
     {
       "name": "pg_none_short",
@@ -18238,11 +18238,11 @@
     },
     {
       "name": "pg_ordinary_limit_short_sub",
-      "value": "例外以外のチャットにのみ適用（例外グループは別枠保持）"
+      "value": "例外以外のチャットのみに適用"
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "通常のキャッシュにのみ適用されます。例外グループは別枠で保持されるため、合計使用量が上限を超える場合があります。"
+      "value": "通常のキャッシュのみに適用されます。例外は別途保持されるため、合計が上限を超える場合があります。"
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "外しても既存のファイルがすぐに削除されることはありませんが、今後は手動消去と通常キャッシュ上限の対象に戻ります。"
+      "value": "既存ファイルはすぐには削除されませんが、今後は手動削除とキャッシュ上限の対象に戻ります。"
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "例外グループから外しました"
+      "value": "例外から解除しました"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "グループを検索"
+      "value": "チャットを検索"
     },
     {
       "name": "pg_title",
-      "value": "例外グループ"
+      "value": "キャッシュ例外"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "片手の持ち方を検知し、チャットの移動ボタンやフローティング下部バーの位置を自動調整します"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "独立チャットウィンドウ"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "チャットが選択されていません"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "未読メッセージ"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "カバー画面やホーム画面で未読メッセージを素早く確認"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "未読"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "手書き"
+    },
+    {
+      "name": "hw_done",
+      "value": "完了"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "キャンバスが空です。先に描いてください"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "スケッチの書き出しに失敗しました"
     }
   ]
 }

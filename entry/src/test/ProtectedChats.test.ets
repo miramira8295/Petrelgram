@@ -1,8 +1,8 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
-  ProtectedGroupRecord, addProtectedGroups, collectSourceChatIds, isAnySourceChatProtected,
-  isChatIdProtected, isEligibleProtectedGroupKind, otherProtectedSourceChatId, parseProtectedGroups,
-  removeProtectedGroup, serializeProtectedGroups, updateProtectedGroupMeta
+  ProtectedGroupRecord, addProtectedGroups, buildDefaultSavedMessagesRecord, collectSourceChatIds,
+  isAnySourceChatProtected, isChatIdProtected, isEligibleProtectedGroupKind, otherProtectedSourceChatId,
+  parseProtectedGroups, removeProtectedGroup, serializeProtectedGroups, updateProtectedGroupMeta
 } from '../main/ets/util/protectedChatsModel';
 import {
   CACHE_REGISTRY_CAP, CacheRecord, pruneUnprotectedRecords, recordsForChat, upsertCacheRecord
@@ -14,13 +14,19 @@ import {
   CACHE_CLEAR_PROTECTED_CHAT_ERR, buildCacheCleanupRequest
 } from '../main/ets/store/StorageApi';
 
-function makeGroup(chatId: number, title: string, archived: boolean = false): ProtectedGroupRecord {
+function makeGroup(
+  chatId: number, title: string, archived: boolean = false, isChannel: boolean = false,
+  isPrivate: boolean = false, isSavedMessages: boolean = false
+): ProtectedGroupRecord {
   return {
     chatId,
     title,
     avatarPath: '',
-    memberCount: 12,
+    memberCount: isPrivate ? 0 : 12,
     isArchived: archived,
+    isChannel,
+    isPrivate,
+    isSavedMessages,
     addedAt: 1000 + Math.abs(chatId)
   };
 }
@@ -42,28 +48,49 @@ function makeCacheRec(fileId: number, chatId: number, addedAt: number): CacheRec
 
 export default function protectedChatsTest(): void {
   describe('ProtectedChatsModel', () => {
-    it('only basicGroup and supergroup are eligible for cache protection', 0, () => {
+    it('private, basicGroup, supergroup and channel are eligible while secret is excluded', 0, () => {
+      expect(isEligibleProtectedGroupKind('private')).assertTrue();
       expect(isEligibleProtectedGroupKind('basicGroup')).assertTrue();
       expect(isEligibleProtectedGroupKind('supergroup')).assertTrue();
-      expect(isEligibleProtectedGroupKind('private')).assertFalse();
+      expect(isEligibleProtectedGroupKind('channel')).assertTrue();
       expect(isEligibleProtectedGroupKind('secret')).assertFalse();
-      expect(isEligibleProtectedGroupKind('channel')).assertFalse();
       expect(isEligibleProtectedGroupKind('')).assertFalse();
     });
 
-    it('strict parseProtectedGroups returns null on corruption for fail-safe', 0, () => {
+    it('buildDefaultSavedMessagesRecord creates valid Saved Messages exception record', 0, () => {
+      expect(buildDefaultSavedMessagesRecord(0, 'Saved', 1000)).assertNull();
+      expect(buildDefaultSavedMessagesRecord(-10, 'Saved', 1000)).assertNull();
+      const rec = buildDefaultSavedMessagesRecord(777888, 'Saved Messages', 5000);
+      expect(rec !== null).assertTrue();
+      expect(rec!.chatId).assertEqual(777888);
+      expect(rec!.isPrivate === true).assertTrue();
+      expect(rec!.isSavedMessages === true).assertTrue();
+      expect(rec!.isChannel === true).assertFalse();
+    });
+
+    it('strict parseProtectedGroups returns null on corruption for fail-safe and preserves chat kinds', 0, () => {
       expect(parseProtectedGroups('')?.length).assertEqual(0);
       expect(parseProtectedGroups('{broken')).assertNull();
       expect(parseProtectedGroups('{"chatId":-1}')).assertNull();
       expect(parseProtectedGroups('[null]')).assertNull();
       const roundTrip = parseProtectedGroups(serializeProtectedGroups([
-        makeGroup(-1001, 'Design', false),
-        makeGroup(-1002, 'Archive Team', true)
+        makeGroup(-1001, 'Design', false, false, false, false),
+        makeGroup(-1002, 'Archive Channel', true, true, false, false),
+        makeGroup(777, 'Saved Messages', false, false, true, true)
       ]));
       expect(roundTrip !== null).assertTrue();
-      expect(roundTrip!.length).assertEqual(2);
+      expect(roundTrip!.length).assertEqual(3);
       expect(roundTrip![0].chatId).assertEqual(-1001);
+      expect(roundTrip![0].isChannel === true).assertFalse();
       expect(roundTrip![1].isArchived).assertTrue();
+      expect(roundTrip![1].isChannel === true).assertTrue();
+      expect(roundTrip![2].isPrivate === true).assertTrue();
+      expect(roundTrip![2].isSavedMessages === true).assertTrue();
+      const legacy = parseProtectedGroups('[{"chatId":-1003,"title":"Legacy","avatarPath":"","memberCount":5,"isArchived":false,"addedAt":100}]');
+      expect(legacy !== null).assertTrue();
+      expect(legacy![0].isChannel === true).assertFalse();
+      expect(legacy![0].isPrivate === true).assertFalse();
+      expect(legacy![0].isSavedMessages === true).assertFalse();
     });
 
     it('addProtectedGroups deduplicates and updates metadata without dropping existing', 0, () => {

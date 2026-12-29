@@ -27,7 +27,7 @@ import { str } from '../../util/strings';
 import { logE } from '../../util/log';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
 import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
-import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
+import { adaptivePopupSheetPreferType } from '../../util/adaptiveSheet';
 
 const CARD_RADIUS: number = 14;
 const ROW_H: number = 48;
@@ -170,7 +170,7 @@ export struct BubbleColorsCard {
     }
     .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
     .bindSheet($$this.pickerOpen, this.sheet(), {
-      height: SheetSize.FIT_CONTENT, preferType: adaptiveSheetPreferType(this.widthBp), enableHoverMode: true,
+      height: SheetSize.FIT_CONTENT, preferType: adaptivePopupSheetPreferType(this.widthBp), enableHoverMode: true,
       showClose: false, dragBar: true,
       backgroundColor: COLOR_SURFACE,
       // 滑掉面板视同取消。确定/取消按钮先置 pickerCommitted，避免重复覆盖。
@@ -305,7 +305,7 @@ export struct AccentColorCard {
     }
     .width('100%').backgroundColor(COLOR_SURFACE).borderRadius(CARD_RADIUS)
     .bindSheet($$this.pickerOpen, this.sheet(), {
-      height: SheetSize.FIT_CONTENT, preferType: adaptiveSheetPreferType(this.widthBp), enableHoverMode: true,
+      height: SheetSize.FIT_CONTENT, preferType: adaptivePopupSheetPreferType(this.widthBp), enableHoverMode: true,
       showClose: false, dragBar: true,
       backgroundColor: COLOR_SURFACE,
       // 滑掉面板视同取消。确定/取消按钮先置 pickerCommitted，避免重复覆盖。

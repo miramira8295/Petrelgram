@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "%d elementi nella cache dei gruppi protetti verranno ignorati"
+      "value": "Ignorati automaticamente %d elementi protetti"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "Questo gruppo è protetto. Rimuovilo prima dalle eccezioni."
+      "value": "Questa chat è protetta. Rimuovila dalle eccezioni prima di eliminare."
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d gruppi protetti e i file salvati localmente sono stati mantenuti"
+      "value": "La cache di %d eccezioni e i file salvati in locale sono stati mantenuti"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "Tutti i file nella cache al di fuori dei gruppi protetti"
+      "value": "File in cache delle chat non protette"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "I gruppi protetti sono cambiati. Verifica l’ambito di pulizia aggiornato prima di continuare."
+      "value": "L’elenco delle eccezioni è cambiato. Ricontrolla prima di continuare."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "Questo file è condiviso anche nel gruppo protetto «%s» e non può essere eliminato direttamente."
+      "value": "Questo file proviene anche da \"%s\" che è protetto e non può essere rimosso direttamente."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "Gestisci eccezioni"
+      "value": "Gestisci eccezioni cache"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "Gestisci gruppo protetto"
+      "value": "Gestisci eccezioni cache"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "Il limite cache standard è %s. I gruppi protetti sono mantenuti separatamente, quindi lo spazio totale può superare questo limite."
+      "value": "Limite cache normale %s. Le eccezioni restano separate, quindi il totale può superare il limite."
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "Proteggi gruppo di origine (non svuotare mai)"
+      "value": "Non cancellare mai la cache della fonte"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "Aggiungi gruppi protetti"
+      "value": "Aggiungi eccezioni"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "gruppi"
+      "value": "chat"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "Seleziona gruppi"
+      "value": "Seleziona chat"
     },
     {
       "name": "pg_add_title",
-      "value": "Aggiungi gruppi protetti"
+      "value": "Aggiungi eccezioni"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "Aggiunti %d gruppi protetti"
+      "value": "Aggiunte %d eccezioni"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "Impossibile leggere i gruppi protetti. Svuotamento ed eliminazione sono in pausa."
+      "value": "Impossibile leggere le eccezioni. Pulizia ed eliminazione in pausa."
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "gruppi protetti"
+      "value": "eccezioni"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "I file messi nella cache da questo gruppo d’ora in poi saranno protetti automaticamente."
+      "value": "I file memorizzati nella cache di questa chat in futuro saranno protetti automaticamente."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "Dettagli cache del gruppo"
+      "value": "Dettagli cache"
     },
     {
       "name": "pg_empty_sub",
-      "value": "Aggiungi i gruppi di cui vuoi conservare i file offline. Verranno sempre ignorati quando svuoti la cache."
+      "value": "Aggiungi chat private, gruppi o canali di cui vuoi conservare i file offline. Verranno sempre ignorati durante la pulizia della cache."
     },
     {
       "name": "pg_empty_title",
-      "value": "Nessun gruppo protetto"
+      "value": "Nessuna eccezione cache"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "Dimensione cache del gruppo"
+      "value": "Cache attuale"
     },
     {
       "name": "pg_hero_sub",
-      "value": "Lo svuotamento manuale della cache, l’eliminazione multipla e il limite della cache ignoreranno questi gruppi (escluse chat private e canali)."
+      "value": "Pulizia manuale, eliminazione multipla e limite cache ignoreranno queste chat (private, gruppi e canali; escluse le chat segrete; Messaggi salvati inclusi per impostazione predefinita)."
     },
     {
       "name": "pg_hero_title",
-      "value": "Cache dei gruppi mai svuotata"
+      "value": "Cache mai eliminata"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "Per evitare l’eliminazione accidentale delle cache dei gruppi protetti, svuotamento ed eliminazione sono in pausa. Riprova."
+      "value": "Per evitare di eliminare per errore le cache protette, pulizia ed eliminazione sono in pausa. Riprova."
     },
     {
       "name": "pg_load_error_title",
-      "value": "Impossibile leggere i gruppi protetti"
+      "value": "Impossibile leggere le eccezioni"
     },
     {
       "name": "pg_members_count",
@@ -18226,11 +18226,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "Ignorato dalla pulizia manuale e dal limite cache"
+      "value": "Ignorato da pulizia manuale e limite cache"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "Nessun gruppo disponibile"
+      "value": "Nessuna chat idonea"
     },
     {
       "name": "pg_none_short",
@@ -18242,7 +18242,7 @@
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "Si applica solo alla cache standard. I gruppi protetti sono preservati separatamente e la cache totale può superare questo limite."
+      "value": "Si applica solo alla cache normale. Le eccezioni sono conservate separatamente e il totale può superare il limite."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "I file esistenti non verranno eliminati subito, ma questo gruppo tornerà soggetto alla pulizia manuale e al limite cache."
+      "value": "I file esistenti non verranno eliminati subito, ma questa chat tornerà soggetta alla pulizia manuale e al limite cache."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "Rimosso dai gruppi protetti"
+      "value": "Rimosso dalle eccezioni"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "Cerca gruppi"
+      "value": "Cerca chat"
     },
     {
       "name": "pg_title",
-      "value": "Gruppi protetti"
+      "value": "Eccezioni cache"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "Rileva la mano che tiene il dispositivo per spostare automaticamente i pulsanti della chat e la barra inferiore"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "Finestra chat indipendente"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "Nessuna chat selezionata"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "Messaggi non letti"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "Visualizza rapidamente i messaggi non letti sullo schermo esterno o home"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "Non letti"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "Disegno"
+    },
+    {
+      "name": "hw_done",
+      "value": "Fine"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "La tela è vuota, disegna prima qualcosa"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "Impossibile esportare il disegno"
     }
   ]
 }

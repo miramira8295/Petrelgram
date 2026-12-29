@@ -1,4 +1,6 @@
-import { PiPWindow, router } from '@kit.ArkUI';
+import { display, PiPWindow, router } from '@kit.ArkUI';
+import { FOLD_STATUS_UNKNOWN, shouldReopenCameraOnFoldStatus } from '../../util/foldHover';
+import { readFoldStatusSafe } from '../../util/foldHoverRuntime';
 import { abilityAccessCtrl, common, Permissions } from '@kit.AbilityKit';
 import { getCallSession } from '../../tdkit/Globals';
 import { CallSession, CallSnapshot } from '../../services/CallSession';
@@ -39,8 +41,54 @@ struct CallPage {
   private boundRemoteSurface: string = '0';
   private boundLocalSurface: string = '0';
   private releaseBannerQuiet: (() => void) | null = null;
+  private foldModeCallback: ((mode: display.FoldDisplayMode) => void) | null = null;
+  private foldStatusCallback: ((status: display.FoldStatus) => void) | null = null;
+  private lastFoldStatus: number = FOLD_STATUS_UNKNOWN;
+  private foldCameraTimer: number = -1;
+
+  private clearFoldCameraTimer(): void {
+    if (this.foldCameraTimer !== -1) {
+      clearTimeout(this.foldCameraTimer);
+      this.foldCameraTimer = -1;
+    }
+  }
+
+  private scheduleFoldCameraRefresh(): void {
+    const s: CallSnapshot | null = this.snap;
+    if (s === null || s.phase !== 'active' || s.localVideoMode === CALL_VIDEO_OFF) {
+      return;
+    }
+    this.clearFoldCameraTimer();
+    this.foldCameraTimer = setTimeout((): void => {
+      this.foldCameraTimer = -1;
+      getCallSession().refreshLocalCameraOnFold();
+    }, 260);
+  }
 
   aboutToAppear(): void {
+    this.lastFoldStatus = readFoldStatusSafe();
+    try {
+      if (display.isFoldable()) {
+        const onMode = (_mode: display.FoldDisplayMode): void => {
+          this.scheduleFoldCameraRefresh();
+        };
+        this.foldModeCallback = onMode;
+        display.on('foldDisplayModeChange', onMode);
+
+        const onStatus = (status: display.FoldStatus): void => {
+          const nextStatus: number = Number(status);
+          const prevStatus: number = this.lastFoldStatus;
+          this.lastFoldStatus = nextStatus;
+          if (shouldReopenCameraOnFoldStatus(prevStatus, nextStatus)) {
+            this.scheduleFoldCameraRefresh();
+          }
+        };
+        this.foldStatusCallback = onStatus;
+        display.on('foldStatusChange', onStatus);
+      }
+    } catch (e) {
+      logE(`CallPage fold listeners subscribe failed: ${(e as Error).message}`);
+    }
     this.releaseBannerQuiet = acquireBannerQuietReason('call');
     const session: CallSession = getCallSession();
     this.unsub = session.subscribe((s: CallSnapshot): void => {
@@ -80,6 +128,25 @@ struct CallPage {
   }
 
   aboutToDisappear(): void {
+    this.clearFoldCameraTimer();
+    const onMode: ((mode: display.FoldDisplayMode) => void) | null = this.foldModeCallback;
+    this.foldModeCallback = null;
+    if (onMode !== null) {
+      try {
+        display.off('foldDisplayModeChange', onMode);
+      } catch (e) {
+        logE(`CallPage foldDisplayModeChange unsubscribe failed: ${(e as Error).message}`);
+      }
+    }
+    const onStatus: ((status: display.FoldStatus) => void) | null = this.foldStatusCallback;
+    this.foldStatusCallback = null;
+    if (onStatus !== null) {
+      try {
+        display.off('foldStatusChange', onStatus);
+      } catch (e) {
+        logE(`CallPage foldStatusChange unsubscribe failed: ${(e as Error).message}`);
+      }
+    }
     this.releaseBannerQuiet?.();
     this.releaseBannerQuiet = null;
     systemPipManager.unregister('call_page');

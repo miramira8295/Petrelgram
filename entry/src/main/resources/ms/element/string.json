@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "Melangkau %d item cache kumpulan yang dilindungi"
+      "value": "Melangkau %d item dilindungi secara automatik"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "Kumpulan ini dilindungi. Alih keluar daripada pengecualian dahulu."
+      "value": "Sembang ini dilindungi. Keluarkan daripada pengecualian terlebih dahulu."
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d kumpulan yang dilindungi dan fail yang disimpan secara setempat dikekalkan"
+      "value": "Cache daripada %d pengecualian dan fail disimpan tempatan telah dikekalkan"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "Semua fail cache di luar kumpulan yang dilindungi"
+      "value": "Fail cache daripada semua sembang tidak dilindungi"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "Kumpulan yang dilindungi telah berubah. Semak skop pembersihan yang dikemas kini sebelum meneruskan."
+      "value": "Senarai pengecualian telah berubah. Sila semak semula skop sebelum meneruskan."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "Fail ini juga dikongsi dalam kumpulan yang dilindungi \"%s\" dan tidak boleh dipadam secara terus."
+      "value": "Fail ini juga milik \"%s\" yang dilindungi dan tidak boleh dikosongkan terus untuk mengelakkan pemadaman tidak sengaja."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "Urus pengecualian"
+      "value": "Urus pengecualian cache"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "Urus kumpulan yang dilindungi"
+      "value": "Urus pengecualian cache"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "Had cache biasa ialah %s. Kumpulan yang dilindungi disimpan secara berasingan, jadi jumlah penggunaan mungkin melebihi had ini."
+      "value": "Had cache biasa ialah %s. Pengecualian disimpan berasingan, jadi jumlah boleh melebihi had."
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "Lindungi kumpulan sumber (jangan kosongkan)"
+      "value": "Jangan kosongkan cache sumber"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "Tambah Kumpulan Dilindungi"
+      "value": "Tambah Pengecualian"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "kumpulan"
+      "value": "sembang"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "Pilih kumpulan"
+      "value": "Pilih sembang"
     },
     {
       "name": "pg_add_title",
-      "value": "Tambah Kumpulan Dilindungi"
+      "value": "Tambah Pengecualian"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "%d kumpulan dilindungi ditambah"
+      "value": "Menambah %d pengecualian"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "Tidak dapat membaca kumpulan yang dilindungi. Pengosongan dan pemadaman dijeda."
+      "value": "Gagal membaca pengecualian. Pembersihan dan pemadaman dijeda."
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "kumpulan dilindungi"
+      "value": "pengecualian"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "Fail yang di-cache daripada kumpulan ini selepas ini akan dilindungi secara automatik."
+      "value": "Fail yang dicache daripada sembang ini selepas ini akan dilindungi secara automatik."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "Butiran Cache Kumpulan"
+      "value": "Butiran Cache"
     },
     {
       "name": "pg_empty_sub",
-      "value": "Tambah kumpulan yang failnya ingin anda simpan luar talian. Kumpulan ini akan sentiasa dilangkau apabila mengosongkan cache."
+      "value": "Tambah sembang peribadi, kumpulan atau saluran yang failnya ingin disimpan luar talian. Ia akan sentiasa dilangkau apabila mengosongkan cache."
     },
     {
       "name": "pg_empty_title",
-      "value": "Belum ada kumpulan dilindungi"
+      "value": "Tiada pengecualian cache lagi"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "Saiz cache kumpulan"
+      "value": "Cache semasa"
     },
     {
       "name": "pg_hero_sub",
-      "value": "Pengosongan cache manual, pemadaman kelompok dan had saiz cache akan melangkau kumpulan ini (sembang peribadi dan saluran dikecualikan)."
+      "value": "Pembersihan manual, pemadaman pukal dan had cache akan melangkau sembang ini (peribadi, kumpulan dan saluran; kecuali sembang rahsia; Mesej Tersimpan disertakan secara lalai)."
     },
     {
       "name": "pg_hero_title",
-      "value": "Cache kumpulan yang tidak pernah dikosongkan"
+      "value": "Cache tidak pernah dikosongkan"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "Untuk mengelakkan pemadaman tidak sengaja cache kumpulan yang dilindungi, pengosongan dan pemadaman cache dijeda. Sila cuba lagi."
+      "value": "Untuk mengelakkan pemadaman tidak sengaja cache dilindungi, pembersihan dan pemadaman dijeda. Sila cuba lagi."
     },
     {
       "name": "pg_load_error_title",
-      "value": "Tidak dapat membaca kumpulan yang dilindungi"
+      "value": "Gagal membaca pengecualian"
     },
     {
       "name": "pg_members_count",
@@ -18230,7 +18230,7 @@
     },
     {
       "name": "pg_no_groups_available",
-      "value": "Tiada kumpulan layak tersedia"
+      "value": "Tiada sembang yang layak"
     },
     {
       "name": "pg_none_short",
@@ -18238,11 +18238,11 @@
     },
     {
       "name": "pg_ordinary_limit_short_sub",
-      "value": "Terpakai untuk sembang tidak dilindungi sahaja"
+      "value": "Terpakai kepada sembang tidak dilindungi sahaja"
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "Terpakai untuk cache biasa sahaja. Kumpulan yang dilindungi disimpan secara berasingan dan jumlah cache mungkin melebihi had ini."
+      "value": "Terpakai kepada cache biasa sahaja. Pengecualian disimpan berasingan dan jumlah cache mungkin melebihi had ini."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "Fail sedia ada tidak akan dipadam serta-merta, tetapi kumpulan ini akan kembali tertakluk kepada pembersihan manual dan had cache."
+      "value": "Fail sedia ada tidak akan dipadam serta-merta, tetapi sembang ini akan kembali tertakluk pada pembersihan manual dan had cache."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "Dialih keluar daripada kumpulan dilindungi"
+      "value": "Dikeluarkan daripada pengecualian"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "Cari kumpulan"
+      "value": "Cari sembang"
     },
     {
       "name": "pg_title",
-      "value": "Kumpulan Dilindungi"
+      "value": "Pengecualian Cache"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "Kesan tangan yang memegang untuk melaraskan kedudukan butang lompat sembang dan bar tab terapung secara automatik"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "Tetingkap sembang berasingan"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "Tiada sembang dipilih"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "Mesej Belum Dibaca"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "Lihat mesej belum dibaca dengan pantas di skrin luar atau utama"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "Belum dibaca"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "Tulisan tangan"
+    },
+    {
+      "name": "hw_done",
+      "value": "Selesai"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "Kanvas kosong, lukis sesuatu dahulu"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "Gagal mengeksport lakaran"
     }
   ]
 }

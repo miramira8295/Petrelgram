@@ -20,6 +20,7 @@ import {
   HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
 import { isCompactHeightImmersive } from '../../util/wideFoldableAdapt';
+import { computeListRestoreIndex } from '../../util/foldContinuity';
 import { curves } from '@kit.ArkUI';
 import {
   ArchiveRevealGesture, archiveLogicalIndex
@@ -110,9 +111,27 @@ export struct MainTabBody {
   @StorageProp('screenWidthVp') private screenW: number = 360;
   @StorageProp('screenHeightVp') private screenH: number = 780;
   // 系统断点（util/layoutBreakpoint）：分栏判据读它，不再按窗口宽高自己算。
-  @StorageProp(KEY_WIDTH_BREAKPOINT) widthBp: number = WIDTH_BP_SM;
-  @StorageProp(KEY_HEIGHT_BREAKPOINT) heightBp: number = HEIGHT_BP_LG;
-  @StorageProp(KEY_WINDOW_PORTRAIT) windowPortrait: boolean = true;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) @Watch('onFoldLayoutChanged') widthBp: number = WIDTH_BP_SM;
+  @StorageProp(KEY_HEIGHT_BREAKPOINT) @Watch('onFoldLayoutChanged') heightBp: number = HEIGHT_BP_LG;
+  @StorageProp(KEY_WINDOW_PORTRAIT) @Watch('onFoldLayoutChanged') windowPortrait: boolean = true;
+  private foldRestoreTimer: number = -1;
+
+  private onFoldLayoutChanged(): void {
+    const target: number = computeListRestoreIndex(this.firstVisibleIndex, this.chats.length, 1);
+    if (target < 0) {
+      return;
+    }
+    if (this.foldRestoreTimer !== -1) {
+      clearTimeout(this.foldRestoreTimer);
+    }
+    this.foldRestoreTimer = setTimeout((): void => {
+      this.foldRestoreTimer = -1;
+      const idx: number = computeListRestoreIndex(this.firstVisibleIndex, this.chats.length, 1);
+      if (idx >= 0 && !this.listMoving) {
+        this.listScroller.scrollToIndex(idx, false, ScrollAlign.START);
+      }
+    }, 48);
+  }
   // 小方形屏沉浸式浏览的滚动累计（util/immersiveBars）。不是状态变量：只在
   // 「隐藏 / 显示」真的翻转时才写一次 AppStorage，滚动过程中不触发任何重绘。
   private immersive: ImmersiveBarsState = new ImmersiveBarsState();
@@ -427,6 +446,10 @@ export struct MainTabBody {
   }
 
   aboutToDisappear(): void {
+    if (this.foldRestoreTimer !== -1) {
+      clearTimeout(this.foldRestoreTimer);
+      this.foldRestoreTimer = -1;
+    }
     this.archivePositionEpoch++;
     this.archivePositionScheduled = false;
     this.clearArchiveHint();

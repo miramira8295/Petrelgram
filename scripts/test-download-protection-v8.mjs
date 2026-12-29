@@ -43,11 +43,18 @@ check(mainPages.includes('pages/main/ProtectedGroupsPage'), 'ProtectedGroupsPage
 check(mainPages.includes('pages/main/AddProtectedGroupsPage'), 'AddProtectedGroupsPage registered');
 check(mainPages.includes('pages/main/GroupCacheDetailPage'), 'GroupCacheDetailPage registered');
 
-// 5. AddProtectedGroupsPage loads both main and archive, filters eligible group kinds, handles write failure
+// 5. AddProtectedGroupsPage loads both main and archive, filters eligible chat kinds (private/group/channel, excluding secret), seeds Saved Messages once
+const model = read('entry/src/main/ets/util/protectedChatsModel.ets');
+check(model.includes("kind === 'channel'") && model.includes("kind === 'private'"),
+  'protectedChatsModel must allow channel and private kinds');
+check(model.includes('buildDefaultSavedMessagesRecord'), 'protectedChatsModel must provide Saved Messages default helper');
+check(protectedStore.includes('saved_seeded@${slot}'), 'ProtectedChatsStore must track one-time Saved Messages seeding per slot');
 const addPage = read('entry/src/main/ets/pages/main/AddProtectedGroupsPage.ets');
 check(addPage.includes("ensureFullyLoaded('main')") && addPage.includes("ensureFullyLoaded('archive')"),
   'AddProtectedGroupsPage must load main and archive lists');
-check(addPage.includes('isEligibleProtectedGroupKind'), 'AddProtectedGroupsPage must exclude private chats & channels');
+check(addPage.includes('isEligibleProtectedGroupKind'), 'AddProtectedGroupsPage must filter eligible chat kinds');
+check(addPage.includes('FILTER_PRIVATE') && addPage.includes('FILTER_CHANNEL'),
+  'AddProtectedGroupsPage must support private and channel filter chips');
 check(addPage.includes('saveFailed'), 'AddProtectedGroupsPage must preserve selection on save failure');
 
 // 6. DownloadCenterPage & StorageUsagePage sheets, version check, motion & performance

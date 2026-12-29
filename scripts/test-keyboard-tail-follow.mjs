@@ -63,7 +63,7 @@ const timeline = harnessClass('ChatTimelineSession', ['shouldFollowNewTail','ref
   'handleTimelineTouch','handleTimelineWillScroll','handleTimelineDidScroll','handleTimelineScrollStart',
   'handleTimelineScrollStop','handleTimelineAreaChange','invalidateScrollWork',
   'captureComposerResizeAnchor','composerResizeSample','composerResizeRemainder']);
-const library = ['util/bottomFollow','util/atBottom','util/bottomSlot','util/chatBottomDismiss','util/drawerMetrics','util/stackFromEnd','util/liveMessageEntrance','pages/chat/ComposerViewportState','pages/chat/EmojiDrawerState']
+const library = ['util/bottomFollow','util/atBottom','util/bottomSlot','util/chatBottomDismiss','util/drawerMetrics','util/stackFromEnd','util/liveMessageEntrance','util/foldContinuity','pages/chat/ComposerViewportState','pages/chat/EmojiDrawerState']
   .map(rel => read(rel).replace(/^import .*;\s*$/gm,'').replace(/^\s*@(?:Trace|ObservedV2)\s*$/gm,'').replace(/\bexport /g,''))
   .join('\n') + '\nglobalThis.Viewport=ComposerViewportState;globalThis.Drawer=EmojiDrawerState;';
 const js = ts.transpileModule(library + '\n' + input + '\n' + timeline,

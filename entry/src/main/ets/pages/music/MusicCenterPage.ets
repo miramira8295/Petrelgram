@@ -1,5 +1,8 @@
 import { collapseFloatingVideo } from '../../util/floatingVideoRuntime';
 import { common } from '@kit.AbilityKit';
+import { display } from '@kit.ArkUI';
+import { FoldHoverMetrics, NO_FOLD_HOVER } from '../../util/foldHover';
+import { readCurrentFoldHoverMetrics } from '../../util/foldHoverRuntime';
 import { HdsNavDestination } from '@kit.UIDesignKit';
 import { getChatStore, getTdClient } from '../../tdkit/Globals';
 import { MusicLibraryStore } from '../../store/MusicLibraryStore';
@@ -94,8 +97,11 @@ export struct MusicCenterPage {
   @StorageProp(KEY_APP_DARK) private appDark: boolean = false;
   @StorageProp('topSafeHeight') topSafe: number = 0;
   @StorageProp('bottomSafeHeight') bottomSafe: number = 0;
+  @StorageProp('screenHeightVp') @Watch('refreshFoldHover') private screenH: number = 780;
   @StorageLink(KEY_MUSIC_CENTER_ON) centerOn: boolean = true;
 
+  @State private foldHover: FoldHoverMetrics = NO_FOLD_HOVER;
+  private foldStatusCallback: ((status: display.FoldStatus) => void) | null = null;
   @State private tab: number = TAB_PLAY;
   // 列表滚动边缘雾化需要滚动区自身高度。
   @State private listViewH: number = 0;
@@ -150,7 +156,28 @@ export struct MusicCenterPage {
   private chatHits: ChatBotHit[] = [];
   private chatListMessageId: number = 0;
 
+  private refreshFoldHover(): void {
+    try {
+      const uiCtx = this.getUIContext();
+      const winHeightPx: number = uiCtx.vp2px(Math.max(1, this.screenH));
+      this.foldHover = readCurrentFoldHoverMetrics(winHeightPx, (px: number): number => uiCtx.px2vp(px));
+    } catch (_e) {
+      this.foldHover = NO_FOLD_HOVER;
+    }
+  }
+
   aboutToAppear(): void {
+    this.refreshFoldHover();
+    try {
+      if (display.isFoldable()) {
+        const onFoldStatus = (_status: display.FoldStatus): void => {
+          this.refreshFoldHover();
+        };
+        this.foldStatusCallback = onFoldStatus;
+        display.on('foldStatusChange', onFoldStatus);
+      }
+    } catch (_e) {
+    }
     ensureMusicCollections(this.ctx());
     ensureMusicBotSent(this.ctx());
     this.player.setMaterializer((track: MusicTrack): Promise<MusicTrack | null> =>
@@ -175,6 +202,14 @@ export struct MusicCenterPage {
   }
 
   aboutToDisappear(): void {
+    const onFoldStatus: ((status: display.FoldStatus) => void) | null = this.foldStatusCallback;
+    this.foldStatusCallback = null;
+    if (onFoldStatus !== null) {
+      try {
+        display.off('foldStatusChange', onFoldStatus);
+      } catch (_e) {
+      }
+    }
     if (this.botTimer !== -1) { clearTimeout(this.botTimer); this.botTimer = -1; }
     if (this.unsubLibrary !== null) { this.unsubLibrary(); this.unsubLibrary = null; }
     if (this.unsubPlayer !== null) { this.unsubPlayer(); this.unsubPlayer = null; }
@@ -587,7 +622,7 @@ export struct MusicCenterPage {
             onRemove: (trackKey: string): void => {
               removeTrackFromCollectionById(this.detailId, trackKey);
             },
-            onDelete: (): void => { this.sheet = SHEET_DELETE_CONFIRM; }
+            onDelete: (): void => { this.deleteDetail(); }
           });
         }
         .width('100%')
@@ -635,6 +670,9 @@ export struct MusicCenterPage {
           source: this.source,
           centerOn: this.centerOn,
           coverPath: this.coverPath,
+          hoverMode: this.foldHover.isHover,
+          hoverUpperHeightVp: Math.max(160, this.foldHover.upperHeightVp - this.topSafe - 56),
+          hoverCreaseHeightVp: this.foldHover.creaseHeightVp,
           inCollection: this.snapshot.trackKey !== '' && trackInAnyCollection(this.snapshot.trackKey),
           onToggle: (): void => { this.player.toggle(); },
           onPrev: (): void => { this.player.prev(); },

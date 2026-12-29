@@ -23,6 +23,7 @@ import {
 } from '../../util/layoutBreakpoint';
 import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
 import { adaptiveMediaGridColumns, mediaGridColumnsTemplate } from '../../util/wideFoldableAdapt';
+import { computeGridRestoreIndex } from '../../util/foldContinuity';
 import { promptAction, router } from '@kit.ArkUI';
 import { common } from '@kit.AbilityKit';
 import { getTdClient } from '../../tdkit/Globals';
@@ -2716,7 +2717,7 @@ export struct GlobalSearchPage {
       .backgroundColor(Color.Transparent)
       .borderRadius(0);
     } else {
-      Grid() {
+      Grid(this.mediaGridScroller) {
         // LazyForEach + 复用格（SearchMediaCell）：翻页结果不设上限，原来 ForEach 一次全建。
         // 点击和无障碍文本挂在 GridItem 上，闭包随格 key 重建。
         LazyForEach(this.mediaItemsData, (it: FoundItem) => {
@@ -2750,10 +2751,18 @@ export struct GlobalSearchPage {
       .borderRadius(0)
       .clip(true)
       .padding({ bottom: this.listBottomOffset(0) })
+      .onScrollIndex((first: number): void => {
+        this.mediaGridFirstIndex = first;
+      })
       .onAreaChange((_old: Area, area: Area): void => {
         const w: number = Number(area.width);
         if (w > 0 && Math.abs(w - this.mediaGridW) > 1) {
+          const prevCols: number = this.mediaGridColumns();
           this.mediaGridW = w;
+          const nextCols: number = this.mediaGridColumns();
+          if (prevCols > 0 && nextCols !== prevCols) {
+            this.restoreMediaGridAnchor();
+          }
         }
       })
       .onReachEnd(() => {
@@ -2762,6 +2771,22 @@ export struct GlobalSearchPage {
         }
       });
     }
+  }
+
+  private mediaGridScroller: Scroller = new Scroller();
+  private mediaGridFirstIndex: number = 0;
+
+  private restoreMediaGridAnchor(): void {
+    const idx: number = computeGridRestoreIndex(this.mediaGridFirstIndex, this.items.length);
+    if (idx < 0) {
+      return;
+    }
+    setTimeout((): void => {
+      const safeIdx: number = computeGridRestoreIndex(this.mediaGridFirstIndex, this.items.length);
+      if (safeIdx >= 0) {
+        this.mediaGridScroller.scrollToIndex(safeIdx, false, ScrollAlign.START);
+      }
+    }, 32);
   }
 
   private mediaGridColumns(): number {

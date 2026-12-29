@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "보호된 그룹 캐시 %d개를 자동으로 건너뛰었습니다"
+      "value": "보호된 캐시 %d개 항목을 자동으로 건너뛰었습니다"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "이 그룹은 삭제 안 함으로 설정되어 있습니다. 먼저 예외에서 제거해 주세요."
+      "value": "이 채팅은 삭제 안 함으로 설정되어 있습니다. 예외에서 제거한 뒤 삭제할 수 있습니다"
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "예외 그룹 %d개의 캐시와 로컬에 저장된 파일이 모두 유지되었습니다"
+      "value": "예외 %d개의 캐시와 로컬에 저장된 파일이 유지되었습니다"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "예외 그룹을 제외한 모든 캐시 파일"
+      "value": "예외가 아닌 모든 채팅의 캐시 파일"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "예외 그룹 목록이 변경되었습니다. 계속하기 전에 정리 범위를 다시 확인해 주세요."
+      "value": "예외 목록이 변경되었습니다. 정리 범위를 다시 확인한 뒤 계속하세요."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "이 파일은 보호된 그룹 「%s」에도 속해 있어 실수로 삭제되지 않도록 캐시를 바로 지울 수 없습니다."
+      "value": "이 파일은 보호된 \"%s\"에도 포함되어 있어 실수 방지를 위해 직접 삭제할 수 없습니다."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "예외 그룹 관리"
+      "value": "캐시 예외 관리"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "예외 그룹 관리"
+      "value": "캐시 예외 관리"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "일반 캐시 한도는 %s입니다. 예외 그룹은 별도로 유지되므로 전체 사용량이 이 한도를 넘을 수 있습니다."
+      "value": "일반 캐시 한도 %s, 예외는 별도 유지되므로 총 사용량이 한도를 넘을 수 있습니다"
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "원본 그룹을 삭제 안 함으로 설정"
+      "value": "출처 캐시 삭제 안 함으로 설정"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "예외 그룹 추가"
+      "value": "예외 추가"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "개 그룹 추가"
+      "value": "개 채팅"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "그룹 선택"
+      "value": "채팅 선택"
     },
     {
       "name": "pg_add_title",
-      "value": "예외 그룹 추가"
+      "value": "예외 추가"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "예외 그룹 %d개를 추가했습니다"
+      "value": "예외 %d개를 추가했습니다"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "예외 그룹 목록을 읽을 수 없어 정리와 삭제를 일시 중지했습니다"
+      "value": "예외 목록을 읽을 수 없어 정리와 삭제가 일시 중지되었습니다"
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "개 예외 그룹"
+      "value": "개 예외"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "앞으로 이 그룹에서 캐시되는 파일은 자동으로 보호됩니다."
+      "value": "이 채팅에서 앞으로 캐시되는 파일은 자동으로 보호됩니다."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "그룹 캐시 상세"
+      "value": "캐시 상세"
     },
     {
       "name": "pg_empty_sub",
-      "value": "파일을 오프라인으로 오래 보관할 그룹을 추가하면 캐시를 정리할 때 항상 건너뜁니다."
+      "value": "오프라인으로 오래 보관할 개인 채팅, 그룹 또는 채널을 추가하면 캐시 정리 시 항상 건너뜁니다."
     },
     {
       "name": "pg_empty_title",
-      "value": "아직 예외 그룹이 없습니다"
+      "value": "캐시 예외가 없습니다"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "현재 그룹 캐시"
+      "value": "현재 캐시"
     },
     {
       "name": "pg_hero_sub",
-      "value": "수동 캐시 정리, 일괄 삭제 및 자동 캐시 한도 적용 시 이 그룹들은 제외됩니다(개인 채팅 및 채널 제외)."
+      "value": "수동 캐시 정리, 일괄 삭제, 자동 캐시 용량 제한에서 이 채팅들을 건너뜁니다(개인 채팅·그룹·채널 지원, 비밀 대화 제외, 저장한 메시지 기본 포함)."
     },
     {
       "name": "pg_hero_title",
-      "value": "삭제하지 않는 그룹 캐시"
+      "value": "삭제하지 않을 캐시"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "보호된 그룹 캐시가 실수로 삭제되는 것을 막기 위해 캐시 정리와 삭제가 일시 중지되었습니다. 다시 불러와 주세요."
+      "value": "보호된 캐시가 실수로 삭제되는 것을 방지하기 위해 정리 및 삭제가 일시 중지되었습니다. 다시 시도해 주세요."
     },
     {
       "name": "pg_load_error_title",
-      "value": "예외 그룹 목록을 불러올 수 없음"
+      "value": "예외 목록을 읽을 수 없습니다"
     },
     {
       "name": "pg_members_count",
@@ -18226,11 +18226,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "캐시 정리 및 캐시 한도 적용 시 이 그룹을 건너뜁니다"
+      "value": "수동 정리와 캐시 용량 제한에서 제외됩니다"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "추가할 수 있는 그룹이 없습니다"
+      "value": "추가할 수 있는 채팅이 없습니다"
     },
     {
       "name": "pg_none_short",
@@ -18238,11 +18238,11 @@
     },
     {
       "name": "pg_ordinary_limit_short_sub",
-      "value": "예외가 아닌 채팅에만 적용(예외 그룹은 별도 유지)"
+      "value": "예외가 아닌 채팅에만 적용"
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "일반 캐시에만 적용됩니다. 예외 그룹은 별도로 유지되므로 전체 캐시가 이 한도를 초과할 수 있습니다."
+      "value": "일반 캐시에만 적용됩니다. 예외는 별도로 보관되어 전체 사용량이 이 한도를 초과할 수 있습니다."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "제거해도 기존 파일이 즉시 삭제되지는 않지만, 앞으로 수동 정리 및 일반 캐시 한도 관리 대상에 다시 포함됩니다."
+      "value": "기존 파일이 즉시 삭제되지는 않지만, 앞으로 수동 정리 및 캐시 용량 제한 대상에 다시 포함됩니다."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "예외 그룹에서 제거했습니다"
+      "value": "예외에서 제거했습니다"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "그룹 검색"
+      "value": "채팅 검색"
     },
     {
       "name": "pg_title",
-      "value": "예외 그룹"
+      "value": "캐시 예외"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "한 손으로 쥔 방향을 감지해 채팅 이동 버튼과 플로팅 하단 바 위치를 자동으로 조정합니다"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "독립 채팅 창"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "선택된 채팅이 없습니다"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "읽지 않은 메시지"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "커버 화면이나 홈 화면에서 읽지 않은 메시지를 빠르게 확인"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "읽지 않음"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "손글씨"
+    },
+    {
+      "name": "hw_done",
+      "value": "완료"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "캔버스가 비어 있습니다. 먼저 그려 주세요"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "스케치 내보내기에 실패했습니다"
     }
   ]
 }

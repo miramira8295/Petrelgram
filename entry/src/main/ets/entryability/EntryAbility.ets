@@ -52,6 +52,7 @@ import { trimPixelCache } from '../util/pixelCache';
 import { emojiPackStore } from '../services/EmojiPackStore';
 import { settleParkedWallpaperPins } from '../util/wallpaperPins';
 import { startShareTargetService } from '../services/ShareTargetService';
+import { initExternalWidgetSync } from '../services/ExternalWidgetSync';
 import {
   ShareContactTarget, contactTargetOf, isShareWant, parseShareWant, stashPendingShare
 } from '../services/ShareInbox';
@@ -120,6 +121,7 @@ export default class EntryAbility extends UIAbility {
     // 就已经在攒了），设好之后才开始轮转到文件。启动期恰好是最难查的一段，
     // 早一点设就多留住一点。
     initDiagLog(this.context.filesDir);
+    initExternalWidgetSync(this.context.filesDir);
     // 系统「字体大小和界面缩放 › 字体粗细」比例。自绘气泡的 paragraph 用的是绝对
     // 字重，必须自己乘上它才能和其它页面一致（见 util/systemFontWeight）。
     seedSystemFontWeightScale(this.context.config);
@@ -779,7 +781,43 @@ export default class EntryAbility extends UIAbility {
         mirrorChatEnvKey('screenHeightVp', px2vpUI(size.height));
         this.refreshScreenCorners(win);
       });
-      win.on('systemDensityChange', () => {
+      win.on('systemDensityChange', (density: number) => {
+        try {
+          const rect: window.Rect = win.getWindowProperties().windowRect;
+          let nextDensity: number = density;
+          let widthVp: number = 0;
+          let heightVp: number = 0;
+          if (Number.isFinite(nextDensity) && nextDensity > 0.5) {
+            widthVp = rect.width / nextDensity;
+            heightVp = rect.height / nextDensity;
+          } else {
+            let uiCtx: UIContext | null = null;
+            try {
+              uiCtx = win.getUIContext();
+            } catch (_e) {
+              uiCtx = null;
+            }
+            widthVp = uiCtx !== null ? uiCtx.px2vp(rect.width) : px2vpUI(rect.width);
+            heightVp = uiCtx !== null ? uiCtx.px2vp(rect.height) : px2vpUI(rect.height);
+            nextDensity = rect.width / Math.max(1, widthVp);
+          }
+          if (Number.isFinite(nextDensity) && nextDensity > 0.5) {
+            if (Math.abs(this.uiDensity - nextDensity) > 0.0001) {
+              this.uiDensity = nextDensity;
+              invalidateTextMeasurements();
+              clearOutlineCache();
+            }
+            this.publishBreakpoints(win);
+            if (widthVp > 0 && heightVp > 0) {
+              AppStorage.setOrCreate('screenWidthVp', widthVp);
+              AppStorage.setOrCreate('screenHeightVp', heightVp);
+              mirrorChatEnvKey('screenWidthVp', widthVp);
+              mirrorChatEnvKey('screenHeightVp', heightVp);
+            }
+          }
+        } catch (e) {
+          logE(`systemDensityChange refresh failed: ${(e as Error).message}`);
+        }
         this.refreshWindowInsets(win);
         this.refreshScreenCorners(win);
         this.refreshWindowDecor(win);

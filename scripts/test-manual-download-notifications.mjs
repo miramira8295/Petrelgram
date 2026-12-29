@@ -150,7 +150,8 @@ function createFixture({ beforePublish = null, interceptRequest = null } = {}) {
       }
     },
     deviceInfo: { sdkApiVersion: 20 }, hideNoticeChat: noop,
-    autosaveEnabled: () => false, cancelClearChatDetailHiding: noop, parkSenderAnimations: noop,
+    autosaveEnabled: () => false, cancelClearChatDetailHiding: noop, cancelClearChatDetailDockHiding: noop,
+    scheduleClearChatDetailDockHiding: noop, parkSenderAnimations: noop,
     coordinateChatPageWillHide: noop, getVoicePlayback: () => ({ pauseForBackground: noop }),
     util: { generateRandomUUID: () => 'task-' + (++uuid) }, acquireTransferKeepAlive: () => {
       leases.add(++keepAliveId);

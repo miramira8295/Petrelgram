@@ -40,7 +40,7 @@ function screen() {
   return Object.assign(new sandbox.MainScreen(), {
     tab: 0, appIsForeground: true, callPagePushed: false, store: null, unsubStore: null, unsubUnread: null,
     unsubNowPlaying: null, unsubVoice: null, unsubCall: null, offMainShortcuts: null, drawnWarmup: { cancel: noop }, miniBarHolder: { dispose: noop },
-    syncWallpaperFlag: noop, syncDock: noop, getUIContext: () => ({ getRouter: () => ({
+    syncWallpaperFlag: noop, syncDock: noop, syncExternalWidget: noop, getUIContext: () => ({ getRouter: () => ({
       pushUrl: ({ url }) => { navigations.push(url); return new Promise((_, reject) => { rejectNavigation = reject; }); }
     }) })
   });

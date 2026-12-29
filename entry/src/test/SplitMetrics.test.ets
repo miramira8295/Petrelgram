@@ -1,5 +1,6 @@
 import { describe, it, expect } from '@ohos/hypium';
 import {
+  FOLDER_RAIL_MIN_WINDOW_VP, FOLDER_RAIL_NAV_MIN, showSplitFolderRail,
   splitNavMinWidth, splitNavMaxWidth, splitContentMinWidth
 } from '../main/ets/util/splitMetrics';
 
@@ -86,6 +87,18 @@ export default function splitMetricsTest(): void {
     it('超宽屏的默认宽度也取 40%，支持向左拖窄', 0, (): void => {
       expect(restingWidth(2560)).assertEqual(1024);
       expect(splitNavMinWidth(2560)).assertEqual(480);
+    });
+
+    it('三折叠 G 态（1061/1107vp）自动开启三栏文件夹纵栏，且左栏下限不超过上限', 0, (): void => {
+      expect(FOLDER_RAIL_MIN_WINDOW_VP).assertEqual(1040);
+      expect(showSplitFolderRail(1039, true, 2)).assertFalse();
+      expect(showSplitFolderRail(1040, true, 0)).assertFalse();
+      expect(showSplitFolderRail(1061, false, 2)).assertFalse();
+      expect(showSplitFolderRail(1061, true, 1)).assertTrue();
+      expect(showSplitFolderRail(1107, true, 3)).assertTrue();
+      for (let w = FOLDER_RAIL_MIN_WINDOW_VP; w <= 2560; w += 1) {
+        expect(FOLDER_RAIL_NAV_MIN <= splitNavMaxWidth(w)).assertTrue();
+      }
     });
 
     // 分栏判据（会不会分栏、dock 形态）已迁到 util/layoutBreakpoint 改读系统断点，

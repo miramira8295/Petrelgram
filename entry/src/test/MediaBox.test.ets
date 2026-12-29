@@ -90,9 +90,12 @@ export default function mediaBoxTest() {
         expect(a.height).assertEqual(b.height);
       }
     });
-    it('phone media width limit still uses the current chat column', 0, () => {
-      for (const width of [440, 720, 960]) {
+    it('narrow phone and Pura X columns use full inline width while wide foldable columns cap at 280', 0, () => {
+      for (const width of [360, 440, 459, 539]) {
         expect(mediaThumbWidth(width, 0, 'phone') + 16).assertEqual(bubbleMaxWidth(width, 0));
+      }
+      for (const width of [540, 665, 711, 720, 960]) {
+        expect(mediaThumbWidth(width, 0, 'phone')).assertEqual(280);
       }
     });
     it('non-phone media retains its width limit', 0, () => {

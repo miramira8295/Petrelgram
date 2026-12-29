@@ -33,8 +33,8 @@ export struct AttachPanel {
       }, (action: AttachAction): string => action.key)
     }
     .columnsTemplate('1fr 1fr 1fr 1fr')
-    // 固定抽屉内按入口数量分配两行或三行，避免新增入口超出八格后消失。
-    .rowsTemplate(this.actions.length > 8 ? '1fr 1fr 1fr' : '1fr 1fr')
+    // 固定抽屉内按入口数量分配两行/三行/四行，避免新增入口超出格数后消失。
+    .rowsTemplate(this.actions.length > 12 ? '1fr 1fr 1fr 1fr' : (this.actions.length > 8 ? '1fr 1fr 1fr' : '1fr 1fr'))
     .rowsGap(6)
     .columnsGap(0)
     .width('100%')

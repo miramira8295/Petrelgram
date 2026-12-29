@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "Melewati %d item cache grup yang dilindungi"
+      "value": "Melewati otomatis %d item terlindungi"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "Grup ini dilindungi. Hapus dari daftar pengecualian terlebih dahulu."
+      "value": "Obrolan ini dilindungi. Hapus dari pengecualian terlebih dahulu."
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d grup yang dilindungi dan file yang disimpan di perangkat tetap dipertahankan"
+      "value": "Cache dari %d pengecualian dan file tersimpan lokal tetap dipertahankan"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "Semua file cache di luar grup yang dilindungi"
+      "value": "File cache dari semua obrolan non-pengecualian"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "Daftar grup yang dilindungi telah berubah. Tinjau ulang cakupan pembersihan sebelum melanjutkan."
+      "value": "Daftar pengecualian berubah. Harap tinjau ulang cakupan sebelum melanjutkan."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "File ini juga dibagikan di grup yang dilindungi \"%s\" sehingga tidak dapat dihapus langsung."
+      "value": "File ini juga berasal dari \"%s\" yang dilindungi sehingga tidak dapat dihapus langsung."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "Kelola pengecualian"
+      "value": "Kelola pengecualian cache"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "Kelola grup yang dilindungi"
+      "value": "Kelola pengecualian cache"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "Batas cache biasa adalah %s. Grup yang dilindungi disimpan terpisah, sehingga total penggunaan dapat melebihi batas ini."
+      "value": "Batas cache biasa %s. Pengecualian disimpan terpisah, sehingga total dapat melebihi batas."
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "Lindungi grup sumber (jangan pernah bersihkan)"
+      "value": "Jangan pernah hapus cache sumber"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "Tambah Grup Dilindungi"
+      "value": "Tambah Pengecualian"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "grup"
+      "value": "obrolan"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "Pilih grup"
+      "value": "Pilih obrolan"
     },
     {
       "name": "pg_add_title",
-      "value": "Tambah Grup Dilindungi"
+      "value": "Tambah Pengecualian"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "%d grup dilindungi ditambahkan"
+      "value": "Menambahkan %d pengecualian"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "Tidak dapat membaca daftar grup dilindungi. Pembersihan dan penghapusan dijeda."
+      "value": "Gagal membaca pengecualian. Pembersihan dan penghapusan dijeda."
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "grup dilindungi"
+      "value": "pengecualian"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "File yang di-cache dari grup ini selanjutnya akan dilindungi secara otomatis."
+      "value": "File yang di-cache dari obrolan ini ke depannya akan dilindungi secara otomatis."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "Detail Cache Grup"
+      "value": "Detail Cache"
     },
     {
       "name": "pg_empty_sub",
-      "value": "Tambahkan grup yang filenya ingin Anda simpan secara offline. Grup ini akan selalu dilewati saat membersihkan cache."
+      "value": "Tambahkan obrolan pribadi, grup, atau saluran yang filenya ingin disimpan offline. Mereka akan selalu dilewati saat membersihkan cache."
     },
     {
       "name": "pg_empty_title",
-      "value": "Belum ada grup dilindungi"
+      "value": "Belum ada pengecualian cache"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "Ukuran cache grup"
+      "value": "Cache saat ini"
     },
     {
       "name": "pg_hero_sub",
-      "value": "Pembersihan cache manual, penghapusan massal, dan batas ukuran cache akan melewati grup ini (obrolan pribadi dan saluran dikecualikan)."
+      "value": "Pembersihan manual, hapus massal, dan batas cache otomatis akan melewati obrolan ini (pribadi, grup, dan saluran; kecuali obrolan rahasia; Pesan Tersimpan otomatis disertakan)."
     },
     {
       "name": "pg_hero_title",
-      "value": "Cache grup yang tidak pernah dibersihkan"
+      "value": "Cache tidak pernah dihapus"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "Untuk mencegah penghapusan tidak sengaja atas cache grup yang dilindungi, pembersihan dan penghapusan cache dijeda. Silakan coba lagi."
+      "value": "Untuk mencegah terhapusnya cache yang dilindungi secara tidak sengaja, pembersihan dan penghapusan dijeda. Silakan coba lagi."
     },
     {
       "name": "pg_load_error_title",
-      "value": "Tidak dapat membaca daftar grup dilindungi"
+      "value": "Gagal membaca pengecualian"
     },
     {
       "name": "pg_members_count",
@@ -18226,11 +18226,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "Dilewati oleh pembersihan manual dan batas cache"
+      "value": "Dilewati saat pembersihan manual dan batas cache"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "Tidak ada grup yang memenuhi syarat"
+      "value": "Tidak ada obrolan yang tersedia"
     },
     {
       "name": "pg_none_short",
@@ -18238,11 +18238,11 @@
     },
     {
       "name": "pg_ordinary_limit_short_sub",
-      "value": "Hanya berlaku untuk obrolan non-terlindungi"
+      "value": "Hanya berlaku untuk obrolan non-pengecualian"
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "Hanya berlaku untuk cache biasa. Grup yang dilindungi disimpan terpisah dan total cache dapat melebihi batas ini."
+      "value": "Hanya berlaku untuk cache biasa. Pengecualian disimpan terpisah sehingga total dapat melebihi batas ini."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "File yang sudah ada tidak akan langsung dihapus, tetapi grup ini akan kembali mengikuti pembersihan manual dan batas cache."
+      "value": "File yang ada tidak langsung dihapus, tetapi obrolan ini akan kembali ikut pembersihan manual dan batas cache."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "Dihapus dari grup dilindungi"
+      "value": "Dihapus dari pengecualian"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "Cari grup"
+      "value": "Cari obrolan"
     },
     {
       "name": "pg_title",
-      "value": "Grup Dilindungi"
+      "value": "Pengecualian Cache"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "Deteksi tangan yang menggenggam untuk menyesuaikan posisi tombol gulir obrolan dan bilah tab mengambang"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "Jendela obrolan mandiri"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "Tidak ada obrolan dipilih"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "Pesan Belum Dibaca"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "Lihat cepat pesan belum dibaca di layar luar atau beranda"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "Belum dibaca"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "Tulis tangan"
+    },
+    {
+      "name": "hw_done",
+      "value": "Selesai"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "Kanvas kosong, gambar sesuatu terlebih dahulu"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "Gagal mengekspor sketsa"
     }
   ]
 }

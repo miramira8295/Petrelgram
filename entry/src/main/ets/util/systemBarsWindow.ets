@@ -8,7 +8,7 @@ import {
   systemBarsApplyFailed
 } from './systemBarsHidden';
 import { logE } from './log';
-import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from './layoutBreakpoint';
+import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_LG, WIDTH_BP_SM } from './layoutBreakpoint';
 import { homeCardBottomMarginVp } from './pageMargin';
 import {
   KEY_WINDOW_DECOR_HEIGHT_VP, KEY_WINDOW_DECOR_IMMERSIVE,
@@ -130,16 +130,17 @@ function shouldMatchBottomMargin(): boolean {
   const win = mainWinRef;
   if (win === null) { return false; }
   try {
-    // 平板三键区的放大键在铺满屏幕后也可能上报 MAXIMIZE。
+    // 平板/三折叠大屏三键区的放大键在铺满屏幕后也可能上报 MAXIMIZE。
     const status = win.getWindowStatus();
+    const widthBp: number = AppStorage.get<number>(KEY_WIDTH_BREAKPOINT) ?? WIDTH_BP_SM;
+    const isLargeViewport: boolean = widthBp >= WIDTH_BP_LG;
     // 浮窗的内容区从系统标题栏下沿开始；在内容区内留出与底部一致的间距。
     if (status === window.WindowStatusType.FLOATING) {
-      return deviceInfo.sdkApiVersion >= 22 ? win.isInFreeWindowMode()
-        : deviceInfo.deviceType === 'tablet' || deviceInfo.deviceType === '2in1';
+      return deviceInfo.sdkApiVersion >= 22 ? win.isInFreeWindowMode() : isLargeViewport;
     }
     if (status !== window.WindowStatusType.FULL_SCREEN && status !== window.WindowStatusType.MAXIMIZE) { return false; }
-    // 平板从浮窗进入全屏后，系统可能已经退出自由窗口状态。
-    if (deviceInfo.deviceType === 'tablet' || deviceInfo.deviceType === '2in1') {
+    // 大屏（平板/三折叠 G 态/PC）从浮窗进入全屏后，系统可能已经退出自由窗口状态。
+    if (isLargeViewport || deviceInfo.deviceType === '2in1') {
       return true;
     }
     return deviceInfo.sdkApiVersion >= 22 && win.isInFreeWindowMode();

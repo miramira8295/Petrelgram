@@ -153,14 +153,15 @@ export struct DownloadCenterStorageCard {
                   avatarPath: grp.avatarPath,
                   initials: computeInitials(grp.title),
                   colorSeed: grp.chatId,
-                  avatarSize: 22
+                  avatarSize: 22,
+                  savedMessages: grp.isSavedMessages === true
                 });
               }
               .borderRadius(12)
               .borderWidth(1.5)
               .borderColor(COLOR_SURFACE)
               .margin({ left: idx === 0 ? 0 : -7 });
-            }, (grp: ProtectedGroupRecord): string => `${grp.chatId}|${grp.avatarPath}`);
+            }, (grp: ProtectedGroupRecord): string => `${grp.chatId}|${grp.avatarPath}|${grp.isSavedMessages ? 1 : 0}`);
           }
           .alignItems(VerticalAlign.Center);
         }

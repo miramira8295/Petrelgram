@@ -18,6 +18,9 @@ import {
   HEIGHT_BP_LG, KEY_HEIGHT_BREAKPOINT, KEY_WINDOW_PORTRAIT, KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM, isSplitByBreakpoint
 } from '../../util/layoutBreakpoint';
 import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
+import { computeListRestoreIndex } from '../../util/foldContinuity';
+import { isFocusActivateKey, shouldConsumeFocusActivateKeyDown } from '../../util/focusKeyNav';
+import { ChatHoldingHand } from '../chat/ChatHoldingHand';
 import { getTdClient } from '../../tdkit/Globals';
 import { flushPendingNavs } from '../../util/pendingNavFlush';
 import {
@@ -186,9 +189,33 @@ export struct ContactsPage {
   // 手机一转横屏就被当成平板（#125）。
   @StorageProp('screenHeightVp') screenH: number = 780;
   // 系统断点（util/layoutBreakpoint）：分栏判据读它，不再按窗口宽高自己算。
-  @StorageProp(KEY_WIDTH_BREAKPOINT) widthBp: number = WIDTH_BP_SM;
-  @StorageProp(KEY_HEIGHT_BREAKPOINT) heightBp: number = HEIGHT_BP_LG;
-  @StorageProp(KEY_WINDOW_PORTRAIT) windowPortrait: boolean = true;
+  @StorageProp(KEY_WIDTH_BREAKPOINT) @Watch('onFoldLayoutChanged') widthBp: number = WIDTH_BP_SM;
+  @StorageProp(KEY_HEIGHT_BREAKPOINT) @Watch('onFoldLayoutChanged') heightBp: number = HEIGHT_BP_LG;
+  @StorageProp(KEY_WINDOW_PORTRAIT) @Watch('onFoldLayoutChanged') windowPortrait: boolean = true;
+  private firstVisibleContactIdx: number = 0;
+  private foldRestoreTimer: number = -1;
+  @State private contactsScrolledDown: boolean = false;
+  @State private holdingLeftHand: boolean = false;
+  private holdingHand: ChatHoldingHand = new ChatHoldingHand((left: boolean): void => {
+    this.holdingLeftHand = left;
+  });
+
+  private onFoldLayoutChanged(): void {
+    const idx: number = computeListRestoreIndex(this.firstVisibleContactIdx, this.orderedContacts.length, 0);
+    if (idx < 0) {
+      return;
+    }
+    if (this.foldRestoreTimer !== -1) {
+      clearTimeout(this.foldRestoreTimer);
+    }
+    this.foldRestoreTimer = setTimeout((): void => {
+      this.foldRestoreTimer = -1;
+      const target: number = computeListRestoreIndex(this.firstVisibleContactIdx, this.orderedContacts.length, 0);
+      if (target >= 0) {
+        this.contactsScroller.scrollToIndex(target, false, ScrollAlign.START);
+      }
+    }, 48);
+  }
   // 平板分栏下记住的左栏宽度（issue #106），见 util/splitNavWidth。
   @StorageProp(KEY_SPLIT_NAV_WIDTH) private savedNavW: number = 0;
   // 左栏壳（分栏时铺在会话列表栏里，见 util/leftPaneState）：同一份内容、另一副
@@ -203,6 +230,7 @@ export struct ContactsPage {
   @State private titleBarWidthVp: number = 0;
   @State private visibleCount: number = 0;
   @State pressedContactId: number = 0;
+  @State focusedContactId: number = 0;
   @State openingContactId: number = 0;
   @State deletingContactId: number = 0;
   // 正在消散的那一行：id + 强度。DissolveDeleteEffect 只认「这一行」，所以强度
@@ -320,6 +348,11 @@ export struct ContactsPage {
   }
 
   aboutToDisappear(): void {
+    if (this.foldRestoreTimer !== -1) {
+      clearTimeout(this.foldRestoreTimer);
+      this.foldRestoreTimer = -1;
+    }
+    this.holdingHand.dispose();
     unregisterStack('contacts', this.contactsStack as NavStackLike);
     // 壳里不动页签级显隐键：本壳与页签实例可能同时存在，写 false 会把页签那
     // 一页的 NAV_BAR 状态（dock 宽度跟着它）弄坏。
@@ -1293,6 +1326,28 @@ export struct ContactsPage {
         .width('100%');
       }
       .width('100%')
+      .border({
+        width: this.focusedContactId === c.id ? 1.5 : 0,
+        color: this.accent()
+      })
+      .borderRadius(12)
+      .focusable(true)
+      .onFocus((): void => { this.focusedContactId = c.id; })
+      .onBlur((): void => {
+        if (this.focusedContactId === c.id) {
+          this.focusedContactId = 0;
+        }
+      })
+      .onKeyEvent((event: KeyEvent): boolean => {
+        if (shouldConsumeFocusActivateKeyDown(event.keyCode, Number(event.type))) {
+          return true;
+        }
+        if (isFocusActivateKey(event.keyCode, Number(event.type))) {
+          this.openContact(c);
+          return true;
+        }
+        return false;
+      })
       .accessibilityText(`${c.name}，${c.statusText}`)
       .onTouch((event: TouchEvent): void => {
         if (event.type === TouchType.Down) {
@@ -1695,6 +1750,14 @@ export struct ContactsPage {
     .edgeEffect(EdgeEffect.Spring, { alwaysEnabled: true })
     .scrollBar(BarState.Off)
     .enableScrollInteraction(!this.contextMenuShown)
+    .onScrollIndex((start: number): void => {
+      this.firstVisibleContactIdx = start;
+      const scrolled: boolean = start > 3;
+      if (this.contactsScrolledDown !== scrolled) {
+        this.contactsScrolledDown = scrolled;
+        this.holdingHand.setActive(scrolled);
+      }
+    })
     .onAreaChange((_old: Area, area: Area): void => {
       const h: number = Number(area.height);
       if (h > 0 && Math.abs(h - this.contactsViewH) > 0.5) { this.contactsViewH = h; }
@@ -1711,48 +1774,84 @@ export struct ContactsPage {
   @Builder
   contactsPaneBody() {
     // 左栏壳：标题、搜索与列表共用连续面板（HomeConversationPanel），对齐分栏会话页。
-    HomeConversationPanel({
-      header: (): void => { this.contactsPanelHeader(); },
-      content: (): void => { this.contactsList(); }
-    })
+    Stack({ alignContent: this.holdingLeftHand ? Alignment.BottomStart : Alignment.BottomEnd }) {
+      HomeConversationPanel({
+        header: (): void => { this.contactsPanelHeader(); },
+        content: (): void => { this.contactsList(); }
+      })
+      .width('100%')
+      .height('100%');
+      if (this.contactsScrolledDown) {
+        this.contactsHoldingFab();
+      }
+    }
     .width('100%')
     .height('100%');
   }
 
+  // 智感握姿跟随浮钮：下滑联系人列表后出现，自动贴合左右握持手侧，一键回到顶部。
+  @Builder
+  private contactsHoldingFab() {
+    Row() {
+      TopGlassAction({
+        actionSize: 44,
+        icon: 'sys.symbol.chevron_up',
+        dark: this.appDark,
+        iconColor: COLOR_TEXT_PRIMARY,
+        accentColor: this.accent(),
+        label: $r('app.string.tab_contacts'),
+        onTap: (): void => {
+          this.contactsScroller.scrollToIndex(0, true, ScrollAlign.START);
+        }
+      });
+    }
+    .margin({
+      left: this.holdingLeftHand ? 16 : 0,
+      right: this.holdingLeftHand ? 0 : 16,
+      bottom: this.bottomSafe + 94
+    });
+  }
+
   build() {
-    Stack({ alignContent: Alignment.BottomEnd }) {
+    Stack() {
       if (this.paneMode) {
         this.contactsPaneBody();
       } else {
       HdsNavigation(this.contactsStack) {
-        Column() {
-          HomeConversationPanel({
-            fullBleed: !this.isSplitLayout(),
-            topInset: !this.isSplitLayout() ? (this.windowDecorImmersive ? 4 : this.topSafe) : 0,
-            matchTopCorners: false,
-            matchBottomCorners: false,
-            edgeMarginVp: this.isSplitLayout() ? homeCardMarginVp(this.widthBp) : 0,
-            header: (): void => { this.contactsPanelHeader(); },
-            content: (): void => { this.contactsList(); }
-          })
-          .width(this.isSplitLayout() ? `calc(100% - ${homeCardMarginVp(this.widthBp) * 2}vp)` : '100%')
-          .layoutWeight(1);
-        }
-        .width('100%').height('100%')
-        .padding({
-          top: this.isSplitLayout() ? (this.windowDecorImmersive ? 4 : this.topSafe) : 0,
-          bottom: this.isSplitLayout() ? homeCardBottomMarginVp(this.widthBp, this.bottomSafe) : 0
-        })
-        .onAreaChange((_old: Area, area: Area): void => {
-          // Dock/split navigation follows the full pane, never the inset panel.
-          const w: number = Number(area.width);
-          if (w > 0 && AppStorage.get<number>(CONTACTS_NAV_BAR_WIDTH_KEY) !== w) {
-            AppStorage.setOrCreate<number>(CONTACTS_NAV_BAR_WIDTH_KEY, w);
-            rememberSplitNavWidth(w,
-              isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait),
-              this.navBarMinWidth(), this.navBarMaxWidth());
+        Stack({ alignContent: this.holdingLeftHand ? Alignment.BottomStart : Alignment.BottomEnd }) {
+          Column() {
+            HomeConversationPanel({
+              fullBleed: !this.isSplitLayout(),
+              topInset: !this.isSplitLayout() ? (this.windowDecorImmersive ? 4 : this.topSafe) : 0,
+              matchTopCorners: false,
+              matchBottomCorners: false,
+              edgeMarginVp: this.isSplitLayout() ? homeCardMarginVp(this.widthBp) : 0,
+              header: (): void => { this.contactsPanelHeader(); },
+              content: (): void => { this.contactsList(); }
+            })
+            .width(this.isSplitLayout() ? `calc(100% - ${homeCardMarginVp(this.widthBp) * 2}vp)` : '100%')
+            .layoutWeight(1);
           }
-        });
+          .width('100%').height('100%')
+          .padding({
+            top: this.isSplitLayout() ? (this.windowDecorImmersive ? 4 : this.topSafe) : 0,
+            bottom: this.isSplitLayout() ? homeCardBottomMarginVp(this.widthBp, this.bottomSafe) : 0
+          })
+          .onAreaChange((_old: Area, area: Area): void => {
+            // Dock/split navigation follows the full pane, never the inset panel.
+            const w: number = Number(area.width);
+            if (w > 0 && AppStorage.get<number>(CONTACTS_NAV_BAR_WIDTH_KEY) !== w) {
+              AppStorage.setOrCreate<number>(CONTACTS_NAV_BAR_WIDTH_KEY, w);
+              rememberSplitNavWidth(w,
+                isSplitByBreakpoint(this.widthBp, this.heightBp, this.forceSingleColumn, this.windowPortrait),
+                this.navBarMinWidth(), this.navBarMaxWidth());
+            }
+          });
+          if (this.contactsScrolledDown) {
+            this.contactsHoldingFab();
+          }
+        }
+        .width('100%').height('100%');
       }
       .hideTitleBar(true, false)
       .hideBackButton(true)

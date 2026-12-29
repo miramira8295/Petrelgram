@@ -34,25 +34,34 @@ export const HEIGHT_BP_LG: number = 2;
 //
 // 官方默认规则是「宽度 sm 单栏、md 起分栏」，但照搬会把**直板机横屏**（md 宽 + sm
 // 高宽比，例如 809×376vp）判成分栏——#125：全屏看视频把窗口转横，整个应用被强制分栏。
-// 官方给的办法是横向 + 纵向断点组合判断。2026-09-27 用户定：**竖着直板，横着分栏**——
-// 平板、折叠屏展开态竖屏都按直板机的样子走，横过来够宽才分栏。折叠屏展开态横竖都是
-// md/md，断点分不出，所以另看 windowPortrait（窗口高 > 宽）。按《断点系统》逐一核对：
+// 官方给的办法是横向 + 纵向断点组合判断。按《断点系统》与折叠屏 IM 规范逐一核对：
 //
 //   直板机竖屏 sm/lg 单栏   直板机横屏 md/sm 单栏（#125）  小方形屏 sm/md 单栏
-//   大方形屏   md/md 竖单栏、横分栏                        大屏竖屏 md/lg、lg/lg 单栏
-//   大屏横屏   lg/sm 分栏   超大屏 xl/sm 分栏             圆形屏   xs 单栏
+//   大方形屏   md/md（双折叠 Mate X 展开、三折叠双屏 M 态）横竖均分栏
+//   大屏竖屏   md/lg、lg/lg（平板高竖屏，高宽比 ≥ 1.2）单栏
+//   大屏横屏   lg/sm、lg/md（三折叠 G 态、阔折叠 Max 展开、平板横屏）分栏
+//   超大屏     xl/sm、xl/md 分栏                         圆形屏 xs 单栏
 //
 // 不用 NavigationMode.Auto：它只看宽度，正好会撞上 #125；而且还有「强制单栏」开关、
 // 查看器盖满窗口等运行时回退——官方把这类情况列为手动断点切换的适用场景。
 export function isSplitByBreakpoint(widthBp: number, heightBp: number,
   forceSingleColumn: boolean, windowPortrait: boolean): boolean {
-  if (forceSingleColumn || windowPortrait) {
+  if (forceSingleColumn) {
     return false;
   }
   if (widthBp < WIDTH_BP_MD || heightBp === HEIGHT_BP_LG) {
     return false;
   }
-  return !(widthBp === WIDTH_BP_MD && heightBp === HEIGHT_BP_SM);
+  // md + sm 为直板机横屏（#125），保持单栏；
+  // md + md / lg + md 为折叠屏展开类方形大屏，横竖均启用双栏；
+  // 其余若异常传入纵向 + sm（非标准组合）保守退回单栏。
+  if (widthBp === WIDTH_BP_MD && heightBp === HEIGHT_BP_SM) {
+    return false;
+  }
+  if (windowPortrait && heightBp !== HEIGHT_BP_MD) {
+    return false;
+  }
+  return true;
 }
 
 // 应用默认允不允许跟随传感器转屏（2026-09-27 用户定：手机锁竖屏，大屏可转）。

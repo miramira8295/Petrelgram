@@ -17974,7 +17974,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "已自動略過 %d 項受保護的群組快取"
+      "value": "已自動略過 %d 項受保護的快取"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17998,7 +17998,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "所屬群組已設為永不清除，移出例外後才能刪除"
+      "value": "所屬對話已設為永不清除，移出例外後才能刪除"
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18022,7 +18022,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d 個例外群組的快取與已存本機的檔案均已保留"
+      "value": "%d 個例外的快取與已存本機的檔案均已保留"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18046,7 +18046,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "所有非例外群組的快取檔案"
+      "value": "所有非例外對話的快取檔案"
     },
     {
       "name": "dc_clear_reverify",
@@ -18054,7 +18054,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "例外群組名單已變更，請重新核對本次清理範圍後再繼續。"
+      "value": "例外名單已發生變化，請重新核對本次清理範圍後再繼續。"
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18070,11 +18070,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "這份檔案同時來自受保護的群組「%s」，為避免誤刪，無法直接清除快取。"
+      "value": "這份檔案同時來自受保護的「%s」，為避免誤刪，無法直接清除快取。"
     },
     {
       "name": "dc_conflict_manage",
-      "value": "管理例外群組"
+      "value": "管理快取例外"
     },
     {
       "name": "dc_conflict_title",
@@ -18086,7 +18086,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "管理例外群組"
+      "value": "管理快取例外"
     },
     {
       "name": "dc_offline_banner",
@@ -18098,11 +18098,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "一般快取上限為 %s，例外群組單獨保留，總佔用空間可能會超過此上限"
+      "value": "一般快取上限 %s，例外單獨保留，總佔用可超過上限"
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "將來源群組設為永不清除"
+      "value": "將來源設為永不清除"
     },
     {
       "name": "dc_selected_suffix",
@@ -18130,7 +18130,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "新增例外群組"
+      "value": "新增例外"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18138,19 +18138,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "個群組"
+      "value": "個對話"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "請選擇群組"
+      "value": "請選擇對話"
     },
     {
       "name": "pg_add_title",
-      "value": "新增例外群組"
+      "value": "新增例外"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "已新增 %d 個例外群組"
+      "value": "已新增 %d 個例外"
     },
     {
       "name": "pg_already_added",
@@ -18162,7 +18162,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "無法讀取例外群組名單，已暫停清理與刪除"
+      "value": "無法讀取例外名單，已暫停清理與刪除"
     },
     {
       "name": "pg_count_short",
@@ -18170,11 +18170,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "個例外群組"
+      "value": "個例外"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "此群組之後快取的檔案都會自動受到保護。"
+      "value": "此對話後續快取的檔案都會自動受到保護。"
     },
     {
       "name": "pg_detail_empty_title",
@@ -18182,15 +18182,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "群組快取詳情"
+      "value": "快取詳情"
     },
     {
       "name": "pg_empty_sub",
-      "value": "將需要長期離線保留資料的群組加進來，清理快取時將始終略過。"
+      "value": "把需要長期離線保留資料的私聊、群組或頻道加進來，清理快取時將始終略過。"
     },
     {
       "name": "pg_empty_title",
-      "value": "尚無例外群組"
+      "value": "還沒有快取例外"
     },
     {
       "name": "pg_enabled_toast",
@@ -18198,15 +18198,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "目前群組快取"
+      "value": "目前快取"
     },
     {
       "name": "pg_hero_sub",
-      "value": "手動清理快取、批次刪除和自動快取上限都會略過這些群組（不含私聊與頻道）。"
+      "value": "手動清理快取、批次刪除和自動快取上限都會略過這些對話（支援私聊、群組與頻道，不含加密私聊；預設包含我的收藏）。"
     },
     {
       "name": "pg_hero_title",
-      "value": "永不清除的群組快取"
+      "value": "永不清除的快取"
     },
     {
       "name": "pg_keep_protected",
@@ -18214,11 +18214,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "為防止誤刪受保護的群組快取，已暫時停用快取清理與刪除操作，請重試讀取。"
+      "value": "為防止誤刪受保護的快取，已暫時停用快取清理和刪除操作，請重試讀取。"
     },
     {
       "name": "pg_load_error_title",
-      "value": "無法讀取例外群組名單"
+      "value": "無法讀取例外名單"
     },
     {
       "name": "pg_members_count",
@@ -18230,11 +18230,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "清理快取與快取上限都會略過此群組"
+      "value": "清理快取與快取上限都會略過此對話"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "暫無可新增的群組"
+      "value": "暫無可新增的對話"
     },
     {
       "name": "pg_none_short",
@@ -18242,11 +18242,11 @@
     },
     {
       "name": "pg_ordinary_limit_short_sub",
-      "value": "僅套用於非例外群組，例外群組單獨保留"
+      "value": "僅作用於非例外對話，例外單獨保留"
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "僅套用於非例外群組；例外群組單獨保留，總佔用空間可能會超過此上限。"
+      "value": "僅作用於非例外對話；例外單獨保留，總佔用可超過此上限。"
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18266,7 +18266,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "移出後不會立即刪除現有檔案，但該群組快取將重新參與手動清理和一般快取上限管理。"
+      "value": "移出後不會立即刪除現有檔案，但此對話快取將重新參與手動清理和一般快取上限管理。"
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18274,7 +18274,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "已移出例外群組"
+      "value": "已移出例外"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18286,11 +18286,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "搜尋群組"
+      "value": "搜尋對話"
     },
     {
       "name": "pg_title",
-      "value": "例外群組"
+      "value": "快取例外"
     },
     {
       "name": "banner_mention_badge",
@@ -18827,6 +18827,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "識別單手握持方向，自動調整聊天回到底部按鈕與懸浮底欄位置"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "獨立聊天視窗"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "未指定會話"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "未讀訊息"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "在外螢幕或桌面快速檢視未讀訊息"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "未讀訊息"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "手寫塗鴉"
+    },
+    {
+      "name": "hw_done",
+      "value": "完成"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "畫布為空，請先書寫或繪製"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "匯出塗鴉失敗"
     }
   ]
 }

@@ -1,4 +1,5 @@
 import { KEY_POWER_SMOOTH_TRANSITIONS, powerAnimationDuration } from '../../store/AppSettings';
+import { isFocusActivateKey, shouldConsumeFocusActivateKeyDown } from '../../util/focusKeyNav';
 import { COLOR_PRIMARY, COLOR_TEXT_PRIMARY } from '../../util/theme';
 
 export type SettingIconTone = 'mint' | 'peach' | 'indigo' | 'rose' | 'gold' | 'sky';
@@ -56,6 +57,7 @@ export struct SettingsEntryRow {
   @Prop accentColor: ResourceColor = COLOR_PRIMARY;
   onTap: () => void = () => {};
   @State private pressed: boolean = false;
+  @State private focused: boolean = false;
 
   build() {
     Row({ space: 16 }) {
@@ -129,6 +131,27 @@ export struct SettingsEntryRow {
     .alignItems(VerticalAlign.Center)
     .backgroundColor(this.pressed || this.selected ? $r('app.color.press_overlay') : Color.Transparent)
     .enabled(this.rowEnabled)
+    .border({
+      width: this.focused ? 1.5 : 0,
+      color: this.accentColor
+    })
+    .focusable(this.rowEnabled)
+    .onFocus((): void => { this.focused = true; })
+    .onBlur((): void => { this.focused = false; })
+    .onKeyEvent((event: KeyEvent): boolean => {
+      if (!this.rowEnabled) {
+        return false;
+      }
+      if (shouldConsumeFocusActivateKeyDown(event.keyCode, Number(event.type))) {
+        return true;
+      }
+      if (isFocusActivateKey(event.keyCode, Number(event.type))) {
+        this.pressed = false;
+        this.onTap();
+        return true;
+      }
+      return false;
+    })
     .hoverEffect(HoverEffect.Highlight)
     .accessibilityText(`${this.title}，${this.subtitle}`)
     .onTouch((event: TouchEvent): void => {

@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "Đã tự động bỏ qua %d mục bộ nhớ đệm của nhóm được bảo vệ"
+      "value": "Đã tự động bỏ qua %d mục được bảo vệ"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "Nhóm này đang được bảo vệ (không bao giờ xóa). Hãy gỡ khỏi danh sách ngoại lệ trước khi xóa."
+      "value": "Cuộc trò chuyện này đang được bảo vệ. Hãy gỡ khỏi ngoại lệ trước khi xóa."
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "Bộ nhớ đệm của %d nhóm ngoại lệ và các tệp đã lưu trên máy đều được giữ lại"
+      "value": "Đã giữ lại bộ nhớ đệm của %d ngoại lệ và các tệp đã lưu cục bộ"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "Tất cả tệp bộ nhớ đệm ngoài nhóm ngoại lệ"
+      "value": "Tệp bộ nhớ đệm của mọi trò chuyện không thuộc ngoại lệ"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "Danh sách nhóm ngoại lệ đã thay đổi. Vui lòng kiểm tra lại phạm vi dọn dẹp trước khi tiếp tục."
+      "value": "Danh sách ngoại lệ đã thay đổi. Vui lòng kiểm tra lại phạm vi trước khi tiếp tục."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "Tệp này cũng có trong nhóm được bảo vệ \"%s\", nên không thể xóa trực tiếp khỏi bộ nhớ đệm để tránh xóa nhầm."
+      "value": "Tệp này cũng thuộc \"%s\" đang được bảo vệ nên không thể xóa trực tiếp để tránh xóa nhầm."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "Quản lý nhóm ngoại lệ"
+      "value": "Quản lý ngoại lệ bộ nhớ đệm"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "Quản lý nhóm ngoại lệ"
+      "value": "Quản lý ngoại lệ bộ nhớ đệm"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "Giới hạn bộ nhớ đệm thông thường là %s. Nhóm ngoại lệ được giữ riêng nên tổng dung lượng có thể vượt mức này."
+      "value": "Giới hạn bộ nhớ đệm thường là %s. Ngoại lệ được giữ riêng nên tổng dung lượng có thể vượt giới hạn."
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "Đặt nhóm nguồn thành không bao giờ xóa"
+      "value": "Không bao giờ xóa bộ nhớ đệm nguồn"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "Thêm nhóm ngoại lệ"
+      "value": "Thêm ngoại lệ"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "nhóm"
+      "value": "trò chuyện"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "Chọn nhóm"
+      "value": "Chọn cuộc trò chuyện"
     },
     {
       "name": "pg_add_title",
-      "value": "Thêm nhóm ngoại lệ"
+      "value": "Thêm ngoại lệ"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "Đã thêm %d nhóm ngoại lệ"
+      "value": "Đã thêm %d ngoại lệ"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "Không thể đọc danh sách nhóm ngoại lệ, đã tạm dừng dọn dẹp và xóa"
+      "value": "Không thể đọc danh sách ngoại lệ. Đã tạm dừng dọn dẹp và xóa."
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "nhóm ngoại lệ"
+      "value": "ngoại lệ"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "Các tệp được lưu đệm từ nhóm này về sau sẽ tự động được bảo vệ."
+      "value": "Các tệp được lưu đệm từ cuộc trò chuyện này về sau sẽ tự động được bảo vệ."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "Chi tiết bộ nhớ đệm nhóm"
+      "value": "Chi tiết bộ nhớ đệm"
     },
     {
       "name": "pg_empty_sub",
-      "value": "Thêm các nhóm cần giữ tài liệu ngoại tuyến lâu dài; các nhóm này sẽ luôn được bỏ qua khi dọn bộ nhớ đệm."
+      "value": "Thêm cuộc trò chuyện riêng, nhóm hoặc kênh muốn giữ tệp ngoại tuyến lâu dài. Chúng sẽ luôn được bỏ qua khi xóa bộ nhớ đệm."
     },
     {
       "name": "pg_empty_title",
-      "value": "Chưa có nhóm ngoại lệ nào"
+      "value": "Chưa có ngoại lệ bộ nhớ đệm"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "Bộ nhớ đệm hiện tại của nhóm"
+      "value": "Bộ nhớ đệm hiện tại"
     },
     {
       "name": "pg_hero_sub",
-      "value": "Việc dọn bộ nhớ đệm thủ công, xóa hàng loạt và giới hạn bộ nhớ đệm tự động sẽ bỏ qua các nhóm này (không áp dụng cho trò chuyện riêng và kênh)."
+      "value": "Xóa thủ công, xóa hàng loạt và giới hạn bộ nhớ đệm sẽ bỏ qua các cuộc trò chuyện này (hỗ trợ riêng tư, nhóm và kênh, trừ trò chuyện bí mật; mặc định bao gồm Tin nhắn đã lưu)."
     },
     {
       "name": "pg_hero_title",
-      "value": "Bộ nhớ đệm nhóm không bao giờ xóa"
+      "value": "Bộ nhớ đệm không bao giờ xóa"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "Để tránh xóa nhầm bộ nhớ đệm của nhóm được bảo vệ, tính năng dọn và xóa bộ nhớ đệm đã tạm tắt. Vui lòng thử đọc lại."
+      "value": "Để tránh xóa nhầm bộ nhớ đệm được bảo vệ, thao tác dọn dẹp và xóa đã tạm dừng. Vui lòng thử lại."
     },
     {
       "name": "pg_load_error_title",
-      "value": "Không thể đọc danh sách nhóm ngoại lệ"
+      "value": "Không thể đọc danh sách ngoại lệ"
     },
     {
       "name": "pg_members_count",
@@ -18226,11 +18226,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "Nhóm này sẽ được bỏ qua khi dọn và tính giới hạn bộ nhớ đệm"
+      "value": "Được bỏ qua khi dọn dẹp và áp giới hạn bộ nhớ đệm"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "Hiện chưa có nhóm nào để thêm"
+      "value": "Không có cuộc trò chuyện nào khả dụng"
     },
     {
       "name": "pg_none_short",
@@ -18238,11 +18238,11 @@
     },
     {
       "name": "pg_ordinary_limit_short_sub",
-      "value": "Chỉ áp dụng cho cuộc trò chuyện thường, nhóm ngoại lệ được giữ riêng"
+      "value": "Chỉ áp dụng cho trò chuyện không thuộc ngoại lệ"
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "Chỉ áp dụng cho bộ nhớ đệm thông thường; nhóm ngoại lệ được giữ riêng nên tổng dung lượng có thể vượt mức này."
+      "value": "Chỉ áp dụng cho bộ nhớ đệm thường. Ngoại lệ được giữ riêng nên tổng dung lượng có thể vượt giới hạn này."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "Các tệp hiện có sẽ không bị xóa ngay, nhưng bộ nhớ đệm của nhóm sẽ quay lại diện dọn thủ công và áp dụng giới hạn thông thường."
+      "value": "Các tệp hiện có sẽ không bị xóa ngay, nhưng cuộc trò chuyện này sẽ lại chịu sự dọn dẹp thủ công và giới hạn bộ nhớ đệm."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "Đã gỡ khỏi danh sách nhóm ngoại lệ"
+      "value": "Đã gỡ khỏi ngoại lệ"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "Tìm kiếm nhóm"
+      "value": "Tìm cuộc trò chuyện"
     },
     {
       "name": "pg_title",
-      "value": "Nhóm ngoại lệ"
+      "value": "Ngoại lệ bộ nhớ đệm"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "Nhận diện tay cầm để tự động điều chỉnh vị trí nút cuộn xuống trong trò chuyện và thanh điều hướng nổi"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "Cửa sổ trò chuyện độc lập"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "Chưa chọn cuộc trò chuyện"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "Tin nhắn chưa đọc"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "Xem nhanh tin nhắn chưa đọc trên màn hình phụ hoặc chính"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "Chưa đọc"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "Viết tay"
+    },
+    {
+      "name": "hw_done",
+      "value": "Xong"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "Bảng vẽ đang trống, hãy vẽ gì đó trước"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "Không thể xuất bản vẽ"
     }
   ]
 }

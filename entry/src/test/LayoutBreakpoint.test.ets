@@ -44,16 +44,17 @@ export default function layoutBreakpointTest() {
       expect(isSplitByBreakpoint(WIDTH_BP_SM, HEIGHT_BP_MD, false, false)).assertFalse();
     });
 
-    // 折叠屏展开态横竖都是 md/md，断点分不出，看窗口横竖：竖着直板，横着分栏。
-    it('大方形屏（md/md，折叠屏展开）竖单栏、横分栏', 0, () => {
+    // 大方形屏（双折叠 Mate X 展开 711×798、三折叠双屏 M 态 712×776）：横竖均分栏。
+    it('大方形屏（md/md，折叠屏展开）横竖均分栏', 0, () => {
       expect(isSplitByBreakpoint(WIDTH_BP_MD, HEIGHT_BP_MD, false, false)).assertTrue();
-      expect(isSplitByBreakpoint(WIDTH_BP_MD, HEIGHT_BP_MD, false, true)).assertFalse();
+      expect(isSplitByBreakpoint(WIDTH_BP_MD, HEIGHT_BP_MD, false, true)).assertTrue();
+      expect(isSplitByBreakpoint(WIDTH_BP_LG, HEIGHT_BP_MD, false, true)).assertTrue();
     });
 
-    // 纵向窗口压过一切断点组合。
-    it('窗口纵向时一律单栏', 0, () => {
+    // 非类方形纵向窗口（如异常组合 portrait + HEIGHT_BP_SM）保守退回单栏。
+    it('非类方形纵向窗口退回单栏', 0, () => {
       expect(isSplitByBreakpoint(WIDTH_BP_XL, HEIGHT_BP_SM, false, true)).assertFalse();
-      expect(isSplitByBreakpoint(WIDTH_BP_LG, HEIGHT_BP_MD, false, true)).assertFalse();
+      expect(isSplitByBreakpoint(WIDTH_BP_LG, HEIGHT_BP_SM, false, true)).assertFalse();
     });
 
     // 2026-09-27：平板竖屏按直板机走单栏，宽度再大也一样。
@@ -160,12 +161,21 @@ export default function layoutBreakpointTest() {
       expect(splitAt(1400, 880)).assertTrue();
     });
 
-    // Mate X 量级展开态约 720×800vp：竖着单栏，横过来 800×720 分栏；合上回单栏。
-    it('折叠屏展开竖着单栏、横着分栏，合上单栏', 0, () => {
-      expect(splitAt(720, 830)).assertFalse();
+    // 双折叠展开（Mate X5 711×798 / 720×830）与三折叠双屏 M 态（712×776 / 709×744 / 682×744）
+    // 竖持和横持均启用双栏；三折叠 G 态（1107×776 / 1061×744）双栏/三栏；合上回单栏。
+    it('双折叠展开与三折叠双屏/三屏均分栏，合上单栏', 0, () => {
+      expect(splitAt(711, 798)).assertTrue();
+      expect(splitAt(720, 830)).assertTrue();
       expect(splitAt(830, 720)).assertTrue();
-      expect(splitAt(700, 700)).assertFalse();
+      expect(splitAt(700, 700)).assertTrue();
+      expect(splitAt(712, 776)).assertTrue();
+      expect(splitAt(709, 744)).assertTrue();
+      expect(splitAt(682, 744)).assertTrue();
+      expect(splitAt(1107, 776)).assertTrue();
+      expect(splitAt(1061, 744)).assertTrue();
       expect(splitAt(380, 850)).assertFalse();
+      expect(splitAt(345, 801)).assertFalse();
+      expect(splitAt(350, 776)).assertFalse();
     });
 
     // 高度读不到时纵向断点给 lg，按纵向窗口判单栏（只影响 loadContent 之前的初值，
@@ -186,9 +196,11 @@ export default function layoutBreakpointTest() {
     it('dock 只有两种，与分栏同源', 0, () => {
       expect(dockAt(1280, 800, false)).assertEqual(DOCK_MODE_LEFT_FLOATING);
       expect(dockAt(830, 720, false)).assertEqual(DOCK_MODE_LEFT_FLOATING);
-      expect(dockAt(720, 830, false)).assertEqual(DOCK_MODE_BOTTOM);
+      expect(dockAt(720, 830, false)).assertEqual(DOCK_MODE_LEFT_FLOATING);
+      expect(dockAt(711, 798, false)).assertEqual(DOCK_MODE_LEFT_FLOATING);
       expect(dockAt(700, 900, false)).assertEqual(DOCK_MODE_BOTTOM);
       expect(dockAt(1280, 800, true)).assertEqual(DOCK_MODE_BOTTOM);
+      expect(dockAt(711, 798, true)).assertEqual(DOCK_MODE_BOTTOM);
       expect(dockAt(700, 900, true)).assertEqual(DOCK_MODE_BOTTOM);
       expect(dockAt(400, 860, false)).assertEqual(DOCK_MODE_BOTTOM);
       expect(dockAt(809, 376, false)).assertEqual(DOCK_MODE_BOTTOM);

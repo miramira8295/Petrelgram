@@ -60,6 +60,7 @@ import { logI } from '../../util/log';
 import { APPEARANCE_EPOCH } from '../../util/appearance';
 import { firstFinger } from '../../util/firstFinger';
 import { isRightClickContextTrigger } from '../../util/mouseInteraction';
+import { isFocusActivateKey, shouldConsumeFocusActivateKeyDown } from '../../util/focusKeyNav';
 import { ChatListRowState } from './ChatListRowState';
 import { headerTypingTextOf } from '../../util/typingIndicator';
 import {
@@ -101,6 +102,26 @@ export struct ChatRow {
   // 链路里被真正读到才建立依赖——draftPreview() 里读了它）。
   @StorageProp(DRAFT_EPOCH) private draftEpoch: number = 0;
   // 强调色是 theme 里的活绑定，读一次 epoch 让 ArkUI 记下依赖，用户改色后即时重绘。
+  @State private rowFocused: boolean = false;
+
+  private activateChatRow(): void {
+    if (getChatStore().isForumSupergroup(this.row.snapshot.chat.id)) {
+      if (this.listKey === 'archive') {
+        navigateToForumTopics({
+          'chatId': this.row.snapshot.chat.id,
+          'title': this.row.snapshot.chat.title
+        }, chatListRowOrigin(this.listKey, this.continuousPanel));
+      } else if (this.forumDrawerOpen && this.activeForumChatId === this.row.snapshot.chat.id) {
+        closeForumDrawer();
+      } else {
+        openForumDrawer(this.row.snapshot.chat.id, this.listKey);
+      }
+      return;
+    }
+    const params: Record<string, Object> = { 'chatId': this.row.snapshot.chat.id };
+    navigateToChat(params, chatListRowOrigin(this.listKey, this.continuousPanel)).catch(logChatNavFailure);
+  }
+
   private accent(): ResourceColor {
     return this.appearanceEpoch < 0 ? Color.Transparent : COLOR_PRIMARY;
   }
@@ -199,6 +220,7 @@ export struct ChatRow {
     this.rowActive = true;
     this.contextMenuShown = false;
     this.pressActive = false;
+    this.rowFocused = false;
     this.pressRevision = -1;
     this.pressIndex = -1;
     this.pressConsumedByMenu = false;
@@ -1238,6 +1260,23 @@ export struct ChatRow {
         }
       })
       .hoverEffect(HoverEffect.Highlight)
+      .border({
+        width: this.rowFocused ? 1.5 : 0,
+        color: this.accent()
+      })
+      .focusable(true)
+      .onFocus((): void => { this.rowFocused = true; })
+      .onBlur((): void => { this.rowFocused = false; })
+      .onKeyEvent((event: KeyEvent): boolean => {
+        if (shouldConsumeFocusActivateKeyDown(event.keyCode, Number(event.type))) {
+          return true;
+        }
+        if (isFocusActivateKey(event.keyCode, Number(event.type))) {
+          this.activateChatRow();
+          return true;
+        }
+        return false;
+      })
       .onMouse((event: MouseEvent): void => {
         if (isRightClickContextTrigger(event.button === MouseButton.Right, event.action === MouseAction.Release)) {
           event.stopPropagation();

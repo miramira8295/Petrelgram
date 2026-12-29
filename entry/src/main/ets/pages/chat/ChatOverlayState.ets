@@ -72,7 +72,7 @@ import { str } from '../../util/strings';
 // setSheet() 的第一个参数：build() 里 ChatOverlayHost 的六个 onXxxShowChange
 // 回调共用同一个写入口时用它区分是哪一个开关。
 export type ChatOverlaySheetKind =
-  'reaction' | 'forward' | 'scheduled' | 'checklist' | 'poll' | 'contact' | 'videoNote' | 'pinnedList';
+  'reaction' | 'forward' | 'scheduled' | 'checklist' | 'poll' | 'contact' | 'videoNote' | 'pinnedList' | 'handwrite';
 
 // 宿主（ChatPage）暴露给控制器的那一小片接口，全是箭头函数字段——取值器读
 // 页面当下的真值，动作回调把副作用交回页面执行。仿 ComposerSession 的
@@ -121,6 +121,7 @@ export class ChatOverlayState {
   @Trace showPollSheet: boolean = false;
   @Trace showContactSheet: boolean = false;
   @Trace showVideoNoteRecorder: boolean = false;
+  @Trace showHandwriteSheet: boolean = false;
   // The list itself lives in ScheduledSheet and reloads on each open.
   @Trace showScheduledSheet: boolean = false;
   // 「全部置顶消息」面板。和上面几个一样只存开关：列表本身订阅 MessageStore
@@ -197,6 +198,9 @@ export class ChatOverlayState {
         break;
       case 'pinnedList':
         this.showPinnedListSheet = show;
+        break;
+      case 'handwrite':
+        this.showHandwriteSheet = show;
         break;
       default:
         break;

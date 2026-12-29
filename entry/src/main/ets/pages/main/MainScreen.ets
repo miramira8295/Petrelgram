@@ -18,6 +18,7 @@ import {
 import { KEY_APP_DARK } from '../../util/theme';
 import { navigateToSetting } from '../../util/settingsNav';
 import { KEY_CHAT_VIEWER_COVERS_WINDOW } from '../../util/viewerWindowCover';
+import { KEY_CHAT_DETAIL_DOCK_HIDING } from '../../util/chatDestTracker';
 import { appWallpaperActive, KEY_SPLIT_UNIFIED_BG } from '../../util/localWallpaper';
 import { DOCK_MODE_LEFT_FLOATING, FOLDER_RAIL_INSET_KEY } from '../../util/splitMetrics';
 
@@ -46,6 +47,9 @@ import {
 } from '../../store/AppSettings';
 import { OneShotFrameCallback } from '../../util/oneShotFrameCallback';
 import { updateChecker, STORAGE_UPDATE_AVAILABLE } from '../../services/UpdateChecker';
+import { publishExternalWidgetUnread } from '../../services/ExternalWidgetSync';
+import { ExternalWidgetChatItem } from '../../util/externalWidgetSnapshot';
+import { ChatEntry } from '../../store/ChatEntry';
 import { DividerMode, HdsTabs, HdsTabsController } from '@kit.UIDesignKit';
 import { hdsTabsFloatingModifier } from '../../util/hdsTabsFloating';
 import { logicalTabIndex, physicalTabIndex } from '../../util/mainTabIndex';
@@ -110,11 +114,8 @@ const DOCK_GAP: number = 6;     // minimum gap below the capsule
 const DOCK_ITEM_INSET: number = 5;
 const DOCK_SWITCH_DURATION: number = 240;
 // dock 返回时的淡入时长。进入目的页时立即撤下，避免它的材质层继续参与
-// NavDestination 的推入合成；返回列表时再用短淡入恢复视觉连续性。
-const DOCK_FADE_DURATION: number = 200;
-// 返回列表时 dock 分两拍放出来的帧间隔：12ms 至少跨过一个 120Hz 帧边界（取法同
-// chatPageTuning.INITIAL_MESSAGE_RELEASE_DELAY_MS）。
-const DOCK_REVEAL_FRAME_DELAY_MS: number = 12;
+// NavDestination 的推入合成；返回列表时下一帧即用短快淡入同步出现。
+const DOCK_FADE_DURATION: number = 120;
 
 // Root screen after login: a floating capsule dock (聊天/联系人/设置/个人资料)
 // over four keep-alive tab bodies. The dock is a rounded pill that hovers above
@@ -150,10 +151,10 @@ export struct MainScreen {
   // 聊天页签的 navBar 此刻可不可见。false 只可能出现在「单栏 **且** 聊天栈非空」
   // ——也就是手机上打开了会话/资料/话题列表/归档的时候。见 CHAT_NAV_BAR_VISIBLE_KEY。
   @StorageProp(CHAT_NAV_BAR_VISIBLE_KEY) @Watch('syncDock') private chatNavBarVisible: boolean = false;
-  // 单栏从 ChatPage 返回列表时，onNavBarStateChange(true) 在退场第 0 帧即触发，
-  // 此时 ChatPage 仍在做 ~600ms 的退场滑出动画（onWillHide -> onHidden）。
-  // 在此期间保持底栏隐藏，等 ChatPage 真正退场消失（onHidden / aboutToDisappear）后再放行底栏。
+  // 单栏从 ChatPage 退场期间的重载门控（保护退场期首页预热与资源释放，~600ms + 36ms）。
   @StorageProp('chatDetailHiding') @Watch('syncDock') private chatDetailHiding: boolean = false;
+  // 单栏从 ChatPage 返回列表时专给底栏的极短门控（~80ms），避开第 0 帧与输入栏正面重影后立即放行底栏。
+  @StorageProp(KEY_CHAT_DETAIL_DOCK_HIDING) @Watch('syncDock') private chatDetailDockHiding: boolean = false;
   // 分栏媒体查看器留在 ChatPage 内，通过覆盖标志同步收起根 Stack 上的 Dock。
   @StorageProp(KEY_CHAT_VIEWER_COVERS_WINDOW) @Watch('syncDock') private chatViewerCoversWindow: boolean = false;
   // 设置页签分栏时左栏的实际宽度（vp，0 = 还没量到）。与聊天页签分开存：两个
@@ -380,8 +381,10 @@ export struct MainScreen {
     });
     const unread = getUnreadCountStore();
     this.unread = unread.getUnread('main');
+    this.syncExternalWidget(this.unread);
     this.unsubUnread = unread.subscribe(() => {
       this.unread = unread.getUnread('main');
+      this.syncExternalWidget(this.unread);
     });
     const req: TdRequest = { '@type': 'getMe' };
     client.send(req).then((me: TdObject) => {
@@ -434,6 +437,32 @@ export struct MainScreen {
     if (this.unsubStore !== null) { this.unsubStore(); this.unsubStore = null; }
     if (this.unsubCall !== null) { this.unsubCall(); this.unsubCall = null; }
     if (this.store !== null) { this.store.close(); this.store = null; }
+  }
+
+  private syncExternalWidget(unreadTotal: number): void {
+    const chats: ChatEntry[] = getChatStore().getChats('main');
+    const items: ExternalWidgetChatItem[] = [];
+    for (let i: number = 0; i < chats.length && items.length < 2; i++) {
+      const c: ChatEntry = chats[i];
+      if (c.unreadCount > 0 || c.isMarkedUnread) {
+        items.push({
+          chatId: c.id,
+          title: c.title,
+          unread: c.unreadCount,
+          preview: c.lastMessageText
+        });
+      }
+    }
+    if (items.length === 0 && chats.length > 0) {
+      const top: ChatEntry = chats[0];
+      items.push({
+        chatId: top.id,
+        title: top.title,
+        unread: top.unreadCount,
+        preview: top.lastMessageText
+      });
+    }
+    publishExternalWidgetUnread(unreadTotal, items);
   }
 
   onAppForegroundChanged(): void {
@@ -634,7 +663,7 @@ export struct MainScreen {
     this.dockRevealPending = true;
     const seq: number = ++this.dockRevealSeq;
     const ui = this.getUIContext();
-    ui.postDelayedFrameCallback(new OneShotFrameCallback((): void => {
+    ui.postFrameCallback(new OneShotFrameCallback((): void => {
       if (seq !== this.dockRevealSeq) {
         return;
       }
@@ -642,25 +671,16 @@ export struct MainScreen {
         this.syncDock();
         return;
       }
+      this.dockRevealPending = false;
       this.dockMounted = true;
-      ui.postDelayedFrameCallback(new OneShotFrameCallback((): void => {
-        if (seq !== this.dockRevealSeq) {
-          return;
-        }
-        if (!this.dockVisible()) {
-          this.syncDock();
-          return;
-        }
-        this.dockRevealPending = false;
-        ui.animateTo({
-          duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, DOCK_FADE_DURATION),
-          curve: Curve.EaseOut
-        }, (): void => {
-          this.dockBarOpen = true;
-          this.dockShown = true;
-        });
-      }), DOCK_REVEAL_FRAME_DELAY_MS);
-    }), DOCK_REVEAL_FRAME_DELAY_MS);
+      ui.animateTo({
+        duration: powerAnimationDuration(KEY_POWER_SMOOTH_TRANSITIONS, DOCK_FADE_DURATION),
+        curve: Curve.EaseOut
+      }, (): void => {
+        this.dockBarOpen = true;
+        this.dockShown = true;
+      });
+    }));
   }
 
   @Styles
@@ -904,9 +924,9 @@ export struct MainScreen {
     // 一个子页会把 settings 那个键写成 false，若继续拿它当开关，dock 会跟着
     // 一起消失（用户 2026-11-24 报的第 1 个问题）。所以分栏下不看那个标志。
     if (this.wallpaperSplit() && this.tab === 0) {
-      return this.dockActive && this.appIsForeground && !(this.tab === 0 && this.chatDetailHiding);
+      return this.dockActive && this.appIsForeground;
     }
-    return this.dockActive && this.appIsForeground && !(this.tab === 0 && this.chatDetailHiding) && this.storedNavBarFlag(this.tab);
+    return this.dockActive && this.appIsForeground && !(this.tab === 0 && this.chatDetailDockHiding) && this.storedNavBarFlag(this.tab);
   }
 
   // Floating capsule: outer Column carries the horizontal padding + bottom
@@ -1375,10 +1395,10 @@ export struct MainScreen {
         .width(this.dockWidth())
         .offset({ x: this.tab === 0 ? this.folderRailInset : 0 })
         .height(DOCK_H + this.dockBottomGap() + 8)
-        // 保留 HDS 页签与音乐胶囊状态；进出目的页走淡入+上移+微缩放过渡，隐藏时禁用交互。
+        // 保留 HDS 页签与音乐胶囊状态；进出目的页走短快淡入+轻上移过渡，隐藏时禁用交互。
         .opacity(this.dockShown ? 1 : 0)
-        .translate({ y: this.dockShown ? 0 : 18 })
-        .scale({ x: this.dockShown ? 1 : 0.96, y: this.dockShown ? 1 : 0.96 })
+        .translate({ y: this.dockShown ? 0 : 10 })
+        .scale({ x: this.dockShown ? 1 : 0.97, y: this.dockShown ? 1 : 0.97 })
         .visibility(this.dockMounted ? Visibility.Visible : Visibility.Hidden)
         .enabled(this.dockShown)
         .hitTestBehavior(this.dockShown ? HitTestMode.Default : HitTestMode.None);

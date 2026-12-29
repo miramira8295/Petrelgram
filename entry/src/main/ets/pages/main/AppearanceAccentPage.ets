@@ -4,7 +4,7 @@ import {
   KEY_STATUS_FOLLOW_TITLE, activePrimaryHex, defaultHexFor, hexOrDefault, recomputeAppearance
 } from '../../util/appearance';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
-import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
+import { adaptivePopupSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { textOn } from '../../util/colorMath';
 import { EDGE_OVERLAY_VP } from '../../util/scrollEdgeBlur';
 import { navigateToSetting } from '../../util/settingsNav';
@@ -301,7 +301,7 @@ export struct AppearanceAccentPage {
       .height('100%')
       .bindSheet($$this.pickerOpen, this.pickerSheet(), {
         height: SheetSize.FIT_CONTENT,
-        preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+        preferType: adaptivePopupSheetPreferTypeByWidth(this.screenW),
         enableHoverMode: true,
         showClose: false,
         dragBar: true,

@@ -10,6 +10,8 @@ import { logE } from '../../util/log';
 import {
   VideoNoteRecorderMetrics, computeVideoNoteRecorderMetrics
 } from '../../util/wideFoldableAdapt';
+import { FOLD_STATUS_UNKNOWN, shouldReopenCameraOnFoldStatus } from '../../util/foldHover';
+import { readFoldStatusSafe } from '../../util/foldHoverRuntime';
 
 type VideoNotePhase = 'opening' | 'ready' | 'recording' | 'sending' | 'error';
 
@@ -41,12 +43,16 @@ export struct VideoNoteRecorderView {
   @State errorText: string = '';
   @State elapsedMs: number = 0;
   @State willCancel: boolean = false;
+  @State hoverMode: boolean = false;
 
   private controller: XComponentController = new XComponentController();
   private recorder: VideoNoteRecorder | null = null;
   private tickTimer: number = -1;
   private foldReopenTimer: number = -1;
   private foldCallback: ((mode: display.FoldDisplayMode) => void) | null = null;
+  private foldStatusCallback: ((status: display.FoldStatus) => void) | null = null;
+  private lastFoldStatus: number = FOLD_STATUS_UNKNOWN;
+  private pendingFoldReopenAfterRecord: boolean = false;
   private surfaceReady: boolean = false;
   private pressed: boolean = false;
   private touchStartY: number = 0;
@@ -55,6 +61,7 @@ export struct VideoNoteRecorderView {
   private opening: boolean = false;
 
   aboutToAppear(): void {
+    this.lastFoldStatus = readFoldStatusSafe();
     try {
       if (display.isFoldable()) {
         const onFold = (_mode: display.FoldDisplayMode): void => {
@@ -62,9 +69,20 @@ export struct VideoNoteRecorderView {
         };
         this.foldCallback = onFold;
         display.on('foldDisplayModeChange', onFold);
+
+        const onFoldStatus = (status: display.FoldStatus): void => {
+          const nextStatus: number = Number(status);
+          const prevStatus: number = this.lastFoldStatus;
+          this.lastFoldStatus = nextStatus;
+          if (shouldReopenCameraOnFoldStatus(prevStatus, nextStatus)) {
+            this.scheduleFoldReopen();
+          }
+        };
+        this.foldStatusCallback = onFoldStatus;
+        display.on('foldStatusChange', onFoldStatus);
       }
     } catch (e) {
-      logE(`VideoNoteRecorderView foldDisplayModeChange subscribe failed: ${(e as Error).message}`);
+      logE(`VideoNoteRecorderView fold listeners subscribe failed: ${(e as Error).message}`);
     }
   }
 
@@ -77,6 +95,15 @@ export struct VideoNoteRecorderView {
         display.off('foldDisplayModeChange', onFold);
       } catch (e) {
         logE(`VideoNoteRecorderView foldDisplayModeChange unsubscribe failed: ${(e as Error).message}`);
+      }
+    }
+    const onFoldStatus: ((status: display.FoldStatus) => void) | null = this.foldStatusCallback;
+    this.foldStatusCallback = null;
+    if (onFoldStatus !== null) {
+      try {
+        display.off('foldStatusChange', onFoldStatus);
+      } catch (e) {
+        logE(`VideoNoteRecorderView foldStatusChange unsubscribe failed: ${(e as Error).message}`);
       }
     }
     this.stopTick();
@@ -94,10 +121,14 @@ export struct VideoNoteRecorderView {
     }
   }
 
-  // 折叠态变化（例如 Pura X 内外屏切换导致前后镜头组合与安装角变更）：待机态安全重开会话，
-  // 录制中不中断当前录制。
+  // 折叠态变化（双折叠/阔折叠内外屏切换、三折叠 M↔G 态切换导致镜头组合与安装角变更）：
+  // 待机态防抖重开会话；录制中不中断当前录制，记脏待收尾/放弃时再重开。
   private scheduleFoldReopen(): void {
-    if (!this.surfaceReady || this.phase === 'recording' || this.phase === 'sending') {
+    if (this.phase === 'recording') {
+      this.pendingFoldReopenAfterRecord = true;
+      return;
+    }
+    if (!this.surfaceReady || this.phase === 'sending') {
       return;
     }
     this.clearFoldReopenTimer();
@@ -106,6 +137,7 @@ export struct VideoNoteRecorderView {
       if (!this.surfaceReady || this.phase === 'recording' || this.phase === 'sending') {
         return;
       }
+      this.pendingFoldReopenAfterRecord = false;
       const recorder: VideoNoteRecorder | null = this.recorder;
       this.recorder = null;
       this.opening = false;
@@ -125,7 +157,9 @@ export struct VideoNoteRecorderView {
   }
 
   private layoutMetrics(): VideoNoteRecorderMetrics {
-    return computeVideoNoteRecorderMetrics(this.screenW, this.screenH, this.topSafe, this.bottomSafe);
+    const effectiveH: number = this.hoverMode ? Math.max(260, Math.floor(this.screenH * 0.48)) : this.screenH;
+    return computeVideoNoteRecorderMetrics(
+      this.screenW, effectiveH, this.hoverMode ? 8 : this.topSafe, this.bottomSafe);
   }
 
   private openCamera(): void {
@@ -271,6 +305,7 @@ export struct VideoNoteRecorderView {
     this.phase = 'opening';
     this.elapsedMs = 0;
     this.willCancel = false;
+    this.pendingFoldReopenAfterRecord = false;
     this.openCamera();
   }
 
@@ -335,127 +370,154 @@ export struct VideoNoteRecorderView {
     return str('vn_hold_hint');
   }
 
-  build() {
-    Column() {
-      Row() {
-        Blank();
-        if (this.canSwitchCamera) {
-          Row() {
-            SymbolGlyph($r('sys.symbol.arrow_triangle_2_circlepath_camera'))
-              .fontSize(this.layoutMetrics().compact ? 18 : 21).fontColor([Color.White]);
-          }
-          .width(this.layoutMetrics().topButtonSize)
-          .height(this.layoutMetrics().topButtonSize)
-          .borderRadius(this.layoutMetrics().topButtonSize / 2)
-          .justifyContent(FlexAlign.Center)
-          .backgroundColor('#33FFFFFF')
-          .margin({ right: 10 })
-          .enabled(this.phase === 'ready')
-          .accessibilityText(this.useFront ? $r('app.string.vn_switch_rear') : $r('app.string.vn_switch_front'))
-          .onClick((): void => { this.switchCamera(); });
-        }
-        // 点击热区交给容器：裸图标只有 22vp，在屏幕角落几乎点不中。
+  @Builder
+  private topControlsBar() {
+    Row() {
+      Blank();
+      if (this.canSwitchCamera) {
         Row() {
-          SymbolGlyph($r('sys.symbol.xmark'))
-            .fontSize(this.layoutMetrics().topIconSize).fontColor([Color.White]);
+          SymbolGlyph($r('sys.symbol.arrow_triangle_2_circlepath_camera'))
+            .fontSize(this.layoutMetrics().compact ? 18 : 21).fontColor([Color.White]);
         }
         .width(this.layoutMetrics().topButtonSize)
         .height(this.layoutMetrics().topButtonSize)
         .borderRadius(this.layoutMetrics().topButtonSize / 2)
         .justifyContent(FlexAlign.Center)
         .backgroundColor('#33FFFFFF')
-        .accessibilityText($r('app.string.vn_close'))
-        .onClick((): void => { this.cancelRecord(); });
+        .margin({ right: 10 })
+        .enabled(this.phase === 'ready')
+        .accessibilityText(this.useFront ? $r('app.string.vn_switch_rear') : $r('app.string.vn_switch_front'))
+        .onClick((): void => { this.switchCamera(); });
       }
-      .width('100%').height(this.layoutMetrics().topBarHeight + this.topSafe)
-      .padding({ left: 16, right: 12, top: this.topSafe })
-      .alignItems(VerticalAlign.Center);
+      // 点击热区交给容器：裸图标只有 22vp，在屏幕角落几乎点不中。
+      Row() {
+        SymbolGlyph($r('sys.symbol.xmark'))
+          .fontSize(this.layoutMetrics().topIconSize).fontColor([Color.White]);
+      }
+      .width(this.layoutMetrics().topButtonSize)
+      .height(this.layoutMetrics().topButtonSize)
+      .borderRadius(this.layoutMetrics().topButtonSize / 2)
+      .justifyContent(FlexAlign.Center)
+      .backgroundColor('#33FFFFFF')
+      .accessibilityText($r('app.string.vn_close'))
+      .onClick((): void => { this.cancelRecord(); });
+    }
+    .width('100%')
+    .height(this.layoutMetrics().topBarHeight + (this.hoverMode ? 0 : this.topSafe))
+    .padding({ left: 16, right: 12, top: this.hoverMode ? 8 : this.topSafe })
+    .alignItems(VerticalAlign.Center);
+  }
 
-      Blank();
-
-      Stack({ alignContent: Alignment.Center }) {
-        // 60 秒进度环包在取景圆外面，录制时才可见。
-        Progress({
-          value: Math.min(this.elapsedMs / 1000, VIDEO_NOTE_MAX_SECONDS),
-          total: VIDEO_NOTE_MAX_SECONDS,
-          type: ProgressType.Ring
-        })
-          .width(this.layoutMetrics().ringSide).height(this.layoutMetrics().ringSide)
-          .color(this.willCancel ? '#FF3B30' : '#3390EC')
-          .backgroundColor('#33FFFFFF')
-          .style({ strokeWidth: this.layoutMetrics().compact ? 3 : 4 })
-          .visibility(this.phase === 'recording' || this.phase === 'sending'
-            ? Visibility.Visible : Visibility.Hidden);
-        Stack() {
-          // TEXTURE 参与 ArkUI 合成，圆形裁剪才会生效；SURFACE 是独立图层，
-          // 叠加裁剪/浮层后画面会变黑（参考 LiveStreamViewerPage 的同款说明）。
-          XComponent({
-            id: 'video_note_preview',
-            type: XComponentType.TEXTURE,
-            controller: this.controller
-          })
-            .width(this.layoutMetrics().previewSide).height(this.layoutMetrics().previewSide)
-            // 取景框是正方形，旋转不影响构图。
-            .rotate({ angle: this.previewRotation })
-            .onLoad((): void => {
-              this.surfaceReady = true;
-              this.openCamera();
+  build() {
+    Stack() {
+      // 悬停态折叠避让：圆形取景与进度环自动移至上半屏，控制按钮、计时与录制键留驻下半屏。
+      FolderStack({ upperItems: ['video_note_upper_stage'] }) {
+        Column() {
+          Stack({ alignContent: Alignment.Center }) {
+            // 60 秒进度环包在取景圆外面，录制时才可见。
+            Progress({
+              value: Math.min(this.elapsedMs / 1000, VIDEO_NOTE_MAX_SECONDS),
+              total: VIDEO_NOTE_MAX_SECONDS,
+              type: ProgressType.Ring
             })
-            .onDestroy((): void => {
-              this.surfaceReady = false;
-            });
+              .width(this.layoutMetrics().ringSide).height(this.layoutMetrics().ringSide)
+              .color(this.willCancel ? '#FF3B30' : '#3390EC')
+              .backgroundColor('#33FFFFFF')
+              .style({ strokeWidth: this.layoutMetrics().compact ? 3 : 4 })
+              .visibility(this.phase === 'recording' || this.phase === 'sending'
+                ? Visibility.Visible : Visibility.Hidden);
+            Stack() {
+              // TEXTURE 参与 ArkUI 合成，圆形裁剪才会生效；SURFACE 是独立图层，
+              // 叠加裁剪/浮层后画面会变黑（参考 LiveStreamViewerPage 的同款说明）。
+              XComponent({
+                id: 'video_note_preview',
+                type: XComponentType.TEXTURE,
+                controller: this.controller
+              })
+                .width(this.layoutMetrics().previewSide).height(this.layoutMetrics().previewSide)
+                // 取景框是正方形，旋转不影响构图。
+                .rotate({ angle: this.previewRotation })
+                .onLoad((): void => {
+                  this.surfaceReady = true;
+                  this.openCamera();
+                })
+                .onDestroy((): void => {
+                  this.surfaceReady = false;
+                });
+            }
+            .width(this.layoutMetrics().previewSide).height(this.layoutMetrics().previewSide)
+            .borderRadius(this.layoutMetrics().previewSide / 2)
+            .clip(true)
+            .backgroundColor('#1C1C1E');
+          }
+          .width(this.layoutMetrics().ringSide).height(this.layoutMetrics().ringSide);
         }
-        .width(this.layoutMetrics().previewSide).height(this.layoutMetrics().previewSide)
-        .borderRadius(this.layoutMetrics().previewSide / 2)
-        .clip(true)
-        .backgroundColor('#1C1C1E');
-      }
-      .width(this.layoutMetrics().ringSide).height(this.layoutMetrics().ringSide);
-
-      Text(this.secondsLabel())
-        .fontSize(this.layoutMetrics().compact ? 14 : 17).fontColor(Color.White)
-        .margin({ top: this.layoutMetrics().timerTopMargin })
-        .visibility(this.phase === 'recording' || this.phase === 'sending'
-          ? Visibility.Visible : Visibility.Hidden);
-
-      Text(this.hintText())
-        .fontSize(this.layoutMetrics().compact ? 12 : 14)
-        .fontColor(this.phase === 'error' ? '#FF3B30' : '#B0B3B8')
-        .maxLines(this.layoutMetrics().compact ? 1 : 2)
-        .textOverflow({ overflow: TextOverflow.Ellipsis })
-        .margin({ top: this.layoutMetrics().hintTopMargin })
-        .textAlign(TextAlign.Center)
-        .padding({ left: this.layoutMetrics().compact ? 16 : 32, right: this.layoutMetrics().compact ? 16 : 32 });
-
-      Blank();
-
-      Stack({ alignContent: Alignment.Center }) {
-        Circle({
-          width: this.layoutMetrics().recordCircleSize,
-          height: this.layoutMetrics().recordCircleSize
+        .width('100%').height('100%')
+        .justifyContent(FlexAlign.Center)
+        .alignItems(HorizontalAlign.Center)
+        .padding({
+          top: this.hoverMode ? 12 : this.topSafe + this.layoutMetrics().topBarHeight,
+          bottom: this.hoverMode ? 12 : this.layoutMetrics().recordOuterSize + this.layoutMetrics().bottomMargin + 64
         })
-          .fill(this.willCancel ? '#FF3B30' : '#3390EC')
-          .opacity(this.phase === 'recording' ? 1 : 0.85);
-        if (this.phase === 'sending') {
-          LoadingProgress()
-            .width(this.layoutMetrics().compact ? 22 : 28)
-            .height(this.layoutMetrics().compact ? 22 : 28)
-            .color(Color.White);
-        } else {
-          SymbolGlyph($r('sys.symbol.video_fill'))
-            .fontSize(this.layoutMetrics().recordIconSize).fontColor([Color.White]);
+        .id('video_note_upper_stage');
+
+        Column() {
+          this.topControlsBar();
+
+          Blank();
+
+          Text(this.secondsLabel())
+            .fontSize(this.layoutMetrics().compact ? 14 : 17).fontColor(Color.White)
+            .margin({ top: this.layoutMetrics().timerTopMargin })
+            .visibility(this.phase === 'recording' || this.phase === 'sending'
+              ? Visibility.Visible : Visibility.Hidden);
+
+          Text(this.hintText())
+            .fontSize(this.layoutMetrics().compact ? 12 : 14)
+            .fontColor(this.phase === 'error' ? '#FF3B30' : '#B0B3B8')
+            .maxLines(this.layoutMetrics().compact ? 1 : 2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+            .margin({ top: this.layoutMetrics().hintTopMargin })
+            .textAlign(TextAlign.Center)
+            .padding({ left: this.layoutMetrics().compact ? 16 : 32, right: this.layoutMetrics().compact ? 16 : 32 });
+
+          Stack({ alignContent: Alignment.Center }) {
+            Circle({
+              width: this.layoutMetrics().recordCircleSize,
+              height: this.layoutMetrics().recordCircleSize
+            })
+              .fill(this.willCancel ? '#FF3B30' : '#3390EC')
+              .opacity(this.phase === 'recording' ? 1 : 0.85);
+            if (this.phase === 'sending') {
+              LoadingProgress()
+                .width(this.layoutMetrics().compact ? 22 : 28)
+                .height(this.layoutMetrics().compact ? 22 : 28)
+                .color(Color.White);
+            } else {
+              SymbolGlyph($r('sys.symbol.video_fill'))
+                .fontSize(this.layoutMetrics().recordIconSize).fontColor([Color.White]);
+            }
+          }
+          .width(this.layoutMetrics().recordOuterSize).height(this.layoutMetrics().recordOuterSize)
+          .scale({
+            x: this.phase === 'recording' ? 1.12 : 1,
+            y: this.phase === 'recording' ? 1.12 : 1
+          })
+          .animation({ duration: 140, curve: Curve.EaseOut })
+          .enabled(this.phase === 'ready' || this.phase === 'recording')
+          .accessibilityText($r('app.string.vn_hold_to_record'))
+          .onTouch((event: TouchEvent): void => { this.onRecordTouch(event); })
+          .margin({ top: this.hoverMode ? 12 : 20, bottom: this.layoutMetrics().bottomMargin });
         }
+        .width('100%').height('100%')
+        .alignItems(HorizontalAlign.Center);
       }
-      .width(this.layoutMetrics().recordOuterSize).height(this.layoutMetrics().recordOuterSize)
-      .scale({
-        x: this.phase === 'recording' ? 1.12 : 1,
-        y: this.phase === 'recording' ? 1.12 : 1
+      .enableAnimation(true)
+      .autoHalfFold(true)
+      .onHoverStatusChange((param: HoverEventParam): void => {
+        this.hoverMode = param.isHoverMode;
       })
-      .animation({ duration: 140, curve: Curve.EaseOut })
-      .enabled(this.phase === 'ready' || this.phase === 'recording')
-      .accessibilityText($r('app.string.vn_hold_to_record'))
-      .onTouch((event: TouchEvent): void => { this.onRecordTouch(event); })
-      .margin({ bottom: this.layoutMetrics().bottomMargin });
+      .width('100%').height('100%');
     }
     .width('100%').height('100%')
     .backgroundColor('#F2000000');

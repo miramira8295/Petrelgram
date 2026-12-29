@@ -723,6 +723,12 @@ export class AttachActions {
       this.host.startCall?.(false);
     } else if (key === 'videoCall') {
       this.host.startCall?.(true);
+    } else if (key === 'handwrite') {
+      if (this.host.store() === null) { return; }
+      this.host.cancelRecording();
+      this.host.stopEditing();
+      this.host.setComposerFocused(false);
+      this.host.setSheet('handwrite', true);
     }
   }
 

@@ -53,7 +53,7 @@ function setup() {
       }
     },
     OneShotFrameCallback: class { constructor(task) { this.task = task; } },
-    DOCK_REVEAL_FRAME_DELAY_MS: 12, DOCK_FADE_DURATION: 200,
+    DOCK_FADE_DURATION: 120,
     KEY_POWER_SMOOTH_TRANSITIONS: 'smooth', Curve: { EaseOut: 'easeOut' },
     powerAnimationDuration: (_, duration) => duration,
     closeLeftPane: () => false,
@@ -79,7 +79,9 @@ function setup() {
     tab: 0, appliedTab: 0, appIsForeground: true, dockModeFloating: false,
     floating: false, leftFloatingDock() { return this.floating; },
     chatNavBarVisible: false, contactsNavBarVisible: false, settingsNavBarVisible: false, profileNavBarVisible: false,
+    chatDetailHiding: false, chatDetailDockHiding: false,
     getUIContext: () => ({
+      postFrameCallback: cb => frames.push(cb.task),
       postDelayedFrameCallback: cb => frames.push(cb.task),
       animateTo: (_, fn) => { animateCount++; fn(); }
     }),
@@ -160,27 +162,23 @@ check('inactive tab reports do not replace the selected tab visibility', () => {
   s.select(2); s.flush(); hidden(s.dock);
   s.handlers[0](true); s.flush(); hidden(s.dock);
 });
-for (const frameCount of [0, 1]) {
-  check(`hide cancels a reveal after ${frameCount} frames`, () => {
-    const s = setup(); s.mount(); s.handlers[0](true);
-    for (let i = 0; i < frameCount; i++) s.frames.shift()();
-    s.handlers[0](false); s.flush(); hidden(s.dock);
-    s.handlers[0](true); s.flush(); visible(s.dock);
-  });
-  check(`reveal rechecks visibility after ${frameCount} frames`, () => {
-    const s = setup(); s.mount(); s.handlers[0](true);
-    for (let i = 0; i < frameCount; i++) s.frames.shift()();
-    s.dock.chatNavBarVisible = false;
-    s.flush(); hidden(s.dock);
-    assert.equal(s.dock.dockRevealPending, false);
-  });
-}
+check('hide cancels a pending reveal before next VSync', () => {
+  const s = setup(); s.mount(); s.handlers[0](true);
+  s.handlers[0](false); s.flush(); hidden(s.dock);
+  s.handlers[0](true); s.flush(); visible(s.dock);
+});
+check('reveal rechecks visibility on next VSync', () => {
+  const s = setup(); s.mount(); s.handlers[0](true);
+  s.dock.chatNavBarVisible = false;
+  s.flush(); hidden(s.dock);
+  assert.equal(s.dock.dockRevealPending, false);
+});
 check('rapid switching cannot revive a pending reveal on a hidden root', () => {
   const s = setup(); s.mount(); s.handlers[0](true); s.select(2); s.flush(); hidden(s.dock);
   s.select(0); s.flush(); visible(s.dock);
 });
 check('destroy invalidates all pending frame callbacks', () => {
-  const s = setup(); s.mount(); s.handlers[0](true); s.frames.shift()();
+  const s = setup(); s.mount(); s.handlers[0](true);
   s.dock.aboutToDisappear(); s.flush(); hidden(s.dock);
   s.handlers[1](true); s.flush(); hidden(s.dock);
 });
@@ -204,7 +202,7 @@ check('spurious visible=true on router.back() from GroupAdminPage stays hidden u
   stackDepth = 0; s.chatPage.chatDetailShown = false;
   s.chatPage.onChatDetailShownChanged(); s.flush(); visible(s.dock);
 });
-for (const frameCount of [0, 1, 2]) {
+for (const frameCount of [0, 1]) {
   check(`layout switch after ${frameCount} reveal frames cancels the previous renderer`, () => {
     const s = setup(); s.mount(); s.handlers[0](true);
     for (let i = 0; i < frameCount; i++) s.frames.shift()();
@@ -228,21 +226,37 @@ check('changing layout while detail is visible cannot reveal the dock', () => {
     s.dock.floating = floating; s.dock.syncDockLayout(); s.flush(); hidden(s.dock);
   }
 });
-check('reveal animates dockBarOpen and dockShown together on frame 2 and hides immediately on detail', () => {
+check('reveal mounts and animates dockBarOpen and dockShown on the next VSync and hides immediately on detail', () => {
   const s = setup(); s.mount();
   s.handlers[0](true);
   assert.equal(s.dock.dockMounted, false);
   assert.equal(s.dock.dockBarOpen, false);
   assert.equal(s.dock.dockShown, false);
-  s.frames.shift()();
-  assert.equal(s.dock.dockMounted, true);
-  assert.equal(s.dock.dockBarOpen, false, 'dockBarOpen waits for frame 2 animateTo');
-  assert.equal(s.dock.dockShown, false);
+  assert.equal(s.frames.length, 1, 'reveal queues a single next-frame callback without double delay');
   assert.equal(s.animateCount(), 0);
   s.frames.shift()();
   assert.equal(s.animateCount(), 1);
   visible(s.dock);
   s.handlers[0](false);
   hidden(s.dock);
+});
+check('chatDetailDockHiding decouples dock reveal from chatDetailHiding teardown wait', () => {
+  const s = setup(); s.mount();
+  s.dock.chatDetailHiding = true;
+  s.dock.chatDetailDockHiding = true;
+  s.handlers[0](true);
+  s.flush();
+  hidden(s.dock);
+  // Heavy teardown gate stays true while dock-specific short gate clears.
+  s.dock.chatDetailDockHiding = false;
+  s.dock.syncDock();
+  s.flush();
+  visible(s.dock);
+  // Split layout keeps left-pane dock visible even while right-pane chatDetailDockHiding is true.
+  Object.assign(s.dock, { widthBp: 3, heightBp: 1, windowPortrait: false });
+  s.dock.chatDetailDockHiding = true;
+  s.dock.syncDock();
+  s.flush();
+  visible(s.dock);
 });
 console.log(`Dock visibility: ${passed} scenarios passed (native callbacks and frame scheduling are simulated).`);

@@ -3,7 +3,7 @@
 [English](README.md) · **简体中文** · [Русский](README.ru.md) · [Français](README.fr.md)
 
 [![Telegram](https://img.shields.io/badge/Telegram-加入群组-26A5E4?style=flat&logo=telegram&logoColor=white)](https://t.me/+khkR9mLZyoliODFl)
-[![Release](https://img.shields.io/github/v/release/miramira8295/Petrelgram?style=flat)](https://github.com/miramira8295/Petrelgram/releases)
+[![Release](https://img.shields.io/github/v/release/miramira8295/Petrel?style=flat)](https://github.com/miramira8295/Petrel/releases)
 [![License](https://img.shields.io/badge/license-Apache--2.0-blue?style=flat)](LICENSE)
 
 一个开源的**非官方 HarmonyOS NEXT Telegram 客户端**。使用 ArkTS/ArkUI 编写，

@@ -26,6 +26,7 @@
     "pages/call/CallPage",
     "pages/story/StoryViewerPage",
     "pages/share/SharePanel",
-    "pages/login/LoginProxyPage"
+    "pages/login/LoginProxyPage",
+    "pages/chat/ChatWindowPage"
   ]
 }

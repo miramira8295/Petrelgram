@@ -320,14 +320,14 @@ const page=source('ChatListPage').text;
 run(fs.readFileSync('entry/src/main/ets/util/splitMetrics.ets','utf8').replace(/\bexport /g,''));
 const listPage=make('ChatListPage',['conversationPanelHeader','folderRailShown','navBarMinWidth','openArchive','onSplitModeChanged']);
 ctx.HorizontalAlign={Start:0};
-for(const split of [false,true])for(const width of [1119,1120,1297])for(const count of [0,2]){
+for(const split of [false,true])for(const width of [1039,1040,1054,1120,1297])for(const count of [0,2]){
  const headerParts=[];
  Object.assign(listPage,{isSplitLayout:()=>split,screenW:width,newSessionCount:0,folders:Array(count),
   titleBarActions:()=>headerParts.push('actions'),tabBar:()=>headerParts.push('folders')});
  reset();listPage.conversationPanelHeader();
- const rail=split&&width>=1120&&count>0;
+ const rail=split&&width>=1040&&count>0;
  assert.equal(listPage.folderRailShown(),rail);
- if(rail)assert.ok(listPage.navBarMinWidth()>=400);
+ if(rail)assert.ok(listPage.navBarMinWidth()>=388);
  assert.deepEqual(headerParts,['actions',...(count&&!rail?['folders']:[])]);
 }
 let archiveDestinations=0;

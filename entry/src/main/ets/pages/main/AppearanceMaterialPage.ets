@@ -8,7 +8,7 @@ import {
   defaultHexFor, hexOrDefault
 } from '../../util/appearance';
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
-import { adaptiveSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
+import { adaptivePopupSheetPreferTypeByWidth } from '../../util/adaptiveSheet';
 import { textOn } from '../../util/colorMath';
 import { EDGE_OVERLAY_VP } from '../../util/scrollEdgeBlur';
 import {
@@ -628,7 +628,7 @@ export struct AppearanceMaterialPage {
       .height('100%')
       .bindSheet($$this.sheetOpen, this.activeSheetBuilder(), {
         height: SheetSize.FIT_CONTENT,
-        preferType: adaptiveSheetPreferTypeByWidth(this.screenW),
+        preferType: adaptivePopupSheetPreferTypeByWidth(this.screenW),
         enableHoverMode: true,
         showClose: false,
         dragBar: true,

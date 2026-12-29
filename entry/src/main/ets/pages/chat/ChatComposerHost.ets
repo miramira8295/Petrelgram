@@ -215,7 +215,10 @@ export struct ChatBottomDrawerHost {
   @LocalBuilder
   attachDrawerContent() {
     AttachPanel({
-      actions: attachActions(this.isGroup, this.isChannel, this.privatePollAllowed, this.privateCallAllowed),
+      actions: attachActions(
+        this.isGroup, this.isChannel, this.privatePollAllowed, this.privateCallAllowed,
+        canIUse('SystemCapability.Stylus.Handwrite')
+      ),
       disabledKeys: this.sendAccess.disabledAttachments(),
       onPick: (key: string): void => { this.onAttachPick(key); },
       effectDuration: this.menuEffectDuration

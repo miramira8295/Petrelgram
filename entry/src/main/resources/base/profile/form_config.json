@@ -1,0 +1,30 @@
+{
+  "forms": [
+    {
+      "name": "external_unread_widget",
+      "displayName": "$string:widget_unread_display_name",
+      "description": "$string:widget_unread_desc",
+      "src": "./ets/widget/pages/ExternalUnreadCard.ets",
+      "uiSyntax": "arkts",
+      "window": {
+        "designWidth": 720,
+        "autoDesignWidth": true
+      },
+      "renderingMode": "fullColor",
+      "isDefault": true,
+      "updateEnabled": true,
+      "scheduledUpdateTime": "10:30",
+      "updateDuration": 1,
+      "defaultDimension": "2*2",
+      "supportDimensions": [
+        "2*2"
+      ],
+      "supportShapes": [
+        "rect",
+        "circle"
+      ],
+      "isDynamic": true,
+      "metadata": []
+    }
+  ]
+}

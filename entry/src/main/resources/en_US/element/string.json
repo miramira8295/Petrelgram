@@ -18722,7 +18722,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "Skipping %d protected group cache items"
+      "value": "Automatically skipped %d protected items"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -18746,7 +18746,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "This group is protected. Remove it from exceptions first."
+      "value": "This chat is set to never clear. Remove it from exceptions first."
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18770,7 +18770,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d protected groups and locally saved files were kept"
+      "value": "Cache from %d exceptions and locally saved files were kept"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18794,7 +18794,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "All cached files outside protected groups"
+      "value": "Cached files from all non-protected chats"
     },
     {
       "name": "dc_clear_reverify",
@@ -18802,7 +18802,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "Protected groups have changed. Review the updated cleanup scope before continuing."
+      "value": "Your cache exceptions changed. Please review the cleanup scope before continuing."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18818,11 +18818,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "This file is also shared in protected group \"%s\" and cannot be deleted directly."
+      "value": "This file also belongs to protected \"%s\" and cannot be cleared directly to prevent accidental deletion."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "Manage exceptions"
+      "value": "Manage cache exceptions"
     },
     {
       "name": "dc_conflict_title",
@@ -18834,7 +18834,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "Manage protected group"
+      "value": "Manage cache exceptions"
     },
     {
       "name": "dc_offline_banner",
@@ -18846,11 +18846,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "Regular cache limit is %s. Protected groups are kept separately, so total usage may exceed this limit."
+      "value": "Regular cache limit is %s. Exceptions are kept separately, so total cache may exceed this limit."
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "Protect source group (never clear)"
+      "value": "Never clear source cache"
     },
     {
       "name": "dc_selected_suffix",
@@ -18878,7 +18878,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "Add Protected Groups"
+      "value": "Add Exceptions"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18886,19 +18886,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "groups"
+      "value": "chats"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "Select groups"
+      "value": "Select chats"
     },
     {
       "name": "pg_add_title",
-      "value": "Add Protected Groups"
+      "value": "Add Exceptions"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "Added %d protected groups"
+      "value": "Added %d exceptions"
     },
     {
       "name": "pg_already_added",
@@ -18910,7 +18910,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "Could not read protected groups. Clearing and deletion are paused."
+      "value": "Could not read cache exceptions. Clearing and deletion are paused."
     },
     {
       "name": "pg_count_short",
@@ -18918,11 +18918,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "protected groups"
+      "value": "exceptions"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "Files cached from this group going forward will be protected automatically."
+      "value": "Files cached from this chat going forward will be protected automatically."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18930,15 +18930,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "Group Cache Details"
+      "value": "Cache Details"
     },
     {
       "name": "pg_empty_sub",
-      "value": "Add groups whose files you want to keep offline. They will always be skipped when clearing cache."
+      "value": "Add private chats, groups, or channels whose files you want to keep offline. They will always be skipped when clearing cache."
     },
     {
       "name": "pg_empty_title",
-      "value": "No protected groups yet"
+      "value": "No cache exceptions yet"
     },
     {
       "name": "pg_enabled_toast",
@@ -18946,15 +18946,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "Group cache size"
+      "value": "Current cache"
     },
     {
       "name": "pg_hero_sub",
-      "value": "Manual cache clearing, batch deletion, and the cache size limit will skip these groups (private chats and channels excluded)."
+      "value": "Manual cache clearing, batch deletion, and the cache size limit will skip these chats (private chats, groups, and channels; secret chats excluded; Saved Messages included by default)."
     },
     {
       "name": "pg_hero_title",
-      "value": "Never-clear group cache"
+      "value": "Never-clear cache"
     },
     {
       "name": "pg_keep_protected",
@@ -18962,11 +18962,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "To prevent accidental deletion of protected group caches, cache clearing and deletion are paused. Please retry."
+      "value": "To prevent accidental deletion of protected caches, cache clearing and deletion are paused. Please retry."
     },
     {
       "name": "pg_load_error_title",
-      "value": "Could not read protected groups"
+      "value": "Could not read cache exceptions"
     },
     {
       "name": "pg_members_count",
@@ -18982,7 +18982,7 @@
     },
     {
       "name": "pg_no_groups_available",
-      "value": "No eligible groups available"
+      "value": "No eligible chats available"
     },
     {
       "name": "pg_none_short",
@@ -18994,7 +18994,7 @@
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "Applies to regular cache only. Protected groups are preserved separately and total cache may exceed this limit."
+      "value": "Applies to regular cache only. Protected chats are preserved separately and total cache may exceed this limit."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -19014,7 +19014,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "Existing files will not be deleted immediately, but this group will again be subject to manual cleanup and the cache limit."
+      "value": "Existing files will not be deleted immediately, but this chat will again be subject to manual cleanup and the cache limit."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -19022,7 +19022,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "Removed from protected groups"
+      "value": "Removed from exceptions"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -19034,11 +19034,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "Search groups"
+      "value": "Search chats"
     },
     {
       "name": "pg_title",
-      "value": "Protected Groups"
+      "value": "Cache Exceptions"
     },
     {
       "name": "banner_mention_badge",
@@ -19575,6 +19575,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "Detect holding hand to automatically adjust chat jump buttons and the floating tab bar side"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "Standalone chat window"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "No chat selected"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "Unread Messages"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "Quickly view unread messages on cover screen or home"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "Unread messages"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "Handwrite"
+    },
+    {
+      "name": "hw_done",
+      "value": "Done"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "Canvas is empty, draw something first"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "Failed to export sketch"
     }
   ]
 }

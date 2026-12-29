@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "%d éléments du cache de groupes protégés seront ignorés"
+      "value": "%d éléments protégés ignorés automatiquement"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "Ce groupe est protégé. Retirez-le d’abord des exceptions."
+      "value": "Cette discussion est protégée. Retirez-la des exceptions avant de supprimer."
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d groupes protégés et les fichiers enregistrés localement ont été conservés"
+      "value": "Le cache de %d exceptions et les fichiers enregistrés localement ont été conservés"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "Tous les fichiers en cache hors groupes protégés"
+      "value": "Fichiers en cache des discussions non protégées"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "Les groupes protégés ont changé. Vérifiez le périmètre mis à jour avant de continuer."
+      "value": "La liste des exceptions a changé. Veuillez vérifier à nouveau avant de continuer."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "Ce fichier est également partagé dans le groupe protégé « %s » et ne peut pas être supprimé directement."
+      "value": "Ce fichier appartient également à « %s » qui est protégé et ne peut pas être effacé directement."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "Gérer les exceptions"
+      "value": "Gérer les exceptions de cache"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "Gérer le groupe protégé"
+      "value": "Gérer les exceptions de cache"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "La limite du cache standard est de %s. Les groupes protégés sont conservés à part ; l’espace total peut donc dépasser cette limite."
+      "value": "Limite de cache ordinaire : %s. Les exceptions sont conservées à part et le total peut dépasser la limite."
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "Protéger le groupe source (ne jamais vider)"
+      "value": "Ne jamais effacer le cache de la source"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "Ajouter des groupes protégés"
+      "value": "Ajouter des exceptions"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "groupes"
+      "value": "discussions"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "Sélectionner des groupes"
+      "value": "Sélectionner des discussions"
     },
     {
       "name": "pg_add_title",
-      "value": "Ajouter des groupes protégés"
+      "value": "Ajouter des exceptions"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "%d groupes protégés ajoutés"
+      "value": "%d exceptions ajoutées"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "Impossible de lire les groupes protégés. Le vidage et la suppression sont en pause."
+      "value": "Impossible de lire les exceptions. Nettoyage et suppression en pause."
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "groupes protégés"
+      "value": "exceptions"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "Les fichiers mis en cache depuis ce groupe à partir de maintenant seront protégés automatiquement."
+      "value": "Les futurs fichiers mis en cache dans cette discussion seront automatiquement protégés."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "Détails du cache du groupe"
+      "value": "Détails du cache"
     },
     {
       "name": "pg_empty_sub",
-      "value": "Ajoutez les groupes dont vous voulez garder les fichiers hors ligne. Ils seront toujours ignorés lors du vidage du cache."
+      "value": "Ajoutez les discussions privées, groupes ou chaînes dont vous souhaitez conserver les fichiers hors ligne. Ils seront toujours ignorés lors du vidage du cache."
     },
     {
       "name": "pg_empty_title",
-      "value": "Aucun groupe protégé"
+      "value": "Aucune exception de cache"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "Taille du cache du groupe"
+      "value": "Cache actuel"
     },
     {
       "name": "pg_hero_sub",
-      "value": "Le vidage manuel du cache, la suppression par lot et la limite de taille ignoreront ces groupes (hors discussions privées et chaînes)."
+      "value": "Le vidage manuel, la suppression groupée et la limite de cache ignoreront ces discussions (privées, groupes et chaînes, hors échanges secrets ; Messages enregistrés inclus par défaut)."
     },
     {
       "name": "pg_hero_title",
-      "value": "Cache de groupe jamais vidé"
+      "value": "Cache jamais effacé"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "Pour éviter toute suppression accidentelle des caches de groupes protégés, le vidage et la suppression du cache sont en pause. Veuillez réessayer."
+      "value": "Pour éviter toute suppression accidentelle de caches protégés, le nettoyage et la suppression sont en pause. Veuillez réessayer."
     },
     {
       "name": "pg_load_error_title",
-      "value": "Impossible de lire les groupes protégés"
+      "value": "Impossible de lire les exceptions"
     },
     {
       "name": "pg_members_count",
@@ -18226,11 +18226,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "Ignoré lors du nettoyage manuel et par la limite du cache"
+      "value": "Ignoré lors du nettoyage et par la limite de cache"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "Aucun groupe éligible disponible"
+      "value": "Aucune discussion éligible"
     },
     {
       "name": "pg_none_short",
@@ -18242,7 +18242,7 @@
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "S’applique uniquement au cache standard. Les groupes protégés sont conservés séparément et le cache total peut dépasser cette limite."
+      "value": "S’applique uniquement au cache ordinaire. Les exceptions sont conservées séparément et le total peut dépasser cette limite."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "Les fichiers existants ne seront pas supprimés immédiatement, mais ce groupe sera de nouveau soumis au nettoyage manuel et à la limite du cache."
+      "value": "Les fichiers existants ne seront pas supprimés immédiatement, mais cette discussion sera de nouveau soumise au nettoyage et à la limite de cache."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "Retiré des groupes protégés"
+      "value": "Retiré des exceptions"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "Rechercher des groupes"
+      "value": "Rechercher des discussions"
     },
     {
       "name": "pg_title",
-      "value": "Groupes protégés"
+      "value": "Exceptions de cache"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "Détecte la main qui tient l'appareil pour ajuster automatiquement les boutons de discussion et la barre flottante"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "Fenêtre de discussion autonome"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "Aucune discussion sélectionnée"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "Messages non lus"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "Consultez vite vos messages non lus sur l'écran externe ou d'accueil"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "Non lus"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "Dessin"
+    },
+    {
+      "name": "hw_done",
+      "value": "Terminé"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "La toile est vide, dessinez d'abord"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "Échec de l'exportation du dessin"
     }
   ]
 }

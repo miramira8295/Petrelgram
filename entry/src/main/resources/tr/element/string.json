@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "Korunan grup önbelleğindeki %d öğe atlanıyor"
+      "value": "%d korunan öğe otomatik olarak atlandı"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "Bu grup korumalı. Önce grubu istisnalardan çıkarın."
+      "value": "Bu sohbet koruma altında. Silmek için önce istisnalardan çıkarın."
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d korunan grubun önbelleği ve cihaza kaydedilen dosyalar korundu"
+      "value": "%d istisnanın önbelleği ve yerel olarak kaydedilen dosyalar korundu"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "Korunan gruplar dışındaki tüm önbellek dosyaları"
+      "value": "Korumasız tüm sohbetlerin önbellek dosyaları"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "Korunan gruplar listesi değişti. Devam etmeden önce güncellenen temizleme kapsamını kontrol edin."
+      "value": "İstisna listesi değişti. Devam etmeden önce kapsamı yeniden kontrol edin."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "Bu dosya korunan \"%s\" grubunda da bulunduğu için doğrudan önbellekten silinemez."
+      "value": "Bu dosya korunan \"%s\" sohbetine de ait olduğundan yanlışlıkla silmeyi önlemek için doğrudan temizlenemez."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "İstisnaları yönet"
+      "value": "Önbellek istisnalarını yönet"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "Korunan grubu yönet"
+      "value": "Önbellek istisnalarını yönet"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "Normal önbellek sınırı %s. Korunan gruplar ayrı tutulur, bu nedenle toplam kullanım bu sınırı aşabilir."
+      "value": "Normal önbellek sınırı %s. İstisnalar ayrı tutulduğu için toplam kullanım sınırı aşabilir."
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "Kaynak grubu koru (hiç temizleme)"
+      "value": "Kaynağı hiç temizleme olarak ayarla"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "Korunan grup ekle"
+      "value": "İstisna Ekle"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "grup"
+      "value": "sohbet"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "Grupları seçin"
+      "value": "Sohbet seçin"
     },
     {
       "name": "pg_add_title",
-      "value": "Korunan grup ekle"
+      "value": "İstisna Ekle"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "%d korunan grup eklendi"
+      "value": "%d istisna eklendi"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "Korunan gruplar okunamadı. Temizleme ve silme duraklatıldı."
+      "value": "İstisnalar okunamadı. Temizleme ve silme duraklatıldı."
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "korunan grup"
+      "value": "istisna"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "Bundan sonra bu gruptan önbelleğe alınan dosyalar otomatik olarak korunacak."
+      "value": "Bu sohbetten bundan sonra önbelleğe alınan dosyalar otomatik olarak korunur."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "Grup önbelleği ayrıntıları"
+      "value": "Önbellek Ayrıntıları"
     },
     {
       "name": "pg_empty_sub",
-      "value": "Dosyalarını çevrimdışı saklamak istediğiniz grupları ekleyin. Önbellek temizlenirken her zaman atlanırlar."
+      "value": "Dosyalarını çevrimdışı saklamak istediğiniz özel sohbet, grup veya kanalları ekleyin. Önbellek temizlenirken her zaman atlanır."
     },
     {
       "name": "pg_empty_title",
-      "value": "Henüz korunan grup yok"
+      "value": "Henüz önbellek istisnası yok"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "Grup önbellek boyutu"
+      "value": "Mevcut önbellek"
     },
     {
       "name": "pg_hero_sub",
-      "value": "Elle önbellek temizleme, toplu silme ve önbellek boyut sınırı bu grupları atlar (özel sohbetler ve kanallar hariç)."
+      "value": "Manuel temizleme, toplu silme ve önbellek sınırı bu sohbetleri atlar (özel sohbetler, gruplar ve kanallar; gizli sohbetler hariç; Kayıtlı Mesajlar varsayılan olarak dahildir)."
     },
     {
       "name": "pg_hero_title",
-      "value": "Hiç temizlenmeyen grup önbelleği"
+      "value": "Hiç temizlenmeyen önbellek"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "Korunan grup önbelleklerinin yanlışlıkla silinmesini önlemek için önbellek temizleme ve silme duraklatıldı. Lütfen tekrar deneyin."
+      "value": "Korunan önbelleklerin yanlışlıkla silinmesini önlemek için temizleme ve silme duraklatıldı. Lütfen tekrar deneyin."
     },
     {
       "name": "pg_load_error_title",
-      "value": "Korunan gruplar okunamadı"
+      "value": "İstisnalar okunamadı"
     },
     {
       "name": "pg_members_count",
@@ -18226,11 +18226,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "Elle temizlemede ve önbellek sınırında atlanır"
+      "value": "Manuel temizleme ve önbellek sınırında atlanır"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "Eklenebilecek uygun grup yok"
+      "value": "Eklenebilecek sohbet yok"
     },
     {
       "name": "pg_none_short",
@@ -18242,7 +18242,7 @@
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "Yalnızca normal önbellek için geçerlidir. Korunan gruplar ayrı korunur ve toplam önbellek bu sınırı aşabilir."
+      "value": "Yalnızca normal önbellek için geçerlidir. İstisnalar ayrı tutulur, toplam kullanım bu sınırı aşabilir."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "Mevcut dosyalar hemen silinmez, ancak bu grup yeniden elle temizlemeye ve önbellek sınırına tabi olur."
+      "value": "Mevcut dosyalar hemen silinmez, ancak bu sohbet tekrar manuel temizleme ve önbellek sınırına dahil olur."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "Korunan gruplardan çıkarıldı"
+      "value": "İstisnalardan çıkarıldı"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "Gruplarda ara"
+      "value": "Sohbet ara"
     },
     {
       "name": "pg_title",
-      "value": "Korunan gruplar"
+      "value": "Önbellek İstisnaları"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "Tutulan eli algılayarak sohbet kaydırma düğmeleri ile yüzen alt çubuğun konumunu otomatik ayarlar"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "Bağımsız sohbet penceresi"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "Sohbet seçilmedi"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "Okunmamış Mesajlar"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "Kapak veya ana ekranda okunmamış mesajları hızlıca görün"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "Okunmamış"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "El yazısı"
+    },
+    {
+      "name": "hw_done",
+      "value": "Bitti"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "Tuval boş, önce bir şey çizin"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "Çizim dışa aktarılamadı"
     }
   ]
 }

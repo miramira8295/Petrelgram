@@ -13,7 +13,7 @@ import {
 import { LANGUAGE_EPOCH } from '../../util/appLanguage';
 import { EDGE_OVERLAY_VP } from '../../util/scrollEdgeBlur';
 import { KEY_WIDTH_BREAKPOINT, WIDTH_BP_SM } from '../../util/layoutBreakpoint';
-import { adaptiveSheetPreferType } from '../../util/adaptiveSheet';
+import { adaptivePopupSheetPreferType } from '../../util/adaptiveSheet';
 import { str } from '../../util/strings';
 import {
   BUBBLE_GLASS_ON_DEFAULT, KEY_BUBBLE_GLASS_LEVEL, KEY_BUBBLE_GLASS_ON,
@@ -373,7 +373,7 @@ export struct AppearanceBubblePage {
       .height('100%')
       .bindSheet($$this.sheetOpen, this.activeSheetBuilder(), {
         height: SheetSize.FIT_CONTENT,
-        preferType: adaptiveSheetPreferType(this.widthBp),
+        preferType: adaptivePopupSheetPreferType(this.widthBp),
         enableHoverMode: true,
         showClose: false,
         dragBar: true,

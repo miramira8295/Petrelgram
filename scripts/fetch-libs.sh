@@ -9,7 +9,7 @@
 #   missing and no known rule to make it
 # which is why this replaces the old libtdjson-only fetch script.
 set -eu
-REPO="miramira8295/TelegramForHarmony"
+REPO="miramira8295/Petrel"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 DEST="$SCRIPT_DIR/../entry/libs/arm64-v8a"
 LIBS="libtdjson.so libtgcalls_ohos.so"

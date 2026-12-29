@@ -242,6 +242,18 @@ export class CallSession {
     this.setVideoMode(this.localVideoMode === 1 ? 2 : 1);
   }
 
+  // 折叠屏开合切换内外屏或三折叠 M↔G 态时，当前物理摄像头可能失效；
+  // 通过短重置原生采集管线让 tgcalls 按新屏幕状态重新打开同向摄像头，避免黑屏。
+  refreshLocalCameraOnFold(): void {
+    if (this.phase !== 'active' || this.localVideoMode === CALL_VIDEO_OFF) {
+      return;
+    }
+    const targetMode: number = this.localVideoMode;
+    logI(`[CallSession] refreshLocalCameraOnFold callId=${this.callId} mode=${targetMode}`);
+    this.media.setVideo(CALL_VIDEO_OFF);
+    this.media.setVideo(targetMode);
+  }
+
   toggleSpeaker(): void {
     this.speakerOn = !this.speakerOn;
     this.media.setAudioOutput(this.speakerOn);

@@ -1,10 +1,14 @@
 import { image } from '@kit.ImageKit';
-import { LatexMathColorFormat, TeXParseResult, TeXResultCode, latexStringToImageWithError } from '@cangjie-tpc/formula_hybrid';
 import { KEY_APP_DARK } from './theme';
 import { logW } from './log';
 
 export interface MathImage { pixel: image.PixelMap; width: number; height: number; }
 export interface MathImageMetrics { width: number; height: number; }
+interface MathParseResult {
+  imageBytes: ArrayBuffer;
+  resultCode: number;
+}
+type FormulaRenderFn = (expression: string, size: number, color: number) => Promise<MathParseResult>;
 interface MathImageJob {
   key: string;
   expression: string;
@@ -26,6 +30,30 @@ let queueHead: number = 0;
 let running: number = 0;
 let cachedBytes: number = 0;
 let epoch: number = 0;
+let formulaRendererPromise: Promise<FormulaRenderFn> | null = null;
+let formulaRendererOverride: FormulaRenderFn | null = null;
+
+// 按需动态加载 @cangjie-tpc/formula_hybrid：避免普通页面/会话首屏触发仓颉运行时初始化。
+function loadFormulaRenderer(): Promise<FormulaRenderFn> {
+  if (formulaRendererOverride !== null) {
+    return Promise.resolve(formulaRendererOverride);
+  }
+  if (formulaRendererPromise === null) {
+    formulaRendererPromise = import('@cangjie-tpc/formula_hybrid').then((mod): FormulaRenderFn => {
+      const bgraFormat = mod.LatexMathColorFormat.COLOR_FORMAT_BGRA_8888;
+      const successCode = mod.TeXResultCode.Success;
+      return async (expression: string, size: number, color: number): Promise<MathParseResult> => {
+        const res = await mod.latexStringToImageWithError(expression, size, color, 0x00000000, bgraFormat);
+        const code: number = res.resultCode === successCode ? 0 : Number(res.resultCode);
+        return { imageBytes: res.imageBytes, resultCode: code };
+      };
+    }).catch((err: Object): Promise<FormulaRenderFn> => {
+      formulaRendererPromise = null;
+      return Promise.reject(err);
+    });
+  }
+  return formulaRendererPromise;
+}
 
 export function mathForegroundColor(): number {
   return (AppStorage.get<boolean>(KEY_APP_DARK) ?? false) ? 0xFFFFFFFF : 0xFF0E1621;
@@ -58,9 +86,9 @@ function remember(key: string, entry: MathImage): void {
 async function render(job: MathImageJob): Promise<void> {
   let source: image.ImageSource | null = null;
   try {
-    const result: TeXParseResult = await latexStringToImageWithError(job.expression, job.size,
-      job.color, 0x00000000, LatexMathColorFormat.COLOR_FORMAT_BGRA_8888);
-    if (result.resultCode !== TeXResultCode.Success) { throw new Error(`formula code=${result.resultCode}`); }
+    const renderFormula: FormulaRenderFn = await loadFormulaRenderer();
+    const result: MathParseResult = await renderFormula(job.expression, job.size, job.color);
+    if (result.resultCode !== 0) { throw new Error(`formula code=${result.resultCode}`); }
     source = image.createImageSource(result.imageBytes);
     const info = await source.getImageInfo();
     if (!(info.size.width > 0 && info.size.height > 0) || info.size.width * info.size.height > MAX_BYTES / 4) {
@@ -125,7 +153,11 @@ export function ensureMathImage(expression: string, fontSize: number, colorArgb:
     }
   };
 }
+export function setMathFormulaRendererForTest(renderer: FormulaRenderFn | null): void {
+  formulaRendererOverride = renderer;
+  formulaRendererPromise = null;
+}
 export function resetMathImageCacheForTest(): void {
   epoch++; cache.clear(); metrics.clear(); failed.clear(); jobs.clear(); queue.length = 0;
-  queueHead = 0; running = 0; cachedBytes = 0;
+  queueHead = 0; running = 0; cachedBytes = 0; formulaRendererPromise = null;
 }

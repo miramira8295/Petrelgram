@@ -41,7 +41,7 @@ let canceledTailFollows = 0;
 Object.assign(page, { syncChatTgsGate() {}, viewerOpen: () => session.openState,
   cancelImeFollow() { canceledTailFollows++; } });
 Object.assign(main, {
-  dockActive: true, appIsForeground: true, tab: 0, chatDetailHiding: false,
+  dockActive: true, appIsForeground: true, tab: 0, chatDetailHiding: false, chatDetailDockHiding: false,
   storedNavBarFlag: () => true, // Includes a delayed framework "navbar visible" callback.
   wallpaperSplit: () => ctx.isSplitByBreakpoint(nav.widthBp, nav.heightBp, nav.forceSingleColumn, nav.windowPortrait)
 });

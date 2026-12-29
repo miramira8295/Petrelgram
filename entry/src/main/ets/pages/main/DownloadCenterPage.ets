@@ -229,14 +229,21 @@ export struct DownloadCenterPage {
   private openGroupDetail(chatId: number, fallbackTitle: string): void {
     this.itemSheetId = '';
     this.conflictGroupId = 0;
-    const entry: ChatEntry | undefined = getChatStore().entryOf(chatId);
+    const store = getChatStore();
+    const selfId: number = store.selfUserId();
+    const entry: ChatEntry | undefined = store.entryOf(chatId);
     const saved = protectedGroupById(chatId);
+    const isSaved: boolean = (entry !== undefined && entry.isSavedMessages) ||
+      (saved !== undefined && saved.isSavedMessages === true) || (selfId > 0 && chatId === selfId);
     const params: Record<string, Object> = {};
     params['chatId'] = chatId;
-    params['title'] = entry?.title ?? saved?.title ?? fallbackTitle;
-    params['avatarPath'] = entry?.avatarPath ?? saved?.avatarPath ?? '';
-    params['memberCount'] = getChatStore().supergroupMemberCount(chatId) || saved?.memberCount || 0;
-    params['isArchived'] = entry !== undefined ? getChatStore().isArchived(chatId) : (saved?.isArchived ?? false);
+    params['title'] = isSaved ? str('cl_saved_messages') : (entry?.title ?? saved?.title ?? fallbackTitle);
+    params['avatarPath'] = isSaved ? '' : (entry?.avatarPath ?? saved?.avatarPath ?? '');
+    params['memberCount'] = isSaved ? 0 : (store.supergroupMemberCount(chatId) || saved?.memberCount || 0);
+    params['isArchived'] = entry !== undefined ? store.isArchived(chatId) : (saved?.isArchived ?? false);
+    params['isChannel'] = !isSaved && (entry !== undefined ? entry.kind === 'channel' : (saved?.isChannel === true));
+    params['isPrivate'] = isSaved || (entry !== undefined ? entry.kind === 'private' : (saved?.isPrivate === true));
+    params['isSavedMessages'] = isSaved;
     this.openRouterPage('pages/main/GroupCacheDetailPage', params);
   }
 
@@ -666,14 +673,21 @@ export struct DownloadCenterPage {
   private quickProtectItemGroup(it: DownloadCenterItem): void {
     this.itemSheetId = '';
     if (it.chatId === 0) { return; }
-    const entry = getChatStore().entryOf(it.chatId);
-    const title: string = entry?.title ?? (it.session !== '' ? it.session : str('storage_untitled_chat'));
+    const store = getChatStore();
+    const selfId: number = store.selfUserId();
+    const entry = store.entryOf(it.chatId);
+    const isSaved: boolean = (entry !== undefined && entry.isSavedMessages) || (selfId > 0 && it.chatId === selfId);
+    const title: string = isSaved
+      ? str('cl_saved_messages') : (entry?.title ?? (it.session !== '' ? it.session : str('storage_untitled_chat')));
     addProtectedGroupsPersistent(this.ctx(), [{
       chatId: it.chatId,
       title,
-      avatarPath: entry?.avatarPath ?? '',
-      memberCount: getChatStore().supergroupMemberCount(it.chatId),
-      isArchived: entry !== undefined ? getChatStore().isArchived(it.chatId) : false,
+      avatarPath: isSaved ? '' : (entry?.avatarPath ?? ''),
+      memberCount: isSaved ? 0 : store.supergroupMemberCount(it.chatId),
+      isArchived: entry !== undefined ? store.isArchived(it.chatId) : false,
+      isChannel: !isSaved && entry !== undefined && entry.kind === 'channel',
+      isPrivate: isSaved || (entry !== undefined && entry.kind === 'private'),
+      isSavedMessages: isSaved,
       addedAt: Date.now()
     }]).then((ok: boolean): void => {
       showToast(ok ? str('pg_quick_enabled_toast', title) : str('dc_action_failed'), 1800);

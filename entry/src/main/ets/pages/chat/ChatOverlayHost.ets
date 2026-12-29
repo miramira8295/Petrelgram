@@ -8,6 +8,7 @@ import { ScheduledSheet } from './ScheduledSheet';
 import { PollComposeSheet } from './PollComposeSheet';
 import { ContactPickerSheet, PickedContact } from './ContactPickerSheet';
 import { VideoNoteRecorderView } from './VideoNoteRecorderView';
+import { HandwriteSketchSheet } from './HandwriteSketchSheet';
 import { PinnedListSheet } from './PinnedListSheet';
 import { MessageStore } from '../../store/MessageStore';
 import { selectionHasRemovableForwardCaption } from '../../util/forwardMessagesRequest';
@@ -62,6 +63,9 @@ export struct ChatOverlayHost {
   @Event onVideoCaptured: (path: string, durationSec: number, length: number) => void =
     (): void => {};
   @Event onVideoClose: () => void = (): void => {};
+  @Event onHandwriteExported: (imagePath: string, width: number, height: number) => void =
+    (): void => {};
+  @Event onHandwriteClose: () => void = (): void => {};
   // 点「全部置顶」里的一条 → 交回页面走 onReplyTap 那条跳转链（压返回栈、
   // 滚动、两拍高亮闪烁），与点引用块/点置顶条同一条路径。
   @Event onPinnedJump: (messageId: number) => void = (_messageId: number): void => {};
@@ -80,7 +84,7 @@ export struct ChatOverlayHost {
     return this.overlayState.showReactionSheet || this.overlayState.showForwardSheet ||
       this.overlayState.showScheduledSheet || this.overlayState.showChecklistSheet || this.overlayState.showPollSheet ||
       this.overlayState.showContactSheet || this.overlayState.showVideoNoteRecorder ||
-      this.overlayState.showPinnedListSheet;
+      this.overlayState.showPinnedListSheet || this.overlayState.showHandwriteSheet;
   }
 
   private forwardHasRemovableCaption(): boolean {
@@ -171,6 +175,14 @@ export struct ChatOverlayHost {
             this.onVideoCaptured(path, durationSec, length);
           },
           onClose: (): void => { this.onVideoClose(); }
+        });
+      }
+      if (this.overlayState.showHandwriteSheet) {
+        HandwriteSketchSheet({
+          onExported: (imagePath: string, width: number, height: number): void => {
+            this.onHandwriteExported(imagePath, width, height);
+          },
+          onClose: (): void => { this.onHandwriteClose(); }
         });
       }
     }

@@ -17970,7 +17970,7 @@
     },
     {
       "name": "dc_batch_confirm_skip_protected",
-      "value": "%d geschützte Gruppen-Cache-Einträge werden übersprungen"
+      "value": "%d geschützte Einträge automatisch übersprungen"
     },
     {
       "name": "dc_batch_confirm_title",
@@ -17994,7 +17994,7 @@
     },
     {
       "name": "dc_cannot_delete_protected_sub",
-      "value": "Diese Gruppe ist geschützt. Entferne sie zuerst aus den Ausnahmen."
+      "value": "Dieser Chat ist geschützt. Entferne ihn zuerst aus den Ausnahmen."
     },
     {
       "name": "dc_cellular_once_confirm",
@@ -18018,7 +18018,7 @@
     },
     {
       "name": "dc_clear_done_kept_protected",
-      "value": "%d geschützte Gruppen und lokal gespeicherte Dateien wurden behalten"
+      "value": "Cache von %d Ausnahmen und lokal gespeicherte Dateien wurden behalten"
     },
     {
       "name": "dc_clear_done_recounting",
@@ -18042,7 +18042,7 @@
     },
     {
       "name": "dc_clear_ordinary_desc",
-      "value": "Alle Cache-Dateien außerhalb geschützter Gruppen"
+      "value": "Cache-Dateien aller nicht geschützten Chats"
     },
     {
       "name": "dc_clear_reverify",
@@ -18050,7 +18050,7 @@
     },
     {
       "name": "dc_clear_scope_changed_sub",
-      "value": "Die geschützten Gruppen haben sich geändert. Prüfe den aktualisierten Umfang, bevor du fortfährst."
+      "value": "Die Ausnahmenliste wurde geändert. Bitte prüfe den Bereinigungsumfang erneut."
     },
     {
       "name": "dc_clear_scope_changed_title",
@@ -18066,11 +18066,11 @@
     },
     {
       "name": "dc_conflict_desc",
-      "value": "Diese Datei wurde auch in der geschützten Gruppe „%s“ geteilt und kann nicht direkt gelöscht werden."
+      "value": "Diese Datei stammt auch aus dem geschützten Chat „%s“ und kann zum Schutz vor versehentlichem Löschen nicht direkt geleert werden."
     },
     {
       "name": "dc_conflict_manage",
-      "value": "Ausnahmen verwalten"
+      "value": "Cache-Ausnahmen verwalten"
     },
     {
       "name": "dc_conflict_title",
@@ -18082,7 +18082,7 @@
     },
     {
       "name": "dc_manage_protected_group",
-      "value": "Geschützte Gruppe verwalten"
+      "value": "Cache-Ausnahmen verwalten"
     },
     {
       "name": "dc_offline_banner",
@@ -18094,11 +18094,11 @@
     },
     {
       "name": "dc_over_limit_note",
-      "value": "Das reguläre Cache-Limit beträgt %s. Geschützte Gruppen werden separat behalten, daher kann der Gesamtverbrauch darüber liegen."
+      "value": "Normales Cache-Limit %s. Ausnahmen werden separat behalten, sodass der Gesamtspeicher höher sein kann."
     },
     {
       "name": "dc_quick_protect_group",
-      "value": "Quellgruppe schützen (nie löschen)"
+      "value": "Quell-Cache nie löschen"
     },
     {
       "name": "dc_selected_suffix",
@@ -18126,7 +18126,7 @@
     },
     {
       "name": "pg_add_btn",
-      "value": "Geschützte Gruppen hinzufügen"
+      "value": "Ausnahmen hinzufügen"
     },
     {
       "name": "pg_add_n_prefix",
@@ -18134,19 +18134,19 @@
     },
     {
       "name": "pg_add_n_suffix",
-      "value": "Gruppen"
+      "value": "Chats"
     },
     {
       "name": "pg_add_pick_hint",
-      "value": "Gruppen auswählen"
+      "value": "Chats auswählen"
     },
     {
       "name": "pg_add_title",
-      "value": "Geschützte Gruppen hinzufügen"
+      "value": "Ausnahmen hinzufügen"
     },
     {
       "name": "pg_added_n_toast",
-      "value": "%d geschützte Gruppen hinzugefügt"
+      "value": "%d Ausnahmen hinzugefügt"
     },
     {
       "name": "pg_already_added",
@@ -18158,7 +18158,7 @@
     },
     {
       "name": "pg_card_error_banner",
-      "value": "Geschützte Gruppen konnten nicht gelesen werden. Bereinigung und Löschung sind pausiert."
+      "value": "Ausnahmen konnten nicht gelesen werden. Bereinigung pausiert."
     },
     {
       "name": "pg_count_short",
@@ -18166,11 +18166,11 @@
     },
     {
       "name": "pg_count_suffix",
-      "value": "geschützte Gruppen"
+      "value": "Ausnahmen"
     },
     {
       "name": "pg_detail_empty_sub",
-      "value": "Dateien, die künftig aus dieser Gruppe zwischengespeichert werden, sind automatisch geschützt."
+      "value": "Zukünftig zwischengespeicherte Dateien aus diesem Chat werden automatisch geschützt."
     },
     {
       "name": "pg_detail_empty_title",
@@ -18178,15 +18178,15 @@
     },
     {
       "name": "pg_detail_title",
-      "value": "Gruppen-Cache-Details"
+      "value": "Cache-Details"
     },
     {
       "name": "pg_empty_sub",
-      "value": "Füge Gruppen hinzu, deren Dateien du offline behalten möchtest. Sie werden beim Leeren des Caches immer übersprungen."
+      "value": "Füge Privatchats, Gruppen oder Kanäle hinzu, deren Dateien dauerhaft offline bleiben sollen. Sie werden beim Leeren des Caches übersprungen."
     },
     {
       "name": "pg_empty_title",
-      "value": "Noch keine geschützten Gruppen"
+      "value": "Noch keine Cache-Ausnahmen"
     },
     {
       "name": "pg_enabled_toast",
@@ -18194,15 +18194,15 @@
     },
     {
       "name": "pg_group_cache_size",
-      "value": "Gruppen-Cache-Größe"
+      "value": "Aktueller Cache"
     },
     {
       "name": "pg_hero_sub",
-      "value": "Manuelles Cache-Leeren, Stapellöschung und das Cache-Größenlimit überspringen diese Gruppen (Privat-Chats und Kanäle ausgenommen)."
+      "value": "Manuelles Leeren, Stapellöschung und das automatische Cache-Limit überspringen diese Chats (Privatchats, Gruppen und Kanäle, ohne geheime Chats; Gespeichertes standardmäßig enthalten)."
     },
     {
       "name": "pg_hero_title",
-      "value": "Nie gelöschter Gruppen-Cache"
+      "value": "Nie zu löschender Cache"
     },
     {
       "name": "pg_keep_protected",
@@ -18210,11 +18210,11 @@
     },
     {
       "name": "pg_load_error_desc",
-      "value": "Um ein versehentliches Löschen geschützter Gruppen-Caches zu verhindern, sind Bereinigung und Löschung pausiert. Bitte erneut versuchen."
+      "value": "Um geschützte Caches nicht versehentlich zu löschen, sind Bereinigung und Löschung pausiert. Bitte erneut versuchen."
     },
     {
       "name": "pg_load_error_title",
-      "value": "Geschützte Gruppen konnten nicht gelesen werden"
+      "value": "Ausnahmen konnten nicht gelesen werden"
     },
     {
       "name": "pg_members_count",
@@ -18226,11 +18226,11 @@
     },
     {
       "name": "pg_never_clear_sub",
-      "value": "Wird bei manueller Bereinigung und Cache-Limit übersprungen"
+      "value": "Wird bei Bereinigung und Cache-Limit übersprungen"
     },
     {
       "name": "pg_no_groups_available",
-      "value": "Keine passenden Gruppen verfügbar"
+      "value": "Keine verfügbaren Chats"
     },
     {
       "name": "pg_none_short",
@@ -18242,7 +18242,7 @@
     },
     {
       "name": "pg_ordinary_limit_sub",
-      "value": "Gilt nur für den regulären Cache. Geschützte Gruppen bleiben separat erhalten; der gesamte Cache kann dieses Limit überschreiten."
+      "value": "Gilt nur für normalen Cache. Geschützte Chats werden separat behalten; der Gesamtspeicher kann dieses Limit überschreiten."
     },
     {
       "name": "pg_ordinary_limit_title",
@@ -18262,7 +18262,7 @@
     },
     {
       "name": "pg_remove_confirm_desc",
-      "value": "Vorhandene Dateien werden nicht sofort gelöscht, aber diese Gruppe unterliegt wieder der manuellen Bereinigung und dem Cache-Limit."
+      "value": "Vorhandene Dateien werden nicht sofort gelöscht, aber dieser Chat unterliegt wieder der Bereinigung und dem Cache-Limit."
     },
     {
       "name": "pg_remove_confirm_title",
@@ -18270,7 +18270,7 @@
     },
     {
       "name": "pg_removed_toast",
-      "value": "Aus den geschützten Gruppen entfernt"
+      "value": "Aus Ausnahmen entfernt"
     },
     {
       "name": "pg_retry_add_prefix",
@@ -18282,11 +18282,11 @@
     },
     {
       "name": "pg_search_hint",
-      "value": "Gruppen suchen"
+      "value": "Chats suchen"
     },
     {
       "name": "pg_title",
-      "value": "Geschützte Gruppen"
+      "value": "Cache-Ausnahmen"
     },
     {
       "name": "banner_mention_badge",
@@ -18823,6 +18823,42 @@
     {
       "name": "ix_holding_hand_sub",
       "value": "Erkennt die haltende Hand und verschiebt Chat-Sprungtasten sowie die schwebende Tableiste automatisch"
+    },
+    {
+      "name": "mw_ability_desc",
+      "value": "Eigenständiges Chat-Fenster"
+    },
+    {
+      "name": "mw_window_empty",
+      "value": "Kein Chat ausgewählt"
+    },
+    {
+      "name": "widget_unread_display_name",
+      "value": "Ungelesene Nachrichten"
+    },
+    {
+      "name": "widget_unread_desc",
+      "value": "Ungelesene Nachrichten schnell auf Außen- oder Startbildschirm sehen"
+    },
+    {
+      "name": "widget_unread_label",
+      "value": "Ungelesen"
+    },
+    {
+      "name": "cp_handwrite",
+      "value": "Handschrift"
+    },
+    {
+      "name": "hw_done",
+      "value": "Fertig"
+    },
+    {
+      "name": "hw_empty_canvas",
+      "value": "Leinwand ist leer, bitte zuerst zeichnen"
+    },
+    {
+      "name": "hw_export_failed",
+      "value": "Skizze konnte nicht exportiert werden"
     }
   ]
 }

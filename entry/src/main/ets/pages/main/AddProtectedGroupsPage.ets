@@ -21,11 +21,15 @@ import {
 } from '../../util/theme';
 import { logE } from '../../util/log';
 
-// 添加例外群页：拉取主列表 + 归档列表中全部普通群组与超级群组（排除私聊与频道，允许零缓存群）。
-// 清空搜索保留已选；写入失败保留已选并显示内联警告与「重试添加 N 个群」，绝不提前给成功反馈。
+// 添加例外页：拉取主列表 + 归档列表中全部私聊（含「我的收藏」与 Bot）、群组与频道（排除加密私聊，允许零缓存会话）。
+// 清空搜索与切换类型筛选均保留已选；写入失败保留已选并显示内联警告与「重试添加」，绝不提前给成功反馈。
 
 const SIDE_PADDING: number = 16;
 const CARD_RADIUS: number = 18;
+const FILTER_ALL: string = 'all';
+const FILTER_PRIVATE: string = 'private';
+const FILTER_GROUP: string = 'group';
+const FILTER_CHANNEL: string = 'channel';
 
 interface CandidateGroupRow {
   chatId: number;
@@ -34,6 +38,9 @@ interface CandidateGroupRow {
   avatarPath: string;
   memberCount: number;
   isArchived: boolean;
+  isChannel: boolean;
+  isPrivate: boolean;
+  isSavedMessages: boolean;
   alreadyProtected: boolean;
   selected: boolean;
 }
@@ -49,6 +56,8 @@ struct AddProtectedGroupsPage {
   @State private saving: boolean = false;
   @State private saveFailed: boolean = false;
   @State private query: string = '';
+  @State private kindFilter: string = FILTER_ALL;
+  @State private hasAnyCandidates: boolean = false;
   @State private selectedCount: number = 0;
   @State private selectedChips: CandidateGroupRow[] = [];
   @State private filteredCount: number = 0;
@@ -91,6 +100,7 @@ struct AddProtectedGroupsPage {
       if (!this.active) { return; }
       const seen = new Set<number>();
       const built: CandidateGroupRow[] = [];
+      const selfId: number = store.selfUserId();
       const appendList = (entries: ChatEntry[], archived: boolean): void => {
         for (let i: number = 0; i < entries.length; i++) {
           const e = entries[i];
@@ -99,13 +109,18 @@ struct AddProtectedGroupsPage {
           }
           seen.add(e.id);
           const already: boolean = this.existingProtected.has(e.id);
+          const isSaved: boolean = e.isSavedMessages || (selfId > 0 && e.id === selfId);
+          const isPrivate: boolean = e.kind === 'private' || isSaved;
           built.push({
             chatId: e.id,
-            title: e.title !== '' ? e.title : str('storage_untitled_chat'),
+            title: isSaved ? str('cl_saved_messages') : (e.title !== '' ? e.title : str('storage_untitled_chat')),
             initials: e.initials,
-            avatarPath: e.avatarPath,
-            memberCount: store.supergroupMemberCount(e.id),
+            avatarPath: isSaved ? '' : e.avatarPath,
+            memberCount: isPrivate ? 0 : store.supergroupMemberCount(e.id),
             isArchived: archived,
+            isChannel: e.kind === 'channel',
+            isPrivate,
+            isSavedMessages: isSaved,
             alreadyProtected: already,
             selected: !already && this.selectedIds.has(e.id)
           });
@@ -113,7 +128,30 @@ struct AddProtectedGroupsPage {
       };
       appendList(store.getChats('main'), false);
       appendList(store.getChats('archive'), true);
+      if (selfId > 0) {
+        const savedIdx: number = built.findIndex((r: CandidateGroupRow): boolean => r.isSavedMessages);
+        if (savedIdx > 0) {
+          const savedRow: CandidateGroupRow = built.splice(savedIdx, 1)[0];
+          built.unshift(savedRow);
+        } else if (savedIdx < 0) {
+          const alreadySaved: boolean = this.existingProtected.has(selfId);
+          built.unshift({
+            chatId: selfId,
+            title: str('cl_saved_messages'),
+            initials: '★',
+            avatarPath: '',
+            memberCount: 0,
+            isArchived: false,
+            isChannel: false,
+            isPrivate: true,
+            isSavedMessages: true,
+            alreadyProtected: alreadySaved,
+            selected: !alreadySaved && this.selectedIds.has(selfId)
+          });
+        }
+      }
       this.allCandidates = built;
+      this.hasAnyCandidates = built.length > 0;
       this.rebuildFiltered();
     } catch (e) {
       logE(`AddProtectedGroupsPage.loadAllGroups failed: ${JSON.stringify(e)}`);
@@ -154,13 +192,19 @@ struct AddProtectedGroupsPage {
         avatarPath: c.avatarPath,
         memberCount: c.memberCount,
         isArchived: c.isArchived,
+        isChannel: c.isChannel,
+        isPrivate: c.isPrivate,
+        isSavedMessages: c.isSavedMessages,
         alreadyProtected: c.alreadyProtected,
         selected: isSelected
       };
       if (isSelected) {
         chips.push(updated);
       }
-      if (needle === '' || c.title.toLowerCase().indexOf(needle) >= 0) {
+      const matchesKind: boolean = this.kindFilter === FILTER_ALL ||
+        (this.kindFilter === FILTER_PRIVATE ? c.isPrivate
+          : (this.kindFilter === FILTER_CHANNEL ? c.isChannel : (!c.isChannel && !c.isPrivate)));
+      if (matchesKind && (needle === '' || c.title.toLowerCase().indexOf(needle) >= 0)) {
         visible.push(updated);
       }
     }
@@ -170,7 +214,7 @@ struct AddProtectedGroupsPage {
       visible,
       visible.map((r: CandidateGroupRow): string => `${r.chatId}`),
       visible.map((r: CandidateGroupRow): string =>
-        `${r.chatId}|${r.selected ? 1 : 0}|${r.alreadyProtected ? 1 : 0}|${r.title}|${r.avatarPath}`)
+        `${r.chatId}|${r.selected ? 1 : 0}|${r.alreadyProtected ? 1 : 0}|${r.isChannel ? 1 : 0}|${r.isPrivate ? 1 : 0}|${r.isSavedMessages ? 1 : 0}|${r.title}|${r.avatarPath}`)
     );
   }
 
@@ -189,6 +233,9 @@ struct AddProtectedGroupsPage {
           avatarPath: c.avatarPath,
           memberCount: c.memberCount,
           isArchived: c.isArchived,
+          isChannel: c.isChannel,
+          isPrivate: c.isPrivate,
+          isSavedMessages: c.isSavedMessages,
           addedAt: now
         });
       }
@@ -215,13 +262,40 @@ struct AddProtectedGroupsPage {
 
   private subtitleOf(row: CandidateGroupRow): string {
     const parts: string[] = [];
-    if (row.memberCount > 0) {
+    if (row.isChannel) {
+      parts.push(str('chat_header_kind_channel'));
+      if (row.memberCount > 0) {
+        parts.push(str('subtitle_subscribers', `${row.memberCount}`));
+      }
+    } else if (row.isPrivate || row.isSavedMessages) {
+      parts.push(str('folder_icon_private'));
+    } else if (row.memberCount > 0) {
       parts.push(str('pg_members_count', row.memberCount));
     }
     if (row.isArchived) {
       parts.push(str('pg_archived_tag'));
     }
     return parts.join(' · ');
+  }
+
+  private selectFilter(next: string): void {
+    if (this.kindFilter === next) { return; }
+    this.kindFilter = next;
+    this.rebuildFiltered();
+  }
+
+  @Builder
+  private filterChip(value: string, label: Resource) {
+    Text(label)
+      .fontSize(13)
+      .fontWeight(this.kindFilter === value ? 600 : 500)
+      .fontColor(this.kindFilter === value ? COLOR_PRIMARY : COLOR_TEXT_SECONDARY)
+      .padding({ left: 14, right: 14, top: 6, bottom: 6 })
+      .backgroundColor(this.kindFilter === value ? accentSoft() : COLOR_SURFACE)
+      .borderRadius(16)
+      .borderWidth(this.kindFilter === value ? 0 : '1px')
+      .borderColor($r('app.color.dc_line'))
+      .onClick((): void => { this.selectFilter(value); });
   }
 
   private animateCount(): boolean {
@@ -277,7 +351,25 @@ struct AddProtectedGroupsPage {
       .constraintSize({ maxWidth: readableContentWidth(this.screenW) })
       .padding({ left: SIDE_PADDING, right: SIDE_PADDING, bottom: 10 });
 
-      // 已选群组胶囊条
+      // 类型筛选（全部 / 私聊 / 群组 / 频道，切换不丢失已选）
+      if (!this.loading && this.hasAnyCandidates) {
+        Scroll() {
+          Row({ space: 8 }) {
+            this.filterChip(FILTER_ALL, $r('app.string.folder_icon_all'));
+            this.filterChip(FILTER_PRIVATE, $r('app.string.folder_icon_private'));
+            this.filterChip(FILTER_GROUP, $r('app.string.folder_icon_groups'));
+            this.filterChip(FILTER_CHANNEL, $r('app.string.folder_icon_channels'));
+          }
+          .padding({ left: SIDE_PADDING, right: SIDE_PADDING, bottom: 10 });
+        }
+        .width('100%')
+        .constraintSize({ maxWidth: readableContentWidth(this.screenW) })
+        .scrollable(ScrollDirection.Horizontal)
+        .scrollBar(BarState.Off)
+        .edgeEffect(EdgeEffect.Spring);
+      }
+
+      // 已选会话胶囊条
       if (this.selectedChips.length > 0) {
         Scroll() {
           Row({ space: 8 }) {
@@ -287,7 +379,8 @@ struct AddProtectedGroupsPage {
                   avatarPath: chip.avatarPath,
                   initials: chip.initials,
                   colorSeed: chip.chatId,
-                  avatarSize: 22
+                  avatarSize: 22,
+                  savedMessages: chip.isSavedMessages
                 });
                 Text(chip.title)
                   .fontSize(12.5).fontWeight(500).fontColor(COLOR_PRIMARY)
@@ -367,7 +460,8 @@ struct AddProtectedGroupsPage {
                     avatarPath: row.avatarPath,
                     initials: row.initials,
                     colorSeed: row.chatId,
-                    avatarSize: 46
+                    avatarSize: 46,
+                    savedMessages: row.isSavedMessages
                   });
                   Column({ space: 3 }) {
                     Text(row.title)
@@ -411,7 +505,7 @@ struct AddProtectedGroupsPage {
               .onClick((): void => { this.toggleSelect(row.chatId); });
             }, (row: CandidateGroupRow, index: number): string =>
               guardKey(this.rowsData.keyTableId, index,
-                `${row.chatId}|${row.selected ? 1 : 0}|${row.alreadyProtected ? 1 : 0}|${row.title}|${row.avatarPath}`));
+                `${row.chatId}|${row.selected ? 1 : 0}|${row.alreadyProtected ? 1 : 0}|${row.isChannel ? 1 : 0}|${row.isPrivate ? 1 : 0}|${row.isSavedMessages ? 1 : 0}|${row.title}|${row.avatarPath}`));
           }
           .divider({ strokeWidth: '1px', color: COLOR_DIVIDER, startMargin: 72 })
           .width('100%').constraintSize({ maxWidth: this.cardMaxWidth() })

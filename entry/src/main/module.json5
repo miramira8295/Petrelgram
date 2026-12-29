@@ -240,6 +240,20 @@
             ]
           }
         ]
+      },
+      {
+        "name": "ChatWindowAbility",
+        "srcEntry": "./ets/chatwindowability/ChatWindowAbility.ets",
+        "description": "$string:mw_ability_desc",
+        "icon": "$media:layered_image",
+        "label": "$string:EntryAbility_label",
+        "launchType": "multiton",
+        "startWindow": "$profile:start_window",
+        "startWindowIcon": "$media:bg_petrel2",
+        "startWindowBackground": "$color:start_window_background",
+        "supportWindowMode": ["fullscreen", "split", "floating"],
+        "orientation": "follow_desktop",
+        "exported": false
       }
     ],
     "extensionAbilities": [
@@ -302,6 +316,20 @@
         // pages/share/SharePanel、services/ShareHandoff、ShareTargetSnapshot、
         // ShareTargetService）：想把面板放出来，只要把下面这段 skills 加回去。
         // 别当死代码清掉。
+      },
+      {
+        "name": "ExternalUnreadFormAbility",
+        "srcEntry": "./ets/formability/ExternalUnreadFormAbility.ets",
+        "label": "$string:widget_unread_display_name",
+        "description": "$string:widget_unread_desc",
+        "type": "form",
+        "exported": false,
+        "metadata": [
+          {
+            "name": "ohos.extension.form",
+            "resource": "$profile:form_config"
+          }
+        ]
       }
     ]
   }
